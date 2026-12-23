@@ -332,7 +332,15 @@ export type BoxStop = {
   capBytes?: number;
 };
 
-export type BoxWarnWhy = "near-cap" | "over-cap-free" | "will-stop" | "will-stop-builder";
+export type BoxWarnWhy =
+  | "near-cap"
+  | "over-cap-free"
+  | "will-stop"
+  | "will-stop-builder"
+  // Told by the guard inside the session (lib/command-guard): one command is
+  // near the limit, or was stopped there while its session went on.
+  | "command-near-limit"
+  | "command-stopped";
 
 export type BoxWarn = {
   name: string;
@@ -582,6 +590,8 @@ export type WarnedLane = {
   heldBytes: number;
   capBytes: number;
   at: string;
+  /** The command it is about, in one or two words (lib/command-guard). */
+  command?: string;
 };
 
 /** How long a stop is still told (a day: after that it is history). */
@@ -610,6 +620,8 @@ const WARN_WHYS: readonly BoxWarnWhy[] = [
   "over-cap-free",
   "will-stop",
   "will-stop-builder",
+  "command-near-limit",
+  "command-stopped",
 ];
 
 export function sanitizeWarnedLanes(raw: unknown): WarnedLane[] {
@@ -636,6 +648,7 @@ export function sanitizeWarnedLanes(raw: unknown): WarnedLane[] {
         heldBytes: s.heldBytes,
         capBytes: s.capBytes,
         at: new Date(s.at).toISOString(),
+        ...(typeof s.command === "string" && s.command ? { command: s.command.slice(0, 80) } : {}),
       });
     }
   }
@@ -734,10 +747,16 @@ export function resumeAfterStopPrompt(why: BoxStopWhy | null, folder: string | n
 }
 
 export function warnedLaneSentence(
-  warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">,
+  warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes" | "command">,
 ): string {
   const held = gb(warn.heldBytes);
   const cap = gb(warn.capBytes);
+  if (warn.why === "command-stopped") {
+    return `${warn.command ?? "A command"} took the session to ${held} of the ${cap} it may have, so Loki stopped that command. The session is still open and its AI tool was told why.`;
+  }
+  if (warn.why === "command-near-limit") {
+    return `${warn.command ?? "A command"} has taken the session to ${held} of the ${cap} it may have. If it needs more, the command is stopped, not the session.`;
+  }
   if (warn.why === "over-cap-free") {
     return `This session holds ${held}, over the ${cap} a session may have. The machine still has free memory, so it was not stopped.`;
   }

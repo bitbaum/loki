@@ -39,13 +39,21 @@ export function healCheckNotice(check: HealCheck | null | undefined, now: number
   ];
 }
 
+function memoryTitle(w: WarnedLane): string | null {
+  const project = baseProjectKey(w.tab);
+  const command = w.command ?? "a command";
+  if (w.why === "command-stopped") return `${project}: ${command} was stopped for memory`;
+  if (w.why === "command-near-limit") return `${project}: ${command} may be stopped for memory`;
+  return isStopNotice(w.why) ? `${project} is about to be stopped for memory` : null;
+}
+
 export function stopNotices(warned: readonly WarnedLane[], now: number): SessionNotice[] {
   return warned
-    .filter((w) => isStopNotice(w.why) && now - Date.parse(w.at) < NOTICE_FRESH_MS)
+    .filter((w) => memoryTitle(w) && now - Date.parse(w.at) < NOTICE_FRESH_MS)
     .map((w) => ({
       tab: w.tab,
       episode: `memory:${w.at}`,
-      title: `${baseProjectKey(w.tab)} is about to be stopped for memory`,
+      title: memoryTitle(w)!,
       line: warnedLaneSentence(w),
     }));
 }

@@ -43,6 +43,7 @@ import {
 import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
+import { startCommandAllowances } from "../desktop/src/main/command-allowance";
 import { startToolUpdates } from "../desktop/src/main/tool-updates";
 import { probeProviderInventory } from "@/lib/agents/provider-inventory";
 import { startSessionHeal } from "../desktop/src/main/session-heal";
@@ -272,6 +273,9 @@ function main(): void {
   startSessionHeal(() => void pushNow());
   startHealCheck(() => void pushNow());
   startBoxWatch(() => void pushNow());
+  // One command that takes too much memory is stopped inside its session,
+  // before the limit takes the session (R137.6).
+  startCommandAllowances(() => void pushNow());
   // The AI tools here stay current, and never change under a working session.
   startToolUpdates(
     () => probeProviderInventory("cloud"),

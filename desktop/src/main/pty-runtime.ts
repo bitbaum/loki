@@ -14,6 +14,7 @@
  * cold start instead. There is no zellij path to fall back to.
  */
 import fs from "fs";
+import os from "os";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
@@ -24,6 +25,7 @@ import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./sessio
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
+import { commandGuardFiles, sealedSessions } from "@/lib/command-guard";
 import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
 import { readConnectorApprovals } from "@/lib/agents/codex";
 import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
@@ -230,6 +232,9 @@ export async function launchAgentPty(
     // nothing, and only the session itself can see its own processes when it
     // is sealed (lib/session-watch).
     watchRecord: sessionWatchFile(tab),
+    // In a sealed session one command that takes too much memory is stopped
+    // alone, before it takes the session with it (R137.6).
+    ...(sealedSessions() ? { guardFiles: commandGuardFiles(os.homedir(), tab) } : {}),
     workspaceId: runnerWorkspaceId(tab),
   });
   forgetWatchdogStop(tab);

@@ -15,6 +15,7 @@ import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import type { AgentEvent, Unsubscribe, WorkspaceHandle } from "@/lib/agent-execution/types";
 import { buildAgentOptionLaunchCommand, type AgentOption } from "@/lib/agent-registry";
 import { sessionWatchPrefix } from "@/lib/session-watch";
+import { commandGuardPrefix, SESSION_BUILD_ENV, type CommandGuardFiles } from "@/lib/command-guard";
 import { AGENT_SHELL_PREFLIGHT } from "./shell-preflight";
 
 export interface ProvisionAgentArgs {
@@ -51,6 +52,11 @@ export interface ProvisionAgentArgs {
    * closed as idle.
    */
   watchRecord?: string;
+  /**
+   * The files through which a sealed session and its builder agree on memory
+   * (lib/command-guard). Given only where the builder writes an allowance.
+   */
+  guardFiles?: CommandGuardFiles;
 }
 
 /**
@@ -84,6 +90,7 @@ export async function provisionAgentWorkspace(
     args: [
       "-lic",
       AGENT_SHELL_PREFLIGHT +
+        (args.guardFiles ? SESSION_BUILD_ENV + commandGuardPrefix(args.guardFiles) : "") +
         (args.watchRecord
           ? sessionWatchPrefix(args.watchRecord, undefined, args.dir) + launchCommand
           : launchCommand),

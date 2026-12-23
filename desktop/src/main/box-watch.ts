@@ -56,6 +56,7 @@ import {
   parseStatusRssBytes,
   type BoxMemoryReading,
 } from "@/lib/agent-execution/box-memory";
+import { sealedSessions } from "@/lib/command-guard";
 import type { LaneContainer } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
 import { sandboxContainerName } from "@/lib/agent-execution/sandbox";
@@ -282,6 +283,33 @@ export function readGroup(): GroupReading | null {
   return { limitBytes: tightest.limit, heldBytes, stalledPercent };
 }
 
+export type LimitLevel = { limitBytes: number; heldBytes: number };
+
+/**
+ * The builder's cgroup and every one above it that has a limit, with what is
+ * held there that cannot be given back. `readGroup` names the smallest limit;
+ * the one that is reached first can be a larger one that others fill too.
+ */
+export function readLimitLevels(): LimitLevel[] {
+  const levels: LimitLevel[] = [];
+  for (let rel = readCgroupPath("self"); rel && rel !== "/"; rel = path.posix.dirname(rel)) {
+    const dir = path.join("/sys/fs/cgroup", rel);
+    const limits = [readNumber(`${dir}/memory.high`), readNumber(`${dir}/memory.max`)].filter(
+      (n): n is number => n !== null && n > 0,
+    );
+    if (limits.length === 0) continue;
+    try {
+      const stat = fs.readFileSync(`${dir}/memory.stat`, "utf8");
+      const of = (key: string) => Number(stat.match(new RegExp(`^${key} (\\d+)`, "m"))?.[1] ?? NaN);
+      const heldBytes = of("anon") + of("shmem");
+      if (Number.isFinite(heldBytes)) levels.push({ limitBytes: Math.min(...limits), heldBytes });
+    } catch {
+      /* unreadable: not a level we can say anything about */
+    }
+  }
+  return levels;
+}
+
 /** One container's own lookup. A timeout is "silent", an error is "unknown". */
 function lookup(name: string): Promise<BoxLookup> {
   return new Promise((resolve) => {
@@ -427,7 +455,7 @@ export function warnedLanes(now = Date.now()): WarnedLane[] {
   return recentWarnings(loadWarns(), now);
 }
 
-function recordWarn(warn: WarnedLane, now: number): void {
+export function recordWarn(warn: WarnedLane, now: number): void {
   warns = recentWarnings([warn, ...loadWarns()], now);
   try {
     fs.mkdirSync(path.dirname(warnsFile()), { recursive: true });
@@ -532,9 +560,7 @@ export function startBoxWatch(
   onStopped: () => void,
   env: Record<string, string | undefined> = process.env,
 ): void {
-  if (env.LOKI_EXECUTOR !== "sandbox" || (env.LOKI_SANDBOX_RUNTIME ?? "").trim() !== "podman") {
-    return;
-  }
+  if (!sealedSessions(env)) return;
   const mode = boxWatchMode(env);
   if (mode === "off") return;
   let memory: BoxWatchMemory = BOX_WATCH_START;
