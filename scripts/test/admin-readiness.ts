@@ -61,7 +61,7 @@ assert.ok(!all.includes(SECRET), "a value leaked into the checklist");
 assert.ok(!all.includes("https://x"), "a checkout address leaked into the checklist");
 
 // It is on the operator's page, with the people list beside it.
-const page = readFileSync("src/app/(app)/admin/page.tsx", "utf8");
+const page = readFileSync("src/app/(app)/admin/[[...screen]]/page.tsx", "utf8");
 assert.match(page, /<ReadinessList rails=\{rails\} \/>/);
 assert.match(page, /<PeopleList people=\{people\} \/>/);
 assert.match(page, /isOperatorUser\(viewer\)\) notFound\(\)/, "still operator-only");

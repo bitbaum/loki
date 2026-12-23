@@ -93,7 +93,7 @@ export function nowCards(input: {
           : w.confirmed > 0
             ? `Nobody new can make an account. ${w.confirmed} ${w.confirmed === 1 ? "person has" : "people have"} confirmed a place on the waitlist${w.waiting > w.confirmed ? `, ${w.waiting - w.confirmed} more have not confirmed yet` : ""}.`
             : "Nobody new can make an account, and nobody has confirmed a place on the waitlist yet.",
-      next: { label: "See sign-ups", href: "#sign-ups" },
+      next: { label: "See sign-ups", href: "/admin/people#sign-ups" },
       status: "Decide",
     });
   }
@@ -102,7 +102,7 @@ export function nowCards(input: {
       id: "no-paying",
       title: "No account pays yet",
       why: "Revenue is nothing until a pass is settled. Plans granted by hand are not revenue.",
-      next: { label: "See plans and revenue", href: "#plans" },
+      next: { label: "See plans and revenue", href: "/admin/money#plans" },
       status: "Watch",
     });
   } else if (paying !== null && paying > 0) {
@@ -113,7 +113,7 @@ export function nowCards(input: {
         metrics.revenue.mrr_gross === null
           ? "Their plans' prices are not in francs, so no monthly figure is shown."
           : `Their plans come to CHF ${metrics.revenue.mrr_gross} a month before fees.`,
-      next: { label: "See plans and revenue", href: "#plans" },
+      next: { label: "See plans and revenue", href: "/admin/money#plans" },
       status: "On track",
     });
   }
