@@ -11,6 +11,7 @@ import {
   WAIT_REQUEST_TIMEOUT_MS,
   type TerminalWaitPhase,
 } from "@/lib/terminal-wait";
+import { noteStartedSession, useStartedSession } from "./started-session";
 
 export type HomeTerminalState =
   /** Not asked for (a project was named, or the builder is not there). */
@@ -157,7 +158,11 @@ export function useHomeFront(
   // it on this machine, so the page shows the sessions instead of waiting.
   const [skipped, setSkipped] = useState<Partial<Record<BuilderChannel, true>>>({});
   const skipHome = useCallback(() => setSkipped((all) => ({ ...all, [channel]: true })), [channel]);
-  const wantedNow = wanted && !skipped[channel];
+  // Someone started a session here: home does not come back in its place
+  // (./started-session). Opening the page again starts over.
+  const started = useStartedSession();
+  useEffect(() => () => noteStartedSession(null), []);
+  const wantedNow = wanted && !skipped[channel] && started === null;
   const home = useHomeTerminal(channel, wantedNow);
   const homeOpen = tabs.some((t) => isHomeTab(t));
   const homeTab = wantedNow && homeOpen ? HOME_TAB : null;
