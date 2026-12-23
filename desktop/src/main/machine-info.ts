@@ -32,7 +32,7 @@ import { boxMemoryCapBytes } from '@/lib/agent-execution/box-watch'
 import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
-import { readProductSwap } from '@/lib/product-swap'
+import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
 import { execFileSync } from 'child_process'
 
 let gpus: MachineGpu[] | null = null
@@ -117,6 +117,7 @@ function localModels(): Promise<{ models?: string[] }> {
   })
 }
 
+const trackSwapGrowth = swapGrowthTracker()
 let software: MachineSoftware | null = null
 
 /**
@@ -171,7 +172,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       },
       ...readDisk(),
       ...readSwap(),
-      productSwap: readProductSwap(undefined, (unit) => {
+      productSwap: trackSwapGrowth(readProductSwap(undefined, (unit) => {
         try {
           const pid = execFileSync('systemctl', ['show', '-p', 'MainPID', '--value', unit], {
             timeout: 2000,
@@ -181,7 +182,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
         } catch {
           return null
         }
-      }),
+      }), Date.now()),
       // Sessions this runner stopped itself in the last day, and why.
       worktrees: await keptWorktrees(),
       stopped: stoppedLanes(),

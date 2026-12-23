@@ -38,7 +38,7 @@ import {
   recordSessionEnd,
   watchdogStopOf,
 } from "./session-ends";
-import { snapshotWorktree, stopKeptLine } from "@/lib/session-snapshot";
+import { snapshotWorktree, stopKeptLine, type SnapshotResult } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
@@ -670,11 +670,16 @@ export function noteSessionEnd(
 }
 
 /** Kill the agent's PTY and release the workspace. */
-export async function terminatePty(tab: string, why: SessionEndWhy = "closed"): Promise<void> {
+export async function terminatePty(
+  tab: string,
+  why: SessionEndWhy = "closed",
+  /** The copy already made, when the caller had to stop the processes first. */
+  copied?: SnapshotResult,
+): Promise<void> {
   // Snapshot uncommitted work before the stop (R67). A failed snapshot is
   // recorded in the log; the stop message must not claim the files were kept
   // unless this check succeeded.
-  const snap = snapshotWorktree(tab, ptyDirForTab(tab));
+  const snap = copied?.ok ? copied : snapshotWorktree(tab, ptyDirForTab(tab));
   if (!snap.ok) console.warn(`[snapshot] ${tab}: ${stopKeptLine(snap)}`);
   // Closed on purpose: it must not come back after the next restart.
   // The end is still written down, so Earlier can say when and why, and

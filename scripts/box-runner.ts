@@ -38,12 +38,15 @@ import {
   launchAgentPty,
   listPtyTabs,
   noteSessionEnd,
+  ptyDirForTab,
 } from "../desktop/src/main/pty-runtime";
+import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { startToolUpdates } from "../desktop/src/main/tool-updates";
 import { probeProviderInventory } from "@/lib/agents/provider-inventory";
 import { startSessionHeal } from "../desktop/src/main/session-heal";
+import { isPersonTab } from "@/lib/home-terminal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
@@ -207,7 +210,18 @@ function main(): void {
     // process is gone, so a session that does not come back still has a
     // reason. One that is reopened is live again and leaves Earlier.
     try {
-      for (const tab of listPtyTabs()) noteSessionEnd(tab, "runner-restart", true);
+      for (const tab of listPtyTabs()) {
+        if (isPersonTab(tab)) {
+          noteSessionEnd(tab, "runner-restart", true);
+          continue;
+        }
+        // Copied before the process is gone, like every other stop (R67).
+        const copied = snapshotWorktree(tab, ptyDirForTab(tab), SNAPSHOT_URGENT_MS);
+        noteSessionEnd(tab, "runner-restart", true, {
+          filesKept: copied.ok,
+          ...(copied.ok ? { snapshotDir: copied.dir } : { snapshotFailed: copied.reason }),
+        });
+      }
     } catch {
       /* best-effort */
     }

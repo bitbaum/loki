@@ -177,6 +177,7 @@ export function TerminalLaunchPending({
     tabOpen: false,
   });
   const failed = view.kind === "failed";
+  const held = launchStatus?.held?.code === "builder-full";
   const holder = launchStatus?.held?.holder ?? null;
   const [freeing, setFreeing] = useState<"no" | "armed" | "closing" | "failed">("no");
   // Closing ends somebody's work, so the first tap only asks.
@@ -226,6 +227,18 @@ export function TerminalLaunchPending({
             <p role="alert" className="ui-error-xs">
               It could not be closed. Try again.
             </p>
+          )}
+        </div>
+      )}
+      {!failed && commandId && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" className="ui-btn-secondary" onClick={onBack}>
+            Cancel
+          </button>
+          {held && !holder && (
+            <Link href="/compute" className="ui-btn-secondary">
+              See what holds the place
+            </Link>
           )}
         </div>
       )}

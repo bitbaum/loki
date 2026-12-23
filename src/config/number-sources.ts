@@ -153,7 +153,7 @@ const sources = {
     label: "Swap by product",
     means:
       "How much of each live product's memory the server has moved to disk. A product that holds much of it answers more slowly.",
-    from: "The server reads it from the operating system's record of each product's main process.",
+    from: "The server reads it from the operating system's record of each product's whole service, or of its main process where the service is not counted. Growth of more than 200 MB in six hours is marked.",
     age: EVERY_REPORT,
   },
   "product-limits": {

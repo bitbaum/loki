@@ -42,6 +42,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { noteBoxMemory } from "./session-ends";
+import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { lokiStateFile } from "@/lib/agent-execution/state-dir";
 import {
   cgroupIsTheBox,
@@ -61,6 +62,7 @@ import {
   tellSession,
   listPtyTabs,
   noteSessionEnd,
+  ptyDirForTab,
   ptyLastOutputAt,
   runnerWorkspaceId,
   terminatePty,
@@ -388,13 +390,14 @@ export function stoppedLanes(now = Date.now()): StoppedLane[] {
   return recentStops(loadStops(), now);
 }
 
-function recordStop(tab: string, stop: BoxStop, now: number): void {
+function recordStop(tab: string, stop: BoxStop, now: number, filesKept?: boolean): void {
   const row: StoppedLane = {
     tab,
     why: stop.why,
     at: new Date(now).toISOString(),
     ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
     ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+    ...(filesKept === undefined ? {} : { filesKept }),
   };
   stops = recentStops([row, ...loadStops()], now);
   try {
@@ -456,11 +459,18 @@ async function stopBox(stop: BoxStop, now: number): Promise<void> {
   // process exits within the grace below, and that exit used to be recorded
   // first, as a crash; the stop then found no session and was never told.
   const sessionTab = stop.tab && isPtyBacked(stop.tab) ? stop.tab : null;
-  if (sessionTab) {
-    recordStop(sessionTab, stop, now);
+  // Its uncommitted files are copied first too, while nothing has been killed
+  // (R67); briefly, because the machine may be short of memory.
+  const copied = sessionTab
+    ? snapshotWorktree(sessionTab, ptyDirForTab(sessionTab), SNAPSHOT_URGENT_MS)
+    : undefined;
+  if (sessionTab && copied) {
+    recordStop(sessionTab, stop, now, copied.ok);
     noteSessionEnd(sessionTab, stop.why, true, {
       heldBytes: stop.heldBytes,
       capBytes: stop.capBytes,
+      filesKept: copied.ok,
+      ...(copied.ok ? { snapshotDir: copied.dir } : { snapshotFailed: copied.reason }),
     });
   } else {
     // A stop that matches no open session is written down too: the 22 Dec
@@ -491,7 +501,7 @@ async function stopBox(stop: BoxStop, now: number): Promise<void> {
   }
   if (sessionTab) {
     // Ends the session like a closed tab: forgotten, its container removed.
-    await terminatePty(sessionTab, stop.why).catch((e) =>
+    await terminatePty(sessionTab, stop.why, copied).catch((e) =>
       console.warn(`[box-watch] ${sessionTab}: ${e instanceof Error ? e.message : String(e)}`),
     );
   } else {

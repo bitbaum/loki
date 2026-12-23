@@ -568,10 +568,13 @@ export type StoppedLane = {
   /** What it held and what it may hold, when the stop measured them. */
   heldBytes?: number;
   capBytes?: number;
+  /** Whether its uncommitted files were copied before the stop (R67). Absent
+   *  when the runner did not say. */
+  filesKept?: boolean;
 };
 
 /** A stop as the words need it: the reason, and the sizes where known. */
-export type StoppedWhy = Pick<StoppedLane, "why" | "heldBytes" | "capBytes">;
+export type StoppedWhy = Pick<StoppedLane, "why" | "heldBytes" | "capBytes" | "filesKept">;
 
 export type WarnedLane = {
   tab: string;
@@ -679,6 +682,7 @@ export function sanitizeStoppedLanes(raw: unknown): StoppedLane[] {
         at: new Date(s.at).toISOString(),
         ...(heldBytes !== undefined ? { heldBytes } : {}),
         ...(capBytes !== undefined ? { capBytes } : {}),
+        ...(typeof s.filesKept === "boolean" ? { filesKept: s.filesKept } : {}),
       });
     }
   }
@@ -698,15 +702,20 @@ export function stopUsedWords(stop: { heldBytes?: number; capBytes?: number }): 
  */
 export function stoppedLaneSentence(stop: StoppedWhy): string {
   const used = stopUsedWords(stop);
+  // "Its files are kept" only when nothing says otherwise (R67).
+  const kept =
+    stop.filesKept === false
+      ? "Its conversation is kept, but Loki could not copy its uncommitted files before the stop, so check them first; Resume starts it again."
+      : "Its files and its conversation are kept; Resume starts it again in the same folder.";
   switch (stop.why) {
     case "not-answering":
-      return "Loki stopped this session because it had stopped answering. Its files and its conversation are kept; Resume starts it again in the same folder.";
+      return `Loki stopped this session because it had stopped answering. ${kept}`;
     case "over-memory":
       if (used)
-        return `Stopped by Loki: ${used}. Loki stops a session that needs more memory than it may have when the machine runs short. Its files and its conversation are kept; Resume starts it again in the same folder.`;
-      return "Loki stopped this session because one step used more memory than a session may have. Its files and its conversation are kept; Resume starts it again in the same folder.";
+        return `Stopped by Loki: ${used}. Loki stops a session that needs more memory than it may have when the machine runs short. ${kept}`;
+      return `Loki stopped this session because one step used more memory than a session may have. ${kept}`;
     case "builder-at-limit":
-      return "Loki stopped this session because the machine ran out of memory and this session held the most. Its files and its conversation are kept; Resume starts it again in the same folder.";
+      return `Loki stopped this session because the machine ran out of memory and this session held the most. ${kept}`;
   }
 }
 

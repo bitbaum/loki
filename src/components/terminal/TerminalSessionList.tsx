@@ -10,6 +10,7 @@ import { ChevronDown } from "lucide-react";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { SESSION_KEEP_LINE } from "@/lib/session-keep";
+import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
 import { EarlierAction } from "./EarlierAction";
 import { readableTabName } from "./terminal-tab-order";
 import {
@@ -185,6 +186,7 @@ export function TerminalSessionList({
   if (owned.length === 0 && outside.length === 0) return null;
   const live = owned.filter((s) => s.liveness === "live_pty");
   const resumable = earlierNewestFirst(owned.filter((s) => s.liveness === "ended_resumable"));
+  const waiting = waitingStarts(sessions);
   const asking = live.filter((s) => s.state === "waiting").length;
 
   async function resume(s: SessionIndexRow) {
@@ -304,7 +306,7 @@ export function TerminalSessionList({
         <span className={asking ? "ui-dot-warning" : "ui-dot-neutral"} aria-hidden="true" />
         {asking
           ? `${asking} asking you`
-          : `${live.length} open${resumable.length ? ` · ${resumable.length} to resume` : ""}${
+          : `${live.length} open${waiting.length ? ` · ${waiting.length} waiting` : ""}${resumable.length ? ` · ${resumable.length} to resume` : ""}${
               outside.length ? ` · ${outside.length} outside Loki` : ""
             }`}
         <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -319,6 +321,27 @@ export function TerminalSessionList({
             <>
               <h2 className="ui-term-sessions-head">Open now</h2>
               <ul>{live.map(row)}</ul>
+            </>
+          )}
+          {waiting.length > 0 && (
+            <>
+              <h2 className="ui-term-sessions-head">Waiting to start</h2>
+              <ul>
+                {waiting.map((s) => (
+                  <WaitingStartRow
+                    key={s.id}
+                    session={s}
+                    name={sessionLine(s, timeZone)}
+                    classes={{
+                      row: "ui-term-session-row",
+                      title: "ui-term-session-title",
+                      meta: "ui-term-session-meta",
+                      action: "ui-btn-secondary ui-term-session-resume",
+                    }}
+                    onChanged={onChanged}
+                  />
+                ))}
+              </ul>
             </>
           )}
           {resumable.length > 0 && (

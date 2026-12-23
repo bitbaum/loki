@@ -206,7 +206,10 @@ export function LiveProducts({
           {held.map((row) => (
             <div key={row.unit}>
               <dt>{row.unit}</dt>
-              <dd>{row.swapMb === null ? "Not reported" : `${row.swapMb} MB`}</dd>
+              <dd>
+                {row.swapMb === null ? "Not reported" : `${row.swapMb} MB`}
+                {row.grewMb ? ` · grew by ${row.grewMb} MB in the last six hours` : ""}
+              </dd>
             </div>
           ))}
         </dl>

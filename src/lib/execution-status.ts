@@ -248,7 +248,12 @@ export type SessionWaitingReason =
   /** Its AI tool has no usage left (lib/handoff). */
   | "limit"
   | null;
-export type SessionLiveness = "live_pty" | "ended_resumable" | "ended";
+export type SessionLiveness =
+  | "live_pty"
+  | "ended_resumable"
+  | "ended"
+  /** Asked for and not on a computer yet: it waits its turn (R33). */
+  | "waiting_start";
 
 export const SESSION_STATE_LABEL: Record<SessionState, string> = {
   working: "Working",

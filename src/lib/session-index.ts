@@ -45,6 +45,7 @@ function stoppedFacts(stop: SessionStopped): SessionStopped {
     at: stop.at,
     ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
     ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+    ...(stop.filesKept === undefined ? {} : { filesKept: stop.filesKept }),
   };
 }
 

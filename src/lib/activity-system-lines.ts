@@ -22,7 +22,56 @@ export type SystemLineKind =
   /** Reserved: written when work is moved between machines (R12). */
   | "machine_move"
   /** A machine was cleaned up (R12, R74, 7.4). */
-  | "machine_cleanup";
+  | "machine_cleanup"
+  /** A new session was held, started, cancelled or refused (R33). */
+  | "launch";
+
+/** One New session start, as the queue has it. */
+export type LaunchFacts = {
+  id: string;
+  tab: string;
+  /** Its name, or the project. */
+  title: string;
+  askedAt: Date;
+  heldAt: Date | null;
+  /** Why it was held, as a sentence. */
+  heldLine: string | null;
+  endedAt: Date | null;
+  ok: boolean;
+  cancelled: boolean;
+  error: string | null;
+};
+
+function launchLines(l: LaunchFacts): SystemLine[] {
+  const base = {
+    kind: "launch" as const,
+    href: `/terminal?tab=${encodeURIComponent(l.tab)}`,
+    tone: "neutral" as const,
+  };
+  const out: SystemLine[] = [];
+  if (l.heldAt)
+    out.push({
+      ...base,
+      id: `launch:${l.id}:held`,
+      at: l.heldAt.toISOString(),
+      text: `“${l.title}” had to wait. ${l.heldLine ?? "There was no free place."}`,
+    });
+  if (l.endedAt)
+    out.push({
+      ...base,
+      id: `launch:${l.id}:end`,
+      at: l.endedAt.toISOString(),
+      ...(l.cancelled
+        ? { text: `“${l.title}” was cancelled before it started.` }
+        : l.ok
+          ? { text: `“${l.title}” started.` }
+          : {
+              text: `“${l.title}” could not start${l.error ? `: ${l.error}` : "."}`,
+              tone: "warning" as const,
+            }),
+    });
+  return out;
+}
 
 export type SystemLine = {
   id: string;
@@ -43,10 +92,14 @@ export function systemLines(input: {
     warned?: readonly WarnedLane[];
     lastCleanup?: CleanupRecord | null;
   }>;
+  /** New session starts, newest first. */
+  launches?: readonly LaunchFacts[];
   /** Only what happened at or after this time. */
   sinceMs: number;
 }): SystemLine[] {
-  const lines: SystemLine[] = [];
+  const lines: SystemLine[] = (input.launches ?? [])
+    .flatMap(launchLines)
+    .filter((line) => Date.parse(line.at) >= input.sinceMs);
   for (const event of input.watchdog) {
     if (!event.text || event.at.getTime() < input.sinceMs) continue;
     lines.push({

@@ -1,6 +1,7 @@
 "use client";
 
 import { CancelRunButton } from "@/components/activity/CancelRunButton";
+import { CancelStartButton } from "./CancelStartButton";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 
 /**
@@ -31,6 +32,13 @@ export function EarlierAction({
         runId={s.resuming.runId}
         what={`resuming ${name}`}
         running={false}
+        className={className}
+        onCancelled={onChanged}
+      />
+    ) : s.resuming.commandId ? (
+      <CancelStartButton
+        commandId={s.resuming.commandId}
+        what={`starting ${name}`}
         className={className}
         onCancelled={onChanged}
       />
