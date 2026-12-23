@@ -76,6 +76,9 @@ for (const p of [
   "/.well-known/fleet-release.json",
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/api/mcp",
+  // An agent reads how to connect before anyone has signed in.
+  "/agent-setup/prompt.md",
+  "/agent-setup/marketplace.json",
   // A prospect preview: the route checks the access code itself.
   "/p/francesco-tarallo/index.html",
   "/p/francesco-tarallo/img/portrait.jpg",
@@ -106,6 +109,8 @@ for (const p of [
   "/api/actions/8337d0fe/decision",
   "/api/me/preferences",
   "/agent",
+  "/agent-setup",
+  "/agent-setupx",
   "/activity",
   "/about",
   // The MCP exemption is for that endpoint, not for its neighbours.

@@ -1,0 +1,18 @@
+{
+  "name": "loki",
+  "description": "Connect an AI agent to Loki: your projects, the agents working on them, your calendar and your approvals.",
+  "owner": { "name": "Loki", "url": "https://loki.orangecat.ch" },
+  "plugins": [
+    {
+      "name": "loki",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/bitbaum/loki.git",
+        "path": "public/agent-setup/plugin"
+      },
+      "description": "The Loki connection and two short skills: sending work to a project, and bookings and approvals.",
+      "homepage": "https://loki.orangecat.ch/agent-setup/prompt.md",
+      "license": "MIT"
+    }
+  ]
+}

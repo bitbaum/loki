@@ -2,8 +2,8 @@
 
 ---
 created_date: 2026-09-28
-last_modified_date: 2026-09-28
-last_modified_summary: First version — remote MCP endpoint, OrangeCat OAuth, six tools.
+last_modified_date: 2026-12-23
+last_modified_summary: The agent setup page and the Claude Code plugin.
 ---
 
 AI apps can message Loki directly and have it act: claude.ai and ChatGPT
@@ -27,8 +27,21 @@ there and approve the scopes, and Loki appears in the tools menu.
 **ChatGPT** — Settings → Apps & Connectors → Advanced → enable *Developer
 mode*, then *Create* a connector with the same URL and OAuth authentication.
 
-**Claude Code** — with an agent token from Loki → Settings → Agent → Agent
-Tokens:
+**Any coding agent, by itself** — give it one line:
+
+> Fetch and follow https://loki.orangecat.ch/agent-setup/prompt.md
+
+That page, its plugin marketplace and the plugin (the connection plus two short
+skills) are the files in `public/agent-setup/`. In Claude Code it comes down to
+`claude plugin marketplace add https://loki.orangecat.ch/agent-setup/marketplace.json`,
+`claude plugin install loki@loki`, and the OrangeCat sign-in from `/mcp`.
+`scripts/test/agent-setup.ts` holds the files to `src/config/mcp.ts`;
+`scripts/ci/check-agent-setup-live.sh` does the install against the live site
+weekly. Raise `version` in the plugin's `plugin.json` when a skill changes, or
+people who already installed it keep the old one.
+
+**Claude Code on a machine with no browser** — with an agent token from Loki →
+Settings → Agent → Agent Tokens:
 
 ```bash
 claude mcp add --transport http loki https://loki.orangecat.ch/api/mcp \
