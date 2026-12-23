@@ -12,6 +12,7 @@ import { filterByQuery, type SearchSpec } from "@/lib/search";
 import type { EventRow } from "@/db/queries/events";
 import { EventSheet } from "./EventSheet";
 import { NewEventButton } from "./NewEventButton";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
 
 const EVENT_SEARCH_SPEC: SearchSpec<EventRow> = {
   fields: [
@@ -119,9 +120,12 @@ export function EventsList({
   return (
     <PageLayout
       title="Events"
-      maxWidth="max-w-2xl"
-      action={<NewEventButton onCreated={onCreated} existingTypes={kinds} />}
+      subtitle="Deadlines and opportunities."
+      action={
+        <NewEventButton onCreated={onCreated} existingTypes={kinds} triggerLabel="Add an event" />
+      }
     >
+      <PrivateAreaNote />
       {items.length === 0 && archived.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
@@ -184,7 +188,9 @@ export function EventsList({
           </Section>
 
           {undated.length > 0 && <Section title="No date yet">{rows(undated)}</Section>}
-          {past.length > 0 && <Section title="Already happened">{rows(past, true)}</Section>}
+          <Section title="Past">
+            {past.length > 0 ? rows(past, true) : <EmptyState>Past events fold here.</EmptyState>}
+          </Section>
 
           {archived.length > 0 && (
             <Section

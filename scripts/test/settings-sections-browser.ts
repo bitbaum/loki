@@ -77,14 +77,16 @@ async function main() {
       "Admin",
     ]);
     assert.deepEqual(await visiblePanels(page), [
-      "ProfileSettings",
-      "AccountSettings",
       "AppearanceSettings",
       "VoiceSettings",
       "LocationSettings",
       "PrivacySettings",
       "InstallHelpCard",
     ]);
+    await page.getByRole("button", { name: "Edit name" }).click();
+    assert.ok((await visiblePanels(page)).includes("ProfileSettings"), "Edit opens the name form");
+    await page.getByRole("button", { name: "Change email and password" }).click();
+    assert.ok((await visiblePanels(page)).includes("AccountSettings"), "Change opens sign-in");
     assert.deepEqual(await page.locator(".ui-settings-part-title").allInnerTexts(), [
       "Profile",
       "Sign-in",
@@ -194,7 +196,7 @@ async function main() {
     await page.waitForTimeout(300);
     const shown = await visiblePanels(page);
     assert.ok(!shown.includes("AiFleetSettings") && !shown.includes("AiQuotaSettings"));
-    assert.ok(shown.includes("ProfileSettings"), "it shows You");
+    assert.ok(shown.includes("AppearanceSettings"), "it shows You");
   } finally {
     await member.close();
   }

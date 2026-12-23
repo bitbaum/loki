@@ -13,7 +13,7 @@ export const metadata = { title: "On its way live" };
 export default async function InFlightPage() {
   await requirePageUserId();
   return (
-    <PageLayout title="Activity">
+    <PageLayout title="Activity" kind="split">
       <InFlightBoard />
     </PageLayout>
   );

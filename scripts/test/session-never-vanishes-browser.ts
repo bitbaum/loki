@@ -200,10 +200,12 @@ async function main() {
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.match(phoneText, /Bitbaum · Box operation for the studio/);
   assert.match(phoneText, /Solon · Finish Solon PR #704 law-change drafts/);
-  assert.match(phoneText, /Loki · Untitled session/);
+  assert.match(phoneText, /Loki/);
+  assert.doesNotMatch(phoneText, /Untitled session/);
   assert.match(phoneText, /Loki · Make Loki the place/);
   assert.doesNotMatch(phoneText, /fc\/32ce015b/);
-  assert.match(phoneText, /folder unknown/);
+  assert.doesNotMatch(phoneText, /folder unknown/);
+  assert.doesNotMatch(phoneText, /…\/dev\//);
   assert.match(phoneText, /today \d{2}:\d{2}|yesterday \d{2}:\d{2}/);
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.doesNotMatch(phoneText, /Substrata · Continue draft PR substrata#431 \(branch/);
@@ -215,11 +217,11 @@ async function main() {
   await phoneTitle.hover();
   await phone.getByRole("tooltip").waitFor();
   assert.match((await phone.getByRole("tooltip").innerText()) ?? "", /branch fc\/32ce015b/);
-  const untitledBtn = phone.getByRole("button", { name: /Untitled session/ });
+  const lokiBtn = phone.getByRole("button", { name: /^Loki/ });
   assert.equal(
-    (await untitledBtn.count()) > 0,
+    (await lokiBtn.count()) > 0,
     true,
-    "an untitled title is a button that opens the session",
+    "a session with no task is still a button that opens it",
   );
   const resume = phone.getByRole("button", { name: "Resume" }).first();
   const box = await resume.boundingBox();
@@ -233,11 +235,12 @@ async function main() {
   assert.match(wideText, /Substrata · Continue draft PR substrata#431/);
   assert.match(wideText, /Bitbaum · Box operation for the studio/);
   assert.match(wideText, /Solon · Finish Solon PR #704 law-change drafts/);
-  assert.match(wideText, /Loki · Untitled session/);
+  assert.match(wideText, /Loki/);
+  assert.doesNotMatch(wideText, /Untitled session/);
   assert.match(wideText, /Loki · Make Loki the place/);
   assert.doesNotMatch(wideText, /fc\/32ce015b/);
-  assert.match(wideText, /folder unknown/);
-  assert.match(wideText, /…\/dev\/substrata/);
+  assert.doesNotMatch(wideText, /folder unknown/);
+  assert.doesNotMatch(wideText, /…\/dev\/substrata/);
   const resumes = wide.locator(".ui-term-sidebar-resume");
   const firstResume = await resumes.nth(0).boundingBox();
   const secondResume = await resumes.nth(1).boundingBox();

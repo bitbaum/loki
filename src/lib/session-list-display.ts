@@ -219,17 +219,36 @@ export function untitledSessionTitle(
   return day ? `Untitled session, ${day}` : "Untitled session";
 }
 
-/** "Heidi · drills and verb forms" — project, then the short human title. */
+export type SessionNameFacts = {
+  folder?: string | null;
+  branch?: string | null;
+};
+
+/** Project, then branch. A folder path is not a name a person reads. */
+export function sessionPlaceName(project: string, facts?: SessionNameFacts): string {
+  const branch = facts?.branch?.trim() || null;
+  return [project, branch].filter(Boolean).join(" · ");
+}
+
+/** "Heidi · drills and verb forms" — project, then the short human title.
+ *  With no task, the place: project, folder and branch. Never "Untitled session". */
 export function sessionDisplayTitle(
   project: string,
   rawTitle: string | null | undefined,
   at?: string | null,
   timeZone = SESSION_DISPLAY_TZ,
+  facts?: SessionNameFacts,
 ): string {
+  const place = sessionPlaceName(project, facts);
   const untitled = untitledSessionTitle(at, timeZone);
   const human = humanSessionTitle(rawTitle, untitled);
-  if (!human || human === project || human.toLowerCase() === project.toLowerCase()) {
-    return `${project} · ${untitled}`;
+  if (
+    !human ||
+    human === untitled ||
+    human === project ||
+    human.toLowerCase() === project.toLowerCase()
+  ) {
+    return place;
   }
   return `${project} · ${human}`;
 }

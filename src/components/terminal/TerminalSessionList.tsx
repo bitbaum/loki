@@ -16,7 +16,6 @@ import { EarlierAction } from "./EarlierAction";
 import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
   fullSessionTitle,
@@ -111,6 +110,8 @@ export function sessionLine(
   s: Pick<SessionIndexRow, "projectKey" | "title"> & {
     lastActivityAt?: string | null;
     ended?: { at: string } | null;
+    folder?: string | null;
+    branch?: string | null;
   },
   timeZone?: string,
 ): string {
@@ -119,6 +120,7 @@ export function sessionLine(
     s.title,
     s.ended?.at ?? s.lastActivityAt,
     timeZone,
+    { folder: s.folder, branch: s.branch },
   );
 }
 
@@ -127,14 +129,24 @@ export function sessionFullTitle(
   s: Pick<SessionIndexRow, "projectKey" | "title"> & {
     lastActivityAt?: string | null;
     ended?: { at: string } | null;
+    folder?: string | null;
+    branch?: string | null;
   },
   timeZone?: string,
 ): string {
   const project = readableTabName(s.projectKey);
   const untitled = untitledSessionTitle(s.ended?.at ?? s.lastActivityAt, timeZone);
   const full = fullSessionTitle(s.title, untitled);
-  if (!full || full === project || full.toLowerCase() === project.toLowerCase()) {
-    return `${project} · ${untitled}`;
+  if (
+    !full ||
+    full === untitled ||
+    full === project ||
+    full.toLowerCase() === project.toLowerCase()
+  ) {
+    return sessionDisplayTitle(project, null, s.ended?.at ?? s.lastActivityAt, timeZone, {
+      folder: s.folder,
+      branch: s.branch,
+    });
   }
   return `${project} · ${full}`;
 }
@@ -232,7 +244,7 @@ export function TerminalSessionList({
           <span className="ui-term-session-meta">
             {ended
               ? [
-                  earlierFolderLine(s.folder),
+                  s.branch,
                   status!.reason,
                   s.providerName ?? s.provider,
                   machineNameFor(names, s.machine),
@@ -267,12 +279,7 @@ export function TerminalSessionList({
               Last action {s.activity.lastAction}
             </span>
           )}
-          {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
-          {s.folder && !ended && (
-            <span className="ui-term-session-folder" title={s.folder}>
-              {folderTail(s.folder)}
-            </span>
-          )}
+          {s.branch && !ended && <span className="ui-term-session-folder">{s.branch}</span>}
         </span>
         {!s.tab ? null : s.liveness === "live_pty" ? (
           <button

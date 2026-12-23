@@ -110,6 +110,7 @@ export function TerminalLaunch({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startedAs, setStartedAs] = useState<string | null>(null);
+  const [startWarning, setStartWarning] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -244,7 +245,9 @@ export function TerminalLaunch({
         ...(permission ? { permission } : {}),
       });
       if (!response.ok) await throwApiError(response, "The session could not open.");
-      const { commandId } = (await response.json()) as { commandId?: string };
+      const started = (await response.json()) as { commandId?: string; warning?: string };
+      const { commandId } = started;
+      setStartWarning(started.warning ?? null);
       setStartedAs(tool.label);
       onStarted?.(tab, commandId);
     } catch (e) {
@@ -304,15 +307,7 @@ export function TerminalLaunch({
   };
 
   if (startedAs) {
-    return (
-      <p
-        className="flex items-center justify-center gap-2 text-center text-sm text-text-secondary"
-        role="status"
-      >
-        <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden="true" />
-        Opening {startedAs} in “{project?.name ?? ""}” — the session appears here in a moment.
-      </p>
-    );
+    return <LaunchStarted tool={startedAs} project={project?.name ?? ""} warning={startWarning} />;
   }
 
   return (
@@ -596,6 +591,33 @@ export function TerminalLaunch({
         </>
       )}
       {error && <p className="ui-error">{error}</p>}
+    </div>
+  );
+}
+
+function LaunchStarted({
+  tool,
+  project,
+  warning,
+}: {
+  tool: string;
+  project: string;
+  warning: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p
+        className="flex items-center justify-center gap-2 text-center text-sm text-text-secondary"
+        role="status"
+      >
+        <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden="true" />
+        Opening {tool} in “{project}” — the session appears here in a moment.
+      </p>
+      {warning && (
+        <p className="text-center text-sm text-text-secondary" role="status">
+          {warning}
+        </p>
+      )}
     </div>
   );
 }

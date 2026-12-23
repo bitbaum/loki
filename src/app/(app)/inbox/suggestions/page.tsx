@@ -16,7 +16,7 @@ export const metadata = { title: NAV.suggestions.label };
 export default async function SuggestionsPage() {
   await requirePageUserId();
   return (
-    <PageLayout title={NAV.control.label}>
+    <PageLayout title={NAV.control.label} kind="split">
       <SuggestionsBoard />
     </PageLayout>
   );

@@ -116,18 +116,17 @@ async function main() {
       const list = page.getByRole("region", { name: "Sessions" });
       await list.waitFor();
       const text = (await list.innerText()).replace(/\s+/g, " ");
-      // Open now: its state, AI tool, machine and folder.
-      assert.match(
-        text,
-        /Open now .*The checkout.* Asking you · Claude Code · g-laptop …\/corner-shop\/11111111-2222-4333-8444-555555555555 Open/,
-      );
+      // Open now: its state, AI tool and machine. A folder path is not a name.
+      assert.match(text, /Open now .*The checkout.* Asking you · Claude Code · g-laptop Open/);
+      assert.doesNotMatch(text, /corner-shop\/11111111/);
       assert.match(text, /Ended, can be resumed .*Receipts by mail.* Resume/);
       // Started outside Loki: listed as reported, and nothing pretends to open them.
       assert.match(
         text,
-        /On your machines, started outside Loki .*weekly notes.* Working · Claude Code · g-laptop .*…\/g\/notes/,
+        /On your machines, started outside Loki .*weekly notes.* Working · Claude Code · g-laptop/,
       );
-      assert.match(text, /Open · Codex · g-laptop …\/dev\/corner-shop/);
+      assert.match(text, /Open · Codex · g-laptop/);
+      assert.doesNotMatch(text, /…\/dev\/corner-shop/);
       assert.match(text, /Listed as their AI tool reports them\. They cannot be opened here yet\./);
       const outside = list.locator("ul").nth(2);
       assert.equal(

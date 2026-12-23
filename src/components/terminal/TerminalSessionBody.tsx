@@ -1,4 +1,7 @@
+"use client";
+
 import type { ComponentProps, ReactNode } from "react";
+import { useFetch } from "@/hooks/use-fetch";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
@@ -8,8 +11,12 @@ import { TerminalLaunchPending, type useTerminalAttachment } from "./terminal-at
 import { TerminalEmpty } from "./TerminalEmpty";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { TerminalSessionMiss } from "./TerminalSessionMiss";
+import { STATE_DOT, STATE_WORD } from "./session-state";
+import { readableTabName } from "./terminal-tab-order";
+import { cn } from "@/lib/utils";
 import type { useTerminalSource } from "./use-terminal-source";
 import type { useSessionStrip } from "./use-session-index";
+import type { SessionIndexRow } from "@/lib/session-index-load";
 
 type Attachment = ReturnType<typeof useTerminalAttachment>;
 type NothingOpen = ComponentProps<typeof TerminalEmpty>["nothingOpen"];
@@ -30,11 +37,14 @@ export function TerminalSessionBody({
   agents: NothingOpen["resume"]["agents"];
   onStarted: NothingOpen["resume"]["onStarted"];
   initialTab: string | null | undefined;
-  sessions: ComponentProps<typeof TerminalSessionMiss>["sessions"];
+  sessions: readonly SessionIndexRow[];
   stripTabs: ReturnType<typeof useSessionStrip>["stripTabs"];
   nothingOpen: Omit<NothingOpen, "resume" | "plainShell">;
   children: (tab: string, transport: NonNullable<Attachment["transport"]>) => ReactNode;
 }) {
+  const { data: projectDirs } = useFetch<{
+    projects?: { name: string; dirPath: string | null }[];
+  }>("/api/agent/projects");
   const {
     source,
     sources,
@@ -134,11 +144,76 @@ export function TerminalSessionBody({
       />
     );
   }
+  // Opening /terminal names no session (R134-13.17). Tabs may already be
+  // listed; attaching none of them is the list, not a session still opening.
+  if (!activeTab) {
+    const placeOf = (tab: string) => {
+      const fromSession = sessions.find(
+        (s) =>
+          s.folder &&
+          (s.tab?.toLowerCase() === tab.toLowerCase() ||
+            s.projectKey.toLowerCase() === tab.toLowerCase()),
+      );
+      if (fromSession) return fromSession;
+      const project = projectDirs?.projects?.find(
+        (p) => p.name.toLowerCase() === tab.toLowerCase(),
+      );
+      return project?.dirPath
+        ? { title: null, folder: project.dirPath, branch: null as string | null }
+        : null;
+    };
+    const open = sessions.filter(
+      (s) => s.tab && tabs.some((tab) => tab.toLowerCase() === s.tab!.toLowerCase()),
+    );
+    const pick =
+      open.length > 0
+        ? open.map((s) => ({
+            id: s.tab!,
+            title: readableTabName(s.projectKey || s.tab || ""),
+            meta: [STATE_WORD[s.state], s.branch].filter(Boolean).join(" · "),
+            state: s.state,
+          }))
+        : tabs.map((tab) => {
+            const place = placeOf(tab);
+            return {
+              id: tab,
+              title: readableTabName(tab),
+              meta: ["Starting", place?.branch].filter(Boolean).join(" · "),
+              state: "queued" as const,
+            };
+          });
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col items-stretch justify-start gap-3 overflow-y-auto p-4">
+        <p className="text-sm text-text-secondary">Pick a session from the list.</p>
+        {pick.length > 0 && (
+          <ul className="w-full max-w-xl">
+            {pick.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className={cn("ui-term-sidebar-row")}
+                  onClick={() => setUserSelection(row.id)}
+                >
+                  <span className="ui-term-sidebar-mark" aria-hidden="true">
+                    <span className={STATE_DOT[row.state]} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <span className="ui-term-sidebar-title">{row.title}</span>
+                    {row.meta ? <span className="ui-term-sidebar-meta">{row.meta}</span> : null}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   // A source switch can briefly leave the previous source's selected tab in
   // state while the new source already has a different tab list. Rendering
   // TerminalView in that gap used to pass a null transport and crash on
   // `transport.key`. Keep the page usable and explain what is settling.
-  if (!activeTab || !transport) {
+  if (!transport) {
     return (
       <div className="ui-empty-page">
         <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />

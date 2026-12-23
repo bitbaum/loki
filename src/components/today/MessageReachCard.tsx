@@ -14,7 +14,7 @@ export function MessageReachCard({
   actionId,
   name,
   personId,
-  channel,
+  channel: _channel,
   address,
   body,
   profession,
@@ -48,11 +48,7 @@ export function MessageReachCard({
           {name}
         </Link>
         {profession && <p className="text-xs text-text-secondary">{profession}</p>}
-        {address && (
-          <p className="mt-0.5 text-xs text-text-secondary">
-            {channel ?? "channel"}: {address}
-          </p>
-        )}
+        {address && <p className="mt-0.5 text-xs text-text-secondary">{address}</p>}
       </div>
       {body && (
         <p className="whitespace-pre-wrap rounded-md border border-border-subtle bg-surface-page px-3 py-2 text-sm text-text-secondary">

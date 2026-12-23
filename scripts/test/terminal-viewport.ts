@@ -186,8 +186,8 @@ eq(
 );
 eq(
   resolveTabAttachment({ selected: null, tabs: RUNNING, loading: false }),
-  { activeTab: "sbb-lost-found", deepLinkMiss: false },
-  "with no deep link, first tab is a fine default",
+  { activeTab: null, deepLinkMiss: false },
+  "with no deep link, the list is shown and no session is attached",
 );
 eq(
   resolveTabAttachment({

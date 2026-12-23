@@ -163,22 +163,22 @@ check("an empty window says so plainly", () => {
 console.log("\ncomputeMomentum");
 
 check("refuses to call a tiny change a trend", () => {
-  assert.equal(computeMomentum(2, 1).label, "about the same as last window");
+  assert.equal(computeMomentum(2, 1).label, "about the same as the window before");
 });
 
 check("reports a real swing with its direction", () => {
-  assert.equal(computeMomentum(20, 10).label, "100% busier than last window");
-  assert.equal(computeMomentum(5, 20).label, "75% quieter than last window");
+  assert.equal(computeMomentum(20, 10).label, "20 runs, up from 10 runs the window before");
+  assert.equal(computeMomentum(5, 20).label, "5 runs, down from 20 runs the window before");
 });
 
 check("a huge swing is told as counts, not '967% busier'", () => {
-  assert.equal(computeMomentum(64, 6).label, "up from 6 runs the window before");
+  assert.equal(computeMomentum(64, 6).label, "64 runs, up from 6 runs the window before");
   // The count says what it counts and over what (2026-11-12).
   assert.equal(
     computeMomentum(40, 9, "the 24 hours before").label,
-    "up from 9 runs the 24 hours before",
+    "40 runs, up from 9 runs the 24 hours before",
   );
-  assert.equal(computeMomentum(30, 10).label, "200% busier than last window");
+  assert.equal(computeMomentum(30, 10).label, "30 runs, up from 10 runs the window before");
 });
 
 check("no previous activity is not '+100%'", () => {

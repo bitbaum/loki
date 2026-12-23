@@ -33,11 +33,12 @@ else {
     "/loki",
     "/projects/x/watch",
     "/share/task/t",
+    "/share/deck/t",
     "/api/v1/brief",
     "/sw.js",
   ])
     assert.equal(isUnknownAddress(known), false, known);
-  for (const gone of ["/this-page-does-not-exist", "/share/deck/abc", "/share", "/projectsx"])
+  for (const gone of ["/this-page-does-not-exist", "/share", "/projectsx"])
     assert.equal(isUnknownAddress(gone), true, gone);
   // The answer is a rewrite to an address with no page, never a pass-through.
   const proxy = fs.readFileSync("src/proxy.ts", "utf8");

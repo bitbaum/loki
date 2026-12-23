@@ -15,6 +15,9 @@ export const metadata = { title: "Page not found" };
  * to the start, which is the app for someone signed in and the homepage for
  * everyone else (`/` decides). Pages inside the app have their own, in
  * (app)/not-found.tsx, which keeps the sidebar and the bottom bar.
+ *
+ * Unknown addresses used to send a signed-out visitor to the sign-in form,
+ * which reads as "you were refused" (redesign PRD R134-13.11).
  */
 export default function NotFound() {
   return (

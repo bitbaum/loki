@@ -5,6 +5,7 @@ import { useMachineNames } from "@/hooks/use-machine-names";
 import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
+import { useFetch } from "@/hooks/use-fetch";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
@@ -18,20 +19,21 @@ import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
 import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
-import {
-  earlierFolderLine,
-  earlierNewestFirst,
-  earlierSessionStatus,
-} from "@/lib/session-list-display";
+import { earlierNewestFirst, earlierSessionStatus } from "@/lib/session-list-display";
 
 /** A tab the machine has open that the session index has not read yet. */
-function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
+function startingRow(
+  where: "cloud" | "machine",
+  tab: string,
+  place?: { folder?: string | null; branch?: string | null },
+): SessionIndexRow {
   return {
     id: `starting:${where}:${tab}`,
     tab,
     projectKey: tab,
     machine: where === "machine" ? "local" : "cloud",
-    folder: null,
+    folder: place?.folder ?? null,
+    branch: place?.branch ?? null,
     provider: null,
     origin: "loki_pty",
     liveness: "live_pty",
@@ -110,6 +112,20 @@ export function TerminalSidebar({
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
+  const { data: projectDirs } = useFetch<{
+    projects?: { name: string; dirPath: string | null }[];
+  }>("/api/agent/projects");
+  const folderOf = (tab: string) => {
+    const fromSession = sessions.find(
+      (s) =>
+        s.folder &&
+        (s.projectKey.toLowerCase() === tab.toLowerCase() ||
+          s.tab?.toLowerCase() === tab.toLowerCase()),
+    );
+    if (fromSession?.folder) return { folder: fromSession.folder, branch: fromSession.branch };
+    const project = projectDirs?.projects?.find((p) => p.name.toLowerCase() === tab.toLowerCase());
+    return { folder: project?.dirPath ?? null, branch: null };
+  };
   const owned = sessions.filter((s) => s.tab && sourceOfMachine(s.machine));
 
   // One list, newest first, the way a coding agent's own app lists its
@@ -127,8 +143,13 @@ export function TerminalSidebar({
       const over = owned.some(
         (s) => s.liveness !== "live_pty" && s.tab?.toLowerCase() === t.toLowerCase(),
       );
-      if (!over && !known.has(t.toLowerCase()))
-        rows.push({ where: g, row: startingRow(g, t), home: false });
+      if (!over && !known.has(t.toLowerCase())) {
+        rows.push({
+          where: g,
+          row: startingRow(g, t, folderOf(t)),
+          home: false,
+        });
+      }
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
@@ -193,7 +214,12 @@ export function TerminalSidebar({
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
                   ? "Starting"
-                  : [agentOf(s.provider), s.model && modelLabel(s.model), STATE_WORD[s.state]]
+                  : [
+                      agentOf(s.provider),
+                      s.model && modelLabel(s.model),
+                      STATE_WORD[s.state],
+                      s.branch,
+                    ]
                       .filter(Boolean)
                       .join(" · ");
               return (
@@ -275,13 +301,13 @@ export function TerminalSidebar({
                       className="ui-term-sidebar-title"
                       onOpen={() => setDetails(details === s.id ? null : s.id)}
                     />
-                    <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                    <span className="ui-term-sidebar-meta">
+                      {[s.branch, status.reason].filter(Boolean).join(" · ")}
+                    </span>
                     <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                     {details === s.id ? (
                       <span className="ui-term-sidebar-meta-wrap">
-                        {[full, earlierFolderLine(s.folder), status.reason]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {[full, s.branch, status.reason].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
                   </span>

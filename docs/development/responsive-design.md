@@ -1,8 +1,8 @@
 # Responsive Design — Loki Web App
 
 **Created:** 2026-06-27  
-**Last modified:** 2026-12-22  
-**Last modified summary:** Scroll areas clear the floating Loki button. Desktop Projects shows an overview beside the list. The top-bar "need you" count keeps space from the bell and avatar.
+**Last modified:** 2026-12-23  
+**Last modified summary:** Place tabs wrap on a phone so every label stays whole; Crew secondary lines wrap instead of ending in an ellipsis.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 

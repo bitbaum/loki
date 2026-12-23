@@ -2123,6 +2123,15 @@
       font-size: clamp(2rem, 9.1cqi, 4.25rem);
     }
   }
+  .ui-hero-counts {
+    @apply mt-6;
+  }
+  .ui-home-fold > summary {
+    @apply mx-auto w-full max-w-6xl cursor-pointer px-4 sm:px-6 lg:px-10;
+  }
+  .ui-home-fold > .ui-public-section {
+    @apply pt-4;
+  }
   .ui-hero-lede {
     @apply mt-4 max-w-xl text-base leading-snug text-text-secondary sm:text-xl lg:mt-5;
     text-wrap: pretty;
@@ -5800,6 +5809,11 @@
     min-height: calc(100svh - var(--public-nav-height));
     @apply relative z-10 flex flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8;
   }
+  /* The rebuilt signed-out card: same height as ui-auth-main, without the rings. */
+  .ui-auth-page {
+    min-height: calc(100svh - var(--public-nav-height));
+    @apply relative z-10 flex flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8;
+  }
   /* The mark's rings behind a page that is one card: signing in, onboarding,
      an ask shared by link. Drawn from the theme's border ink; still. */
   .ui-auth-main::before {
@@ -8631,14 +8645,10 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  /* One row on every screen. On a phone it scrolls sideways; the scrollbar is
-     hidden because the cut-off tab at the edge already says there is more. */
+  /* Every label stays whole. On a phone the row wraps onto a second line
+     rather than cutting a word at the edge. */
   .ui-project-tabs {
-    @apply flex gap-5 overflow-x-auto border-b border-border-subtle;
-    scrollbar-width: none;
-  }
-  .ui-project-tabs::-webkit-scrollbar {
-    display: none;
+    @apply flex flex-wrap gap-x-5 gap-y-0 border-b border-border-subtle;
   }
   .ui-project-tab {
     @apply relative inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
@@ -10835,6 +10845,11 @@
   .ui-listrow-secondary-text {
     @apply min-w-0 truncate;
   }
+  /* Crew names a role, a way of working and a rate. On a phone that line
+     wraps instead of ending in an ellipsis. */
+  .ui-crew-row .ui-listrow-secondary-text {
+    @apply whitespace-normal;
+  }
   .ui-listrow-trail {
     font-size: var(--text-meta);
     @apply shrink-0 whitespace-nowrap tabular-nums text-text-tertiary;
@@ -11371,10 +11386,15 @@
   flex: 1;
 }
 @media (max-width: 39.99rem) {
+  /* The start list ends above the composer. Padding inside the scroller
+     still left the last heading sitting on the box on first paint. */
+  .ui-loki-stage-empty .ck-screen-body {
+    padding-bottom: var(--ck-bottom-inset, 0px);
+  }
   .ui-loki-stage-empty .ui-loki-start {
-    padding: var(--ck-top-inset, 0px) var(--ck-gutter) calc(var(--ck-bottom-inset, 0px) + 0.5rem);
+    padding: var(--ck-top-inset, 0px) var(--ck-gutter) 0.75rem;
     scroll-padding-top: var(--ck-top-inset, 0px);
-    scroll-padding-bottom: var(--ck-bottom-inset, 0px);
+    scroll-padding-bottom: 0.75rem;
     scrollbar-width: none;
   }
   .ui-loki-stage-empty .ui-loki-start::-webkit-scrollbar {

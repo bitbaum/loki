@@ -25,6 +25,7 @@ import { getOrgProjects } from "@/db/queries/user-projects";
 import { agentLimitRefusal } from "@/lib/agent-session-limit";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
+import { codexModelWarning } from "@/lib/agents/codex";
 
 const LaunchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -212,6 +213,9 @@ export async function POST(req: NextRequest) {
       agent,
       openUrl: sessionOpenUrl(tab, execution.channel ?? null),
       runnerConnected: execution.runnerConnected,
+      ...(agent === "codex" && codexModelWarning(model)
+        ? { warning: codexModelWarning(model) }
+        : {}),
     });
   }
 
@@ -263,6 +267,9 @@ export async function POST(req: NextRequest) {
       tab,
       agent: exactEntry.id,
       openUrl: sessionOpenUrl(tab, null),
+      ...(exactEntry.id === "codex" && codexModelWarning(model)
+        ? { warning: codexModelWarning(model) }
+        : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

@@ -71,7 +71,13 @@ export function useSessionStrip(input: {
     const out: Record<string, TabSession> = {};
     for (const s of sessions) {
       if (s.tab && sourceOfMachine(s.machine) === source) {
-        out[s.tab.toLowerCase()] = { title: s.title, model: s.model, state: s.state };
+        out[s.tab.toLowerCase()] = {
+          title: s.title,
+          model: s.model,
+          state: s.state,
+          folder: s.folder,
+          branch: s.branch,
+        };
       }
     }
     return out;

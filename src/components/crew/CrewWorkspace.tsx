@@ -23,17 +23,17 @@ import type { HumanTaskRow } from "@/db/queries/human-tasks";
 import { AssignmentSheet } from "./AssignmentSheet";
 import { AddCrewButton } from "./AddCrewButton";
 import { NewAssignmentButton, type ProjectOption } from "./NewAssignmentButton";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
 
 type Summary = { members: number; openTasks: number; waitingOnThem: number; waitingOnYou: number };
 
 /**
  * /crew — work only a person can do, handed to the people you trust with it.
  *
- * One sentence first: is anyone waiting on you. Then the open asks, grouped
- * by where they stand in the order work travels, each a row that opens in a
- * sheet; the closed ones fold away. Then your crew, one row each, with
- * "Give them work" in the row's menu. Renders its own PageLayout because the
- * page action ("New ask") refreshes this board.
+ * Structure from sheet u-private-crew-desktop: your crew first, then the work
+ * waiting for a person. Open asks stay grouped by where they stand; a row
+ * opens in a sheet; closed ones fold away. Renders its own PageLayout because
+ * the page action ("New ask") refreshes this board.
  */
 export function CrewWorkspace({
   initialTasks,
@@ -97,12 +97,16 @@ export function CrewWorkspace({
     </List>
   );
 
-  const empty = tasks.length === 0 && crew.length === 0;
+  const openStatuses = HUMAN_TASK_STATUS_ORDER.filter(
+    (s) => !CLOSED_HUMAN_TASK_STATUSES.includes(s),
+  );
+  const openTasks = openStatuses.flatMap((status) => grouped.get(status) ?? []);
+  const openCount = openTasks.length;
 
   return (
     <PageLayout
       title="Crew"
-      maxWidth="max-w-2xl"
+      subtitle="People you ask to do what an agent cannot."
       action={
         <NewAssignmentButton
           crew={crew}
@@ -112,72 +116,64 @@ export function CrewWorkspace({
         />
       }
     >
-      {empty ? (
-        <EmptyState
-          icon={Users}
-          title="Calls to make, a signature, a room to walk into?"
-          action={<AddCrewButton onCreated={refresh} triggerLabel="Add someone you hand work to" />}
-        />
-      ) : (
-        <>
-          {tasks.length > 0 && <p className="ui-life-summary">{sentence}</p>}
+      <PrivateAreaNote />
 
-          {HUMAN_TASK_STATUS_ORDER.filter((s) => !CLOSED_HUMAN_TASK_STATUSES.includes(s)).map(
-            (status) => {
-              const list = grouped.get(status) ?? [];
-              if (list.length === 0) return null;
-              return (
-                <Section key={status} title={`${HUMAN_TASK_STATUS_LABEL[status]} · ${list.length}`}>
-                  {rows(list)}
-                </Section>
-              );
-            },
-          )}
+      {tasks.length > 0 && <p className="ui-life-summary">{sentence}</p>}
 
-          {tasks.length === closed.length && (
-            <Section title="Out with people">
-              <EmptyState icon={ClipboardList} size="sm" title="Nothing out with anyone" />
-            </Section>
-          )}
+      <Section
+        title={crew.length > 0 ? `Your crew · ${crew.length}` : "Your crew"}
+        right={<AddCrewButton onCreated={refresh} triggerLabel="Add someone" />}
+      >
+        {crew.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="Nobody on the crew yet"
+            action={
+              <AddCrewButton onCreated={refresh} triggerLabel="Add someone you hand work to" />
+            }
+          />
+        ) : (
+          <List columns aria-label="Your crew">
+            {crew.map((member) => (
+              <MemberRow
+                key={member.id}
+                member={member}
+                onAssign={() => setAssignTo(member)}
+                onChanged={refresh}
+              />
+            ))}
+          </List>
+        )}
+      </Section>
 
-          {closed.length > 0 && (
-            <Section
-              title={`Closed · ${closed.length}`}
-              right={
-                <button
-                  type="button"
-                  onClick={() => setShowClosed((v) => !v)}
-                  className="ui-section-link"
-                  aria-expanded={showClosed}
-                >
-                  {showClosed ? "Hide" : "Show"}
-                </button>
-              }
+      <Section title="Work waiting for a person">
+        {openCount === 0 ? (
+          <EmptyState
+            icon={ClipboardList}
+            size="sm"
+            title="Nothing assigned. When an agent cannot do something, Loki asks here who should."
+          />
+        ) : (
+          rows(openTasks)
+        )}
+      </Section>
+
+      {closed.length > 0 && (
+        <Section
+          title={`Closed · ${closed.length}`}
+          right={
+            <button
+              type="button"
+              onClick={() => setShowClosed((v) => !v)}
+              className="ui-section-link"
+              aria-expanded={showClosed}
             >
-              {showClosed && rows(closed)}
-            </Section>
-          )}
-
-          <Section
-            title={`Your crew · ${crew.length}`}
-            right={<AddCrewButton onCreated={refresh} triggerLabel="Add" />}
-          >
-            {crew.length === 0 ? (
-              <EmptyState>Nobody yet — add the people you actually hand work to.</EmptyState>
-            ) : (
-              <List columns aria-label="Your crew">
-                {crew.map((member) => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    onAssign={() => setAssignTo(member)}
-                    onChanged={refresh}
-                  />
-                ))}
-              </List>
-            )}
-          </Section>
-        </>
+              {showClosed ? "Hide" : "Show"}
+            </button>
+          }
+        >
+          {showClosed && rows(closed)}
+        </Section>
       )}
 
       {opened && (
@@ -211,13 +207,20 @@ function TaskRow({ task, onOpen }: { task: HumanTaskRow; onOpen: () => void }) {
   const fee = formatFee(task.feeAmount, task.feeCurrency);
   return (
     <ListRow
+      className="ui-crew-row"
       onClick={onOpen}
       avatar={task.assigneeName ? <RowInitial name={task.assigneeName} /> : undefined}
       icon={task.assigneeName ? undefined : ClipboardList}
       title={task.title}
       // Who and when — the project is in the ask's sheet; on a phone it
       // pushed the date off the line.
-      secondary={[task.assigneeName ?? "Nobody yet", due?.label].filter(Boolean).join(" · ")}
+      secondary={[
+        HUMAN_TASK_STATUS_LABEL[task.status],
+        task.assigneeName ?? "Nobody yet",
+        due?.label,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       // Amber when it is your move — they delivered, or they said no.
       status={isWaitingOnOperator(task.status) ? "warning" : undefined}
       trailing={fee ?? undefined}
@@ -239,6 +242,7 @@ function MemberRow({
   const rate = member.rate ? `${member.currency ? `${member.currency} ` : ""}${member.rate}` : "";
   return (
     <ListRow
+      className="ui-crew-row"
       avatar={<RowInitial name={member.name} />}
       title={member.name}
       secondary={

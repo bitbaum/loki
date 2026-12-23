@@ -8,6 +8,8 @@ import { GoalsList } from "@/components/goals/GoalsList";
 import { LokiDispatchButton } from "@/components/shared/LokiDispatchButton";
 import { APP_NAME } from "@/config/brand";
 import { GOAL_STATUS } from "@/lib/constants/statuses";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
+import { Section } from "@/components/ui/section-heading";
 
 export const metadata = { title: "Goals" };
 
@@ -32,9 +34,10 @@ export default async function GoalsPage() {
   return (
     <PageLayout
       title="Goals"
-      maxWidth="max-w-2xl"
+      subtitle="Your personal goals."
       action={<NewGoalButton goals={activeGoals} trigger="page-action" />}
     >
+      <PrivateAreaNote />
       {goalTree.length === 0 ? (
         <EmptyState
           icon={Target}
@@ -44,18 +47,30 @@ export default async function GoalsPage() {
               prompt={`I'm starting to track my goals in ${APP_NAME}. I'm a builder running multiple projects.\n\nHelp me think through what my top 2–3 goals should be right now. What areas should I consider (professional, health, learning, relationships, financial)? What makes a good goal versus just a task?`}
               label="Work it out with Loki"
               title="Work out your goals with Loki"
-              className="ui-btn-secondary"
+              className="ui-btn-secondary min-h-11"
             />
           }
         />
       ) : (
         <>
           <p className="ui-life-summary">{summary(stats)}</p>
-          <GoalsList
-            activeGoals={activeGoals}
-            completedGoals={completedGoals}
-            abandonedGoals={abandonedGoals}
-          />
+          <Section
+            title={activeGoals.length > 0 ? `Open goals · ${activeGoals.length}` : "Open goals"}
+            right={
+              <LokiDispatchButton
+                prompt={`I'm looking at my goals in ${APP_NAME}. Help me see which one to move next, and what the next step is.`}
+                label="Work it out with Loki"
+                title="Work out your goals with Loki"
+                className="ui-btn-ghost min-h-11"
+              />
+            }
+          >
+            <GoalsList
+              activeGoals={activeGoals}
+              completedGoals={completedGoals}
+              abandonedGoals={abandonedGoals}
+            />
+          </Section>
         </>
       )}
     </PageLayout>

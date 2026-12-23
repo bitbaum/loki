@@ -532,6 +532,7 @@
     "/s/[slug]/[[...path]] handler",
     "/settings page",
     "/setup page",
+    "/share/deck/[token] page",
     "/share/project/[token] page",
     "/share/task/[token] page",
     "/sign-in page",
