@@ -9,7 +9,6 @@ import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSection } from "@/lib/prd/load";
-import { withItemChanges } from "@/lib/prd/revise-item";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
 import { projectStateKeys } from "@/lib/project-build-status";
@@ -91,21 +90,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       workingWindowMs: WORKING_WINDOW_MS,
     });
   const slugs = [...new Set(marked.map((run) => run.payload!.prdBuild!.slug))];
+  // This account's own changes to the items, laid over the file's list.
+  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
   const prd = await loadPrdPage({
     gitUrl,
     slug,
+    keptFor: async (of) => (repoPath ? listPrdItemRevisions({ userId, repoPath, slug: of }) : []),
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),
   });
-  // This account's kept changes to items, laid over the file's wording
-  // (src/lib/prd/revise-item.ts). A failed read shows the file as it is.
-  if (prd.state === "ready") {
-    const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-    const kept = repoPath
-      ? await listPrdItemRevisions({ userId, repoPath, slug: prd.data.slug }).catch(() => [])
-      : [];
-    if (kept.length > 0)
-      for (const phase of prd.data.phases) phase.items = withItemChanges(phase.items, kept);
-  }
   return jsonOk({ prd });
 }

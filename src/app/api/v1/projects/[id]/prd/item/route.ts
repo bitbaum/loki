@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import {
   addPrdItemRevision,
+  dropPrdItemRevisions,
   listPrdItemRevisions,
   undoPrdItemRevision,
 } from "@/db/queries/prd-item-revisions";
@@ -9,13 +10,13 @@ import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { callGroqText } from "@/lib/groq";
+import { nextItemId, placeAfterStep } from "@/lib/prd/item-layer";
 import { loadPrdPage } from "@/lib/prd/load";
 import {
   ITEM_COMMENT_MAX,
   ITEM_REVISE_SYSTEM,
   parseItemRevision,
   reviseItemUser,
-  withItemChanges,
 } from "@/lib/prd/revise-item";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -24,8 +25,11 @@ import { getSessionUserId } from "@/lib/session";
 /**
  * /api/v1/projects/:id/prd/item — change one PRD item by commenting on it.
  *
- * POST   {slug,item,comment}  the item reworded, kept at once.
- * DELETE {slug,item}          undo the newest change to that item.
+ * POST   {slug,item,comment}            the item reworded, kept at once.
+ * POST   {op:"add",slug,phase,title,body}  a new item at the end of a phase.
+ * POST   {op:"remove",slug,item}         the item taken off the list.
+ * POST   {op:"move",slug,item,dir}       one step up or down in its phase.
+ * DELETE {slug,item}                    undo the newest change to that item.
  *
  * Auth: the browser's cookie session; the project is read as this account. A
  * change is this account's own layer over PRD.md and never writes to the
@@ -39,6 +43,22 @@ const CommentBody = z.object({
   item: ITEM,
   comment: z.string().trim().min(2).max(ITEM_COMMENT_MAX),
 });
+const AddBody = z.object({
+  op: z.literal("add"),
+  slug: SLUG,
+  phase: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(3).max(160),
+  /** What must be true, in the person's words. */
+  body: z.string().trim().min(2).max(ITEM_COMMENT_MAX),
+});
+const RemoveBody = z.object({ op: z.literal("remove"), slug: SLUG, item: ITEM });
+const MoveBody = z.object({
+  op: z.literal("move"),
+  slug: SLUG,
+  item: ITEM,
+  dir: z.enum(["up", "down"]),
+});
+const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, CommentBody]);
 const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 
@@ -58,20 +78,54 @@ async function open(params: Promise<{ id: string }>, slug: string) {
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const body = await readJsonBody(req, CommentBody);
+  const body = await readJsonBody(req, ChangeBody);
   if (body instanceof NextResponse) return body;
   const ctx = await open(params, body.slug);
   if (ctx instanceof NextResponse) return ctx;
 
-  const prd = await loadPrdPage({ gitUrl: ctx.gitUrl, slug: body.slug });
-  if (prd.state !== "ready") return jsonError("Not found", 404, { code: "not-found" });
   const kept = await listPrdItemRevisions(ctx.where);
-  const items = withItemChanges(
-    prd.data.phases.flatMap((p) => p.items),
-    kept.map((k) => ({ ...k, itemId: k.itemId })),
-  );
+  const prd = await loadPrdPage({ gitUrl: ctx.gitUrl, slug: body.slug, keptFor: async () => kept });
+  if (prd.state !== "ready") return jsonError("Not found", 404, { code: "not-found" });
+  const items = prd.data.phases.flatMap((p) => p.items);
+
+  if ("op" in body && body.op === "add") {
+    if (!prd.data.phases.some((p) => p.key === body.phase))
+      return jsonError("That phase is not in this PRD.", 400, { code: "no-phase" });
+    const itemId = nextItemId(items, kept);
+    const last = items.filter((i) => i.phase === body.phase).at(-1);
+    await addPrdItemRevision({
+      ...ctx.where,
+      itemId,
+      kind: "add",
+      comment: body.body,
+      title: body.title,
+      body: body.body,
+      place: { phase: body.phase, after: last?.id ?? null },
+    });
+    return jsonOk({ item: itemId, kept: true });
+  }
+
   const was = items.find((i) => i.id === body.item);
   if (!was) return jsonError("Not found", 404, { code: "not-found" });
+  // Added here once and in the file by now: the file's wording is the base,
+  // and the old notes about it are done.
+  if (!was.added && kept.some((k) => k.kind === "add" && k.itemId === was.id))
+    await dropPrdItemRevisions({ ...ctx.where, itemId: was.id });
+
+  if ("op" in body) {
+    const place = body.op === "move" ? placeAfterStep(items, was.id, body.dir) : null;
+    if (body.op === "move" && !place) return jsonOk({ item: was.id, kept: false });
+    await addPrdItemRevision({
+      ...ctx.where,
+      itemId: was.id,
+      kind: body.op,
+      comment: body.op === "move" ? body.dir : "removed",
+      title: was.title,
+      body: was.body ?? "",
+      place,
+    });
+    return jsonOk({ item: was.id, kept: true });
+  }
 
   if (!checkRateLimit(`prd-item:${ctx.where.userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
     return jsonError("That is many comments in an hour. Try again in a little while.", 429, {

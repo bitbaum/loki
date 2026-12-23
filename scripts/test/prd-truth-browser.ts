@@ -104,6 +104,31 @@ async function main() {
         mode: "queued",
         openUrl: "/terminal?source=cloud&tab=corner-shop",
       },
+      "/api/terminal/launch-options?project=corner-shop": {
+        machines: [
+          {
+            id: "cloud",
+            name: "Loki Cloud",
+            disabledReason: null,
+            tools: [
+              {
+                id: "codex",
+                label: "Codex",
+                state: "ready",
+                startable: true,
+                models: ["example-model"],
+              },
+              {
+                id: "claude",
+                label: "Claude Code",
+                state: "out_of_limit",
+                startable: false,
+                models: [],
+              },
+            ],
+          },
+        ],
+      },
       "/api/control/prd-build": { ok: true, paused: true, item: "R2" },
       "/api/v1/projects/ready/prd?catalog=1": { ok: true, slugs: ["corner-shop", "shipping"] },
       "/api/v1/projects/ready/prd?catalog=progress": {
@@ -229,8 +254,8 @@ async function main() {
       const notStarted = page.locator(".ui-prd-row", { hasText: "No linked evidence" }).first();
       await notStarted.click();
       await page.getByRole("button", { name: "Use in build" }).click();
-      await page.getByLabel("Build with").selectOption("codex");
-      await page.getByLabel("Model ID").fill("example-model");
+      await page.getByLabel("AI tool").selectOption("cloud:codex");
+      await page.getByLabel("Model", { exact: true }).selectOption("example-model");
       await page.getByRole("button", { name: "Start a session for this item" }).click();
       await page.getByText("A session was started for this item.").waitFor();
       const sentBody = JSON.parse(requests[0]!) as {
@@ -243,6 +268,7 @@ async function main() {
       assert.match(sentBody.prompt, /Check historical evidence/);
       assert.equal(JSON.parse(requests[0]!).prdAgent, "codex");
       assert.equal(JSON.parse(requests[0]!).model, "example-model");
+      assert.equal(JSON.parse(requests[0]!).prdMachine, "cloud");
       assert.equal(sentBody.prd.slug, "corner-shop");
       assert.match(
         sentBody.prompt,

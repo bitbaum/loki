@@ -22,9 +22,16 @@ export async function listPrdItemRevisions(w: Where): Promise<PrdItemRevisionRow
 }
 
 export async function addPrdItemRevision(
-  w: Where & { itemId: string; comment: string; title: string; body: string },
+  w: Where &
+    Pick<PrdItemRevisionRow, "itemId" | "comment" | "title" | "body"> &
+    Partial<Pick<PrdItemRevisionRow, "kind" | "place">>,
 ): Promise<void> {
   await db.insert(prdItemRevisions).values(w);
+}
+
+/** Forget an item's kept changes: the file has the item by now. */
+export async function dropPrdItemRevisions(w: Where & { itemId: string }): Promise<void> {
+  await db.delete(prdItemRevisions).where(and(scope(w), eq(prdItemRevisions.itemId, w.itemId)));
 }
 
 /** Undo: remove the newest change to one item. */

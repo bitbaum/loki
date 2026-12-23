@@ -32,6 +32,7 @@ import {
   readStatusLists,
   readWalks,
 } from "./mirror";
+import { layItemChanges, type KeptChange } from "./item-layer";
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
 import { splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
@@ -174,6 +175,8 @@ export async function loadPrdPage(input: {
   isLive?: (commit: string) => boolean | null;
   fetcher?: typeof fetch;
   privateRoot?: string;
+  /** The reader's own kept changes to this PRD's items (item-layer). */
+  keptFor?: (slug: string) => Promise<KeptChange[]>;
   now?: Date;
 }): Promise<PrdLoadResult> {
   const repoPath = githubRepoPath(input.gitUrl);
@@ -192,7 +195,11 @@ export async function loadPrdPage(input: {
   }
   if (mirrored.state === "no-prd" || mirrored.state === "file-unreadable") return mirrored;
 
-  const { prd, chosen, unread } = mirrored;
+  const { chosen, unread } = mirrored;
+  // A failed read of the changes shows the file as it is.
+  const kept = (await input.keptFor?.(chosen.slug).catch(() => [])) ?? [];
+  // Laid before the statuses are read, so an added item gets its own.
+  const prd = { ...mirrored.prd, items: layItemChanges(mirrored.prd.items, kept) };
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
   const read = readSessions(input.sessionRows ?? [], known);
   const evidence: PrdEvidence = {
@@ -212,6 +219,7 @@ export async function loadPrdPage(input: {
       statusLists: mirrored.statusLists,
       changes: parsePrdChanges(chosen.changes ?? ""),
       nowList: nowEntries(chosen.text),
+      own: kept,
       sections: mirrored.sections.map(({ index, title, level }) => ({ index, title, level })),
       now,
     }),
