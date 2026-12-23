@@ -25,6 +25,7 @@ import {
 } from "@/lib/agent-execution/box-watch";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab } from "@/lib/home-terminal";
+import { withFileLimits } from "@/lib/capacity/limits-file";
 import { readLimitLevels, readMachineMemory, recordWarn } from "./box-watch";
 import { listPtyTabs, tellSession } from "./pty-runtime";
 
@@ -70,7 +71,7 @@ export function allowancePass(input: {
       const limit = sessionAllowanceBytes({
         heldBytes: s.held!,
         roomBytes: rooms.length > 0 ? Math.min(...rooms) : null,
-        capBytes: boxMemoryCapBytes(input.env, machine),
+        capBytes: boxMemoryCapBytes(withFileLimits(input.env), machine),
         underPressure: machineUnderPressure(machine),
         limitBytes: tightest?.limitBytes ?? null,
         sessions: measured.length,

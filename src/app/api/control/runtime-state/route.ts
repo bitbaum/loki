@@ -15,6 +15,8 @@ import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
 import { keepSessionHandoff } from "@/db/queries/session-handoffs";
 import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
 import { seeMachine } from "@/db/queries/machines";
+import { countQueuedForMachine } from "@/db/queries/pending-commands";
+import { parseCapacity } from "@/lib/capacity/schema";
 import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
 import { roleOf } from "@/lib/machines/server-role";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
@@ -113,6 +115,29 @@ function keepHandoff(userId: string, p: ProjectRuntimePatch, updatedAtS: number)
   }).catch((err) => console.error("[runtime-state] keeping the handoff failed:", err));
 }
 
+/** The machine's readings with its capacity snapshot; a bad one is left out. */
+function machineWithCapacity(machine: unknown, capacity: unknown, machineId: string) {
+  const info = sanitizeMachineInfo(machine);
+  if (!info) return undefined;
+  const snapshot = parseCapacity(capacity);
+  // The id is the one the machine's row is kept under.
+  return snapshot ? { ...info, capacity: { ...snapshot, machine_id: machineId } } : info;
+}
+
+/** For a runner that sends capacity: how many starts wait for it. */
+async function queuedField(
+  capacity: unknown,
+  input: Parameters<typeof countQueuedForMachine>[0],
+): Promise<{ queued_for_machine?: number }> {
+  if (capacity === undefined) return {};
+  try {
+    return { queued_for_machine: await countQueuedForMachine(input) };
+  } catch (err) {
+    console.error("[runtime-state] queued count failed:", err);
+    return {};
+  }
+}
+
 // POST /api/control/runtime-state
 // Bearer-authenticated (env token or ck_* agent token).
 // Pushes local agent runtime state into the DB so the cloud control plane can read it.
@@ -131,6 +156,7 @@ export async function POST(req: NextRequest) {
     installedAgents?: unknown;
     providerInventory?: unknown;
     machine?: unknown;
+    capacity?: unknown;
     machineId?: unknown;
     role?: unknown;
     observedAt?: unknown;
@@ -167,10 +193,16 @@ export async function POST(req: NextRequest) {
       channel: "local",
       seenAt: observedAt,
       runnerVersion,
-      info: sanitizeMachineInfo(body.machine) ?? undefined,
+      info: machineWithCapacity(body.machine, body.capacity, machineId),
     });
     emitStateChanged(userId);
-    return NextResponse.json({ ok: true, count: 0 });
+    const queued = await queuedField(body.capacity, {
+      userId,
+      channel: "local",
+      machineId,
+      addressedOnly: true,
+    });
+    return NextResponse.json({ ok: true, count: 0, ...queued });
   }
 
   // The runner restarted: every agent PTY it owned died with the old process.
@@ -196,6 +228,9 @@ export async function POST(req: NextRequest) {
   if (gitState) {
     rememberLocalGitState(userId, gitState, Date.now(), machineIdOf(body.machineId, channel));
   }
+
+  const machineId = machineIdOf(body.machineId, channel);
+  const machineInfo = machineWithCapacity(body.machine, body.capacity, machineId);
 
   if (Array.isArray(body.openTabs)) {
     const openTabs = body.openTabs.filter(
@@ -227,7 +262,7 @@ export async function POST(req: NextRequest) {
       runnerVersion,
       powerSource,
       providerInventory,
-      machine: sanitizeMachineInfo(body.machine) ?? undefined,
+      machine: machineInfo,
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
     // A tool that ran out, or will before its reset, is said without asking.
     if (providerInventory?.length) {
@@ -239,11 +274,11 @@ export async function POST(req: NextRequest) {
     // above. Its own write, so a failure here can never cost the heartbeat.
     await seeMachine({
       userId,
-      machineId: machineIdOf(body.machineId, channel),
+      machineId,
       channel,
       seenAt: observedAt,
       runnerVersion,
-      info: sanitizeMachineInfo(body.machine) ?? undefined,
+      info: machineInfo,
     }).catch((err) => console.error("[runtime-state] machine write failed:", err));
     const ended = sanitizeSessionEnds(
       body.machine && typeof body.machine === "object"
@@ -295,9 +330,15 @@ export async function POST(req: NextRequest) {
   const limits = mayCleanMachine(userId, channel)
     ? await readMachineLimits(userId, channel).catch(() => null)
     : null;
+  const queued = await queuedField(body.capacity, {
+    userId,
+    channel,
+    machineId,
+    addressedOnly: false,
+  });
   if (body.projects === undefined) {
     emitStateChanged(userId);
-    return NextResponse.json({ ok: true, count: 0, ...(limits ? { limits } : {}) });
+    return NextResponse.json({ ok: true, count: 0, ...(limits ? { limits } : {}), ...queued });
   }
 
   if (!Array.isArray(body.projects)) {
@@ -439,5 +480,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, count: projects.length, ...(limits ? { limits } : {}) });
+  return NextResponse.json({
+    ok: true,
+    count: projects.length,
+    ...(limits ? { limits } : {}),
+    ...queued,
+  });
 }

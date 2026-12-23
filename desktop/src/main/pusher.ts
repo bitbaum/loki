@@ -8,7 +8,7 @@
  * Loki Desktop was running and the poller was happily long-polling. Dispatch
  * still worked, but the user couldn't tell the daemon was alive.
  *
- * This pusher fixes that. Every PUSH_INTERVAL_MS it sends:
+ * This pusher fixes that. At the cadence of lib/capacity/cadence it sends:
  *   - openTabs: live list of owned-PTY tab names (so /control's per-project
  *     "tab open" badges stay accurate)
  *   - projects: empty array (per-project session details are written by
@@ -29,6 +29,9 @@
  */
 
 import { applyMachineLimits } from './runner-limits'
+import { readAdmit, readCapacity } from './capacity'
+import { createAdmitTracker, createHeartbeatSchedule } from '@/lib/capacity/cadence'
+import type { CapacitySnapshot } from '@/lib/capacity/schema'
 import { withToolUpdates } from './tool-updates'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
@@ -44,7 +47,7 @@ import { APP_URL } from '@/config/brand'
 import { readPowerSource } from './power-source'
 import { readLocalGitState } from './git-state'
 import { isHealCheckTab } from '@/lib/heal-check'
-import { DAEMON_HEARTBEAT_MS } from '@/lib/constants/daemon'
+import { RUNNER_ADMIT_WATCH_MS } from '@/lib/constants/runner'
 import { parseProjectsConf, resolveEffectiveTab } from '@/lib/agent-config'
 import { getAgentProcesses, readFastState } from '@/lib/control-fast-state'
 import { listAgentRegistry } from '@/lib/agent-registry'
@@ -86,20 +89,9 @@ import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 const runnerVersion = (): string => process.env.LOKI_RUNNER_VERSION ?? 'dev'
 
 
-// v0.6 — liveness heartbeat ONLY. Actual state changes are pushed via
-// pushNow() the moment the watcher detects an agent file change (wired
-// from index.ts's onIdle hook). So the steady-state cadence is one
-// heartbeat every five minutes plus N pushes per real event. For an
-// idle fleet (most minutes), the total drops from one push per minute
-// (v0.5) to one push per five minutes (v0.6) — 5× reduction on the
-// always-on heartbeat path.
-//
-// The web's daemon-offline threshold is now derived from this cadence in
-// lib/constants/daemon.ts — see DAEMON_OFFLINE_THRESHOLD_MS. Pre-2026-06-06
-// they were edited independently and disagreed (90s threshold against a
-// 5min heartbeat), causing flicker. Bumping THIS constant auto-bumps the
-// threshold to the right multiple.
-const PUSH_INTERVAL_MS = DAEMON_HEARTBEAT_MS
+// Steady state is one heartbeat every five minutes (RUNNER_HEARTBEAT_MS, from
+// which the web's offline threshold is derived) plus pushNow() per real event;
+// every 30 s while work waits for this machine (lib/capacity/cadence).
 
 const BASE_URL = (process.env.LOKI_WEB_URL || '').trim() || APP_URL
 
@@ -110,8 +102,30 @@ const BASE_URL = (process.env.LOKI_WEB_URL || '').trim() || APP_URL
 // (src/lib/orchestration/runner-restart.ts).
 const BOOTED_AT = Date.now()
 
-let timer: NodeJS.Timeout | null = null
 let stopped = false
+let started = false
+
+const schedule = createHeartbeatSchedule(() => void pushNow())
+const admitTracker = createAdmitTracker(() => void pushNow())
+let admitWatch: NodeJS.Timeout | null = null
+/** Starts waiting for this machine, as the server last said; null: not told. */
+let queuedHere: number | null = null
+
+/** The snapshot, or nothing: it never costs the heartbeat. */
+async function capacityNow(
+  id: string,
+  machine: Awaited<ReturnType<typeof readMachineInfo>>,
+  inventory: ProviderInventoryEntry[] | undefined,
+): Promise<CapacitySnapshot | undefined> {
+  try {
+    const capacity = await readCapacity({ machineId: id, machine, inventory, queuedHere })
+    admitTracker.sent(capacity.admit)
+    return capacity
+  } catch (err) {
+    console.warn('[pusher] capacity snapshot failed:', (err as Error).message)
+    return undefined
+  }
+}
 
 async function pushOnce(): Promise<void> {
   const token = loadToken()
@@ -156,6 +170,9 @@ async function pushOnce(): Promise<void> {
   // the project payload down with it, and readPowerSource never throws anyway.
   const powerSource = readPowerSource()
   const machine = await readMachineInfo()
+  const id = machineId()
+  // The same list the admit watch reads, so the two cannot answer differently.
+  const capacity = await capacityNow(id, machine, lastInventory.length ? lastInventory : undefined)
 
   // A scan runs off the heartbeat and only completed reports are sent.
   let gitState: ReturnType<typeof readLocalGitState> = null
@@ -189,7 +206,8 @@ async function pushOnce(): Promise<void> {
         ...(powerSource ? { powerSource } : {}),
         ...(machine ? { machine } : {}),
         // Which machine this is (R914). A server that predates it ignores the field.
-        machineId: machineId(),
+        machineId: id,
+        ...(capacity ? { capacity } : {}),
         ...(isServerRunner() ? { role: SERVER_ROLE } : {}),
         ...(gitState ? { gitState } : {}),
         observedAt: Date.now(),
@@ -221,8 +239,12 @@ async function pushOnce(): Promise<void> {
       console.warn(`[pusher] runtime-state POST ${resp.status}`)
       return
     }
-    const answer = (await resp.json().catch(() => null)) as { limits?: unknown } | null
+    const answer = (await resp.json().catch(() => null)) as {
+      limits?: unknown
+      queued_for_machine?: unknown
+    } | null
     if (answer?.limits) applyMachineLimits(answer.limits)
+    if (typeof answer?.queued_for_machine === 'number') queuedHere = answer.queued_for_machine
   } catch (err) {
     // Network blip, DNS failure, etc. — non-fatal, retry next tick.
     console.warn('[pusher] runtime-state push failed:', (err as Error).message)
@@ -497,18 +519,20 @@ function buildProjectRuntimePayload(openTabs: string[]): ProjectRuntimePayload[]
 /**
  * Start the runtime-state pusher. Idempotent — calling while already running
  * is a no-op. Fires once immediately (so the daemon shows online within
- * seconds of launch, not after the first 30s tick) then every
- * PUSH_INTERVAL_MS.
+ * seconds of launch), then on the schedule.
  */
 export function startPusher(): void {
-  if (timer) return
+  if (started) return
+  started = true
   stopped = false
   // Fire-and-forget: don't await on launch so we don't delay the rest of
   // whenReady. Subsequent pushes are also fire-and-forget.
-  void pushOnce()
-  timer = setInterval(() => {
-    if (!stopped) void pushOnce()
-  }, PUSH_INTERVAL_MS)
+  void pushNow()
+  admitWatch = setInterval(() => {
+    void readAdmit(lastInventory.length ? lastInventory : undefined)
+      .then((admit) => admitTracker.observe(admit))
+      .catch((err) => console.warn('[pusher] admit check failed:', (err as Error).message))
+  }, RUNNER_ADMIT_WATCH_MS)
   // The check queue changes between heartbeats; say so within seconds.
   stopWorkWatch = watchWorkQueue(() => void pushNow())
   // So does a session whose model was changed in it.
@@ -524,10 +548,10 @@ export function stopPusher(): void {
   stopped = true
   stopWorkWatch()
   stopSettingsWatch()
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
+  started = false
+  schedule.stop()
+  if (admitWatch) clearInterval(admitWatch)
+  admitWatch = null
 }
 
 /**
@@ -562,6 +586,7 @@ export async function pushNow(): Promise<void> {
     } while (pushNowAgain && !stopped)
   } finally {
     pushNowInFlight = false
+    if (!stopped && started) schedule.arm(queuedHere)
   }
 }
 
