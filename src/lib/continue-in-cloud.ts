@@ -7,7 +7,8 @@
  * without the work stopping with the laptop: "easily flowing from my phone to
  * my computer, from home to bus, from computer being on to computer being
  * off." A PTY cannot move between machines, but the work can: the code moves
- * through git, the conversation through what Loki already remembers of it.
+ * through git and the hand-off through the pushed work. Raw conversation and
+ * terminal screens are not sent automatically.
  *
  * Two halves, both queued at once:
  *
@@ -18,18 +19,14 @@
  *   2. To the cloud: a dispatch for the same project that fetches that
  *      branch, waiting for it to appear (the laptop may still be pushing),
  *      reads the hand-off, and goes on. When the branch never comes (the
- *      laptop was already off) it starts from the latest pushed state and the
- *      conversation Loki remembers, and says so.
+ *      laptop was already off) it inspects the latest pushed state and says so.
  *
- * Pure parts here (names, prompts, the conversation excerpt) are tested in
+ * Pure parts here (names and prompts) are tested in
  * scripts/test/continue-in-cloud.ts; the DB half is `continueInCloud`.
  */
-import type { TranscriptItem } from "@/lib/claude-transcript";
 
 /** How long the cloud agent waits for the laptop's push before going on. */
 export const HANDOFF_WAIT_MINUTES = 10;
-/** The conversation excerpt handed to the cloud agent, at most this long. */
-export const EXCERPT_CHARS = 6_000;
 
 /** A branch name git accepts, unique per hand-off: `loki/continue/<tab>-<utc>`. */
 export function handoffBranch(tab: string, now: Date): string {
@@ -60,52 +57,11 @@ export function localHandoffPrompt(branch: string): string {
   ].join("\n");
 }
 
-/** Plain text of the remembered conversation's tail, newest last. */
-export function conversationExcerpt(items: readonly TranscriptItem[], max = EXCERPT_CHARS): string {
-  const lines: string[] = [];
-  for (const item of items) {
-    if (item.kind !== "user" && item.kind !== "assistant") continue;
-    const text = item.text.trim();
-    if (!text) continue;
-    lines.push(`${item.kind === "user" ? "Owner" : "Agent"}: ${text}`);
-  }
-  let out = "";
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const next = out ? `${lines[i]}\n\n${out}` : lines[i];
-    if (next.length > max) {
-      if (!out) out = `…${lines[i].slice(-(max - 1))}`;
-      break;
-    }
-    out = next;
-  }
-  return out;
-}
-
-/** Plain text of a remembered terminal screen: escapes gone, last rows kept. */
-export function screenExcerpt(frame: string, max = EXCERPT_CHARS): string {
-  const plain = frame
-    // CSI, OSC and lone two-byte escapes
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "")
-    .replace(/\x1b[@-_]/g, "")
-    .replace(/\r(?!\n)/g, "\n")
-    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
-  const rows = plain
-    .split("\n")
-    .map((r) => r.trimEnd())
-    .filter((r, i, all) => r !== "" || (i > 0 && all[i - 1] !== ""));
-  const text = rows.join("\n").trim();
-  return text.length > max ? `…${text.slice(-(max - 1))}` : text;
-}
-
 /** What the cloud agent is told. */
 export function cloudContinuePrompt(input: {
   branch: string;
   /** This computer was connected, so a push is on its way. */
   handoffAsked: boolean;
-  /** The remembered conversation or screen, or "" when Loki has none. */
-  excerpt: string;
-  excerptKind: "conversation" | "screen" | "none";
 }): string {
   const { branch } = input;
   const parts = [
@@ -117,12 +73,12 @@ export function cloudContinuePrompt(input: {
       `The agent on their computer was asked to push everything to the branch \`${branch}\` with a hand-off in the last commit's message. First:`,
       `1. Wait for it: run \`git fetch origin ${branch}\` every 30 seconds for up to ${HANDOFF_WAIT_MINUTES} minutes until it succeeds.`,
       `2. When it arrives: \`git checkout -B ${branch} FETCH_HEAD\`, read \`git log -1\` (the hand-off) and \`git log --stat -5\`, then continue from the next step it names.`,
-      `3. If it never arrives, the computer went off before it could push. Start from the newest work that was pushed (\`git fetch origin\`, then look at the most recently updated branches), create \`${branch}\` from it, and use the conversation below to pick up the task.`,
+      `3. If it never arrives, the computer went off before it could push. Start from the newest work that was pushed (\`git fetch origin\`, then look at the most recently updated branches), create \`${branch}\` from it, inspect the available repository evidence before deciding what can safely continue.`,
     );
   } else {
     parts.push(
       "Their computer is not connected, so nothing more will be pushed from it.",
-      `Start from the newest work that was pushed (\`git fetch origin\`, then look at the most recently updated branches), create \`${branch}\` from it, and use the conversation below to pick up the task.`,
+      `Start from the newest work that was pushed (\`git fetch origin\`, then look at the most recently updated branches), create \`${branch}\` from it, inspect the available repository evidence before deciding what can safely continue.`,
     );
   }
   parts.push(
@@ -130,17 +86,6 @@ export function cloudContinuePrompt(input: {
     "Keep working on that branch and push as you go. When the work is finished, open a pull request as the project's rules say.",
     "Your first message to the owner says in one sentence where you picked up and what you do next.",
   );
-  if (input.excerptKind !== "none" && input.excerpt) {
-    parts.push(
-      "",
-      input.excerptKind === "conversation"
-        ? "The end of the conversation on their computer (newest last):"
-        : "The last screen of the session on their computer:",
-      "```",
-      input.excerpt,
-      "```",
-    );
-  }
   return parts.join("\n");
 }
 

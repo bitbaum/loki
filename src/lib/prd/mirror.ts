@@ -12,6 +12,8 @@
  * Every function takes the fetcher, so tests run without a network.
  */
 import { PRD_SUGGESTIONS_FILE } from "./suggestions";
+import { GITHUB_API_BASE } from "@/lib/github-api";
+import { createGithubCheckReader, permitGithubEvidenceRead } from "./github-check-budget";
 import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 import {
   bracketIds,
@@ -360,6 +362,38 @@ export async function readWalks(
   return walks;
 }
 
+async function githubCheck(
+  commit: string,
+  fetcher: Fetcher,
+): Promise<{ commit: string; passed: true } | null> {
+  // This Actions job exists only on main, after the full suite passes or
+  // GitHub verifies that the tested PR merge has the identical Git tree.
+  const checks = await getJson<{
+    check_runs?: Array<{
+      name?: string;
+      head_sha?: string;
+      conclusion?: string;
+      app?: { id?: number; slug?: string };
+    }>;
+  }>(
+    `${GITHUB_API_BASE}/repos/bitbaum/loki/commits/${commit}/check-runs?check_name=PRD%20test%20evidence`,
+    fetcher,
+  );
+  const receipt = (Array.isArray(checks?.check_runs) ? checks.check_runs : []).find(
+    (run) =>
+      run.name === "PRD test evidence" &&
+      run.head_sha === commit &&
+      run.app?.id === 15368 &&
+      run.app.slug === "github-actions",
+  );
+  return receipt?.conclusion === "success" ? { commit, passed: true } : null;
+}
+
+const budgetedGithubCheck = createGithubCheckReader(
+  (commit) => githubCheck(commit, fetch),
+  permitGithubEvidenceRead,
+);
+
 /**
  * Did the checks on this commit pass? The forge's combined status: "success"
  * is a pass, "failure" or "error" a fail, and no status at all is no result.
@@ -369,6 +403,10 @@ export async function readChecks(
   commit: string,
   fetcher: Fetcher = fetch,
 ): Promise<PrdTestResult | null> {
+  if (repoPath.toLowerCase() === "bitbaum/loki" && /^[0-9a-f]{40}$/.test(commit)) {
+    return fetcher === fetch ? budgetedGithubCheck(commit) : githubCheck(commit, fetcher);
+  }
+
   const status = await getJson<{ state?: string; total_count?: number }>(
     `${API}/${repoPath}/commits/${commit}/status`,
     fetcher,

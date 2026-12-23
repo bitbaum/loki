@@ -73,7 +73,7 @@ everything to `loki/continue/<tab>-<utc>`, push it, and write the hand-off in
 the last commit's message. At the same time the cloud builder starts a new
 session for the project that waits up to ten minutes for that branch, then goes
 on from the hand-off. With the computer already off, the cloud starts from the
-newest pushed work and the conversation Loki remembers. A project whose files
+newest pushed work; raw conversation and terminal screens are not sent automatically. A project whose files
 exist only on this computer (no git repository) says so instead of moving.
 
 Every wait on a builder now ends (`src/lib/terminal-wait.ts`): slow after 6 s,

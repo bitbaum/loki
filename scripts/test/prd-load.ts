@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearPrdCache, listProjectPrds, loadPrdPage } from "@/lib/prd/load";
-import { pickPrdFile, readBranchCommits } from "@/lib/prd/mirror";
+import { pickPrdFile, readBranchCommits, readChecks } from "@/lib/prd/mirror";
 import { phaseLabel } from "@/lib/prd/page-data";
 
 const SAMPLE = readFileSync("scripts/test/fixtures/prd/sample-prd.md", "utf8");
@@ -70,6 +70,49 @@ const base = {
 };
 
 async function main() {
+  // Only a successful receipt from GitHub Actions on the exact commit counts.
+  const sha = "a".repeat(40);
+  const checksUrl = `https://api.github.com/repos/bitbaum/loki/commits/${sha}/check-runs`;
+  const receipt = {
+    name: "PRD test evidence",
+    head_sha: sha,
+    conclusion: "success",
+    app: { id: 15368, slug: "github-actions" },
+  };
+  assert.deepEqual(
+    await readChecks("bitbaum/loki", sha, mirror({ [checksUrl]: { check_runs: [receipt] } })),
+    { commit: sha, passed: true },
+  );
+  assert.equal(
+    await readChecks(
+      "bitbaum/loki",
+      sha,
+      mirror({ [checksUrl]: { check_runs: [{ ...receipt, head_sha: "b".repeat(40) }] } }),
+    ),
+    null,
+  );
+  assert.equal(
+    await readChecks(
+      "bitbaum/loki",
+      sha,
+      mirror({ [checksUrl]: { check_runs: [{ ...receipt, app: { id: 1, slug: "other" } }] } }),
+    ),
+    null,
+  );
+  assert.equal(
+    await readChecks(
+      "bitbaum/loki",
+      sha,
+      mirror({ [checksUrl]: { check_runs: [{ ...receipt, conclusion: "failure" }] } }),
+    ),
+    null,
+  );
+
+  assert.equal(
+    await readChecks("bitbaum/loki", sha, mirror({ [checksUrl]: { check_runs: {} } })),
+    null,
+  );
+
   // The file is the one named …PRD.md, not a kept version.
   assert.equal(pickPrdFile(["SHOP-PRD.v1-0900.md", "SHOP-PRD.md", "README.md"]), "SHOP-PRD.md");
   assert.equal(pickPrdFile(["notes.md", "PRD.md", "A-PRD.md"]), "PRD.md");

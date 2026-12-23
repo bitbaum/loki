@@ -7,13 +7,10 @@ import { readFileSync } from "node:fs";
 import {
   cloudContinuePrompt,
   continueRefusal,
-  conversationExcerpt,
   handoffBranch,
   HANDOFF_WAIT_MINUTES,
   localHandoffPrompt,
-  screenExcerpt,
 } from "../../src/lib/continue-in-cloud";
-import type { TranscriptItem } from "../../src/lib/claude-transcript";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -43,42 +40,17 @@ check("the cloud waits for the push, and has a way on when it never comes", () =
   const asked = cloudContinuePrompt({
     branch: "b",
     handoffAsked: true,
-    excerpt: "Owner: fix it",
-    excerptKind: "conversation",
   });
   assert.match(asked, new RegExp(`up to ${HANDOFF_WAIT_MINUTES} minutes`));
   assert.match(asked, /git checkout -B b FETCH_HEAD/);
   assert.match(asked, /If it never arrives/);
-  assert.match(asked, /Owner: fix it/);
   const off = cloudContinuePrompt({
     branch: "b",
     handoffAsked: false,
-    excerpt: "",
-    excerptKind: "none",
   });
   assert.match(off, /not connected/);
   assert.doesNotMatch(off, /every 30 seconds/);
   assert.doesNotMatch(off, /```/);
-});
-
-check("the conversation excerpt keeps the newest words and stays inside its budget", () => {
-  const items = Array.from({ length: 50 }, (_, i) => ({
-    id: String(i),
-    at: null,
-    kind: i % 2 ? "assistant" : "user",
-    text: `message ${i} `.repeat(10),
-  })) as unknown as TranscriptItem[];
-  const out = conversationExcerpt(items, 500);
-  assert.ok(out.length <= 500);
-  assert.match(out, /message 49/);
-  assert.doesNotMatch(out, /message 0 /);
-  assert.equal(conversationExcerpt([]), "");
-});
-
-check("a remembered screen loses its escapes and keeps its last rows", () => {
-  const frame = "\x1b[2J\x1b[1;1H\x1b[32mdone\x1b[0m\r\n\x1b]0;title\x07next step\r\n\r\n\r\n";
-  assert.equal(screenExcerpt(frame), "done\nnext step");
-  assert.ok(screenExcerpt("x".repeat(9000), 100).length <= 100);
 });
 
 check("it refuses with a reason a person can act on", () => {
@@ -97,6 +69,7 @@ check("the cloud session never takes the tab of one already running there", () =
   const run = readFileSync("src/lib/continue-in-cloud-run.ts", "utf8");
   assert.match(run, /deriveRunTab\(project!\.name, randomUUID\(\)\)/);
   assert.match(run, /channel: "cloud"/);
+  assert.doesNotMatch(run, /lastTranscript|lastScreen|conversationExcerpt|screenExcerpt/);
   assert.match(run, /if \(handoffAsked\)/);
 });
 

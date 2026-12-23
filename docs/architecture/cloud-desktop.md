@@ -90,6 +90,6 @@ one.
 ## What this plan will not do
 
 - It will not move a laptop's own desktop to the cloud. A laptop's screen is
-  its own; "Continue in the cloud" moves the work (git and the conversation),
+  its own; "Continue in the cloud" moves the work through git, without automatically sending the conversation or terminal screen,
   and the cloud desktop starts fresh.
 - It will not run desktops on the app box while the load alert is open.

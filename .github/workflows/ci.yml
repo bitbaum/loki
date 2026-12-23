@@ -341,6 +341,21 @@ jobs:
             -f state="$state" -f context=forge/verify \
             -f description="GitHub check $word on merge ${GITHUB_SHA:0:12}"
 
+  prd-test-evidence:
+    name: PRD test evidence
+    needs: [tree, check, unit]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
+          && (needs.tree.outputs.checked == 'true'
+              || (needs.check.result == 'success' && needs.unit.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Record the suite verdict on this commit
+        run: echo "The full verification suite passed on this Git tree."
+
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #
   # Deploy chains off CI via workflow_run. That event never fires for a CI run

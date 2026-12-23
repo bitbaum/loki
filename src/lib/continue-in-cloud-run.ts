@@ -9,14 +9,11 @@ import { enqueueDispatchCommand, enqueueInjectCommand } from "@/db/queries/pendi
 import { coldStartWorkspaceDir, getExecutionAccess } from "@/lib/execution-access";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
-import { lastScreen, lastTranscript } from "@/lib/sse-bus";
 import {
   cloudContinuePrompt,
   continueRefusal,
-  conversationExcerpt,
   handoffBranch,
   localHandoffPrompt,
-  screenExcerpt,
 } from "@/lib/continue-in-cloud";
 
 export type ContinueInCloudResult =
@@ -53,18 +50,9 @@ export async function continueInCloud(
   const handoffAsked = Boolean(access.presence.local);
   const agent = input.agent || DEFAULT_ADAPTER_ID;
 
-  // What Loki remembers of the session: the conversation when the runner sent
-  // it, else the last screen.
-  const transcript =
-    lastTranscript(userId, input.tab, "local") ?? lastTranscript(userId, input.tab);
-  const fromTranscript = transcript ? conversationExcerpt(transcript.items) : "";
-  const screen = fromTranscript
-    ? null
-    : (lastScreen(userId, input.tab, "local") ?? lastScreen(userId, input.tab));
-  const fromScreen = screen ? screenExcerpt(screen.frame) : "";
-  const excerpt = fromTranscript || fromScreen;
-  const excerptKind = fromTranscript ? "conversation" : fromScreen ? "screen" : "none";
-
+  // A session transcript or terminal screen can contain private turns and
+  // credentials. The account has not reviewed either for disclosure to a
+  // successor, so do not include them in this dispatch.
   if (handoffAsked) {
     await enqueueInjectCommand(userId, {
       tab: input.tab,
@@ -79,7 +67,7 @@ export async function continueInCloud(
     channel: "cloud",
     dir: dir!,
     agent,
-    prompt: cloudContinuePrompt({ branch, handoffAsked, excerpt, excerptKind }),
+    prompt: cloudContinuePrompt({ branch, handoffAsked }),
     promptLabel: "Continue in the cloud",
     projectKey: project!.name,
     name: `${project!.name} (continued)`,
