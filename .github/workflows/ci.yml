@@ -182,6 +182,9 @@ jobs:
       - name: Database tests
         run: pnpm run test:db
 
+      - name: Verify the PRD evidence budget with concurrent database writes
+        run: pnpm exec tsx scripts/test/prd-github-check-budget-db.ts
+
       # scripts/site-template is bitbaum/fleet templates/app at the commit pinned
       # in its .fleet-source. Hand edits here would fork the starter every new
       # product is made from, so CI proves the copy is exact (the kickoff's
@@ -340,6 +343,21 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
             -f state="$state" -f context=forge/verify \
             -f description="GitHub check $word on merge ${GITHUB_SHA:0:12}"
+
+  prd-test-evidence:
+    name: PRD test evidence
+    needs: [tree, check, unit]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
+          && (needs.tree.outputs.checked == 'true'
+              || (needs.check.result == 'success' && needs.unit.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Record the suite verdict on this commit
+        run: echo "The full verification suite passed on this Git tree."
 
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #
