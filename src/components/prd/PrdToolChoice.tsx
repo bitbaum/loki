@@ -47,6 +47,7 @@ export function PrdToolChoice({
         <span className="ui-prd-kicker">{copy.label}</span>
         <select
           className="ui-input min-h-11 w-full"
+          aria-label={copy.label}
           disabled={disabled}
           value={value ? `${value.channel}:${value.agent}` : ""}
           onChange={(e) => {
@@ -67,6 +68,7 @@ export function PrdToolChoice({
           <span className="ui-prd-kicker">{copy.model}</span>
           <select
             className="ui-input min-h-11 w-full"
+            aria-label={copy.model}
             disabled={disabled}
             value={value.model ?? ""}
             onChange={(e) => onChange({ ...value, model: e.target.value || null })}

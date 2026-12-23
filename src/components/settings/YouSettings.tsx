@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Avatar } from "@/components/shared/Avatar";
 import { APP_DOMAIN } from "@/config/brand";
@@ -9,6 +9,14 @@ import { AccountSettings, type AccountSecurity } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 
 type Open = "name" | "username" | "photo" | "signin" | null;
+
+function formForHash(): Open {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.slice(1).toLowerCase();
+  if (raw === "account") return "signin";
+  if (raw === "profile") return "name";
+  return null;
+}
 
 /**
  * Settings → You as the mockup draws it: one row per fact, the form behind
@@ -30,8 +38,18 @@ export function YouSettings({
   orangecatEnabled: boolean;
   security?: AccountSecurity | null;
 }) {
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(() => formForHash());
   const toggle = (id: Open) => setOpen((cur) => (cur === id ? null : id));
+
+  // Old addresses (#account, #profile) still open the form they named.
+  useEffect(() => {
+    const sync = () => {
+      const next = formForHash();
+      if (next) setOpen(next);
+    };
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   return (
     <div className="space-y-8">

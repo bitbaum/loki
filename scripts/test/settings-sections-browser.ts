@@ -196,7 +196,7 @@ async function main() {
     await page.waitForTimeout(300);
     const shown = await visiblePanels(page);
     assert.ok(!shown.includes("AiFleetSettings") && !shown.includes("AiQuotaSettings"));
-    assert.ok(shown.includes("ProfileSettings"), "it shows You");
+    assert.ok(shown.includes("AppearanceSettings"), "it shows You");
   } finally {
     await member.close();
   }

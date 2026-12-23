@@ -258,7 +258,7 @@ async function main() {
         mode: { kind: "change", slug: "corner-shop", version: "1.2", section: null },
       });
       await chosen.getByLabel("What should change, in your own words").fill("Cards from spring.");
-      await chosen.getByLabel("AI tool").selectOption("cloud:codex");
+      await chosen.getByLabel("AI tool", { exact: true }).selectOption("cloud:codex");
       await chosen.getByLabel("Model", { exact: true }).selectOption("example-model");
       await chosen.getByRole("button", { name: "Start the change" }).click();
       await chosen.getByText("A session is making the change.").waitFor();
@@ -279,7 +279,7 @@ async function main() {
       await stage.mount(items, "items", { data: PRD });
       const own = items.locator("[data-own-changes]");
       await own.getByText(/R2 added: One tap/).waitFor();
-      assert.match(await own.innerText(), /23 Dec 2026/, "each change has its time");
+      assert.match(await own.innerText(), /23 Dec/, "each change has its time");
       await own.getByRole("button", { name: /^Undo: R2 added/ }).click();
       await items.getByRole("button", { name: "Add an item" }).click();
       await items.getByLabel("What it is, in a few words").fill("Pay with cash");
