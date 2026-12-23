@@ -26,6 +26,25 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
+  # One run per push: the scans are jobs here, not runs of their own. GitHub
+  # Actions is switched off for the whole organisation above 500 runs a day
+  # (loki scripts/ci/actions-run-guard.sh); four runs a push got there by noon.
+  secrets:
+    uses: ./.github/workflows/secret-scan.yml
+
+  audit:
+    uses: ./.github/workflows/dependency-audit.yml
+
+  codeql:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/codeql.yml
+
+  composition:
+    uses: bitbaum/fleet/.github/workflows/package-composition.yml@main
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.mts",
-    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check:messages && pnpm run build",
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check:messages && pnpm run build && design-tokens-brand-check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "role:grant": "node scripts/grant-role.mjs",
@@ -24,13 +24,13 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.7",
-    "@bitbaum/accountkit": "^0.32.1",
-    "@bitbaum/ai-kit": "^1.31.0",
-    "@bitbaum/chatkit": "^0.45.0",
-    "@bitbaum/design-tokens": "^1.7.1",
+    "@bitbaum/accountkit": "^0.35.1",
+    "@bitbaum/ai-kit": "^1.37.1",
+    "@bitbaum/chatkit": "^0.50.0",
+    "@bitbaum/design-tokens": "^1.9.1",
     "@bitbaum/langkit": "^0.2.0",
-    "@bitbaum/mail-kit": "^0.4.0",
-    "@bitbaum/sitekit": "^0.7.0",
+    "@bitbaum/mail-kit": "^0.4.1",
+    "@bitbaum/sitekit": "^0.13.6",
     "better-auth": "^1.7.7",
     "bip-kit": "^0.6.1",
     "drizzle-orm": "^0.45.4",
@@ -55,5 +55,11 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
+  },
+  "bitbaum": {
+    "brand": {
+      "file": "lib/site.ts",
+      "baseline": 0
+    }
   }
 }

@@ -28,6 +28,20 @@ into this file.
   not fit the model, find another way (another format or publisher, the
   official tool measured, the model extended) and do it. What truly cannot be
   done yet is tracked with its plan, never presented as a limit of the product.
+- **We improve as we work.** Every session leaves the system better at the
+  next one. When something fails, fix the cause where it lives (package,
+  template, check, prompt, these rules) and add the check that would have
+  caught it. Before building what a lab already ships (Claude, ChatGPT, Grok,
+  Gemini, Cursor), study how theirs works and take the good parts. Write what
+  the next agent needs where it will read it, dated (fleet `AGENTS.md`, "We
+  improve as we work").
+- **We only pay when somebody pays us** (the owner, 2026-12-23). A person's own
+  AI key pays for itself: we are the plumbing. A subscriber's models are paid
+  out of what they paid, never more. Everybody else gets free models and a
+  clear offer to subscribe or bring a key. No spending on free users, tools or
+  ads until the owner sets a loss budget in the back office
+  (`@bitbaum/adminkit/spend`, `AiMoney`); do not propose any. Never write a
+  second set of these limits in an app (fleet `AGENTS.md`, "Money").
 - **Every page leads to an action.** What a reader learns, they can act on
   from the same screen: file, pay, apply, compare, ask, contact.
 - **One shape per kind.** Things of the same kind look the same and sit in the
@@ -38,10 +52,15 @@ into this file.
   `node_modules/@bitbaum/design-tokens/skills/bitbaum-design/SKILL.md`): one
   art direction, built on the tokens, then screenshotted with its `look.mjs`
   and fixed until it holds up. A visual pull request carries its screenshots.
-- **Finished work ships by itself.** Open a non-draft pull request; the fleet
-  forge merge check (`forge/verify`) is the only merge path. Never merge by hand, through the
-  merge API, with `--auto` or with an admin bypass, and never force-push a
-  shared branch.
+- **GitHub Actions is CI and deploy** (decided 2026-12-23). Checks and deploys
+  run on GitHub Actions. Gitea is an optional mirror.
+- **One big PR per deployable unit.** Batch related work. Merge only when
+  checks are green and the PR has no hold label. No duplicate CI runs. Open a
+  non-draft pull request and leave it. Never merge by hand, through the merge
+  API, with `--auto` or with an admin bypass. Never force-push a shared
+  branch. Never use `--no-verify`.
+- **Open source by default.** Existing public repos stay public. Private data
+  (legal case, finances, other people's details, secrets) never goes in a repo.
 - **Nothing made up.** A fact on a page or in a doc needs a source that was
   opened; where there is none, the line is removed or softened. A gap is
   filled with sourced data, never with a guess.
