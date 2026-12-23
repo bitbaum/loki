@@ -62,6 +62,8 @@ import {
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
+import { tabByFolder, unseenSessions } from '@/lib/pane-tabs'
+import { isPersonTab } from '@/lib/home-terminal'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
 // Runner version is reported in the runtime-state heartbeat. The desktop sets
@@ -275,9 +277,12 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
   const lock = readHeavyLock()
   const waiters = readHeavyLockWaiters()
   const byTab = new Map<string, typeof agentProcesses>()
+  // Where Loki started each session: a session in a worktree is found by its
+  // folder, whose name is not the tab's.
+  const tabByDir = tabByFolder(openTabs, ptyDirForTab)
   for (const p of agentProcesses) {
     const confEntry = conf.find(({ dir }) => p.cwd === dir || p.cwd.startsWith(`${dir}/`))
-    const rawTab = confEntry?.tab ?? (p.cwd.split('/').filter(Boolean).pop() ?? p.cwd)
+    const rawTab = tabByDir.get(p.cwd) ?? confEntry?.tab ?? (p.cwd.split('/').filter(Boolean).pop() ?? p.cwd)
     const resolvedTab = resolveEffectiveTab(rawTab, openTabs)
     const openTab = openTabs.find((t) => t.toLowerCase() === resolvedTab.toLowerCase())
     if (!openTab) continue
@@ -303,6 +308,13 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
           ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock, waiters) : {}),
         })
       })
+  }
+  // An open session whose process this machine cannot see (sealed, or just
+  // starting) is still the AI tool Loki started there. Without its record the
+  // list showed a nameless "Loki · Ready" (R103).
+  const seen = (tab: string) => byTab.has(tab) || isPersonTab(tab)
+  for (const s of unseenSessions({ openTabs, seen, folderOf: ptyDirForTab, toolOf: ptyAgentForTab })) {
+    records.push({ ...s, paneIndex: 0, ...sessionFacts(s.tab, s.agentCli, 0, parents, lock, waiters) })
   }
   return records
 }

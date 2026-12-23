@@ -121,7 +121,12 @@ export function TerminalSidebar({
     const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
     for (const t of tabsBySource[g] ?? []) {
       if (isHomeTab(t)) continue; // the machine's own terminal: its footer line
-      if (!known.has(t.toLowerCase())) rows.push({ where: g, row: startingRow(g, t), home: false });
+      // Listed under Earlier already: it ended, and this list is a beat behind.
+      const over = owned.some(
+        (s) => s.liveness !== "live_pty" && s.tab?.toLowerCase() === t.toLowerCase(),
+      );
+      if (!over && !known.has(t.toLowerCase()))
+        rows.push({ where: g, row: startingRow(g, t), home: false });
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
@@ -184,7 +189,7 @@ export function TerminalSidebar({
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
-                  ? "Open"
+                  ? "Starting"
                   : [agentOf(s.provider), s.model && modelLabel(s.model), STATE_WORD[s.state]]
                       .filter(Boolean)
                       .join(" · ");
