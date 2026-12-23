@@ -24,6 +24,7 @@ import {
   type MachineInput,
 } from "@/lib/in-flight/model";
 import { List, ListRow } from "@/components/ui/list-row";
+import { PullLife } from "./PullLife";
 import { GLOSSARY, LANE_COPY, LANE_STEP, REASON_COPY, STEPS } from "./in-flight-copy";
 
 const POLL_MS = 2 * 60_000;
@@ -533,6 +534,8 @@ function ItemSheet({ item, onClose }: { item: FlightItem; onClose: () => void })
           <p className="ui-kicker">Whose move</p>
           <p className="mt-1 text-sm text-text-primary">{LANE_COPY[item.lane].who}</p>
         </div>
+
+        {item.number && item.repo && <PullLife repo={item.repo} pr={item.number} />}
 
         {item.branch && (
           <div>

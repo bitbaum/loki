@@ -363,6 +363,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_HELPER_SERVICES",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "loki-embed",
+    changes:
+      "Loki's own helper services on the server, by name: when memory runs short, one of these is named as the first thing to stop.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_INJECT_PICKUP_SECONDS",
     kind: "setting",
     owner: "Sessions",

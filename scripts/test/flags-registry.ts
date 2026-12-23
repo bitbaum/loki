@@ -150,6 +150,14 @@ for (const full of sourceFiles(SRC)) {
         reads.push({ name: `LOKI_${m[2]}`, file });
   }
 
+  // 6b. The limits a person sets on Compute: each names the runner setting it
+  // becomes (lib/machines/limits limitsEnv, applied by runner-limits).
+  if (file === "src/lib/machines/limits.ts")
+    for (const m of all(new RegExp(`\\benv:\\s*(["'])(${NAME})\\1`, "g"), code)) {
+      reads.push({ name: m[2], file });
+      explainedLiterals.add(`${file}:${m[2]}`);
+    }
+
   // 7. The chat chain's derived names.
   if (/\bfreeChain\(\s*["'`]LOKI["'`]\s*\)/.test(code)) chainFiles.push(file);
 

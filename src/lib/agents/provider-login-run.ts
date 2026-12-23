@@ -67,6 +67,7 @@ export async function startProviderLogin(
     ...(deps.env ?? process.env),
     NO_BROWSER: "true",
     BROWSER: "echo",
+    NO_OPEN_BROWSER: "1", // cursor-agent's own name for it
   };
   for (const k of plan.unsetEnv) delete env[k];
 

@@ -12,6 +12,8 @@ import {
   unexpectedBase,
   withCiParts,
 } from "../../src/lib/ci-jobs";
+import { failedTestsIn, failedWords } from "../../src/lib/ci-failed-tests";
+import { toolUseLine } from "../../src/lib/machines/tool-use";
 import { snapshotWorktree } from "../../src/lib/session-snapshot";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -128,6 +130,39 @@ check("a CI run names the part that failed and a person's own runner", () => {
     [3, 2],
   );
   assert.equal(liveCiCount([old, live]), 1);
+});
+
+check("the tests that failed are read from the job's log, by name", () => {
+  const at = "2026-12-23T01:02:03.1234567Z ";
+  const log = [
+    `${at}✓ lane-admission`,
+    `${at}\u001b[31m✗ flags-registry\u001b[0m`,
+    `${at}      ✗ a step inside it`,
+    `${at}✗ failed: flags-registry.ts`,
+    `${at}not ok 3 - saves the draft`,
+    `${at}--- FAIL: TestMove (0.02s)`,
+    `${at}FAILED tests/test_a.py::test_b - AssertionError`,
+    `${at} FAIL  src/a.test.ts > cart > adds 12ms`,
+  ].join("\n");
+  assert.deepEqual(failedTestsIn(log), [
+    "flags-registry",
+    "saves the draft",
+    "TestMove",
+    "tests/test_a.py::test_b",
+    "src/a.test.ts > cart > adds",
+  ]);
+  assert.equal(failedWords("unit (1/3)", ["a", "b"]), "unit (1/3): a, b");
+  assert.equal(failedWords("unit", ["a", "b", "c", "d", "e"]), "unit: a, b, c, d and 1 more");
+  assert.equal(failedWords("unit", []), "unit");
+});
+
+check("each AI tool works, waits or is idle", () => {
+  const s = (aiTool: string, state: string) => ({ aiTool, state });
+  const all = [s("Codex", "working"), s("Codex", "idle"), s("Claude Code", "waiting")];
+  assert.equal(toolUseLine("Codex", all), "Working in 1 session");
+  assert.equal(toolUseLine("Claude Code", all), "Waiting for you in 1 session");
+  assert.equal(toolUseLine("Codex", [s("Codex", "idle")]), "Idle, 1 session open");
+  assert.equal(toolUseLine("Gemini", all), "Idle");
 });
 
 console.log(`awareness-picture: ${n} checks ok`);

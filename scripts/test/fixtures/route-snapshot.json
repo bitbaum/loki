@@ -203,6 +203,7 @@
     "/api/health/builder handler",
     "/api/hermes/dispatch handler",
     "/api/in-flight handler",
+    "/api/in-flight/checks handler",
     "/api/inject handler",
     "/api/inject/multi handler",
     "/api/integrations/orangecat/build handler",

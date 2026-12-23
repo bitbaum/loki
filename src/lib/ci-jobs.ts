@@ -15,6 +15,8 @@ export type CiJob = {
   /** Which of its parts failed or run now, by name; absent while not read. */
   failed?: string[];
   running?: string[];
+  /** The failed parts' own ids, to read which tests failed. */
+  failedIds?: number[];
 };
 
 const CI_SHOWN = 6;
@@ -38,10 +40,14 @@ export function shownCiJobs<T extends Pick<CiJob, "conclusion" | "startedAt">>(
 export const liveCiCount = (jobs: readonly Pick<CiJob, "conclusion">[]) =>
   jobs.filter(isLive).length;
 
+const isFailed = (p: { conclusion?: string | null }) =>
+  p.conclusion === "failure" || p.conclusion === "timed_out";
+
 /** A run's own parts, from the Actions API: which failed, which run, and where. */
 export function withCiParts(
   job: CiJob,
   parts: ReadonlyArray<{
+    id?: number;
     name?: string;
     status?: string;
     conclusion?: string | null;
@@ -56,7 +62,8 @@ export function withCiParts(
   const own = [...runners].filter((r) => !/^GitHub Actions \d+$/.test(r));
   return {
     ...job,
-    failed: named((p) => p.conclusion === "failure" || p.conclusion === "timed_out"),
+    failed: named(isFailed),
+    failedIds: parts.flatMap((p) => (p.id && p.name && isFailed(p) ? [p.id] : [])),
     running: named((p) => p.status === "in_progress"),
     runner: own.length ? own.join(", ") : job.runner,
   };

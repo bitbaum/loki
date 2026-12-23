@@ -26,6 +26,7 @@ import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
+import { SessionSignIn } from "./SessionSignIn";
 import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
@@ -415,6 +416,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           sendKey={sendReported}
         />
       )}
+      <SessionSignIn session={activeSession} channel={channel} />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}

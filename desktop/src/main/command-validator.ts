@@ -565,13 +565,14 @@ function validateAutoContinue(payload: Record<string, unknown>): ValidationResul
   return { ok: true, command: { type: 'auto_continue', payload: { tab, enabled } } }
 }
 
-// Only the three providers whose sign-in may start from the panel. Grok and
-// Cursor are locked: the runner refuses them even if a row names one.
-const LOGIN_PROVIDERS = ['claude', 'codex', 'gemini']
+// Only the tools whose sign-in may start from Loki. Grok is locked: the runner
+// refuses it even if a row names it. Cursor is asked for only where the
+// account turned it on (the login route).
+const LOGIN_PROVIDERS = ['claude', 'codex', 'gemini', 'cursor']
 function validateProviderLogin(payload: Record<string, unknown>): ValidationResult {
   const provider = payload.provider
   if (typeof provider !== 'string' || !LOGIN_PROVIDERS.includes(provider)) {
-    return { ok: false, error: "provider_login payload 'provider' must be claude, codex or gemini" }
+    return { ok: false, error: "provider_login payload 'provider' must be claude, codex, gemini or cursor" }
   }
   return { ok: true, command: { type: 'provider_login', payload: { provider } } }
 }

@@ -46,6 +46,9 @@ import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
+import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
+import { toolUseLine } from "@/lib/machines/tool-use";
+import { failedWords } from "@/lib/ci-failed-tests";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
@@ -72,11 +75,7 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   const projects = await getUserProjects(userId).catch(() => []);
   const jobs: CiJob[] = [];
   let failed = 0;
-  const ask = (path: string) =>
-    fetch(`https://api.github.com/repos/${path}`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-      signal: AbortSignal.timeout(4000),
-    });
+  const ask = githubAsk(token);
   // Asked side by side: eight repositories one after another held the whole
   // page back for as long as GitHub took to answer all of them.
   const repos = [
@@ -121,7 +120,14 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
         const res = await ask(`${job.repo}/actions/runs/${job.id}/jobs?per_page=50`);
         if (!res.ok) return job;
         const body = (await res.json()) as { jobs?: Parameters<typeof withCiParts>[1] };
-        return withCiParts(job, body.jobs ?? []);
+        const told = withCiParts(job, body.jobs ?? []);
+        const tests = await Promise.all(
+          (told.failedIds ?? []).slice(0, 4).map((id) => failedTestsOfJob(ask, job.repo, id)),
+        );
+        return {
+          ...told,
+          failed: told.failed?.map((part, i) => failedWords(part, tests[i])),
+        };
       } catch {
         return job;
       }
@@ -155,6 +161,8 @@ export type MachineTool = {
   facts?: string | null;
   /** The subscription's limits: each window, plan, credits, when read (R71). */
   limits?: string[];
+  /** "Working in 2 sessions", "Idle, 1 session open", "Idle" (R94); only for one that can work. */
+  use?: string;
 };
 
 export type MachineCard = {
@@ -477,8 +485,12 @@ export async function GET() {
             : tool.status === "Signed out"
               ? MACHINES_COPY.tools.signedOutWhy
               : null;
+      const use =
+        reported && status?.on && tool.tone === "positive"
+          ? { use: toolUseLine(aiToolName(row.id) ?? row.label, status.sessions) }
+          : {};
       return reported || tool.status === "Off"
-        ? { ...tool, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
+        ? { ...tool, ...use, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
         : {
             ...tool,
             status: "Not reported",

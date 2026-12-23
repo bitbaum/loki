@@ -209,11 +209,24 @@ export function steeringFor(agent: string | null | undefined): SessionSteering |
   return agent && agent in BY_PROVIDER ? BY_PROVIDER[agent as TranscriptProvider] : null;
 }
 
+/** Tools Loki cannot steer still say when they are signed out (R105). */
+const SIGN_IN_ONLY: Readonly<Record<string, (frame: string) => SessionWaitingReason>> = {
+  cursor: waitingBy([
+    {
+      reason: "sign_in",
+      test: /Press any key to (?:log|sign) in|Waiting for browser authentication|cursor\.com\/loginDeepControl|cursor-agent login/i,
+    },
+  ]),
+  grok: waitingBy([{ reason: "sign_in", test: /grok login|Not (?:logged|signed) in/i }]),
+};
+
 /** Why a session's screen is waiting on the person, for whichever CLI runs it. */
 export function detectSessionWaiting(
   agent: string | null | undefined,
   frame: string | null | undefined,
 ): SessionWaitingReason {
   if (!frame) return null;
-  return steeringFor(agent)?.detectWaiting(frame) ?? null;
+  const spec = steeringFor(agent);
+  if (spec) return spec.detectWaiting(frame);
+  return agent ? (SIGN_IN_ONLY[agent]?.(frame) ?? null) : null;
 }
