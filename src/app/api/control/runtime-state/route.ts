@@ -242,6 +242,7 @@ export async function POST(req: NextRequest) {
     void alertSessionNotices({
       userId,
       warned: sanitizeMachineInfo(body.machine)?.warned ?? [],
+      healCheck: sanitizeMachineInfo(body.machine)?.healCheck,
       panes: panes ?? [],
     }).catch((err) => console.error("[runtime-state] session notice failed:", err));
     // Automated runs that failed go again, ask, or say what they need (R118).

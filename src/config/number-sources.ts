@@ -63,6 +63,12 @@ const sources = {
     means: "What the machine last did by itself to get memory back, and how much that gave.",
     from: "The machine's own record of the step and when it took it.",
   },
+  "machine-heal-check": {
+    label: "Self-check",
+    means:
+      "Whether a session that is stopped from outside comes back by itself, in the same folder and within a minute.",
+    from: "After each update Loki starts a test session of its own on this machine, kills it, and times how long it is gone. No AI is asked anything.",
+  },
   "machine-software": {
     label: "Software",
     means: "The programs a job may need, and whether they are there.",

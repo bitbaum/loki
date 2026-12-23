@@ -42,6 +42,7 @@ import { join } from 'path'
 import { APP_URL } from '@/config/brand'
 import { readPowerSource } from './power-source'
 import { readLocalGitState } from './git-state'
+import { isHealCheckTab } from '@/lib/heal-check'
 import { DAEMON_HEARTBEAT_MS } from '@/lib/constants/daemon'
 import { parseProjectsConf, resolveEffectiveTab } from '@/lib/agent-config'
 import { getAgentProcesses, readFastState } from '@/lib/control-fast-state'
@@ -120,7 +121,7 @@ async function pushOnce(): Promise<void> {
   // "Open tabs" = tabs backed by a live owned PTY. Nothing else hosts an agent
   // on this runner, so nothing else is a tab.
   try {
-    openTabs = listPtyTabs()
+    openTabs = listPtyTabs().filter((tab) => !isHealCheckTab(tab))
   } catch { /* executor not ready — push an empty list so presence still lands */ }
   try {
     installedAgents = listAgentRegistry()
@@ -558,6 +559,7 @@ function withSealedAgents(found: ReturnType<typeof getAgentProcesses>): ReturnTy
   if (process.env.LOKI_EXECUTOR !== 'sandbox') return found
   const out = [...found]
   for (const tab of listPtyTabs()) {
+    if (isHealCheckTab(tab)) continue
     const dir = ptyDirForTab(tab)
     const agent = ptyAgentForTab(tab)
     if (!dir || !agent) continue

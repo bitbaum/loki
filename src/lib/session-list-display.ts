@@ -235,6 +235,8 @@ export function sessionDisplayTitle(
 }
 
 export type EarlierSessionFacts = {
+  /** It is being brought back and waits: that is what there is to say. */
+  resuming?: { line: string } | null;
   ended?: SessionEnd | null;
   stopped?: (StoppedWhy & { at: string }) | null;
   lastActivityAt?: string | null;
@@ -253,6 +255,7 @@ export function earlierSessionStatus(
   reason: string;
   action: "Resume";
 } {
+  if (s.resuming) return { reason: `Resuming. ${s.resuming.line}`, action: "Resume" };
   if (s.ended) {
     return {
       reason: sessionEndReason(s.ended, now, timeZone),

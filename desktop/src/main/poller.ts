@@ -59,6 +59,7 @@ import {
   peekPtyBuffer,
   writeRawKey,
   resizePty,
+  listPtyTabs,
   ptyDirForTab,
 } from './pty-runtime'
 import { handoffFolder, takeOverSession } from './session-handoff'
@@ -150,6 +151,14 @@ async function builderCheckoutDir(
  */
 function liveLaunchDir(tab: string, dispatchDir: string): string {
   return worktreeByTab.get(tab)?.launchDir ?? ptyDirForTab(tab) ?? dispatchDir
+}
+
+/** Another open AI session that works in this very folder, or null. */
+function sessionInFolder(dir: string, notTab: string): string | null {
+  const other = listPtyTabs().find(
+    (t) => t.toLowerCase() !== notTab.toLowerCase() && ptyDirForTab(t) === dir && ptyAgentForTab(t),
+  )
+  return other ?? null
 }
 
 const COMMAND_DEDUP_DIR = path.join(os.tmpdir())
@@ -866,6 +875,13 @@ async function handleCommand(
           }
           if (placed.kind === 'refused') {
             error = placed.error
+            break
+          }
+          // Somebody went on with this work in another session meanwhile: two
+          // sessions on one branch would undo each other (R134-15).
+          const already = resume && placed.dir !== placed.primaryDir ? sessionInFolder(placed.dir, tab) : null
+          if (already) {
+            error = `Not resumed: the session "${already}" already works in this folder.`
             break
           }
           effDir = placed.dir

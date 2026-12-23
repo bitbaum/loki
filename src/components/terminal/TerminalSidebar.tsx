@@ -12,6 +12,7 @@ import Link from "next/link";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
+import { EarlierAction } from "./EarlierAction";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
@@ -265,14 +266,15 @@ export function TerminalSidebar({
                     <span className="ui-term-sidebar-where">
                       {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
                     </span>
-                    <button
-                      type="button"
+                    <EarlierAction
+                      session={s}
+                      busy={busy === s.id}
+                      action={status.action}
+                      name={short}
                       className="ui-btn-secondary ui-term-sidebar-resume"
-                      disabled={busy === s.id}
-                      onClick={() => void resume(s)}
-                    >
-                      {busy === s.id ? "Reopening…" : status.action}
-                    </button>
+                      onResume={() => void resume(s)}
+                      onChanged={onResumed}
+                    />
                   </span>
                 </li>
               );

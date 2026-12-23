@@ -5,6 +5,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { healBrief, healPlan, HEAL_WINDOW_MS, type HealFacts } from '@/lib/session-heal'
+import { isHealCheckTab } from '@/lib/heal-check'
 import type { SessionEnd } from '@/lib/session-end'
 import { redactedErrorText } from '@/lib/secret-redact'
 import type { AgentOption } from '@/lib/agent-registry'
@@ -22,6 +23,12 @@ import { onSessionEnd, updateSessionEnd } from './session-ends'
 const HEAL_AFTER_MS = 20_000
 /** The composer needs a moment after the screen is up. */
 const COMPOSER_SETTLE_MS = 1_500
+
+let checkBrief: { tab: string; brief: string } | null = null
+/** The note a test session would have been given (heal-check). */
+export function briefOf(tab: string): string | null {
+  return checkBrief?.tab === tab ? checkBrief.brief : null
+}
 
 const pending = new Set<string>()
 const healed = new Map<string, number[]>()
@@ -59,7 +66,10 @@ async function bringBack(
   })
   const ready = await waitForPtyReady(tab)
   await new Promise((r) => setTimeout(r, ready ? COMPOSER_SETTLE_MS : 0))
-  injectPty(tab, healBrief(end, facts))
+  const brief = healBrief(end, facts)
+  // Loki's own test session is asked nothing: the note is looked at instead.
+  if (isHealCheckTab(tab)) checkBrief = { tab, brief }
+  else injectPty(tab, brief)
   updateSessionEnd(tab, { resumedAt: new Date().toISOString() })
 }
 

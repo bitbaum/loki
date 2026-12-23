@@ -95,6 +95,12 @@ export function updateSessionEnd(
   saveEnds(loadEnds().map((e) => (e.tab.toLowerCase() === key ? { ...e, ...patch } : e)))
 }
 
+/** Loki's own test session leaves no trace in the list of ended work. */
+export function forgetSessionEnd(tab: string): void {
+  const key = tab.toLowerCase()
+  saveEnds(loadEnds().filter((e) => e.tab.toLowerCase() !== key))
+}
+
 export function recordSessionEnd(input: {
   tab: string;
   why: SessionEndWhy;

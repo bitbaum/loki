@@ -5,6 +5,7 @@
  */
 import { loadSessionIndex } from "@/lib/session-index-load";
 import { enqueueDispatchCommand } from "@/db/queries/pending-commands";
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { insertPromptHistory } from "@/db/queries/prompt-history";
 import { createOrchestrationRun } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
@@ -59,6 +60,15 @@ export async function resumeLane(
         error: `Loki cannot start ${plan.provider || "the AI tool this session ran on"} again. Start a new session in its folder instead.`,
       },
     };
+  // Asked twice for the same thing: one start, not two on the same branch.
+  const waiting = (await listWaitingStarts(userId).catch(() => [])).find(
+    (w) => w.resume && w.tab.toLowerCase() === tab.toLowerCase() && w.prompt === input.prompt,
+  );
+  if (waiting)
+    return {
+      status: 409,
+      body: { error: `This session is already being resumed. ${waiting.line}` },
+    };
   const adapter = plan.provider as AdapterId;
   const channel = (plan.machine === "local" ? "local" : "cloud") as RunnerChannel;
   // A resumed conversation keeps its model unless the caller names another.
@@ -100,7 +110,7 @@ export async function resumeLane(
     intent: "custom",
     customPrompt: input.label,
     resolvedPrompt: input.prompt,
-    sender: "loki",
+    sender: input.prdBuild ? "loki" : "person",
     how: "sent",
     runId: run.id,
   }).catch((err) => console.error("[lane-resume] db write failed:", err));

@@ -10,6 +10,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
+import { sanitizeHealCheck, type HealCheck } from "@/lib/heal-check";
 import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-remedy";
 import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
@@ -129,6 +130,8 @@ export type MachineInfo = {
   newSessionHold?: LaneHold | null;
   /** What the runner last did itself to free memory (R76). */
   memoryRemedy?: MemoryRemedy;
+  /** Whether a stopped test session came back, after the last deploy (R136). */
+  healCheck?: HealCheck;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
 };
@@ -264,6 +267,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
       : {}),
     ...(r.lastCleanup !== undefined ? { lastCleanup: sanitizeCleanupRecord(r.lastCleanup) } : {}),
     ...(sanitizeContainers(r.containers) ? { containers: sanitizeContainers(r.containers) } : {}),
+    ...(sanitizeHealCheck(r.healCheck) ? { healCheck: sanitizeHealCheck(r.healCheck)! } : {}),
     ...(sanitizeRemedy(r.memoryRemedy) ? { memoryRemedy: sanitizeRemedy(r.memoryRemedy)! } : {}),
     ...(r.newSessionHold !== undefined ? { newSessionHold: parseLaneHold(r.newSessionHold) } : {}),
     ...(Array.isArray(r.productSwap)

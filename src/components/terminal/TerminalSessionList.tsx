@@ -10,6 +10,7 @@ import { ChevronDown } from "lucide-react";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { SESSION_KEEP_LINE } from "@/lib/session-keep";
+import { EarlierAction } from "./EarlierAction";
 import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
@@ -277,14 +278,15 @@ export function TerminalSessionList({
             Open
           </button>
         ) : (
-          <button
-            type="button"
+          <EarlierAction
+            session={s}
+            busy={busy === s.id}
+            action={status?.action ?? "Resume"}
+            name={short}
             className="ui-btn-secondary ui-term-session-resume"
-            disabled={busy === s.id}
-            onClick={() => void resume(s)}
-          >
-            {busy === s.id ? "Resuming…" : (status?.action ?? "Resume")}
-          </button>
+            onResume={() => void resume(s)}
+            onChanged={onChanged}
+          />
         )}
       </li>
     );

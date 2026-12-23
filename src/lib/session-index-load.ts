@@ -23,6 +23,7 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
+import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
 import path from "path";
@@ -43,17 +44,20 @@ export type SessionIndexRow = SessionRecord & {
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
   activity?: SessionActivity | null;
+  /** It is being brought back: why it waits, and the run to cancel. */
+  resuming?: { line: string; runId: string | null } | null;
 };
 
 export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects] = await Promise.all([
+  const [snapshots, runs, hooks, projects, starts] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
     getUserProjects(userId).catch(() => []),
+    listWaitingStarts(userId, now).catch(() => []),
   ]);
   const projectFolders: Record<string, string> = {};
   for (const p of projects) {
@@ -196,6 +200,7 @@ export async function loadSessionIndex(
     providerAuth: authOf(r.machine, r.provider),
     budget: budgetOf(r),
     providerName: r.provider ? aiToolName(r.provider) : null,
+    resuming: resumingOf(r, starts),
     openUrl: r.tab
       ? sessionOpenUrl(
           r.tab,
@@ -204,6 +209,17 @@ export async function loadSessionIndex(
         )
       : null,
   }));
+}
+
+/** An open session has nothing to wait for, whatever is still in the queue. */
+function resumingOf(
+  r: SessionRecord,
+  starts: readonly WaitingStart[],
+): SessionIndexRow["resuming"] {
+  if (!r.tab || r.liveness !== "ended_resumable") return null;
+  const tab = r.tab.toLowerCase();
+  const start = starts.find((s) => s.tab.toLowerCase() === tab);
+  return start ? { line: start.line, runId: start.starting ? null : start.runId } : null;
 }
 
 /** One session by its index id, or by its tab. */

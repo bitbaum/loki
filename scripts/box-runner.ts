@@ -24,6 +24,7 @@ import {
   onPollerStatus,
   formatTrayTooltip,
 } from "../desktop/src/main/poller";
+import { startHealCheck } from "../desktop/src/main/heal-check";
 import { startPromptReporter } from "../desktop/src/main/prompt-reporter";
 import { pushNow, startPusher, stopPusher } from "../desktop/src/main/pusher";
 import { loadToken } from "../desktop/src/main/token-store";
@@ -251,6 +252,7 @@ function main(): void {
   // its session ended, and the next heartbeat drops the tab (box-watch).
   // A session stopped by the watch, a crash or the memory limit comes back by itself.
   startSessionHeal(() => void pushNow());
+  startHealCheck(() => void pushNow());
   startBoxWatch(() => void pushNow());
   // The AI tools here stay current, and never change under a working session.
   startToolUpdates(

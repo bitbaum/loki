@@ -183,6 +183,19 @@ export function builderSlotWaitLine(reason: unknown): string {
   return EXECUTION_STATUS["builder-full"].line;
 }
 
+/** Why a start waits, its place in line, and that nobody has to do anything (R134-15). */
+export function waitingStartLine(reason: unknown, position: number): string {
+  return [
+    reason ? builderSlotWaitLine(reason) : "Waiting for a computer to take it.",
+    position > 1
+      ? `${position - 1} ${position === 2 ? "start is" : "starts are"} ahead of it.`
+      : "",
+    "It starts by itself.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** The code a stored failure text means, or null when it is a real failure. */
 export function classifyExecutionFailure(
   text: string | null | undefined,

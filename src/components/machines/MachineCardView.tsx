@@ -9,6 +9,7 @@ import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { ToolSignInSteps, useToolSignIn } from "./ToolSignIn";
+import { healCheckWords } from "@/lib/heal-check";
 import { cn } from "@/lib/utils";
 import { WhereFrom } from "@/components/ui/where-from";
 import { CleanupPanel } from "./CleanupPanel";
@@ -124,6 +125,16 @@ export function MachineCardView({
                 {m.runnerLimits.injectPickupSeconds}s
               </span>
               <LimitsPanel machineId={m.id} now={m.runnerLimits} />
+            </dd>
+          </>
+        )}
+        {m.healCheck && (
+          <>
+            <dt>
+              Self-check <WhereFrom of="machine-heal-check" readAt={m.healCheck.at} />
+            </dt>
+            <dd className={m.healCheck.ok ? undefined : "text-status-warning"}>
+              {healCheckWords(m.healCheck)}
             </dd>
           </>
         )}

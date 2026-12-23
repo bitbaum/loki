@@ -1,0 +1,136 @@
+/**
+ * Kills a test session of Loki's own once after every start of the cloud
+ * runner, which is every deploy that changes it, and sees that it comes back
+ * (redesign PRD R136). What counts as working is lib/heal-check.
+ *
+ * It waits for a free place and never makes one: no session is parked, and
+ * nothing starts while the machine is short of memory.
+ */
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { lokiStateFile } from '@/lib/agent-execution/state-dir'
+import { sandboxContainerName } from '@/lib/agent-execution/sandbox'
+import { agentLimitRefusal } from '@/lib/agent-session-limit'
+import type { AgentOption } from '@/lib/agent-registry'
+import {
+  HEAL_CHECK_MAX_MS,
+  healCheckTab,
+  isHealCheckTab,
+  judgeHealCheck,
+  sanitizeHealCheck,
+  type HealCheck,
+} from '@/lib/heal-check'
+import { missingAgentReason } from '@/lib/agents/launch-check'
+import { redactedErrorText } from '@/lib/secret-redact'
+import { newSessionHold } from './lane-census'
+import {
+  isPtyBacked,
+  launchAgentPty,
+  listPtyTabs,
+  ptyDirForTab,
+  runnerWorkspaceId,
+  terminatePty,
+  waitForPtyReady,
+} from './pty-runtime'
+import { endedSessions, forgetSessionEnd } from './session-ends'
+import { briefOf } from './session-heal'
+
+/** After the sessions of before the restart are back. */
+const FIRST_MS = 4 * 60_000
+const AGAIN_MS = 10 * 60_000
+const file = () => lokiStateFile('heal-check.json')
+
+export function lastHealCheck(): HealCheck | null {
+  try {
+    return sanitizeHealCheck(JSON.parse(fs.readFileSync(file(), 'utf8')))
+  } catch {
+    return null
+  }
+}
+
+const podman = (args: string[]): Promise<string> =>
+  new Promise((resolve, reject) =>
+    execFile('podman', args, { timeout: 15_000 }, (e, out) => (e ? reject(e) : resolve(out))),
+  )
+
+/** Kills the box the session runs in, as a crash would: from outside, at once. */
+async function killBox(tab: string): Promise<void> {
+  const prefix = sandboxContainerName(runnerWorkspaceId(tab))
+  const names = (await podman(['ps', '--filter', `name=^${prefix}`, '--format', '{{.Names}}']))
+    .split('\n')
+    .filter((n) => n.startsWith(prefix))
+  if (names.length !== 1) throw new Error(`the test session has ${names.length} boxes`)
+  await podman(['kill', '--signal', 'KILL', names[0]!])
+}
+
+async function check(agent: AgentOption): Promise<HealCheck> {
+  const id = randomBytes(4).toString('hex')
+  const tab = healCheckTab(id)
+  const folder = lokiStateFile(path.join('heal-check', id))
+  fs.mkdirSync(folder, { recursive: true })
+  try {
+    await launchAgentPty(tab, folder, agent, undefined, undefined, false, {
+      name: 'Loki checks that sessions come back',
+    })
+    await waitForPtyReady(tab)
+    const killedAt = Date.now()
+    await killBox(tab)
+    const endOf = () => endedSessions().find((e) => e.tab === tab) ?? null
+    while (Date.now() - killedAt < HEAL_CHECK_MAX_MS + 5_000) {
+      const end = endOf()
+      if (end?.resumedAt || end?.notResumed) break
+      await new Promise((r) => setTimeout(r, 1_000))
+    }
+    return judgeHealCheck({
+      killedAt,
+      end: endOf(),
+      live: isPtyBacked(tab),
+      folder: ptyDirForTab(tab),
+      expectedFolder: folder,
+      brief: briefOf(tab),
+      now: Date.now(),
+    })
+  } finally {
+    if (isPtyBacked(tab)) await terminatePty(tab, 'closed').catch(() => undefined)
+    // The exit that follows is written down too; both go.
+    await new Promise((r) => setTimeout(r, 3_000))
+    forgetSessionEnd(tab)
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+/** Only where sessions run in podman boxes: the cloud builder. */
+export function startHealCheck(onChanged: () => void, env: NodeJS.ProcessEnv = process.env): void {
+  if (env.LOKI_EXECUTOR !== 'sandbox' || (env.LOKI_SANDBOX_RUNTIME ?? '').trim() !== 'podman') return
+  const attempt = async (): Promise<void> => {
+    // One a restart interrupted and the runner reopened.
+    for (const tab of listPtyTabs().filter(isHealCheckTab)) {
+      await terminatePty(tab, 'closed').catch(() => undefined)
+      forgetSessionEnd(tab)
+    }
+    const agent = (['claude', 'codex'] as const).find((a) => !missingAgentReason(a, 'cloud'))
+    const full = agentLimitRefusal({
+      channel: 'cloud',
+      tab: healCheckTab('next'),
+      openTabs: listPtyTabs(),
+    })
+    if (!agent || full || (await newSessionHold()).newSessionHold) {
+      setTimeout(() => void attempt(), AGAIN_MS).unref()
+      return
+    }
+    const result = await check(agent).catch(
+      (e: unknown): HealCheck => ({
+        at: new Date().toISOString(),
+        ok: false,
+        seconds: null,
+        problem: `the check itself failed: ${redactedErrorText(e).slice(0, 200)}`,
+      }),
+    )
+    console.log(`[heal-check] ${result.ok ? `ok, ${result.seconds} s` : result.problem}`)
+    fs.writeFileSync(file(), JSON.stringify(result))
+    onChanged()
+  }
+  setTimeout(() => void attempt(), FIRST_MS).unref()
+}

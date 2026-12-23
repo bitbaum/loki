@@ -11,7 +11,9 @@ import path from 'path'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
+import { isHealCheckTab } from '@/lib/heal-check'
 import { endedSessions } from './session-ends'
+import { lastHealCheck } from './heal-check'
 import { restartWaitingOn } from './restart-waiting'
 import { memoryRemedy, newSessionHold } from './lane-census'
 import { keptWorktrees } from './kept-worktrees'
@@ -149,6 +151,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
     const load = os.loadavg()[0]
     const work = readWorkQueue()
     const containers = await containerCounts()
+    const healCheck = lastHealCheck()
     return {
       hostname: os.hostname(),
       platform: process.platform,
@@ -183,7 +186,8 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       worktrees: await keptWorktrees(),
       stopped: stoppedLanes(),
       ...(restartWaitingOn() ? { restartWaiting: restartWaitingOn()! } : {}),
-      ended: endedSessions(),
+      ended: endedSessions().filter((e) => !isHealCheckTab(e.tab)),
+      ...(healCheck ? { healCheck } : {}),
       warned: warnedLanes(),
       lastCleanup: lastCleanupRecord(),
       ...(await newSessionHold()),

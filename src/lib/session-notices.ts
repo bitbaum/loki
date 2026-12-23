@@ -6,18 +6,35 @@
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isStopNotice, warnedLaneSentence, type WarnedLane } from "@/lib/agent-execution/box-watch";
 import { stallAfterMs } from "@/lib/session-activity";
+import { healCheckWords, type HealCheck } from "@/lib/heal-check";
 import { baseProjectKey } from "@/lib/run-tab";
 
 /** A stop comes a minute after its notice; later the notice says nothing. */
 const NOTICE_FRESH_MS = 3 * 60_000;
 
+const HEAL_CHECK_FRESH_MS = 30 * 60_000;
+
 export type SessionNotice = {
+  /** Empty when it is about the machine and not one session. */
   tab: string;
   /** What makes this one episode: the same one is told once. */
   episode: string;
   title: string;
   line: string;
 };
+
+/** A deploy after which sessions no longer come back is told once. */
+export function healCheckNotice(check: HealCheck | null | undefined, now: number): SessionNotice[] {
+  if (!check || check.ok || now - Date.parse(check.at) > HEAL_CHECK_FRESH_MS) return [];
+  return [
+    {
+      tab: "",
+      episode: `heal-check:${check.at}`,
+      title: "Stopped sessions may not come back by themselves",
+      line: `${healCheckWords(check)}. Loki tried it with a session of its own after an update.`,
+    },
+  ];
+}
 
 export function stopNotices(warned: readonly WarnedLane[], now: number): SessionNotice[] {
   return warned

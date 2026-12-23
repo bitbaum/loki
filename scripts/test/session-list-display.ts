@@ -140,6 +140,14 @@ check("a recorded end names when and why", () => {
   assert.equal(status.action, "Resume");
 });
 
+check("a session being brought back says so until it is open", () => {
+  const { reason } = earlierSessionStatus(
+    { resuming: { line: "Waiting for a free place: 2 of 2 working. It starts by itself." } },
+    NOW,
+  );
+  assert.equal(reason, "Resuming. Waiting for a free place: 2 of 2 working. It starts by itself.");
+});
+
 check("a legacy entry says the reason was not recorded and shows last activity", () => {
   const status = earlierSessionStatus(
     {
