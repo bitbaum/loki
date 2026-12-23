@@ -255,4 +255,13 @@ OUT18="$(run lightning-off diplodoctor)" || fail "lightning-off failed: $OUT18"
 OUT19="$(run lightning-off all)" && fail "lightning-off all ran: $OUT19"
 grep -q "takes one app" <<<"$OUT19" && ok "lightning-off refuses all" || fail "lightning-off all: $OUT19"
 
+# ── owner: the first admin's address, from _box-env.sh, once ────────────────
+mkdir -p "$OPT/libhaven/shared"; L="$OPT/libhaven/shared/.env"; : > "$L"
+OUT="$(LOKI_OWNER_EMAIL=owner@example.org run ensure libhaven)" || true
+[ "$(val OWNER_EMAILS "$L")" = owner@example.org ] || fail "owner: address not written: $OUT"
+grep -q "owner@example.org" <<<"$OUT" && fail "owner: the address was printed"
+LOKI_OWNER_EMAIL=other@example.org run ensure libhaven >/dev/null || true
+[ "$(val OWNER_EMAILS "$L")" = owner@example.org ] && [ "$(count OWNER_EMAILS "$L")" = 1 ] || fail "owner: a named owner was replaced"
+ok "owner: named once, never printed, never replaced"
+
 echo "app-secrets: $PASSED passed"
