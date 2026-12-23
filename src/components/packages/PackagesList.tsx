@@ -55,7 +55,15 @@ export function PackagesList({ rows }: { rows: PackageListRow[] }) {
       nameRanges: hit.matches.name,
     }));
   }, [rows, query]);
-  const open = matches.find((m) => m.row.slug === picked)?.row ?? null;
+  // On a wide screen the mockup opens with a package beside the list, so the
+  // first match is the one shown until the person picks another.
+  const selectedSlug =
+    picked && matches.some((m) => m.row.slug === picked)
+      ? picked
+      : wide
+        ? (matches[0]?.row.slug ?? null)
+        : null;
+  const open = matches.find((m) => m.row.slug === selectedSlug)?.row ?? null;
 
   const list = (
     <div>
@@ -78,7 +86,7 @@ export function PackagesList({ rows }: { rows: PackageListRow[] }) {
               key={row.slug}
               href={wide ? undefined : `/packages/${row.slug}`}
               onClick={wide ? () => setPicked(row.slug) : undefined}
-              current={wide && picked === row.slug}
+              current={wide && selectedSlug === row.slug}
               icon={Package}
               title={
                 nameRanges ? (
