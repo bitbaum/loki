@@ -1,5 +1,6 @@
 /** Reads what lib/prd/progress describes, from the same loader as the PRD tab. */
 import { getProjectsLastDispatch } from "@/db/queries/projects";
+import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { loadPrdPage } from "./load";
 import type { ProjectProgress } from "./progress";
@@ -9,12 +10,15 @@ const SHOWN = 5;
 /** A repository that does not answer must not hold up the start screen. */
 const WAIT_MS = 8_000;
 
-async function progressOf(gitUrl: string | null): Promise<ProjectProgress["prd"]> {
+async function progressOf(userId: string, gitUrl: string | null): Promise<ProjectProgress["prd"]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), WAIT_MS);
   });
-  const page = await Promise.race([loadPrdPage({ gitUrl }).catch(() => null), late]);
+  const page = await Promise.race([
+    loadPrdPage({ gitUrl, keptFor: keptChangesOf(userId, gitUrl) }).catch(() => null),
+    late,
+  ]);
   clearTimeout(timer);
   if (page?.state === "no-prd" || page?.state === "no-repository") return "none";
   if (page?.state !== "ready") return "unread";
@@ -44,7 +48,7 @@ export async function loadProjectsProgress(
       shown.map(async (p) => ({
         id: p.entityProjectId!,
         name: p.name,
-        prd: await progressOf(p.gitUrl),
+        prd: await progressOf(userId, p.gitUrl),
       })),
     ),
     total: open.length,

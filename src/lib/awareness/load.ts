@@ -1,5 +1,6 @@
 /** The live picture of one account (R92), read now from its own records. */
 import { loadSessionIndex } from "@/lib/session-index-load";
+import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { fact, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
@@ -25,7 +26,10 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
           left: fact<string[]>(null, "PRD page", null, "This project has no repository."),
         };
       }
-      const page = await loadPrdPage({ gitUrl: p.gitUrl }).catch(() => null);
+      const page = await loadPrdPage({
+        gitUrl: p.gitUrl,
+        keptFor: keptChangesOf(userId, p.gitUrl),
+      }).catch(() => null);
       if (!page || page.state !== "ready") {
         const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
         const local = readLocalPrd(repo);

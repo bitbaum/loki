@@ -6,6 +6,7 @@ import { staleNowEntries } from "./now-block";
 import { PRD_WORDS_MAX } from "./create";
 import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
+import { nextInQueue, orderQueue, type QueueEntry } from "./queue";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
@@ -13,7 +14,6 @@ import type { ParsedPrd, PrdItem } from "./parse";
 import type { PrdSessionReport } from "./sessions";
 import {
   countStatuses,
-  nextItem,
   statusOf,
   verifiedCount,
   type PrdCounts,
@@ -43,8 +43,10 @@ export type PrdPageData = {
   phases: PrdPagePhase[];
   counts: PrdCounts;
   verified: number;
-  /** The next item nothing links to yet, or null when there is none. */
+  /** The next item to build, the first of the queue that may start. */
   nextItemId: string | null;
+  /** Every item nothing links to yet, in the order they are built (R53). */
+  queue: QueueEntry[];
   decisions: ParsedPrd["decisions"];
   stopPoints: ParsedPrd["stopPoints"];
   /** What is wrong with the file, and which evidence could not be read. */
@@ -142,6 +144,8 @@ export function buildPrdPage(input: {
     /^before/i.test(key) ? -1 : /^\d+$/.test(key) ? Number(key) : /^after/i.test(key) ? 1e6 : 1e7;
   phases.sort((a, b) => rank(a.key) - rank(b.key));
 
+  const pageItems = phases.flatMap((p) => p.items);
+  const queue = orderQueue(pageItems, input.own);
   const counts = countStatuses([...statuses.values()].map((s) => s.status));
   return {
     slug: input.slug,
@@ -153,7 +157,8 @@ export function buildPrdPage(input: {
     phases,
     counts,
     verified: verifiedCount(counts),
-    nextItemId: nextItem(prd.items, statuses)?.id ?? null,
+    nextItemId: nextInQueue(queue)?.id ?? null,
+    queue,
     decisions: prd.decisions,
     stopPoints: prd.stopPoints,
     problems: [

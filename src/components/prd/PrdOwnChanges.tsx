@@ -8,6 +8,7 @@ import { postJson } from "@/lib/api/fetch";
 import { formatViewerDateTime } from "@/lib/dates";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { OwnChange } from "@/lib/prd/item-layer";
+import { ORDER_CHOICES, type QueueEntry } from "@/lib/prd/queue";
 
 type Where = { projectId: string; slug: string };
 const urlOf = (projectId: string) => `/api/v1/projects/${projectId}/prd/item`;
@@ -99,6 +100,64 @@ export function ItemArrange({
         </p>
       )}
     </div>
+  );
+}
+
+/** When this item is built: Loki's place for it and why, and the person's
+ *  own choice over it, which stays (R53). */
+export function ItemOrder({
+  projectId,
+  slug,
+  entry,
+  onChanged,
+}: Where & { entry: QueueEntry; onChanged: () => void }) {
+  const timeZone = useSessionTimeZone();
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  const chosen = entry.choice;
+  const choose = async (choice: string) => {
+    setBusy(true);
+    const failed = await send(projectId, { op: "order", slug, item: entry.id, choice });
+    setBusy(false);
+    setWhy(failed);
+    if (!failed) onChanged();
+  };
+  return (
+    <section data-item-order={chosen?.kind ?? "auto"}>
+      <h3 className="ui-prd-sheet-heading">{C.order.title}</h3>
+      <p className="ui-prd-sheet-text">
+        {entry.reason}.{chosen && ` ${C.order.chosen(formatViewerDateTime(chosen.at, timeZone))}`}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {ORDER_CHOICES.filter((c) => c !== chosen?.kind).map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            disabled={busy}
+            onClick={() => void choose(c)}
+          >
+            {C.order[c]}
+          </button>
+        ))}
+        {chosen && (
+          <button
+            type="button"
+            className="ui-btn-ghost min-h-11"
+            disabled={busy}
+            onClick={() => void choose("auto")}
+          >
+            {C.order.auto}
+          </button>
+        )}
+      </div>
+      <p className="ui-prd-note">{C.order.means}</p>
+      {why && (
+        <p role="alert" className="ui-prd-note text-status-negative">
+          {why}
+        </p>
+      )}
+    </section>
   );
 }
 

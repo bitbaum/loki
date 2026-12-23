@@ -2,13 +2,13 @@
 // saying so (src/lib/prd/status.ts, redesign PRD 9A).
 // Run: npx tsx scripts/test/prd-status.ts
 import assert from "node:assert/strict";
+import { nextInQueue, orderQueue } from "@/lib/prd/queue";
 import { nowEntries, staleNowEntries } from "@/lib/prd/now-block";
 import type { PrdItem } from "@/lib/prd/parse";
 import {
   countStatuses,
   itemIdsOf,
   matchesFilter,
-  nextItem,
   statusOf,
   verifiedCount,
   walkIsSaved,
@@ -257,9 +257,9 @@ assert.equal(
     item("S0", { phase: "II", track: "sign-up", order: 3 }),
   ];
   const ev = evidence({ pullRequests: [pr({ title: "[R0.0] align" })] });
-  const statuses = new Map(items.map((i) => [i.id, statusOf(i, ev)]));
+  const read = items.map((i) => ({ ...i, ...statusOf(i, ev) }));
   assert.equal(
-    nextItem(items, statuses)?.id,
+    nextInQueue(orderQueue(read))?.id,
     "R0.1",
     "the first numbered-phase item nothing links to",
   );

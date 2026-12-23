@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import {
   addPrdItemRevision,
+  choosePrdItemOrder,
   dropPrdItemRevisions,
   listPrdItemRevisions,
   undoPrdItemRevision,
@@ -23,6 +24,7 @@ import {
 import { nextItemId, placeAfterStep } from "@/lib/prd/item-layer";
 import { loadPrdPage } from "@/lib/prd/load";
 import type { PrdDecision, PrdItem } from "@/lib/prd/parse";
+import { ORDER_CHOICES } from "@/lib/prd/queue";
 import {
   ITEM_COMMENT_MAX,
   ITEM_REVISE_SYSTEM,
@@ -40,6 +42,7 @@ import { getSessionUserId } from "@/lib/session";
  * POST   {op:"add",slug,phase,title,body}  a new item at the end of a phase.
  * POST   {op:"remove",slug,item}         the item taken off the list.
  * POST   {op:"move",slug,item,dir}       one step up or down in its phase.
+ * POST   {op:"order",slug,item,choice}  pin it, put it off, skip it, or leave it to Loki.
  * DELETE {slug,item}                    undo the newest change to that item.
  *
  * Auth: the browser's cookie session; the project is read as this account. A
@@ -74,7 +77,13 @@ const MoveBody = z.object({
   item: ITEM,
   dir: z.enum(["up", "down"]),
 });
-const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, CommentBody]);
+const OrderBody = z.object({
+  op: z.literal("order"),
+  slug: SLUG,
+  item: ITEM,
+  choice: z.enum([...ORDER_CHOICES, "auto"]),
+});
+const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, OrderBody, CommentBody]);
 const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 
@@ -184,6 +193,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // and the old notes about it are done.
   if (!was.added && kept.some((k) => k.kind === "add" && k.itemId === was.id))
     await dropPrdItemRevisions({ ...ctx.where, itemId: was.id });
+
+  if ("op" in body && body.op === "order") {
+    const choice = body.choice === "auto" ? null : body.choice;
+    await choosePrdItemOrder({ ...ctx.where, itemId: was.id, title: was.title, choice });
+    return jsonOk({ item: was.id, kept: true });
+  }
 
   if ("op" in body) {
     const place = body.op === "move" ? placeAfterStep(items, was.id, body.dir) : null;

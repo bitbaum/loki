@@ -9,8 +9,7 @@ import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSection } from "@/lib/prd/load";
-import { githubRepoPath } from "@/lib/register/repo-records";
-import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
+import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { projectStateKeys } from "@/lib/project-build-status";
 import { getSessionUserId } from "@/lib/session";
 
@@ -91,11 +90,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     });
   const slugs = [...new Set(marked.map((run) => run.payload!.prdBuild!.slug))];
   // This account's own changes to the items, laid over the file's list.
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
   const prd = await loadPrdPage({
     gitUrl,
     slug,
-    keptFor: async (of) => (repoPath ? listPrdItemRevisions({ userId, repoPath, slug: of }) : []),
+    keptFor: keptChangesOf(userId, gitUrl),
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),
   });

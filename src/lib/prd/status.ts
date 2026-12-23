@@ -346,19 +346,3 @@ export function matchesFilter(status: PrdStatus, filter: PrdFilter): boolean {
   if (filter === "needs-proof") return status === "built";
   return status !== "verified" && status !== "live";
 }
-
-/**
- * The next item to start: the first in index order that nothing links to yet,
- * among the items of this build (not the sign-up track, not an item that runs
- * before or after the build).
- */
-export function nextItem(items: PrdItem[], statuses: Map<string, PrdItemStatus>): PrdItem | null {
-  return (
-    items.find(
-      (item) =>
-        item.track === "build" &&
-        /^\d+$/.test(item.phase) &&
-        statuses.get(item.id)?.status === "not-started",
-    ) ?? null
-  );
-}

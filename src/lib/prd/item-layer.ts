@@ -8,10 +8,14 @@
  * session to write them into the file.
  */
 import type { PrdItem } from "./parse";
+import { isOrderChoice, type OrderChoice } from "./queue";
 import { withItemChanges, type KeptItemChange } from "./revise-item";
 
 export const ITEM_CHANGE_KINDS = ["reword", "add", "remove", "move"] as const;
-export type ItemChangeKind = (typeof ITEM_CHANGE_KINDS)[number];
+export type ListChangeKind = (typeof ITEM_CHANGE_KINDS)[number];
+/** A change to the list, or the person's choice of when it is built (queue.ts).
+ *  A choice never goes into the file and is not one of the changes to undo. */
+export type ItemChangeKind = ListChangeKind | OrderChoice;
 
 /** Where an added or moved item stands: its phase, and the item before it
  *  (null: first of its phase). */
@@ -22,7 +26,7 @@ export type KeptChange = KeptItemChange & { kind: ItemChangeKind; place: ItemPla
 /** One change as the page lists it. */
 export type OwnChange = {
   item: string;
-  kind: ItemChangeKind;
+  kind: ListChangeKind;
   text: string;
   /** ISO. */
   at: string;
@@ -30,7 +34,11 @@ export type OwnChange = {
   undoable: boolean;
 };
 
-const oldestFirst = (kept: readonly KeptChange[]) =>
+/** The changes to the list itself. */
+const listChanges = (kept: readonly KeptChange[]) =>
+  kept.filter((c): c is KeptChange & { kind: ListChangeKind } => !isOrderChoice(c.kind));
+
+const oldestFirst = <T extends KeptChange>(kept: readonly T[]) =>
   [...kept].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
 function put(items: PrdItem[], item: PrdItem, place: ItemPlace): PrdItem[] {
@@ -115,7 +123,7 @@ export function nextItemId(items: readonly PrdItem[], kept: readonly KeptChange[
 /** The changes as the page lists them, newest first. */
 export function ownChanges(kept: readonly KeptChange[]): OwnChange[] {
   const seen = new Set<string>();
-  return oldestFirst(kept)
+  return oldestFirst(listChanges(kept))
     .reverse()
     .map((c) => {
       const undoable = !seen.has(c.itemId);
@@ -140,7 +148,7 @@ export function changesForFile(
 ): { words: string; count: number; of: number } {
   const lines: string[] = [];
   let size = 0;
-  const all = oldestFirst(kept);
+  const all = oldestFirst(listChanges(kept));
   for (const c of all) {
     const line =
       c.kind === "add"

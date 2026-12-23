@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { PRD_COPY } from "@/config/prd-copy";
+import { PRD_CHANGE_COPY, PRD_COPY } from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { BuildingNow } from "@/lib/prd/at-a-glance";
+import type { QueueEntry } from "@/lib/prd/queue";
 
 /**
  * The top of a PRD, answered without a click (R50): every session that builds
@@ -13,11 +14,14 @@ export function PrdAtAGlance({
   building,
   held,
   next,
+  queue,
   onOpen,
 }: {
   building: BuildingNow[];
   held: Array<{ id: string; title: string; why: string }>;
-  next: { id: string; title: string } | null;
+  next: QueueEntry | null;
+  /** Everything that waits to be built, in its order (R53). */
+  queue: QueueEntry[];
   onOpen: (id: string) => void;
 }) {
   const copy = PRD_COPY.glance;
@@ -83,8 +87,29 @@ export function PrdAtAGlance({
             <span className="ui-prd-id">{next.id}</span>
             {next.title}
           </span>
+          <span className="ui-prd-now-meta">{next.reason}</span>
           <ChevronRight className="ui-prd-now-chevron" aria-hidden="true" />
         </button>
+      )}
+      {queue.length > 1 && (
+        <details className="ui-prd-card" data-prd-queue>
+          <summary className="ui-prd-kicker flex min-h-11 cursor-pointer items-center px-4">
+            {PRD_CHANGE_COPY.order.queue(queue.length)}
+          </summary>
+          <ol className="max-h-96 overflow-y-auto">
+            {queue.map((q) => (
+              <li key={q.id} className="ui-prd-building" data-choice={q.choice?.kind}>
+                <button type="button" className="ui-prd-building-item" onClick={() => onOpen(q.id)}>
+                  <span className="ui-prd-now-title">
+                    <span className="ui-prd-id">{q.id}</span>
+                    <span className="min-w-0">{q.title}</span>
+                  </span>
+                  <span className="ui-prd-now-meta">{q.reason}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </>
   );

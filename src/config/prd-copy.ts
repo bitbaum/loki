@@ -50,6 +50,7 @@ export const PRD_COPY = {
   },
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
+  allWait: "Nothing can start now: what is left waits for other items, or you put it off.",
   problems: "What this page could not read",
   /** A session's own report. Its words; the page checks none of them. */
   report: {
@@ -339,6 +340,17 @@ export const PRD_CHANGE_COPY = {
     add: (id: string, text: string) => `${id} added: ${text}`,
     remove: (id: string, text: string) => `${id} removed: ${text}`,
     move: (id: string, text: string) => `${id} moved: ${text}`,
+  },
+  /** When an item is built: the person's choice over Loki's order (R53). */
+  order: {
+    title: "When it is built",
+    pin: "Build it next",
+    defer: "Put it off",
+    skip: "Do not build it",
+    auto: "Leave it to Loki",
+    chosen: (when: string) => `Chosen ${when}.`,
+    means: "Your choice stays until you change it. Loki orders the rest around it.",
+    queue: (n: number) => (n === 1 ? "The order: 1 item" : `The order: ${n} items`),
   },
   showAll: (n: number) => `All ${n}`,
   fewer: "Fewer",

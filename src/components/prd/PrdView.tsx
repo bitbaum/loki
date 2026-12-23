@@ -39,7 +39,8 @@ import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
 import { ADDED_ITEM_BRIEF, CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
-import { AddItem, ItemArrange, PrdOwnChanges } from "./PrdOwnChanges";
+import type { QueueEntry } from "@/lib/prd/queue";
+import { AddItem, ItemArrange, ItemOrder, PrdOwnChanges } from "./PrdOwnChanges";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -250,6 +251,7 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
 function ItemSheet({
   item,
   at,
+  queued,
   onClose,
   start,
   screenOf,
@@ -259,6 +261,8 @@ function ItemSheet({
   item: PrdPageItem;
   /** Where it stands in its phase, for Move up and Move down. */
   at: "first" | "last" | "only" | "between";
+  /** Its place in the order; null once work is linked to it. */
+  queued: QueueEntry | null;
   onClose: () => void;
   start: PrdStart | null;
   /** Reload the PRD after the item was changed by a comment. */
@@ -310,6 +314,9 @@ function ItemSheet({
         )}
         {screenOf && (
           <ItemScreen projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />
+        )}
+        {screenOf && start && onChanged && queued && (
+          <ItemOrder key={item.id} {...screenOf} entry={queued} onChanged={onChanged} />
         )}
         {screenOf && start && onChanged && (
           <section>
@@ -432,7 +439,7 @@ export function PrdView({
       ),
     [items],
   );
-  const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
+  const next = data.queue.find((q) => q.id === data.nextItemId) ?? null;
   const build = items.filter((i) => i.track === "build").length;
   const building = useMemo(() => buildingNow(items, Date.parse(data.readAt)), [items, data.readAt]);
   const held = useMemo(() => heldNow(items), [items]);
@@ -574,9 +581,17 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
-          <PrdAtAGlance building={building} held={held} next={next} onOpen={setOpenId} />
+          <PrdAtAGlance
+            building={building}
+            held={held}
+            next={next}
+            queue={data.queue}
+            onOpen={setOpenId}
+          />
           {building.length === 0 && held.length === 0 && !next && (
-            <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>
+            <p className="ui-prd-card ui-prd-note">
+              {data.queue.length > 0 ? PRD_COPY.allWait : PRD_COPY.nothingNext}
+            </p>
           )}
           {/* What is set aside for the owner, and what waits on it (0A.2
               step 5): a held item does not stop the build. */}
@@ -843,6 +858,7 @@ export function PrdView({
           }}
           item={open}
           at={standsAt(data.phases, open.id)}
+          queued={data.queue.find((q) => q.id === open.id) ?? null}
           onClose={() => setOpenId(null)}
           start={
             startIn
