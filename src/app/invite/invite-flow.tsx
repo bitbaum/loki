@@ -4,17 +4,17 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { getJson, postJson } from "@/lib/api/fetch";
-import { StateCard } from "@/components/auth/StateCard";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
   AuthSubmitButton,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthState } from "@/components/redesign/auth/AuthState";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { VISITOR_VOICE } from "@/components/composer/voice";
 
@@ -101,7 +101,7 @@ export function InviteFlow({ token }: { token: string }) {
 
   if (status === "used" || status === "expired") {
     return (
-      <StateCard
+      <AuthState
         title={status === "used" ? "This invitation was used" : "This invitation has ended"}
         body={
           status === "used"
@@ -123,7 +123,7 @@ export function InviteFlow({ token }: { token: string }) {
   }
 
   return (
-    <AuthShell>
+    <AuthPage>
       <AuthHeading title={heading} description={subheading} />
 
       {status === "valid" && (
@@ -185,6 +185,6 @@ export function InviteFlow({ token }: { token: string }) {
           </form>
         </AuthCard>
       )}
-    </AuthShell>
+    </AuthPage>
   );
 }
