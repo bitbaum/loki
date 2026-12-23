@@ -6,6 +6,16 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-23 — Your agent can connect itself to Loki
+
+- **One line sets up Loki in your coding agent.** {#agent-setup}
+  Tell it to fetch and follow https://loki.orangecat.ch/agent-setup/prompt.md.
+  It installs the connection, and you sign in with OrangeCat in your browser:
+  no token to copy, and no account needed first.
+- **Your agent can build you a website.** {#agent-first-site}
+  Say in a few sentences what you do. You get a link to open on your phone at
+  once, change it by saying so, and put it online when you are happy.
+
 ## 2026-12-21 — New session reads the machine
 
 - **New session lists every AI tool the machine reports.** {#new-session-live-tools}

@@ -10,10 +10,8 @@ import { after } from "next/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { FIRST_SITE } from "@/config/first-site";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { getSessionUserId } from "@/lib/session";
-import { startFirstSite } from "@/lib/sites/first-site";
+import { hourlyRefusal, startFirstSite } from "@/lib/sites/first-site";
 
 const Body = z.object({
   name: z.string().trim().max(80).default(""),
@@ -25,10 +23,8 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401);
-  if (!checkRateLimit(`first-site:${userId}`, 5, RATE_LIMIT_WINDOW_LONG_MS))
-    return jsonError("That is many sites in an hour. Try again in a little while.", 429, {
-      code: "rate-limited",
-    });
+  const tooMany = hourlyRefusal("first-site", userId);
+  if (tooMany) return jsonError(tooMany.error, tooMany.status, { code: tooMany.code });
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   const started = await startFirstSite(userId, {

@@ -12,7 +12,8 @@
  *                 OrangeCat from the protected-resource metadata, run OAuth
  *                 there, and present what it issued. Scopes are whatever the
  *                 person granted; `sub` is their OrangeCat actor, which a Loki
- *                 user carries once they have signed in with OrangeCat.
+ *                 user carries. A first connection makes that user
+ *                 (lib/mcp/account.ts), as a first sign-in on the website does.
  *
  * Anything else is a 401 carrying the WWW-Authenticate challenge that tells a
  * client where to go to get a token — which is how the connector flow starts:
@@ -156,10 +157,8 @@ export async function resolveMcpCaller(req: Request): Promise<McpAuthResult> {
   return resolveMcpCallerWith(req.headers.get("authorization"), {
     validateAgentToken: async (t) =>
       (await import("@/db/queries/agent-tokens")).validateAgentToken(t),
-    userIdForActor: async (actorId) => {
-      const { getUserByOrangeCatActorId } = await import("@/db/queries/users");
-      return (await getUserByOrangeCatActorId(actorId))?.id ?? null;
-    },
+    userIdForActor: async (actorId) =>
+      (await import("@/lib/mcp/account")).lokiUserForActor(actorId),
     keys: defaultKeys(),
     issuer: MCP_AUTHORIZATION_SERVER,
     audience: MCP_RESOURCE,

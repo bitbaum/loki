@@ -23,8 +23,10 @@ import {
 } from "@/db/queries/site-builds";
 import type { Site } from "@/db/schema";
 import { isOperatorId } from "@/lib/auth/operator";
+import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { slugifyPreviewName } from "@/lib/previews/root";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
@@ -35,6 +37,23 @@ import {
   type AskModel,
   type BuildSink,
 } from "@/lib/sites/build-run";
+
+/** Requests an hour, whichever door they come through (the website, an agent). */
+const HOURLY = {
+  "first-site": { limit: 5, error: "That is many sites in an hour. Try again in a little while." },
+  "site-change": {
+    limit: 30,
+    error: "That is many changes in an hour. Try again in a little while.",
+  },
+} as const;
+
+/** The refusal when this account has asked too often in the last hour, else null. */
+export function hourlyRefusal(kind: keyof typeof HOURLY, userId: string): Refusal | null {
+  const { limit, error } = HOURLY[kind];
+  return checkRateLimit(`${kind}:${userId}`, limit, RATE_LIMIT_WINDOW_LONG_MS)
+    ? null
+    : { ok: false, status: 429, code: "rate-limited", error };
+}
 
 export type Refusal = { ok: false; status: number; code: string; error: string; siteId?: string };
 
