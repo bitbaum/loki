@@ -1,4 +1,7 @@
+"use client";
+
 import type { ComponentProps, ReactNode } from "react";
+import { useFetch } from "@/hooks/use-fetch";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
@@ -40,6 +43,9 @@ export function TerminalSessionBody({
   nothingOpen: Omit<NothingOpen, "resume" | "plainShell">;
   children: (tab: string, transport: NonNullable<Attachment["transport"]>) => ReactNode;
 }) {
+  const { data: projectDirs } = useFetch<{
+    projects?: { name: string; dirPath: string | null }[];
+  }>("/api/agent/projects");
   const {
     source,
     sources,
@@ -142,13 +148,21 @@ export function TerminalSessionBody({
   // Opening /terminal names no session (R134-13.17). Tabs may already be
   // listed; attaching none of them is the list, not a session still opening.
   if (!activeTab) {
-    const placeOf = (tab: string) =>
-      sessions.find(
+    const placeOf = (tab: string) => {
+      const fromSession = sessions.find(
         (s) =>
           s.folder &&
           (s.tab?.toLowerCase() === tab.toLowerCase() ||
             s.projectKey.toLowerCase() === tab.toLowerCase()),
       );
+      if (fromSession) return fromSession;
+      const project = projectDirs?.projects?.find(
+        (p) => p.name.toLowerCase() === tab.toLowerCase(),
+      );
+      return project?.dirPath
+        ? { title: null, folder: project.dirPath, branch: null as string | null }
+        : null;
+    };
     const open = sessions.filter(
       (s) => s.tab && tabs.some((tab) => tab.toLowerCase() === s.tab!.toLowerCase()),
     );

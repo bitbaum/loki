@@ -5,6 +5,7 @@ import { useMachineNames } from "@/hooks/use-machine-names";
 import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
+import { useFetch } from "@/hooks/use-fetch";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
@@ -115,6 +116,20 @@ export function TerminalSidebar({
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
+  const { data: projectDirs } = useFetch<{
+    projects?: { name: string; dirPath: string | null }[];
+  }>("/api/agent/projects");
+  const folderOf = (tab: string) => {
+    const fromSession = sessions.find(
+      (s) =>
+        s.folder &&
+        (s.projectKey.toLowerCase() === tab.toLowerCase() ||
+          s.tab?.toLowerCase() === tab.toLowerCase()),
+    );
+    if (fromSession?.folder) return { folder: fromSession.folder, branch: fromSession.branch };
+    const project = projectDirs?.projects?.find((p) => p.name.toLowerCase() === tab.toLowerCase());
+    return { folder: project?.dirPath ?? null, branch: null };
+  };
   const owned = sessions.filter((s) => s.tab && sourceOfMachine(s.machine));
 
   // One list, newest first, the way a coding agent's own app lists its
@@ -133,15 +148,9 @@ export function TerminalSidebar({
         (s) => s.liveness !== "live_pty" && s.tab?.toLowerCase() === t.toLowerCase(),
       );
       if (!over && !known.has(t.toLowerCase())) {
-        const knownPlace = sessions.find(
-          (s) =>
-            s.folder &&
-            (s.projectKey.toLowerCase() === t.toLowerCase() ||
-              s.tab?.toLowerCase() === t.toLowerCase()),
-        );
         rows.push({
           where: g,
-          row: startingRow(g, t, { folder: knownPlace?.folder, branch: knownPlace?.branch }),
+          row: startingRow(g, t, folderOf(t)),
           home: false,
         });
       }
