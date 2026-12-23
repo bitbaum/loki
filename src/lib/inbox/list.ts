@@ -1,3 +1,6 @@
+import { explainRunFailure } from "@/lib/feedback/failure-reason";
+import type { RunFollowUp } from "@/lib/runs/follow-up";
+
 /**
  * The Inbox's list (redesign PRD 6.3, item R8): every decision that waits for
  * the person, one line each, from wherever it was filed. Groups in a fixed
@@ -229,6 +232,8 @@ export function failedRunItems(
     outcome: string | null;
     startedAt: Date;
     finishedAt: Date | null;
+    error?: string | null;
+    followUp?: RunFollowUp | null;
   }>,
   projectTitle: (key: string) => string,
 ): InboxItem[] {
@@ -260,13 +265,18 @@ export function failedRunItems(
     ];
     for (const cause of causes) {
       const failed = sinceSuccess.filter((r) => r.outcome && cause.outcomes.includes(r.outcome));
-      if (failed.length === 0) continue;
-      const latest = failed[0]!;
+      const latest = failed[0];
+      // Gone again by itself, or already an approval: that line says it.
+      if (!latest || (latest.followUp && latest.followUp.kind !== "stopped")) continue;
       items.push({
         id: `runs:${key}:${cause.outcomes[0]}`,
         group: "failed-runs",
         who: projectTitle(key),
         text: `${failed.length} ${failed.length === 1 ? cause.one : cause.many}. Retry or hand the job on.`,
+        // Why the latest one failed, and what it needs when Loki could not go on.
+        detail: [explainRunFailure(latest.error ?? latest.outcome), latest.followUp?.line]
+          .filter(Boolean)
+          .join(" "),
         reason: "The last automated run did not finish.",
         at: (latest.finishedAt ?? latest.startedAt).toISOString(),
         action: cause.action,

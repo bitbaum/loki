@@ -20,6 +20,7 @@ import type {
 } from "@/lib/orchestration";
 import type { KitRunRecord } from "@/lib/kit-plan/types";
 
+import type { RunFollowUp } from "@/lib/runs/follow-up";
 import type { FixShipping } from "@/lib/feedback/fix-shipping";
 
 /**
@@ -115,6 +116,8 @@ export type OrchestrationRunPayload = {
    *  named here was refused by the runner (feedback/auto-reimplement.ts). A
    *  run carrying this is never retried again — that is the loop guard. */
   priorRunId?: string;
+  /** What Loki did about this run's failure (lib/runs/follow-up, R118). */
+  followUp?: RunFollowUp;
   /** Why the first attempt failed, in the words the row shows. */
   autoRetriedBecause?: string;
   /** Adapter ids a quota failover chain has tried, this run included, in order. */

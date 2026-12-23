@@ -88,7 +88,8 @@ export async function retryProjectRun(
     from = run.adapter !== agent ? run.adapter : null;
     why = from ? "picked" : null;
     // An explicit pick is the operator deciding: remembered for the project.
-    if (up && up.agentPref !== agent) {
+    // Loki's own pick for one run is not.
+    if (up && !opts.auto && up.agentPref !== agent) {
       await updateUserProject(up.id, userId, { agentPref: agent }).catch(() => undefined);
     }
   } else {

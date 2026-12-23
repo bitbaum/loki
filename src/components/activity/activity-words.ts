@@ -85,7 +85,8 @@ export function plainLine(text: string, max = 140): string {
 /** One line for a row in the feed: how it went, then what came of it. */
 export function eventLine(event: ActivityEvent): string {
   const outcome = event.outcomeLabel;
-  if (event.status === "negative") return `${outcome} · ${plainFailure(event)}`;
+  if (event.status === "negative")
+    return [`${outcome} · ${plainFailure(event)}`, event.followUp].filter(Boolean).join(" ");
   // What it is, the way Home titles it (lib/task-title) — never the raw
   // instructions sent to the agent, flags and URLs included (2026-11-12).
   const what = event.done

@@ -16,6 +16,8 @@ import { applyEnrichment, applyImportedContact } from "@/db/queries/people-book"
 import { mergePeoplePair } from "@/db/queries/people-merge";
 import { parseHandoffPayload } from "@/lib/handoff/plan";
 import { startHandoff } from "@/lib/handoff/run";
+import { parseRunRetryPayload } from "@/lib/runs/follow-up";
+import { retryProjectRun } from "@/lib/project-retry";
 import type { ImportedContact } from "@/lib/people-import";
 import type { ImportSource } from "@/config/book";
 
@@ -156,6 +158,17 @@ export async function executeAction(
       ok: false as const,
       error: err instanceof Error ? err.message : String(err),
     }));
+    if (sent.ok) return finishExecuted(userId, action);
+    await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    return { executed: false, error: sent.error };
+  }
+
+  const retry = action.type === ACTION_TYPE.OTHER ? parseRunRetryPayload(action.payload) : null;
+  if (retry) {
+    const sent = await retryProjectRun(userId, retry.runId, {
+      agent: retry.tool,
+      auto: { because: "it did not finish" },
+    });
     if (sent.ok) return finishExecuted(userId, action);
     await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
     return { executed: false, error: sent.error };

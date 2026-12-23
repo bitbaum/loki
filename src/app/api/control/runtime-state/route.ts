@@ -31,6 +31,7 @@ import { parseBootedAt } from "@/lib/orchestration/runner-restart";
 import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
 import { handOffStoppedWork } from "@/lib/handoff/run";
+import { followUpSoon } from "@/lib/runs/follow-up-run";
 import { sanitizeSessionEnds } from "@/lib/session-end";
 
 function sanitizePanes(raw: unknown[]): PaneRecord[] {
@@ -234,6 +235,8 @@ export async function POST(req: NextRequest) {
         liveTabs: openTabs,
       }).catch((err) => console.error("[runtime-state] session-end alert failed:", err));
     }
+    // Automated runs that failed go again, ask, or say what they need (R118).
+    followUpSoon(userId);
     // Work whose AI tool ran out goes on with the next one, or asks (R89).
     if (ended.some((e) => e.why === "quota") || panes?.some((p) => p.waiting === "limit")) {
       void handOffStoppedWork({

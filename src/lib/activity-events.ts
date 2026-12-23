@@ -99,6 +99,7 @@ export type RunSource = {
   } | null;
   payload: {
     error?: string | null;
+    followUp?: { line: string } | null;
     resultText?: string | null;
     /** Liveness the runner writes on an open run (lib/open-run-state). */
     lastProgressAt?: unknown;
@@ -162,6 +163,8 @@ export type ActivityEvent = {
   next: string | null;
   /** Why it failed, when it did. Never truncated here: the UI decides. */
   error: string | null;
+  /** What Loki did about the failure, in one sentence (lib/runs/follow-up). */
+  followUp?: string | null;
   verification: RunVerification | null;
   /** True for a locally-typed Claude Code prompt (captured, never dispatched). */
   isLocalChat: boolean;
@@ -299,6 +302,7 @@ export function buildActivityEvents(input: {
       done: done ?? (next ? null : resultText),
       next,
       error: rawError || null,
+      followUp: run.payload?.followUp?.line ?? null,
       waitingFor: waits ? (input.queuedRuns?.get(run.id) ?? null) : null,
       verification: run.summary?.verification ?? null,
       isLocalChat: false,
