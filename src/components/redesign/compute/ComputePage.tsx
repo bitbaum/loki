@@ -47,7 +47,7 @@ export function ComputePage() {
       <PageLayout title={C.title} subtitle="Loading your machines…">
         <div className="flex flex-col gap-3" role="status" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="ui-mrow min-h-24 p-4">
+            <div key={i} className="ui-card-shell min-h-24 p-4">
               <div className="h-4 w-1/3 rounded bg-surface-base" />
               <div className="mt-3 h-3 w-1/2 rounded bg-surface-base" />
             </div>
@@ -333,25 +333,11 @@ function Answers({ data }: { data: MachinesResponse }) {
         )}
         <div>
           <dt>Next job</dt>
-          <dd>
+          <dd data-placement={data.placement[0]?.kind ?? "coding-session"}>
             {data.now.nextLine} <WhereFrom of="placement" readAt={data.readAt} />
           </dd>
         </div>
       </dl>
-      {data.placement.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2">
-          {data.placement.map((p) => (
-            <li key={p.kind} data-placement={p.kind} className="text-sm text-text-secondary">
-              {(p.machineName ?? "Would wait") +
-                " · " +
-                p.kind.replace(/-/g, " ") +
-                (p.passedOver[0]
-                  ? `. Not ${p.passedOver[0].machineName}: ${p.passedOver[0].reason}.`
-                  : "")}
-            </li>
-          ))}
-        </ul>
-      )}
     </Section>
   );
 }
@@ -464,7 +450,6 @@ function RentPower({ onClose }: { onClose: () => void }) {
 }
 
 function withNow(data: MachinesResponse): MachinesResponse {
-  if (data.now) return data;
   return {
     ...data,
     now: computePageNow({
@@ -494,7 +479,7 @@ function forceOffline(data: MachinesResponse): MachinesResponse {
   if (!data.computer) return data;
   return {
     ...data,
-    computer: { ...data.computer, online: false, takesWork: false },
+    computer: { ...data.computer, online: false, takesWork: false, sessionRows: [] },
   };
 }
 

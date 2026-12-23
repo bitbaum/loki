@@ -92,7 +92,7 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
-      {machine.sessionRows.map((session) => (
+      {machine.online && machine.sessionRows.map((session) => (
         <Link
           key={session.tab}
           href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`}
