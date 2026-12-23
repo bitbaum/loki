@@ -8,8 +8,13 @@ import { TerminalLaunchPending, type useTerminalAttachment } from "./terminal-at
 import { TerminalEmpty } from "./TerminalEmpty";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { TerminalSessionMiss } from "./TerminalSessionMiss";
+import { sessionLine } from "./TerminalSessionList";
+import { STATE_DOT, STATE_WORD } from "./session-state";
+import { earlierFolderLine } from "@/lib/session-list-display";
+import { cn } from "@/lib/utils";
 import type { useTerminalSource } from "./use-terminal-source";
 import type { useSessionStrip } from "./use-session-index";
+import type { SessionIndexRow } from "@/lib/session-index-load";
 
 type Attachment = ReturnType<typeof useTerminalAttachment>;
 type NothingOpen = ComponentProps<typeof TerminalEmpty>["nothingOpen"];
@@ -30,7 +35,7 @@ export function TerminalSessionBody({
   agents: NothingOpen["resume"]["agents"];
   onStarted: NothingOpen["resume"]["onStarted"];
   initialTab: string | null | undefined;
-  sessions: ComponentProps<typeof TerminalSessionMiss>["sessions"];
+  sessions: readonly SessionIndexRow[];
   stripTabs: ReturnType<typeof useSessionStrip>["stripTabs"];
   nothingOpen: Omit<NothingOpen, "resume" | "plainShell">;
   children: (tab: string, transport: NonNullable<Attachment["transport"]>) => ReactNode;
@@ -138,23 +143,47 @@ export function TerminalSessionBody({
   // Opening /terminal names no session (R134-13.17). Tabs may already be
   // listed; attaching none of them is the list, not a session still opening.
   if (!activeTab) {
+    const open = sessions.filter(
+      (s) => s.tab && tabs.some((tab) => tab.toLowerCase() === s.tab!.toLowerCase()),
+    );
     const pick =
-      stripTabs.length > 0
-        ? stripTabs.map((t) => ({ id: t.id, label: t.label }))
-        : tabs.map((tab) => ({ id: tab, label: tab }));
+      open.length > 0
+        ? open.map((s) => ({
+            id: s.tab!,
+            title: sessionLine(s),
+            meta: [STATE_WORD[s.state], s.folder ? earlierFolderLine(s.folder) : null, s.branch]
+              .filter(Boolean)
+              .join(" · "),
+            state: s.state,
+          }))
+        : (stripTabs.length > 0
+            ? stripTabs.map((t) => ({ id: t.id, label: t.label }))
+            : tabs.map((tab) => ({ id: tab, label: tab }))
+          ).map((t) => ({
+            id: t.id,
+            title: t.label,
+            meta: "",
+            state: "queued" as const,
+          }));
     return (
       <div className="ui-empty-page">
         <p className="text-sm text-text-secondary">Pick a session from the list.</p>
         {pick.length > 0 && (
-          <ul className="mt-4 flex w-full max-w-md flex-col gap-1">
+          <ul className="mt-4 w-full max-w-md">
             {pick.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
-                  className="ui-btn-ghost min-h-11 w-full justify-start"
+                  className={cn("ui-term-sidebar-row")}
                   onClick={() => setUserSelection(row.id)}
                 >
-                  {row.label}
+                  <span className="ui-term-sidebar-mark" aria-hidden="true">
+                    <span className={STATE_DOT[row.state]} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="ui-term-sidebar-title">{row.title}</span>
+                    {row.meta ? <span className="ui-term-sidebar-meta">{row.meta}</span> : null}
+                  </span>
                 </button>
               </li>
             ))}

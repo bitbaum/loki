@@ -191,7 +191,13 @@ export function TerminalSidebar({
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
                   ? "Starting"
-                  : [agentOf(s.provider), s.model && modelLabel(s.model), STATE_WORD[s.state]]
+                  : [
+                      agentOf(s.provider),
+                      s.model && modelLabel(s.model),
+                      STATE_WORD[s.state],
+                      s.folder ? earlierFolderLine(s.folder) : null,
+                      s.branch,
+                    ]
                       .filter(Boolean)
                       .join(" · ");
               return (

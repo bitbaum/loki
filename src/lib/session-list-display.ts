@@ -219,17 +219,39 @@ export function untitledSessionTitle(
   return day ? `Untitled session, ${day}` : "Untitled session";
 }
 
-/** "Heidi · drills and verb forms" — project, then the short human title. */
+export type SessionNameFacts = {
+  folder?: string | null;
+  branch?: string | null;
+};
+
+/** Project, then folder, then branch: the name a person can tell sessions apart by. */
+export function sessionPlaceName(project: string, facts?: SessionNameFacts): string {
+  const folder = facts?.folder?.trim()
+    ? (earlierDistinguisher(facts.folder) ?? facts.folder.trim())
+    : null;
+  const branch = facts?.branch?.trim() || null;
+  return [project, folder, branch].filter(Boolean).join(" · ");
+}
+
+/** "Heidi · drills and verb forms" — project, then the short human title.
+ *  With no task, the place: project, folder and branch. Never "Untitled session". */
 export function sessionDisplayTitle(
   project: string,
   rawTitle: string | null | undefined,
   at?: string | null,
   timeZone = SESSION_DISPLAY_TZ,
+  facts?: SessionNameFacts,
 ): string {
+  const place = sessionPlaceName(project, facts);
   const untitled = untitledSessionTitle(at, timeZone);
   const human = humanSessionTitle(rawTitle, untitled);
-  if (!human || human === project || human.toLowerCase() === project.toLowerCase()) {
-    return `${project} · ${untitled}`;
+  if (
+    !human ||
+    human === untitled ||
+    human === project ||
+    human.toLowerCase() === project.toLowerCase()
+  ) {
+    return place;
   }
   return `${project} · ${human}`;
 }

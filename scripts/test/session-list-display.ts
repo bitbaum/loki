@@ -100,16 +100,19 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
   }
 });
 
-check("a row with no task never shows a bare project name", () => {
+check("a row with no task is named by project, folder and branch", () => {
   assert.equal(
+    sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z", undefined, {
+      folder: "/home/ubuntu/dev/loki",
+      branch: "main",
+    }),
+    "Loki · …/dev/loki · main",
+  );
+  assert.equal(sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"), "Loki");
+  assert.doesNotMatch(
     sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"),
-    "Loki · Untitled session, 19 Dec",
+    /Untitled session/,
   );
-  assert.equal(
-    sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"),
-    "Loki · Untitled session, 19 Dec",
-  );
-  assert.doesNotMatch(sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"), /^Loki$/);
 });
 
 check("a recovered prompt replaces a stored title that was cut short", () => {

@@ -109,6 +109,8 @@ export function sessionLine(
   s: Pick<SessionIndexRow, "projectKey" | "title"> & {
     lastActivityAt?: string | null;
     ended?: { at: string } | null;
+    folder?: string | null;
+    branch?: string | null;
   },
   timeZone?: string,
 ): string {
@@ -117,6 +119,7 @@ export function sessionLine(
     s.title,
     s.ended?.at ?? s.lastActivityAt,
     timeZone,
+    { folder: s.folder, branch: s.branch },
   );
 }
 
@@ -125,14 +128,24 @@ export function sessionFullTitle(
   s: Pick<SessionIndexRow, "projectKey" | "title"> & {
     lastActivityAt?: string | null;
     ended?: { at: string } | null;
+    folder?: string | null;
+    branch?: string | null;
   },
   timeZone?: string,
 ): string {
   const project = readableTabName(s.projectKey);
   const untitled = untitledSessionTitle(s.ended?.at ?? s.lastActivityAt, timeZone);
   const full = fullSessionTitle(s.title, untitled);
-  if (!full || full === project || full.toLowerCase() === project.toLowerCase()) {
-    return `${project} · ${untitled}`;
+  if (
+    !full ||
+    full === untitled ||
+    full === project ||
+    full.toLowerCase() === project.toLowerCase()
+  ) {
+    return sessionDisplayTitle(project, null, s.ended?.at ?? s.lastActivityAt, timeZone, {
+      folder: s.folder,
+      branch: s.branch,
+    });
   }
   return `${project} · ${full}`;
 }
