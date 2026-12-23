@@ -12,11 +12,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: agent-setup-check
+  cancel-in-progress: true
+
 jobs:
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npm install -g @anthropic-ai/claude-code
       - run: bash scripts/ci/check-agent-setup-live.sh
