@@ -130,7 +130,8 @@ async function main() {
     });
     await stage.mount(page, "earlier", { sessions });
     const earlier = await page.locator("body").innerText();
-    assert.match(earlier, /dev\/substrata/);
+    assert.match(earlier, /Substrata/);
+    assert.doesNotMatch(earlier, /dev\/substrata/);
     assert.doesNotMatch(earlier, /folder unknown/);
     await page
       .getByRole("button", { name: /Substrata|Loki/ })

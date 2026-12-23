@@ -204,7 +204,8 @@ async function main() {
   assert.doesNotMatch(phoneText, /Untitled session/);
   assert.match(phoneText, /Loki · Make Loki the place/);
   assert.doesNotMatch(phoneText, /fc\/32ce015b/);
-  assert.match(phoneText, /folder unknown/);
+  assert.doesNotMatch(phoneText, /folder unknown/);
+  assert.doesNotMatch(phoneText, /…\/dev\//);
   assert.match(phoneText, /today \d{2}:\d{2}|yesterday \d{2}:\d{2}/);
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.doesNotMatch(phoneText, /Substrata · Continue draft PR substrata#431 \(branch/);
@@ -238,8 +239,8 @@ async function main() {
   assert.doesNotMatch(wideText, /Untitled session/);
   assert.match(wideText, /Loki · Make Loki the place/);
   assert.doesNotMatch(wideText, /fc\/32ce015b/);
-  assert.match(wideText, /folder unknown/);
-  assert.match(wideText, /…\/dev\/substrata/);
+  assert.doesNotMatch(wideText, /folder unknown/);
+  assert.doesNotMatch(wideText, /…\/dev\/substrata/);
   const resumes = wide.locator(".ui-term-sidebar-resume");
   const firstResume = await resumes.nth(0).boundingBox();
   const secondResume = await resumes.nth(1).boundingBox();
