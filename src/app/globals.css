@@ -3842,8 +3842,14 @@
      (data-fc-place="tab", widget/theme.ts: 28px wide at the screen edge).
      The page gutter is 16px, so 12px more keeps line ends readable; it sat
      over "…attern resolv…" (audit, 2026-11-12). */
-  .ui-term-split-pty:has(.xterm) {
-    @apply max-md:pr-3;
+  .ui-term-pane {
+    @apply h-full min-h-0 max-md:pr-3;
+  }
+  /* Behind Chat or the browser: attached and at its own size, so coming back
+     shows the current screen at once (R41). Not display:none, which would
+     measure as no columns and resize the session. */
+  .ui-term-pane-kept {
+    @apply invisible absolute inset-0;
   }
   .ui-term-split-rail {
     @apply hidden min-h-0 w-80 shrink-0 lg:flex xl:w-96;
@@ -5088,17 +5094,22 @@
   .ui-mrow-line-label {
     @apply w-16 shrink-0 text-text-tertiary;
   }
+  /* On a phone the title has the row's width, two lines of it, and the AI
+     tool and state stay together under it (R122); beside each other above. */
   .ui-mrow-session {
-    @apply hover:bg-surface-base;
+    @apply hover:bg-surface-base max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-0.5 max-sm:py-2;
   }
   .ui-mrow-session-name {
-    @apply line-clamp-2 min-w-0 flex-1 break-words py-1 font-medium text-text-primary sm:line-clamp-1 sm:flex-initial;
+    @apply line-clamp-2 min-w-0 break-words font-medium text-text-primary sm:line-clamp-1;
+  }
+  .ui-mrow-session-facts {
+    @apply flex min-w-0 gap-3 max-sm:col-start-2 max-sm:text-xs sm:flex-1;
   }
   .ui-mrow-session-tool {
-    @apply max-w-24 shrink-0 truncate text-text-tertiary sm:max-w-none sm:min-w-0 sm:flex-1;
+    @apply min-w-0 truncate text-text-tertiary sm:flex-1;
   }
   .ui-mrow-session-state {
-    @apply ml-auto shrink-0 text-text-secondary;
+    @apply shrink-0 text-text-secondary sm:ml-auto;
   }
   .ui-mrow-detail {
     @apply border-t border-border-subtle p-4;

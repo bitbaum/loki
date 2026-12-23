@@ -50,7 +50,7 @@ async function main() {
         fs.mkdirSync(WALK_DIR, { recursive: true });
         await page.screenshot({ path: path.join(WALK_DIR, `stopped-${view.name}.png`) });
       }
-      // A crash is said too, with where its work stands (R137.7).
+      // A crash is said too, in the viewer's own time zone, with where its work stands (R137.7).
       await stage.mount(page, "miss", {
         sessions: [
           {
@@ -63,7 +63,7 @@ async function main() {
           },
         ],
       });
-      await page.getByText(/Stopped: out of memory .*08:04/).waitFor();
+      await page.getByText(/Stopped: out of memory .*\d\d:04/).waitFor();
       await page.getByText("prd-remainder", { exact: true }).waitFor();
       await page.getByText(/^fd0f25352 feat/).waitFor();
       await page.getByRole("button", { name: "Continue here" }).waitFor();
