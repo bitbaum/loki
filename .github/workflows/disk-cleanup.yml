@@ -54,9 +54,12 @@ jobs:
 
       - name: Trim old database copies (or print the plan)
         if: ${{ inputs.what == 'backups' }}
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          [ "$DRY_RUN" = "false" ] && M=apply || M=plan
           ssh -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$HETZNER_IP" \
-            sudo bash -s -- plan < scripts/hetzner/trim-backups.sh
+            sudo bash -s -- "$M" < scripts/hetzner/trim-backups.sh
 
       - name: Reclaim disk (or print the plan)
         if: ${{ inputs.what != 'backups' }}
