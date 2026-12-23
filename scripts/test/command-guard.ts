@@ -148,10 +148,12 @@ async function realTree() {
   const files = commandGuardFiles(home, "loki~test");
   const out = join(home, "result.txt");
   const alive = join(home, "alive.txt");
-  // Grows by 100 MB every 100 ms and would never stop by itself.
+  // Grows by 100 MB every 100 ms and would never stop by itself. Far past the
+  // limit: a CI machine's /proc has every process on it, so what else runs
+  // there moves the sum the guard sees.
   writeFileSync(
     join(home, "build.js"),
-    `const a=[];setInterval(()=>{if(a.length<9)a.push(Buffer.alloc(${100 * MB},1))},100);`,
+    `const a=[];setInterval(()=>{if(a.length<24)a.push(Buffer.alloc(${100 * MB},1))},100);`,
   );
   // The AI tool: starts one command through a shell, as they all do, keeps
   // what the command printed, and lives on.
