@@ -423,6 +423,9 @@ export function buildSessionIndex(input: {
   for (const snap of input.snapshots) {
     if (!freshMachines.has(snap.channel)) continue;
     for (const s of snap.census?.sessions ?? []) {
+      // Over: the tool still lists it, nothing runs. It is not a session a
+      // person can open here, and it waits for nobody (R74).
+      if (s.state === "ended") continue;
       const known = out.find((r) => r.sessionId !== null && r.sessionId === s.id);
       if (known) {
         // The tool's own name and state are better than a hook's guess.

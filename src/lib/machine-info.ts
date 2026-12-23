@@ -11,6 +11,7 @@ import {
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
+import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
 export type MachineGpu = { name: string; memoryMb: number | null };
@@ -116,6 +117,11 @@ export type MachineInfo = {
    *  where the machine has no such queue. */
   work?: MachineWork;
   runnerLimits?: RunnerLimits;
+  /** The last cleanup a person asked for (R74); null: none yet. Absent from a
+   *  runner that cannot clean up. */
+  lastCleanup?: CleanupRecord | null;
+  /** Loki's session containers there; absent where it uses none. */
+  containers?: { running: number; stopped: number };
   /** Swap held by each product on this machine (R111). Absent: not reported. */
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
 };
@@ -171,6 +177,13 @@ export function workLabel(label: string): string {
   if (what.startsWith("record:")) return `A session checking ${what.slice(7)}`;
   const [repo, pr] = what.split("#");
   return pr ? `Check before merging ${repo} #${pr}` : `Checking ${repo}`;
+}
+
+function sanitizeContainers(raw: unknown): { running: number; stopped: number } | undefined {
+  const r = raw as Record<string, unknown> | null | undefined;
+  const running = num(r?.running, 1e5);
+  const stopped = num(r?.stopped, 1e5);
+  return running === null || stopped === null ? undefined : { running, stopped };
 }
 
 /** How busy a machine is, from its load against its cores: one word and the
@@ -242,6 +255,8 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(sanitizeRunnerLimits(r.runnerLimits)
       ? { runnerLimits: sanitizeRunnerLimits(r.runnerLimits) }
       : {}),
+    ...(r.lastCleanup !== undefined ? { lastCleanup: sanitizeCleanupRecord(r.lastCleanup) } : {}),
+    ...(sanitizeContainers(r.containers) ? { containers: sanitizeContainers(r.containers) } : {}),
     ...(Array.isArray(r.productSwap)
       ? {
           productSwap: r.productSwap

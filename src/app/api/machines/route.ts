@@ -180,6 +180,11 @@ export type MachineCard = {
   toolsLine: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
+  /** The last cleanup, or null for none yet; absent where Loki cannot clean
+   *  this machine or it is not this account's to clean. */
+  lastCleanup?: import("@/lib/machines/cleanup-record").CleanupRecord | null;
+  /** "1 running · 95 stopped"; absent where the machine uses none. */
+  containers?: string;
   /** What the machine needs, most useful first; empty when nothing. */
   care: Suggestion[];
 };
@@ -481,7 +486,9 @@ export async function GET() {
           ? {
               line: censusLine(status.census, aiToolName),
               read: ownerClock(status.census.readAt),
+              // Ended sessions are counted in the line, not listed as open.
               rows: status.census.sessions
+                .filter((s) => s.state !== "ended")
                 .slice(0, 12)
                 .map((s) => [
                   s.name ?? (s.from === "process" ? "A running process" : "No name"),
@@ -506,6 +513,12 @@ export async function GET() {
           state: s.state,
           line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
         })),
+      ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
+      ...(seesReadings && info?.containers
+        ? {
+            containers: `${info.containers.running} running · ${info.containers.stopped} stopped`,
+          }
+        : {}),
       care: seesReadings ? (status?.care ?? []) : [],
       // Load is the operator's to see on Loki's shared server.
       busy: info && (!cloud || operator) ? busyLine(info) : null,

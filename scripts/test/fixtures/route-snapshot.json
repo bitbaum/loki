@@ -219,6 +219,8 @@
     "/api/machines/ai-tools handler",
     "/api/machines/ai-tools/check handler",
     "/api/machines/ai-tools/check/[id] handler",
+    "/api/machines/cleanup handler",
+    "/api/machines/cleanup/[id] handler",
     "/api/machines/hetzner handler",
     "/api/mcp handler",
     "/api/me handler",

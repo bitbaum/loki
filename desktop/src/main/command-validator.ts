@@ -157,6 +157,12 @@ export interface ProviderCheckCommand {
   payload: Record<string, never>
 }
 
+export interface MachineCleanupCommand {
+  type: 'machine_cleanup'
+  /** No plan id: make a plan. With one: do that plan, which a person confirmed. */
+  payload: { planId?: string }
+}
+
 export interface ReviewRunCommand {
   type: 'review_run'
   payload: {
@@ -209,6 +215,7 @@ export type ValidatedCommand =
   | InstallCliCommand
   | ProviderLoginCommand
   | ProviderCheckCommand
+  | MachineCleanupCommand
   | ReviewRunCommand
   | PeekTabCommand
   | PeekStreamCommand
@@ -276,6 +283,13 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateProviderLogin(payload)
     case 'provider_check':
       return { ok: true, command: { type: 'provider_check', payload: {} } }
+    case 'machine_cleanup': {
+      const { planId } = payload
+      if (planId !== undefined && (typeof planId !== 'string' || !/^[0-9a-f]{8}$/.test(planId))) {
+        return { ok: false, error: 'machine_cleanup: not a plan id' }
+      }
+      return { ok: true, command: { type, payload: planId ? { planId } : {} } }
+    }
     case 'review_run':
       return validateReviewRun(payload)
     case 'peek_tab':

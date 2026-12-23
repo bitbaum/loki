@@ -20,6 +20,7 @@
  *
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
+import type { CleanupRecord } from "@/lib/machines/cleanup-record";
 import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import {
@@ -63,6 +64,7 @@ export type StatusSnapshot = {
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
     sessions?: SessionCensus | null;
+    lastCleanup?: CleanupRecord | null;
   } | null;
   powerSource: "ac" | "battery" | null;
   panes: Array<{
@@ -149,6 +151,8 @@ export type MachineStatus = {
   stopped: StoppedLane[];
   /** Sessions the machine warned about for memory, without stopping them. */
   warned: WarnedLane[];
+  /** The last cleanup a person confirmed; undefined where Loki cannot clean. */
+  lastCleanup?: CleanupRecord | null;
   /** What the machine needs, most useful first (lib/machines/suggestions). */
   care: Suggestion[];
   sessions: SessionStatus[];
@@ -350,6 +354,9 @@ export function machineStatusOf(
     // What a machine last said is not true of it once it is off.
     census: on ? (snapshot.machine?.sessions ?? null) : null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),
+    ...(snapshot.machine?.lastCleanup !== undefined
+      ? { lastCleanup: snapshot.machine.lastCleanup }
+      : {}),
     warned: recentWarnings(snapshot.machine?.warned ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools
@@ -389,7 +396,8 @@ export function machineFactsOf(
           sessions: w.sessions.length,
         }))
       : [],
-    canClean: m.channel === "cloud",
+    // A runner that says when it last cleaned up is one that can.
+    canClean: m.lastCleanup !== undefined,
     diskTotalBytes: m.disk?.totalBytes ?? null,
     diskFreeBytes: m.disk?.freeBytes ?? null,
     memAvailableBytes: m.memoryFreeMb === null ? null : m.memoryFreeMb * MB,

@@ -9,6 +9,7 @@ import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
+import { CleanupPanel } from "./CleanupPanel";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
@@ -155,6 +156,12 @@ export function MachineCardView({
             </dd>
           </>
         )}
+        {m.containers && (
+          <>
+            <dt>{C.facts.containers}</dt>
+            <dd>{m.containers}</dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0
@@ -168,11 +175,6 @@ export function MachineCardView({
           {m.care.map((c) => (
             <li key={c.text} className={cn(c.level === "bad" && "ui-machine-care-bad")}>
               {c.text}
-              {c.action === "see-space" || c.action === "clean" ? (
-                <Link href="/compute" className="ui-btn-ghost ml-2">
-                  See what is taking space
-                </Link>
-              ) : null}
             </li>
           ))}
         </ul>
@@ -203,6 +205,10 @@ export function MachineCardView({
             ))}
           </ul>
         </div>
+      )}
+
+      {m.lastCleanup !== undefined && (
+        <CleanupPanel machineId={m.id} last={m.lastCleanup} onDone={onChange} />
       )}
 
       {m.queue && <QueueView queue={m.queue} />}

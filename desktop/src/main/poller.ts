@@ -1127,6 +1127,21 @@ async function handleCommand(
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
+      case 'machine_cleanup': {
+        // Reading every worktree takes minutes, so the command loop goes on
+        // meanwhile. A row served again while it runs is the same job.
+        if (cleaning.has(command.id)) return
+        cleaning.add(command.id)
+        const { planId } = validation.command.payload
+        void cleanMachine(planId)
+          .then((text) => ackCommand(base, token, command, { ok: true, text }))
+          .catch((e: unknown) =>
+            ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
+          )
+          .finally(() => cleaning.delete(command.id))
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
       case 'provider_login': {
         // Sign-in panel: spawn the CLI's own login, answer with ONLY the user
         // code and approval link. The CLI keeps waiting for approval on its
@@ -1255,6 +1270,17 @@ async function handleCommand(
     console.warn(`[poller] rejected ${command.type} command ${command.id}: ${error ?? 'unknown error'}`)
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })
   }
+}
+
+const cleaning = new Set<string>()
+
+/** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
+async function cleanMachine(planId: string | undefined): Promise<string> {
+  const { cleanupPlaces, machineInUse, planCleanup, runCleanup } = await import('./machine-cleanup')
+  if (!planId) return JSON.stringify({ plan: await planCleanup(cleanupPlaces(), await machineInUse()) })
+  const done = await runCleanup(planId, cleanupPlaces(), machineInUse)
+  if (done.ok) await pushNow()
+  return JSON.stringify({ done })
 }
 
 function assertKnownLaunchAgent(agent: string): void {

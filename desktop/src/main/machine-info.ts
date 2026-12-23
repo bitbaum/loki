@@ -14,6 +14,7 @@ import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { endedSessions } from './session-ends'
 import { restartWaitingOn } from './restart-waiting'
 import { keptWorktrees } from './kept-worktrees'
+import { containerCounts, lastCleanupRecord } from './machine-cleanup'
 import {
   SOFTWARE_PROBES,
   SOFTWARE_REREAD_MS,
@@ -135,6 +136,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
     if (gpus === null) gpus = await readGpus()
     const load = os.loadavg()[0]
     const work = readWorkQueue()
+    const containers = await containerCounts()
     return {
       hostname: os.hostname(),
       platform: process.platform,
@@ -171,6 +173,8 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       ...(restartWaitingOn() ? { restartWaiting: restartWaitingOn()! } : {}),
       ended: endedSessions(),
       warned: warnedLanes(),
+      lastCleanup: lastCleanupRecord(),
+      ...(containers ? { containers } : {}),
       software: await readSoftware(Date.now()),
       // Every AI tool session here, Loki's or not (lib/agents/session-census).
       sessions: await readSessionCensus(Date.now()),

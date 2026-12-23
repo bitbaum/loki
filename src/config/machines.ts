@@ -73,6 +73,23 @@ export const MACHINES_COPY = {
   },
   nextStep: "See it",
 
+  /** Cleaning up a machine (redesign PRD 7.4). */
+  cleanup: {
+    title: "Clean up",
+    why: "Looking removes nothing. Backups, uncommitted or unpushed work, and anything a session uses always stay.",
+    look: "See what can go",
+    again: "Look again",
+    looking: "Looking… this can take a few minutes",
+    cleaning: "Cleaning up…",
+    confirm: (n: number) => `Remove ${n === 1 ? "this" : `these ${n}`}`,
+    would: (n: number, size: string) =>
+      `${n} ${n === 1 ? "thing" : "things"} can go, about ${size}. Open a line to see each one.`,
+    nothing: "Nothing can go. What was found is in use, recent, or work that is only here.",
+    stays: "What stays, and why",
+    noAnswer: "The machine did not answer. It is off, busy, or runs an older Loki.",
+    waitMs: 10 * 60_000,
+  },
+
   loki: {
     title: "Loki Cloud",
     // A client's requests are built by the studio on Loki's computers.
@@ -215,6 +232,7 @@ export const MACHINES_COPY = {
     openSession: "Open",
     aiToolMissing: "AI tool not reported",
     busy: "Busy",
+    containers: "Session containers",
     connected: "Connected",
     lastSeen: "Last seen",
     working: "Working on",
