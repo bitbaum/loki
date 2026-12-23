@@ -1,7 +1,6 @@
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction } from "@/lib/public-story";
 import Link from "next/link";
-import { Laptop, Smartphone } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 
 export const metadata = {
@@ -10,10 +9,10 @@ export const metadata = {
     "Create an account, choose where your agents run, and turn an idea into a repository and a site.",
 };
 
-/** The steps, split by the device each one actually needs. The homepage sends
+/** The steps, with the device each one actually needs. The homepage sends
  *  phone visitors here ("See how it works"), and two of these steps are
- *  computer work — so the split is the first thing the page should say, not
- *  something you infer after reading them. The note under the list reads its
+ *  computer work — so the list says it first, not something you infer after
+ *  reading them. The note under the list reads its
  *  step numbers from this table, so they cannot drift apart again (it once said
  *  "Steps 3–5" while only 3–4 were marked). */
 const STEPS = [
@@ -41,7 +40,6 @@ const CONTENTS = [
 export default function QuickstartPage() {
   const paused = !signupsOpen();
   const start = startAction(!paused);
-  const anywhere = STEPS.filter((s) => !s.desktop);
   const needsComputer = STEPS.filter((s) => s.desktop);
   const first = needsComputer[0]?.n;
   const last = needsComputer[needsComputer.length - 1]?.n;
@@ -55,39 +53,24 @@ export default function QuickstartPage() {
       contents={CONTENTS}
       foldContents={false}
     >
-      <nav className="ui-public-steps" aria-label="Steps by device">
-        <div>
-          <p className="ui-public-steps-label">
-            <Smartphone className="h-3.5 w-3.5" aria-hidden />
-            From any device
-          </p>
-          <div className="ui-public-steps-list">
-            {anywhere.map((step) => (
-              <a key={step.id} href={`#${step.id}`} className="ui-public-steps-link">
+      {/* In the order they are done, each saying where it can be done: two
+          lists by device read 1, 2, 5, 6, 7, 3, 4 on a phone (R134-13.20). */}
+      <nav className="ui-public-steps" aria-label="The steps">
+        <ol className="ui-public-steps-list">
+          {STEPS.map((step) => (
+            <li key={step.id}>
+              <a href={`#${step.id}`} className="ui-public-steps-link">
                 <span className="ui-public-steps-num">{step.n}</span>
-                {step.label}
+                <span className="min-w-0 flex-1">{step.label}</span>
+                {step.desktop && <span className="ui-public-step-badge">Needs a computer</span>}
               </a>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="ui-public-steps-label">
-            <Laptop className="h-3.5 w-3.5" aria-hidden />
-            Needs a computer
-          </p>
-          <div className="ui-public-steps-list">
-            {needsComputer.map((step) => (
-              <a key={step.id} href={`#${step.id}`} className="ui-public-steps-link">
-                <span className="ui-public-steps-num">{step.n}</span>
-                {step.label}
-              </a>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-text-muted">
-            Reading this on a phone? Steps {computerSteps} need a computer, and only if your agents
-            will run on it. Everything else works from here.
-          </p>
-        </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 text-xs text-text-muted">
+          Reading this on a phone? Steps {computerSteps} need a computer, and only if your agents
+          will run on it. Everything else works from here.
+        </p>
       </nav>
 
       <section id="sign-in">

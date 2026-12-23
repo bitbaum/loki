@@ -22,6 +22,31 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* accountkit's sign-in error is drawn as a page of its own; here it stands in
+   Loki's sign-in card, so it takes that card's spacing and buttons. Outside
+   the layers, because the kit's own rules are. */
+.ui-signin-error.acct-signin-error {
+  padding-block: 0;
+}
+.ui-signin-error .acct-signin-title {
+  font-size: 1.5rem;
+}
+.ui-signin-error .acct-signin-body {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+}
+.ui-signin-error .acct-signin-actions {
+  margin-top: 1.5rem;
+}
+.ui-signin-error :is(.acct-signin-button, .acct-signin-home) {
+  min-block-size: 3rem;
+  border-radius: 9999px;
+}
+.ui-signin-error .acct-signin-home {
+  border: 1px solid var(--acct-line-2);
+  color: var(--acct-fg);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    DESIGN PRINCIPLES — the grammar, not just the palette.
    ═══════════════════════════════════════════════════════════════════════════
@@ -737,7 +762,8 @@
     @apply border-b border-border-subtle px-3 py-2 text-text-primary;
   }
   .ui-list-detail {
-    @apply grid gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
+    /* minmax(0) on a phone too: one long title must not set the page's width. */
+    @apply grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
   }
   /* A wide screen keeps the list readable: about 40% and never under 480px.
      The old 22rem cap squeezed Inbox rows to one word a line. At 1920 the
@@ -1142,10 +1168,7 @@
      arriving on a phone has to know, and previously had to read three
      paragraphs to discover. */
   .ui-public-steps {
-    @apply mb-10 grid gap-4 rounded-2xl border border-border-subtle bg-surface-base p-4 sm:mb-12 sm:grid-cols-2 sm:p-5;
-  }
-  .ui-public-steps-label {
-    @apply mb-2 flex items-center gap-2 text-micro font-semibold text-text-tertiary;
+    @apply mb-10 rounded-2xl border border-border-subtle bg-surface-base p-4 sm:mb-12 sm:p-5;
   }
   .ui-public-steps-list {
     @apply flex flex-col;
@@ -2872,6 +2895,8 @@
   /* The essays: the newest one leads, then the search and the topics beside
      the list. */
   .ui-thoughts {
+    /* minmax(0): a row's one-line excerpt must not set the page's width. */
+    grid-template-columns: minmax(0, 1fr);
     @apply grid gap-8;
   }
   .ui-thoughts-topics {
@@ -3919,8 +3944,16 @@
   .ui-term-earlier-board-title {
     @apply block w-full truncate text-start text-sm text-text-primary;
   }
+  /* One row: the name gives way, the switches do not. They used to wrap to a
+     second row that the header's fixed height cut off. */
+  .ui-term-shell-switches {
+    @apply ml-auto shrink-0;
+  }
+  .ui-term-shell-switches .ui-term-toolbar-session {
+    @apply flex-nowrap;
+  }
   .ui-term-monitor {
-    @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle ps-3;
+    @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle pe-3 ps-3;
   }
   .ui-term-where {
     @apply truncate font-mono text-xs text-text-tertiary;
@@ -6462,15 +6495,18 @@
      the page colour: it contrasts with the accent track when on and with the
      overlay track when off, in both themes. */
   .ui-switch {
-    @apply relative h-6 w-11 shrink-0 rounded-full border border-border-subtle bg-surface-overlay transition-colors disabled:opacity-50;
+    @apply relative inline-block h-6 w-11 shrink-0 rounded-full border border-border-subtle bg-surface-overlay transition-colors disabled:opacity-50;
   }
   .ui-switch-on {
     @apply border-accent-primary bg-accent-primary;
   }
-  .ui-switch-knob {
-    @apply absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-text-primary shadow-panel transition-transform;
+  /* The knob is drawn here, so a switch is one element wherever it stands.
+     Centred with top 50%: the track keeps its size, the knob its middle. */
+  .ui-switch::after {
+    content: "";
+    @apply absolute left-0.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 rounded-full bg-text-primary transition-transform;
   }
-  .ui-switch-on > .ui-switch-knob {
+  .ui-switch-on::after {
     @apply translate-x-5 bg-surface-page;
   }
   /* An on/off setting is a row: the words on the left, the switch on the right. */
@@ -8554,6 +8590,9 @@
   .ui-project-section {
     @apply space-y-3;
   }
+  .ui-project-section + .ui-project-section {
+    @apply mt-8;
+  }
   .ui-project-workspace {
     @apply space-y-6;
   }
@@ -9733,21 +9772,6 @@
   }
   .ui-sheet-step-on {
     @apply bg-surface-overlay font-medium text-text-primary ring-1 ring-border-default;
-  }
-  /* An on/off switch drawn at the end of a row whose whole width is the
-     button (the terminal's "Live keystrokes"): a track and a knob. */
-  .ui-switch {
-    @apply relative inline-block h-6 w-10 shrink-0 rounded-full bg-border-strong transition-colors;
-  }
-  .ui-switch::after {
-    content: "";
-    @apply absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-surface-base transition-transform;
-  }
-  .ui-switch-on {
-    @apply bg-accent-primary;
-  }
-  .ui-switch-on::after {
-    @apply translate-x-4;
   }
   /* One chat moving to another project: a quiet labelled rule (project-switches.ts). */
   .ui-loki-project-switch {
@@ -11130,6 +11154,16 @@
      lines (found walking the live demo, 2026-10-17).
      `a[href]` above is (0,1,1) — the attribute counts as a class — so a
      bare class loses to it; the opt-out names the element too. */
+  /* A switch keeps its pill; the finger gets its 44px from ::before. */
+  button.ui-switch {
+    min-height: 0;
+  }
+  button.ui-switch::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.25rem;
+  }
+
   a[href].ui-alert-row-link,
   a[href].ui-listrow-hit,
   button.ui-listrow-hit {

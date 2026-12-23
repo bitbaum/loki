@@ -24,6 +24,7 @@ export default async function SignInErrorPage({
   return (
     <AuthShell>
       <SignInError
+        className="ui-signin-error"
         error={error}
         retry={ROUTES.SIGN_IN}
         home="/"

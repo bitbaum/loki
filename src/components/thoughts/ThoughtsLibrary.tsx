@@ -35,7 +35,7 @@ function shortDate(iso: string): string {
 }
 
 function formatMeta(article: ThoughtArticle) {
-  const parts = [article.publishedAt, `${article.readingTimeMin} min`].filter(Boolean);
+  const parts = [shortDate(article.publishedAt), `${article.readingTimeMin} min`].filter(Boolean);
   return parts.join(" · ");
 }
 

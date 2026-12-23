@@ -8,6 +8,8 @@ import { ROUTES } from "@/config/auth";
 import { PRICING_COMPARISON, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
 import { planCheckout, planCheckoutPath } from "@/lib/plan-reservation";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
 
 export const metadata: Metadata = { title: "Choose a plan" };
@@ -62,6 +64,10 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
                 reservedPlan={reservation?.plan ?? null}
                 reservedAt={reservation?.updatedAt.toISOString() ?? null}
               />
+            ) : !signupsOpen() ? (
+              <Link href={startAction(false).href} className="ui-public-cta w-full text-center">
+                {startAction(false).label}
+              </Link>
             ) : (
               <Link
                 href={`${ROUTES.SIGN_UP}?callbackUrl=${encodeURIComponent(here)}`}

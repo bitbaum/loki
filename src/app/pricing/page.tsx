@@ -17,6 +17,8 @@ import {
   type PricingPlan,
 } from "@/config/plans";
 import { planEngineUsd } from "@/lib/plan";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -33,12 +35,13 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const session = await auth();
   const signedIn = Boolean(session?.user);
+  // While sign-ups are paused nothing can be started, so nothing says "Start free".
+  const open = signupsOpen();
+  const start = (label: string) => (open ? { href: ROUTES.SIGN_UP, label } : startAction(false));
 
   function ctaFor(plan: PricingPlan): { href: string; label: string } {
     if (plan.key === "free") {
-      return signedIn
-        ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` }
-        : { href: ROUTES.SIGN_UP, label: plan.cta };
+      return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start(plan.cta);
     }
     const checkout = planCheckout(plan);
     if (checkout.kind === "pay") return { href: checkout.url, label: "Pay in Bitcoin" };
@@ -46,9 +49,7 @@ export default async function PricingPage() {
       return { href: planCheckoutPath(plan.key), label: `Reserve ${plan.name}` };
     }
     // Price to be announced — nothing may sell or reserve this tier yet.
-    return signedIn
-      ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` }
-      : { href: ROUTES.SIGN_UP, label: "Start free" };
+    return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start("Start free");
   }
 
   // A plan with a price (Free included) gets a card; one without is
@@ -58,7 +59,7 @@ export default async function PricingPage() {
 
   return (
     <PublicPage
-      title="Start free. Pay when you need more."
+      title={open ? "Start free. Pay when you need more." : "Free, or pay for more AI time."}
       lede="Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what the plan includes."
     >
       <div data-wide>

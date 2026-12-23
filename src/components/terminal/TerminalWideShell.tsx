@@ -239,7 +239,7 @@ export function WideSessionHeader({
           {LIVE_WORD[state]}
         </span>
       )}
-      <div className="ml-auto">{bar}</div>
+      <div className="ui-term-shell-switches">{bar}</div>
     </div>
   );
 }

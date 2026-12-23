@@ -165,9 +165,7 @@ export function TelegramSettings({ operator }: { operator: boolean }) {
                   className={c.on ? "ui-switch ui-switch-on" : "ui-switch"}
                   disabled={busy !== null}
                   onClick={() => void toggle(c.id, !c.on)}
-                >
-                  <span className="ui-switch-knob" />
-                </button>
+                />
               </SettingRow>
             ))}
           </SettingRows>
