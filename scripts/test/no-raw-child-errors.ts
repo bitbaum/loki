@@ -44,6 +44,11 @@ const ALLOWED: { file: string; fragment: string; why: string }[] = [
     why: "podman inspect fields, parsed into values; never logged as text",
   },
   {
+    file: "src/lib/agent-execution/sandbox.ts",
+    fragment: 'looked.stdout.trim().split("|")',
+    why: "podman inspect's status, pid, folder and tab label, parsed and never shown",
+  },
+  {
     file: "src/lib/agent-execution/box-workspace.ts",
     fragment: "const stderr = (e as { stderr?: unknown }).stderr;",
     why: "runAuthedGit: written out only through redactSecrets on the next lines",

@@ -12,7 +12,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { sanitizeRunKey } from '@/lib/run-branches'
-import { freshHeavyLockWaiters, parseHeavyLockOwner, type HeavyLockOwner } from '@/lib/heavy-lock'
+import { freshHeavyLockWaiters, heavyLockIsStale, parseHeavyLockOwner, type HeavyLockOwner } from '@/lib/heavy-lock'
 
 /** pid → parent pid, for every process the host shows. */
 export function readParentPids(procRoot = '/proc'): Map<number, number> {
@@ -56,8 +56,14 @@ export function descendantsOf(pid: number, parents: ReadonlyMap<number, number>)
 
 export const heavyLockDir = (home = os.homedir()) => path.join(home, '.loki', 'heavy-step.lock')
 
-/** Who holds the heavy-step lock now, or null when it is free. */
-export function readHeavyLock(home = os.homedir()): HeavyLockOwner | null {
+/**
+ * Who holds the heavy-step lock now, or null when it is free. A lock whose
+ * holder stopped touching it is nobody's: a session killed mid-verify left
+ * one behind, and its idle lane counted as working (and could not be closed)
+ * for as long as the folder stayed. The holder's pid is not asked: it is a
+ * number inside a sealed box, and on the host it names some other process.
+ */
+export function readHeavyLock(home = os.homedir(), now = Date.now()): HeavyLockOwner | null {
   const dir = heavyLockDir(home)
   try {
     const since = fs.statSync(dir).mtime
@@ -69,7 +75,8 @@ export function readHeavyLock(home = os.homedir()): HeavyLockOwner | null {
     } catch {
       // a lock taken by a bare mkdir has no owner record
     }
-    return parseHeavyLockOwner(text, { since, heartbeatAt: beat })
+    const owner = parseHeavyLockOwner(text, { since, heartbeatAt: beat })
+    return heavyLockIsStale(owner, null, now) ? null : owner
   } catch {
     return null
   }
