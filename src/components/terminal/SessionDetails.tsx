@@ -59,7 +59,7 @@ export function SessionDetails({
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
     ["Branch", session.branch],
-    ["Access", access?.label, access?.means],
+    ["Access", access?.label, access ? `${access.means} ${access.risk}` : undefined],
     ["Started", when(session.startedAt)],
     ["Last output", when(session.lastOutputAt)],
   ];

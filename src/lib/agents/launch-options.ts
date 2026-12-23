@@ -36,6 +36,8 @@ export type LaunchProjectView = {
   title?: string | null;
   dir: string;
   agentPref: string | null;
+  /** People use it at a public address. */
+  live?: boolean;
   openSessions: string[];
 };
 
@@ -55,6 +57,8 @@ export type LaunchOptions = {
   worktrees: LaunchWorktreeView[];
   /** Whether this account's sessions start at full access (lib/permission-level). */
   ownerDefaults: boolean;
+  /** Nobody has started a session on this account yet. */
+  firstSession?: boolean;
   recommended: {
     machineId: LaunchMachineId | null;
     toolId: string;
@@ -287,6 +291,7 @@ export function projectOpenSessions(
     title?: string | null;
     dir: string;
     agentPref: string | null;
+    live?: boolean;
   }>,
   openTabs: readonly string[],
 ): LaunchProjectView[] {

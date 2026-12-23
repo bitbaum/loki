@@ -104,6 +104,7 @@ export async function GET(req: Request) {
       title: p.name,
       dir: p.dirPath!,
       agentPref: p.agentPref ?? null,
+      live: Boolean(p.liveUrl),
     }));
   const openTabs = machines.flatMap((m) => m.sessions);
   const projectViews = projectOpenSessions(launchable, openTabs);
@@ -125,6 +126,7 @@ export async function GET(req: Request) {
       launchable.map((p) => p.name),
     ),
     ownerDefaults,
+    firstSession: sessions.length === 0 && openTabs.length === 0,
     recommended,
   };
   return NextResponse.json({ ok: true, ...body }, { headers: { "Cache-Control": "no-store" } });

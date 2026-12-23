@@ -23,7 +23,7 @@ import {
 } from "@/lib/agents/launch-registry";
 import type { LaunchMachineView, LaunchOptions } from "@/lib/agents/launch-options";
 import {
-  defaultLaunchPermission,
+  recommendLaunchPermission,
   LAUNCH_PERMISSION_CHOICES,
   launchPermissionsFor,
   type LaunchPermission,
@@ -204,9 +204,9 @@ export function TerminalLaunch({
   const spec = tool ? launchTool(tool.id) : undefined;
 
   const levels = launchPermissionsFor(tool?.id);
-  const levelDefault = defaultLaunchPermission({
-    tool: tool?.id,
-    isOwner: data?.ownerDefaults ?? false,
+  const levelDefault = recommendLaunchPermission({
+    ...{ tool: tool?.id, live: project?.live ?? false },
+    ...{ isOwner: data?.ownerDefaults ?? false, firstSession: data?.firstSession ?? false },
   });
   const permission =
     permissionId && levels.includes(permissionId) ? permissionId : (levelDefault?.level ?? null);
@@ -445,7 +445,7 @@ export function TerminalLaunch({
               choices={levels.map((id) => ({
                 id,
                 title: LAUNCH_PERMISSION_CHOICES[id].label,
-                detail: LAUNCH_PERMISSION_CHOICES[id].means,
+                detail: `${LAUNCH_PERMISSION_CHOICES[id].means} ${LAUNCH_PERMISSION_CHOICES[id].risk}`,
               }))}
               hint={levelDefault?.why ?? null}
             />

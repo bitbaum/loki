@@ -494,7 +494,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       </div>
 
       {activeTab && pane === "terminal" && !rawTab && (
-        <TerminalActions readScreenRef={readScreenRef} agent={activeAgentId} onKey={sendKey} />
+        <TerminalActions
+          {...{ readScreenRef, agent: activeAgentId, onKey: sendKey }}
+          permission={activeSession?.permission ?? null}
+        />
       )}
 
       {rawTab && !shellLocked && (

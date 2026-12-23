@@ -46,21 +46,30 @@ export type LaunchPermission = (typeof LAUNCH_PERMISSIONS)[number];
 
 export const LAUNCH_PERMISSION_CHOICES: Record<
   LaunchPermission,
-  { label: string; means: string; level: PermissionLevel }
+  {
+    label: string;
+    means: string;
+    /** What can go wrong at this level, in one sentence (R61). */
+    risk: string;
+    level: PermissionLevel;
+  }
 > = {
   ask: {
     label: "Ask first",
     means: "Asks you before it changes a file or runs a command.",
+    risk: "It stops at every question until you answer, so it does little while you are away.",
     level: "green",
   },
   auto: {
     label: "Balanced",
     means: "Routine work runs without asking. Risky steps still ask.",
+    risk: "It can change files you did not expect; git keeps the old ones.",
     level: "yellow",
   },
   full: {
     label: "Full access",
     means: "Runs everything without asking. The machine it runs on is the only limit.",
+    risk: "It can delete files, push, or spend money without asking.",
     level: "red",
   },
 };
@@ -99,6 +108,41 @@ export function defaultLaunchPermission(input: {
   return offered.includes("auto")
     ? { level: "auto", why: "Recommended: routine work runs, and risky steps still ask you." }
     : { level: "ask", why: "Recommended: this AI tool has no middle level, so it asks you." };
+}
+
+/**
+ * What New session starts on and why (R61): green for a first session or a
+ * project people use live, yellow for normal building, red only for someone
+ * who chose full access. A recommendation: the person's pick always wins, and
+ * an unattended start keeps `defaultLaunchPermission`, since nobody is there
+ * to answer.
+ */
+export function recommendLaunchPermission(input: {
+  tool: string | null | undefined;
+  isOwner: boolean;
+  firstSession: boolean;
+  live: boolean;
+}): { level: LaunchPermission; why: string } | null {
+  const usual = defaultLaunchPermission(input);
+  if (!usual) return null;
+  if (input.isOwner) {
+    return input.live
+      ? { ...usual, why: `${usual.why} This project is live: a lower level asks before it acts.` }
+      : usual;
+  }
+  if (input.firstSession) {
+    return {
+      level: "ask",
+      why: "Recommended for a first session: you see each step before it happens.",
+    };
+  }
+  if (input.live) {
+    return {
+      level: "ask",
+      why: "Recommended here: people use this project live, so each change asks you first.",
+    };
+  }
+  return usual;
 }
 
 /** The level to launch with: the one asked for when the tool has it, else the default. */

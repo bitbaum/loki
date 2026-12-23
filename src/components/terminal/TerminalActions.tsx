@@ -5,6 +5,8 @@ import { Lightbulb, SquareTerminal } from "lucide-react";
 import { commandsFor } from "@/config/agent-commands";
 import { runAction, type TerminalAction } from "@/lib/terminal-commands";
 import { typeCommand } from "@/lib/session-keystrokes";
+import type { LaunchPermission } from "@/lib/permission-level";
+import { TerminalTip, TipsSwitch } from "./TerminalTip";
 import { useScreenActions } from "./use-screen-actions";
 
 /**
@@ -51,6 +53,18 @@ function ActionButton({
  * themselves next time.
  */
 export function TerminalActions({
+  permission,
+  ...props
+}: Parameters<typeof NeededActions>[0] & { permission: LaunchPermission | null }) {
+  return (
+    <>
+      <TerminalTip {...props} permission={permission} />
+      <NeededActions {...props} />
+    </>
+  );
+}
+
+function NeededActions({
   readScreenRef,
   agent,
   onKey,
@@ -148,6 +162,7 @@ export function TerminalCommandList({
           ? `Typed ${typed} into the terminal.`
           : "Each one is typed into the terminal for you, then Enter."}
       </p>
+      <TipsSwitch />
     </details>
   );
 }
