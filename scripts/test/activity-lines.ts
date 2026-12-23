@@ -39,8 +39,9 @@ const where = Object.fromEntries(events.map((e) => [e.runId, eventWhere(e, names
 assert.equal(where.a, "Claude · g-latitudee7470");
 assert.equal(where.b, "Claude · Loki Cloud");
 assert.equal(where.c, "Claude · Loki Cloud");
-// A run from before the machine was recorded says so: nothing is filled in.
-assert.equal(where.d, "Claude · machine not recorded");
+// A run from before the machine was recorded names only the tool: nothing is
+// filled in, and "machine not recorded" is not repeated on every row.
+assert.equal(where.d, "Claude");
 for (const line of Object.values(where)) assert.doesNotMatch(line, /your computer|this computer/i);
 
 // Repeats: failures of one project with the same cause, next to each other.

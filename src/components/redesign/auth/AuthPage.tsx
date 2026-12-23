@@ -19,12 +19,9 @@ export function AuthPage({
 }) {
   return (
     <PublicSurface showNav={showSiteNav} showMenu={showSiteNav}>
-      {/* Layout only: ui-auth-main draws the mark's rings, which this shell
-          does not use. Phone stays a single card under the header. */}
-      <main
-        className="relative z-10 flex min-h-[calc(100svh-var(--public-nav-height))] flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8"
-        data-fc-place="hidden"
-      >
+      {/* Layout only: ui-auth-page is ui-auth-main without the rings. Phone
+          stays a single card under the header. The feedback launcher stays. */}
+      <main className="ui-auth-page">
         <div className="flex w-full max-w-5xl flex-col gap-6 lg:flex-row lg:items-start lg:justify-center lg:gap-10">
           <aside className="hidden min-w-0 flex-1 lg:block lg:max-w-md lg:pt-4">
             <AuthProductAside />

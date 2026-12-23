@@ -519,11 +519,10 @@ export function eventWhere(
   names: { cloud: string; local: string },
 ): string {
   if (event.isLocalChat) return event.agentLabel;
-  const machine = event.machine
-    ? event.machine.channel === "cloud"
-      ? names.cloud
-      : (event.machine.hostname ?? names.local)
-    : "machine not recorded";
+  // A missing machine is not filled in, and it is not repeated on every row.
+  if (!event.machine) return event.agentLabel;
+  const machine =
+    event.machine.channel === "cloud" ? names.cloud : (event.machine.hostname ?? names.local);
   return `${event.agentLabel} · ${machine}`;
 }
 

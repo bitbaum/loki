@@ -97,7 +97,8 @@ async function main() {
       assert.match(row("Loki"), /Claude · g-latitudee7470/, view.name);
       assert.match(row("Corner shop"), /Codex · Loki Cloud/, view.name);
       // A run from before the machine was recorded says so.
-      assert.match(row("Heidi"), /Codex · machine not recorded/, view.name);
+      assert.match(row("Heidi"), /Codex/, view.name);
+      assert.doesNotMatch(row("Heidi"), /machine not recorded/, view.name);
       // Three failures with one cause are one line that says how many.
       assert.equal(titles.filter((t) => t === "Botsmann").length, 1, view.name);
       assert.match(row("Botsmann"), /×3 (· )?Claude · Loki Cloud/, view.name);

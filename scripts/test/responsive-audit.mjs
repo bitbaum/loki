@@ -253,6 +253,9 @@ const PUBLIC_PAGES = [
   "/fleet/heidi",
   "/thoughts/shipped-is-not-witnessed",
   "/u/cato",
+  // Every address is the "this deck link does not work" card until OrangeCat
+  // can mint a live share; the page itself is what a stranger sees.
+  "/share/deck/audit-token",
 ];
 
 /**

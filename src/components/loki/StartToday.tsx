@@ -20,7 +20,7 @@ import { Section } from "@/components/ui/section-heading";
 const RUNNING_SHOWN = 4;
 const DECISIONS_SHOWN = 4;
 const PROJECTS_SHOWN = 5;
-const PROJECTS_SHOWN_PHONE = 3;
+const PROJECTS_SHOWN_PHONE = 2;
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 const STATUS = {
   working: "positive",

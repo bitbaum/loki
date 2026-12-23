@@ -5788,6 +5788,11 @@
     min-height: calc(100svh - var(--public-nav-height));
     @apply relative z-10 flex flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8;
   }
+  /* The rebuilt signed-out card: same height as ui-auth-main, without the rings. */
+  .ui-auth-page {
+    min-height: calc(100svh - var(--public-nav-height));
+    @apply relative z-10 flex flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8;
+  }
   /* The mark's rings behind a page that is one card: signing in, onboarding,
      an ask shared by link. Drawn from the theme's border ink; still. */
   .ui-auth-main::before {
@@ -11359,10 +11364,15 @@
   flex: 1;
 }
 @media (max-width: 39.99rem) {
+  /* The start list ends above the composer. Padding inside the scroller
+     still left the last heading sitting on the box on first paint. */
+  .ui-loki-stage-empty .ck-screen-body {
+    padding-bottom: var(--ck-bottom-inset, 0px);
+  }
   .ui-loki-stage-empty .ui-loki-start {
-    padding: var(--ck-top-inset, 0px) var(--ck-gutter) calc(var(--ck-bottom-inset, 0px) + 0.5rem);
+    padding: var(--ck-top-inset, 0px) var(--ck-gutter) 0.75rem;
     scroll-padding-top: var(--ck-top-inset, 0px);
-    scroll-padding-bottom: var(--ck-bottom-inset, 0px);
+    scroll-padding-bottom: 0.75rem;
     scrollbar-width: none;
   }
   .ui-loki-stage-empty .ui-loki-start::-webkit-scrollbar {
