@@ -271,7 +271,11 @@ assert.deepEqual(GUARDED_FLAGS.map((flag) => flag.name).sort(), [...GUARDED].sor
 // it (lib/compute/pricing, redesign PRD R12.9); it stays guarded and off.
 assert.equal(flagByName("LOKI_COMPUTE_SALES_OPEN")?.plannedOnly, undefined);
 assert.equal(flagByName("LOKI_MARKETPLACE_OPEN")?.plannedOnly, undefined);
-assert.equal(flagByName("LOKI_CONTEXT_PACKET")?.plannedOnly, true, "LOKI_CONTEXT_PACKET is planned");
+assert.equal(
+  flagByName("LOKI_CONTEXT_PACKET")?.plannedOnly,
+  true,
+  "LOKI_CONTEXT_PACKET is planned",
+);
 assert.equal(flagByName("LOKI_CONTEXT_PACKET")?.default, "off");
 assert.ok(flagByName("LOKI_AGENT_ENV"), "LOKI_AGENT_ENV is registered");
 
