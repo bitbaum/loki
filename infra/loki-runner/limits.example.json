@@ -1,0 +1,8 @@
+{
+  "max_lanes": 2,
+  "max_swap_pct": 60,
+  "min_mem_avail_mb": 3072,
+  "lane_mem_limit_mb": 4608,
+  "opt_in": true,
+  "kind": "server"
+}

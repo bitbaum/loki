@@ -397,6 +397,14 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_LANE_MAX_SWAP_PERCENT",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "60",
+    changes: "Swap share the builder reports as its limit. It holds no session back.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_LANE_MIN_MEMORY_MB",
     kind: "setting",
     owner: "Sandbox",
@@ -591,6 +599,14 @@ export const FLAGS = [
     owner: "Sites",
     default: "loki inside the dev folder",
     changes: "The Loki checkout the site scripts are found in; it is also handed to those scripts.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_RUNNER_LIMITS_FILE",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "/etc/loki-runner/limits.json",
+    changes: "Where a runner reads its machine's limits (infra/loki-runner).",
     turnedOnBy: "operator",
   },
   {
