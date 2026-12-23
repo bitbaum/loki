@@ -131,7 +131,8 @@ function robotLine(robot: RobotWithAttributes): string {
   const offers = MARKET_OFFERS.filter((offer) => robot.market[offer])
     .map((offer) => MARKET_OFFER_LABEL[offer].toLowerCase())
     .join(", ");
-  return [kind, spec, offers].filter(Boolean).join(" · ");
+  // No connector reports a live job yet: the mockup's honest line.
+  return [kind, spec, offers, "Not connected · status only"].filter(Boolean).join(" · ");
 }
 
 function AddTwoVacuumsButton({ onCreated }: { onCreated: () => void }) {

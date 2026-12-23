@@ -13,7 +13,7 @@ export default async function VoicePage() {
   // The studio-voice notice is Groq's admin steps: only the operator is shown it.
   const isAdmin = await isSiteOperator(userId).catch(() => false);
   return (
-    <div className="app-page app-viewport-pane flex flex-col">
+    <div className="app-page ui-page-shell app-viewport-pane flex flex-col">
       <NoScreenMode isAdmin={isAdmin} />
     </div>
   );
