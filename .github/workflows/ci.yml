@@ -348,6 +348,23 @@ jobs:
             exit 1
           fi
 
+  # Nothing after this job: the sweep skips a pull request whose checks are
+  # still running, and its own first job gives this run the time to finish. If
+  # it is ever too early, or this fails, the hourly sweep merges instead.
+  merge-when-green:
+    needs: gate
+    if: ${{ needs.gate.result == 'success' && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Start the merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run auto-merge.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #
   # Deploy chains off CI via workflow_run. That event never fires for a CI run

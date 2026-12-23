@@ -16,6 +16,10 @@ import { execFile, execFileSync } from "child_process";
 import path from "path";
 import {
   admitLane,
+  laneLimits,
+  laneMemoryLimits,
+  laneOccupancy,
+  type AdmissionVerdict,
   laneIsLive,
   largestHolder,
   parseMeminfo,
@@ -32,8 +36,15 @@ import {
   type MemoryRemedy,
 } from "@/lib/agent-execution/memory-remedy";
 import { readProductSwap } from "@/lib/product-swap";
+import { withFileLimits } from "@/lib/capacity/limits-file";
 import { boxCensus } from "./box-watch";
-import { listPtyTabs, ptyKeepReason, ptyLastOutputAt, terminatePty } from "./pty-runtime";
+import {
+  listPtyTabs,
+  openAgentSessions,
+  ptyKeepReason,
+  ptyLastOutputAt,
+  terminatePty,
+} from "./pty-runtime";
 
 export function laneGateEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return (
@@ -68,18 +79,16 @@ export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | nu
   return lanes;
 }
 
-/**
- * Null when a new lane for `tab` may start now, else the refusal the queue
- * holds the command on. A tab that already has a running container is not a
- * new lane.
- */
-export async function laneAdmission(tab: string, quiet = false): Promise<import("@/lib/execution-status").LaneHold | null> {
-  if (!laneGateEnabled()) return null;
-  const now = Date.now();
-  const lanes = await laneCensus(now);
-  if (lanes?.some((l) => laneIsLive(l) && l.tab?.toLowerCase() === tab.toLowerCase())) {
-    return null;
-  }
+/** Who a session's container is doing what for, as admission reads it. */
+const sessionActivity = {
+  lastOutputAt: ptyLastOutputAt,
+  // Changed files keep a session open but do not make an idle one busy: it
+  // held its place for as long as it had anything uncommitted (R31).
+  kept: (t: string) => Boolean(ptyKeepReason(t, { withWork: false })),
+};
+
+/** admitLane on this machine's readings and limits: the one verdict. */
+function judge(lanes: LaneContainer[] | null, now: number): AdmissionVerdict {
   let memory = null;
   try {
     memory = parseMeminfo(fs.readFileSync("/proc/meminfo", "utf8"));
@@ -96,18 +105,56 @@ export async function laneAdmission(tab: string, quiet = false): Promise<import(
   } catch {
     /* not Linux: no memory guard */
   }
-  const verdict = admitLane({
+  const env = withFileLimits();
+  return admitLane({
     lanes,
     stoppingSince,
-    // Changed files keep a session open but do not make an idle one busy: it
-    // held its place for as long as it had anything uncommitted (R31).
-    session: {
-      lastOutputAt: ptyLastOutputAt,
-      kept: (t) => Boolean(ptyKeepReason(t, { withWork: false })),
-    },
+    session: sessionActivity,
     memory,
     now,
+    limits: laneLimits(env),
+    memoryLimits: laneMemoryLimits(env),
   });
+}
+
+/**
+ * For the capacity snapshot: would a new session start here, and how many are
+ * working. A runner without the gate holds nothing back, and says so.
+ */
+export async function laneStanding(
+  now = Date.now(),
+): Promise<{ verdict: AdmissionVerdict; working: number }> {
+  const gated = laneGateEnabled();
+  const lanes: LaneContainer[] | null = gated
+    ? await laneCensus(now)
+    : openAgentSessions().map((s) => ({
+        name: s.tab,
+        id: s.tab,
+        state: "running" as const,
+        startedAt: s.startedAt,
+        tab: s.tab,
+      }));
+  return {
+    verdict: gated ? judge(lanes, now) : { admit: true },
+    working: lanes
+      ? laneOccupancy(lanes, sessionActivity, now).working
+      : openAgentSessions().length,
+  };
+}
+
+/**
+ * Null when a new lane for `tab` may start now, else the refusal the queue
+ * holds the command on. A tab that already has a running container is not a
+ * new lane.
+ */
+export async function laneAdmission(tab: string, quiet = false): Promise<import("@/lib/execution-status").LaneHold | null> {
+  if (!laneGateEnabled()) return null;
+  const now = Date.now();
+  const lanes = await laneCensus(now);
+  if (lanes?.some((l) => laneIsLive(l) && l.tab?.toLowerCase() === tab.toLowerCase())) {
+    return null;
+  }
+  const verdict = judge(lanes, now);
   if (verdict.admit) return null;
   if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;

@@ -1251,6 +1251,36 @@ export async function holdCommandForSlot(
   return rows.length > 0;
 }
 
+/**
+ * Starts held for a place that this machine may claim: its builder channel,
+ * addressed to it or to nobody (a server the person added: to it alone).
+ * Counted for the runner's heartbeat; it changes nothing.
+ */
+export async function countQueuedForMachine(input: {
+  userId: string;
+  channel: RunnerChannel;
+  machineId: string;
+  addressedOnly: boolean;
+}): Promise<number> {
+  const addressed = sql`${pendingCommands.payload}->>'machineId' = ${input.machineId}`;
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, input.userId),
+        isNull(pendingCommands.executedAt),
+        inArray(pendingCommands.type, ["dispatch", "launch_agent"]),
+        sql`${pendingCommands.payload}->>'heldFor' = 'builder-full'`,
+        sql`coalesce(${pendingCommands.payload}->>'channel', ${input.channel}) = ${input.channel}`,
+        input.addressedOnly
+          ? addressed
+          : sql`(${pendingCommands.payload}->>'machineId' IS NULL OR ${addressed})`,
+      ),
+    );
+  return row?.count ?? 0;
+}
+
 /** Where a held command stands: how many held or waiting starts are ahead of
  *  it on the same builder (1 = next). */
 export async function slotQueuePosition(userId: string, id: string): Promise<number | null> {

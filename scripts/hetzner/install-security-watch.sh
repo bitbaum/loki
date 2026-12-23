@@ -276,16 +276,27 @@ if hourly setuid; then
   news=$(set_diff "$S/setuid" "$S/setuid.cur")
   [ -n "$news" ] && alert "🧨" "NEW SETUID BINARY: $(echo "$news" | tr '\n' ' '). If no package upgrade explains it: sudo chmod u-s <file> and investigate"
 fi
-if hourly restic && [ -f "$P/opt/backups/restic.env" ]; then
-  set -a; . "$P/opt/backups/restic.env"; set +a
-  latest=$(restic snapshots --latest 1 --json 2>/dev/null | jq -r 'map(.time) | max // empty' | cut -c1-19)
-  if [ -n "$latest" ]; then
-    age=$(( (NOW - $(date -d "$latest" +%s 2>/dev/null || echo "$NOW")) / 3600 ))
-    if [ "$age" -gt 30 ]; then
-      alert_transition sec_backup bad "🗄️" "OFFSITE BACKUP STALE: last restic snapshot ${age}h ago ($latest). Check: sudo journalctl -u pg-backup -n 30"
-    else alert_transition sec_backup ok "" ""; fi
+#    The job moved its settings to /etc/restic on 2026-12-06 and this check, which
+#    only knew the old file, said nothing for 17 days. No settings at all is
+#    now an alert too: a check that cannot look must not stay quiet.
+renv=""
+for f in /etc/restic/restic.env /opt/backups/restic.env; do
+  [ -f "$P$f" ] && { renv="$P$f"; break; }
+done
+if hourly restic; then
+  if [ -z "$renv" ]; then
+    alert_transition sec_backup bad "🗄️" "OFFSITE BACKUP UNCHECKED: no restic settings in /etc/restic or /opt/backups, so nobody knows how old the last copy is"
   else
-    alert_transition sec_backup bad "🗄️" "OFFSITE BACKUP UNREACHABLE: restic cannot list snapshots. Check: sudo journalctl -u pg-backup -n 30"
+    set -a; . "$renv"; set +a
+    latest=$(restic snapshots --latest 1 --json 2>/dev/null | jq -r 'map(.time) | max // empty' | cut -c1-19)
+    if [ -n "$latest" ]; then
+      age=$(( (NOW - $(date -d "$latest" +%s 2>/dev/null || echo "$NOW")) / 3600 ))
+      if [ "$age" -gt 30 ]; then
+        alert_transition sec_backup bad "🗄️" "OFFSITE BACKUP STALE: last restic snapshot ${age}h ago ($latest). Check: sudo journalctl -u pg-backup -n 30"
+      else alert_transition sec_backup ok "" ""; fi
+    else
+      alert_transition sec_backup bad "🗄️" "OFFSITE BACKUP UNREACHABLE: restic cannot list snapshots. Check: sudo journalctl -u pg-backup -n 30"
+    fi
   fi
 fi
 

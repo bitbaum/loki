@@ -51,3 +51,16 @@ export const RUNNER_OFFLINE_THRESHOLD_MS = Math.round(RUNNER_HEARTBEAT_MS * 1.5)
  */
 export const RUNNER_LONG_POLL_SECONDS = 25;
 export const RUNNER_LONG_POLL_MS = RUNNER_LONG_POLL_SECONDS * 1_000;
+
+/**
+ * When the runner sends its heartbeat (desktop/src/main/pusher.ts): at once
+ * when whether it takes a session changes, often while work waits for it,
+ * otherwise at the heartbeat cadence above.
+ */
+export const RUNNER_QUEUED_PUSH_MS = 30_000;
+/** How often the runner asks itself whether that answer changed. */
+export const RUNNER_ADMIT_WATCH_MS = 30_000;
+
+export function nextPushDelayMs(queuedHere: number | null): number {
+  return queuedHere ? RUNNER_QUEUED_PUSH_MS : RUNNER_HEARTBEAT_MS;
+}

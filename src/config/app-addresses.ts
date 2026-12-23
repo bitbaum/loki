@@ -94,6 +94,16 @@ const KNOWN = new Set(APP_ADDRESSES);
 /** /share holds only these: any other address under it is not a page. */
 const SHARED = new Set(["project", "task", "deck"]);
 
+/**
+ * How the proxy says "this address is nothing" to Next's own routing, which
+ * then shows the page-not-found page (next.config.ts, `beforeFiles`). The
+ * proxy cannot rewrite there itself: Next runs on 127.0.0.1 behind Caddy's
+ * https, takes a rewrite to its own https address for another site, fetches it
+ * and answers every unknown address with a 500 (live on 23 December 2026).
+ * Whoever sends this header by hand gets a 404, nothing more.
+ */
+export const UNKNOWN_ADDRESS_HEADER = "x-loki-unknown-address";
+
 /** True for an address no page, handler or file answers. */
 export function isUnknownAddress(pathname: string): boolean {
   const [first, second] = pathname.split("/").filter(Boolean);

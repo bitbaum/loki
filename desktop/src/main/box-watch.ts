@@ -43,6 +43,7 @@ import {
   type StoppedLane,
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
+import { withFileLimits } from "@/lib/capacity/limits-file";
 import { noteBoxMemory } from "./session-ends";
 import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { lokiStateFile } from "@/lib/agent-execution/state-dir";
@@ -572,7 +573,7 @@ export function startBoxWatch(
     try {
       const now = Date.now();
       const machine = readMachineMemory();
-      const capBytes = boxMemoryCapBytes(env, machine);
+      const capBytes = boxMemoryCapBytes(withFileLimits(env), machine);
       const census = await boxCensus();
       // What each session holds, so a crash can say how full it was.
       for (const r of census.readings) {
@@ -644,7 +645,7 @@ export function startBoxWatch(
     }
   };
   const startMachine = readMachineMemory();
-  const startCap = boxMemoryCapBytes(env, startMachine);
+  const startCap = boxMemoryCapBytes(withFileLimits(env), startMachine);
   console.log(
     `[box-watch] on (${mode}); one box may hold ${(startCap / 1024 ** 3).toFixed(1)} GB`,
   );
