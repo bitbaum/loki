@@ -269,7 +269,7 @@ export const LANE_WORKING_QUIET_MS = 120_000;
 /** Give recently active lanes time to sit at a prompt without losing their place. */
 export const LANE_LIVE_QUIET_MS = 10 * 60_000;
 
-function laneOccupancy(
+export function laneOccupancy(
   lanes: LaneContainer[],
   session: AdmissionInput["session"],
   now: number,

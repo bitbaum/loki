@@ -46,8 +46,11 @@ founder-only. **This gate is currently SHUT and must stay shut.**
 >   signed in, or their own key, inside their own private builder
 >   (`docs/architecture/private-builders.md`) — is allowed once that builder
 >   exists. Loki pays nothing per build; the gate's reason does not apply.
-> - Hosted execution **on Loki's key** — welcome changes and the builds a
->   plan includes — stays gated exactly as above: tokens per run per tenant
+> - **Welcome builds cost Loki nothing** (23 Dec 2026): free models, on a key
+>   whose vendor limit is 0, or the person's own key. Never Loki's paid key
+>   (`src/lib/build-engine/free-engine.ts`).
+> - Hosted execution **on Loki's money** — the builds a plan includes, on that
+>   person's own capped plan key — stays gated exactly as above: tokens per run per tenant
 >   recorded first, a cap in CHF on the System page second. Shut until both
 >   exist.
 

@@ -5,6 +5,11 @@
  */
 import assert from "node:assert/strict";
 import { closeLaneContainer, type LaneExec } from "../../src/lib/agent-execution/lane-close";
+import {
+  laneNamesOnHost,
+  lanesToReap,
+  survivorReason,
+} from "../../src/lib/agent-execution/lane-survivors";
 
 let n = 0;
 const check = async (name: string, fn: () => Promise<void>) => {
@@ -117,6 +122,88 @@ async function main() {
     });
     assert.equal(r.gone, true);
     assert.equal(calls.length, 1);
+  });
+
+  // 23 Dec 2026, runner:orangecat: podman had forgotten the container while its
+  // monitor and client lived on, and the lane counted as working.
+  const ID = "abc123def4567890";
+  const lane = "fc-ws-ede9-1a2b3c";
+  const leftovers = () => [
+    { pid: 11, args: ["/usr/bin/conmon", "--api-version", "1", "-c", ID, "-n", lane] },
+    { pid: 12, args: ["podman", "run", "--rm", "--name", lane, "image"] },
+    { pid: 13, args: ["runsc-sandbox", `--root=/run/${ID}`, "boot"] },
+    { pid: 14, args: ["grep", lane, "runner.log"] },
+    { pid: 15, args: ["podman", "inspect", lane] },
+    { pid: 16, args: ["/usr/bin/conmon", "-c", "ffff00001111", "-n", "fc-ws-other"] },
+  ];
+
+  await check("what outlives podman's record is killed, and only that", async () => {
+    let rows = leftovers();
+    const calls: string[] = [];
+    const r = await closeLaneContainer(lane, {
+      exec: async (cmd, args) => {
+        calls.push([cmd, ...args].join(" "));
+        if (cmd === "kill") rows = rows.filter((p) => !args.includes(String(p.pid)));
+        return { ok: false, stdout: "" };
+      },
+      sleep: noSleep,
+      processes: () => rows,
+    });
+    assert.equal(r.gone, true);
+    assert.deepEqual(r.steps, ["already gone", "kill -9 11 12 13 (left over)"]);
+    assert.deepEqual(
+      rows.map((p) => p.pid),
+      [14, 15, 16],
+      "a grep, a lookup and another lane are left alone",
+    );
+  });
+
+  await check("processes that survive even that are not reported as gone", async () => {
+    const r = await closeLaneContainer(lane, {
+      exec: async () => ({ ok: false, stdout: "" }),
+      sleep: noSleep,
+      processes: leftovers,
+    });
+    assert.equal(r.gone, false);
+  });
+
+  await check("a lane goes only on evidence that nobody works in it", async () => {
+    const lane0 = {
+      name: "a",
+      held: false,
+      ended: false,
+      known: true,
+      agentAlive: true,
+      folderExists: true,
+    } as const;
+    assert.equal(survivorReason({ ...lane0 }), null, "an agent in its folder stays");
+    assert.equal(survivorReason({ ...lane0, agentAlive: null, folderExists: null }), null);
+    assert.equal(survivorReason({ ...lane0, held: true, agentAlive: false }), null, "held: never");
+    assert.match(survivorReason({ ...lane0, agentAlive: false })!, /no agent/);
+    assert.match(survivorReason({ ...lane0, folderExists: false })!, /folder is gone/);
+    assert.match(survivorReason({ ...lane0, known: false })!, /podman no longer/);
+    assert.match(survivorReason({ ...lane0, ended: true })!, /session ended/);
+  });
+
+  await check("and only when the pass before saw it too", async () => {
+    const gone = {
+      name: "a",
+      held: false,
+      ended: true,
+      known: true,
+      agentAlive: null,
+      folderExists: null,
+    };
+    const first = lanesToReap([gone], new Set());
+    assert.deepEqual(first.reap, []);
+    assert.deepEqual(
+      lanesToReap([gone], first.seen).reap.map((l) => l.name),
+      ["a"],
+    );
+  });
+
+  await check("lanes are found by their processes, without asking podman", async () => {
+    assert.deepEqual(laneNamesOnHost(leftovers(), "fc-ws-"), [lane, "fc-ws-other"]);
   });
 
   console.log(`lane-close: ${n} passed`);

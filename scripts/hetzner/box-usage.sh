@@ -23,11 +23,12 @@ du() { timeout 60 du "$@"; }
 find() { timeout 60 find "$@"; }
 
 # How old the newest copy of the databases is. Two systems have made them
-# (pg-backup.timer into /opt/backups/pg and off the box; /etc/cron.daily into
-# /opt/backups/nightly), and on 2026-12-23 the usage report showed neither with
-# a recent file, so the answer is printed first and on its own. Ages, counts
-# and unit states only: never where the off-box store is. --no-lock, because
-# taking restic's lock would be a write.
+# (install-backups.sh into /opt/backups/pg; /etc/cron.daily into
+# /opt/backups/nightly), and on 2026-12-06 the timer was pointed at a program
+# that writes to /var/backups/pg, which nothing here looked at. So this follows
+# the program the timer runs. Ages, counts, sizes and unit states only: never
+# where the off-box store is. --no-lock, because taking restic's lock would be
+# a write.
 section "backups: how old is the newest copy"
 newest() { # label, directory
   local n last
@@ -40,7 +41,12 @@ newest() { # label, directory
     echo "$1: EMPTY"
   fi
 }
-newest "on the box, by timer (/opt/backups/pg)" /opt/backups/pg
+for dir in /var/backups/pg /var/backups/pg-config /opt/backups/pg; do newest "on the box ($dir)" "$dir"; done
+if [ -d /var/backups/pg ]; then
+  echo "size of /var/backups/pg: $(du -sh /var/backups/pg 2>/dev/null | cut -f1)"
+  echo "files per night: $(find /var/backups/pg -type f -printf '%TY-%Tm-%Td\n' 2>/dev/null | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
+  echo "empty files: $(find /var/backups/pg -type f -size 0 2>/dev/null | wc -l)"
+fi
 newest "on the box, by cron.daily (/opt/backups/nightly)" /opt/backups/nightly
 [ -f /etc/cron.daily/pg-backup ] && echo "cron.daily/pg-backup: installed" || echo "cron.daily/pg-backup: NOT installed"
 for unit in pg-backup.timer pg-backup.service; do
@@ -48,16 +54,6 @@ for unit in pg-backup.timer pg-backup.service; do
     | grep -v '=$' | tr '\n' ' ' | sed "s/^/$unit: /"
   echo
 done
-if [ -f /opt/backups/restic.env ]; then
-  if off="$(set -a; . /opt/backups/restic.env; set +a; timeout 120 restic snapshots --no-lock --json 2>/dev/null)"; then
-    printf '%s' "$off" | jq -r '"off the box: \(length) snapshots, newest \((map(.time) | max // "none") | .[0:16])"' 2>/dev/null \
-      || echo "off the box: answered, but the list could not be read"
-  else
-    echo "off the box: UNREACHABLE (or no answer in 120 s)"
-  fi
-else
-  echo "off the box: NOT configured"
-fi
 # The unit can be changed on the box by hand, and then the files above are not
 # where it writes: say which program it runs, and what that program names.
 prog="$(systemctl show pg-backup.service -p ExecStart --value 2>/dev/null | sed -nE 's/.*path=([^ ;]+).*/\1/p' | head -1)"
@@ -67,6 +63,19 @@ if [ -f "$prog" ]; then
   echo "tools it uses: $(grep -vE '^[[:space:]]*#' "$prog" | grep -oE '\b(pg_dumpall|pg_dump|restic|rclone|rsync|scp|borg|gpg|age|curl)\b' | sort -u | tr '\n' ' ')"
 fi
 [ -d /opt/backups ] && echo "in /opt/backups: $(ls -1 /opt/backups 2>/dev/null | head -20 | tr '\n' ' ')"
+# The off-box copy, with the settings file the running program itself names.
+renv=/opt/backups/restic.env
+[ -f "$renv" ] || renv="$(grep -vE '^[[:space:]]*#' "${prog:-/dev/null}" 2>/dev/null | grep -oE '/[A-Za-z0-9_./-]+\.env' | grep -E 'restic|backup' | head -1)"
+if [ -n "$renv" ] && [ -f "$renv" ]; then
+  if off="$(set -a; . "$renv"; set +a; timeout 60 restic snapshots --no-lock --json 2>/dev/null)"; then
+    printf '%s' "$off" | jq -r '"off the box: \(length) snapshots, newest \((map(.time) | max // "none") | .[0:16])"' 2>/dev/null \
+      || echo "off the box: answered, but the list could not be read"
+  else
+    echo "off the box: UNREACHABLE (or no answer in 60 s)"
+  fi
+else
+  echo "off the box: NOT configured (settings file ${renv:-not named} is missing)"
+fi
 echo "what the last runs said:"
 journalctl -u pg-backup --no-pager -o short-iso 2>/dev/null | tail -14 \
   | sed -E 's/^([^ ]+) [^ ]+ /\1 /; s#[a-z0-9+]+://[^ ]+#<address>#g; s/[A-Za-z0-9._-]+@[A-Za-z0-9.-]+/<host>/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/<ip>/g; s/[A-Za-z0-9_-]{32,}/<masked>/g' | cut -c1-150
@@ -215,6 +224,13 @@ for kind in node_modules .next .turbo; do
   count="$(timeout 60 find /home/ubuntu/dev /home/ubuntu/.loki -maxdepth 6 -type d -name "$kind" -prune 2>/dev/null | wc -l)"
   printf '%s directories named %s\n' "$count" "$kind"
 done
+
+section "disk: the whole box, one level at a time"
+for top in / /var /var/lib /home /root; do
+  echo "-- $top"
+  du -x -h --max-depth=1 "$top" 2>/dev/null | sort -rh | head -9
+done
+[ -d /var/lib/forge ] && { echo "-- images behind loop devices"; losetup -l -n -O BACK-FILE 2>/dev/null | sort -u | grep -v deleted | while read -r f; do [ -f "$f" ] && du -h "$f"; done; }
 
 section "disk: other large files"
 ls -lh /swapfile 2>/dev/null | awk '{print $5, $9}'

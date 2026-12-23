@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
+import { tabsWithoutHomeStandIn, useStartedSession } from "./started-session";
 
 export type TerminalStatusAnswer = {
   channel: BuilderChannel;
@@ -83,10 +84,23 @@ function subscribe(key: string, listener: () => void) {
 export function useTerminalStatus(channel: BuilderChannel, other: BuilderChannel | null) {
   const key = other ? `channel=${channel}&other=${other}` : `channel=${channel}`;
   const subscribeKey = useCallback((listener: () => void) => subscribe(key, listener), [key]);
-  const data = useSyncExternalStore(
+  const answer = useSyncExternalStore(
     subscribeKey,
     () => storeFor(key).data,
     () => null,
+  );
+  const started = useStartedSession();
+  const data = useMemo(
+    () =>
+      answer && {
+        ...answer,
+        tabs: tabsWithoutHomeStandIn(answer.tabs, started),
+        other: answer.other && {
+          ...answer.other,
+          tabs: tabsWithoutHomeStandIn(answer.other.tabs, started),
+        },
+      },
+    [answer, started],
   );
   const loading = useSyncExternalStore(
     subscribeKey,

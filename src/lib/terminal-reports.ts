@@ -25,9 +25,17 @@ const OSC_REPORT_RE = /\x1b\](?:1[0-9]|4;[0-9]+);rgb:[0-9a-fA-F/]+(?:\x07|\x1b\\
 // DCS answers (XTVERSION `ESC P>|…`, DECRQSS `ESC P1$r…`), terminated by ST.
 const DCS_REPORT_RE = /\x1bP(?:>\||[01]\$r|[01]\+r)[^\x1b]*\x1b\\/g;
 
+// Focus reports: xterm sends `ESC[I` / `ESC[O` by itself when the page gains or
+// loses focus. No key makes them, and nobody typed.
+const FOCUS_REPORT_RE = /\x1b\[[IO]/g;
+
 export function stripTerminalReports(data: string): string {
   if (!data.includes("\x1b")) return data;
-  return data.replace(CSI_REPORT_RE, "").replace(OSC_REPORT_RE, "").replace(DCS_REPORT_RE, "");
+  return data
+    .replace(CSI_REPORT_RE, "")
+    .replace(OSC_REPORT_RE, "")
+    .replace(DCS_REPORT_RE, "")
+    .replace(FOCUS_REPORT_RE, "");
 }
 
 /** The visible residue an answered DA query leaves after a TUI eats its ESC[?

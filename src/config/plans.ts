@@ -16,7 +16,7 @@
 // as provisional.
 
 import type { Plan } from "@/db/schema/users";
-import { WELCOME_BUILDS } from "@/config/welcome-changes";
+import { WELCOME_BUILDS, WELCOME_BUILDS_RULE } from "@/config/welcome-changes";
 import { PLAN_LIMITS, approxFrontierAnswers, isUnlimitedProjects, planEngineUsd } from "@/lib/plan";
 
 export const PRICING_CURRENCY = "CHF";
@@ -78,7 +78,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     highlights: [
       projectLimitLabel("free"),
       "Loki's chat on the free models, from a pool shared by everyone each day",
-      `${WELCOME_BUILDS} welcome builds on Loki's AI, then your own agent sign-ins and keys`,
+      `${WELCOME_BUILDS} welcome builds on free models, and as many as you like on your own sign-in or key`,
       "Every feature under “Every plan includes”",
     ],
     cta: "Start free",
@@ -195,7 +195,9 @@ export const PRICING_COMPARISON: { label: string; values: Record<Plan, string> }
   {
     label: "Builds on Loki's AI",
     values: perPlan((p) =>
-      p === "free" ? `${WELCOME_BUILDS} welcome builds` : `${PLAN_LIMITS.buildsMonthly[p]} a month`,
+      p === "free"
+        ? `None; ${WELCOME_BUILDS} welcome builds on free models`
+        : `${PLAN_LIMITS.buildsMonthly[p]} a month`,
     ),
   },
   { label: "Your own keys, no markup", values: perPlan(() => "Yes") },
@@ -214,6 +216,10 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   {
     q: "What happens when it runs out?",
     a: "Loki tells you in the answer and offers the free models for it with one tap; your own keys keep working and your projects stay as they are. Buy the next pass early and what was left carries over.",
+  },
+  {
+    q: "What do the welcome builds on Free run on?",
+    a: `${WELCOME_BUILDS_RULE} They never run on Loki's paid AI, which is for paid plans, up to what the plan includes. Free models are weaker and sometimes busy; when none can take a build, Loki says so and you build on your own key.`,
   },
   {
     q: "Do I need a plan to use my own key?",

@@ -55,7 +55,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     kind: "cli",
     bins: ["claude"],
     versionArgs: ["--version"],
-    keyEnvs: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
+    keyEnvs: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
     loginFiles: [".claude/.credentials.json"],
     statusArgs: ["auth", "status"],
     probe: () => ["-p", PONG],

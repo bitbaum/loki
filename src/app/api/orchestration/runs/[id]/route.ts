@@ -9,6 +9,7 @@ import { getCommandById } from "@/db/queries/pending-commands";
 import { getApiUserId } from "@/lib/session";
 import { runHandoff } from "@/lib/run-handoff";
 import { loadRunTrack } from "@/lib/run-track-load";
+import { waitOfRun } from "@/db/queries/queue-wait";
 
 // GET /api/orchestration/runs/:id - live status for direct Loki dispatches.
 // The run query is user-scoped so a guessed UUID cannot expose another
@@ -52,6 +53,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ? { claimed: queued.claimedAt }
       : { submitted: typeof deliveredAt === "string" ? deliveredAt : run.startedAt },
   }).catch(() => null);
+  // Why it has not started, its place in line, and whether that is late.
+  const waiting = run.finishedAt ? null : await waitOfRun(userId, run.id).catch(() => null);
   return NextResponse.json(
     {
       // One status: while the run is open, the word is the track's.
@@ -66,6 +69,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       handoff: runHandoff(run.finishedAt ? run.summary : null),
       follow: view.terminal ? (loaded?.follow ?? null) : null,
       track: loaded?.track ?? null,
+      open: !run.finishedAt,
+      waiting: waiting ? { tab: waiting.tab, ...waiting.wait } : null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

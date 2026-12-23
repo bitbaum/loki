@@ -21,12 +21,12 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getOwnModelKey, listBuildEngineKeys } from "@/db/queries/user-model-keys";
 import { PLAN_VENDOR_ID } from "@/config/model-vendors";
-import { claudeCodeGatewayEnv } from "@bitbaum/ai-kit/plan-keys";
 import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
 import { LOKI_BUILD_ENGINE_KEY_VAR } from "@/config/welcome-changes";
-import { isLokiKeyEngine } from "@/lib/build-engine/allowance";
+import { FREE_BUILD_KEY_VAR, readFreeBuildEngine } from "@/lib/build-engine/free-engine";
+import { unitEngineEnv } from "@/lib/build-engine/unit-env";
 
 function readArgs(argv: string[]): { dir: string } {
   const i = argv.indexOf("--dir");
@@ -40,34 +40,34 @@ async function main(): Promise<void> {
     .select({ id: users.id })
     .from(users)
     .where(eq(users.privateBuilder, true));
-  // Loki's own key, for a tenant who chose Loki's engine and still has builds
-  // on it (lib/build-engine/resolve.ts). Set in the app's env on the box; a
-  // server without it has no Loki engine, and the settings screen says so.
+  // Loki's own paid key: only the operator's runs get it. Anyone else on
+  // Loki's offer builds on their capped plan key, or on free models with a key
+  // that cannot spend (lib/build-engine/unit-env.ts).
   const lokiKey = process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim() || null;
+  const freeKey = process.env[FREE_BUILD_KEY_VAR]?.trim() || null;
+  const free = await readFreeBuildEngine();
+  if (free.state === "none") console.error(`[tenant-engines] no welcome builds: ${free.why}`);
   for (const t of tenants) {
     const short = tenantShortId(t.id);
     const file = path.join(dir, `${short}.env`);
-    const engine = await resolveRunEngine(t.id);
-    // Loki's key only while the account still has a run on it under the
-    // month's ONE cap (lib/build-engine/resolve.ts). At the cap the key is
-    // withdrawn from the unit; an operator who fell back builds on their own.
-    const onLokiKey = engine.choice === "loki" && engine.ok && isLokiKeyEngine(engine.engine);
-    // On Loki's engine, the person's plan key wins when they hold one: capped
-    // by OpenRouter at their plan's engine time, reached through Claude Code's
-    // gateway setting (@bitbaum/ai-kit/plan-keys). Else the platform key.
-    const planKey = onLokiKey
-      ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
-      : null;
-    const keys = onLokiKey
-      ? Object.entries(claudeCodeGatewayEnv(planKey ?? lokiKey)).map(([env, value]) => ({
-          env,
-          value,
-        }))
-      : engine.choice === "loki" && !("fellBackToOwn" in engine && engine.fellBackToOwn)
-        ? []
-        : await listBuildEngineKeys(t.id);
-    const next = renderEnvFile(keys);
     const prev = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+    const engine = await resolveRunEngine(t.id, new Date(), { free: async () => free });
+    const fellBack = "fellBackToOwn" in engine && engine.fellBackToOwn;
+    // The vendor did not answer about the free key this minute. A unit that
+    // already holds that key keeps it (it was checked when it was written);
+    // taking it away and giving it back would restart the builder twice.
+    if (!engine.ok && free.state === "unknown" && freeKey && prev?.includes(freeKey)) continue;
+    const planKey =
+      engine.choice === "loki"
+        ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
+        : null;
+    const keys =
+      engine.choice === "own" || fellBack
+        ? await listBuildEngineKeys(t.id)
+        : Object.entries(unitEngineEnv({ engine: engine.engine, planKey, lokiKey, free })).map(
+            ([env, value]) => ({ env, value }),
+          );
+    const next = renderEnvFile(keys);
     if (prev === next) continue;
     fs.writeFileSync(`${file}.tmp`, next, { mode: 0o600 });
     fs.renameSync(`${file}.tmp`, file);

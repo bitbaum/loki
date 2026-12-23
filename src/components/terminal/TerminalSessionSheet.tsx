@@ -10,6 +10,7 @@ import { terminalSourcesNamed, type TerminalSource } from "@/config/terminal-mod
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { AGENT_SWITCH_COPY, RUNS_ON_COPY } from "@/config/terminal-copy";
 import { badgeNames } from "./terminal-strip-tabs";
+import { QueuedSessions } from "./QueuedSessions";
 import {
   orderSessions,
   SESSION_STATUS_WORDS,
@@ -215,6 +216,8 @@ export function TerminalSessionSheet({
             )}
           </Section>
         )}
+
+        <QueuedSessions />
 
         {sourceOptions.length > 1 && (
           <Section title="Runs on">

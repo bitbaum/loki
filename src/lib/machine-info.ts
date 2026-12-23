@@ -14,6 +14,7 @@ import type { ProductSwap } from "@/lib/product-swap";
 import { sanitizeHealCheck, type HealCheck } from "@/lib/heal-check";
 import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-remedy";
 import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
+import type { CapacitySnapshot } from "@/lib/capacity/schema";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
@@ -142,6 +143,9 @@ export type MachineInfo = {
   healCheck?: HealCheck;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
   productSwap?: ProductSwap[];
+  /** What it can take on now (lib/capacity). Absent: unknown. Added by the
+   *  heartbeat route from its own `capacity` field, never read from here. */
+  capacity?: CapacitySnapshot;
 };
 
 /** One job in a machine's queue: its label as the queue wrote it

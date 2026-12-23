@@ -4,6 +4,10 @@
  * Live terminal view (bidirectional when interactive). A viewer opens this SSE;
  * the first viewer for a (user, tab) makes the runner start a PTY byte stream
  * (peek_start); keystrokes return via tab-inject-raw → bridge rawkey fast lane.
+ *
+ * POST {tab, cols, rows, channel?} — the size of the screen it is watched on.
+ * It is part of watching, not of typing, so it is asked here: the view fits
+ * itself without ever writing to the session's input.
  */
 import { NextRequest } from "next/server";
 import { getSessionUserId } from "@/lib/session";
@@ -21,7 +25,12 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
 import { NextResponse } from "next/server";
-import { z } from "@/lib/api/route-helpers";
+import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
+import { executor } from "@/lib/agent-execution";
+import { workspaceIdFor } from "@/lib/agent-execution/ownership";
+import { publishFastLaneEvent } from "@/lib/bridge-publish";
+import { isRuntimeAvailable } from "@/lib/runtime";
+import { clampPtyGeometry } from "@/lib/terminal-viewport";
 import { isShellTab } from "@/lib/shell-session";
 import { requireShellAccess, refusalResponse } from "@/lib/shell-access";
 import { lastShellActivity } from "@/lib/shell-activity";
@@ -178,4 +187,53 @@ export async function GET(req: NextRequest) {
       Connection: "keep-alive",
     },
   });
+}
+
+const ViewSize = z.object({
+  tab: z.string().trim().min(1).max(120),
+  cols: z.number().int().min(1).max(1000),
+  rows: z.number().int().min(1).max(1000),
+  channel: Channel.optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const body = await readJsonBody(req, ViewSize);
+  if (body instanceof NextResponse) return body;
+  const { tab, channel } = body;
+  let userId: string | null;
+  if (isShellTab(tab)) {
+    if (!channel) return refusalResponse("no-channel", 400);
+    const caller = await requireShellAccess(req, { needUnlock: true, quiet: true, channel, tab });
+    if (caller instanceof NextResponse) return caller;
+    userId = caller.userId;
+  } else {
+    // A viewer is a person's browser, as in GET: a token reads a session
+    // without having a screen to fit it to.
+    userId = await getSessionUserId();
+    if (!userId) return jsonError("Unauthorized", 401);
+  }
+  // Floored here, not in the browser: a collapsed pane must not reflow a
+  // running agent to one row, whoever sends it.
+  const { cols, rows, clamped } = clampPtyGeometry(body);
+  const workspace = workspaceIdFor(userId, tab);
+  const live = isRuntimeAvailable() ? executor.get(workspace) : null;
+  if (live && live.status !== "exited") {
+    executor.resize(workspace, cols, rows);
+    return jsonOk({ mode: "pty", ...(clamped ? { clamped } : {}) });
+  }
+  if (channel === "cloud" && !isShellTab(tab)) {
+    const access = await getExecutionAccess(userId);
+    if (!access.cloudBuilderAllowed) {
+      return jsonError("Cloud runner is private for this account.", 403);
+    }
+  }
+  await publishFastLaneEvent({
+    kind: "resize",
+    u: userId,
+    tab,
+    c: cols,
+    r: rows,
+    ...(channel ? { ch: channel } : {}),
+  });
+  return jsonOk({ mode: "bridge", ...(clamped ? { clamped } : {}) });
 }

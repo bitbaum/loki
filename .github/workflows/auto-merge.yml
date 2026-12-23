@@ -19,19 +19,20 @@
 #   that never fired or fired and failed is retried on the next sweep instead of
 #   leaving a commit merged-but-not-live.
 #
-# The triggers stay here because they are genuinely per-repo: workflow_run must
-# name the CI workflow exactly.
+# The triggers stay here because they are genuinely per-repo.
 #
 # To stop all of this: delete this file, or add a `hold` label to a PR.
 name: Auto-merge
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-  schedule:
-    - cron: "41 * * * *" # hourly reconcile only; workflow_run on CI does the real-time merging (CI audit 2026-10-21)
+  # Real-time merging: the last job of a green pull request's CI (ci.yml,
+  # merge-when-green) starts this. It used to be a workflow_run on every CI
+  # completion, which cannot be filtered by result: on 2026-12-23, 42 of its 75
+  # runs were for a failed or cancelled CI and did nothing, and runs are what
+  # the organisation's daily limit counts.
   workflow_dispatch: {}
+  schedule:
+    - cron: "41 * * * *" # hourly reconcile: a missed merge or deploy
 
 # Declared on the CALLER as well as inside the reusable workflow: a called
 # workflow's token is capped by what the caller grants, so relying on the
@@ -51,9 +52,6 @@ concurrency:
 
 jobs:
   prs:
-    # A CI or Deploy completion with no pull request to merge must not start
-    # the sweep. The hourly cron still reconciles a missed deploy.
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     outputs:
       any: ${{ steps.check.outputs.any }}
