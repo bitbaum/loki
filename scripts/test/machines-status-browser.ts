@@ -544,7 +544,7 @@ async function main() {
       const cloudTools = page.locator('[data-inference="cloud"]');
       assert.match(await cloudTools.innerText(), /No other account sees its sessions/);
       await cloudTools.getByRole("button", { name: "Check AI tools now" }).waitFor();
-      await cloudTools.getByRole("link", { name: "Open terminal", exact: true }).waitFor();
+      await cloudTools.getByRole("link", { name: /^Open the terminal on / }).waitFor();
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

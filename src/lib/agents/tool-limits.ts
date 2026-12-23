@@ -4,7 +4,8 @@
  * (codex-limits.ts). A window that has started again since the reading says
  * nothing about now, so it is dropped, never shown as full.
  */
-import { quotaFromText, type QuotaRead } from "@/lib/quota-reading";
+import { limitName, quotaFromText, type QuotaRead } from "@/lib/quota-reading";
+import { formatReset } from "@/lib/tool-state-label";
 
 export type ToolLimitWindow = {
   /** Share used, 0 to 1. */
@@ -15,12 +16,21 @@ export type ToolLimitWindow = {
   resetsAt: string;
 };
 
-export type ToolLimits = { windows: ToolLimitWindow[]; readAt: string; source: string };
+export type ToolLimits = {
+  windows: ToolLimitWindow[];
+  readAt: string;
+  source: string;
+  /** The plan the tool says it runs on ("plus"). */
+  plan?: string;
+  /** Paid credits left beside the plan, as the tool writes them. */
+  credits?: string;
+};
 
 function windowOf(raw: unknown): ToolLimitWindow | null {
   if (!raw || typeof raw !== "object") return null;
   const w = raw as Record<string, unknown>;
-  const used = typeof w.used_percent === "number" ? w.used_percent / 100 : NaN;
+  const percent = w.used_percent ?? w.used_percentage;
+  const used = typeof percent === "number" ? percent / 100 : NaN;
   const reset = typeof w.resets_at === "number" ? w.resets_at * 1000 : NaN;
   if (!(used >= 0 && used <= 1) || !Number.isFinite(reset) || reset <= 0) return null;
   const minutes = typeof w.window_minutes === "number" && w.window_minutes > 0;
@@ -50,12 +60,55 @@ export function codexLimitsFromLog(text: string): ToolLimits | null {
         (w): w is ToolLimitWindow => w !== null,
       );
       if (windows.length)
-        return { windows, readAt: new Date(at).toISOString(), source: "Codex's own session log" };
+        return {
+          windows,
+          readAt: new Date(at).toISOString(),
+          source: "Codex's own session log",
+          ...paidWith(limits.plan_type, creditsOf(limits.credits)),
+        };
     } catch {
       // A line cut in half at the start of the piece read.
     }
   }
   return null;
+}
+
+/** "0", "12.50" or "unlimited"; undefined when Codex did not say. */
+function creditsOf(raw: unknown): string | undefined {
+  const c = (raw ?? {}) as { unlimited?: unknown; balance?: unknown };
+  if (c.unlimited === true) return "unlimited";
+  return typeof c.balance === "string" || typeof c.balance === "number"
+    ? String(c.balance)
+    : undefined;
+}
+
+const WORD = /^[\w .+-]{1,24}$/;
+function paidWith(plan: unknown, credits: unknown): Pick<ToolLimits, "plan" | "credits"> {
+  return {
+    ...(typeof plan === "string" && WORD.test(plan) ? { plan } : {}),
+    ...(typeof credits === "string" && WORD.test(credits) ? { credits } : {}),
+  };
+}
+
+/**
+ * What Claude Code tells its status line after every answer (code.claude.com/
+ * docs/en/statusline): the 5-hour and the weekly window. The file is written
+ * on the machine by the status line Loki starts it with (claude.ts).
+ */
+export function claudeLimitsFromStatus(text: string, writtenAt: number): ToolLimits | null {
+  try {
+    const all = (JSON.parse(text) as { rate_limits?: Record<string, unknown> }).rate_limits;
+    if (!all) return null;
+    const windows = [
+      windowOf({ ...(all.five_hour as object), window_minutes: 300 }),
+      windowOf({ ...(all.seven_day as object), window_minutes: 10080 }),
+    ].filter((w): w is ToolLimitWindow => w !== null);
+    return windows.length
+      ? { windows, readAt: new Date(writtenAt).toISOString(), source: "Claude Code's status line" }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Limits a machine reported, checked before they are stored. */
@@ -82,6 +135,7 @@ export function sanitizeToolLimits(raw: unknown): ToolLimits | null {
     windows,
     readAt: new Date(readAt).toISOString(),
     source: typeof r.source === "string" ? r.source.slice(0, 60) : "the tool",
+    ...paidWith(r.plan, r.credits),
   };
 }
 
@@ -108,4 +162,41 @@ export function toolQuotaOf(
     source: tool.limits.source,
     readAt: Date.parse(tool.limits.readAt),
   };
+}
+
+/** Older than this, a reading is shown as old (R71). */
+export const LIMITS_FRESH_MS = 15 * 60_000;
+/** Tools that write their limits somewhere Loki can read without a prompt. */
+const READABLE = new Set(["codex", "claude"]);
+
+/** A subscription's limits, one line each, for Compute (R71). Nothing is made
+ *  up: what is not read says why. */
+export function limitLines(
+  tool: { id: string; label: string; limits?: ToolLimits | null },
+  now: number,
+): string[] {
+  const { limits } = tool;
+  if (!limits) {
+    return [
+      READABLE.has(tool.id)
+        ? `Limits unknown: ${tool.label} says them after its next answer in a session.`
+        : `Limits unknown: ${tool.label} does not write them anywhere Loki can read.`,
+    ];
+  }
+  const windows = limits.windows.map((w) => {
+    const name = limitName(null, w.minutes);
+    const label = name.charAt(0).toUpperCase() + name.slice(1);
+    if (Date.parse(w.resetsAt) <= now) return `${label}: started again since the last reading`;
+    return `${label}: ${Math.round(w.used * 100)}% used, starts again ${formatReset(w.resetsAt)}`;
+  });
+  const plan = [
+    limits.plan ? `Plan: ${limits.plan.charAt(0).toUpperCase()}${limits.plan.slice(1)}` : "",
+    limits.credits ? `credits left: ${limits.credits}` : "",
+  ].filter(Boolean);
+  const old = now - Date.parse(limits.readAt) > LIMITS_FRESH_MS;
+  return [
+    ...windows,
+    ...(plan.length ? [plan.join(" · ")] : []),
+    `Read ${formatReset(limits.readAt)} from ${limits.source}${old ? ". It may have changed since." : ""}`,
+  ];
 }

@@ -17,6 +17,7 @@ import { parkedNote } from "./turned-off";
 import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
+import { readClaudeLimits } from "./claude-limits";
 import { readCodexLimits } from "./codex-limits";
 import { isModelId } from "./model-catalog";
 import { sanitizeToolLimits, type ToolLimits } from "./tool-limits";
@@ -527,7 +528,13 @@ export async function probeProviderInventory(
         ? await claudeModels(bin, version)
         : catalog?.models;
     const modelsReadAt = models ? new Date(now).toISOString() : null;
-    const limits = spec.id === "codex" && installed ? readCodexLimits(HOME) : null;
+    const limits = !installed
+      ? null
+      : spec.id === "codex"
+        ? readCodexLimits(HOME)
+        : spec.id === "claude"
+          ? readClaudeLimits(HOME)
+          : null;
     const entry = {
       ...(limits ? { limits } : {}),
       ...(disabled ? { disabled: true, disabledNote: parkedNote(disabled) } : {}),

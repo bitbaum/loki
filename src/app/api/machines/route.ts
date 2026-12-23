@@ -30,6 +30,7 @@ import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
 import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { limitLines } from "@/lib/agents/tool-limits";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { timeAgo } from "@/lib/dates";
 import { workLine } from "@/lib/status/work-line";
@@ -152,6 +153,8 @@ export type MachineTool = {
    * sent no list.
    */
   facts?: string | null;
+  /** The subscription's limits: each window, plan, credits, when read (R71). */
+  limits?: string[];
 };
 
 export type MachineCard = {
@@ -371,6 +374,9 @@ function toolRow(
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
+    ...(entry?.installed && (works || s.state === "quota")
+      ? { limits: limitLines({ id: row.id, label: row.label, limits: entry.limits }, Date.now()) }
+      : {}),
   };
 }
 

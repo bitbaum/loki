@@ -3,7 +3,7 @@
  * merge). One loader for the API route, the Terminal's session list, the cap
  * and anything else that asks "which sessions exist".
  */
-import { toolBudgetAdvice } from "@/lib/budget-advice";
+import { toolBudgetAdvice, type SessionBudget } from "@/lib/budget-advice";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
@@ -33,7 +33,7 @@ export type SessionIndexRow = SessionRecord & {
   /** signed in | signed out | expires <date> | not installed | off | unknown. */
   providerAuth: string;
   /** The limit will not last until its reset: how much is left and what to do. */
-  budget?: string | null;
+  budget?: SessionBudget | null;
   /**
    * The AI tool by the name a person reads ("Claude Code"). Worked out here,
    * on the server: the list of AI tools reads the machine's files and cannot
@@ -124,14 +124,16 @@ export async function loadSessionIndex(
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   /** Whether this session's limit will last until it resets, with numbers (R86). */
-  const budgetOf = (r: SessionRecord): string | null => {
+  const budgetOf = (r: SessionRecord): SessionBudget | null => {
     if (!r.provider || !r.liveness.startsWith("live")) return null;
     const entry = snapshots
       .find((s) => s.channel === r.machine)
       ?.providerInventory?.find((p) => p.id === r.provider);
     if (!entry?.limits) return null;
     const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
-    return advice.kind === "warn" ? advice.line : null;
+    return advice.kind === "warn"
+      ? { line: advice.line, model: advice.suggestModel, effort: advice.suggestEffort }
+      : null;
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {

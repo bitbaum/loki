@@ -12,6 +12,7 @@ import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
+import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { sessionHref } from "./use-session-link";
 
@@ -39,10 +40,13 @@ export function SessionDetails({
   session,
   tool,
   projectId = null,
+  onKey,
 }: {
   session: SessionIndexRow;
   tool: string | null;
   projectId?: string | null;
+  /** Types into the session. */
+  onKey: (bytes: string) => void | Promise<void>;
 }) {
   const names = useMachineNames();
   const timeZone = useSessionTimeZone();
@@ -54,7 +58,6 @@ export function SessionDetails({
     ["Stopped", session.healed],
     ["Model", session.model && modelLabel(session.model), session.routeReason ?? undefined],
     ["Effort", session.effort],
-    ["Limit", session.budget],
     ["Memory", memory && `${memory.held}, ${when(session.memoryWarning?.at)}`, memory?.rule],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
@@ -85,6 +88,15 @@ export function SessionDetails({
             </div>
           ))}
       </dl>
+      {session.tab && session.budget && (
+        <SessionBudgetAdvice
+          budget={session.budget}
+          agent={session.provider}
+          tab={session.tab}
+          channel={session.machine === "local" ? "local" : "cloud"}
+          onKey={onKey}
+        />
+      )}
       {session.tab && (
         <footer className="ui-session-details-foot">
           <CopyLink href={sessionHref(session.tab, sourceOfMachine(session.machine) ?? "cloud")} />

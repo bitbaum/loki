@@ -481,6 +481,11 @@ export function ToolRow({
               .join(" · ")}
           </span>
         )}
+        {t.limits?.map((line) => (
+          <span key={line} className="block text-xs text-text-tertiary">
+            {line}
+          </span>
+        ))}
         {/* The tool's own sign-in, started on the machine: only its code and
             its page come back. The person finishes it at the company's site. */}
         {signIn.link && (

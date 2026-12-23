@@ -23,6 +23,9 @@ export type BudgetAdvice = {
   suggestEffort: string | null;
 };
 
+/** The advice for an open session: what is said, and what one tap changes to. */
+export type SessionBudget = { line: string; model: string | null; effort: string | null };
+
 const DAY = 24 * 60 * 60_000;
 
 export function budgetAdvice(

@@ -15,6 +15,7 @@
 
 import { claudeSteering } from "./session-steering";
 import { claudeModelArg, parseClaudeModelAliases, sessionNameArg } from "./claude-models";
+import { claudeLimitSettings } from "./claude-limits";
 import { readModelCommand } from "./model-catalog";
 import fs from "fs";
 import path from "path";
@@ -123,7 +124,14 @@ export const claudeAdapter: AgentAdapter = {
       ? { ask: "manual", auto: "auto", full: "bypassPermissions" }[permission]
       : null;
     const withPermission = permissionMode ? ` --permission-mode ${permissionMode}` : "";
-    const args = `${resume}${withModel}${withName}${withEffort}${withPermission}`;
+    // Its 5-hour and weekly limits, read at no cost (claude-limits, R71).
+    const settings = claudeLimitSettings([
+      SETTINGS_FILE,
+      path.join(dir, ".claude", "settings.json"),
+      path.join(dir, ".claude", "settings.local.json"),
+    ]);
+    const withLimits = settings ? ` --settings ${shellEscape(settings)}` : "";
+    const args = `${resume}${withModel}${withName}${withEffort}${withPermission}${withLimits}`;
     const enter = `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && `;
     if (!nameArg) return `${enter}claude${args}`;
     // A named session is started as one of Claude Code's own background

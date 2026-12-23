@@ -14,6 +14,12 @@ const HELD = 10.8 * 1024 ** 3;
 const CAP = 7 * 1024 ** 3;
 const NOW = Date.now();
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+/** Yesterday whatever the hour the test runs: 26 hours ago is not, before 02:00. */
+const yesterdayAt = (hour: number) => {
+  const d = new Date(Date.now() - 24 * 60 * 60_000);
+  d.setUTCHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
 
 const base = {
   machine: "cloud",
@@ -41,12 +47,12 @@ const recorded = {
   folder: "/home/ubuntu/.loki/worktrees/loki",
   provider: "codex",
   title: "PR 1884",
-  lastActivityAt: iso(26 * 60 * 60_000),
+  lastActivityAt: yesterdayAt(12),
   openUrl: "/terminal?tab=loki",
   ended: {
     tab: "loki",
     why: "over-memory",
-    at: iso(26 * 60 * 60_000),
+    at: yesterdayAt(12),
     heldBytes: HELD,
     capBytes: CAP,
     unexpected: true,
@@ -125,12 +131,12 @@ const causius = {
   folder: "/home/ubuntu/dev/causius",
   provider: "claude",
   title: 'G, 2 Dec: Causius should be "more beautiful than any other site"',
-  lastActivityAt: iso(30 * 60 * 60_000),
+  lastActivityAt: yesterdayAt(9),
   openUrl: "/terminal?tab=causius",
   ended: {
     tab: "causius",
     why: "closed",
-    at: iso(30 * 60 * 60_000),
+    at: yesterdayAt(9),
     unexpected: false,
     folder: "/home/ubuntu/dev/causius",
     task: 'G, 2 Dec: Causius should be "more beautiful than any other site"',

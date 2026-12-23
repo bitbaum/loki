@@ -260,6 +260,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         session={activeSession}
         tool={headerAgent || null}
         projectId={tabContext?.projectId ?? null}
+        onKey={sendKey}
       />
     ) : null;
   const where = sessionWhereLine({
