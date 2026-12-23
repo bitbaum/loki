@@ -22,7 +22,6 @@ export default async function StudioRequestsPage({
       title="Inbox"
       subtitle="Studio requests: briefs, builder applications and previews."
       kind="split"
-      back={{ href: "/inbox/reports", label: "Reports" }}
     >
       <StudioRequests
         initialRequests={requests}

@@ -501,6 +501,11 @@ export const PAGE_GROUPS: PageGroup[] = [
 
 /** The group a page is a tab of. A page below a tab (one person) is not one. */
 export function pageGroupOf(pathname: string): PageGroup | null {
+  // Studio requests sit in the Inbox (sheet u-inbox-approvals-studio) even
+  // though they are not a tab of their own: only studio accounts have them.
+  if (pathname === "/inbox/studio") {
+    return PAGE_GROUPS.find((g) => g.tabs.some((t) => t.href === NAV.control.href)) ?? null;
+  }
   return PAGE_GROUPS.find((g) => g.tabs.some((t) => t.href === pathname)) ?? null;
 }
 
