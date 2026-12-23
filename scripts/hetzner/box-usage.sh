@@ -58,9 +58,18 @@ if [ -f /opt/backups/restic.env ]; then
 else
   echo "off the box: NOT configured"
 fi
+# The unit can be changed on the box by hand, and then the files above are not
+# where it writes: say which program it runs, and what that program names.
+prog="$(systemctl show pg-backup.service -p ExecStart --value 2>/dev/null | sed -nE 's/.*path=([^ ;]+).*/\1/p' | head -1)"
+if [ -f "$prog" ]; then
+  echo "the timer runs: $prog (changed $(date -u -r "$prog" +%F))"
+  echo "folders it names: $(grep -vE '^[[:space:]]*#' "$prog" | grep -oE '/(opt|var|mnt|srv|home|root)/[A-Za-z0-9_./-]+' | sort -u | grep -viE 'env|key|pass|secret' | head -14 | tr '\n' ' ')"
+  echo "tools it uses: $(grep -vE '^[[:space:]]*#' "$prog" | grep -oE '\b(pg_dumpall|pg_dump|restic|rclone|rsync|scp|borg|gpg|age|curl)\b' | sort -u | tr '\n' ' ')"
+fi
+[ -d /opt/backups ] && echo "in /opt/backups: $(ls -1 /opt/backups 2>/dev/null | head -20 | tr '\n' ' ')"
 echo "what the last runs said:"
-journalctl -u pg-backup -n 400 --no-pager -o cat 2>/dev/null \
-  | grep -E 'ERROR|FAIL|done:|restic push ok|No space|LOCAL-ONLY' | sed -E 's/(restic push ok).*/\1/' | cut -c1-140 | tail -12
+journalctl -u pg-backup --no-pager -o short-iso 2>/dev/null | tail -14 \
+  | sed -E 's/^([^ ]+) [^ ]+ /\1 /; s#[a-z0-9+]+://[^ ]+#<address>#g; s/[A-Za-z0-9._-]+@[A-Za-z0-9.-]+/<host>/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/<ip>/g; s/[A-Za-z0-9_-]{32,}/<masked>/g' | cut -c1-150
 if [ "${1:-all}" = backups ]; then echo; echo "box-usage: done, nothing changed"; exit 0; fi
 
 section "memory"
