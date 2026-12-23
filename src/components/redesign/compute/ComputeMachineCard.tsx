@@ -92,20 +92,23 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
-      {machine.online && machine.sessionRows.map((session) => (
-        <Link
-          key={session.tab}
-          href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`}
-          className="ui-mrow-line ui-mrow-session"
-        >
-          <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-          <span className="ui-mrow-session-name">{session.name}</span>
-          <span className="ui-mrow-session-facts">
-            <span className="ui-mrow-session-tool">{session.aiTool ?? "AI tool not reported"}</span>
-            <span className="ui-mrow-session-state">{session.line}</span>
-          </span>
-        </Link>
-      ))}
+      {machine.online &&
+        machine.sessionRows.map((session) => (
+          <Link
+            key={session.tab}
+            href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`}
+            className="ui-mrow-line ui-mrow-session"
+          >
+            <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+            <span className="ui-mrow-session-name">{session.name}</span>
+            <span className="ui-mrow-session-facts">
+              <span className="ui-mrow-session-tool">
+                {session.aiTool ?? "AI tool not reported"}
+              </span>
+              <span className="ui-mrow-session-state">{session.line}</span>
+            </span>
+          </Link>
+        ))}
       {(machine.unnamedSessions?.length ?? 0) > 0 && (
         <p className="ui-mrow-line">
           {machine.unnamedSessions!.join(" · ")}. These are not sessions you can open here.
