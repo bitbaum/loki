@@ -53,7 +53,7 @@ if [ "$MODE" = check ]; then
   sha="$(tr -d '[:space:]' < "$PIN")"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "✗ $PIN does not pin a fleet commit ('$sha') — a local copy must not be merged" >&2; exit 1; }
   fetch_ref "$sha"
-  if diff -r -q --exclude=.fleet-source "$WORK/app" "$DEST" >"$WORK/diff" 2>&1; then
+  if diff -r -q --exclude=.fleet-source --exclude=tsconfig.tsbuildinfo "$WORK/app" "$DEST" >"$WORK/diff" 2>&1; then
     echo "✓ scripts/site-template is fleet templates/app at $sha"
     exit 0
   fi
@@ -79,6 +79,9 @@ fi
 
 rm -rf "$DEST"
 mv "$WORK/app" "$DEST"
+# A compiler's leftover that fleet tracked by mistake (its #585). This repository
+# ignores such files, so it would be on the disk that generates and not in the commit.
+rm -f "$DEST/tsconfig.tsbuildinfo"
 printf '%s\n' "$sha" > "$PIN"
 (cd "$ROOT" && npx tsx scripts/templates/generate-starter-files.ts)
 echo "scripts/site-template ← $FLEET_REPO templates/app @ $sha"
