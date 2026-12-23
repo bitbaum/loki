@@ -309,6 +309,27 @@ async function main(): Promise<number> {
     },
   );
 
+  await check(
+    "contact details become one new preview version, and the public one stays",
+    async () => {
+      const { saveSiteContact } = await import("@/lib/sites/first-site");
+      const { contactOf } = await import("@/lib/sites/contact");
+      // The site the check above made: this user may make no more today.
+      const site = await q.getSiteBySlug(`d-${stamp}`);
+      assert(site, "the site made above");
+      const saved = await saveSiteContact(user, site, { phone: "044 000 00 00" });
+      assert(saved.ok && saved.n === 2, JSON.stringify(saved));
+      // An agent passing one detail on keeps the others.
+      const more = await saveSiteContact(user, site, { hours: ["Mo 09:00–12:00"] }, { keep: true });
+      assert(more.ok && more.n === 3, JSON.stringify(more));
+      const now = await q.getSiteVersionBody(site.id);
+      const has = JSON.stringify(contactOf(now!.spec as Parameters<typeof contactOf>[0]));
+      assert(has === '{"phone":"044 000 00 00","hours":["Mo 09:00–12:00"]}', has);
+      const after = (await q.getSiteWithOwner(site.id))!.site;
+      assert(after.publishedVersionId === null, "nothing went public by itself");
+    },
+  );
+
   await db
     .execute(
       sql`DELETE FROM sites WHERE project_id IN (SELECT id FROM user_projects WHERE user_id = ${user})`,

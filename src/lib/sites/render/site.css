@@ -253,6 +253,12 @@ main address a {
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
+main dd a {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
 main address ~ ul {
   font-size: 1.0625rem;
   color: var(--color-fg-secondary);

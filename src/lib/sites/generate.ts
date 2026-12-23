@@ -510,7 +510,8 @@ export function readSection(
       const actions = (Array.isArray(o.actions) ? o.actions : [])
         .map(action)
         .filter((a): a is { label: string; href: string } => !!a)
-        .slice(0, 2);
+        // Call, write, and a page: the contact details bring two (contact.ts).
+        .slice(0, 3);
       return {
         kind: "hero",
         ...(str(o.eyebrow, 60) ? { eyebrow: str(o.eyebrow, 60) } : {}),

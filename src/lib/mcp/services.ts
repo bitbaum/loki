@@ -12,6 +12,7 @@
  *   sites, watchSite  → loadBirthData     (what the website's watch page polls)
  *   startSite         → startFirstSite    (POST /api/first-site)
  *   changeSite        → startSiteChange   (POST /api/sites/[id]/change)
+ *   siteContact       → saveSiteContact   (PUT /api/sites/[id]/contact)
  *   publishSite       → publishSiteVersion (POST /api/sites/[id]/publish)
  *   browserTask       → browserTaskPath   (the /fill link the chat's fill_web_form gives too)
  *
@@ -36,7 +37,12 @@ import { sitesLokiWroteFor } from "@/db/queries/site-builds";
 import { getSiteWithOwner, publishSiteVersion } from "@/db/queries/sites";
 import type { Site } from "@/db/schema";
 import { loadBirthData } from "@/lib/sites/birth-data";
-import { hourlyRefusal, startFirstSite, startSiteChange } from "@/lib/sites/first-site";
+import {
+  hourlyRefusal,
+  saveSiteContact,
+  startFirstSite,
+  startSiteChange,
+} from "@/lib/sites/first-site";
 import type { BookRequest, McpServices, SiteView } from "@/lib/mcp/types";
 
 /** How long a read waits for a builder to answer, and how often it looks. */
@@ -69,7 +75,7 @@ async function ownedSite(userId: string, siteId: string): Promise<Site | null> {
 }
 
 async function siteView(userId: string, site: Site): Promise<SiteView> {
-  const { site: s, build, changesLeft } = await loadBirthData(site, userId);
+  const { site: s, build, changesLeft, contact } = await loadBirthData(site, userId);
   const online = s.state === "published" && s.publishedN !== null;
   return {
     id: s.id,
@@ -84,6 +90,7 @@ async function siteView(userId: string, site: Site): Promise<SiteView> {
       error: build.error,
     },
     changesLeft,
+    missingContact: contact?.missing ?? [],
   };
 }
 
@@ -126,6 +133,15 @@ export const lokiMcpServices: McpServices = {
     if (!started.ok) return { ok: false, error: started.error };
     after(started.run);
     return { ok: true, siteId };
+  },
+
+  siteContact: async (userId, siteId, contact) => {
+    const site = await ownedSite(userId, siteId);
+    if (!site) return NOT_YOURS;
+    const tooMany = hourlyRefusal("site-change", userId);
+    if (tooMany) return { ok: false, error: tooMany.error };
+    const saved = await saveSiteContact(userId, site, contact, { keep: true });
+    return saved.ok ? { ok: true, siteId } : { ok: false, error: saved.error };
   },
 
   publishSite: async (userId, siteId) => {
