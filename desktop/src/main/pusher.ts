@@ -171,7 +171,8 @@ async function pushOnce(): Promise<void> {
   const powerSource = readPowerSource()
   const machine = await readMachineInfo()
   const id = machineId()
-  const capacity = await capacityNow(id, machine, providerInventory)
+  // The same list the admit watch reads, so the two cannot answer differently.
+  const capacity = await capacityNow(id, machine, lastInventory.length ? lastInventory : undefined)
 
   // A scan runs off the heartbeat and only completed reports are sent.
   let gitState: ReturnType<typeof readLocalGitState> = null
