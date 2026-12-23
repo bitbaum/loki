@@ -3,6 +3,12 @@
  * own screen. The server's 200 only says Loki took it, so that alone is
  * "sent" and never "delivered". Pure.
  */
+import {
+  DISPATCH_FAILED_LABEL,
+  dispatchFailureForPerson,
+  type DispatchLiveView,
+} from "@/lib/dispatch-status";
+
 export type DeliveryState =
   | "sent"
   | "delivered"
@@ -64,4 +70,30 @@ export function deliveryWords(state: DeliveryState, busy: boolean, agent: string
   if (state === "unconfirmed")
     return "Not confirmed: Loki could not see the session's screen react.";
   return busy ? `Sent. ${agent} is still working on the last one.` : "Sent.";
+}
+
+/**
+ * The same states for a note sent from the PRD page (R43, R5.3). No screen is
+ * open there, so they come from the machine's own record of the message.
+ */
+export function noteDelivery(view: DispatchLiveView | null): {
+  state: DeliveryState;
+  words: string;
+} {
+  if (!view || view.status === "queued")
+    return { state: "sent", words: "Sent. Waiting for the session's machine to take it." };
+  if (view.label === DISPATCH_FAILED_LABEL) {
+    const why = dispatchFailureForPerson(view.detail) ?? "the session did not take it";
+    return { state: "not-delivered", words: `Not delivered: ${why.replace(/\.$/, "")}.` };
+  }
+  if (view.status === "gone" || view.status === "unconfirmed")
+    return {
+      state: "unconfirmed",
+      words: "Not confirmed: the session has not shown that it read this.",
+    };
+  if (view.status === "delivered")
+    return { state: "delivered", words: "Delivered. The session reads it when this turn ends." };
+  if (!view.executed && !view.terminal)
+    return { state: "sent", words: "Sent. The machine is typing it into the session." };
+  return { state: "picked-up", words: "Picked up: the session is working on it." };
 }

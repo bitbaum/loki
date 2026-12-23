@@ -29,6 +29,7 @@ import { createPtySizeSync, watchTerminalHost } from "@/lib/terminal-size-sync";
 import { logicalLines } from "@/lib/terminal-screen";
 import { attachTouchScroll } from "@/lib/terminal-touch-scroll";
 import { usePressVerb } from "@/hooks/use-press-verb";
+import { useOldLine } from "./use-old-line";
 import type { TerminalTransport } from "./terminal-transport";
 
 /**
@@ -275,7 +276,9 @@ function PaneOverlay({
   jumpToLive,
   atOldest,
   onShowChat,
+  oldLineNote,
 }: {
+  oldLineNote: ReactNode;
   stalled: boolean;
   stalledHint?: string;
   opened: OpenState;
@@ -296,6 +299,7 @@ function PaneOverlay({
   return (
     <>
       {opened !== "live" && <TerminalOpening state={opened} />}
+      {oldLineNote}
       {atOldest && <OldestKept onShowChat={onShowChat} />}
       {scrolledBack && <JumpToLive onClick={jumpToLive} />}
     </>
@@ -565,6 +569,7 @@ export function TerminalView({
   useEffect(() => {
     transportRef.current = transport;
   });
+  const { holdRef: oldLineRef, note: oldLineNote } = useOldLine(termRef, transportRef);
   const onStatusRef = useRef(onStatus);
   useEffect(() => {
     onStatusRef.current = onStatus;
@@ -797,7 +802,9 @@ export function TerminalView({
       };
       const inputDisposable = interactive
         ? term.onData((data) => {
-            inputBuffer += stripTerminalReports(data); // query answers are not keys
+            const keys = stripTerminalReports(data); // query answers are not keys
+            if (!keys || oldLineRef.current(keys)) return;
+            inputBuffer += keys;
             void flushInput();
           })
         : null;
@@ -920,7 +927,7 @@ export function TerminalView({
     };
     // Re-run only when the substrate identity or interactivity changes; the
     // transport object itself is read through transportRef inside the effect.
-  }, [transport.key, interactive]);
+  }, [transport.key, interactive, oldLineRef]);
 
   // Apply an operator-chosen size to the live terminal without tearing down the
   // stream, then re-fit and publish: a font step changes the column count, and
@@ -948,7 +955,7 @@ export function TerminalView({
     <PaneOverlay
       stalled={stalled || reconnecting}
       stalledHint={reconnectingLine ?? stalledHint}
-      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
+      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat, oldLineNote }}
     />
   );
 

@@ -6,6 +6,7 @@
  * The thread was in the URL; the words were React state. The draft is now
  * mirrored to localStorage per thread (lib/loki/draft.ts).
  */
+import { isOldDraft } from "@/lib/old-draft";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -14,7 +15,6 @@ import {
   readLokiDraft,
   writeLokiDraft,
   isLeftoverAgentBrief,
-  isOldDraft,
   lokiDraftWrittenAt,
 } from "../../src/lib/loki/draft";
 

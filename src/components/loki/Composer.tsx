@@ -12,8 +12,8 @@ import type { ExecutorHonestyLabel } from "@/lib/executor-honesty";
 import type { SiteContext } from "@/hooks/use-site-handoff";
 import { Composer } from "@/components/composer/Composer";
 import { projectTitle } from "@/lib/project-display";
-import { formatViewerDateTime } from "@/lib/dates";
-import { isOldDraft, lokiDraftWrittenAt, readLokiDraft, writeLokiDraft } from "@/lib/loki/draft";
+import { useOldDraft } from "@/components/composer/use-old-draft";
+import { lokiDraftWrittenAt, readLokiDraft, writeLokiDraft } from "@/lib/loki/draft";
 import type { Attachment, LokiProject, ModelChoice } from "./types";
 
 /** Whether work sent to the project will run, as the dot on its pill. */
@@ -101,27 +101,26 @@ export function LokiComposer({
   freshRequest?: number;
 }) {
   const [text, setTextState] = useState(defaultText);
+  const age = useOldDraft(text, () => setText(""));
   // Restore once, on the client, after the server-rendered empty box: reading
   // storage in the initializer would hydrate a different value than the
   // server sent. A prefill (defaultText) is a deliberate newer intent and
   // wins over whatever was left behind.
-  // A draft from another day, until it is edited, cleared or sent on purpose
-  // (R37): one left overnight must not go out on a stray Enter.
-  const [oldDraft, setOldDraft] = useState<{ at: number | null; asked: boolean } | null>(null);
   useEffect(() => {
     if (!draftKey || defaultText || context) return;
     const saved = readLokiDraft(draftKey);
-    const at = lokiDraftWrittenAt(draftKey);
+    if (!saved) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOldDraft(saved && isOldDraft(at, Date.now()) ? { at, asked: false } : null);
-    if (saved) setTextState(saved);
+    setTextState(saved);
+    // One left overnight must not go out on a stray Enter (R37).
+    age.restored(lokiDraftWrittenAt(draftKey));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
-  const setText = (next: string) => {
+  function setText(next: string) {
     setTextState(next);
-    setOldDraft(null);
+    age.edited();
     if (draftKey) writeLokiDraft(draftKey, next);
-  };
+  }
   const [model, setModel] = useState<string | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -129,7 +128,7 @@ export function LokiComposer({
   if (freshRequest !== appliedFresh) {
     setAppliedFresh(freshRequest);
     setTextState("");
-    setOldDraft(null);
+    age.reset();
   }
   useEffect(() => {
     if (freshRequest > 0) textareaRef.current?.focus();
@@ -323,20 +322,6 @@ export function LokiComposer({
     </>
   ) : null;
 
-  const draftNote = oldDraft && text.trim() && (
-    <div className="flex flex-wrap items-center gap-2 px-3 py-1 text-xs text-text-secondary">
-      <span role="status">
-        {oldDraft.at
-          ? `Draft from ${formatViewerDateTime(new Date(oldDraft.at))}, not sent.`
-          : "An older draft, not sent."}
-        {oldDraft.asked && " Press send again to send it."}
-      </span>
-      <button type="button" className="ui-row-verb" onClick={() => setText("")}>
-        Clear
-      </button>
-    </div>
-  );
-
   return (
     <Composer
       value={text}
@@ -351,7 +336,7 @@ export function LokiComposer({
       attachmentOnlyText={IMAGE_ONLY_DEFAULT}
       queue={queue}
       modelPicker
-      above={draftNote || suggestions}
+      above={age.note || suggestions}
       tools={scope}
       trailing={
         <>
@@ -379,11 +364,7 @@ export function LokiComposer({
         </>
       }
       onSend={(outgoing, choice, attachments) => {
-        if (oldDraft && !oldDraft.asked) {
-          setOldDraft({ ...oldDraft, asked: true });
-          return false;
-        }
-        setOldDraft(null);
+        if (age.hold()) return false;
         sendWith(outgoing, choice, attachments);
       }}
     />

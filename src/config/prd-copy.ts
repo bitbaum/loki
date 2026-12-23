@@ -161,8 +161,8 @@ export const PRD_COPY = {
     notePlaceholder: "Do this item next, or skip that one, or anything it should know",
     sendNote: "Send the note",
     sending: "Sending…",
-    noteSent: "Sent. The session reads it before its next step.",
-    stopSent: "Asked. It finishes the step it is on, commits, writes where it stopped, and stops.",
+    noteSent: "The session reads it before its next step.",
+    stopSent: "It finishes the step it is on, commits, writes where it stopped, and stops.",
     failed: "That could not be sent. Try again.",
   },
   /** The list's phase filter (9A.1). */

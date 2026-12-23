@@ -4,6 +4,8 @@
  *
  * Run: npx tsx scripts/test/message-delivery.ts
  */
+import { deriveDispatchLiveStatus } from "@/lib/dispatch-status";
+import { noteDelivery } from "@/lib/message-delivery";
 import assert from "node:assert/strict";
 import { deliveryOf, deliveryWords, NO_ANSWER_MS } from "@/lib/message-delivery";
 
@@ -34,5 +36,38 @@ assert.equal(
 );
 assert.match(deliveryWords("delivered", true, "Codex"), /when this turn ends/);
 assert.doesNotMatch(deliveryWords("sent", false, "Codex"), /delivered/i);
+
+// A note from the PRD page: "sent" until the machine's record says more (R43).
+const note = (cmd: Parameters<typeof deriveDispatchLiveStatus>[0], executed: boolean) =>
+  noteDelivery({ ...deriveDispatchLiveStatus(cmd), executed });
+const t0 = "2026-12-21T10:00:00Z";
+assert.equal(noteDelivery(null).state, "sent");
+assert.equal(note({ claimedAt: null, executedAt: null, result: null }, false).state, "sent");
+assert.equal(note({ claimedAt: t0, executedAt: null, result: null }, false).state, "sent");
+assert.equal(
+  note({ claimedAt: t0, executedAt: t0, result: { ok: true } }, true).state,
+  "delivered",
+);
+assert.equal(
+  note(
+    {
+      claimedAt: t0,
+      executedAt: t0,
+      result: { ok: true },
+      run: { state: "running", outcome: null },
+    },
+    true,
+  ).state,
+  "picked-up",
+);
+assert.equal(
+  note({ claimedAt: t0, executedAt: t0, result: { ok: true, verified: false } }, true).state,
+  "unconfirmed",
+);
+const refused = note(
+  { claimedAt: t0, executedAt: t0, result: { ok: false, error: "no such tab." } },
+  true,
+);
+assert.equal(refused.words, "Not delivered: no such tab.");
 
 console.log("message-delivery: ok");

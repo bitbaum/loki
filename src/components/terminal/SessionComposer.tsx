@@ -15,6 +15,8 @@ import { SuggestionChips } from "./SuggestionChips";
 import { LokiFiles } from "./LokiFiles";
 import { SessionPicker } from "./SessionPicker";
 import { useLokiAttachments } from "./use-loki-attachments";
+import { useOldDraft } from "@/components/composer/use-old-draft";
+import { draftWrittenAt, getDraft, setDraft as keepDraft } from "@/lib/draft-storage";
 import { DeliveryStatus } from "./DeliveryStatus";
 import { useMessageDelivery } from "./use-message-delivery";
 import { projectTitle } from "@/lib/project-display";
@@ -111,11 +113,35 @@ export function SessionComposer({
   onShowTerminal?: () => void;
   density?: "comfortable" | "compact";
 }) {
-  const [text, setText] = useState("");
+  const [text, setTextState] = useState("");
+  // Kept per session, so a reload or a look at another one loses nothing;
+  // what was left overnight says so before it goes out (R37).
+  const draftKey = `session:${channel}:${tab}`;
+  const age = useOldDraft(text, () => setText(""));
+  function setText(next: string) {
+    setTextState(next);
+    age.edited();
+    keepDraft(draftKey, next);
+  }
+  useEffect(() => {
+    if (draft) return;
+    const kept = getDraft(draftKey);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTextState(kept);
+    if (kept) age.restored(draftWrittenAt(draftKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const delivery = useMessageDelivery({ tab, channel, writing: live && Boolean(text.trim()) });
+  /** A message with files goes through the machine's queue: its record says
+   *  why it did not arrive, and "Send again" needs the files (R43). */
+  const [carried, setCarried] = useState<{
+    commandId: string | null;
+    attachments: Attachment[];
+  } | null>(null);
+  const carriedStatus = useDispatchLiveStatus(carried?.commandId ?? null, null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const loki = useLokiAttachments(project);
@@ -139,7 +165,8 @@ export function SessionComposer({
   const [appliedDraft, setAppliedDraft] = useState<number | null>(null);
   if (draft && draft.nonce !== appliedDraft) {
     setAppliedDraft(draft.nonce);
-    setText(draft.text);
+    setTextState(draft.text);
+    age.reset();
   }
   useEffect(() => {
     if (draft || focusRequest > 0) inputRef.current?.focus();
@@ -197,9 +224,17 @@ export function SessionComposer({
         return true;
       }
       if (live && attachments.length > 0) {
-        return Boolean(
-          await post("/api/control/chat-send", { tab, text: message, attachments, channel }),
-        );
+        const data = await post("/api/control/chat-send", {
+          tab,
+          text: message,
+          attachments,
+          channel,
+        });
+        if (!data) return false;
+        const commandId = typeof data.commandId === "string" ? data.commandId : null;
+        setCarried({ commandId, attachments });
+        delivery.sent(message);
+        return true;
       }
       if (live) {
         try {
@@ -210,6 +245,7 @@ export function SessionComposer({
           );
           return false;
         }
+        setCarried(null);
         delivery.sent(message);
         return true;
       }
@@ -337,11 +373,17 @@ export function SessionComposer({
           </button>
         </div>
       )}
+      {age.note}
       {status}
       <DeliveryStatus
         delivery={delivery}
         agentLabel={agentLabel}
-        onSendAgain={(words) => void send(words, [])}
+        refused={
+          carriedStatus?.tone === "negative"
+            ? (dispatchFailureForPerson(carriedStatus.detail) ?? "the session did not take it")
+            : null
+        }
+        onSendAgain={(words) => void deliver(words, carried?.attachments ?? [])}
       />
     </>
   );
@@ -427,7 +469,7 @@ export function SessionComposer({
             {tools}
           </>
         }
-        onSend={(message, _choice, attachments) => send(message, attachments)}
+        onSend={(message, _choice, attachments) => !age.hold() && send(message, attachments)}
       />
     </div>
   );

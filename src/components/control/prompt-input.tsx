@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertCircle, ListPlus, Pause, Play, X } from "lucide-react";
+import { useOldDraft } from "@/components/composer/use-old-draft";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HINT } from "@/config/control-labels";
 import { Composer } from "@/components/composer/Composer";
@@ -30,6 +32,7 @@ export function PromptInput({
   onCustomChange,
   onCustomFocusChange,
   onSendCustom,
+  draftWrittenAt = null,
   onEnqueue,
   onToggleAutoContinue,
 }: {
@@ -51,10 +54,18 @@ export function PromptInput({
   onCustomChange: (v: string) => void;
   onCustomFocusChange?: (f: boolean) => void;
   /** Send what is in the box, with whatever was attached. */
-  onSendCustom: (attachments: Attachment[]) => void;
+  onSendCustom: (attachments: Attachment[]) => Promise<boolean>;
+  /** When words kept from an earlier visit were written (R37). */
+  draftWrittenAt?: number | null;
   onEnqueue?: () => void;
   onToggleAutoContinue?: () => void;
 }) {
+  const age = useOldDraft(custom, () => onCustomChange(""));
+  useEffect(() => {
+    if (custom.trim()) age.restored(draftWrittenAt);
+    // Once, for what was in the box when it opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const isComposing = custom.trim().length > 0;
   const status =
     justSent?.id === "custom"
@@ -81,13 +92,16 @@ export function PromptInput({
     >
       <Composer
         value={custom}
-        onValueChange={onCustomChange}
+        onValueChange={(next) => {
+          age.edited();
+          onCustomChange(next);
+        }}
         placeholder={placeholder}
         ariaLabel={placeholder}
         density="compact"
         sending={sending !== null}
         attachmentOnlyText="Look at the attached screenshot and fix what is wrong."
-        onSend={(_text, _choice, attachments) => onSendCustom(attachments)}
+        onSend={(_text, _choice, attachments) => (age.hold() ? false : onSendCustom(attachments))}
         above={
           sendError ? (
             <div className="flex items-start gap-2 rounded-lg border border-status-negative/30 bg-status-negative-subtle px-3 py-2">
@@ -112,7 +126,9 @@ export function PromptInput({
                 </button>
               )}
             </div>
-          ) : undefined
+          ) : (
+            age.note
+          )
         }
         tools={
           <>
