@@ -20,6 +20,9 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIR=/opt/attic
 IMAGE=ghcr.io/zhaofengli/attic@sha256:18574aba70fc89d2b695273fbe2e7b2f8ad7e8e786b4cc535124fbe14bada1d0
 URL=http://127.0.0.1:8091
+# atticd answers only requests addressed to its own name (allowed-hosts).
+HOST=tlonix-cache.orangecat.ch
+api() { curl -fsS -H "Host: $HOST" "$@"; }
 
 adm() { sudo docker run --rm --env-file "$DIR/env" -v "$DIR:/data" --entrypoint /bin/atticadm "$IMAGE" -f /data/server.toml "$@"; }
 
@@ -43,19 +46,20 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now tlonix-attic.service >/dev/null
 sudo systemctl restart tlonix-attic.service
 
-for _ in $(seq 1 30); do curl -fsS -o /dev/null "$URL/" 2>/dev/null && break; sleep 1; done
-curl -fsS -o /dev/null "$URL/" || { echo "atticd did not answer" >&2; sudo journalctl -u tlonix-attic -n 30 --no-pager >&2; exit 1; }
+up() { [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" "$URL/_api/v1/cache-config/tlonix")" != 000 ]; }
+for _ in $(seq 1 30); do up && break; sleep 1; done
+up || { echo "atticd did not answer" >&2; sudo journalctl -u tlonix-attic -n 30 --no-pager >&2; exit 1; }
 
 # The cache itself, once: public, signed by a key the server makes, and
 # storing only what cache.nixos.org does not already serve.
 admin="$(adm make-token --sub install --validity '10m' --create-cache tlonix --configure-cache tlonix --pull tlonix)"
-if ! curl -fsS -o /dev/null -H "Authorization: Bearer $admin" "$URL/_api/v1/cache-config/tlonix"; then
-  curl -fsS -X POST -H "Authorization: Bearer $admin" -H 'Content-Type: application/json' \
+if ! api -o /dev/null -H "Authorization: Bearer $admin" "$URL/_api/v1/cache-config/tlonix"; then
+  api -X POST -H "Authorization: Bearer $admin" -H 'Content-Type: application/json' \
     -d '{"keypair":"Generate","is_public":true,"store_dir":"/nix/store","priority":41,"upstream_cache_key_names":["cache.nixos.org-1"]}' \
     "$URL/_api/v1/cache-config/tlonix" >/dev/null
   echo "made the cache tlonix"
 fi
-pub="$(curl -fsS -H "Authorization: Bearer $admin" "$URL/_api/v1/cache-config/tlonix" | jq -r .public_key)"
+pub="$(api -H "Authorization: Bearer $admin" "$URL/_api/v1/cache-config/tlonix" | jq -r .public_key)"
 unset admin
 
 # Caddy: one block in apps.d, validated before the reload; a failure restores.
