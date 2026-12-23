@@ -4,17 +4,22 @@ name: Attic
 # builds Tlonix once and pushes it here; every Tlonix machine downloads it
 # instead of compiling. Manual on purpose: it writes to the box.
 #   gh workflow run attic.yml                      install / update; prints the PUBLIC key
-#   gh workflow run attic.yml -f push_token=true   also put a push token into
-#                                                  bitbaum/tlonix's secret ATTIC_TOKEN
-# The token goes from the box straight into the secret and is never printed
-# (this repository is public, so its logs are too).
+# A push token for bitbaum/tlonix's CI, without a GitHub token that could write
+# to other repositories (none is kept here):
+#   key=$(gh api repos/bitbaum/tlonix/actions/secrets/public-key --jq .key)
+#   gh workflow run attic.yml -f seal_for="$key"
+# The token goes from the box into a sealed box for that key and only the
+# sealed text is printed (this repository is public, so its logs are too):
+# GitHub alone can open it. Whoever started the run stores it, with the key's id:
+#   gh api -X PUT repos/bitbaum/tlonix/actions/secrets/ATTIC_TOKEN \
+#     -f encrypted_value=<the text> -f key_id=<the id>
 on:
   workflow_dispatch:
     inputs:
-      push_token:
-        description: "Write a push token into bitbaum/tlonix's ATTIC_TOKEN secret"
-        type: boolean
-        default: false
+      seal_for:
+        description: "The public key of the repository that gets a push token (base64); empty: no token"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -49,12 +54,21 @@ jobs:
             "$BOX:/opt/attic/install/"
           $SSH "$BOX" 'bash /opt/attic/install/install-attic.sh'
           curl -fsS -o /dev/null https://tlonix-cache.orangecat.ch/tlonix/nix-cache-info && echo "cache answers over HTTPS"
-      - name: Push token into bitbaum/tlonix
-        if: inputs.push_token
+      - name: A push token, sealed
+        if: inputs.seal_for != ''
         env:
-          GH_TOKEN: ${{ secrets.FLEET_PAT }}
+          SEAL_FOR: ${{ inputs.seal_for }}
         run: |
           set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pynacl==1.5.0
           ssh -o BatchMode=yes -i ~/.ssh/id_deploy "ubuntu@$HETZNER_IP" 'bash /opt/attic/install/install-attic.sh push-token' \
-            | tail -n1 | gh secret set ATTIC_TOKEN -R bitbaum/tlonix
-          echo "ATTIC_TOKEN set in bitbaum/tlonix"
+            | tail -n1 | "$RUNNER_TEMP/venv/bin/python" -c '
+          import base64, os, sys
+          from nacl.public import PublicKey, SealedBox
+          token = sys.stdin.read().strip()
+          if token.count(".") != 2:
+              sys.exit("the box did not give a token")
+          key = PublicKey(base64.b64decode(os.environ["SEAL_FOR"]))
+          print("sealed: " + base64.b64encode(SealedBox(key).encrypt(token.encode())).decode())
+          '
