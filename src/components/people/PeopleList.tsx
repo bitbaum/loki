@@ -231,7 +231,7 @@ export function PeopleList({
           <ListSearch value={query} onChange={setQuery} placeholder="Search people" />
           <Segmented
             label="Show"
-            columns={3}
+            columns={wide ? undefined : 3}
             value={show}
             options={SHOW_OPTIONS.map((o) => ({ id: o.value, label: o.label, means: o.hint }))}
             onChange={(id) => setShow(id as Show)}

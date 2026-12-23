@@ -100,7 +100,8 @@ export function CrewWorkspace({
   const openStatuses = HUMAN_TASK_STATUS_ORDER.filter(
     (s) => !CLOSED_HUMAN_TASK_STATUSES.includes(s),
   );
-  const openCount = openStatuses.reduce((n, s) => n + (grouped.get(s)?.length ?? 0), 0);
+  const openTasks = openStatuses.flatMap((status) => grouped.get(status) ?? []);
+  const openCount = openTasks.length;
 
   return (
     <PageLayout
@@ -153,15 +154,7 @@ export function CrewWorkspace({
             title="Nothing assigned. When an agent cannot do something, Loki asks here who should."
           />
         ) : (
-          openStatuses.map((status) => {
-            const list = grouped.get(status) ?? [];
-            if (list.length === 0) return null;
-            return (
-              <Section key={status} title={`${HUMAN_TASK_STATUS_LABEL[status]} · ${list.length}`}>
-                {rows(list)}
-              </Section>
-            );
-          })
+          rows(openTasks)
         )}
       </Section>
 
@@ -220,7 +213,13 @@ function TaskRow({ task, onOpen }: { task: HumanTaskRow; onOpen: () => void }) {
       title={task.title}
       // Who and when — the project is in the ask's sheet; on a phone it
       // pushed the date off the line.
-      secondary={[task.assigneeName ?? "Nobody yet", due?.label].filter(Boolean).join(" · ")}
+      secondary={[
+        HUMAN_TASK_STATUS_LABEL[task.status],
+        task.assigneeName ?? "Nobody yet",
+        due?.label,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       // Amber when it is your move — they delivered, or they said no.
       status={isWaitingOnOperator(task.status) ? "warning" : undefined}
       trailing={fee ?? undefined}
