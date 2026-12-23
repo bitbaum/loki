@@ -5092,10 +5092,10 @@
     @apply hover:bg-surface-base;
   }
   .ui-mrow-session-name {
-    @apply min-w-0 shrink truncate font-medium text-text-primary;
+    @apply line-clamp-2 min-w-0 flex-1 break-words py-1 font-medium text-text-primary sm:line-clamp-1 sm:flex-initial;
   }
   .ui-mrow-session-tool {
-    @apply hidden min-w-0 flex-1 truncate text-text-tertiary sm:block;
+    @apply max-w-24 shrink-0 truncate text-text-tertiary sm:max-w-none sm:min-w-0 sm:flex-1;
   }
   .ui-mrow-session-state {
     @apply ml-auto shrink-0 text-text-secondary;

@@ -67,15 +67,18 @@ export function TerminalActions({
 function NeededActions({
   readScreenRef,
   agent,
+  model = null,
   onKey,
 }: {
+  /** The model the session is on, as a person reads it. */
+  model?: string | null;
   /** The attached session's rendered screen (TerminalView). */
   readScreenRef: MutableRefObject<((rows: number) => string[]) | null>;
   /** The CLI in the tab — whose commands may be offered. */
   agent: string | null;
   onKey: (bytes: string) => void;
 }) {
-  const actions = useScreenActions(readScreenRef, agent);
+  const actions = useScreenActions(readScreenRef, agent, model);
   const [typed, setTyped] = useTypedNotice();
   if (actions.length === 0 && !typed) return null;
   const run = (a: TerminalAction) => {

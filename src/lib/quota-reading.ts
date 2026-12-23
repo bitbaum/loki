@@ -63,6 +63,29 @@ export function resetClockIn(text: string, now: number): number | null {
   return today > now ? today : at(year, day.getUTCDate() + 1);
 }
 
+/**
+ * What a tool itself writes when a limit is reached, at the start of a line.
+ * A tool that only talks about limits, or a rate limit it waits out, is not
+ * out (R101).
+ */
+const TOOL_SAYS_OUT =
+  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|quota exceeded|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
+
+/** The limit a tool's screen says is reached now; null when it says none. */
+export function limitReachedOn(
+  lines: readonly string[],
+  now: number,
+): { limit: string; resetsAt: number | null } | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!TOOL_SAYS_OUT.test(lines[i]!)) continue;
+    // The reset is often on the next line of a narrow screen.
+    const said = lines.slice(i, i + 2).join(" ");
+    const { resetsAt } = quotaFromText(said, "screen", now);
+    return { limit: limitName(said), resetsAt };
+  }
+  return null;
+}
+
 /** Which limit it is, in words: "weekly limit", "5-hour limit", "limit". */
 export function limitName(text: string | null | undefined, minutes?: number | null): string {
   if (minutes === 10080 || /weekly/i.test(text ?? "")) return "weekly limit";

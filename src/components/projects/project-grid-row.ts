@@ -1,3 +1,5 @@
+import type { SiteCheck } from "@/lib/site-down";
+
 /** The list-page project shape — entity row + attrs + runtime meta. Lived in
  *  ProjectGridCard.tsx until the card/row split was unified into ProjectRow;
  *  the type outlived both components. */
@@ -25,6 +27,8 @@ export type ProjectGridRow = {
   liveUrl?: string | null;
   /** Latest probe. null = never checked or no site. */
   siteOk?: boolean | null;
+  /** What that probe looked at, when, and what came back. */
+  siteCheck?: SiteCheck | null;
   /** Entity creation time; a project created moments ago sorts to the top. */
   createdAt?: Date | string | null;
 };

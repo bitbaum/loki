@@ -254,6 +254,13 @@ export function MachineCardView({
         </div>
       )}
 
+      {!bare &&
+        m.unnamedSessions?.map((line) => (
+          <p key={line} className="text-xs text-text-tertiary">
+            {line}
+          </p>
+        ))}
+
       {m.lastCleanup !== undefined && (
         <CleanupPanel machineId={m.id} last={m.lastCleanup} onDone={onChange} />
       )}

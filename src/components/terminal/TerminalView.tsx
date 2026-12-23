@@ -88,6 +88,8 @@ function LinkBar({ links }: { links: string[] }) {
     (raw) => raw === "1",
   );
   if (links.length === 0) return null;
+  // More than three take one line, on a wide screen too (R44).
+  const many = links.length > 3;
   if (hidden) {
     return (
       <button type="button" className="ui-term-linkbar-toggle" onClick={() => setHidden(false)}>
@@ -109,19 +111,21 @@ function LinkBar({ links }: { links: string[] }) {
     <>
       <button
         type="button"
-        className="ui-term-linkbar-toggle md:hidden"
+        className={many ? "ui-term-linkbar-toggle" : "ui-term-linkbar-toggle md:hidden"}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-        {links.length} link{links.length === 1 ? "" : "s"}
+        Links ({links.length})
         {open ? (
           <ChevronDown className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
         ) : (
           <ChevronUp className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
         )}
       </button>
-      <div className={open ? "ui-term-linkbar" : "ui-term-linkbar hidden md:flex"}>
+      <div
+        className={open ? "ui-term-linkbar" : many ? "hidden" : "ui-term-linkbar hidden md:flex"}
+      >
         <span className="ui-term-linkbar-label">Links</span>
         <div className="ui-term-linkbar-list">
           {links.map((url) => (
@@ -884,7 +888,7 @@ export function TerminalView({
             setLinks((prev) => {
               const next = [...prev];
               for (const u of urls) if (!next.includes(u)) next.unshift(u);
-              return next.length === prev.length ? prev : next.slice(0, 4);
+              return next.length === prev.length ? prev : next.slice(0, 12);
             });
           }
         }, 150);

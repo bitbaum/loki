@@ -68,7 +68,8 @@ const os = require("os");
 const path = require("path");
 const file = path.join(os.homedir(), ".claude.json");
 let data = {};
-try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+// A file that is there and cannot be read holds the sign-in: never replaced.
+if (fs.existsSync(file)) data = JSON.parse(fs.readFileSync(file, "utf8"));
 if (!data || typeof data !== "object") data = {};
 if (!data.projects || typeof data.projects !== "object") data.projects = {};
 const dir = os.homedir();

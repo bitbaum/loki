@@ -44,6 +44,33 @@ check(
 
 const quota = screenActions(["Claude usage limit reached. Your limit will reset at 5pm"], "claude");
 check("out of quota → choose another model", quota[0]?.display === "/model");
+const outNow = Date.parse("2026-12-23T09:00:00Z");
+const out = screenActions(
+  ["● Done with the tests.", "  ⎿ You've hit your weekly limit · resets Dec 24, 6am (UTC)"],
+  "claude",
+  { model: "Opus 5.6", now: outNow },
+)[0]?.why;
+check(
+  "it names the limit, the model and the reset (R101)",
+  /^The weekly limit is reached on Opus 5\.6\. It resets Thu,? 24 Dec,? (?:at )?07:00\./.test(
+    out ?? "",
+  ),
+);
+check(
+  "no reset time said → it says so",
+  /does not say when it resets/.test(
+    screenActions(["Claude usage limit reached."], "claude", { now: outNow })[0]?.why ?? "",
+  ),
+);
+for (const talk of [
+  "● I raised the rate limit to 100 requests and fixed the quota banner.",
+  "The page says “usage limit reached” when the credit runs out.",
+  "✓ shows a message when limit reached (12 ms)",
+])
+  check(
+    `talk about limits is not one: ${talk.slice(0, 30)}`,
+    !screenActions([talk], "claude").length,
+  );
 
 const lowContext = screenActions(["Context left until auto-compact: 6%"], "claude");
 check("memory nearly full → /compact", lowContext[0]?.display === "/compact");

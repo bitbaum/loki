@@ -1,3 +1,4 @@
+import { splitUnnamed } from "@/lib/machines/session-rows";
 import { newModelsLine } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { NextResponse } from "next/server";
@@ -227,6 +228,8 @@ export type MachineCard = {
   toolsChecked?: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
+  /** Processes nobody can name: "7 Claude Code processes, state not reported". */
+  unnamedSessions?: string[];
   /** The last cleanup, or null for none yet; absent where Loki cannot clean
    *  this machine or it is not this account's to clean. */
   lastCleanup?: import("@/lib/machines/cleanup-record").CleanupRecord | null;
@@ -527,6 +530,7 @@ export async function GET() {
             signIn: null,
           };
     });
+    const sessions = splitUnnamed((status?.sessions ?? []).filter((s) => !isPersonTab(s.tab)));
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
@@ -589,16 +593,15 @@ export async function GET() {
       runnerLimits: seesReadings ? info?.runnerLimits : undefined,
       memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
       healCheck: seesReadings ? info?.healCheck : undefined,
-      sessionRows: (status?.sessions ?? [])
-        .filter((s) => !isPersonTab(s.tab))
-        .map((s) => ({
-          tab: s.tab,
-          name: sessionDisplayName(s.tab, s.label),
-          aiTool: s.aiTool,
-          model: s.model,
-          state: s.state,
-          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
-        })),
+      unnamedSessions: sessions.unnamed,
+      sessionRows: sessions.named.map((s) => ({
+        tab: s.tab,
+        name: sessionDisplayName(s.tab, s.label),
+        aiTool: s.aiTool,
+        model: s.model,
+        state: s.state,
+        line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
+      })),
       ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
       ...(seesReadings && info?.containers
         ? {

@@ -41,6 +41,7 @@ import { ContinueInCloudBar } from "./ContinueInCloudBar";
 import { useSessionContinue } from "./use-continue-in-cloud";
 import { TerminalPaneActions } from "./TerminalPaneActions";
 import { useScreenSuggestions } from "./use-screen-suggestions";
+import { modelLabel } from "@/lib/claude-transcript";
 import { TerminalActions } from "./TerminalActions";
 import { useTerminalAttachment, useTerminalLiveState } from "./terminal-attachment";
 import { useTerminalSource } from "./use-terminal-source";
@@ -512,6 +513,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           readScreenRef={readScreenRef}
           {...{ agent: activeAgentId, onKey: sendKey }}
           permission={activeSession?.permission ?? null}
+          model={activeSession?.model ? modelLabel(activeSession.model) : null}
         />
       )}
 

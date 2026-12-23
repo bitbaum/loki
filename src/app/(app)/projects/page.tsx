@@ -14,6 +14,7 @@ import { NewProjectChooser } from "@/components/projects/NewProjectChooser";
 import { FleetRegisterNote } from "@/components/projects/FleetRegisterNote";
 import type { ProjectGoalLine } from "@/components/projects/ProjectsPane";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
+import { refreshStaleSites } from "@/lib/atlas/refresh";
 import { getPreviewCode } from "@/db/queries/preview-code";
 import { requirePageUserId } from "@/lib/session";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
@@ -44,6 +45,7 @@ export default async function ProjectsPage({
   }>;
 }) {
   const userId = await requirePageUserId();
+  refreshStaleSites(userId);
   // Deep link from OrangeCat (and anywhere else): /projects?new=1&name=<prefill>
   // opens the create dialog immediately, optionally prefilled. `description`
   // carries what a "Build next" suggestion on /loki already knows about it.
