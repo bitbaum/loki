@@ -92,7 +92,7 @@ export const APP_ADDRESSES: readonly string[] = [
 const KNOWN = new Set(APP_ADDRESSES);
 
 /** /share holds only these: any other address under it is not a page. */
-const SHARED = new Set(["project", "task"]);
+const SHARED = new Set(["project", "task", "deck"]);
 
 /** True for an address no page, handler or file answers. */
 export function isUnknownAddress(pathname: string): boolean {

@@ -13,7 +13,6 @@ import { clearFirstWords, firstWordsHref, readFirstWords } from "@/lib/first-wor
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { APP_DOMAIN } from "@/config/brand";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
@@ -23,6 +22,7 @@ import {
   AuthPrefixField,
   AuthLoadingCenter,
 } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ConnectMachineStep } from "@/components/onboarding/ConnectMachineStep";
 import { RepoPicker } from "@/components/onboarding/RepoPicker";
 import type { GitHubRepo } from "@/app/api/github/repos/route";
@@ -303,9 +303,10 @@ export default function OnboardingPage() {
 
   if (bootstrapping) {
     return (
-      <AuthShell>
+      <AuthPage>
+        <AuthHeading title="Welcome" description="This page is opening." />
         <AuthLoadingCenter />
-      </AuthShell>
+      </AuthPage>
     );
   }
   // Only for someone at the very start; a person sent back here with a
@@ -313,7 +314,15 @@ export default function OnboardingPage() {
   const onWelcome = step === "username" && !welcomed && !error;
 
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Get started"
+          title="Two quick things, then you can say what you want built"
+          body="Choose a handle, add a first project if you want, then start. Nothing here is final."
+        />
+      }
+    >
       {/* The welcome is not a step: the steps start after it. */}
       {!onWelcome && (
         <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 4 : 3} />
@@ -534,7 +543,7 @@ export default function OnboardingPage() {
           </AuthCard>
         </>
       )}
-    </AuthShell>
+    </AuthPage>
   );
 }
 
