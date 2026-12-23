@@ -614,6 +614,9 @@ address, default from the name). Full flow:
 
 ## Checkpoints
 
+From outside a checkout, `loki_handoff_read` and `loki_handoff_write` (MCP) read
+and leave the same state: [work notes](docs/compute-work-notes.md).
+
 Connected workspace correction: [redesign checkpoint](docs/handoffs/2026-11-15-knowledge-map-redesign.md).
 
 Memory map work: [implementation checkpoint](docs/handoffs/2026-11-15-knowledge-map.md).
