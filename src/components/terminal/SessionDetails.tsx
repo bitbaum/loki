@@ -67,7 +67,14 @@ export function SessionDetails({
       memory?.rule,
     ],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
-    ["Folder", sessionPlace(session.folder)],
+    [
+      "Folder",
+      sessionPlace(session.folder),
+      session.temporaryFolder
+        ? "A temporary folder: what is not pushed can be gone after a restart. Commit and push early."
+        : undefined,
+    ],
+    ["Local commands", session.shellCheck],
     ["Branch", session.branch],
     ["Started from", session.baseBranch],
     ["Access", access?.label, access ? `${access.means} ${access.risk}` : undefined],

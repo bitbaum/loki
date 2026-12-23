@@ -257,6 +257,7 @@ export function TerminalSessionList({
                       ? "Came near its memory limit"
                       : null,
                   s.effort,
+                  s.temporaryFolder ? "Works in a temporary folder" : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}

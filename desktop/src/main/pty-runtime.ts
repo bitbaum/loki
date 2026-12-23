@@ -24,7 +24,8 @@ import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./sessio
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
-import { shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
 import type { AgentOption } from "@/lib/agent-registry";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
@@ -230,6 +231,7 @@ export async function launchAgentPty(
     workspaceId: runnerWorkspaceId(tab),
   });
   forgetWatchdogStop(tab);
+  startChecks.set(tab.toLowerCase(), { temporaryFolder: isTemporaryFolder(effectiveDir) });
   agentByTab.set(tab.toLowerCase(), agent);
   dirByTab.set(tab.toLowerCase(), effectiveDir);
   // Written down so a builder restart reopens it (tab-memory). Crossed off
@@ -256,7 +258,10 @@ export async function launchAgentPty(
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
-      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
+      if (e.kind === "output") {
+        lastOutputByTab.set(tab.toLowerCase(), Date.now());
+        noteShellCheck(tab);
+      }
       if (e.kind !== "exit") return;
       const key = tab.toLowerCase();
       const started = startedByTab.get(key);
@@ -292,6 +297,20 @@ export async function launchAgentPty(
     }),
   );
 }
+
+/** What the start found out (R42, R67): whether local commands run, and
+ *  whether the folder is one that can be gone after a restart. */
+const startChecks = new Map<string, { shell?: string; temporaryFolder: boolean }>();
+
+/** Read off the first lines, once: the AI tool draws over them. */
+function noteShellCheck(tab: string): void {
+  const checks = startChecks.get(tab.toLowerCase());
+  if (!checks || checks.shell) return;
+  const line = shellCheckLine(peekPtyBuffer(tab) ?? "");
+  if (line) checks.shell = line;
+}
+
+export const startChecksOf = (tab: string) => startChecks.get(tab.toLowerCase()) ?? null;
 
 /** What a session was started with: its model, label and resumed
  *  conversation. Reported in the heartbeat so the session list can say them. */
@@ -694,6 +713,7 @@ export async function terminatePty(
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
   startedByTab.delete(tab.toLowerCase());
+  startChecks.delete(tab.toLowerCase());
   lastOutputByTab.delete(tab.toLowerCase());
   deferredClose.delete(tab.toLowerCase());
 }

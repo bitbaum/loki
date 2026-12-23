@@ -11,6 +11,7 @@
  * Pure: no clock of its own, no disk. The runner records; the session index
  * and the terminal read.
  */
+import { isTranscriptProvider, transcriptLocation } from "@/lib/transcript-providers";
 
 export const SESSION_END_WHYS = [
   "over-memory",
@@ -310,11 +311,33 @@ export function sessionEndAction(_why: SessionEndWhy): "Resume" {
   return "Resume";
 }
 
-export function resumeAfterEndPrompt(end: Pick<SessionEnd, "why" | "folder" | "task">): string {
+/**
+ * What a resumed session does about files that were not safe (R67): take them
+ * from the copy, or write them again from its own log, which has the text of
+ * every file it wrote. A way back, not a substitute for the copy.
+ */
+function recoverWords(
+  end: Pick<SessionEnd, "folder" | "provider" | "filesKept" | "snapshotDir">,
+): string {
+  if (end.filesKept === false) {
+    const log =
+      isTranscriptProvider(end.provider) && end.folder
+        ? ` (~/${transcriptLocation(end.provider, { cwd: end.folder })})`
+        : "";
+    return ` Its uncommitted files could not be copied before the stop. Compare the folder with your own log${log}: write again what is missing from the text there, commit it, and say which files you could not bring back.`;
+  }
+  return end.snapshotDir
+    ? ` A copy of its uncommitted files is in ${end.snapshotDir}: if any is missing from the folder, take it from there.`
+    : "";
+}
+
+export function resumeAfterEndPrompt(
+  end: Pick<SessionEnd, "why" | "folder" | "task" | "provider" | "filesKept" | "snapshotDir">,
+): string {
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
   const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
   const cause = sessionEndReason({ why: end.why, at: "" });
-  return `${cause}${where}${task} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {

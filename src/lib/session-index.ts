@@ -89,6 +89,10 @@ export type SessionRecord = {
   baseBranch?: string | null;
   /** What it holds now and may hold, when its machine measures it. */
   memory?: SessionMemory | null;
+  /** What the check of its local commands found at the start. */
+  shellCheck?: string | null;
+  /** Its folder can be gone after a restart. */
+  temporaryFolder?: boolean;
   /** Commands Loki knows that its AI tool does not. */
   unknownCommands?: string[] | null;
   permission?: PaneRecord["permission"] | null;
@@ -268,6 +272,8 @@ export function buildSessionIndex(input: {
         baseBranch: pane?.baseBranch ?? null,
         unknownCommands: pane?.unknownCommands ?? null,
         memory: pane?.memory ?? null,
+        shellCheck: pane?.shellCheck ?? null,
+        ...(pane?.temporaryFolder ? { temporaryFolder: true } : {}),
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,

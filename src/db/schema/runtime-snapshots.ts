@@ -40,6 +40,10 @@ export type PaneRecord = {
   baseBranch?: string;
   /** What it holds now and may hold (R39), as its container measures it. */
   memory?: SessionMemory;
+  /** What the check of its local commands found at the start (R42). */
+  shellCheck?: string;
+  /** Its folder can be gone after a restart (R67). */
+  temporaryFolder?: boolean;
   /** Commands Loki knows that this session's tool does not (R62). */
   unknownCommands?: string[];
   /** What it does without asking (lib/permission-level): as its own log says,
@@ -101,6 +105,9 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (heavyLockSince) out.heavyLockSince = heavyLockSince;
   const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
   if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  const shellCheck = text(obj.shellCheck, 240);
+  if (shellCheck) out.shellCheck = shellCheck;
+  if (obj.temporaryFolder === true) out.temporaryFolder = true;
   const memory = sessionMemoryOf(obj.memory);
   if (memory) out.memory = memory;
   if (Array.isArray(obj.unknownCommands)) {

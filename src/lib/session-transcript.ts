@@ -13,9 +13,9 @@
  */
 import { newTranscriptState, reduceTranscriptLine } from "@/lib/claude-transcript";
 import type { TranscriptProvider } from "@/lib/transcript-providers";
-import { claudeProjectSlug } from "@/lib/usage/claude-transcript-usage";
 
 export type { TranscriptProvider };
+export { transcriptLocation } from "@/lib/transcript-providers";
 
 export type SessionTranscriptItem = {
   role: "user" | "assistant" | "tool";
@@ -310,30 +310,6 @@ export function transcriptItemsFor(
   if (provider === "cursor") return cursorTranscriptItems(text, last);
   if (provider === "grok") return grokTranscriptItems(text, last);
   return claudeTranscriptItems(text, last);
-}
-
-// ── where each CLI keeps its log (relative to the home folder) ──────────────
-
-/** "/home/u/.loki/x" → "home-u-loki-x", as Cursor names a project's folder. */
-export const cursorProjectSlug = (cwd: string): string =>
-  cwd.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
-
-/** Where a session's log is, for the runner to read and for a person to be told. */
-export function transcriptLocation(
-  provider: TranscriptProvider,
-  input: { cwd: string; sessionId?: string | null; projectHash?: string },
-): string {
-  if (provider === "codex") {
-    return `.codex/sessions/*/*/*/rollout-*${input.sessionId ? `-${input.sessionId}` : ""}.jsonl`;
-  }
-  if (provider === "gemini") return `.gemini/tmp/${input.projectHash ?? "<project_hash>"}/chats`;
-  if (provider === "cursor") {
-    const id = input.sessionId ?? "*";
-    return `.cursor/projects/${cursorProjectSlug(input.cwd)}/agent-transcripts/${id}/${id}.jsonl`;
-  }
-  if (provider === "grok")
-    return `.grok/sessions/${encodeURIComponent(input.cwd)}/${input.sessionId ?? "*"}/chat_history.jsonl`;
-  return `.claude/projects/${claudeProjectSlug(input.cwd)}/${input.sessionId ?? "*"}.jsonl`;
 }
 
 /** What the runner answers a transcript read with, as the command's text. */

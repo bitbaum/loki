@@ -60,6 +60,7 @@ import {
   ptyAtLimit,
   ptyDirForTab,
   ptyKeptOpen,
+  startChecksOf,
   ptyLastOutputAt,
   ptyStartedForTab,
   runnerWorkspaceId,
@@ -354,6 +355,7 @@ function sessionFacts(
   const base = baseOf(ptyDirForTab(tab))
   const tool = lastInventory.find((e) => e.id === agentId)
   noteRefusals(agentId, tool?.version ?? null, peekPtyBuffer(tab)?.slice(-3000) ?? '')
+  const checks = startChecksOf(tab)
   const unknown = tool?.commands?.listed
     ? tool.commands.unknown
     : unknownCommands(agentId, tool?.version ?? null, null)
@@ -362,6 +364,8 @@ function sessionFacts(
     ...(base ? { baseBranch: base } : {}),
     ...(boxMemory(tab) ? { memory: boxMemory(tab)! } : {}),
     ...(unknown.length ? { unknownCommands: unknown } : {}),
+    ...(checks?.shell ? { shellCheck: checks.shell } : {}),
+    ...(checks?.temporaryFolder ? { temporaryFolder: true } : {}),
     ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
     ...(started?.effort ? { effort: started.effort } : {}),
