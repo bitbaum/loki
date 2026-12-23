@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
+import { WELCOME_BUILDS_RULE } from "@/config/welcome-changes";
 import { ownModelRequest } from "@/lib/own-model-client";
 import { SettingsSectionHeader } from "./SettingsSectionHeader";
 
@@ -18,7 +19,7 @@ type View = {
 /**
  * What your builds run on — the one choice behind "whoever asks pays". Your
  * own engine is the default and is never counted; Loki's is a number of
- * builds, said here, and the box swaps the key in your builder within a
+ * builds (free models, or a plan's capped AI time), said here, and the box swaps the key in your builder within a
  * minute of the change (scripts/write-tenant-engines.ts).
  */
 export function BuildEngineChoice() {
@@ -80,13 +81,12 @@ export function BuildEngineChoice() {
  * "then 0 a month on your plan" (it did, 2026-10-21).
  */
 function lokiMeans(view: View): string {
-  if (!view.lokiAvailable) return "Not on this server.";
+  if (!view.lokiAvailable)
+    return `${WELCOME_BUILDS_RULE} No free model can take a build on this server.`;
   if (view.exhausted) return view.exhausted;
   const welcome = view.welcomeLeft ?? view.welcomeBuilds;
-  const head = `${welcome} welcome build${welcome === 1 ? "" : "s"} left`;
-  const then =
-    view.planBuildsMonthly > 0
-      ? `, then ${view.planLeft ?? view.planBuildsMonthly} of ${view.planBuildsMonthly} a month on your plan`
-      : "; a paid plan adds a monthly number";
-  return `${head}${then}. Loki's key, Loki's bill; reaches your runner within a minute.`;
+  const free = `${welcome} welcome build${welcome === 1 ? "" : "s"} left, on free models only`;
+  return view.planBuildsMonthly > 0
+    ? `${view.planLeft ?? view.planBuildsMonthly} of ${view.planBuildsMonthly} builds left this month, within your plan's AI time; ${free}. Reaches your runner within a minute.`
+    : `${free}; a paid plan adds a monthly number on Loki's AI. Reaches your runner within a minute.`;
 }

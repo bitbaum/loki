@@ -4,6 +4,9 @@ import { lokiKeyCapReached } from "@/db/queries/loki-key-spend";
 import { isOperatorUser } from "@/lib/auth/operator";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { DEMO_DENIAL_COPY } from "@/config/demo";
+import { getOwnModelKey } from "@/db/queries/user-model-keys";
+import { PLAN_VENDOR_ID } from "@/config/model-vendors";
+import { readFreeBuildEngine, type FreeBuildEngine } from "./free-engine";
 import { buildAllowance, RUN_ENGINE, type BuildAllowance, type RunEngine } from "./allowance";
 
 export type ResolvedRunEngine =
@@ -19,6 +22,11 @@ export type ResolvedRunEngine =
     }
   | { ok: false; choice: "loki"; engine: null; allowance: BuildAllowance; message: string };
 
+/** The person's own plan key: made when a pass is paid (lib/plan-engine). */
+export async function hasPlanKey(userId: string): Promise<boolean> {
+  return !!(await getOwnModelKey(userId, PLAN_VENDOR_ID))?.apiKey;
+}
+
 const none = (reason: string): BuildAllowance => ({
   engine: null,
   welcomeLeft: 0,
@@ -29,15 +37,17 @@ const none = (reason: string): BuildAllowance => ({
 /**
  * The engine this account's NEXT build runs on. "own" (the default) is the
  * person's sign-in or a key marked for building: nothing to count, nothing
- * to refuse. "loki" is Loki's key, under ONE monthly cap on everything the
- * key spends (config/welcome-changes.ts LOKI_KEY_MONTHLY_CAP_CHF):
+ * to refuse. "loki" is what Loki offers, with ONE monthly cap on everything
+ * that costs Loki money (config/welcome-changes.ts LOKI_KEY_MONTHLY_CAP_CHF):
  *
  * - the operator (lib/auth/operator.ts): Loki's key while the cap has room,
  *   their own engine (the box's subscription) once it has none — never a
  *   hard stop;
- * - anyone else: the welcome builds, then the plan's, while the cap has room;
- *   past either, refused with the way forward, and the box stops writing
- *   Loki's key into their unit (scripts/write-tenant-engines.ts);
+ * - a subscriber: the plan's builds, on their own plan key, which the vendor
+ *   caps at what the pass includes, while the month's cap has room;
+ * - anyone with welcome builds left: free models, on a key that cannot spend
+ *   (free-engine.ts). Never Loki's paid key. With none available, refused
+ *   with the way forward: their own sign-in or key;
  * - the demo tenant: never Loki's key (config/demo.ts is read-only).
  *
  * This answers from what is recorded; the dispatch then RESERVES the run's
@@ -48,6 +58,10 @@ const none = (reason: string): BuildAllowance => ({
 export async function resolveRunEngine(
   userId: string,
   now = new Date(),
+  deps: {
+    free?: () => Promise<FreeBuildEngine>;
+    hasPlanKey?: (userId: string) => Promise<boolean>;
+  } = {},
 ): Promise<ResolvedRunEngine> {
   const user = await getUserById(userId);
   if (!user || user.buildEngine !== "loki")
@@ -68,9 +82,13 @@ export async function resolveRunEngine(
       ? { ok: true, choice: "loki", engine: RUN_ENGINE.OWN, allowance, fellBackToOwn: true }
       : { ok: true, choice: "loki", engine: RUN_ENGINE.LOKI_OPERATOR, allowance };
   }
-  const [welcomeUsed, planUsedThisMonth] = await Promise.all([
+  const [welcomeFree, welcomePaid, planUsedThisMonth, free, planKey] = await Promise.all([
+    countRunsOnEngine(userId, RUN_ENGINE.FREE_WELCOME),
     countRunsOnEngine(userId, RUN_ENGINE.LOKI_WELCOME),
     countRunsOnEngine(userId, RUN_ENGINE.LOKI_PLAN, monthStart(now)),
+    (deps.free ?? readFreeBuildEngine)(),
+    // A key that cannot be read is no key: a plan build never falls to Loki's.
+    (deps.hasPlanKey ?? hasPlanKey)(userId).catch(() => false),
   ]);
   const allowance = buildAllowance({
     account: {
@@ -78,7 +96,9 @@ export async function resolveRunEngine(
       planStatus: user.planStatus ?? null,
       planExpiresAt: user.planExpiresAt ?? null,
     },
-    welcomeUsed,
+    welcomeUsed: welcomeFree + welcomePaid,
+    free: free.state,
+    planKey,
     planUsedThisMonth,
     capReached,
     now,
