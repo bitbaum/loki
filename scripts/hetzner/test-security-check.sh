@@ -190,6 +190,14 @@ reset_log; rm -f "$MON/state/security/hourly_restic"; RESTIC_TIME="$(date -u -d 
 grep -q "OFFSITE BACKUP STALE" "$ALERT_LOG" && ok "stale offsite backup is reported" || bad "stale backup missed"
 rm -f "$MON/state/security/hourly_restic"; run
 [ "$(count 'RECOVERED: OFFSITE BACKUP STALE')" -eq 1 ] && ok "fresh snapshot recovers" || bad "backup recovery missing"
+# The job moved its settings on 2026-12-06 and the check fell silent: either file is read, and none is an alert.
+mkdir -p "$R/etc/restic"; mv "$R/opt/backups/restic.env" "$R/etc/restic/restic.env"
+reset_log; rm -f "$MON/state/security/hourly_restic"; RESTIC_TIME="$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)" run
+grep -q "OFFSITE BACKUP STALE" "$ALERT_LOG" && ok "stale backup is reported from /etc/restic too" || bad "settings in /etc/restic not read"
+mv "$R/etc/restic/restic.env" "$R/kept.env"
+rm -f "$MON/state/security/hourly_restic"; run
+grep -q "OFFSITE BACKUP" "$ALERT_LOG" && ok "no settings is not silence" || bad "no settings said nothing"
+mv "$R/kept.env" "$R/etc/restic/restic.env"; rm -f "$MON/state/security/hourly_restic"; run
 
 reset_log; touch -d '9 days ago' "$R/var/run/reboot-required"; run; run
 [ "$(count 'REBOOT PENDING')" -eq 1 ] && ok "week-old reboot-required: one message" || bad "reboot count $(count 'REBOOT PENDING')"

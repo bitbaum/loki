@@ -3,6 +3,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 import { execSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { UNKNOWN_ADDRESS_HEADER } from "./src/config/app-addresses";
 import { WIRED_REDIRECTS } from "./src/config/redirects";
 
 // Build-time version stamp — baked into the client bundle as NEXT_PUBLIC_* so
@@ -106,6 +107,21 @@ const nextConfig: NextConfig = {
     // the server used the configured one: the same date drawn two ways, and a
     // hydration error on every page that shows one (see lib/constants/locale.ts).
     NEXT_PUBLIC_APP_LOCALE: process.env.APP_LOCALE ?? process.env.LOKI_LOCALE ?? "",
+  },
+  // An address the proxy marked as nothing is the page-not-found page, before
+  // any page of that name is looked for (src/config/app-addresses.ts).
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/:path*",
+          has: [{ type: "header", key: UNKNOWN_ADDRESS_HEADER }],
+          destination: "/page-not-found",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async redirects() {
     // Assembled so the repo carries no literal of the retired product name.

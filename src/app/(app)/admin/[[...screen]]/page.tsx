@@ -12,6 +12,8 @@ import { deckLine } from "@/lib/business/deck";
 import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
 import { loadBusinessModel } from "@/lib/admin/business-model";
 import { defineBackOffice, mayOpen, screenOf } from "@bitbaum/adminkit";
+import { numbersScreen, usageReport } from "@bitbaum/adminkit/numbers";
+import { Numbers } from "@bitbaum/adminkit/numbers/react";
 import { BackOfficeFrame } from "@bitbaum/adminkit/react";
 import type { ReactNode } from "react";
 import { StudioRequests } from "@/components/studio/StudioRequests";
@@ -27,6 +29,7 @@ import { isMailConfigured } from "@bitbaum/mail-kit";
 import { readiness } from "@/lib/admin/readiness";
 import { ReadinessList } from "@/components/admin/ReadinessList";
 import { PeopleList } from "@/components/admin/PeopleList";
+import { loadUsageFacts } from "@/db/queries/usage-facts";
 import { waitlistCounts } from "@/db/queries/waitlist";
 import { businessFigures, nowCards } from "@/lib/admin/overview";
 import { loadAdminMetrics } from "@/lib/admin-metrics/load";
@@ -43,6 +46,7 @@ const DAY = 24 * 3_600_000;
 const OFFICE = defineBackOffice({
   product: "Loki",
   screens: [
+    numbersScreen("Loki"),
     {
       id: "presentations",
       title: "Presentations",
@@ -93,6 +97,7 @@ const LEADS: Record<string, string> = {
   overview: "Only you see this. What is recorded, and where each figure comes from.",
   inbox: "Briefs and builder applications sent to the studio.",
   people: "Who can sign up, and everybody who has.",
+  numbers: "Who signs up, who uses Loki and what for. Your own use is left out.",
   health: "What each door needs on this server, and whether it is there.",
 };
 
@@ -311,6 +316,11 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
         </section>
       </>
     );
+  },
+
+  numbers: async () => {
+    const facts = await loadUsageFacts().catch(() => null);
+    return <Numbers report={facts && usageReport(facts, new Date())} base="/admin" Link={Link} />;
   },
 
   presentations: async () => (
