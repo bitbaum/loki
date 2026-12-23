@@ -16,6 +16,7 @@ import {
   siteThemeSchema,
   type SiteSpec,
 } from "@bitbaum/sitekit";
+import { telHref } from "@/lib/sites/contact";
 import { longestWordCss, lookShapeCss } from "@/lib/sites/looks";
 import { SITE_CSS } from "@/lib/sites/render/site-css.generated";
 
@@ -91,6 +92,21 @@ export function addressLinks(html: string): string {
       .replace(/&amp;/g, "&");
     const to = `https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(plain).replace(/'/g, "%27")}`;
     return `${open}<a href="${to}" target="_blank" rel="noopener noreferrer">${text}</a>${close}`;
+  });
+}
+
+/**
+ * A phone number or an email standing alone in a list (contact.ts) can be
+ * tapped too. The whole value must be one: a year or a price is neither.
+ */
+export function contactLinks(html: string): string {
+  return html.replace(/(<dd[^>]*>)([^<]+)(<\/dd>)/g, (whole, open, text, close) => {
+    const href = /^[^\s@&"]+@[^\s@&"]+\.[a-z]{2,}$/i.test(text)
+      ? `mailto:${text}`
+      : /^\+?[\d\s()./-]+$/.test(text) && text.replace(/\D/g, "").length >= 9
+        ? telHref(text)
+        : null;
+    return href ? `${open}<a href="${href}">${text}</a>${close}` : whole;
   });
 }
 
@@ -178,7 +194,7 @@ export async function renderSitePage(
   const { name, tagline } = s.chrome;
   const title = page.path ? `${page.title} · ${name}` : `${name} — ${tagline}`;
   const description = page.intro ?? tagline;
-  const html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${input.noindex ? '<meta name="robots" content="noindex, nofollow">' : ""}<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website">${input.cardUrl ? `<meta property="og:image" content="${esc(input.cardUrl)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ""}<link rel="icon" href="${tabIcon(name, accent, onAccent)}"><meta property="og:site_name" content="${esc(name)}"><style>${SITE_CSS}</style>${themeCss ? `<style>${themeCss}</style>` : ""}</head><body class="flex min-h-screen flex-col">${addressLinks(mountLinks(body, input.basePath))}</body></html>`;
+  const html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${input.noindex ? '<meta name="robots" content="noindex, nofollow">' : ""}<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website">${input.cardUrl ? `<meta property="og:image" content="${esc(input.cardUrl)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ""}<link rel="icon" href="${tabIcon(name, accent, onAccent)}"><meta property="og:site_name" content="${esc(name)}"><style>${SITE_CSS}</style>${themeCss ? `<style>${themeCss}</style>` : ""}</head><body class="flex min-h-screen flex-col">${contactLinks(addressLinks(mountLinks(body, input.basePath)))}</body></html>`;
   return { ok: true, html };
 }
 

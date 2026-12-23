@@ -89,6 +89,20 @@ export const FIRST_SITE_COPY = {
   noChangesLeft:
     "No changes left on this site from Loki. You can still edit it yourself once it is its own project.",
 
+  contactTitle: "Phone, email, address and hours",
+  contactNone: "Visitors cannot reach you yet",
+  contactLead:
+    "Fill in what you want visitors to use. It goes on the site exactly as you write it. Empty a field to take it off.",
+  contactPhone: "Phone",
+  contactEmail: "Email",
+  contactAddress: "Address",
+  contactHours: "Opening hours, one line each",
+  contactHoursHint: "Tue–Fri 09:00–18:30",
+  contactSave: "Put it on the site",
+  contactSaving: "Saving…",
+  contactSaved: "It is on the preview.",
+  contactFailed: "That did not save. Try again.",
+
   publish: "Put it online",
   publishing: "Putting it online…",
   published: "It is online",

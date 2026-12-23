@@ -26,6 +26,10 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   buttons a thumb finds. An address opens the map. A shared link shows a
   picture with the name and colours of the site. Sites you already have get it
   too.
+- **Visitors can reach you from your site.** {#site-contact}
+  Under the preview, fill in your phone number, email, address and opening
+  hours. They go on the site at once, as you write them, with buttons to call
+  and write. It uses none of your changes, and your agent can do it too.
 
 ## 2026-12-21 — New session reads the machine
 

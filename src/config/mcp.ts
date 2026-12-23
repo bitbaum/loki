@@ -64,6 +64,7 @@ export const MCP_TOOL_SCOPES = {
   loki_sites: MCP_SCOPE.chat,
   loki_build_site: MCP_SCOPE.act,
   loki_change_site: MCP_SCOPE.act,
+  loki_site_contact: MCP_SCOPE.act,
   loki_publish_site: MCP_SCOPE.act,
 } as const satisfies Record<string, McpScope>;
 
@@ -114,7 +115,7 @@ export const MCP_MESSAGE_MAX_CHARS = 4000;
 export const MCP_SERVER_INSTRUCTIONS = [
   `${APP_NAME} is the owner's execution layer: it holds their registered software projects, the AI agent fleet that works on them, their calendar, and an approval queue for anything done in their name.`,
   "Use ask_loki for questions about their projects, fleet activity, people, commitments or schedule — it answers from their own records.",
-  "Use loki_build_site to write the owner a website from their own words: no repository, builder or approval needed, and there is a private link to open at once. Follow it with loki_sites, change it with loki_change_site, and put it online with loki_publish_site only when they say so.",
+  "Use loki_build_site to write the owner a website from their own words: no repository, builder or approval needed, and there is a private link to open at once. Follow it with loki_sites, put the phone number, email, address and opening hours the owner gives you on it with loki_site_contact, change anything else with loki_change_site, and put it online with loki_publish_site only when they say so.",
   "Use loki_projects to find the exact project name before loki_dispatch, which sends a coding task to that project's agent; the outcome arrives later as a notification, so do not poll for it.",
   "Use loki_sessions to see which agent sessions are open on the owner's builders, and loki_session_read to read what a session's terminal shows now: that is how to read an agent's answer after loki_dispatch. Give the owner the session's link when they want to look or type themselves.",
   "Use loki_handoff_read before you work on a project yourself: what the last sessions did, what comes next, and the notes other agents left. When you stop, leave yours with loki_handoff_write, so the next agent, whichever AI tool it is, can go on from there.",

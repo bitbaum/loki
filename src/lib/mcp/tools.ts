@@ -21,6 +21,7 @@ import {
 } from "@/config/mcp";
 import { FIRST_SITE } from "@/config/first-site";
 import type { HandoffRead, McpCaller, McpServices, SiteView } from "@/lib/mcp/types";
+import { siteContactSchema, type ContactField } from "@/lib/sites/contact";
 import { BROWSER_RECIPES, BROWSER_RECIPE_IDS } from "@/config/browser-tasks";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
@@ -95,6 +96,13 @@ export function resolveActionId(
   };
 }
 
+const CONTACT_NAMES: Record<ContactField, string> = {
+  phone: "a phone number",
+  email: "an email address",
+  address: "an address",
+  hours: "opening hours",
+};
+
 /** What an agent may truthfully say about a site right now. */
 function describeSite(s: SiteView): string {
   const building = s.build?.status === "running";
@@ -110,6 +118,11 @@ function describeSite(s: SiteView): string {
     s.online
       ? `Online for everyone: ${s.publicUrl}${s.unpublishedChanges ? " (the preview has newer changes that are not online yet)" : ""}`
       : "Not online yet: only the preview link opens it.",
+    ...(s.missingContact.length
+      ? [
+          `Visitors cannot find: ${s.missingContact.map((f) => CONTACT_NAMES[f]).join(", ")}. Ask the owner which of these they want on the site, then use loki_site_contact.`,
+        ]
+      : []),
     ...(s.changesLeft === null ? [] : [`Changes left: ${s.changesLeft}.`]),
   ].join("\n");
 }
@@ -243,6 +256,26 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         `Loki is making the change to ${picked.name}. It will show in the preview, ${picked.previewUrl}. Use loki_sites to see when it is done.`,
         { siteId: picked.id, previewUrl: picked.previewUrl },
       );
+    },
+  }),
+
+  loki_site_contact: define({
+    title: "Put contact details on a website",
+    description:
+      "Put the owner's phone number, email, address or opening hours on a website Loki wrote, exactly as given: visitors get buttons to call and write, and a map link. Shows in the preview at once and uses none of the site's limited changes. Pass only what the owner told you; details you leave out stay as they are, and an empty value takes one off. The public site stays as it was until loki_publish_site.",
+    input: siteContactSchema.extend({ site: SITE_ID }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run({ site, ...contact }, { userId, services }) {
+      const picked = pickSite(await services.sites(userId), site);
+      if (typeof picked === "string") return toolError(picked);
+      if (!Object.values(contact).some((v) => v !== undefined))
+        return toolError("Pass at least one of phone, email, address or hours.");
+      const saved = await services.siteContact(userId, picked.id, contact);
+      if (!saved.ok) return toolError(saved.error);
+      return text(`It is on the preview of ${picked.name}: ${picked.previewUrl}`, {
+        siteId: picked.id,
+        previewUrl: picked.previewUrl,
+      });
     },
   }),
 
