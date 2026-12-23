@@ -8,7 +8,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { comparePageChecks, isOutsideImage } from "../hetzner/page-check-compare.mjs";
+import {
+  comparePageChecks,
+  isOutsideImage,
+  shorterOnPurpose,
+} from "../hetzner/page-check-compare.mjs";
 
 const good = {
   ok: true,
@@ -91,6 +95,54 @@ assert.match(worse({ textLength: 400 }).regressions[0]!, /text disappeared/);
 assert.match(worse({ headings: 0 }).regressions.join(" "), /every heading disappeared/);
 assert.deepEqual(worse({ textLength: 600 }).regressions, [], "a 40% edit is an edit, not a wipe");
 
+// A redesign is not a wipe: heidi#573 made the phone home page two screens instead of
+// eleven on purpose and was rolled back for it (2026-12-23). A product may say so, until a date.
+{
+  const on = { shorterOnPurpose: true };
+  const shorter = comparePageChecks(good, { ...good, textLength: 300 }, on);
+  assert.deepEqual(shorter.regressions, [], "declared shorter is not rolled back");
+  assert.match(shorter.notes.join(" "), /declared on purpose/, "but it is said");
+  assert.match(
+    comparePageChecks(good, { ...good, textLength: 300 }).regressions[0]!,
+    /text disappeared/,
+    "undeclared, it still is",
+  );
+  assert.match(
+    comparePageChecks(good, { ...good, textLength: 120 }, on).regressions[0]!,
+    /text disappeared/,
+    "an empty page is never on purpose",
+  );
+  assert.match(
+    comparePageChecks(good, { ...good, textLength: 300, headings: 0 }, on).regressions.join(" "),
+    /text disappeared.*every heading|every heading/,
+    "nor a page without headings",
+  );
+  for (const patch of [
+    { overflowX: true },
+    { errors: 1 },
+    { brokenImages: 1 },
+    { ok: false, status: 500 },
+  ])
+    assert.equal(
+      comparePageChecks(good, { ...good, textLength: 300, ...patch }, on).regressions.length,
+      1,
+      "every other rule still rolls back",
+    );
+
+  const now = new Date("2026-12-24T10:00:00Z");
+  assert.equal(shorterOnPurpose("2026-12-24", now).accepted, true, "the day itself");
+  assert.equal(shorterOnPurpose("2026-12-30", now).accepted, true, "a few days ahead");
+  assert.equal(shorterOnPurpose("2026-12-23", now).accepted, false, "it ends by itself");
+  assert.equal(shorterOnPurpose("2027-06-01", now).accepted, false, "never a standing switch-off");
+  assert.equal(shorterOnPurpose("soon", now).accepted, false);
+  assert.deepEqual(
+    shorterOnPurpose("", now),
+    { accepted: false },
+    "nothing declared, nothing said",
+  );
+  assert.deepEqual(shorterOnPurpose(undefined, now), { accepted: false });
+}
+
 // A client preview behind an access code: going behind the gate (or out from
 // behind it) is not "the text disappeared"; gated on both sides is compared.
 const gate = { ...good, textLength: 180, headings: 0, gated: true };
@@ -146,6 +198,11 @@ assert.ok(
   "before → deploy → after, in that order",
 );
 assert.match(wf, /if \[ "\$rc" -eq 2 \]; then[\s\S]*rollback\.sh/, "worse → roll back");
+assert.match(
+  wf,
+  /ACCEPT_SHORTER_PAGE_UNTIL: \$\{\{ inputs\.accept-shorter-page-until \}\}/,
+  "the declared date reaches the compare",
+);
 
 // Text in the workflow is not behaviour: the line above held while `bash -e`
 // ended the step at the compare's exit 2 and nothing was rolled back. Run the

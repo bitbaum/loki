@@ -58,6 +58,15 @@ on:
         required: false
         type: string
         default: auto
+      accept-shorter-page-until:
+        # A redesign that shortens the home page on purpose reads as "most of
+        # the page's text disappeared" and is rolled back (heidi#573). Give the
+        # last day (UTC) this is expected, at most 7 days ahead; it ends by
+        # itself. Every other page rule still rolls back. Remove it afterwards.
+        description: "YYYY-MM-DD: until then a much shorter home page is accepted as deliberate"
+        required: false
+        type: string
+        default: ""
     secrets:
       HETZNER_SSH_PRIVATE_KEY:
         required: true
@@ -466,6 +475,7 @@ jobs:
           DOMAIN: ${{ steps.app.outputs.domain }}
           TOOLING: ${{ steps.app.outputs.tooling }}
           HETZNER_IP: ${{ steps.app.outputs.ip }}
+          ACCEPT_SHORTER_PAGE_UNTIL: ${{ inputs.accept-shorter-page-until }}
         run: |
           set -uo pipefail
           dir="$RUNNER_TEMP/page-check"
