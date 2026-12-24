@@ -85,7 +85,7 @@ export async function ActivityView({
     new Date(sinceMs),
     (channel) =>
       machineNames.get(channel === "cloud" ? "cloud" : "local") ??
-      (channel === "cloud" ? "Loki Cloud" : "your computer"),
+      (channel === "cloud" ? "Loki Cloud" : "a computer"),
   ).catch(() => []);
   const selfLines = systemLines({
     watchdog,

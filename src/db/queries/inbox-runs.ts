@@ -43,7 +43,7 @@ export async function listInboxRuns(userId: string, since: Date): Promise<InboxR
     .limit(RUNS_MAX);
 }
 
-/** Put failed runs away. Scoped to the account; returns the ones it marked. */
+/** Put failed runs away. Scoped to the account; returns the project of each one it marked. */
 export async function dismissInboxRuns(
   userId: string,
   runIds: readonly string[],
@@ -56,6 +56,6 @@ export async function dismissInboxRuns(
       payload: sql`jsonb_set(COALESCE(payload, '{}'), '{inboxDismissedAt}', to_jsonb(${now.toISOString()}::text))`,
     })
     .where(and(eq(orchestrationRuns.userId, userId), inArray(orchestrationRuns.id, [...runIds])))
-    .returning({ id: orchestrationRuns.id });
-  return rows.map((row) => row.id);
+    .returning({ projectKey: orchestrationRuns.projectKey });
+  return rows.map((row) => row.projectKey);
 }

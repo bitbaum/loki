@@ -120,7 +120,7 @@ export async function listLaunches(userId: string, since: Date): Promise<LaunchF
     // The home terminal opens by itself; it is not a start somebody made. Work
     // handed on has a line of its own (listMoves), unless it could not start.
     if (!tab || p.home === true) return [];
-    if (text(p.takeOverFrom) && result?.ok !== false) return [];
+    if (text(p.takeOverFrom) && r.executedAt && result?.ok !== false) return [];
     const error = text(result?.error);
     const heldAt = Date.parse(text(p.heldSince) ?? "");
     const reason = p.heldLane ?? p.heldReason ?? null;

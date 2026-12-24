@@ -149,7 +149,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       group: "suggested-fixes",
       who: title(row.projectName),
       text: short(plain(row.suggestion)),
-      ...(row.suggestion.length > LINE_MAX ? { detail: row.suggestion } : {}),
+      // The whole of it, as it was written, whenever the line is not that.
+      ...(short(plain(row.suggestion)) !== row.suggestion ? { detail: row.suggestion } : {}),
       at: row.createdAt.toISOString(),
       action: "Approve fix",
       href: feedbackHref(row.projectName, row.id),
@@ -226,7 +227,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       group: "alerts",
       who: title(baseProjectKey(m.from)),
       text: short(plain(m.re || m.body)),
-      ...(m.re || m.body.length > LINE_MAX ? { detail: m.body } : {}),
+      ...(short(plain(m.re || m.body)) !== m.body ? { detail: m.body } : {}),
       at: new Date(Number.isFinite(sent) ? sent : now).toISOString(),
       action: "Read",
       href: projectHref(m.from),

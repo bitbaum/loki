@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { dismissInboxRuns } from "@/db/queries/inbox-runs";
 import { getPromptsByRunIds } from "@/db/queries/prompt-history";
+import { resolveEscalation } from "@/db/queries/run-escalations";
 import { promptDisplay } from "@/lib/activity-status";
 import { getSessionUserId } from "@/lib/session";
 import { isValidUuid } from "@/lib/utils";
@@ -38,5 +39,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError("Say which runs to put away.", 400);
   const done = await dismissInboxRuns(userId, parsed.data.runIds);
   if (done.length === 0) return jsonError("No such runs.", 404);
+  // This line also speaks for the "runs in a row failed" alert (lib/inbox/subject),
+  // so deciding it closes that ladder, as putting the alert away does.
+  for (const projectKey of new Set(done)) await resolveEscalation(userId, projectKey, "manual");
   return jsonOk({ dismissed: done.length });
 }
