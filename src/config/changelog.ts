@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.98",
+    tag: "fleet-runner-v0.8.98",
+    date: "2026-12-24T18:00:00Z",
+    highlights: [
+      "Loki Desktop looks for a new version every few hours, also when it stays open for days. Before, it looked only when it started.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.97",
     tag: "fleet-runner-v0.8.97",
     date: "2026-12-24T14:00:00Z",
