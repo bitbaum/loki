@@ -37,11 +37,7 @@ export default async function HabitsPage() {
         (bestStreak >= 2 ? ` Longest streak: ${bestStreak} days.` : "");
 
   return (
-    <PageLayout
-      title="Habits"
-      subtitle="Daily streaks."
-      action={<NewHabitButton trigger="page-action" />}
-    >
+    <PageLayout title="Habits" action={<NewHabitButton trigger="page-action" />}>
       <PrivateAreaNote />
       {habits.length === 0 ? (
         <EmptyState

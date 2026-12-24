@@ -21,8 +21,8 @@ assert.deepEqual(
   [
     ["Why Loki", "/why"],
     ["Pricing", "/pricing"],
-    ["Thoughts", "/thoughts"],
     ["Docs", "/docs"],
+    ["Thoughts", "/thoughts"],
     ["Download", "/download"],
   ],
 );

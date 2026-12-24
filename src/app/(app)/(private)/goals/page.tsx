@@ -32,11 +32,7 @@ export default async function GoalsPage() {
   const abandonedGoals = goalTree.filter((g) => g.status === GOAL_STATUS.ABANDONED);
 
   return (
-    <PageLayout
-      title="Goals"
-      subtitle="Your personal goals."
-      action={<NewGoalButton goals={activeGoals} trigger="page-action" />}
-    >
+    <PageLayout title="Goals" action={<NewGoalButton goals={activeGoals} trigger="page-action" />}>
       <PrivateAreaNote />
       {goalTree.length === 0 ? (
         <EmptyState
