@@ -5,6 +5,7 @@ import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { fact, isLiveWork, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
 import { aiToolStatusOf } from "@/lib/status/model";
+import { buildReaderFor } from "@/lib/prd/build-evidence";
 import { loadPrdPage } from "@/lib/prd/load";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { readLocalPrd } from "@/lib/prd/local-checkout";
@@ -29,6 +30,7 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
       const page = await loadPrdPage({
         gitUrl: p.gitUrl,
         keptFor: keptChangesOf(userId, p.gitUrl),
+        build: buildReaderFor(userId, p.gitUrl, p.liveUrl),
       }).catch(() => null);
       if (!page || page.state !== "ready") {
         const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;

@@ -175,7 +175,10 @@ export function buildPrdPage(input: {
       : {}),
     problems: [
       ...prd.problems,
-      ...staleNowEntries(input.nowList ?? [], evidence.pullRequests),
+      ...staleNowEntries(input.nowList ?? [], [
+        ...evidence.pullRequests,
+        ...(evidence.mergedPulls ?? []).map((number) => ({ number, state: "merged" as const })),
+      ]),
       ...(input.unread ?? []),
     ],
     batchBranch: evidence.batchBranch,

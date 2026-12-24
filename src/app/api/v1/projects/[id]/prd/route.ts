@@ -10,6 +10,7 @@ import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSection } from "@/lib/prd/load";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
+import { buildReaderFor } from "@/lib/prd/build-evidence";
 import { projectStateKeys } from "@/lib/project-build-status";
 import { getSessionUserId } from "@/lib/session";
 
@@ -37,6 +38,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
 
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
+  const build = buildReaderFor(userId, gitUrl, dossier.userProject?.liveUrl);
 
   // `?section=<n>`: one section of the PRD as written, for "Read the full
   // PRD". The same authorization as the page: it is this project's file.
@@ -45,7 +47,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (slug !== undefined && !/^[\w.-]{1,150}$/.test(slug))
     return jsonError("Invalid plan", 400, { code: "invalid-plan" });
   // `?catalog=progress`: the same list with each plan's version and progress.
-  if (query.get("catalog") === "progress") return jsonOk({ plans: await loadPrdPlans({ gitUrl }) });
+  if (query.get("catalog") === "progress")
+    return jsonOk({ plans: await loadPrdPlans({ gitUrl, build }) });
   if (query.get("catalog") === "1") return jsonOk({ slugs: await listProjectPrds(gitUrl) });
   const wanted = query.get("section");
   if (wanted !== null) {
@@ -93,6 +96,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const prd = await loadPrdPage({
     gitUrl,
     slug,
+    build,
     keptFor: keptChangesOf(userId, gitUrl),
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),

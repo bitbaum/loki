@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { buildCommit } from "@/lib/build-ref";
+import type { CommitTests } from "@/lib/prompts/commit-checks";
 import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 import {
   listPrds,
@@ -23,8 +24,8 @@ import {
   liveCheck,
   mergedFrom,
   pickPrdFile,
+  pullNumberOf,
   readBatchBranch,
-  readBranchCommits,
   readChecks,
   readDefaultBranch,
   readOpenBranches,
@@ -32,15 +33,17 @@ import {
   readStatusLists,
   readWalks,
 } from "./mirror";
+import type { BuildReader } from "./build-evidence";
+import { clearHistory, readHistory, type BranchHistory } from "./history";
 import { layItemChanges, type KeptChange } from "./item-layer";
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
 import { splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
 import { nowEntries } from "./now-block";
 import type { PrdPlanSummary } from "./at-a-glance";
-import { parsePrd, type ParsedPrd } from "./parse";
+import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
-import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
+import { mergeOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
 
 export const PRD_PRIVATE_ROOT_ENV = "LOKI_PRD_PRIVATE_ROOT";
 
@@ -121,7 +124,7 @@ const PLANS_READ = 8;
  * keeps its name.
  */
 export async function loadPrdPlans(
-  input: Omit<PrdFileInput, "slug"> & { now?: Date },
+  input: Omit<PrdFileInput, "slug"> & { now?: Date; build?: BuildReader },
 ): Promise<PrdPlanSummary[]> {
   const slugs = await listProjectPrds(input.gitUrl, input.fetcher, input.privateRoot);
   if (slugs.length < 2) return [];
@@ -154,6 +157,11 @@ type Mirrored =
       unread: string[];
       statusLists: PrdStatusList[];
       sections: PrdSection[];
+      repoPath: string;
+      /** The branch production is built from, as far as it is read. */
+      history: BranchHistory | null;
+      /** What the mirror says of a commit's tests, asked once per read. */
+      mirrorTests: Map<string, Promise<PrdTestResult | null>>;
     }
   | { state: "no-prd"; batchBranch: string | null }
   | { state: "file-unreadable"; looked: string };
@@ -161,6 +169,7 @@ const cache = new Map<string, { at: number; result: Mirrored }>();
 
 export function clearPrdCache(): void {
   cache.clear();
+  clearHistory();
 }
 
 export async function loadPrdPage(input: {
@@ -173,6 +182,8 @@ export async function loadPrdPage(input: {
   sessionRows?: SessionStateRow[];
   /** Is this commit in the production build? Null when not known. */
   isLive?: (commit: string) => boolean | null;
+  /** Asks GitHub for the tests and the site for its version (build-evidence). */
+  build?: BuildReader;
   fetcher?: typeof fetch;
   privateRoot?: string;
   /** The reader's own kept changes to this PRD's items (item-layer). */
@@ -202,10 +213,15 @@ export async function loadPrdPage(input: {
   const prd = { ...mirrored.prd, items: layItemChanges(mirrored.prd.items, kept) };
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
   const read = readSessions(input.sessionRows ?? [], known);
+  const [proof, isLive] = await Promise.all([
+    readProof(mirrored, prd.items, input.build, fetcher),
+    input.isLive ?? readIsLive(mirrored.history, input.build),
+  ]);
   const evidence: PrdEvidence = {
     ...mirrored.evidence,
+    ...proof,
     sessions: [...(input.sessions ?? []), ...read.sessions],
-    isLive: input.isLive ?? mirrored.evidence.isLive,
+    isLive,
   };
   return {
     state: "ready",
@@ -224,6 +240,66 @@ export async function loadPrdPage(input: {
       now,
     }),
   };
+}
+
+type Ready = Extract<Mirrored, { state: "ready" }>;
+
+/**
+ * The tests on the merge each item's proof is read on. GitHub is asked first;
+ * the mirror's own statuses are the fallback. A commit neither knows about gets
+ * the reason, never a result.
+ */
+async function readProof(
+  mirrored: Ready,
+  items: readonly PrdItem[],
+  build: BuildReader | undefined,
+  fetcher: typeof fetch,
+): Promise<Pick<PrdEvidence, "tests" | "testGaps">> {
+  const merges = new Map<string, { pull: number | null; items: string[] }>();
+  for (const item of items) {
+    const merge = mergeOf(item, mirrored.evidence);
+    if (!merge?.mergeCommit) continue;
+    const had = merges.get(merge.mergeCommit);
+    if (had) had.items.push(item.id);
+    else merges.set(merge.mergeCommit, { pull: merge.number, items: [item.id] });
+  }
+  const asked = build
+    ? await build
+        .tests([...merges].map(([sha, { pull }]) => ({ sha, pull })))
+        .catch((): Map<string, CommitTests> => new Map())
+    : undefined;
+  const tests: Record<string, PrdTestResult[]> = {};
+  const testGaps: NonNullable<PrdEvidence["testGaps"]> = {};
+  await Promise.all(
+    [...merges].map(async ([commit, { items: ids }]) => {
+      const said = asked?.get(commit);
+      let result: PrdTestResult | null = null;
+      if (said?.state === "passed" || said?.state === "failed") {
+        result = { commit, passed: said.state === "passed", on: said.on };
+      } else if (!said) {
+        let once = mirrored.mirrorTests.get(commit);
+        if (!once) {
+          once = readChecks(mirrored.repoPath, commit, fetcher);
+          mirrored.mirrorTests.set(commit, once);
+        }
+        result = await once;
+      }
+      if (result) for (const id of ids) (tests[id] ??= []).push(result);
+      else if (said) testGaps[commit] = said.state === "running" ? "running" : "not-run";
+      else if (build) testGaps[commit] = asked === null ? "not-connected" : "not-read";
+    }),
+  );
+  return { tests, testGaps };
+}
+
+/** Compared with the commit this server runs, or the one the project's site names. */
+async function readIsLive(history: BranchHistory | null, build: BuildReader | undefined) {
+  if (!history) return () => null;
+  const has = (sha: string) =>
+    history.commits.some((c) => c.sha.startsWith(sha) || sha.startsWith(c.sha));
+  const own = buildCommit();
+  const running = own && has(own) ? own : ((await build?.live().catch(() => null)) ?? null);
+  return liveCheck(history.commits, running, history.complete);
 }
 
 /**
@@ -361,6 +437,7 @@ async function readMirrored(
     defaultBranch: null,
   };
   let statusLists: PrdStatusList[] = [];
+  let history: BranchHistory | null = null;
 
   if (!batchBranch) {
     unread.push("The repository's branches could not be read, so no build evidence is shown.");
@@ -368,17 +445,27 @@ async function readMirrored(
     // What is merged: on the batch branch, and on the branch production is
     // built from (an item released by itself never passes through the batch).
     const defaultBranch = await readDefaultBranch(repoPath, fetcher);
-    const [batchCommits, defaultCommits, walks] = await Promise.all([
-      readBranchCommits(repoPath, batchBranch, fetcher),
+    const [batch, published, walks] = await Promise.all([
+      readHistory(repoPath, batchBranch, fetcher),
       defaultBranch && defaultBranch !== batchBranch
-        ? readBranchCommits(repoPath, defaultBranch, fetcher)
+        ? readHistory(repoPath, defaultBranch, fetcher)
         : Promise.resolve(null),
       readWalks(repoPath, defaultBranch ?? batchBranch, fetcher),
     ]);
+    const batchCommits = batch?.commits ?? null;
+    const defaultCommits = published?.commits ?? null;
     if (batchCommits === null) unread.push(`The commits on ${batchBranch} could not be read.`);
-    const onDefault = defaultCommits ?? (defaultBranch === batchBranch ? batchCommits : null);
+    history = published ?? (defaultBranch === batchBranch ? batch : null);
+    for (const read of [batch, published]) {
+      if (!read || read.complete) continue;
+      unread.push(
+        `${read.commits.length} commits are read so far and older ones are still coming in, so an item that was built earlier can show too little for a minute.`,
+      );
+    }
     evidence.defaultBranch = defaultBranch;
-    evidence.isLive = liveCheck(onDefault, buildCommit());
+    evidence.mergedPulls = [...(batchCommits ?? []), ...(defaultCommits ?? [])].flatMap(
+      (c) => pullNumberOf(c.title) ?? [],
+    );
     const linked = new Set(prd.items.flatMap((i) => i.linked ?? []));
     const merged = [
       ...(defaultCommits ? mergedFrom(defaultCommits, defaultBranch!, linked) : []),
@@ -413,37 +500,6 @@ async function readMirrored(
     ).flat();
     if (walks === null) unread.push("The walk folders could not be read.");
     else evidence.walks = walks;
-
-    // Checks, once per merge commit that an item of this PRD needs.
-    const known = new Set(prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]));
-    const wanted = new Map<string, string[]>();
-    for (const pr of merged) {
-      if (!pr.mergeCommit) continue;
-      const ids = [
-        ...itemIdsOf(pr).filter((id) => known.has(id)),
-        // An item the file links to this pull request reads the same checks.
-        ...prd.items
-          .filter((i) => pr.number !== null && i.linked?.includes(pr.number))
-          .map((i) => i.id),
-      ];
-      if (ids.length > 0 && !wanted.has(pr.mergeCommit)) wanted.set(pr.mergeCommit, ids);
-    }
-    const results = await Promise.all(
-      [...wanted.keys()].map((commit) => readChecks(repoPath, commit, fetcher)),
-    );
-    const tests: Record<string, PrdTestResult[]> = {};
-    [...wanted.values()].forEach((ids, i) => {
-      const result = results[i];
-      if (!result) return;
-      for (const id of ids) (tests[id] ??= []).push(result);
-    });
-    // An alias row reads its checks under its first ID.
-    for (const item of prd.items) {
-      for (const alias of item.alsoKnownAs) {
-        if (tests[alias]) (tests[item.id] ??= []).push(...tests[alias]);
-      }
-    }
-    evidence.tests = tests;
   }
 
   return {
@@ -454,5 +510,8 @@ async function readMirrored(
     unread,
     statusLists,
     sections: splitSections(chosen.text),
+    repoPath,
+    history,
+    mirrorTests: new Map(),
   };
 }

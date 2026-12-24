@@ -7,6 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearPrdCache, listProjectPrds, loadPrdPage } from "@/lib/prd/load";
+import type { BuildReader } from "@/lib/prd/build-evidence";
+import type { CommitTests } from "@/lib/prompts/commit-checks";
 import { pickPrdFile, readBranchCommits } from "@/lib/prd/mirror";
 import { phaseLabel } from "@/lib/prd/page-data";
 
@@ -162,6 +164,62 @@ async function main() {
     now,
   });
   assert.equal(live.state === "ready" && live.data.phases[1].items[0].status, "live");
+
+  // GitHub's answer about the merge, and the version the project's site names.
+  {
+    clearPrdCache();
+    const asked: Array<{ sha: string; pull?: number | null }> = [];
+    const read = (tests: BuildReader["tests"], live: string | null) =>
+      loadPrdPage({
+        gitUrl: "https://github.com/acme/shop",
+        fetcher: mirror(base),
+        privateRoot: "",
+        build: { tests, live: async () => live },
+        now,
+      });
+    const item = (page: Awaited<ReturnType<typeof read>>, id: string) => {
+      assert.equal(page.state, "ready");
+      const found =
+        page.state === "ready"
+          ? page.data.phases.flatMap((p) => p.items).find((i) => i.id === id)
+          : undefined;
+      assert.ok(found, id);
+      return found;
+    };
+    const passing: BuildReader["tests"] = async (commits) => {
+      asked.push(...commits);
+      return new Map<string, CommitTests>(
+        commits.map((c) => [c.sha, { state: "passed", on: "pull-request" }]),
+      );
+    };
+    const proven = await read(passing, "bbb");
+    assert.deepEqual(asked, [
+      { sha: "bbb", pull: 11 },
+      { sha: "aaa", pull: 12 },
+    ]);
+    assert.equal(item(proven, "R0.1").status, "live", "merged, tested, walked, and in the build");
+    assert.equal(item(proven, "R1").status, "verified", "merged after the build that runs");
+
+    const running = await read(
+      async () => new Map<string, CommitTests>([["bbb", { state: "running", on: "commit" }]]),
+      null,
+    );
+    assert.equal(item(running, "R0.1").status, "built");
+    assert.ok(item(running, "R0.1").chips.some((c) => c.label === "Tests still running"));
+    // Nobody could be asked: said as that, and never a pass.
+    const nobody = await read(async () => null, null);
+    assert.equal(item(nobody, "R0.1").status, "built");
+    assert.ok(
+      item(nobody, "R0.1").chips.some((c) => c.label === "Tests not read: GitHub is not connected"),
+    );
+    clearPrdCache();
+    await loadPrdPage({
+      gitUrl: "https://github.com/acme/shop.git",
+      fetcher: mirror(base),
+      privateRoot: "",
+      now,
+    });
+  }
 
   // A second read inside a minute does not call the mirror again.
   {
