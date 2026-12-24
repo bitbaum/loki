@@ -10,8 +10,6 @@ import { z } from "zod";
 export const MAX_ATTACHMENTS = 5;
 /** Max characters per text file — inline in the prompt. */
 export const MAX_ATTACHMENT_CHARS = 100_000;
-/** Max raw image bytes before base64 (~4MB Groq vision cap after encoding). */
-export const MAX_IMAGE_BYTES = 2_800_000;
 
 const IMAGE_MIME = /^image\/(jpeg|jpg|png|gif|webp)$/i;
 
@@ -52,18 +50,6 @@ export function normalizeAttachment(raw: z.infer<typeof AttachmentBodySchema>): 
   }
   const content = "content" in raw ? raw.content : "";
   return { kind: "text", name: raw.name, content };
-}
-
-/** `data:image/png;base64,AAAA` → `AAAA`. FileReader hands back a data URL;
- *  the wire format carries raw base64. Lives here rather than in a composer so
- *  every surface that stages an image encodes it identically. */
-export function stripDataUrlBase64(dataUrl: string): string {
-  const i = dataUrl.indexOf(",");
-  return i >= 0 ? dataUrl.slice(i + 1) : dataUrl;
-}
-
-export function isImageMime(mime: string): boolean {
-  return IMAGE_MIME.test(mime);
 }
 
 /** Human-readable attachment list for the user bubble (filenames only). */

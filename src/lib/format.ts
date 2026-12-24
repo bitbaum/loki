@@ -1,5 +1,5 @@
 /**
- * Single source of truth for value formatting — money, counts, bytes.
+ * Single source of truth for value formatting: money and BTC.
  *
  * Date formatting lives in `lib/dates.ts` (deadlineLabel, compactRelativeDate,
  * timeAgo, secondsAgo, toLocalDateStr) — keep them separate so calendar-aware
@@ -39,18 +39,6 @@ export function formatMoney(
 }
 
 /**
- * "1'324" / "1,324" — integer thousands separator per APP_LOCALE. Accepts
- * number, bigint, or numeric string (counts from Drizzle/Postgres come back
- * as strings for bigint columns).
- */
-export function formatCount(value: number | bigint | string): string {
-  const n =
-    typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(APP_LOCALE).format(n);
-}
-
-/**
  * "0.0021" / "1.5" — BTC amount with trailing zeros trimmed, never a bare "0".
  *
  * Two components had grown their own `toFixed(8).replace(...)` chain; the
@@ -65,23 +53,4 @@ export function formatBtc(value: number): string {
   if (value < 0.00000001) return "<0.00000001";
   const trimmed = value.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
   return trimmed || "0";
-}
-
-const BYTE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
-
-/**
- * "8.9 GiB" / "512 MiB" — binary (1024-based) byte formatting. `inputUnit`
- * selects the unit of the *input* value (default "B"). Pass "MiB" when you
- * already have MiB and want GiB scaling, etc.
- */
-export function formatBytes(value: number, inputUnit: (typeof BYTE_UNITS)[number] = "B"): string {
-  if (!Number.isFinite(value)) return "—";
-  let idx = BYTE_UNITS.indexOf(inputUnit);
-  let v = value;
-  while (v >= 1024 && idx < BYTE_UNITS.length - 1) {
-    v /= 1024;
-    idx += 1;
-  }
-  const decimals = v >= 100 || idx === 0 ? 0 : 1;
-  return `${v.toFixed(decimals)} ${BYTE_UNITS[idx]}`;
 }

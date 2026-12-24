@@ -81,15 +81,6 @@ export async function countActionAuditEvents(
   return row?.n ?? 0;
 }
 
-export async function getRecentControlAuditEvents(userId: string, limit = 20) {
-  return db
-    .select()
-    .from(controlAuditEvents)
-    .where(eq(controlAuditEvents.userId, userId))
-    .orderBy(desc(controlAuditEvents.createdAt))
-    .limit(limit);
-}
-
 /** The permission level's changes per session, newest first (R57 point 5). */
 export async function listLevelChanges(userId: string, since: Date) {
   return db

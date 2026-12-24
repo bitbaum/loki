@@ -1,14 +1,9 @@
-import { postJson, patchJson } from "./fetch";
-import type { CreateCronJobBody, PatchCronJobBody } from "@/lib/crons-shared";
+import { postJson } from "./fetch";
+import type { CreateCronJobBody } from "@/lib/crons-shared";
 
-export type { CreateCronJobBody, PatchCronJobBody };
+export type { CreateCronJobBody };
 
 /** Create a new cron job via POST /api/crons */
 export function createCronJob(body: CreateCronJobBody) {
   return postJson("/api/crons", body);
-}
-
-/** Patch an existing cron job via PATCH /api/crons */
-export function patchCronJob(body: PatchCronJobBody) {
-  return patchJson("/api/crons", body);
 }
