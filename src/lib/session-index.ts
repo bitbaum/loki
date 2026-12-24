@@ -223,6 +223,38 @@ function runForTab(tab: string, runs: readonly IndexRun[]): IndexRun | null {
   );
 }
 
+/** One row per session the person runs themselves, as its tool's hook told it. */
+function hookRows(
+  hooks: readonly IndexHookSession[],
+  liveFolders: ReadonlySet<string>,
+): SessionRecord[] {
+  return hooks
+    .filter((hook) => !liveFolders.has(hook.cwd))
+    .map((hook) => ({
+      id: `hook:${hook.sessionId}`,
+      tab: null,
+      projectKey: hook.projectKey,
+      machine: "local",
+      folder: hook.cwd,
+      provider: hook.agent,
+      origin: "hook_reported",
+      liveness: "ended_resumable",
+      state: hook.endedAt === null ? "working" : "idle",
+      waitingReason: null,
+      title: null,
+      model: null,
+      effort: null,
+      runId: null,
+      sessionId: hook.sessionId,
+      lastActivityAt: iso(hook.updatedAt),
+      lastOutputAt: null,
+      children: null,
+      heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
+    }));
+}
+
 /**
  * A run that reported work after its machine last sent its list of sessions is
  * open, though it is not on that list yet. A computer sends the list every five
@@ -508,33 +540,7 @@ export function buildSessionIndex(input: {
 
   // CLI sessions the person runs themselves, reported by the CLI's hooks.
   // One that sits in a live Loki PTY's folder is that PTY, not a second row.
-  for (const hook of input.hookSessions ?? []) {
-    if (liveFolders.has(hook.cwd)) continue;
-    const open = hook.endedAt === null;
-    out.push({
-      id: `hook:${hook.sessionId}`,
-      tab: null,
-      projectKey: hook.projectKey,
-      machine: "local",
-      folder: hook.cwd,
-      provider: hook.agent,
-      origin: "hook_reported",
-      liveness: "ended_resumable",
-      state: open ? "working" : "idle",
-      waitingReason: null,
-      title: null,
-      model: null,
-      effort: null,
-      runId: null,
-      sessionId: hook.sessionId,
-      lastActivityAt: iso(hook.updatedAt),
-      lastOutputAt: null,
-      children: null,
-      heavyLockSince: null,
-      heavyLockWaitSince: null,
-      keptOpen: null,
-    });
-  }
+  out.push(...hookRows(input.hookSessions ?? [], liveFolders));
 
   // What each machine itself reports (PRD 6.5.1 point 5): the AI tools' own
   // lists and their processes. It names and corrects what is already here,

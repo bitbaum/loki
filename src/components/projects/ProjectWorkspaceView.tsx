@@ -98,6 +98,15 @@ function timeoutStreakOf(runs: ProjectWorkspaceViewProps["dossier"]["runs"]): nu
   return other === -1 ? finished.length : other;
 }
 
+/** The OrangeCat page to name first: where it takes money, then its public one. */
+function primaryOrangeCatLinkOf(links: ProjectWorkspaceViewProps["dossier"]["orangecatLinks"]) {
+  return (
+    links.find((link) => link.role === "funding") ??
+    links.find((link) => link.role === "public_profile") ??
+    links[0]
+  );
+}
+
 export function ProjectWorkspaceView({
   dossier,
   shareAction,
@@ -141,10 +150,7 @@ export function ProjectWorkspaceView({
   const timeoutStreak = timeoutStreakOf(dossier.runs);
   const latestDevLogEntry = [...(detail.devLog ?? [])].reverse()[0] ?? null;
   const nextStep = answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
-  const primaryOrangeCatLink =
-    dossier.orangecatLinks.find((link) => link.role === "funding") ??
-    dossier.orangecatLinks.find((link) => link.role === "public_profile") ??
-    dossier.orangecatLinks[0];
+  const primaryOrangeCatLink = primaryOrangeCatLinkOf(dossier.orangecatLinks);
   // One derived answer to "is something being built?", from the runner's last
   // observation and the run ledger. Both the strip at the top of Now and the
   // kickoff gate read it, so they cannot disagree about whether to offer a

@@ -71,6 +71,21 @@ const modelChoices = (tool: LaunchToolView | null | undefined) =>
     detail: tool?.modelNews?.[id],
   }));
 
+/** Has the machine look at its AI tools again, and waits for its answer. */
+async function checkAiTools(machine: string, computer: LaunchMachineView["computer"]) {
+  const response = await postJson("/api/machines/ai-tools/check", { machine, computer });
+  if (!response.ok) await throwApiError(response, "The check did not start.");
+  const { resultUrl } = (await response.json()) as { resultUrl?: string };
+  if (!resultUrl) return;
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const poll = await fetch(resultUrl, { cache: "no-store" });
+    const body = (await poll.json().catch(() => ({}))) as { status?: string; error?: string };
+    if (body.status === "ready") return;
+    if (body.status === "error") throw new Error(body.error ?? "The check failed.");
+  }
+}
+
 export function TerminalLaunch({
   activeProject,
   channel,
@@ -137,24 +152,7 @@ export function TerminalLaunch({
       setChecking(true);
       setError("");
       try {
-        const response = await postJson("/api/machines/ai-tools/check", {
-          machine: id,
-          computer,
-        });
-        if (!response.ok) await throwApiError(response, "The check did not start.");
-        const { resultUrl } = (await response.json()) as { resultUrl?: string };
-        if (resultUrl) {
-          for (let i = 0; i < 40; i++) {
-            await new Promise((r) => setTimeout(r, 1500));
-            const poll = await fetch(resultUrl, { cache: "no-store" });
-            const body = (await poll.json().catch(() => ({}))) as {
-              status?: string;
-              error?: string;
-            };
-            if (body.status === "ready") break;
-            if (body.status === "error") throw new Error(body.error ?? "The check failed.");
-          }
-        }
+        await checkAiTools(id, computer);
         const dataNext = await reload();
         setLoad({ status: "ready", data: dataNext });
       } catch (e) {
