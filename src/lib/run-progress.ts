@@ -60,19 +60,33 @@ export const RUN_IDLE_RELEASE_MINUTES = 30;
 export const RUN_WENT_QUIET_SENTENCE = `The session went quiet: no work printed for ${RUN_IDLE_RELEASE_MINUTES} minutes, so this run was closed and the next task in line could start.`;
 
 /**
+ * How long a command may run without the session printing anything and still
+ * count as work. A long verify is quiet for the better part of an hour; a
+ * server somebody left on is quiet for ever, and must not keep a working
+ * place (lib/agent-execution/lane-admission) or a run open.
+ */
+export const QUIET_COMMAND_MAX_MS = 60 * 60_000;
+
+/**
  * Whether a beat is work (lastProgressAt moves) or only a sign of life.
  *
  * A session at the builder's heavy-step lock is at work though it prints
  * nothing: it is waiting its turn for a typecheck or a test run, or running
  * one whose output goes to a file. Its run read as "gone quiet" after half an
  * hour and was closed, and the close took the session with it (2026-12-05).
+ * A command of its own is work only up to QUIET_COMMAND_MAX_MS of silence.
  */
 export function isWorkingBeat(beat: {
   outputBytes: number;
   blocked: string | null;
   busy?: string | null;
+  /** How long the session has printed nothing; unknown is not silence. */
+  quietMs?: number | null;
 }): boolean {
-  return Boolean(beat.busy) || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
+  const atWork =
+    Boolean(beat.busy) &&
+    !(beat.busy === RUN_BUSY.COMMAND && (beat.quietMs ?? 0) >= QUIET_COMMAND_MAX_MS);
+  return atWork || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
 }
 
 /**

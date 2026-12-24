@@ -61,6 +61,7 @@ import {
   sessionCommandRunning,
   sessionWatchPrefix,
 } from "../../src/lib/session-watch";
+import { commandGuardFiles, commandGuardPrefix } from "../../src/lib/command-guard";
 import { readSessionCommands, sessionWatchFile } from "../../desktop/src/main/session-work";
 
 let n = 0;
@@ -411,7 +412,7 @@ async function main() {
       "wait",
     );
     const route = readFileSync("src/app/api/control/runs/[id]/progress/route.ts", "utf8");
-    assert.match(route, /isWorkingBeat\(\{ outputBytes, blocked, busy \}\)/);
+    assert.match(route, /isWorkingBeat\(\{ outputBytes, blocked, busy, quietMs \}\)/);
     const runner = readFileSync("desktop/src/main/run-progress.ts", "utf8");
     assert.match(runner, /ptyKeepReason\(t\.tab, \{ withWork: false \}\)/);
   });
@@ -549,7 +550,7 @@ async function main() {
     assert.match(prefix, /^\{ bash -c '/);
     assert.ok(
       prefix.endsWith(
-        `' _ "$$" '/home/u/.loki/session-live/loki-x' 20 '/w/lane' </dev/null >/dev/null 2>&1 & disown; } 2>/dev/null; `,
+        `' _ "$$" '/home/u/.loki/session-live/loki-x' 20 '/w/lane' "$!" </dev/null >/dev/null 2>&1 & disown; } 2>/dev/null; `,
       ),
     );
   });
@@ -637,6 +638,56 @@ async function main() {
       assert.ok(saw >= 1, "the shell working in the session's folder was counted");
     });
   }
+
+  if (existsSync("/proc/self/stat")) {
+    await check("Loki's own memory guard is not a command the agent runs", async () => {
+      // The guard is a shell that lives as long as the session. Counted, it
+      // made every idle sealed session read as at work for six hours.
+      const wDir = join(dir, "watch-guard");
+      mkdirSync(join(wDir, "lane"), { recursive: true });
+      const record = join(wDir, "live", "record");
+      const guard = commandGuardPrefix(commandGuardFiles(wDir, "shop"), 1);
+      const watch = sessionWatchPrefix(record, 1, join(wDir, "lane"));
+      // The agent sits at its prompt until told, then runs one command.
+      const go = join(wDir, "go");
+      const stop = join(wDir, "stop");
+      const waitFor = (file: string) =>
+        `for i in $(seq 200); do [ -e "${file}" ] && break; sleep 0.2; done`;
+      const line = `${guard}${watch}${waitFor(go)}; bash -c '${waitFor(stop)}; true'; true`;
+      const session = spawn("bash", ["-c", line], { cwd: join(wDir, "lane"), stdio: "ignore" });
+      const exited = new Promise<void>((r) => session.on("exit", () => r()));
+      const counts = async (enough: (seen: number[]) => boolean) => {
+        const seen: number[] = [];
+        for (let i = 0; i < 100 && !enough(seen); i++) {
+          try {
+            const now = parseSessionCommands(readFileSync(record, "utf8"), Date.now());
+            if (now) seen.push(now.commands);
+          } catch {
+            // not written yet
+          }
+          await sleep(300);
+        }
+        return seen;
+      };
+      const idle = await counts((seen) => seen.length >= 8);
+      writeFileSync(go, "");
+      const busy = await counts((seen) => seen.some((c) => c >= 1));
+      writeFileSync(stop, "");
+      await exited;
+      assert.ok(idle.length > 0, "the watcher wrote while the agent was idle");
+      assert.equal(Math.max(...idle), 0, "an idle session runs no command");
+      assert.ok(Math.max(...busy) >= 1, "and its real command is still seen");
+    });
+  }
+
+  await check("a command silent for an hour no longer counts as a run's work", () => {
+    const beat = { outputBytes: 0, blocked: null, busy: RUN_BUSY.COMMAND };
+    assert.equal(isWorkingBeat({ ...beat, quietMs: 20 * 60_000 }), true);
+    assert.equal(isWorkingBeat({ ...beat, quietMs: null }), true, "unknown is not silence");
+    assert.equal(isWorkingBeat({ ...beat, quietMs: 60 * 60_000 }), false);
+    const lock = { ...beat, busy: RUN_BUSY.LOCK_WAIT, quietMs: 3 * 60 * 60_000 };
+    assert.equal(isWorkingBeat(lock), true, "its turn at the heavy step is still to come");
+  });
 
   await check("a commit never waits for the heavy-step lock", () => {
     const preCommit = readFileSync(".husky/pre-commit", "utf8");
