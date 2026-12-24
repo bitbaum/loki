@@ -81,6 +81,12 @@ check("a CI run names the PR and the runner", () => {
 check("a PR against next is flagged", () => {
   assert.match(unexpectedBase("next") ?? "", /next/);
   assert.equal(unexpectedBase("main"), null);
+  assert.equal(unexpectedBase("master"), null);
+  const into = (ref: string) =>
+    ciJobFromRun("a/b", { id: 1, name: "CI", pull_requests: [{ number: 7, base: { ref } }] }, null)
+      ?.baseWarning;
+  assert.equal(into("next"), "goes into next, not main");
+  assert.equal(into("main"), null);
 });
 
 check("a snapshot copies uncommitted files to persistent storage", () => {

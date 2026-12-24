@@ -452,7 +452,12 @@ function CiRow({ job }: { job: MachinesResponse["ciJobs"][number] }) {
       href={`https://github.com/${job.repo}/actions/runs/${job.id}`}
       external
       title={`${job.repo.split("/")[1] ?? job.repo} · ${job.name}`}
-      secondary={[words, when, job.pr ? `PR #${job.pr}` : null, job.runner]
+      secondary={[
+        job.failed?.length ? `Failed: ${job.failed.join(", ")}` : words,
+        when,
+        job.pr ? `PR #${job.pr}${job.baseWarning ? ` ${job.baseWarning}` : ""}` : null,
+        job.runner,
+      ]
         .filter(Boolean)
         .join(" · ")}
     />
