@@ -237,6 +237,13 @@ gone_quiet fc-ws-dddddddddddddddddddddddd "" "" \
 gone_quiet "" "$QUIET_SECS" "$SCREENS" \
   && no "a session with no name was called quiet" \
   || ok "a nameless session is never quiet"
+HOME_BOX="fc-ws-$(printf 'runner:loki-home' | sha256sum | cut -c1-24)"
+sealed_home_terminal "$HOME_BOX" \
+  && ok "the sealed home terminal never holds the restart" \
+  || no "the sealed home terminal is not recognised"
+{ sealed_home_terminal "" || sealed_home_terminal fc-ws-cccccccccccccccccccccccc; } \
+  && no "another session was taken for the home terminal" \
+  || ok "another session is not the home terminal"
 grep -q 'between_runs "$name" "$open" .* && gone_quiet "$name" "$quiet" "$screens"' "$SCRIPT" \
   && ok "a still screen lets a restart through only between runs" \
   || no "count_agents no longer asks both between_runs and gone_quiet"
@@ -283,5 +290,12 @@ PROC_ROOT="$fake" home_terminal 11 \
 [ "$(PROC_ROOT="$fake" session_name 11)" = heidi ] \
   && ok "a waiting session is named by its tab" \
   || no "a waiting session has no name"
+mkdir -p "$fake/12"
+printf 'HOME=%s\0LOKI_TAB=loki-home\0' "$fake/home/u" > "$fake/12/environ"
+ln -s "$fake/work" "$fake/12/cwd"
+PROC_ROOT="$fake" home_terminal 12 \
+  && ok "the home terminal is recognised in another folder too" \
+  || no "the home terminal in another folder holds the restart"
 rm -rf "$fake"
-
+# The checks above run after the summary; they count as well.
+[ "$FAIL" -eq 0 ]
