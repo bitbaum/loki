@@ -39,6 +39,16 @@ const same = (a: string | null | undefined, b: string | null | undefined): boole
 export const isServerRow = (row: Pick<NamedRow, "info">): boolean =>
   row.info?.capacity?.kind === "server";
 
+/**
+ * Listed under Servers? What it says it is comes first: a laptop that joined
+ * with a code connects the way a server does, and is still a laptop.
+ */
+export function isServerMachine(row: Pick<NamedRow, "info" | "profile">): boolean {
+  const form = row.profile?.form;
+  if (form === "laptop" || form === "desktop") return false;
+  return isServerRow(row) || form === "server" || form === "virtual";
+}
+
 /** The other machine that already has this name, if any: a chosen name is one machine's. */
 export function nameTaken(rows: readonly NamedRow[], machineId: string, name: string): boolean {
   return rows.some((r) => r.machineId !== machineId && same(r.displayName, name));

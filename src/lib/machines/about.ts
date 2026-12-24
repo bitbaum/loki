@@ -7,7 +7,7 @@ import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { MACHINES_COPY } from "@/config/machines";
 import type { MachineInfo } from "@/lib/machine-info";
 import { compareVersions } from "@/lib/prd/changes";
-import { isServerRow, type NamedRow } from "./names";
+import { isServerMachine, type NamedRow } from "./names";
 import { DISK_WORDS, FORM_WORDS, friendlyName, type MachineProfile } from "./profile";
 
 const C = MACHINES_COPY.profile;
@@ -49,9 +49,8 @@ const NEW_MS = 24 * 60 * 60_000;
 /** The form in the row, else what is plain without a profile. */
 function lookOf(row: AboutRow): MachineLook {
   if (row.channel === "cloud") return "cloud";
-  const form = row.profile?.form;
-  if (isServerRow(row) || form === "server" || form === "virtual") return "server";
-  return form === "desktop" ? "desktop" : "laptop";
+  if (isServerMachine(row)) return "server";
+  return row.profile?.form === "desktop" ? "desktop" : "laptop";
 }
 
 const gb = (mb: number) => `${Math.round(mb / 1024)} GB`;

@@ -11,7 +11,12 @@ import { DEFAULT_MACHINE_NAMES, machineNameFor, ranOnName } from "@/lib/machine-
 import { sanitizeMachineInfo } from "@/lib/machine-info";
 import { aboutMachine, type AboutRow } from "@/lib/machines/about";
 import { currentRows, knownMachines, mainMachine } from "@/lib/machines/identity";
-import { cleanMachineName, nameTaken, namesOfMachines } from "@/lib/machines/names";
+import {
+  cleanMachineName,
+  isServerMachine,
+  nameTaken,
+  namesOfMachines,
+} from "@/lib/machines/names";
 import {
   WINDOWS_QUERY,
   friendlyName,
@@ -389,6 +394,15 @@ assert.deepEqual(runsEndedByRestart([{ ...run, computer: null }], boot), ["r1"])
   // Loki Cloud's readings are its owner's: another account is told none.
   const guest = aboutMachine(cloud, now, false);
   assert.deepEqual([guest.groups, guest.battery, guest.canRemove], [[], null, false]);
+}
+
+/** A laptop that joined with a code reports like a server and is a laptop. */
+{
+  const joined = { info: { capacity: { kind: "server" } } as AboutRow["info"] };
+  assert.equal(isServerMachine({ ...joined, profile: { form: "laptop" } }), false);
+  assert.equal(isServerMachine({ ...joined, profile: { form: "virtual" } }), true);
+  assert.equal(isServerMachine({ ...joined, profile: null }), true, "an older agent does not say");
+  assert.equal(isServerMachine({ info: null, profile: null }), false);
 }
 
 console.log("machine-profiles: ok");

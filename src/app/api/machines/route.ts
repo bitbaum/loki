@@ -38,6 +38,7 @@ import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { accountOffWords, parkedWords } from "@/lib/agents/turned-off";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
+import { isServerMachine } from "@/lib/machines/names";
 import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { hetznerView, typedServers, type ServerView } from "@/lib/machines/own-servers";
@@ -814,7 +815,7 @@ export async function GET() {
       const row = rows.find((r) => r.machineId === m.id);
       const made = row && card("local", { name: m.name, other: sourceOfRow(row, m.online) });
       if (!made) return [];
-      const server = row.info?.capacity?.kind === "server";
+      const server = isServerMachine(row);
       return [
         {
           ...made,
