@@ -559,9 +559,9 @@ export const FLAGS = [
     name: "LOKI_PROVIDER_LOGIN",
     kind: "switch",
     owner: "AI tools",
-    default: "on",
+    default: "off",
     changes:
-      "Compute starts an AI tool's own sign-in on a machine (Loki Cloud or the person's computer). When set to off it answers that it is switched off and points at the terminal. Only the owner opens it for anyone but the owner.",
+      "Lets Compute start an AI tool's own sign-in on a machine (Loki Cloud or the person's computer); off answers that it is switched off and points at the terminal. Only the owner opens it for anyone but the owner.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "on" },
