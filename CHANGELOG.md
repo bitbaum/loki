@@ -8,6 +8,13 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **On a phone, Loki's bar and tabs behave like an app's.** {#phone-app-shell}
+  The screen's name is large, and the bar beside it holds at most three
+  controls: the bell and the "working now" icon are gone there, because the
+  Inbox and Terminal tabs under your thumb say the same. A row of tabs is one
+  line that slides sideways instead of wrapping onto two. The morning brief
+  is in full-size type.
+
 - **Work built earlier counts on the plan.** {#prd-linked-evidence}
   A PRD item that was built inside another change showed "No linked
   evidence". Write the pull request under the item (`**Linked evidence:**

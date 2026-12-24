@@ -272,6 +272,7 @@
   --text-meta: 0.8125rem; /* 13px — a list row's trailing fact (time, count) */
   --text-section: 0.9375rem; /* 15px — a sentence-case section heading */
   --text-bar-title: 1.0625rem; /* 17px — the page's name in the phone top bar */
+  --text-app-title: 1.375rem; /* 22px — the screen's name on a phone, as a phone app writes it */
   --modal-max-height: 85vh; /* standard tall-modal cap */
   --page-min-height: 60vh; /* error / empty / placeholder page min */
   --tracking-display: -0.03em;
@@ -676,8 +677,17 @@
   /* The page's name, phones only (the sidebar names it from md up). Left-
      aligned, 17px, never two lines. */
   .ui-app-topbar-title {
-    font-size: var(--text-bar-title);
-    @apply min-w-0 flex-1 truncate pl-2 font-semibold leading-snug text-text-primary;
+    font-size: var(--text-app-title);
+    letter-spacing: -0.01em;
+    @apply min-w-0 flex-1 truncate pl-2 font-bold leading-snug text-text-primary;
+  }
+  /* A top-bar control a phone does without: the bar there is the screen's
+     name and at most three controls (search, Loki, the page's one action)
+     beside the account, the way a phone app's is. */
+  @media (max-width: 47.99rem) {
+    .ui-topbar-wide-only {
+      display: none;
+    }
   }
   /* Which plan, and one way up (components/plan/PlanBadge.tsx). The name is
      an outline and Upgrade is the one filled control, so the eye has one thing
@@ -4983,7 +4993,7 @@
     @apply col-span-2 flex items-center gap-2 text-xs text-text-tertiary md:col-span-1 md:text-sm;
   }
   .ui-brief-text {
-    @apply min-w-0 text-text-primary;
+    @apply min-w-0 text-base leading-snug text-text-primary md:text-sm;
   }
   .ui-brief-aside {
     @apply text-text-tertiary;
@@ -8824,10 +8834,33 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  /* Every label stays whole. On a phone the row wraps onto a second line
-     rather than cutting a word at the edge. */
+  /* Every label stays whole. On a wide screen the row wraps. On a phone it is
+     one line that slides sideways under the thumb and fades at the edges, as
+     a phone app's tabs do: two wrapped rows read as a web page (owner,
+     24 Dec 2026). */
   .ui-project-tabs {
     @apply flex flex-wrap gap-x-5 gap-y-0 border-b border-border-subtle;
+  }
+  @media (max-width: 47.99rem) {
+    .ui-project-tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      margin-inline: -1rem;
+      padding-inline: 1rem;
+      scroll-padding-inline: 1rem;
+      mask-image: linear-gradient(
+        to right,
+        transparent 0,
+        black 1rem,
+        black calc(100% - 2rem),
+        transparent 100%
+      );
+    }
+    .ui-project-tabs::-webkit-scrollbar {
+      display: none;
+    }
   }
   .ui-project-tab {
     @apply relative inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
