@@ -9,7 +9,7 @@
 // That is not cosmetic. Every panel stays mounted (they hold unsaved drafts),
 // so loading /projects/<id>#feedback handed the browser a real element to
 // scroll to that lived inside a HIDDEN panel — native anchor behaviour racing
-// the tab logic over the same name. ControlInbox and FeedbackItemRow both link
+// the tab logic over the same name. The Inbox and FeedbackItemRow both link
 // that way, so it is the common path, not an edge case.
 //
 // The rule this pins: a tab id may exist exactly once in the DOM, on the panel.
@@ -39,7 +39,7 @@ const tabsSrc = readFileSync(join(PROJECTS_DIR, "ProjectTabs.tsx"), "utf8");
 // The tab ids are declared in the ProjectTabs call in ProjectWorkspaceView.
 const tabIds = [...view.matchAll(/^\s*id:\s*"([a-z-]+)",$/gm)].map((m) => m[1]);
 ok(tabIds.length >= 5, `found the tab ids in ProjectWorkspaceView (got ${tabIds.length})`);
-ok(tabIds.includes("feedback"), "feedback is a tab — it is what ControlInbox deep-links to");
+ok(tabIds.includes("feedback"), "feedback is a tab — other pages deep-link to it");
 
 // The panel must BE the anchor, so the element the browser scrolls to is the
 // element that becomes visible.
@@ -69,14 +69,6 @@ for (const id of tabIds) {
     `no section re-declares id="${id}"${offenders.length ? ` — found in ${offenders.join(", ")}` : ""}`,
   );
 }
-
-// The deep links that make this matter must still exist and still be bare
-// hashes, since that is what the tablist reads on mount.
-const inbox = readFileSync(join(ROOT, "src/components/control/ControlInbox.tsx"), "utf8");
-ok(
-  /\/projects\/\$\{[^}]+\}#feedback/.test(inbox),
-  "ControlInbox still deep-links to #feedback (the reason this invariant exists)",
-);
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

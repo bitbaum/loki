@@ -146,7 +146,6 @@ const render = (props: Record<string, unknown>) =>
     "src/components/loki/Composer.tsx",
     "src/components/terminal/TerminalComposer.tsx",
     "src/components/terminal/TerminalLokiRail.tsx",
-    "src/components/control/LiveTerminalPanel.tsx",
   ]) {
     const src = read(file);
     eq(

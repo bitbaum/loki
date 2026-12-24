@@ -47,6 +47,7 @@ import { needsInterview, planInterview } from "@/lib/project-interview";
 import { kickoffAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
 import { deriveBuildStatus, isBuildActive } from "@/lib/project-build-status";
 import { ProjectBuildStatus } from "./ProjectBuildStatus";
+import { ProjectQueue } from "./ProjectQueue";
 import { MemberGuide } from "./MemberGuide";
 import { MemberProjectView } from "./MemberProjectView";
 import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
@@ -333,6 +334,7 @@ export function ProjectWorkspaceView({
                         setupNeeded={showKickoff}
                         hasNextStep={Boolean(nextStep)}
                       />
+                      {!dossier.readonly && <ProjectQueue workspaceKey={workspaceKey} />}
                       {/* A site that is a row: what is public, Publish, Undo. Owner only —
                       the /api/sites routes refuse anyone else anyway. */}
                       {dossier.dataSite && !dossier.readonly && (

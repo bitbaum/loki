@@ -1230,11 +1230,6 @@ export const CATEGORY_TO_GROUP: Record<PromptCategory, PromptGroup> = {
 
 export const groupForCategory = (c: PromptCategory): PromptGroup => CATEGORY_TO_GROUP[c];
 
-/** Featured prompts scoped to a specific project — shown in the control panel for one-click inject. */
-export const FEATURED_PROJECT_PROMPTS = PROMPT_TEMPLATES.filter(
-  (t) => t.featured && t.scope === "project",
-);
-
 /**
  * Replace {{project_name}} in a template with the actual project name.
  *

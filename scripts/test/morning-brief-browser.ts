@@ -59,7 +59,10 @@ async function main() {
     label: "morning-brief",
     entry: `import{MorningBrief}from'./src/components/inbox/MorningBrief';
             window.stage={brief:()=><MorningBrief/>};`,
-    routes: { "/api/v1/brief": { ok: true, brief } },
+    routes: {
+      "/api/v1/brief": { ok: true, brief },
+      "/api/away": { status: { state: "none" } },
+    },
   });
   if (!stage) return;
   try {

@@ -129,7 +129,7 @@ async function raiseNoChannel(userId: string, feedbackId: string): Promise<void>
       severity: "warning",
       title: noChannelTitle(ids.length),
       description:
-        "Push, Telegram and email did not reach you. They are on Home under Needs you; turn on a channel in Settings.",
+        "Push, Telegram and email did not reach you. They are in the Inbox; turn on a channel in Settings.",
       actionUrl: "/",
       metadata: { feedbackIds: ids },
     },

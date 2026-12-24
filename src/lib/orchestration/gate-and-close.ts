@@ -49,7 +49,7 @@ async function reportCappedGoal(input: {
       source: "runs",
       category: "results",
       text: `⏸ ${input.projectKey}: goal stopped after ${input.attempts} attempts.\nStill missing: ${input.gap}`,
-      buttons: [[{ text: "Decide on Control", url: `${APP_URL}/control` }]],
+      buttons: [[{ text: "Open the Inbox", url: `${APP_URL}/inbox` }]],
       key: `goal-capped:${input.projectKey}`,
     }).catch(() => undefined);
   } catch (e) {

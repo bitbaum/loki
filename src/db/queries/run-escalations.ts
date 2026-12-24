@@ -6,6 +6,7 @@ import {
   levelForStreak,
   renderEscalationBlock,
 } from "@/lib/orchestration/escalation-ladder";
+import { APP_URL } from "@/config/brand";
 import { insertActiveAlertOnce } from "./alerts";
 import { notifyPerson } from "@/lib/notify/person";
 import { logDebug } from "./debug-logs";
@@ -128,7 +129,7 @@ export async function advanceEscalation(input: {
           source: "runs",
           category: "results",
           text: `🚨 ${input.projectKey}: ${failStreak} failed runs in a row — autopilot is paused until you decide.`,
-          buttons: [[{ text: "Decide on Control", url: "https://loki.orangecat.ch/control" }]],
+          buttons: [[{ text: "Open the Inbox", url: `${APP_URL}/inbox` }]],
           key: `escalation:${input.projectKey}`,
         }).catch(() => undefined);
       }

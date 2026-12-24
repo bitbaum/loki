@@ -2,6 +2,7 @@ import { ORCHESTRATION_OUTCOME } from "@/db/schema/orchestration-runs";
 import type { OrchestrationRun } from "@/db/schema/orchestration-runs";
 import { runReportText } from "@/lib/orchestration/summary";
 import { APP_URL } from "@/config/brand";
+import { fleetSurfaceHref } from "@/lib/fleet-context";
 
 /** Longest summary/error excerpt a close notification carries into chat. */
 const SUMMARY_MAX_CHARS = 600;
@@ -56,8 +57,8 @@ export function formatRunCloseMessage(
  *
  * "❌ loki: run error … choose another AI provider and Retry" arrived on
  * Telegram with nothing to tap (2026-10-12): it named a Retry the message
- * itself could not reach. The project's card on Control is where Retry and the
- * provider switch live, so the message links straight to it. A success needs
+ * itself could not reach. The project's page has its runs and the way to start
+ * again, so the message links straight to it. A success needs
  * no button — there is nothing left to do.
  */
 export function runCloseButtons(
@@ -67,8 +68,8 @@ export function runCloseButtons(
   return [
     [
       {
-        text: `Open ${run.projectKey} in Inbox`,
-        url: `${APP_URL}/control?focus=${encodeURIComponent(run.projectKey)}`,
+        text: `Open ${run.projectKey}`,
+        url: `${APP_URL}${fleetSurfaceHref("profile", run.projectKey)}`,
       },
     ],
   ];

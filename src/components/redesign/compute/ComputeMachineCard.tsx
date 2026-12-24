@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Cloud, Laptop, Server, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachineServer } from "@/app/api/machines/route";
 import { ComputeMeter } from "./ComputeMeter";
+import { MissingAiTools } from "./MissingAiTools";
 import { WhereFrom } from "@/components/ui/where-from";
 import { healCheckWords } from "@/lib/heal-check";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,7 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
+      {machine.id === "local" && <MissingAiTools />}
       {machine.healCheck && (
         <div className="ui-mrow-line py-2">
           <span className="ui-mrow-line-label">Self-check</span>

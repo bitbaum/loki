@@ -172,21 +172,6 @@ check(
   ].every((text) => !isSelfDeclaredTest(text) && isReportToRead({ ...visitor, text })),
 );
 
-const card = readFileSync("src/components/control/WaitingReports.tsx", "utf8");
-check(
-  "the Home row draws the words as their own block, from reportWords",
-  /<blockquote className="ui-inbox-row-quote">\{words\.text\}<\/blockquote>/.test(card) &&
-    /const words = reportWords\(r\)/.test(card),
-);
-check(
-  "the row never shows the reading in place of the words, nor inline spans that run together",
-  !/r\.meaning \?\?/.test(card) && !/<span className="ui-inbox-row-title">/.test(card),
-);
-check(
-  "the quote has a style of its own",
-  /\.ui-inbox-row-quote \{/.test(readFileSync("src/app/globals.css", "utf8")),
-);
-
 if (failures) {
   console.log(`\n  ${failures} failure(s)`);
   process.exit(1);

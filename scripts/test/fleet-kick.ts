@@ -11,7 +11,6 @@ import {
 } from "@/lib/fleet-kick-format";
 import { isDevelopAllFleetRequest } from "@/lib/loki-fleet-commands";
 import { resolveDispatchTargets, shouldAskForProject } from "@/lib/loki/dispatch-targets";
-import { deriveProjectLoopReadiness } from "@/lib/project-loop-readiness";
 import {
   shouldDispatchScreenshot,
   isDefaultVisionQuestion,
@@ -80,18 +79,6 @@ function testScreenshotDispatch() {
   assert.equal(isScreenshotImplementIntent("please implement the layout"), true);
 }
 
-function testProjectLoopReadiness() {
-  assert.equal(deriveProjectLoopReadiness({ dirPath: "/repo/app" }).label, "Ready for agents");
-  const missing = deriveProjectLoopReadiness({ dirPath: null });
-  assert.equal(missing.reason, "no_path");
-  assert.equal(missing.label, "Not connected");
-  const paused = deriveProjectLoopReadiness({
-    dirPath: "/repo/app",
-    autoInjectModeOverride: "off",
-  });
-  assert.equal(paused.reason, "project_paused");
-}
-
 function testFleetKickReplyExplainsSkippedProjects() {
   const result: FleetKickReplyResult = {
     runnerConnected: false,
@@ -121,7 +108,6 @@ assert.deepEqual([...normalizeKickScope(["Loki", "LOKI", "Solon"])!], ["loki", "
 testDevelopAllFleetPhrases();
 testDispatchTargets();
 testScreenshotDispatch();
-testProjectLoopReadiness();
 testFleetKickReplyExplainsSkippedProjects();
 
 console.log("✓ fleet-kick helper tests passed");

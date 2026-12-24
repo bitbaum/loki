@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ACTION_STATUS } from "@/lib/constants/statuses";
 import { haptic } from "@/lib/haptics";
 import { ACTION_COPY } from "@/config/action-copy";
-import { NAV } from "@/config/navigation";
+import { fleetSurfaceHref } from "@/lib/fleet-context";
 
 type DoneStatus = typeof ACTION_STATUS.APPROVED | typeof ACTION_STATUS.REJECTED;
 
@@ -67,10 +67,7 @@ export function ActionButtons({
   if (done) {
     if (done === ACTION_STATUS.APPROVED && projectKey) {
       return (
-        <Link
-          href={`${NAV.control.href}?project=${encodeURIComponent(projectKey)}`}
-          className="ui-link-subtle text-xs"
-        >
+        <Link href={fleetSurfaceHref("profile", projectKey)} className="ui-link-subtle text-xs">
           {ACTION_COPY.dispatch.watch}
         </Link>
       );

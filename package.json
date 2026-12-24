@@ -36,7 +36,6 @@
     "test:sandbox-executor": "npx tsx scripts/test/sandbox-executor.ts",
     "test:control-presenter": "npx tsx scripts/test/control-presenter.ts",
     "test:agent-resolution": "npx tsx scripts/test/agent-resolution.ts",
-    "test:auto-reroute": "npx tsx scripts/test/auto-reroute.ts",
     "test:dod-gate": "npx tsx scripts/test/dod-gate.ts",
     "test:project-session": "npx tsx scripts/test/project-session.ts",
     "test:autopilot-defaults": "npx tsx scripts/test/autopilot-defaults.ts",

@@ -45,17 +45,23 @@ export function PromptLibraryClient({
   projects,
   userPrompts = [],
   timeZone,
+  openedId,
 }: {
   templates: PromptTemplate[];
   projects: Project[];
   userPrompts?: UserPromptCard[];
   /** The person's Loki time zone — the clock repeated prompts keep. */
   timeZone: string;
+  /** The prompt the address names (`/prompts?template=`): its Run sheet is open. */
+  openedId?: string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [search, setSearch] = useState("");
-  const [running, setRunning] = useState<Target | null>(null);
+  const [running, setRunning] = useState<Target | null>(() => {
+    const template = openedId ? templates.find((t) => t.id === openedId) : undefined;
+    return template ? { template } : null;
+  });
   const [scheduling, setScheduling] = useState<Target | null>(null);
   // The form: null closed, "new", or the saved prompt being edited.
   const [editing, setEditing] = useState<UserPromptCard | "new" | null>(null);
