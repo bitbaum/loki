@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import {
   diskLine,
   machineStatusOf,
@@ -237,6 +238,8 @@ export type MachineCard = {
   toolsChecked?: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
+  /** Working places taken, as the builder counts them for admission. */
+  placesTaken?: number | null;
   /** Processes nobody can name: "7 Claude Code processes, state not reported". */
   unnamedSessions?: string[];
   /** The last cleanup, or null for none yet; absent where Loki cannot clean
@@ -322,6 +325,8 @@ export type MachinesResponse = {
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
+  /** Jobs asked for that no computer has started yet. */
+  startsWaiting?: number;
   /** What works, what is out and where the next job goes (R75, R89). */
   capacity: CapacitySummary | null;
   /** The three answers at the top, from this same reading (R75, R94). */
@@ -631,6 +636,7 @@ export async function GET() {
       memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
       healCheck: seesReadings ? info?.healCheck : undefined,
       unnamedSessions: sessions.unnamed,
+      placesTaken: seesReadings ? (info?.capacity?.lanes.working ?? null) : null,
       sessionRows: groupSessions(
         sessions.named.map((s) => ({
           tab: s.tab,
@@ -731,21 +737,25 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const [ciRead, capacity] = await Promise.all([
+  const [ciRead, capacity, starts] = await Promise.all([
     readCiJobs(userId).catch(() => ({
       jobs: [] as CiJob[],
       error: "GitHub could not be read, so CI jobs are not shown.",
     })),
     readCapacity(userId).catch(() => null),
+    listWaitingStarts(userId).catch(() => []),
   ]);
   const ciJobs = ciRead.jobs;
+  const startsWaiting = starts.filter((s) => !s.starting).length;
   const pageNow = computePageNow({
     machines: shown.map((m) => ({
       id: m.id,
       name: m.name,
       online: m.online,
       sessions: m.sessionRows,
+      placesTaken: m.placesTaken,
     })),
+    startsWaiting,
     ciJobs,
     ciRead: !ciRead.error,
     capacity,
@@ -781,6 +791,7 @@ export async function GET() {
     ),
     ciJobs,
     ciError: ciRead.error,
+    startsWaiting,
     capacity,
     now: pageNow,
     productLimits: [...PRODUCT_LIMITS],

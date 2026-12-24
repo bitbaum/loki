@@ -148,6 +148,7 @@ export function ProjectWorkspaceView({
     state: dossier.state,
     runs: dossier.runs,
     commits: dossier.commits,
+    waits: dossier.waits,
     nowMs: dossier.builtAtMs,
   });
 
