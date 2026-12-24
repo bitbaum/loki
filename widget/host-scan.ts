@@ -265,6 +265,14 @@ export function createHostScanner(ownHost: Element): HostScanner {
   };
 }
 
+/** Does the page show a launcher of its own right now, whatever a later
+ *  region says about ours? It carries the owner's status then. */
+export function hostLauncherOnScreen(): boolean {
+  return Array.from(document.querySelectorAll('body [data-fc-place="host"]')).some(
+    (el) => el.getClientRects().length > 0,
+  );
+}
+
 /**
  * The page's `data-fc-place` directive: <html> first, then every rendered
  * region carrying the attribute in document order — the last one wins, so a
