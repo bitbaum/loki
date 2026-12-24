@@ -2,6 +2,15 @@
 
 import { useId, useState } from "react";
 
+/** One tip at a time: a second would lie over the first and hide a row. */
+const shownTip: { close: (() => void) | null } = { close: null };
+
+function showOnly(set: (open: boolean) => void) {
+  shownTip.close?.();
+  shownTip.close = () => set(false);
+  set(true);
+}
+
 /**
  * A session's short title, with the whole task in a panel over the list while
  * the pointer or the keyboard is on it. With `onOpen` the title is a button of
@@ -24,7 +33,7 @@ export function SessionTitleTip({
   return (
     <span
       className="ui-term-title-tip"
-      onMouseEnter={() => setOpen(true)}
+      onMouseEnter={() => showOnly(setOpen)}
       onMouseLeave={() => setOpen(false)}
     >
       {onOpen ? (
@@ -34,7 +43,7 @@ export function SessionTitleTip({
           aria-describedby={shown ? id : undefined}
           // Opening the list puts the focus on its first title: only a person
           // moving with the keyboard asked to read it.
-          onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOpen(true)}
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && showOnly(setOpen)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
           onClick={onOpen}

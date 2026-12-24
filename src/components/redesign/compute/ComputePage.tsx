@@ -575,7 +575,7 @@ function withNow(data: MachinesResponse, status: Status | null): MachinesRespons
     ...data,
     now: computePageNow({
       work: workNow(status),
-      places: [data.computer, data.loki, ...(data.others ?? [])].filter((m) => m !== null),
+      places: [data.computer, data.loki, ...(data.others ?? [])].flatMap((m) => (m ? [m] : [])),
       ciJobs: data.ciJobs ?? [],
       ciRead: !data.ciError,
       capacity: data.capacity,
