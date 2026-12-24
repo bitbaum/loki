@@ -14,6 +14,7 @@ import { isHeartbeatFresh } from "@/lib/builder-presence";
 import { adviseProject, type ProjectAdvice } from "@/lib/compute/adviser";
 import { loadPriceList } from "@/lib/compute/price-list";
 import { getApiActor } from "@/lib/session";
+import { UNNAMED_COMPUTER } from "@/lib/machine-name";
 
 /**
  * GET /api/compute/analysis?project=<id>: where one project's shipping time
@@ -88,7 +89,7 @@ export async function GET(req: Request) {
       project,
       report,
       computers: computers.map((c) => ({
-        name: c.name ?? "Your computer",
+        name: c.name ?? UNNAMED_COMPUTER,
         online: isHeartbeatFresh(c.lastSeenAt),
       })),
       servers: prices.hetzner_cloud,
