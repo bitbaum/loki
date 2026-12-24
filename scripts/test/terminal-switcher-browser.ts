@@ -112,7 +112,7 @@ async function main() {
       const chip = page.getByRole("button", { name: /asking you|open/ });
       await chip.waitFor();
       await chip.click();
-      const list = page.getByRole("region", { name: "Sessions" });
+      const list = page.getByRole("region", { name: "Sessions", exact: true });
       await list.waitFor();
       const text = (await list.innerText()).replace(/\s+/g, " ");
       // Open now: AI tool, model and state, and what it needs. Where it runs is a mark.

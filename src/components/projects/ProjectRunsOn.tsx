@@ -85,10 +85,10 @@ function WhichModel({
   initial: string | null;
   className?: string;
 }) {
-  const { data } = useFetch<{ agents: AgentModels[] }>("/api/agents");
+  const { data } = useFetch<{ agents?: AgentModels[] }>("/api/agents");
   const [model, setModel] = useState(initial ?? "");
   const [failed, setFailed] = useState(false);
-  const agent = data?.agents.find((a) => a.id === (agentPref ?? "claude"));
+  const agent = data?.agents?.find((a) => a.id === (agentPref ?? "claude"));
   const names = [...new Set([...(agent?.modelSuggestions ?? []), model].filter(Boolean))];
   if (names.length === 0) return null;
   const choose = (next: string) => {
