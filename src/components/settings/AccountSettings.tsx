@@ -487,16 +487,13 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
       {/* Danger zone (Auth.js only; on AccountKit it is in the panel above) */}
       {!security && (
         <div className="border-t border-border-subtle pt-4">
-          <h3 className="text-sm font-medium text-status-negative/80 mb-2">Danger zone</h3>
+          <h3 className="mb-2 text-sm font-medium text-text-primary">Delete account</h3>
           <p className="text-xs text-text-muted mb-3">
             Delete your account and everything it owns — projects, runs, memory, feedback, chat
             history. You are signed out at once and it is deleted after 30 days; signing in before
             then keeps it.
           </p>
-          <button
-            onClick={() => setDeleteOpen(true)}
-            className="text-xs text-status-negative border border-status-negative/40 rounded-lg px-3 py-1.5 hover:bg-status-negative/10"
-          >
+          <button onClick={() => setDeleteOpen(true)} className="ui-btn-danger min-h-11">
             Delete account
           </button>
         </div>

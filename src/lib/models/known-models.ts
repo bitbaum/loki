@@ -115,7 +115,7 @@ export function catalogRate(
 export function keyModelName(
   vendor: string,
   id: string,
-  models: readonly (Pick<StoreModel, "id" | "model" | "name"> & { vendor?: string })[],
+  models: readonly (Pick<StoreModel, "id" | "model" | "name"> & { vendor?: string | null })[],
 ): string {
   const hit =
     models.find((m) => m.id === id || (m.vendor === vendor && m.model === id)) ??

@@ -26,7 +26,7 @@ export type BusinessAdapter = {
   product: string;
   currency: string;
   /** Who may see any of this. */
-  mayOpen: (viewer: { id?: string | null } | null) => boolean;
+  mayOpen: (viewer: { id?: string | null } | null | undefined) => boolean;
   /** The plans on sale, at the price and AI time in force now. */
   plans: () => { key: string; name: string; priceMonthly: number; engineUsd: number }[];
   /** What the product recorded in a period. */

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
+import { OwnerChanges } from "@/components/admin/OwnerChanges";
 import { PlanEditor } from "@/components/admin/PlanEditor";
 import { ImproveButton } from "@/components/admin/ImproveButton";
 import { latestImproveRun } from "@/db/queries/improve-runs";
@@ -11,8 +12,6 @@ import { AiFleetSettings } from "@/components/settings/AiFleetSettings";
 import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
 import { listOwnerChanges, readPlanChanges } from "@/db/queries/owner-settings";
 import { lokiBusiness } from "@/lib/admin/adapter";
-import { ownerChangeWords } from "@/lib/admin/owner-change-words";
-import { formatClockTime, formatViewerDate } from "@/lib/dates";
 import { FinancialModel } from "@/components/business/FinancialModel";
 import { Writeup } from "@/components/business/Writeup";
 import { deckLine } from "@/lib/business/deck";
@@ -300,8 +299,8 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
           </h2>
           <p className="ui-biz-source">
             Nothing here is typed twice. The words are the ones Pricing shows, the plans are
-            Pricing&apos;s, and the figures are read now from their sources; to change a sentence or
-            a price, change it where it lives.
+            Pricing&apos;s, and the figures are read now from their sources; to change a price, use
+            the list above.
           </p>
           <Writeup sections={lokiBusiness.writeup(metrics)} />
         </section>
@@ -395,22 +394,4 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
 function metricsOfLastMonth() {
   const now = new Date();
   return lokiBusiness.metrics({ from: new Date(now.getTime() - 30 * DAY), to: now, now });
-}
-
-/** What the owner changed here and when, newest first. */
-function OwnerChanges({
-  changes,
-}: {
-  changes: { id: string; action: string; meta: unknown; at: Date }[];
-}) {
-  if (changes.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-1" aria-label="Changes">
-      {changes.slice(0, 5).map((c) => (
-        <li key={c.id} className="text-sm text-text-secondary">
-          {ownerChangeWords(c)} {formatViewerDate(c.at)}, {formatClockTime(c.at.toISOString())}
-        </li>
-      ))}
-    </ul>
-  );
 }

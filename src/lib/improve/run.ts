@@ -33,7 +33,8 @@ async function begin(app: ImproveApp, parts: ImproveParts): Promise<ImproveAnswe
   if (!(await parts.ownPlan()))
     return {
       ok: false,
-      error: "This runs only on your own AI plan. Connect one in Settings, then press again.",
+      error:
+        "This runs only on your own AI plan. Choose it in Settings › AI tools and models, then press again.",
     };
   const run = await parts.start(improveBrief(app));
   if ("error" in run) return { ok: false, error: run.error };

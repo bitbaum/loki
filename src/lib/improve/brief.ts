@@ -12,10 +12,8 @@ export type ImproveApp = {
   changesAtMost: number;
 };
 
-export const IMPROVE_FLAG_ON = "1";
-
 export function improveOn(env: Record<string, string | undefined> = process.env): boolean {
-  return env.LOKI_IMPROVE_APP === IMPROVE_FLAG_ON;
+  return env.LOKI_IMPROVE_APP === "1";
 }
 
 export function improveBrief(input: ImproveApp): string {
