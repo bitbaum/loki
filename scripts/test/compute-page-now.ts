@@ -12,6 +12,7 @@ import {
   isWaitingSession,
 } from "../../src/lib/compute/session-groups";
 import { failedCheckWords } from "../../src/lib/compute/tool-check";
+import type { WorkEntry, WorkNow } from "../../src/lib/status/work-now";
 import type { CapacitySummary } from "../../src/lib/compute/capacity";
 
 const capacity: CapacitySummary = {
@@ -23,24 +24,34 @@ const capacity: CapacitySummary = {
   advice: [],
 };
 
+const nothing: WorkNow = {
+  machineOn: true,
+  lastSeen: null,
+  working: [],
+  waiting: [],
+  queued: [],
+  silent: [],
+  idle: [],
+};
+const entry = (state: WorkEntry["state"], patch: Partial<WorkEntry> = {}): WorkEntry => ({
+  id: "local:loki",
+  state,
+  projectKey: "loki",
+  project: "Loki",
+  title: "Redesign",
+  aiTool: "Claude Code",
+  model: null,
+  machine: "g-latitudee7470",
+  since: null,
+  line: "Waiting for your answer",
+  tab: "loki",
+  href: "/terminal?source=machine&tab=loki",
+  outside: false,
+  ...patch,
+});
+
 const idle = computePageNow({
-  machines: [
-    {
-      id: "cloud",
-      name: "Loki Cloud",
-      online: true,
-      sessions: [
-        {
-          tab: "old",
-          name: "Finished work",
-          aiTool: "Claude Code",
-          model: null,
-          state: "waiting",
-          line: "Ended",
-        },
-      ],
-    },
-  ],
+  work: { ...nothing, idle: [entry("idle")] },
   ciJobs: [],
   ciRead: true,
   capacity,
@@ -53,23 +64,7 @@ assert.match(idle.outLine, /back Sat 26 Dec/);
 assert.match(idle.offLine ?? "", /turned off on purpose/);
 
 const busy = computePageNow({
-  machines: [
-    {
-      id: "local",
-      name: "g-latitudee7470",
-      online: true,
-      sessions: [
-        {
-          tab: "loki",
-          name: "Redesign",
-          aiTool: "Claude Code",
-          model: null,
-          state: "working",
-          line: "Working",
-        },
-      ],
-    },
-  ],
+  work: { ...nothing, working: [entry("working")] },
   ciJobs: [{ conclusion: null, status: "in_progress" }],
   ciRead: true,
   capacity,
@@ -83,7 +78,7 @@ assert.doesNotMatch(busy.runningLine, /Nothing is running/);
 // anywhere" is only said when GitHub could be read.
 const github = (live: boolean, ciRead: boolean) =>
   computePageNow({
-    machines: [],
+    work: nothing,
     ciJobs: live ? [{ conclusion: null, status: "in_progress" }] : [],
     ciRead,
     capacity,
@@ -91,15 +86,41 @@ const github = (live: boolean, ciRead: boolean) =>
 assert.equal(github(true, true), "No AI tool is working. 1 check runs on GitHub.");
 assert.doesNotMatch(github(false, false), /Nothing is running anywhere/);
 
+// The same work waiting twice is one row; one started elsewhere has no link.
+const asks = computePageNow({
+  work: {
+    ...nothing,
+    waiting: [
+      entry("waiting"),
+      entry("waiting", { id: "local:loki~2" }),
+      entry("waiting", { project: "Heidi", title: null, tab: null, outside: true }),
+    ],
+  },
+  ciJobs: [],
+  ciRead: true,
+  capacity,
+});
+assert.match(asks.runningLine, /3 sessions wait for you/);
+assert.deepEqual(
+  asks.waiting.map((w) => [w.name, w.count, w.href]),
+  [
+    ["Loki: Redesign", 2, "/terminal?source=machine&tab=loki"],
+    ["Heidi", 1, null],
+  ],
+);
+assert.match(asks.outsideLine ?? "", /1 open session was not started by Loki/);
 // The builder's own count and the page's say one thing (24 Dec 2026: "Nothing
 // is running anywhere" beside a job told "2 of 2 working").
-const placed = (placesTaken: number | null, startsWaiting: number) =>
+const placed = (placesTaken: number | null, jobs: number) =>
   computePageNow({
-    machines: [{ id: "cloud", name: "Loki Cloud", online: true, sessions: [], placesTaken }],
+    work: {
+      ...nothing,
+      queued: Array.from({ length: jobs }, (_, i) => entry("queued", { id: `start:${i}` })),
+    },
+    places: [{ name: "Loki Cloud", online: true, placesTaken }],
     ciJobs: [],
     ciRead: true,
     capacity,
-    startsWaiting,
   }).runningLine;
 assert.equal(
   placed(2, 2),
@@ -171,6 +192,11 @@ assert.equal(meterTone(0.96), "bad");
 
 assert.equal(failedCheckWords("").status, "Could not check");
 assert.equal(failedCheckWords("timeout talking to the tool").status, "Could not check");
+// It says why it could not check, never the raw line.
+assert.match(failedCheckWords("timeout talking to the tool").note, /did not answer in time/);
+assert.match(failedCheckWords("getaddrinfo ENOTFOUND api.x").note, /could not reach/);
+assert.match(failedCheckWords("spawn kimi ENOENT").note, /could not be started/);
+assert.doesNotMatch(failedCheckWords("spawn kimi ENOENT").note, /ENOENT|spawn/);
 assert.equal(failedCheckWords("the model refused").status, "Not working");
 
 console.log("compute-page-now: ok");

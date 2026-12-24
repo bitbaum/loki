@@ -1,4 +1,5 @@
 import { humanizeAttrKey, projectFieldByKey } from "@/config/project-attrs";
+import { datedLine, type Dated } from "@/lib/context-packet/dated";
 
 /**
  * How many operator-added fields the dossier spells out in full.
@@ -32,7 +33,12 @@ export const CUSTOM_CONTEXT_HEADING = "## Additional context (added by the opera
  * opens a database connection at import time, which put the text of every
  * dispatch beyond the reach of the env-independent unit suite.
  */
-export function operatorAddedContextLines(attrs: Record<string, string>): string[] {
+export function operatorAddedContextLines(
+  attrs: Record<string, string>,
+  /** When each field was changed and reviewed (R21.1); a field without one says so. */
+  dates: Readonly<Record<string, Dated>> = {},
+  now = Date.now(),
+): string[] {
   const custom = Object.entries(attrs)
     .filter(([key, value]) => value?.trim() && !projectFieldByKey.has(key))
     .sort(([a], [b]) => a.localeCompare(b));
@@ -40,7 +46,8 @@ export function operatorAddedContextLines(attrs: Record<string, string>): string
 
   const lines = [CUSTOM_CONTEXT_HEADING];
   for (const [key, value] of custom.slice(0, MAX_CUSTOM_CONTEXT_FIELDS)) {
-    lines.push(`- ${humanizeAttrKey(key)}: ${value}`);
+    const dated = dates[key] ?? { changedAt: null, reviewedAt: null };
+    lines.push(datedLine(humanizeAttrKey(key), value, dated, now));
   }
 
   // Values are never clipped — half a sentence of context is worse than a

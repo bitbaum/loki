@@ -131,7 +131,7 @@ assert.deepEqual(sanitizePaneSessionFacts({ unknownCommands: ["/x", "rm -rf /", 
 const line = (version: string, commands?: { unknown: string[]; listed: boolean }) =>
   toolCommandsLine({ id: "codex", version, commands });
 assert.match(line("codex-cli 0.174.0")!, /^Commands checked on 23 Dec 2026 for this version$/);
-assert.match(line("codex-cli 0.175.0")!, /checked for version 0\.174\.0; one this version refuses/);
+assert.match(line("codex-cli 0.175.0")!, /on version 0\.174\.0, and this machine has 0\.175\.0\./);
 assert.match(
   line("0.175.0", { unknown: ["/permissions"], listed: false })!,
   /Not in it: \/permissions$/,

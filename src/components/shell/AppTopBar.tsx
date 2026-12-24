@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { TopbarActionSlot, TopbarSlot } from "./TopbarSlot";
-import { Search } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { NotificationsPill } from "./NotificationsPill";
@@ -13,7 +13,8 @@ import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPil
 import { AccountMenu } from "@/components/shell/AccountMenu";
 import { TopbarPlanBadge } from "@/components/plan/PlanFacts";
 import { navItemForPath, pageGroupOf, UNLISTED_PAGE_TITLES } from "@/config/navigation";
-import { isProjectPagePath } from "@/lib/navigation";
+import { LOKI_OPEN_EVENT } from "@/lib/client-events";
+import { isProjectPagePath, isProjectWorkspacePath } from "@/lib/navigation";
 import { useT } from "@/components/i18n/Messages";
 import { navLabel } from "@/lib/i18n/nav";
 
@@ -23,7 +24,7 @@ import { navLabel } from "@/lib/i18n/nav";
  * On a phone, left to right — the reference apps' shape (Claude, ChatGPT,
  * Grok; docs/development/design-reset-2026-10.md):
  *
- *   [page's own controls] Page name ·········· search · feedback · bell · [+] · avatar
+ *   [back or the page's own controls] Large title ·········· search · [+] · avatar
  *
  * Every icon is a 40px circle with no border (ui-topbar-btn). The page's one
  * primary action, when it has one, renders into the slot before the avatar
@@ -109,6 +110,19 @@ export function AppTopBar({
         <FleetRunnerStatusPill />
         <WorkingNowButton />
         <FeedbackLauncher enabled={feedbackWidget} />
+        {/* Loki beside the page you are on. The Loki page and the Terminal hold
+            their own chat, and a project's page asks from its own header. */}
+        {pathname !== "/loki" && pathname !== "/terminal" && !isProjectWorkspacePath(pathname) && (
+          <button
+            type="button"
+            className="ui-topbar-btn ui-topbar-wide-only"
+            aria-label={t("shell.askHere")}
+            title={t("shell.askHereKey")}
+            onClick={() => window.dispatchEvent(new CustomEvent(LOKI_OPEN_EVENT, { detail: {} }))}
+          >
+            <MessageSquare className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
         {/* How many decisions wait: the Inbox's own count, one tap from it. */}
         <InboxTopCount />
         <NotificationsPill />

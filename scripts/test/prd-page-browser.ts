@@ -258,7 +258,7 @@ async function main() {
         // Full screen is the screen: the sheet fills the window but its margin.
         const box = await full.boundingBox();
         assert.ok(box && box.width >= view.width - 40, `${view.name}: full width (${box?.width})`);
-        if (view.width >= 768)
+        if (view.width >= 1024)
           assert.ok(
             box && box.height >= view.height - 40,
             `${view.name}: full height (${box?.height})`,

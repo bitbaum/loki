@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-/** Tailwind's `md` breakpoint, as a query. Below it the terminal shows its
- *  phone chrome; the CSS uses the same boundary via `md:` so the two never
- *  disagree about which layout is on screen. */
-export const NARROW_QUERY = "(max-width: 767px)";
+/** The one width where the phone's layout becomes the computer's (1024px), as
+ *  queries. `md:` in the CSS is the same line (--breakpoint-md, globals.css), so
+ *  script and style never disagree about which layout is on screen. */
+export const NARROW_QUERY = "(max-width: 63.98rem)";
+export const WIDE_QUERY = "(min-width: 63.99rem)";
 
 /**
  * Is this a phone-width viewport?

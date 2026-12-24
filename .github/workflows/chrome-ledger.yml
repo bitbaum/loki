@@ -16,6 +16,14 @@ on:
         description: Branch, tag or commit to photograph
         required: true
         default: main
+      routes:
+        description: Only these pages, by their names in page-shots.ts (inbox,projects). Empty is every page.
+      widths:
+        description: Widths in px
+        default: "390,1440"
+      themes:
+        description: dark, light or both
+        default: "dark,light"
   pull_request:
     types: [labeled]
 
@@ -94,7 +102,21 @@ jobs:
       - name: Screenshots
         env:
           OUT: ledger
+          ROUTES: ${{ github.event.inputs.routes }}
+          WIDTHS: ${{ github.event.inputs.widths || '390,1440' }}
+          THEMES: ${{ github.event.inputs.themes || 'dark,light' }}
         run: node scripts/ledger/public-chrome-shots.mjs /share/task/ledger-share
+
+      - name: Contact sheets
+        if: always()
+        run: npx tsx scripts/shots/contact-sheets.ts ledger/pages sheets
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contact-sheets
+          path: sheets/
+          retention-days: 7
 
       - name: App log on failure
         if: failure()

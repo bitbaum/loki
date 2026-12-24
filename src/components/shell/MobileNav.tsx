@@ -11,6 +11,7 @@ import { MOBILE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { MobileNavSheet } from "@/components/shell/MobileNavSheet";
+import { WorkStrip } from "@/components/shell/WorkStrip";
 import { useKeyboardOpen } from "@/hooks/use-keyboard-inset";
 import { useT } from "@/components/i18n/Messages";
 import { navLabel } from "@/lib/i18n/nav";
@@ -39,10 +40,11 @@ export function MobileNav() {
 
   return (
     <>
-      {/* The tab bar is only tabs. The feedback launcher lives in the top
-          bar (FeedbackLauncher, data-fc-place="host"). data-fc-avoid keeps a
-          floating fallback off this bar if a page hides the top bar. */}
-      <nav className="ui-mobile-nav" aria-label={t("shell.primary")} data-fc-avoid>
+      {/* On a phone nothing floats over the page: reporting a problem is a row
+          of the More sheet (Help), so the widget draws no button of its own. */}
+      <span className="md:hidden" data-fc-place="hidden" />
+      <nav className="ui-mobile-nav" aria-label={t("shell.primary")}>
+        <WorkStrip />
         {MOBILE_NAV_ITEMS.map((item) => {
           const isActive = isCurrentPath(pathname, item.href);
           const Icon = item.icon;
@@ -57,10 +59,10 @@ export function MobileNav() {
                 isActive ? "ui-mobile-nav-item-active" : "ui-mobile-nav-item-idle",
               )}
             >
-              <Icon className="h-5 w-5" />
+              <Icon aria-hidden="true" />
               {/* How many decisions wait: the Inbox's own count, on its tab. */}
               {item.href === "/inbox" && <InboxTabCount />}
-              <span className="max-w-full truncate px-0.5">{navLabel(t, item)}</span>
+              <span className="max-w-full truncate">{navLabel(t, item)}</span>
             </Link>
           );
         })}
@@ -75,7 +77,7 @@ export function MobileNav() {
           aria-expanded={sheetOpen}
           aria-label={t("shell.moreEverything")}
         >
-          <Ellipsis className="h-5 w-5" />
+          <Ellipsis aria-hidden="true" />
           <span>{t("shell.more")}</span>
         </button>
       </nav>

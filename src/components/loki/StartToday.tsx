@@ -4,15 +4,16 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { NAV } from "@/config/navigation";
 import { useFetch } from "@/hooks/use-fetch";
-import { useMachineNames } from "@/hooks/use-machine-names";
 import { usePoll } from "@/hooks/use-poll";
+import { useStatus } from "@/hooks/use-status";
+import { shortTimeAgo } from "@/lib/dates";
 import { INBOX_GROUPS } from "@/lib/inbox/list";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { nextAction } from "@/lib/loki/next-action";
 import { prdLine, prdPercent, type ProjectProgress } from "@/lib/prd/progress";
 import { projectTitle } from "@/lib/project-display";
-import { sessionsNow } from "@/lib/project-sessions";
-import { useSessionIndex } from "@/components/terminal/use-session-index";
+import { workLine } from "@/lib/status/work-line";
+import { workName, workNow, workWhere, type WorkState } from "@/lib/status/work-now";
 import { List, ListRow } from "@/components/ui/list-row";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Section } from "@/components/ui/section-heading";
@@ -25,39 +26,51 @@ const PROJECTS_SHOWN_PHONE = 2;
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 const STATUS = {
   working: "positive",
-  attention: "warning",
-  bad: "negative",
-  quiet: "neutral",
-} as const;
+  waiting: "warning",
+  silent: "warning",
+  queued: "neutral",
+  idle: "neutral",
+} as const satisfies Record<WorkState, string>;
+/** The time of day where the reader is. */
+const localClock = (ms: number) =>
+  new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /**
  * The person's work, on the first screen after sign-in (redesign PRD
  * R134-13.2): one next action, what runs now and on which machine, what needs
  * a decision, and how far each project's PRD is. Each part reads the same
- * source as the page it opens (the session index, the Inbox's list, the PRD
+ * source as the page it opens (the status, the Inbox's list, the PRD
  * tab), and a part that could not be read says so.
  */
 export function StartToday({ dayLabel }: { dayLabel: string }) {
-  const { sessions, loading: sessionsLoading } = useSessionIndex();
-  const machineNames = useMachineNames();
+  const { status, loading: statusLoading } = useStatus();
   const inboxRead = usePoll<{ inbox: LoadedInbox }>("/api/v1/inbox", 60_000);
   const progress = useFetch<{ projects: ProjectProgress[]; total: number }>(
     "/api/v1/projects/progress",
     { timeoutMs: 20_000 },
   );
 
-  const running = sessionsNow({ sessions, machineNames });
+  const work = workNow(status);
+  // What holds you up first, then what works, then what waits its turn.
+  const now = [...work.waiting, ...work.silent, ...work.working, ...work.queued];
   const inbox = inboxRead.data?.inbox;
   const decisions = inbox ? [...inbox.recent.flatMap((g) => g.rows), ...inbox.older] : [];
   const projects = progress.data?.projects ?? null;
-  const asking = running.find((r) => r.tone === "attention");
+  const asking = [...work.waiting, ...work.silent].find((e) => e.tab !== null);
   // Said only once everything ahead of it in the order has been read, so it
   // does not change under the reader's finger.
   const next =
-    sessionsLoading || (inboxRead.loading && !inbox)
+    (statusLoading && !status) || (inboxRead.loading && !inbox)
       ? null
       : nextAction({
-          asking: asking ? { ...asking, project: projectTitle({ name: asking.project }) } : null,
+          asking: asking
+            ? {
+                project: asking.project,
+                name: asking.title ?? asking.project,
+                state: asking.line,
+                href: asking.href,
+              }
+            : null,
           decision: decisions[0] ?? null,
           projects,
         });
@@ -126,28 +139,33 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
           )}
         </Section>
 
-        <Section title="Running now" link={{ href: NAV.terminal.href, label: "Terminal" }}>
-          {running.length === 0 ? (
-            <p className="ui-home-none">
-              {sessionsLoading ? "Looking at your sessions…" : "Nothing is running right now."}
+        <Section title="Right now" link={{ href: NAV.terminal.href, label: "Terminal" }}>
+          {work.working.length === 0 && (
+            <p className="ui-home-none" role={status || statusLoading ? undefined : "alert"}>
+              {status
+                ? workLine(status, localClock).sentence
+                : statusLoading
+                  ? "Looking at your sessions…"
+                  : "Your sessions could not be read just now."}
             </p>
-          ) : (
-            <List aria-label="Running now">
-              {running.slice(0, RUNNING_SHOWN).map((r) => (
+          )}
+          {now.length > 0 && (
+            <List aria-label="Right now">
+              {now.slice(0, RUNNING_SHOWN).map((e) => (
                 <ListRow
-                  key={r.id}
-                  href={r.href ?? NAV.terminal.href}
-                  title={`${projectTitle({ name: r.project })} · ${r.name}`}
-                  status={STATUS[r.tone]}
-                  secondary={`${r.state} · ${r.where}`}
-                  trailing={r.when}
-                  chevron
+                  key={e.id}
+                  href={e.tab === null ? undefined : e.href}
+                  title={workName(e)}
+                  status={STATUS[e.state]}
+                  secondary={[e.line, workWhere(e)].filter(Boolean).join(" · ")}
+                  trailing={e.since ? shortTimeAgo(Date.parse(e.since)) : undefined}
+                  chevron={e.tab !== null}
                 />
               ))}
             </List>
           )}
-          {running.length > RUNNING_SHOWN && (
-            <p className="ui-home-none">{running.length - RUNNING_SHOWN} more in the Terminal.</p>
+          {now.length > RUNNING_SHOWN && (
+            <p className="ui-home-none">{now.length - RUNNING_SHOWN} more in the Terminal.</p>
           )}
         </Section>
 

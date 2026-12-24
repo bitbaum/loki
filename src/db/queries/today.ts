@@ -14,7 +14,8 @@ import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { BOOK_ACTION_TYPES } from "@/config/book";
 import { chargesDueBy } from "@/lib/subscription-due";
 import { db } from "@/db";
-import { getOpenAgentTurnsByProject } from "./agent-sessions";
+import { readStatusOnce } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
 import {
   commitments,
   subscriptions,
@@ -351,12 +352,12 @@ export async function getFleetSummary(userId: string) {
     .from(projectStates)
     .where(eq(projectStates.userId, userId));
 
-  // "Running" is a project with a live agent turn: the same source Control's
-  // "working" reads (getOpenAgentTurns, bounded by OPEN_TURN_TTL_MS). It used
-  // to be "a prompt STARTED within the window", which kept counting an agent
-  // after it died: Today said "2 running" while Control said "1 working" and
-  // no run was open (2026-09-25). One question, one answer.
-  const running = Object.keys(await getOpenAgentTurnsByProject(userId)).length;
+  // "Running" is a project somebody works on now: the one reading every page
+  // has (lib/status/work-now). It used to be "a prompt STARTED within the
+  // window", which kept counting an agent after it died: Today said "2 running"
+  // while Control said "1 working" and no run was open (2026-09-25).
+  const { working } = workNow(await readStatusOnce(userId));
+  const running = new Set(working.map((e) => e.projectKey ?? e.id)).size;
   let waiting = 0;
   let degraded = 0;
   for (const r of rows) {

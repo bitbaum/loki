@@ -83,7 +83,7 @@ export function BrowserPermissionCard({
 
   return (
     <div
-      className="mt-2 rounded-xl border border-border-default bg-surface-elevated p-3 text-xs"
+      className="mt-2 rounded-xl border border-border-default bg-surface-raised p-3 text-xs"
       role="region"
       aria-label={`Browser permission for ${domain}`}
     >

@@ -28,7 +28,8 @@ import { askGatewayAgent, isGatewayConfigured } from "@/lib/openclaw-gateway";
 import { callGroqText, GROQ_FAST_MODEL } from "@/lib/groq";
 import { normaliseCitations, stripReasoning } from "@/lib/agent/llm";
 import { getUserPreferences } from "@/db/queries/user-preferences";
-import { effectiveTimeZone } from "@/lib/agent/now-line";
+import { effectiveTimeZone, isTimeZone } from "@/lib/agent/now-line";
+import { inViewerZone } from "@/lib/agent/viewer-zone";
 import { operatorClaims } from "@/lib/agent/general-knowledge";
 import { isSiteOperator } from "@/db/queries/users";
 import { buildGroundedTurn, directiveEvidence, type RetrievedSource } from "@/lib/agent/context";
@@ -255,12 +256,28 @@ export type AskLokiOpts = {
    * run): there the block would only be noise in the answer.
    */
   replies?: boolean;
+  /** The zone the asker's device is in ("Europe/Zurich"). */
+  timeZone?: string;
 };
 
 /**
- * Ask Loki a question.
+ * Ask Loki a question. Every time in the answer is on the asker's clock: the
+ * one their device reports, else the one in their settings.
  */
 export async function askLoki(message: string, opts?: AskLokiOpts): Promise<AskLokiResult> {
+  const device = opts?.timeZone;
+  const timeZone = isTimeZone(device)
+    ? device
+    : effectiveTimeZone(
+        opts?.userId ? await getUserPreferences(opts.userId).catch(() => null) : null,
+      );
+  return inViewerZone(timeZone, () => answerTurn(message, { ...opts, timeZone }));
+}
+
+async function answerTurn(
+  message: string,
+  opts: AskLokiOpts & { timeZone: string },
+): Promise<AskLokiResult> {
   const startedAt = Date.now();
 
   // Own keys answer first unless the person explicitly chooses a shared
@@ -310,7 +327,7 @@ export async function askLoki(message: string, opts?: AskLokiOpts): Promise<AskL
         userId: opts!.userId!,
         message,
         voice: prefs?.writingVoice ?? null,
-        timeZone: effectiveTimeZone(prefs),
+        timeZone: opts.timeZone,
         history: opts?.history,
         onEvent: opts?.onEvent,
         readOnly: opts?.readOnly,
@@ -439,7 +456,7 @@ async function askLokiOnOwnModel(
       userId: opts.userId,
       message,
       voice: prefs?.writingVoice ?? null,
-      timeZone: effectiveTimeZone(prefs),
+      timeZone: opts.timeZone,
       history: opts.history,
       onEvent: opts.onEvent,
       readOnly: opts.readOnly,

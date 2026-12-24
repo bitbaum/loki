@@ -57,7 +57,6 @@ export function SessionPicker({
       className="ui-sheet"
       labelledBy="session-picker-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <h2 id="session-picker-title" className="sr-only">
           Add to the session

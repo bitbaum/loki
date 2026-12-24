@@ -19,6 +19,7 @@ import {
   DispatchedNote,
   type ProjectDispatchKind,
 } from "@/components/projects/ProjectActionButtons";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { postJson } from "@/lib/api/fetch";
 import { LOKI_OPEN_EVENT } from "@/lib/client-events";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
@@ -253,6 +254,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
         const res = await postJson("/api/loki", {
           message,
           ...(pathname ? { currentRoute: pathname } : {}),
+          timeZone: deviceTimeZone(),
           ...(pageContext ? { pageContext } : {}),
           ...(projectKey ? { projectKey, includeContext } : {}),
           ...(history.length > 0 ? { history } : {}),

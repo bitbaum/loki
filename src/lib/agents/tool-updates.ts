@@ -111,7 +111,7 @@ export function toolCommandsLine(
     ? "Commands checked against this version's own list"
     : version === known.version
       ? `Commands checked on ${formatCalendarDate(known.checkedOn)} for this version`
-      : `Commands checked for version ${known.version}; one this version refuses is not used again`;
+      : `Loki last checked its commands on version ${known.version}, and this machine has ${version}. If one is refused, Loki stops using it`;
   return unknown.length ? `${checked}. Not in it: ${unknown.join(", ")}` : checked;
 }
 

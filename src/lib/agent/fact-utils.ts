@@ -18,22 +18,9 @@ export function dateLabel(d: Date | string | null | undefined): string | null {
 }
 
 /**
- * Date AND clock, to the minute, in UTC — for records where "when" is the
- * point (a run that started 40 minutes ago, feedback filed at 07:33). The
- * calendar-day label above throws that away, and "most recent" questions are
- * answered by exactly the part it throws away.
- */
-export function timeLabel(d: Date | string | null | undefined): string | null {
-  if (!d) return null;
-  const date = typeof d === "string" ? new Date(d) : d;
-  if (Number.isNaN(date.getTime())) return null;
-  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
-
-/**
  * How long ago, in words a person would use — "3 minutes ago", "2 days ago".
  * Rendered NEXT TO the absolute time, never instead of it: the model is told
- * both so it can say "40 minutes ago (07:33 UTC)" without doing arithmetic,
+ * both so it can say "40 minutes ago (07:33)" without doing arithmetic,
  * which is the one operation small models get wrong most reliably.
  */
 export function agoLabel(d: Date | string | null | undefined, now = new Date()): string | null {

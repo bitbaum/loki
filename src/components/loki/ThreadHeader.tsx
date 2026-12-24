@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ThreadTitle } from "./ThreadTitle";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { projectTitle } from "@/lib/project-display";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { TEMPORARY_CHAT_LABEL } from "@/lib/loki/temporary-chat";
@@ -228,9 +229,7 @@ export function LokiTopbarButtons({
       <button
         type="button"
         className="ui-loki-topbar-btn"
-        onClick={() =>
-          window.matchMedia("(min-width: 768px)").matches ? onTogglePinned() : onOpenLokis()
-        }
+        onClick={() => (window.matchMedia(WIDE_QUERY).matches ? onTogglePinned() : onOpenLokis())}
         aria-label={pinned ? "Hide chats" : "Show chats"}
         aria-pressed={pinned}
       >

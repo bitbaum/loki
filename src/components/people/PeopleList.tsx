@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookUser, Check, MessageCircle, Search, Users } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { PageLayout } from "@/components/ui/page-layout";
 import { List, ListRow, ListSearch, RowInitial } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -116,7 +117,7 @@ export function PeopleList({
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery(WIDE_QUERY);
   const [pickedId, setPickedId] = useState<string | null>(null);
   // Beside the list there is always somebody: the one picked, else the first.
   const picked = people.find((p) => p.id === pickedId) ?? people[0] ?? null;
