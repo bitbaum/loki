@@ -25,7 +25,8 @@ import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
 import { LOKI_BUILD_ENGINE_KEY_VAR } from "@/config/welcome-changes";
-import { FREE_BUILD_KEY_VAR, readFreeBuildEngine } from "@/lib/build-engine/free-engine";
+import { readFreeBuildEngine } from "@/lib/build-engine/free-engine";
+import { freeBuildPass } from "@/lib/build-engine/free-gateway";
 import { unitEngineEnv } from "@/lib/build-engine/unit-env";
 
 function readArgs(argv: string[]): { dir: string } {
@@ -41,10 +42,9 @@ async function main(): Promise<void> {
     .from(users)
     .where(eq(users.privateBuilder, true));
   // Loki's own paid key: only the operator's runs get it. Anyone else on
-  // Loki's offer builds on their capped plan key, or on free models with a key
-  // that cannot spend (lib/build-engine/unit-env.ts).
+  // Loki's offer builds on their capped plan key, or on free models through
+  // Loki, with no key at all (lib/build-engine/unit-env.ts).
   const lokiKey = process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim() || null;
-  const freeKey = process.env[FREE_BUILD_KEY_VAR]?.trim() || null;
   const free = await readFreeBuildEngine();
   if (free.state === "none") console.error(`[tenant-engines] no welcome builds: ${free.why}`);
   for (const t of tenants) {
@@ -53,10 +53,11 @@ async function main(): Promise<void> {
     const prev = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
     const engine = await resolveRunEngine(t.id, new Date(), { free: async () => free });
     const fellBack = "fellBackToOwn" in engine && engine.fellBackToOwn;
-    // The vendor did not answer about the free key this minute. A unit that
-    // already holds that key keeps it (it was checked when it was written);
-    // taking it away and giving it back would restart the builder twice.
-    if (!engine.ok && free.state === "unknown" && freeKey && prev?.includes(freeKey)) continue;
+    // Refused now, for the next build. A unit that holds the pass keeps it: the
+    // one under way may be the last it was allowed, the pass opens nothing once
+    // that build is over, and taking it away would restart the builder.
+    const pass = freeBuildPass(t.id);
+    if (!engine.ok && pass && prev?.includes(pass)) continue;
     const planKey =
       engine.choice === "loki"
         ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
@@ -64,9 +65,9 @@ async function main(): Promise<void> {
     const keys =
       engine.choice === "own" || fellBack
         ? await listBuildEngineKeys(t.id)
-        : Object.entries(unitEngineEnv({ engine: engine.engine, planKey, lokiKey, free })).map(
-            ([env, value]) => ({ env, value }),
-          );
+        : Object.entries(
+            unitEngineEnv({ userId: t.id, engine: engine.engine, planKey, lokiKey, free }),
+          ).map(([env, value]) => ({ env, value }));
     const next = renderEnvFile(keys);
     if (prev === next) continue;
     fs.writeFileSync(`${file}.tmp`, next, { mode: 0o600 });

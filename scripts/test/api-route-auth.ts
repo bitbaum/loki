@@ -62,6 +62,7 @@ const GUARDS = [
   "findLiveAgentToken", // the same ck_* lookup, returning the token's id: POST /api/token-session (src/db/queries/token-sessions.ts)
   "studioBearer", // spt_* capability for exactly one Bitbaum portal request
   "getWidgetTokenByToken", // fcw_* write-only widget token
+  "passHolder", // /api/free-build: one account's signed pass, src/lib/build-engine/free-gateway.ts
   "resolveMcpCaller", // /api/mcp — a ck_* token or an OrangeCat JWT minted for Loki, src/lib/mcp/auth.ts
   "getWorkerReview", // review-scoped hashed capability, expiry checked in db/queries/site-reviews.ts
   "verifyTourToken", // signed, expiring "Watch the fix" ticket for ONE feedback item, src/lib/feedback/tour-token.ts
@@ -248,6 +249,8 @@ const SELF_AUTH_MARKERS = [
   // The MCP door: authenticates in-handler AND must be reached without a
   // session, because a connector's first request carries no token on purpose.
   "resolveMcpCaller",
+  // A builder's agent, with the signed pass its unit holds.
+  "passHolder",
 ];
 
 const matcherExclusion = readFileSync(join(REPO, "src", "proxy.ts"), "utf8").match(
