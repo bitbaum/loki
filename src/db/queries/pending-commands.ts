@@ -1323,27 +1323,6 @@ export async function countQueuedForMachine(input: {
   return row?.count ?? 0;
 }
 
-/** Where a held command stands: how many held or waiting starts are ahead of
- *  it on the same builder (1 = next). */
-export async function slotQueuePosition(userId: string, id: string): Promise<number | null> {
-  const [row] = await db
-    .select({
-      position: sql<number>`(
-        SELECT count(*)::int + 1 FROM pending_commands o
-        WHERE o.user_id = ${userId}
-          AND o.executed_at IS NULL
-          AND o.type IN ('dispatch', 'launch_agent')
-          AND o.payload->>'heldFor' IS NOT NULL
-          AND o.created_at < ${pendingCommands.createdAt}
-          AND coalesce(o.payload->>'channel', '') = coalesce(${pendingCommands.payload}->>'channel', '')
-      )`,
-    })
-    .from(pendingCommands)
-    .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
-    .limit(1);
-  return row?.position ?? null;
-}
-
 /**
  * What the runner said when it opened a shell tab: `sealed` (it holds the
  * tab's key and types only sealed keys), `unsealed` (it opened the shell and

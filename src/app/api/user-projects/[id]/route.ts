@@ -15,9 +15,11 @@ const UpdateBody = z.object({
   gitUrl: z.preprocess(emptyToUndefined, z.string().trim().max(500).optional()),
   description: z.preprocess(emptyToUndefined, z.string().trim().max(500).optional()),
   stack: z.preprocess(emptyToUndefined, z.string().trim().max(200).optional()),
-  agentPref: z.preprocess(emptyToUndefined, z.string().trim().max(60).optional()),
-  modelPref: z.preprocess(emptyToUndefined, z.string().trim().max(160).optional()),
-  builderPref: z.preprocess(emptyToUndefined, z.enum(BUILDER_PREFS).optional()),
+  // null takes a stored choice back. Leaving the key out changes nothing, so a
+  // project once sent to a computer could never return to Loki Cloud.
+  agentPref: z.preprocess(emptyToUndefined, z.string().trim().max(60).nullable().optional()),
+  modelPref: z.preprocess(emptyToUndefined, z.string().trim().max(160).nullable().optional()),
+  builderPref: z.preprocess(emptyToUndefined, z.enum(BUILDER_PREFS).nullable().optional()),
   // One of the person's own computers, or null for any of them (R915).
   machinePref: z.string().trim().regex(MACHINE_ID_RE).nullable().optional(),
   notes: z.preprocess(emptyToUndefined, z.string().trim().max(4000).optional()),

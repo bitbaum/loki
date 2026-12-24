@@ -59,4 +59,15 @@ assert.match(workspace, /<ProjectRunsOn\s+userProjectId=\{userProject\.id\}/);
 assert.match(read("src/components/control/ProjectProfile.tsx"), /<WhichComputer\s/);
 assert.doesNotMatch(read("src/components/control/ProjectProfile.tsx"), /ownComputers/);
 
+// Going back to the default is a stored change: a key left out saves nothing.
+assert.match(
+  read("src/app/api/user-projects/[id]/route.ts"),
+  /z\.enum\(BUILDER_PREFS\)\.nullable\(\)/,
+);
+for (const file of ["control/ProjectProfile.tsx", "projects/ProjectRunsOn.tsx"])
+  assert.doesNotMatch(read(`src/components/${file}`), /Pref: (?:stored|\w+) \?\? undefined/);
+
+// The project's Settings tab shows and sets the model.
+assert.match(workspace, /modelPref=\{userProject\.modelPref\}/);
+
 console.log("addressed-commands: ok");

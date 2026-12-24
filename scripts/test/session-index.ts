@@ -261,7 +261,7 @@ check(
   },
 );
 
-check("the model is chosen at spawn: asked, then the project's, then the owner's strongest", () => {
+check("the model is chosen at spawn: asked, then the project's, then the newest Opus", () => {
   const cli = ["sonnet", "opus", "fable"];
   assert.deepEqual(
     chooseSessionModel({ adapter: "claude", asked: "sonnet", isOwner: true, cliModels: cli }),
@@ -273,8 +273,13 @@ check("the model is chosen at spawn: asked, then the project's, then the owner's
     "project",
   );
   const owner = chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: cli });
-  assert.equal(owner.source, "owner-strongest");
-  assert.equal(owner.model, "fable", "the strongest the CLI offers, not a hard-coded default");
+  assert.equal(owner.source, "owner-default");
+  assert.equal(owner.model, "opus", "the newest Opus, though the CLI offers another family too");
+  assert.equal(
+    chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: ["sonnet", "haiku"] }).model,
+    "sonnet",
+    "a CLI without Opus gives the best it has",
+  );
   assert.deepEqual(chooseSessionModel({ adapter: "claude", isOwner: false, cliModels: cli }), {
     model: undefined,
     source: "cli-default",

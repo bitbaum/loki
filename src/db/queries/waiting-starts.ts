@@ -7,6 +7,7 @@ import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { pendingCommands } from "@/db/schema";
 import { LAUNCH_CANCELLED } from "@/db/queries/pending-commands";
+import { placeOf } from "@/db/queries/queue-wait";
 import type { LaunchFacts } from "@/lib/activity-system-lines";
 import { builderSlotWaitLine, executionLineFor, waitingStartLine } from "@/lib/execution-status";
 import { projectTitle } from "@/lib/project-display";
@@ -57,15 +58,11 @@ export async function listWaitingStarts(userId: string, now = Date.now()): Promi
     )
     .orderBy(asc(pendingCommands.createdAt))
     .limit(100);
-  const ahead = new Map<string, number>();
   return rows.flatMap((r) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = typeof p.tab === "string" ? p.tab : null;
     if (!tab) return [];
     const starting = r.claimedAt !== null;
-    const where = typeof p.channel === "string" ? p.channel : "any";
-    const position = (ahead.get(where) ?? 0) + 1;
-    if (!starting) ahead.set(where, position);
     const reason = p.heldLane ?? p.heldReason ?? null;
     return [
       {
@@ -86,7 +83,8 @@ export async function listWaitingStarts(userId: string, now = Date.now()): Promi
         prompt: typeof p.prompt === "string" ? p.prompt : "",
         starting,
         held: Boolean(reason),
-        line: starting && !reason ? "Starting now." : waitingStartLine(reason, position),
+        line:
+          starting && !reason ? "Starting now." : waitingStartLine(reason, placeOf(r, rows) ?? 1),
       },
     ];
   });

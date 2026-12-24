@@ -6,15 +6,15 @@
  * `/model` left in the builder's shared settings.
  *
  * Order: what the caller asked for, then the project's stored choice, then —
- * for the owner's own asks — the strongest model the builder's CLI offers
+ * for the owner's own asks — the newest Opus the builder's CLI offers
  * (read from `claude --help` by the runner, lib/agents/claude-models). Owner
  * work used to start on the CLI's default, and the chip read "Sonnet" on work
  * the owner expected the strongest model for (2026-12-05). Anyone else keeps
  * the CLI's default: their plan, their choice.
  */
-import { claudeModelArg, strongestClaudeModel } from "@/lib/agents/claude-models";
+import { claudeModelArg, defaultClaudeModel } from "@/lib/agents/claude-models";
 
-export type SessionModelSource = "asked" | "project" | "owner-strongest" | "cli-default";
+export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
 
 /** Pure: the model and why. `cliModels` is what the builder's CLI reported. */
 export function chooseSessionModel(input: {
@@ -31,7 +31,7 @@ export function chooseSessionModel(input: {
   const project = usable(input.projectPref);
   if (project) return { model: project, source: "project" };
   if (input.adapter === "claude" && input.isOwner) {
-    return { model: strongestClaudeModel(input.cliModels), source: "owner-strongest" };
+    return { model: defaultClaudeModel(input.cliModels), source: "owner-default" };
   }
   return { model: undefined, source: "cli-default" };
 }

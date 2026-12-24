@@ -33,6 +33,9 @@ export const EXECUTOR_COPY = {
     runsOn: "Runs on",
     whichComputer: "Which computer",
     anyComputer: "Any of mine",
+    model: "Model",
+    modelDefault: "Loki chooses",
+    modelNotSaved: "That was not saved. Choose it again.",
     whichComputerWhy:
       "This project's work goes to this computer only. If it is off, the work waits for it.",
     computerOff: "off",

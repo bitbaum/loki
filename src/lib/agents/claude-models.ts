@@ -49,6 +49,15 @@ export function strongestClaudeModel(aliases: readonly string[] | null | undefin
 }
 
 /**
+ * What a session starts on when nobody chose: the newest Opus. The alias
+ * resolves to the newest one in the CLI itself, so no version is kept here. A
+ * CLI without Opus gives the most capable model it has.
+ */
+export function defaultClaudeModel(aliases: readonly string[] | null | undefined): string {
+  return !aliases?.length || aliases.includes("opus") ? "opus" : strongestClaudeModel(aliases);
+}
+
+/**
  * A value safe to hand `claude --model`, or null. An alias, or a full model
  * name; anything else (another provider's model stored on the project, a
  * sentence) is dropped so the session starts on the default instead of

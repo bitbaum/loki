@@ -161,6 +161,15 @@ function sessionInFolder(dir: string, notTab: string): string | null {
   return other ?? null
 }
 
+/** Remove a tab's clean worktrees, never one another open session works in. */
+function sweepWorktrees(tab: string, primaryDir: string): void {
+  const others = listPtyTabs().filter((t) => t.toLowerCase() !== tab.toLowerCase())
+  const inUse = others.flatMap((t) =>
+    [worktreeByTab.get(t)?.launchDir, ptyDirForTab(t)].filter((d): d is string => Boolean(d)),
+  )
+  pruneWorktrees(tab, primaryDir, inUse)
+}
+
 const COMMAND_DEDUP_DIR = path.join(os.tmpdir())
 function dedupSentinelPath(commandId: string): string {
   return path.join(COMMAND_DEDUP_DIR, `fc-cmd-${commandId}.done`)
@@ -516,7 +525,7 @@ async function ackCommand(
   body: AckPayload,
 ): Promise<void> {
   try {
-    console.log(`[poller] acking ${command.type} command ${command.id}: ${body.ok ? 'ok' : 'error'}${body.warning ? ` (${body.warning})` : ''}`)
+    console.log(`[poller] acking ${command.type} command ${command.id}: ${body.ok ? 'ok' : body.laneHold ? 'waiting' : 'error'}${body.warning ? ` (${body.warning})` : ''}`)
     await fetch(`${base}/api/control/commands/${command.id}`, {
       method: 'PATCH',
       headers: {
@@ -657,7 +666,7 @@ async function handleCommand(
         // never touched — an agent's unfinished work outlives its session).
         const wt = worktreeByTab.get(tab)
         if (wt) {
-          try { pruneWorktrees(tab, wt.primaryDir) } catch { /* best-effort */ }
+          try { sweepWorktrees(tab, wt.primaryDir) } catch { /* best-effort */ }
           worktreeByTab.delete(tab)
         }
         ok = true
@@ -731,7 +740,7 @@ async function handleCommand(
           // Only ever called for a lane tab.
           baseDir: (project, requested) => builderCheckoutDir(project, requested, { forLane: true }),
           worktree: (laneTab, primaryDir, runKey, chosenBase) => {
-            pruneWorktrees(laneTab, primaryDir)
+            sweepWorktrees(laneTab, primaryDir)
             return ensureWorktreeWorkspace(laneTab, primaryDir, runKey, chosenBase)
           },
         }, baseBranch)
@@ -748,7 +757,7 @@ async function handleCommand(
         if (kept) worktreeByTab.set(tab, { primaryDir: dir, launchDir: kept })
         else if (lane.kind === 'plain' && baseBranch?.trim()) {
           const runKey = `${tab}-${Date.now().toString(36)}`
-          pruneWorktrees(tab, launchDir)
+          sweepWorktrees(tab, launchDir)
           const cut = ensureWorktreeWorkspace(tab, launchDir, runKey, baseBranch.trim())
           if (cut !== launchDir) {
             worktreeByTab.set(tab, { primaryDir: launchDir, launchDir: cut })
@@ -863,7 +872,7 @@ async function handleCommand(
                   base
                 )
               }
-              pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
+              sweepWorktrees(laneTab, base) // sweep clean leftovers before adding one
               return ensureWorktreeWorkspace(laneTab, base, runKey, baseBranch)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
@@ -1300,6 +1309,9 @@ async function handleCommand(
   if (ok) {
     console.log(`[poller] handled ${command.type} command ${command.id}`)
     updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+  } else if (laneHold || /^(?:builder-full|next-idle)\b/.test(error ?? '')) {
+    // Held is not refused: the queue offers it again (R140.4).
+    console.log(`[poller] waiting ${command.type} command ${command.id}: ${laneHold?.detail ?? error ?? ''}`)
   } else {
     console.warn(`[poller] rejected ${command.type} command ${command.id}: ${error ?? 'unknown error'}`)
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })

@@ -612,6 +612,8 @@ export function ProjectWorkspaceView({
                               userProjectId={userProject.id}
                               builderPref={userProject.builderPref}
                               machinePref={userProject.machinePref}
+                              agentPref={userProject.agentPref}
+                              modelPref={userProject.modelPref}
                             />
                           )}
                         </div>

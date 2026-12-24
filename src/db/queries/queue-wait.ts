@@ -22,6 +22,9 @@ type StartRow = {
   executedAt: Date | null;
 };
 
+/** What decides a start's place in line. */
+type InLine = Pick<StartRow, "id" | "payload" | "createdAt" | "claimedAt">;
+
 export type WaitingStartInfo = {
   commandId: string;
   runId: string | null;
@@ -58,9 +61,9 @@ async function openStarts(userId: string): Promise<StartRow[]> {
 }
 
 /** Its place among the starts the same builder still has to take (1 = next). */
-export function placeOf(row: StartRow, starts: readonly StartRow[]): number | null {
+export function placeOf(row: InLine, starts: readonly InLine[]): number | null {
   if (row.claimedAt) return null;
-  const facts = (r: StartRow) => {
+  const facts = (r: InLine) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     return {
       channel: text(p.channel) ?? "",
@@ -76,6 +79,13 @@ export function placeOf(row: StartRow, starts: readonly StartRow[]): number | nu
     return theirs.rank < own.rank || (theirs.rank === own.rank && theirs.at < own.at);
   });
   return ahead.length + 1;
+}
+
+/** The place of one start that no computer has taken yet, or null. */
+export async function placeInLine(userId: string, commandId: string): Promise<number | null> {
+  const starts = await openStarts(userId);
+  const own = starts.find((s) => s.id === commandId);
+  return own ? placeOf(own, starts) : null;
 }
 
 async function describe(
