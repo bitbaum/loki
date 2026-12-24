@@ -66,6 +66,7 @@ import {
   sessionFacts,
 } from "@/lib/agent/sources";
 import { enrichReachPayload, reachFromPerson, resolvePersonToReach } from "@/lib/people-resolve";
+import { clockLabel } from "@/lib/agent/when-labels";
 import { defineTool } from "@/lib/agent/tools/registry";
 import type { ToolRegistry, ToolResult } from "@/lib/agent/tools/registry";
 
@@ -641,11 +642,7 @@ const setAwayTool = defineTool({
   example: 'TOOL: set_away\nARGS: {"minutes": 30}',
   handler: async ({ minutes }, ctx) => {
     const away = await setAway(ctx.userId, minutes as number);
-    const back = new Date(away.until).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "UTC",
-    });
+    const back = clockLabel(new Date(away.until).getTime());
     return {
       facts: [
         makeFact({
@@ -653,7 +650,7 @@ const setAwayTool = defineTool({
           subject: `back in ${away.minutes} min`,
           source: "your account",
           values: {
-            back_at_utc: back,
+            back_at: back,
             minutes: String(away.minutes),
             then: "Control and this chat open with what happened while you were away and what needs you. Say it in one line: enjoy it, the fleet keeps working, the summary is ready when you are back.",
           },

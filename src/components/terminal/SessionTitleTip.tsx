@@ -32,7 +32,9 @@ export function SessionTitleTip({
           type="button"
           className={className}
           aria-describedby={shown ? id : undefined}
-          onFocus={() => setOpen(true)}
+          // Opening the list puts the focus on its first title: only a person
+          // moving with the keyboard asked to read it.
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
           onClick={onOpen}

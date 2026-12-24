@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { nextAction } from "../../src/lib/loki/next-action";
 import { prdLine, prdPercent, type ProjectProgress } from "../../src/lib/prd/progress";
-import { sessionsNow } from "../../src/lib/project-sessions";
 
 const planned: ProjectProgress = {
   id: "p1",
@@ -38,43 +37,4 @@ assert.match(prdLine("unread"), /could not be read/);
 assert.equal(prdPercent({ done: 3, total: 12, next: null }), 25);
 assert.equal(prdPercent({ done: 0, total: 0, next: null }), 0);
 
-// Only what is open and at work, asking, or stalled; asking and stalled first.
-const now = Date.parse("2026-12-22T12:00:00Z");
-const base = {
-  tab: "bakery",
-  projectKey: "bakery",
-  machine: "cloud",
-  provider: "claude",
-  model: null,
-  liveness: "live_pty" as const,
-  lastActivityAt: new Date(now - 60_000).toISOString(),
-  stopped: null,
-  openUrl: "/terminal?tab=bakery",
-};
-const rows = sessionsNow({
-  sessions: [
-    { ...base, id: "a", title: "Working one", state: "working" },
-    { ...base, id: "b", title: "Asks", state: "waiting" },
-    { ...base, id: "c", title: "Open and idle", state: "idle" },
-    { ...base, id: "d", title: "Over", state: "working", liveness: "ended" },
-    {
-      ...base,
-      id: "e",
-      title: "Quiet",
-      state: "working",
-      activity: { startedAt: null, lastActivityAt: now - 900_000, lastAction: null, stalled: true },
-    },
-  ],
-  machineNames: {},
-  now,
-});
-assert.deepEqual(
-  rows.map((r) => [r.id, r.state]),
-  [
-    ["b", "Asking you"],
-    ["e", "Stalled"],
-    ["a", "Working"],
-  ],
-);
-assert.equal(rows[0]!.project, "bakery");
 console.log("loki-home: ok");

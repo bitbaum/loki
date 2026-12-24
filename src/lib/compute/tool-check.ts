@@ -12,6 +12,17 @@ export function probeCouldNotRun(detail: string | null | undefined): boolean {
   return COULD_NOT_RUN.test(detail);
 }
 
+/** Why the check did not finish, as far as its own words say. */
+function whyNotFinished(detail: string | null | undefined): string {
+  const said = detail ?? "";
+  if (/timeout|timed out|etimedout/i.test(said)) return "The tool did not answer in time.";
+  if (/econn|enotfound|network/i.test(said))
+    return "This machine could not reach the tool's service.";
+  if (/enoent|spawn|not found/i.test(said))
+    return "Its program could not be started on this machine.";
+  return "The last check did not finish.";
+}
+
 export function failedCheckWords(detail: string | null | undefined): {
   status: "Could not check" | "Not working";
   note: string;
@@ -19,7 +30,7 @@ export function failedCheckWords(detail: string | null | undefined): {
   if (probeCouldNotRun(detail)) {
     return {
       status: "Could not check",
-      note: "The last check did not finish. Open the tool on this machine, or check again.",
+      note: `${whyNotFinished(detail)} Check again, or open the tool on this machine.`,
     };
   }
   return {

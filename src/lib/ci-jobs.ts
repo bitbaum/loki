@@ -17,6 +17,8 @@ export type CiJob = {
   running?: string[];
   /** The failed parts' own ids, to read which tests failed. */
   failedIds?: number[];
+  /** Said when its pull request goes somewhere other than the main branch (R91). */
+  baseWarning?: string | null;
 };
 
 const CI_SHOWN = 6;
@@ -74,7 +76,7 @@ export function ciJobFromRun(
     conclusion?: string | null;
     html_url?: string;
     run_started_at?: string;
-    pull_requests?: Array<{ number?: number }>;
+    pull_requests?: Array<{ number?: number; base?: { ref?: string } }>;
     referenced_workflows?: unknown;
   },
   runner: string | null,
@@ -85,6 +87,7 @@ export function ciJobFromRun(
     name: run.name,
     repo,
     pr: run.pull_requests?.[0]?.number ?? null,
+    baseWarning: unexpectedBase(run.pull_requests?.[0]?.base?.ref),
     status: run.status ?? "unknown",
     conclusion: run.conclusion ?? null,
     runner,
@@ -93,8 +96,10 @@ export function ciJobFromRun(
   };
 }
 
-export function unexpectedBase(base: string | null | undefined, expected = "main"): string | null {
-  if (!base) return null;
-  if (base === expected) return null;
-  return `This pull request goes into ${base}, not ${expected}.`;
+/** Older repositories call their main branch master. */
+const MAIN_BRANCHES = new Set(["main", "master"]);
+
+export function unexpectedBase(base: string | null | undefined): string | null {
+  if (!base || MAIN_BRANCHES.has(base)) return null;
+  return `goes into ${base}, not main`;
 }

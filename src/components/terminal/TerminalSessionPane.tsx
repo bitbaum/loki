@@ -88,7 +88,7 @@ export function TerminalSessionPane({
             // a soft keyboard fights a terminal canvas): pressing the screen gives
             // it the keyboard. Off, pressing it puts the cursor in the session box.
             interactive={rawTab || liveKeys}
-            aiTool={!isShellTab(tab) && (isHomeTab(tab) || Boolean(headerAgent))}
+            aiTool={!isShellTab(activeTab) && (isHomeTab(activeTab) || Boolean(headerAgent))}
             // The keyboard stays out of the live terminal until a click into it,
             // or until the person opened or started this session on purpose.
             autoFocus={focusTerminal}

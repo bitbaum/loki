@@ -623,6 +623,19 @@ async function readBufferedBody(res: Response): Promise<RawBody> {
 
 /** Matches a text-protocol call line in either of the shapes models emit. */
 const TOOL_LINE_RE = /^\s*(?:[-*>]\s*)?(?:\*\*)?(?:TOOL|ARGS)(?:\*\*)?\s*[:=]/i;
+/** The start of a line that can only be prose: words, and not a call's. */
+const PROSE_START_RE = /^(?:[-*>]\s+)?(?:\*\*)?(?!TOOL|ARGS)[\p{L}\p{N}"'(„«“][^\n]{4,}/iu;
+
+/** How much of an unfinished line is safe to show: whole words of plain prose. */
+function safeLength(line: string): number {
+  if (!PROSE_START_RE.test(line)) return 0;
+  const holds = [
+    line.indexOf("<"),
+    line.lastIndexOf("[") > line.lastIndexOf("]") ? line.lastIndexOf("[") : -1,
+    line.lastIndexOf("【") > line.lastIndexOf("】") ? line.lastIndexOf("【") : -1,
+  ].filter((at) => at !== -1);
+  return line.slice(0, Math.min(line.length, ...holds)).lastIndexOf(" ") + 1;
+}
 
 /**
  * Releases prose to a watching operator, and nothing else.
@@ -631,11 +644,15 @@ const TOOL_LINE_RE = /^\s*(?:[-*>]\s*)?(?:\*\*)?(?:TOOL|ARGS)(?:\*\*)?\s*[:=]/i;
  * someone's screen is testable without a provider, a socket, or a model. Two
  * properties, both load-bearing:
  *
- *   WHOLE LINES ONLY — a chunk ending in `TOO` could still become `TOOL:`, so
- *                      nothing is released until a newline proves the line is
- *                      finished. The buffered path strips these lines before
- *                      anyone sees them; a naive stream would show them and
- *                      delete them a second later.
+ *   NO HALF CALLS  — a chunk ending in `TOO` could still become `TOOL:`, so
+ *                      a line is held until its first words prove it is prose.
+ *                      From then on its whole words go out as they arrive (a
+ *                      one-paragraph answer has no newline before its end, and
+ *                      used to appear all at once after ten silent seconds).
+ *                      A `<` holds the rest until its line is done (it may open
+ *                      `<think>`), an open `[` until its bracket closes. The buffered path
+ *                      strips call lines before anyone sees them; a naive
+ *                      stream would show them and delete them a second later.
  *   ONCE SHUT, SHUT  — a call's `ARGS:` object spans several lines and a model
  *                      may fence it, so after a TOOL/ARGS line the rest of this
  *                      call is the call, not the answer.
@@ -666,8 +683,12 @@ export function createProseGate(
   // it shows the operator the model talking to itself, then deletes it when the
   // real answer replaces it.
   let thinking = false;
+  // How much of the line now arriving is already on screen.
+  let shown = 0;
 
   const release = (line: string) => {
+    const already = shown;
+    shown = 0;
     if (shut) return;
 
     // A close tag ends the reasoning wherever it appears — including on a line
@@ -694,7 +715,7 @@ export function createProseGate(
       // Anything before the opener is ordinary prose and is owed to the reader.
       const before = line.slice(0, line.indexOf("<think>"));
       if (before.trim()) {
-        emit(`${before}\n`);
+        emit(`${before.slice(already)}\n`);
         released = true;
       }
       return;
@@ -704,7 +725,17 @@ export function createProseGate(
       shut = true;
       return;
     }
-    emit(`${line}\n`);
+    emit(`${line.slice(already)}\n`);
+    released = true;
+  };
+
+  /** The whole words of a line that is still being written. */
+  const releasePart = () => {
+    if (shut || thinking) return;
+    const safe = safeLength(pending);
+    if (safe <= shown) return;
+    emit(pending.slice(shown, safe));
+    shown = safe;
     released = true;
   };
 
@@ -714,6 +745,7 @@ export function createProseGate(
       const parts = pending.split("\n");
       pending = parts.pop() ?? "";
       for (const part of parts) release(part);
+      releasePart();
     },
     end() {
       if (pending) release(pending);
@@ -731,7 +763,7 @@ export function createProseGate(
  *    narrates its calls as `TOOL:` / `ARGS:` lines (see `parseTextToolCalls`),
  *    and the buffered path strips them before anyone sees them. A naive stream
  *    would show the operator the plumbing first and delete it a second later.
- *    So prose is released a COMPLETE LINE AT A TIME — a half-arrived `TOO` can
+ *    So a line is held until it is plainly prose — a half-arrived `TOO` can
  *    still turn out to be `TOOL:` — and once a `TOOL:` line appears the rest of
  *    the message is that call (its `ARGS:` object spans several lines), so the
  *    gate shuts for the remainder of the call.

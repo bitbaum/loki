@@ -35,6 +35,7 @@ import type { FixTarget } from "@/lib/browser-fix";
 import { LOKI_SCREENS } from "@/config/screen-registry";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
 import { postJson } from "@/lib/api/fetch";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 
 type WorkspaceTab =
   | { id: string; kind: "new-tab"; title: string }
@@ -350,8 +351,8 @@ export function WorkspaceRightCanvas({
                 onClick={() => setActiveId(tab.id)}
                 className={`group flex max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition ${
                   isActive
-                    ? "bg-surface-elevated text-text-primary shadow-xs"
-                    : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                    ? "bg-surface-raised text-text-primary shadow-xs"
+                    : "text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
                 }`}
               >
                 {tab.kind === "terminal" ? (
@@ -389,7 +390,7 @@ export function WorkspaceRightCanvas({
           <button
             type="button"
             onClick={openNewTab}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
             title="New tab (Ctrl+T)"
             aria-label="New tab"
           >
@@ -403,7 +404,7 @@ export function WorkspaceRightCanvas({
             onClick={() =>
               void window.fleetRunner?.openWorkbenchWindow?.(activeDesktopTab.url, "other-screen")
             }
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
             title="Pop out to another monitor"
             aria-label="Pop out tab"
           >
@@ -414,7 +415,7 @@ export function WorkspaceRightCanvas({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
             title="Hide right pane"
             aria-label="Hide right pane"
           >
@@ -536,7 +537,7 @@ function WorkspaceNewTabView({
             onChange={(e) => setOmnibox(e.target.value)}
             placeholder="Search screens or enter a URL…"
             aria-label="Search screens or enter a URL"
-            className="w-full rounded-xl border border-border-subtle bg-surface-elevated py-2.5 pe-4 ps-10 text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-primary focus:outline-none"
+            className="w-full rounded-xl border border-border-subtle bg-surface-raised py-2.5 pe-4 ps-10 text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-primary focus:outline-none"
           />
         </form>
 
@@ -548,7 +549,7 @@ function WorkspaceNewTabView({
                 key={s.id}
                 type="button"
                 onClick={() => onNavigate(s.href)}
-                className="flex w-full flex-col rounded-lg border border-border-subtle bg-surface-elevated/60 px-3 py-2 text-start hover:bg-surface-hover"
+                className="flex w-full flex-col rounded-lg border border-border-subtle bg-surface-raised/60 px-3 py-2 text-start hover:bg-surface-overlay"
               >
                 <span className="text-sm font-medium text-text-primary">{s.label}</span>
                 <span className="text-xs text-text-secondary">{s.whenToUse}</span>
@@ -563,7 +564,7 @@ function WorkspaceNewTabView({
             <button
               type="button"
               onClick={() => onOpenKind("side-chat")}
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <MessageSquarePlus className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Side chat</span>
@@ -571,7 +572,7 @@ function WorkspaceNewTabView({
             <button
               type="button"
               onClick={() => (terminalEnabled ? onOpenKind("terminal") : onNavigate("/terminal"))}
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <SquareTerminal className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Terminal</span>
@@ -581,7 +582,7 @@ function WorkspaceNewTabView({
               onClick={() =>
                 hasNativeTabs ? onOpenUrl("https://loki.orangecat.ch") : onOpenKind("browser-cloud")
               }
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <Globe className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Browser</span>
@@ -589,7 +590,7 @@ function WorkspaceNewTabView({
             <button
               type="button"
               onClick={() => onOpenKind("diff")}
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <GitCompareArrows className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Diff</span>
@@ -597,7 +598,7 @@ function WorkspaceNewTabView({
             <button
               type="button"
               onClick={() => onOpenKind("files")}
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <FileCode2 className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Files</span>
@@ -605,7 +606,7 @@ function WorkspaceNewTabView({
             <button
               type="button"
               onClick={() => onNavigate("/projects")}
-              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised/70 p-3 text-start transition hover:border-border-default hover:bg-surface-overlay"
             >
               <FolderKanban className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Projects</span>
@@ -622,7 +623,7 @@ function WorkspaceNewTabView({
                   key={p.port}
                   type="button"
                   onClick={() => onOpenUrl(p.url)}
-                  className="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-surface-elevated/50 px-3 py-2 text-start text-xs hover:bg-surface-hover"
+                  className="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-surface-raised/50 px-3 py-2 text-start text-xs hover:bg-surface-overlay"
                 >
                   <span className="flex items-center gap-2 font-medium text-text-primary">
                     <Server className="h-3.5 w-3.5 text-accent-primary" />
@@ -665,7 +666,7 @@ function NativeBrowserToolbar({
         type="button"
         disabled={!tab.canGoBack}
         onClick={() => void window.fleetRunner?.browserTabs?.goBack(tab.id)}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-hover disabled:opacity-30"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay disabled:opacity-30"
         aria-label="Back"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
@@ -674,7 +675,7 @@ function NativeBrowserToolbar({
         type="button"
         disabled={!tab.canGoForward}
         onClick={() => void window.fleetRunner?.browserTabs?.goForward(tab.id)}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-hover disabled:opacity-30"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay disabled:opacity-30"
         aria-label="Forward"
       >
         <ArrowRight className="h-3.5 w-3.5" />
@@ -682,7 +683,7 @@ function NativeBrowserToolbar({
       <button
         type="button"
         onClick={() => void window.fleetRunner?.browserTabs?.reload(tab.id)}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-hover"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay"
         aria-label="Reload"
       >
         <RotateCw className={`h-3.5 w-3.5 ${tab.loading ? "animate-spin" : ""}`} />
@@ -700,7 +701,7 @@ function NativeBrowserToolbar({
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           aria-label="Browser URL"
-          className="w-full rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
+          className="w-full rounded-md border border-border-subtle bg-surface-raised px-2.5 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
         />
       </form>
 
@@ -708,7 +709,7 @@ function NativeBrowserToolbar({
         type="button"
         onClick={() => setPermMenuOpen((v) => !v)}
         title={`${tab.domain}: ${PERMISSION_LABELS[tab.permission]}`}
-        className="flex h-7 items-center gap-1 rounded-md border border-border-subtle px-2 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+        className="flex h-7 items-center gap-1 rounded-md border border-border-subtle px-2 text-xs text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
       >
         {tab.permission === "allow" ? (
           <ShieldCheck className="h-3.5 w-3.5 text-status-positive" />
@@ -725,7 +726,7 @@ function NativeBrowserToolbar({
         onClick={onPickElement}
         disabled={picking}
         title="Click any element on this page to send it to the agent"
-        className="flex h-7 items-center gap-1 rounded-md border border-border-subtle px-2 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+        className="flex h-7 items-center gap-1 rounded-md border border-border-subtle px-2 text-xs text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
       >
         <Crosshair className="h-3.5 w-3.5 text-accent-primary" />
         <span className="hidden xl:inline">{picking ? "Click page…" : "Pick & Fix"}</span>
@@ -736,13 +737,13 @@ function NativeBrowserToolbar({
         onClick={() => void window.fleetRunner?.browserTabs?.toggleDevTools(tab.id)}
         title="Toggle DevTools"
         aria-label="Toggle DevTools"
-        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-hover"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay"
       >
         <Code2 className="h-3.5 w-3.5" />
       </button>
 
       {permMenuOpen && (
-        <div className="absolute end-2 top-full z-50 mt-1 w-56 rounded-xl border border-border-default bg-surface-elevated p-2 shadow-xl">
+        <div className="absolute end-2 top-full z-50 mt-1 w-56 rounded-xl border border-border-default bg-surface-raised p-2 shadow-xl">
           <p className="px-2 py-1 text-xs font-medium text-text-primary">{tab.domain}</p>
           <p className="px-2 pb-2 text-xs text-text-tertiary">
             Choose what AI agents can do on this domain:
@@ -752,7 +753,7 @@ function NativeBrowserToolbar({
               key={perm}
               type="button"
               onClick={() => void setPermission(perm)}
-              className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start text-xs hover:bg-surface-hover ${
+              className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start text-xs hover:bg-surface-overlay ${
                 tab.permission === perm
                   ? "font-semibold text-accent-primary"
                   : "text-text-secondary"
@@ -789,6 +790,7 @@ function SideChatPane() {
     try {
       const res = await postJson("/api/loki", {
         message: text,
+        timeZone: deviceTimeZone(),
         history: next.slice(-8).map((t) => ({ role: t.role, content: t.text })),
         chatOnly: true,
       });
@@ -828,7 +830,7 @@ function SideChatPane() {
             className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
               t.role === "user"
                 ? "ms-6 bg-accent-primary/15 text-text-primary"
-                : "me-4 bg-surface-elevated text-text-secondary"
+                : "me-4 bg-surface-raised text-text-secondary"
             }`}
           >
             {t.text}
@@ -842,7 +844,7 @@ function SideChatPane() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Quick side question…"
-          className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
         />
         <button
           type="submit"

@@ -9,7 +9,8 @@
  *   waiting      the agent stopped for a person: a sign-in, an approval, or
  *                it quit and needs sending again
  *   silent       it reported a step once, then nothing for longer than
- *                RUN_PROGRESS_FRESH_MS
+ *                RUN_PROGRESS_FRESH_MS, or was handed to its session that
+ *                long ago and never reported anything
  *   not_started  sent more than NOT_PICKED_UP_MS ago and never reported a step
  *   running      everything else: picked up, or still on its way
  */
@@ -25,6 +26,8 @@ export type OpenRunSignals = {
   /** When the run was sent (ms). */
   startedAt: number | null;
   lastProgressAt?: string | null;
+  /** When the words were typed into its session. */
+  deliveredAt?: string | null;
   lastStep?: { text?: string | null } | null;
   blocked?: string | null;
 };
@@ -32,7 +35,12 @@ export type OpenRunSignals = {
 export function openRunState(run: OpenRunSignals, nowMs: number): OpenRunState {
   if (run.blocked) return "waiting";
   if (run.lastProgressAt && !isRunProgressFresh(run.lastProgressAt, nowMs)) return "silent";
-  if (!run.lastStep?.text && run.startedAt !== null && nowMs - run.startedAt > NOT_PICKED_UP_MS)
+  if (!run.lastProgressAt && run.deliveredAt && !isRunProgressFresh(run.deliveredAt, nowMs))
+    return "silent";
+  // Reported work, or was handed over lately: picked up, though its AI tool
+  // names no step anybody could read.
+  const heard = Boolean(run.lastProgressAt || run.deliveredAt || run.lastStep?.text);
+  if (!heard && run.startedAt !== null && nowMs - run.startedAt > NOT_PICKED_UP_MS)
     return "not_started";
   return "running";
 }
@@ -47,6 +55,7 @@ export function openRunSignalsFromPayload(
     startedAt:
       startedAt === null ? null : typeof startedAt === "number" ? startedAt : startedAt.getTime(),
     lastProgressAt: typeof payload?.lastProgressAt === "string" ? payload.lastProgressAt : null,
+    deliveredAt: typeof payload?.deliveredAt === "string" ? payload.deliveredAt : null,
     lastStep: step && typeof step.text === "string" ? { text: step.text } : null,
     blocked: typeof payload?.blocked === "string" ? payload.blocked : null,
   };

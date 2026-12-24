@@ -10,7 +10,8 @@
  */
 import { getProjects } from "@/db/queries/projects";
 import { getRunnerConnected } from "@/db/queries/runner-presence";
-import { getOpenAgentTurns } from "@/db/queries/agent-sessions";
+import { readStatusOnce } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { getActiveAlerts } from "@/db/queries/alerts";
 import { getPendingActions } from "@/db/queries/actions";
@@ -27,10 +28,10 @@ function minutesSince(d: Date, now: number): number {
 }
 
 export async function loadFleetSnapshot(userId: string, now = Date.now()): Promise<FleetSnapshot> {
-  const [projects, builder, turns, waiting, ended, alerts, locked] = await Promise.all([
+  const [projects, builder, status, waiting, ended, alerts, locked] = await Promise.all([
     getProjects(userId).catch(() => []),
     getRunnerConnected(userId).catch(() => null),
-    getOpenAgentTurns(userId, new Date(now)).catch(() => []),
+    readStatusOnce(userId).catch(() => null),
     listRecentRuns(userId, { states: [ORCH_STATE.WAITING], limit: 50 }).catch(() => []),
     listRecentRuns(userId, {
       states: [ORCH_STATE.DONE, ORCH_STATE.CLOSED, ORCH_STATE.ERROR],
@@ -42,14 +43,14 @@ export async function loadFleetSnapshot(userId: string, now = Date.now()): Promi
   ]);
   const approvals = locked ? [] : await getPendingActions(userId).catch(() => []);
 
-  // One entry per project: several open turns on one project (worktrees) are
+  // One entry per project: several sessions on one project (worktrees) are
   // one agent "working" to a listener.
   const names = projects.map((p) => p.name);
   const said = (key: string) => voiceProjectName(key, names);
   const workingByProject = new Map<string, number>();
-  for (const t of turns) {
-    const min = minutesSince(t.startedAt, now);
-    const name = said(t.projectKey);
+  for (const e of workNow(status).working) {
+    const min = e.since ? minutesSince(new Date(e.since), now) : 0;
+    const name = e.projectKey ? said(e.projectKey) : e.project;
     const prev = workingByProject.get(name);
     workingByProject.set(name, prev === undefined ? min : Math.max(prev, min));
   }

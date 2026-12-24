@@ -43,10 +43,12 @@ import { conversationImagePath } from "@/lib/loki/message-images";
 import {
   resolveCommand,
   isGenericDevelopHandoff,
+  isPlainQuestion,
   type CommandResolution,
 } from "@/lib/command-resolve";
 import { injectPrompt } from "@/lib/inject-core";
 import { askLoki } from "@/lib/loki-core";
+import { isTimeZone } from "@/lib/agent/now-line";
 import { pickProvenance } from "@/lib/loki/provenance";
 import { readReplies } from "@/lib/loki/replies";
 import { enqueueProposalFromMessage } from "@/lib/actions/enqueue-proposal";
@@ -123,6 +125,8 @@ const Body = z
     // "free": answer on Loki's free chain this once, even with own keys set —
     // the one-tap way out under a turn the person's own model failed.
     pool: z.enum(["free"]).optional(),
+    // Where the person's device is, so the answer's times are on their clock.
+    timeZone: z.string().trim().max(64).refine(isTimeZone).optional().catch(undefined),
   })
   .superRefine((data, ctx) => {
     const hasAttach = (data.attachments?.length ?? 0) > 0;
@@ -302,6 +306,7 @@ type TurnContext = {
   attachmentSuffix: string;
   hasImages: boolean;
   chatOnly: boolean;
+  timeZone?: string;
 };
 
 type Emit = (event: LokiStreamEvent) => void;
@@ -684,6 +689,7 @@ async function chatReply(
     ctx.userId,
     resolution.prompt + ctx.attachmentSuffix,
     chatProject,
+    ctx.timeZone,
   );
   // Answer AND, in parallel, mine the raw user message for an actionable
   // request (message/email/event/commitment) → enqueue a draft the operator
@@ -712,13 +718,20 @@ async function chatReply(
       userId: ctx.userId,
       model: ctx.model,
       pool: ctx.pool,
+      timeZone: ctx.timeZone,
       // This answer lands in a thread with reply buttons under it.
       replies: true,
       // The thread so far, compacted via @bitbaum/ai-kit/context so long
       // threads stay KV-cache friendly and small models keep signal over noise.
       history: compactedHistory.history,
     }),
-    enqueueProposalFromMessage(ctx.userId, ctx.text, new Date().toISOString()).catch(() => null),
+    // A plain question asks for nothing to be done; looking for it anyway held
+    // the finished answer back.
+    isPlainQuestion(ctx.text)
+      ? null
+      : enqueueProposalFromMessage(ctx.userId, ctx.text, new Date().toISOString()).catch(
+          () => null,
+        ),
   ]);
   // The bold next-build line stays only when the person asked for direction;
   // otherwise it comes off the answer and is kept in meta, so a "yes" to an
@@ -793,6 +806,8 @@ function agreedCommand(text: string, messages: ConversationMessage[]): string | 
 
 /** The classifier path: dispatch, ask which project, or answer. */
 async function resolveAndAnswer(ctx: TurnContext, emit: Emit): Promise<ConversationMessage> {
+  // Said before the first reading, not after it: silence reads as a hang.
+  emit({ type: "status", label: "reading-records" });
   const resolution: CommandResolution = ctx.chatOnly
     ? {
         kind: "chat",
@@ -938,6 +953,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         attachmentSuffix,
         hasImages,
         chatOnly: Boolean(chatOnly),
+        timeZone: dataOrResp.timeZone,
         ...(dataOrResp.pool ? { pool: dataOrResp.pool } : {}),
       };
 

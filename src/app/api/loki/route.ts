@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { askLoki } from "@/lib/loki-core";
+import { isTimeZone } from "@/lib/agent/now-line";
+import { isPlainQuestion } from "@/lib/command-resolve";
 import { getProjectContext } from "@/db/queries/project-context";
 import { isSiteOperator } from "@/db/queries/users";
 import { enqueueProposalFromMessage } from "@/lib/actions/enqueue-proposal";
@@ -46,6 +48,7 @@ const AskLokiBody = z.object({
   // floating assistant). Off for one-shot callers such as a prompt run, where
   // a row of buttons would have nowhere to send.
   replies: z.boolean().default(false),
+  timeZone: z.string().trim().max(64).refine(isTimeZone).optional().catch(undefined),
 });
 
 const PAGE_CONTEXT_MAX_CHARS = 2000;
@@ -110,10 +113,13 @@ export async function POST(req: NextRequest) {
       userId,
       history: compacted.history,
       replies: dataOrResp.replies,
+      timeZone: dataOrResp.timeZone,
     }),
-    enqueueProposalFromMessage(userId, dataOrResp.message, new Date().toISOString()).catch(
-      () => null,
-    ),
+    isPlainQuestion(dataOrResp.message)
+      ? null
+      : enqueueProposalFromMessage(userId, dataOrResp.message, new Date().toISOString()).catch(
+          () => null,
+        ),
   ]);
 
   if (queued) body.queuedAction = queued;

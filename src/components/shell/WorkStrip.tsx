@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { NAV } from "@/config/navigation";
 import { useStatus } from "@/hooks/use-status";
-import { workLine } from "@/lib/status/work-line";
+import { workNow } from "@/lib/status/work-now";
 import { LokiMark } from "./LokiMark";
 
 /**
@@ -19,17 +19,17 @@ export function WorkStrip() {
   const { status, stale } = useStatus();
   const pathname = usePathname() ?? "";
   if (!status || stale || pathname.startsWith(NAV.terminal.href)) return null;
-  const { running } = workLine(status);
-  const first = running[0];
+  const { working } = workNow(status);
+  const first = working[0];
   if (!first) return null;
   const where = [first.aiTool, first.machine].filter(Boolean).join(" · ");
   return (
-    <Link href={NAV.terminal.href} className="ui-work-strip">
+    <Link href={working.length === 1 ? first.href : NAV.terminal.href} className="ui-work-strip">
       <LokiMark turns="tiny" className="ui-topbar-spiral-watching h-6 w-6 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="ui-work-strip-name">
-          {first.name}
-          {running.length > 1 && ` and ${running.length - 1} more`}
+          {first.project}
+          {working.length > 1 && ` and ${working.length - 1} more`}
         </span>
         <span className="ui-work-strip-where">{where || "Working now"}</span>
       </span>

@@ -165,32 +165,6 @@ export function projectSessionRows(input: {
     .map((s) => toRow(s, { ...input, now }));
 }
 
-/**
- * What is running now, in every project: the open sessions that ask you
- * something, then the ones that have gone quiet in the middle of their work,
- * then the ones at work. An open session with nothing to do is not running.
- */
-export function sessionsNow(input: {
-  sessions: ReadonlyArray<SessionInput>;
-  machineNames: MachineNames;
-  now?: number;
-}): ProjectSessionRow[] {
-  const now = input.now ?? Date.now();
-  const rank = (s: SessionInput) => (s.state === "waiting" ? 0 : s.activity?.stalled ? 1 : 2);
-  return input.sessions
-    .filter((s) => s.liveness === "live_pty" && (s.state === "waiting" || s.state === "working"))
-    .sort(
-      (a, b) =>
-        rank(a) - rank(b) ||
-        Date.parse(b.lastActivityAt ?? "") - Date.parse(a.lastActivityAt ?? "") ||
-        a.id.localeCompare(b.id),
-    )
-    .map((s) => {
-      const row = toRow(s, { aiToolNames: AI_TOOL_NAMES, machineNames: input.machineNames, now });
-      return rank(s) === 1 ? { ...row, state: "Stalled", tone: "attention" as const } : row;
-    });
-}
-
 /** "1 working", "2 asking you", or null: the count beside the tab's name. */
 export function projectSessionsBadge(rows: readonly ProjectSessionRow[]): string | null {
   const asking = rows.filter((r) => r.tone === "attention").length;

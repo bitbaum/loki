@@ -180,7 +180,7 @@ export function deriveBuildStatus(input: {
     // A request that reached an agent which then went silent is not one
     // "nobody picked up": Watch said the agent went quiet while this page
     // said nobody came, for the same run (2026-10-22).
-    const delivered = typeof p.deliveredAt === "string";
+    const delivered = typeof p.deliveredAt === "string" || typeof p.lastProgressAt === "string";
     const wait = delivered ? undefined : waitOf(open);
     if (wait) return { kind: "queued", sinceMs, wait };
     return nowMs - sinceMs < BUILD_QUEUED_GRACE_MS

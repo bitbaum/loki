@@ -101,6 +101,35 @@ check(
   "The answer is 42.\n",
 );
 
+/** What is on screen before the line is finished. */
+function midLine(...chunks: string[]): string {
+  let out = "";
+  const gate = createProseGate((t) => {
+    out += t;
+  });
+  for (const chunk of chunks) gate.push(chunk);
+  return out;
+}
+
+check(
+  "a paragraph shows whole words while it is being written",
+  midLine("Nothing is run", "ning right n"),
+  "Nothing is running right ",
+);
+check(
+  "and is not repeated when its line ends",
+  run(["Nothing is ", "running.\n"]),
+  "Nothing is running.\n",
+);
+check("a call's first words wait", midLine("**TOOL: search_people for"), "");
+check("an open citation waits for its bracket", midLine("Loki is live [F1, "), "Loki is live ");
+check(
+  "a closed one does not hold the rest",
+  midLine("Live [F1]. More of i"),
+  "Live [F1]. More of ",
+);
+check("a tag in a line holds what follows", midLine("Here goes. <think> I sho"), "Here goes. ");
+
 // The gate's whole purpose is to agree with the buffered path about what counts
 // as prose. If these two ever disagree, the preview shows something the saved
 // message does not contain — which is the failure the swap-on-`message` rule in

@@ -7,44 +7,41 @@
 import { projectTitle } from "@/lib/project-display";
 import { formatReset } from "@/lib/tool-state-label";
 import { aiToolLabel } from "./compute-now";
+import { workName, workWhere } from "@/lib/status/work-now";
 import type { AwarenessPicture } from "./picture";
 
 export type NextStep = { title: string; why: string; href: string };
-
-const BUSY = new Set(["working", "queued", "waiting", "stalled"]);
 
 export function bestNextStep(
   picture: AwarenessPicture,
   /** Where a new job would run ("The next job goes to Codex on …"). */
   whereNext: string | null = null,
 ): NextStep | null {
-  const own = picture.sessions.filter((s) => !s.outside);
-  const said = (s: (typeof own)[number]) => projectTitle({ name: s.project });
-  const oldestFirst = (a: { readAt: string | null }, b: { readAt: string | null }) =>
-    (a.readAt ?? "").localeCompare(b.readAt ?? "");
-  const asking = own.filter((s) => s.state === "waiting" && s.href).sort(oldestFirst)[0];
+  const { work } = picture;
+  const asking = work.waiting.find((e) => e.tab !== null);
   if (asking) {
     return {
-      title: `Answer ${said(asking)}`,
-      why: `${asking.title ? `"${asking.title}"` : "Its session"} cannot go on without your answer.`,
-      href: asking.href!,
+      title: `Answer ${asking.project}`,
+      why: `${asking.title ? `"${asking.title}"` : "Its session"} cannot go on without you: ${asking.line.toLowerCase()}.`,
+      href: asking.href,
     };
   }
-  const quiet = own.filter((s) => s.state === "stalled" && s.href).sort(oldestFirst)[0];
+  const quiet = work.silent.find((e) => e.tab !== null);
   if (quiet) {
     return {
-      title: `Look at ${said(quiet)}`,
-      why: `${quiet.title ? `"${quiet.title}"` : "Its session"} says it works but went quiet.`,
-      href: quiet.href!,
+      title: `Look at ${quiet.project}`,
+      why: `${quiet.title ? `"${quiet.title}"` : "Its session"} should be working. ${quiet.line}.`,
+      href: quiet.href,
     };
   }
+  const busy = new Set(
+    [...work.working, ...work.queued].flatMap((e) => (e.projectKey ? [e.projectKey] : [])),
+  );
   // The project closest to done, among those nobody works on.
   const free = picture.projects
     .filter(
       (p) =>
-        p.next &&
-        p.href &&
-        !own.some((s) => s.project.toLowerCase() === p.key.toLowerCase() && BUSY.has(s.state)),
+        p.next && p.href && ![...busy].some((key) => key.toLowerCase() === p.key.toLowerCase()),
     )
     .sort((a, b) => (a.left.value?.length ?? 0) - (b.left.value?.length ?? 0))[0];
   if (!free) return null;
@@ -62,15 +59,21 @@ export function asksForPicture(text: string): boolean {
   );
 }
 
-/** The picture as facts with their read times. What was not read says so. */
+/**
+ * The picture as facts for an answer. Every time is in the reader's zone, and
+ * nothing here is an id, a folder or an error: what goes in comes back out in
+ * the answer. What was not read says so.
+ */
 export function pictureWords(picture: AwarenessPicture, timeZone?: string): string {
   const at = (iso: string | null) => (iso ? `read ${formatReset(iso, timeZone)}` : "not read");
   const lines = [`Live state of this account, ${at(picture.readAt)}. ${picture.idleLine}`];
-  for (const s of picture.sessions.filter((x) => !x.outside).slice(0, 15)) {
-    if (!BUSY.has(s.state)) continue;
-    const tool = [s.tool && aiToolLabel(s.tool), s.model, s.effort].filter(Boolean).join(" ");
+  const { working, waiting, silent, queued } = picture.work;
+  for (const e of [...waiting, ...silent, ...working, ...queued].slice(0, 15)) {
+    const since = formatReset(e.since, timeZone);
     lines.push(
-      `Session: ${s.project}, ${s.title ?? "no title"}, ${s.state}, ${tool || "AI tool unknown"}, on ${s.machine}, ${at(s.readAt)}.`,
+      `Session: ${workName(e)}, ${e.line.toLowerCase()}${since ? `, since ${since}` : ""}, ${
+        workWhere(e) || "AI tool and computer not reported"
+      }.`,
     );
   }
   for (const t of picture.tools) {
@@ -80,16 +83,16 @@ export function pictureWords(picture: AwarenessPicture, timeZone?: string): stri
     lines.push(
       `AI tool: ${aiToolLabel(t.id)} on ${t.machine}, ${t.state}, ${left}, ${
         reset ? `starts again ${reset}` : "reset unknown"
-      }, ${at(t.readAt)}, from ${t.source}.`,
+      }, ${at(t.readAt)}.`,
     );
   }
   for (const p of picture.projects.slice(0, 20)) {
     lines.push(
       p.left.value
-        ? `Project ${p.key}: ${p.done.value ? `${p.done.value.length} ${p.done.value.length === 1 ? "item" : "items"} built, ` : ""}${p.left.value.length} left${
-            p.next ? `, next is ${p.next.id} ${p.next.title}` : ""
+        ? `Project ${projectTitle({ name: p.key })}: ${p.done.value ? `${p.done.value.length} ${p.done.value.length === 1 ? "item" : "items"} built, ` : ""}${p.left.value.length} left${
+            p.next ? `, next is ${p.next.title}` : ""
           }, ${at(p.left.readAt)}.`
-        : `Project ${p.key}: PRD state unknown. ${p.left.unknownWhy ?? ""}`.trim(),
+        : `Project ${projectTitle({ name: p.key })}: ${p.unread ?? "its plan was not read"}.`,
     );
   }
   const step = bestNextStep(picture);

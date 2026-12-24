@@ -32,7 +32,8 @@ import { rankProjectsByMessage } from "@/lib/agent/project-ranking";
 
 // One import surface for every adapter. The domain split (life / work / fleet)
 // is a file-size decision, not an API one.
-export { dateLabel, timeLabel, agoLabel } from "@/lib/agent/fact-utils";
+export { dateLabel, agoLabel } from "@/lib/agent/fact-utils";
+export { timeLabel } from "@/lib/agent/when-labels";
 export * from "@/lib/agent/sources-work";
 export * from "@/lib/agent/sources-fleet";
 export * from "@/lib/agent/sources-usage";

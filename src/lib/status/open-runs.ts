@@ -1,18 +1,18 @@
 /**
- * Runs an AI tool is working on now, by the rule Activity and Home already
- * use (openRunState). The status model counts what the machines' terminals
- * print; a sealed run prints where that scan cannot see, so Activity listed
- * three running agents under "Nothing is being built right now" (seen 22 Dec
- * 2026). Both readings now go through workLine.
+ * The runs that are open, each with what is known of it: the rule Activity
+ * and Home already use (openRunState), plus who works on it and where. What
+ * counts as working is decided in one place, lib/status/work-now, which reads
+ * these beside the machines' own sessions.
  */
 import { openRunSignalsFromPayload, openRunState } from "@/lib/open-run-state";
 import { aiToolName } from "@/lib/prd-build/tool-name";
-import { projectTitle } from "@/lib/project-display";
 import { LOKI_CLOUD_NAME } from "@/lib/machine-name";
+import { modelLabel } from "@/lib/claude-transcript";
 import type { OrchestrationRunPayload } from "@/db/schema/orchestration-runs";
-import type { WorkingRun } from "./model";
+import type { OpenRun } from "./model";
 
 export type OpenRunRow = {
+  id: string;
   projectKey: string | null;
   adapter: string;
   startedAt: Date;
@@ -20,20 +20,28 @@ export type OpenRunRow = {
   payload: OrchestrationRunPayload | null;
 };
 
-export function workingRunsOf(rows: readonly OpenRunRow[], nowMs: number): WorkingRun[] {
-  return rows
-    .filter(
-      (r) =>
-        !r.finishedAt &&
-        openRunState(openRunSignalsFromPayload(r.startedAt, r.payload), nowMs) === "running",
-    )
-    .map((r) => ({
-      project: projectTitle({ name: r.projectKey ?? "" }),
-      tab: r.payload?.sessionTab ?? r.projectKey ?? "",
-      aiTool: r.adapter ? aiToolName(r.adapter) : null,
-      machine:
-        r.payload?.ranOn?.channel === "cloud"
-          ? LOKI_CLOUD_NAME
-          : (r.payload?.ranOn?.hostname ?? null),
-    }));
+export function openRunsOf(rows: readonly OpenRunRow[], nowMs: number): OpenRun[] {
+  return rows.flatMap((r) => {
+    const tab = r.payload?.sessionTab ?? r.projectKey;
+    if (r.finishedAt || !tab) return [];
+    const signals = openRunSignalsFromPayload(r.startedAt, r.payload);
+    const ranOn = r.payload?.ranOn;
+    return [
+      {
+        id: r.id,
+        projectKey: r.projectKey ?? tab,
+        tab,
+        title: r.payload?.sessionTitle ?? null,
+        aiTool: r.adapter ? aiToolName(r.adapter) : null,
+        model: r.payload?.model ? modelLabel(r.payload.model) : null,
+        machine: ranOn?.channel === "cloud" ? LOKI_CLOUD_NAME : (ranOn?.hostname ?? null),
+        channel: ranOn?.channel ?? null,
+        state: openRunState(signals, nowMs),
+        blocked: signals.blocked ?? null,
+        // Typed into the session is heard from too: it was picked up.
+        heardAt: signals.lastProgressAt ?? signals.deliveredAt ?? null,
+        startedAt: r.startedAt.toISOString(),
+      },
+    ];
+  });
 }

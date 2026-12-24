@@ -1,6 +1,8 @@
 import { splitUnnamed } from "@/lib/machines/session-rows";
 import { groupSessions } from "@/lib/compute/session-groups";
 import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
+import { readStatus } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
 import { failedCheckWords } from "@/lib/compute/tool-check";
 import { newModelsLine } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
@@ -8,7 +10,6 @@ import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
-import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import {
   diskLine,
   machineStatusOf,
@@ -330,8 +331,6 @@ export type MachinesResponse = {
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
-  /** Jobs asked for that no computer has started yet. */
-  startsWaiting?: number;
   /** What works, what is out and where the next job goes (R75, R89). */
   capacity: CapacitySummary | null;
   /** The three answers at the top, from this same reading (R75, R94). */
@@ -419,7 +418,9 @@ function toolRow(
                 : row.warn && s.state !== "expires"
                   ? (row.note ?? null)
                   : signInHere,
-    switchable,
+    // Off because its program was put aside on the machine: the account's own
+    // switch cannot bring it back, so no button says "Turn off" beside "Turned off".
+    switchable: switchable && s.state !== "off",
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
     ...(entry?.installed && (works || s.state === "quota")
@@ -738,40 +739,22 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const [ciRead, capacity, starts] = await Promise.all([
+  const [ciRead, capacity, accountStatus] = await Promise.all([
     readCiJobs(userId).catch(() => ({
       jobs: [] as CiJob[],
       error: "GitHub could not be read, so CI jobs are not shown.",
     })),
     readCapacity(userId).catch(() => null),
-    listWaitingStarts(userId).catch(() => []),
+    // The same reading every other page uses for what runs now.
+    readStatus(userId, now),
   ]);
   const ciJobs = ciRead.jobs;
-  const startsWaiting = starts.filter((s) => !s.starting).length;
   const pageNow = computePageNow({
-    machines: shown.map((m) => ({
-      id: m.id,
-      name: m.name,
-      online: m.online,
-      sessions: m.sessionRows,
-      placesTaken: m.placesTaken,
-    })),
-    startsWaiting,
+    work: workNow(accountStatus),
+    places: shown,
     ciJobs,
     ciRead: !ciRead.error,
     capacity,
-    outsideCount: shown.reduce((n, m) => n + (m.unnamedSessions?.length ? 1 : 0), 0)
-      ? shown.reduce((n, m) => {
-          const line = m.unnamedSessions ?? [];
-          return (
-            n +
-            line.reduce((sum, text) => {
-              const count = Number.parseInt(text, 10);
-              return sum + (Number.isFinite(count) ? count : 0);
-            }, 0)
-          );
-        }, 0)
-      : 0,
   });
   const body: MachinesResponse = {
     role,
@@ -792,7 +775,6 @@ export async function GET() {
     ),
     ciJobs,
     ciError: ciRead.error,
-    startsWaiting,
     capacity,
     now: pageNow,
     // The live products are the operator's: nobody else is told their names.

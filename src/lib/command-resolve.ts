@@ -107,6 +107,29 @@ function readsAsQuestion(t: string): boolean {
   );
 }
 
+/** "Could you run the tests" is an order said politely, not a question. */
+const POLITE_ORDER_RE = /^(?:can|could|would|will)\s+you\b/i;
+/** How the answer should look, said after the question. */
+const ANSWER_FORMAT_RE =
+  /^(?:please\s+)?(?:answer|reply|respond|keep it|be brief|be short|be concise)\b/i;
+
+/**
+ * Plainly a question, in every sentence: nothing to run and nothing to draft.
+ * Such a message needs no model to decide where it goes, and the seconds that
+ * took were spent before the first word of the answer. Anything less clear
+ * still goes to the classifier.
+ */
+export function isPlainQuestion(text: string): boolean {
+  const t = text.trim();
+  if (!t || DEVELOP_READY_RE.test(t) || ACTION_VERB_RE.test(t)) return false;
+  if (isPersonalActionRequest(t) || isTextRequest(t)) return false;
+  const sentences = t.split(/(?<=[.?!])\s+|\n+/).filter((s) => s.trim());
+  const asks = (s: string) =>
+    readsAsQuestion(s) &&
+    (!POLITE_ORDER_RE.test(s) || INFO_REQUEST_RE.test(s) || YES_NO_QUESTION_RE.test(s));
+  return asks(sentences[0]!) && sentences.every((s) => asks(s) || ANSWER_FORMAT_RE.test(s));
+}
+
 /**
  * A request about the person's own life — their calendar, a reminder, a
  * message or email to someone, a commitment — not work for a project.
@@ -258,6 +281,18 @@ export async function resolveCommand(
         : writing
           ? "asked for writing"
           : "reply to the previous answer",
+    };
+  }
+
+  // Fast path — plainly a question: answered, with no model call to say so.
+  if (isPlainQuestion(text)) {
+    return {
+      kind: "chat",
+      projectKey: pickProjectKey(projects, namedInText, selectedProject, false, namedByAddress),
+      intentId: null,
+      prompt: text,
+      needsProject: false,
+      reason: "plain question",
     };
   }
 
