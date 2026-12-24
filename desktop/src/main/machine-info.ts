@@ -60,7 +60,7 @@ async function readNvidiaCards(): Promise<MachineGpu[]> {
 const readGpus = async (): Promise<MachineGpu[]> => [...(await readNvidiaCards()), ...readAmdCards()]
 
 /** MemAvailable on Linux (what can be used without swapping); freemem elsewhere. */
-function availableMb(): number {
+export function availableMb(): number {
   try {
     const m = readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)\s*kB/m)
     if (m) return Math.round(Number(m[1]) / 1024)

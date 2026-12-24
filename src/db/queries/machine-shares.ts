@@ -1,6 +1,6 @@
-import { and, desc, eq, gt, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/db";
-import { machineShares, machines, users } from "@/db/schema";
+import { guestJobs, machineShares, machines, users } from "@/db/schema";
 import { requireNotDemo } from "@/lib/demo-guard";
 import {
   hashInviteToken,
@@ -12,6 +12,31 @@ import type { ShareMode } from "@/lib/machines/shares";
 
 /** Not past its own end date. */
 const notOver = () => or(isNull(machineShares.endsAt), gt(machineShares.endsAt, new Date()));
+
+/** Accepted, by somebody whose account still exists, and not over: the one
+ *  condition under which a guest may do anything (lib/machines/shares). */
+export const activeShare = () =>
+  and(
+    isNotNull(machineShares.acceptedAt),
+    isNotNull(machineShares.guestUserId),
+    isNull(machineShares.revokedAt),
+    notOver(),
+  );
+
+/** Inviting somebody is the owner's yes to guests on that computer. A computer
+ *  that already takes them is not asked to check itself again. */
+async function letGuestsIn(ownerUserId: string, machineId: string): Promise<void> {
+  await db
+    .update(machines)
+    .set({ guestsOnAt: new Date() })
+    .where(
+      and(
+        eq(machines.userId, ownerUserId),
+        eq(machines.machineId, machineId),
+        isNull(machines.guestsOnAt),
+      ),
+    );
+}
 
 /** What an account shares: only its own rows. */
 export async function listSharesByOwner(ownerUserId: string) {
@@ -35,6 +60,8 @@ export async function listSharesWithGuest(guestUserId: string) {
       share: machineShares,
       machineName: machines.name,
       lastSeenAt: machines.lastSeenAt,
+      guestsOnAt: machines.guestsOnAt,
+      seal: machines.guestSeal,
       ownerName: users.name,
     })
     .from(machineShares)
@@ -46,20 +73,15 @@ export async function listSharesWithGuest(guestUserId: string) {
       ),
     )
     .innerJoin(users, eq(users.id, machineShares.ownerUserId))
-    .where(
-      and(
-        eq(machineShares.guestUserId, guestUserId),
-        isNotNull(machineShares.acceptedAt),
-        isNull(machineShares.revokedAt),
-        notOver(),
-      ),
-    )
+    .where(and(eq(machineShares.guestUserId, guestUserId), activeShare()))
     .orderBy(desc(machineShares.acceptedAt))
     .limit(100);
   return rows.map((r) => ({
     ...r.share,
     machineName: r.machineName,
     lastSeenAt: r.lastSeenAt,
+    runs: r.guestsOnAt !== null && r.seal?.ready === true,
+    packages: r.seal?.packages === true,
     ownerName: r.ownerName,
   }));
 }
@@ -81,6 +103,7 @@ export async function createMachineShare(input: {
     tokenHash: hashInviteToken(token),
     expiresAt: inviteExpiry(new Date(), input.email === null),
   });
+  await letGuestsIn(input.ownerUserId, input.machineId);
   return { token };
 }
 
@@ -123,6 +146,7 @@ export async function grantMachineShare(input: {
       endsAt: input.expiresAt,
     })
     .returning({ id: machineShares.id });
+  await letGuestsIn(input.ownerUserId, input.machineId);
   return row ?? null;
 }
 
@@ -169,6 +193,19 @@ export async function setMachineShareMode(
   id: string,
   mode: ShareMode,
 ): Promise<boolean> {
+  // Back to asking: what waits its turn without a yes waits for one now.
+  if (mode === "ask")
+    await db
+      .update(guestJobs)
+      .set({ state: "waiting" })
+      .where(
+        and(
+          eq(guestJobs.shareId, id),
+          eq(guestJobs.ownerUserId, ownerUserId),
+          eq(guestJobs.state, "queued"),
+          isNull(guestJobs.approvedAt),
+        ),
+      );
   const rows = await db
     .update(machineShares)
     .set({ mode })
@@ -196,5 +233,12 @@ export async function endMachineShare(userId: string, id: string): Promise<boole
       ),
     )
     .returning({ id: machineShares.id });
-  return rows.length > 0;
+  if (rows.length === 0) return false;
+  // Its work ends with it: what has not begun now, what runs at the computer's
+  // next report (db/queries/guest-jobs looks at the share again there).
+  await db
+    .update(guestJobs)
+    .set({ state: "stopped", reason: "share-ended", finishedAt: new Date() })
+    .where(and(eq(guestJobs.shareId, id), inArray(guestJobs.state, ["waiting", "queued"])));
+  return true;
 }

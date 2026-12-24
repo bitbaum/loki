@@ -237,7 +237,7 @@ export const FLAGS = [
     owner: "Machines",
     default: "off",
     changes:
-      "Lets a person invite others to a computer of their own. It stays off until a guest's work runs sealed off from the owner's files there.",
+      "Lets a person invite others to a computer of their own, and lets those guests run work there, sealed off from the owner's files. Off, no computer is handed a guest's job and running ones stop. A Linux computer with Podman or Docker and Loki Desktop 0.8.97 or newer can take guest work.",
     turnedOnBy: "operator",
     onWhen: { is: "1" },
   },

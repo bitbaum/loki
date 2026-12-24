@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.97",
+    tag: "fleet-runner-v0.8.97",
+    date: "2026-12-24T14:00:00Z",
+    highlights: [
+      "A guest you invited can run work on your Linux computer, sealed off from your files, your programs and your home network.",
+      "Before a computer takes guest work, Loki Desktop tries every known way out of the sealed room there and says which tool to install when it cannot seal.",
+      "Ending a share or pressing Stop ends a guest's running job within seconds.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.96",
     tag: "fleet-runner-v0.8.96",
     date: "2026-12-24T10:00:00Z",

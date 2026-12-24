@@ -77,7 +77,7 @@ src/
 │   ├── loki/      → LokiWorkspace, Thread, LokiComposer (Composer.tsx), ThreadRail (conversation list) (chat assistant)
 │   │                 StartToday on /loki: one next action, what runs now and where, what needs you, projects with PRD progress.
 │   ├── redesign/app/ → loading and error shells for the signed-in work pages rebuilt 23 Dec 2026.
-│   ├── redesign/compute/ → ComputePage (/compute): one reading of what runs, AI tools, next job, then machine cards. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer is the four doors. GpuMachineCard shows a connected GPU.
+│   ├── redesign/compute/ → ComputePage (/compute): one reading of what runs, AI tools, next job, then machine cards. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer is the four doors. GpuMachineCard shows a connected GPU. MachineSharing (a machine's Share tab) and SharedWithMe hold guest work, drawn by GuestWork: docs/architecture/compute-many-machines.md.
 │   ├── redesign/marketplace/ → MorePowerPage (/compute/more): Rent elsewhere, From Loki Cloud, Offer your machine, plus perks.
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,

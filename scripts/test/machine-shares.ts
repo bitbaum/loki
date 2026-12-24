@@ -76,12 +76,17 @@ const full = {
   lastSeenAt: new Date(now - 1000),
   info: { hostname: "desk", sessions: ["secret-project"], memTotalMb: 1 },
   aiTools: [{ id: "claude" }],
+  runs: true,
+  packages: false,
 };
 assert.deepEqual(guestShare(full, "guest", now), {
   id: "s1",
   name: "desk",
   owner: "Ana",
   online: true,
+  runs: true,
+  packages: false,
+  endsAt: null,
 });
 assert.equal(guestShare(full, "third", now), null, "another account is told nothing");
 assert.equal(guestShare({ ...full, revokedAt: new Date(now) }, "guest", now), null);
