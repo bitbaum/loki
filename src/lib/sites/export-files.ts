@@ -254,42 +254,7 @@ works. \`/api/health\` answers whether the database is reachable.
 }`,
   };
   if (database) {
-    Object.assign(files, {
-      ".env.example":
-        "# A Postgres connection string. Any Postgres works.\nDATABASE_URL=postgres://user:password@localhost:5432/" +
-        slug.replace(/-/g, "_") +
-        "\n",
-      "drizzle.config.ts": `import { defineConfig } from "drizzle-kit";
-
-export default defineConfig({
-  schema: "./src/db/schema.ts",
-  out: "./drizzle",
-  dialect: "postgresql",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "" },
-});
-`,
-      "src/db/schema.ts": `/**
- * The tables of ${name.replace(/\*\//g, "")}. Add one, run \`npm run db:generate\`,
- * then \`npm run db:migrate\`. This first one is an example to keep or delete.
- */
-import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-
-export const messages = pgTable("messages", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  body: text("body").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
-`,
-      "src/db/index.ts": `import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import * as schema from "./schema";
-
-const url = process.env.DATABASE_URL;
-
-/** The database, or null when DATABASE_URL is not set (the site still renders). */
-export const db = url ? drizzle(postgres(url, { max: 5 }), { schema }) : null;
-`,
+    Object.assign(files, databaseFiles({ slug, name }), {
       "src/app/api/health/route.ts": `import { sql } from "drizzle-orm";
 import { db } from "@/db";
 
@@ -308,6 +273,69 @@ export async function GET() {
     });
   }
   return files;
+}
+
+/** What it takes to set up a Postgres database later, whatever the site is made of. */
+function databaseFiles({ slug, name }: { slug: string; name: string }): Record<string, string> {
+  return {
+    ".env.example":
+      "# A Postgres connection string. Any Postgres works.\nDATABASE_URL=postgres://user:password@localhost:5432/" +
+      slug.replace(/-/g, "_") +
+      "\n",
+    "drizzle.config.ts": `import { defineConfig } from "drizzle-kit";
+
+export default defineConfig({
+  schema: "./src/db/schema.ts",
+  out: "./drizzle",
+  dialect: "postgresql",
+  dbCredentials: { url: process.env.DATABASE_URL ?? "" },
+});
+`,
+    "src/db/schema.ts": `/**
+ * The tables of ${name.replace(/\*\//g, "")}. Add one, run \`npm run db:generate\`,
+ * then \`npm run db:migrate\`. This first one is an example to keep or delete.
+ */
+import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const messages = pgTable("messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+`,
+    "src/db/index.ts": `import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as schema from "./schema";
+
+const url = process.env.DATABASE_URL;
+
+/** The database, or null when DATABASE_URL is not set (the site still renders). */
+export const db = url ? drizzle(postgres(url, { max: 5 }), { schema }) : null;
+`,
+  };
+}
+
+/**
+ * The same starter for a site that is plain files (lib/previews/export.ts): it
+ * has no package.json yet, so it gets one that can make and run migrations.
+ */
+export function plainSiteDatabaseFiles(input: {
+  slug: string;
+  name: string;
+}): Record<string, string> {
+  const packageJson = {
+    name: input.slug,
+    version: "1.0.0",
+    private: true,
+    scripts: { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" },
+    dependencies: { "drizzle-orm": deps["drizzle-orm"], postgres: deps.postgres },
+    devDependencies: { "drizzle-kit": devDeps["drizzle-kit"] },
+  };
+  return {
+    "package.json": `${JSON.stringify(packageJson, null, 2)}\n`,
+    ...databaseFiles(input),
+  };
 }
 
 /**

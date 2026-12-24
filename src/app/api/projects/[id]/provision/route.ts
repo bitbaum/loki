@@ -22,14 +22,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
   // A site kept as a folder has work in it that provisioning would not carry
-  // over: this step starts a new repository from a starter. Refused until
-  // "they said yes" is built (PRD compute-continuity R943).
+  // over: this step starts a new repository from a starter. A folder site gets
+  // its repository from its own history instead (folder-site/export, R945).
   const registered = await getUserProjectByEntityId(userId, idOrResp).catch(() => null);
   if (isPreviewDir(registered?.dirPath))
     return NextResponse.json(
       {
         error:
-          "This site is kept as a folder. A new repository would start empty and leave its pages behind, so this is switched off for it.",
+          "This site already has its pages, and a new repository would start empty. Open the project's Site tab to put it online or make it an app.",
         code: "folder-site",
       },
       { status: 409 },

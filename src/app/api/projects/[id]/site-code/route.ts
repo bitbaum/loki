@@ -2,19 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUserId } from "@/lib/session";
 import { readIdParam, readJsonBody } from "@/lib/api/route-helpers";
-import { getProjectCore } from "@/db/queries/projects";
-import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import {
   getPreviewCode,
   getProjectPreviewCode,
   setPreviewCode,
   setProjectPreviewCode,
 } from "@/db/queries/preview-code";
-import { isPreviewDir } from "@/lib/previews/root";
+import { loadFolderSite } from "@/lib/previews/site";
 
 /**
  * POST /api/projects/[id]/site-code — change the code that opens a private
- * site, from its Overview (Share it). A site with a code of its own (one made
+ * site, from its Site tab (Share it). A site with a code of its own (one made
  * for a client's request) changes that one; otherwise it is the owner's code,
  * which opens all of their private sites, and the answer says so.
  */
@@ -30,11 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const [project, registered] = await Promise.all([
-    getProjectCore(userId, idOrResp),
-    getUserProjectByEntityId(userId, idOrResp),
-  ]);
-  if (!project || !registered || !isPreviewDir(registered.dirPath)) {
+  if (!(await loadFolderSite(userId, idOrResp))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const [current, ownerCode] = await Promise.all([

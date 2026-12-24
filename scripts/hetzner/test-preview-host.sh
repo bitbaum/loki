@@ -43,6 +43,35 @@ if [[ "$first" == *.orangecat.ch ]]; then
 fi
 
 echo
+echo "a folder site on its owner's domain"
+own() { HETZNER_IP=10.0.0.1 FAKE_DNS="$DNS" bash "$HERE/attach-preview-host.sh" francesco "$@" --dry-run 2>&1; }
+DNS="tarallo.ch A 10.0.0.1"
+out=$(own --domain Tarallo.ch); rc=$?
+[ "$rc" = 0 ] || fail "a domain that points here is taken (exit $rc): $out"
+[ "$(sed -n 1p <<<"$out")" = "# own-domain tarallo.ch" ] || fail "the first line remembers it: $(head -1 <<<"$out")"
+[ "$(sed -n 2p <<<"$out")" = "tarallo.ch {" ] || fail "the domain is served: $(sed -n 2p <<<"$out")"
+grep -qx "  redir https://tarallo.ch{uri} 308" <<<"$out" || fail "the free address forwards: $out"
+tail -1 <<<"$out" | grep -qx "LIVE_URL=https://tarallo.ch/" || fail "LIVE_URL is the domain"
+DNS=$'tarallo.ch A 10.0.0.1\nwww.tarallo.ch A 10.0.0.1'
+sed -n 2p <<<"$(own --domain tarallo.ch)" | grep -qx "tarallo.ch, www.tarallo.ch {" || fail "www comes along when it points here"
+ok "served, remembered, and the free address forwards to it"
+DNS="tarallo.ch A 192.0.2.9"; own --domain tarallo.ch >/dev/null; [ $? = 3 ] || fail "a domain pointing elsewhere is exit 3"
+DNS=""; own --domain tarallo.ch >/dev/null; [ $? = 3 ] || fail "a domain with no address is exit 3"
+own --domain shop.orangecat.ch >/dev/null; [ $? = 1 ] || fail "a free address is not an own domain"
+own --domain 'a.ch;reboot' >/dev/null; [ $? = 1 ] || fail "only a domain name is taken"
+taken=$(grep -v '^#' "$HERE/apps.conf" | cut -d'|' -f3 | tr ',' '\n' | grep '\.' | grep -v 'orangecat\.ch$' | head -1)
+if [ -n "$taken" ]; then
+  DNS="$taken A 10.0.0.1"; own --domain "$taken" >/dev/null; [ $? = 1 ] || fail "a registered site's domain is refused: $taken"
+fi
+ok "refused: elsewhere, nowhere, free, malformed, another site's"
+export FAKE_OWN="tarallo.ch www.tarallo.ch"
+sed -n 2p <<<"$(own)" | grep -qx "tarallo.ch, www.tarallo.ch {" || fail "the six-hourly heal must not undo the domain"
+out=$(own --free); head -1 <<<"$out" | grep -qx "francesco.orangecat.ch {" || fail "--free goes back: $out"
+grep -q "redir " <<<"$out" && fail "--free leaves no redirect"
+unset FAKE_OWN
+ok "a plain run keeps the domain, --free gives it back"
+
+echo
 echo "an address must answer, not just be attached"
 bash -n "$HERE/ensure-preview.sh" || fail "ensure-preview.sh must parse"
 bash -n "$HERE/preview-create-on-box.sh" || fail "preview-create-on-box.sh must parse"

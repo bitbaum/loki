@@ -29,6 +29,17 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.96",
+    tag: "fleet-runner-v0.8.96",
+    date: "2026-12-24T10:00:00Z",
+    highlights: [
+      "Antigravity is started by its own command, agy, where it is installed.",
+      "AMD graphics cards on Linux are shown with their memory, as NVIDIA cards already were.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.95",
     tag: "fleet-runner-v0.8.95",
     date: "2026-12-24T07:00:00Z",

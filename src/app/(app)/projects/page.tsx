@@ -19,6 +19,7 @@ import type { ProjectGoalLine } from "@/components/projects/ProjectsPane";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { refreshStaleSites } from "@/lib/atlas/refresh";
 import { getPreviewCode } from "@/db/queries/preview-code";
+import { folderSiteStandings } from "@/lib/previews/site";
 import { requirePageUserId } from "@/lib/session";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
@@ -77,7 +78,13 @@ export default async function ProjectsPage({
     getGoals(userId).catch(() => [] as GoalWithChildren[]),
     listSharedProjects(userId).catch(() => []),
   ]);
-  const projects: ProjectGridRow[] = [...ownProjects, ...orgProjects];
+  const folderSites = await folderSiteStandings(userId, ownProjects).catch(
+    () => ({}) as Awaited<ReturnType<typeof folderSiteStandings>>,
+  );
+  const projects: ProjectGridRow[] = [
+    ...ownProjects.map((p) => ({ ...p, folderSite: folderSites[p.id] ?? null })),
+    ...orgProjects,
+  ];
   // Where each project is against its goals: Missions' two lenses ("Needs a
   // plan", "Reported done"), read by Missions' own rule, now filters here.
   const goalsByProject = new Map<string, MissionGoalInput[]>();

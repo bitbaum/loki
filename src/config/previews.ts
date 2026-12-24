@@ -20,6 +20,9 @@ export const PREVIEWS = {
    * `img/a.jpg` to /p/img/a.jpg.
    */
   entryFile: "index.html",
+  /** What the page says until the first build writes over it. While the entry
+   *  file still says this, there is nothing to show anyone. */
+  placeholderText: "This preview is being built.",
   // The access code is the operator's own (user_preferences.preview_code, set in
   // the app); LOKI_PREVIEW_CODE in the box env is the fallback, one value for every
   // preview (src/lib/previews/access.ts). Changing it is one line in

@@ -12,6 +12,7 @@ import { dismissActiveAlertsByType } from "@/db/queries/alerts";
 import { previewCodeFor } from "@/lib/previews/access";
 import { isPreviewDir } from "@/lib/previews/root";
 import { openWithCodeUrl, verifyCodeRequestToken } from "@/lib/previews/code-request";
+import { markFolderSiteOnce } from "@/db/queries/folder-sites";
 import { sendEmail, siteCodeTemplate } from "@/lib/email";
 
 export const metadata = { title: "Send the code" };
@@ -62,7 +63,7 @@ export default async function SendCodePage({
       <Outcome
         icon={<MailX className="h-5 w-5 text-text-tertiary" aria-hidden />}
         title="This site has no code yet"
-        body={`Set one on ${name}'s Overview, under Share it, then tap Send again.`}
+        body={`Set one on ${name}'s Site tab, under Share it, then press Send again.`}
         projectId={id}
       />
     );
@@ -81,11 +82,12 @@ export default async function SendCodePage({
       <Outcome
         icon={<MailX className="h-5 w-5 text-danger" aria-hidden />}
         title="The mail did not go out"
-        body={`Nothing reached ${claim.email}. Try again in a minute, or send them the link from ${name}'s Overview (Share it).`}
+        body={`Nothing reached ${claim.email}. Try again in a minute, or send them the link from ${name}'s Site tab (Share it).`}
         projectId={id}
       />
     );
   }
+  await markFolderSiteOnce(id, "sentAt").catch(() => undefined);
   await dismissActiveAlertsByType(userId, "site_code_request").catch(() => 0);
   return (
     <Outcome

@@ -2,6 +2,7 @@ import { mkdir, readFile, stat, writeFile } from "fs/promises";
 import path from "path";
 import { NextRequest } from "next/server";
 import { PREVIEWS } from "@/config/previews";
+import { markFolderSiteOnce } from "@/db/queries/folder-sites";
 import { findPreviewProject } from "@/db/queries/previews";
 import { getOwnerPreviewCode, getProjectPreviewCode } from "@/db/queries/preview-code";
 import { getActiveWidgetToken } from "@/db/queries/widget-tokens";
@@ -11,6 +12,7 @@ import { takePagePicture } from "@/lib/feedback/page-picture";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { readCached, writeCached } from "@/lib/media/private-cache";
 import { pictureName } from "@/lib/previews/picture-store";
+import { getSessionUserId } from "@/lib/session";
 import { notifyCodeRequest } from "@/lib/previews/notify-code-request";
 
 /**
@@ -40,8 +42,12 @@ async function lookupProject(dir: string): Promise<Project> {
   const token = project.entityProjectId
     ? await getActiveWidgetToken(project.userId, project.entityProjectId)
     : null;
+  const { facts } = project;
   return {
     name: project.name,
+    online: Boolean(facts.publishedAt),
+    closed: Boolean(facts.closedAt),
+    ownAddress: Boolean(project.liveUrl && !project.liveUrl.includes(`${PREVIEWS.routePrefix}/`)),
     widgetToken: token?.token ?? null,
     code: await getProjectPreviewCode(project),
     ownerCode: await getOwnerPreviewCode(project),
@@ -85,6 +91,11 @@ const deps: PreviewDeps = {
   },
   takePicture: (url, opts) => takePagePicture(url, null, opts),
   askForCode: notifyCodeRequest,
+  async onOpened({ projectId, ownerId }) {
+    // The owner, signed in to Loki in this browser, looking at their own site.
+    if ((await getSessionUserId().catch(() => null)) === ownerId) return;
+    await markFolderSiteOnce(projectId, "openedAt");
+  },
   allowAttempt: (clientKey) =>
     checkRateLimit(
       `preview-code:${clientKey}`,

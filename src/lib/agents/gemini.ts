@@ -1,7 +1,9 @@
 /**
- * Antigravity adapter — Google's `gemini` CLI (legacy internal ID).
+ * Antigravity adapter: Google's `agy` command, or the older `gemini` one
+ * where only that is installed (legacy internal ID: gemini). Their options
+ * differ, so the command found decides them (R904).
  *
- * No session lifecycle signals (Gemini CLI is one-shot per invocation).
+ * No session lifecycle signals (neither command sends any).
  * Model is passed via `-m <model>` flag at launch; no persistent config
  * file we read.
  */
@@ -11,7 +13,7 @@ import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { resumeOr, shellEscape } from "@/lib/shell-escape";
-import { commandExistsInPath, findCommandInPath } from "./helpers";
+import { findCommandInPath } from "./helpers";
 import { execFileSync } from "node:child_process";
 import {
   isModelId,
@@ -37,10 +39,35 @@ export function parseGeminiHelpModels(help: string): ToolModelCatalog | null {
   return models.length ? { models, defaultModel: null } : null;
 }
 
+/** The newer command first; `path` so the options asked for are its own. */
+export function findAntigravity(
+  find: (command: string) => string | null = findCommandInPath,
+): { command: "agy" | "gemini"; path: string } | null {
+  for (const command of ["agy", "gemini"] as const) {
+    const at = find(command);
+    if (at) return { command, path: at };
+  }
+  return null;
+}
+
+/** `agy` with what the person allowed. It has no resume by a `gemini` conversation id. */
+export function agyCommand(
+  model: string | undefined,
+  permission: AgentRuntimeConfig["permission"],
+) {
+  const allow =
+    permission === "ask"
+      ? ""
+      : permission === "auto"
+        ? " --mode accept-edits"
+        : " --dangerously-skip-permissions";
+  return `agy${allow}${model ? ` --model ${shellEscape(model)}` : ""}`;
+}
+
 export const geminiAdapter: AgentAdapter = {
   id: "gemini",
   label: "Antigravity",
-  processMatchers: ["gemini"],
+  processMatchers: ["agy", "gemini"],
   defaultModel: "",
   modelSuggestions: [],
   switchable: true,
@@ -54,7 +81,7 @@ export const geminiAdapter: AgentAdapter = {
   },
 
   detectAvailable(): AgentAvailability {
-    if (commandExistsInPath("gemini")) return { available: true };
+    if (findAntigravity()) return { available: true };
     if (existsSync(path.join(HOME, ".gemini"))) {
       return {
         available: false,
@@ -72,7 +99,7 @@ export const geminiAdapter: AgentAdapter = {
     return null;
   },
 
-  async readModelCatalog(bin = findCommandInPath("gemini") ?? undefined) {
+  async readModelCatalog(bin = findAntigravity()?.path) {
     if (!bin) return null;
     const listed = await readCliModelCatalog(bin);
     if (listed?.models.length) return listed;
@@ -84,8 +111,13 @@ export const geminiAdapter: AgentAdapter = {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
-    const binary = findCommandInPath("gemini");
-    if (!binary) throw new Error("Gemini CLI is not installed on this machine.");
+    const found = findAntigravity();
+    if (!found) throw new Error("Antigravity is not installed on this machine.");
+    if (found.command === "agy") {
+      const start = agyCommand(modelForTool(model, null, MODEL_FAMILY.gemini), permission);
+      return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${start}`;
+    }
+    const binary = found.path;
     let help: string;
     try {
       help = execFileSync(binary, ["--help"], { encoding: "utf8", timeout: 5000 });

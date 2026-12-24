@@ -533,7 +533,11 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
       )}
 
       {!running && !data.unwritten && site.previewN && (
-        <SiteGraduate siteId={site.id} repo={data.repo} />
+        <SiteGraduate
+          endpoint={`/api/sites/${site.id}/graduate`}
+          returnTo={`/sites/${site.id}`}
+          repo={data.repo}
+        />
       )}
     </div>
   );

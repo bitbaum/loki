@@ -36,6 +36,7 @@ import {
   updateUserProject,
 } from "@/db/queries/user-projects";
 import { fetchAttributesByEntityIds } from "@/db/queries/utils";
+import { getFolderSiteFacts } from "@/db/queries/folder-sites";
 import { createGoal } from "@/db/queries/goals";
 import { getProjectAccess } from "@/db/queries/project-access";
 import { getProjectDossierByOwner } from "@/db/queries/project-dossier";
@@ -223,7 +224,7 @@ const DEV_ROOT = process.env.LOKI_BOX_DEV_ROOT || path.join(os.homedir(), "dev")
  * Loki Desktop connected (2026-10-20). Without a path, their builder clones
  * on demand into its own root (coldStartWorkspaceDir).
  */
-async function boxDirPathFor(userId: string, projectName: string): Promise<string | null> {
+export async function boxDirPathFor(userId: string, projectName: string): Promise<string | null> {
   const [{ isFleetInfrastructureAllowed, getExecutionAccess }, { tenantDevRoot }] =
     await Promise.all([
       import("@/lib/execution-access"),
@@ -236,6 +237,9 @@ async function boxDirPathFor(userId: string, projectName: string): Promise<strin
     ? path.join(tenantDevRoot(userId), repoSlug(projectName))
     : null;
 }
+
+const STILL_SERVED_FROM_FOLDER =
+  "Loki still serves this site at its address, and the app cannot take that address over by itself yet. The site stays online meanwhile.";
 
 const ACTIONS_OFF_FAILED =
   "The repository was created, but GitHub Actions could not be switched off for it. Nothing was imported. Try again.";
@@ -489,6 +493,13 @@ export async function registerCdStep(
 
   if (!up) {
     return json({ error: "This project has no settings to save the website address in." }, 400);
+  }
+
+  // A folder site that became an app is still served from its folder. A
+  // second address file for the same host would make the web server refuse its
+  // whole configuration, for every site on it.
+  if ((await getFolderSiteFacts(id)).dir) {
+    return json({ error: STILL_SERVED_FROM_FOLDER }, 409);
   }
 
   const token =

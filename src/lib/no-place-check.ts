@@ -2,7 +2,10 @@ import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { normalizeTabName } from "@/lib/agent-config";
 import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import { hostedRunnerServes } from "@/lib/hosted-runner/serves";
+import { getFolderSiteFacts } from "@/db/queries/folder-sites";
+import { isPreviewDir } from "@/lib/previews/root";
 import {
+  closedSiteRefusal,
   hasPlaceForCode,
   noPlaceForCodeRefusal,
   type NoPlaceRefusal,
@@ -46,6 +49,7 @@ async function hasSession(userId: string, name: string): Promise<boolean> {
  * clone, and no session of its own open now. A live session is a place: its
  * agent already works somewhere, even when Loki was never told where. A fresh
  * session is not helped by it, since it starts in a new copy of the code.
+ * A site its owner closed has a folder, and is refused all the same.
  */
 export async function refuseWithoutPlace(
   userId: string,
@@ -58,6 +62,10 @@ export async function refuseWithoutPlace(
   },
   opts: { fresh?: boolean } = {},
 ): Promise<NoPlaceRefusal | null> {
+  if (project.entityProjectId && isPreviewDir(project.dirPath)) {
+    const { closedAt } = await getFolderSiteFacts(project.entityProjectId);
+    if (closedAt) return closedSiteRefusal(project.name, project.entityProjectId);
+  }
   if (hasPlaceForCode(project)) return null;
   // The hosted builder clones from any host, not only GitHub.
   if (

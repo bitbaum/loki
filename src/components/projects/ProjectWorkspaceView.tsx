@@ -8,9 +8,6 @@ import { ProjectSite } from "./ProjectSite";
 import { ProjectSessions } from "@/components/projects/ProjectSessions";
 import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
-import { Eye, Globe, LayoutGrid } from "lucide-react";
-import { List, ListRow } from "@/components/ui/list-row";
-import { ownerSiteUrl } from "../../../widget/owner-pass";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import { ProjectWorkspaceHeader } from "./ProjectWorkspaceHeader";
 import { ProjectIdentitySettings } from "./ProjectIdentitySettings";
@@ -36,9 +33,9 @@ import { ProjectListingInvitation } from "./ProjectListingInvitation";
 import { shouldInviteToPublicCatalogue } from "@/lib/listing-invitation";
 import { readAppsConf } from "@/lib/register/apps-conf";
 import { studioRepoRoot } from "@/lib/site-cd-local";
+import type { FolderSiteView } from "@/lib/previews/ladder-view";
 import { siteAddresses } from "@/lib/site-domain";
 import { getDossierProjectLinks } from "./project-detail-types";
-import { WORKBENCH_PANES, workbenchHref } from "@/config/workbench";
 import { getHealthSignals, HEALTH_SIGNAL_CONFIG } from "./project-badges";
 import { computeProjectHealth } from "@/lib/project-health";
 import { ProjectNeedsFixing } from "./ProjectNeedsFixing";
@@ -57,9 +54,10 @@ import { MemberProjectView } from "./MemberProjectView";
 import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
 import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
-import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
+import { answer, cleanDescription, projectTitle } from "@/lib/project-display";
 import { SitePublishPanel } from "./SitePublishPanel";
-import { SiteShareRows } from "./SiteShareRows";
+import { FolderSiteLadder } from "./FolderSiteLadder";
+import { ProjectShortcuts } from "./ProjectShortcuts";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
@@ -84,8 +82,8 @@ type ProjectWorkspaceViewProps = {
   viewerHasGithub?: boolean;
   /** Arrived straight from accepting an invitation: the guide leads with it. */
   joined?: boolean;
-  /** A private site, for its owner: the address and the code its gate asks for. */
-  siteShare?: { url: string; code: string | null } | null;
+  /** A site kept as a folder, for its owner: its ladder, on the Site tab. */
+  folderSite?: FolderSiteView | null;
   /** What each session left for the next one, newest first. Owner only. */
   handoffs?: SessionHandoffEntry[];
 };
@@ -125,7 +123,7 @@ export function ProjectWorkspaceView({
   viewerMayOpenOrgRepo = false,
   viewerHasGithub = false,
   joined = false,
-  siteShare = null,
+  folderSite = null,
   handoffs = [],
 }: ProjectWorkspaceViewProps) {
   const { detail, userProject } = dossier;
@@ -200,67 +198,8 @@ export function ProjectWorkspaceView({
       buildBusy: showKickoff || isBuildActive(buildStatus),
     });
 
-  // Where to go from Overview, as rows: the live site, and a review of it.
-  const siteHref = links.prodUrl
-    ? ownerPass
-      ? ownerSiteUrl(links.prodUrl, ownerPass)
-      : links.prodUrl
-    : null;
-  const shortcuts =
-    siteHref || !dossier.readonly ? (
-      <List aria-label="Shortcuts">
-        {siteHref && links.prodUrl && (
-          <ListRow
-            href={siteHref}
-            external
-            icon={Globe}
-            title="Open the site"
-            secondary={plainWords(links.prodUrl)}
-            chevron
-          />
-        )}
-        {siteShare && (
-          <SiteShareRows
-            projectId={project.id}
-            name={projectTitle(project)}
-            siteUrl={siteShare.url}
-            code={siteShare.code}
-          />
-        )}
-        {!dossier.readonly && (
-          <ListRow
-            href={workbenchHref(project.id)}
-            icon={LayoutGrid}
-            title="Workbench"
-            secondary="Say what to change and watch it happen beside the site"
-            chevron
-            className="max-md:hidden"
-          />
-        )}
-        {/* On a phone the workbench is a menu of what this page already
-            offers (the site, View progress); the one thing it adds is the
-            agent itself, so the row goes straight there. */}
-        {!dossier.readonly && (
-          <ListRow
-            href={WORKBENCH_PANES.session.pageHref({ id: project.id, workspaceKey })}
-            icon={WORKBENCH_PANES.session.icon}
-            title={WORKBENCH_PANES.session.label}
-            secondary={WORKBENCH_PANES.session.description}
-            chevron
-            className="md:hidden"
-          />
-        )}
-        {!dossier.readonly && (links.prodUrl || links.repo || userProject?.dirPath) && (
-          <ListRow
-            href={`/projects/${project.id}/review`}
-            icon={Eye}
-            title="Review it"
-            secondary="See it as visitors do"
-            chevron
-          />
-        )}
-      </List>
-    ) : null;
+  // A closed site answers nobody, so there is no address to offer.
+  const openUrl = folderSite?.closed ? null : links.prodUrl;
 
   const memberRole = memberRoleOf(dossier);
 
@@ -487,7 +426,17 @@ export function ProjectWorkspaceView({
                     </div>
                   </div>
                   <div className="ui-pcol">
-                    <div className="order-2">{shortcuts}</div>
+                    <div className="order-2">
+                      <ProjectShortcuts
+                        projectId={project.id}
+                        workspaceKey={workspaceKey}
+                        openUrl={openUrl}
+                        ownerPass={ownerPass}
+                        folderSite={folderSite}
+                        readonly={dossier.readonly}
+                        reviewable={Boolean(links.prodUrl || links.repo || userProject?.dirPath)}
+                      />
+                    </div>
                     {/* What was built, when, by which AI tool (PRD 9C.3): from
                       commits, runs and reports, never typed. */}
                     <div id="changelog" className="ui-ptab-part order-5">
@@ -569,7 +518,18 @@ export function ProjectWorkspaceView({
                     // can ask for fixes.
                     id: "site",
                     label: "Site",
-                    content: <ProjectSite projectId={project.id} />,
+                    content: (
+                      <div className="space-y-6">
+                        {folderSite && (
+                          <FolderSiteLadder
+                            projectId={project.id}
+                            name={projectTitle(project)}
+                            site={folderSite}
+                          />
+                        )}
+                        {!folderSite?.closed && <ProjectSite projectId={project.id} />}
+                      </div>
+                    ),
                   },
                 ]),
             ...(!dossier.canEditFeedback
@@ -632,7 +592,7 @@ export function ProjectWorkspaceView({
                           <ProjectConnectionsSection
                             projectId={project.id}
                             userProjectId={userProject?.id ?? null}
-                            liveUrl={links.prodUrl}
+                            liveUrl={openUrl}
                             repoUrl={showRepoLink ? links.repo : null}
                             hasRepo={Boolean(links.repo)}
                             ownerPass={ownerPass}
@@ -660,7 +620,7 @@ export function ProjectWorkspaceView({
                             hasLocalPath={Boolean(userProject?.dirPath)}
                             liveUrl={userProject?.liveUrl ?? links.prodUrl}
                             codeKeptByLoki={codeKeptByLoki}
-                            isFolderSite={Boolean(siteShare)}
+                            isFolderSite={Boolean(folderSite)}
                             hasGithub={viewerHasGithub}
                           />
                         </div>

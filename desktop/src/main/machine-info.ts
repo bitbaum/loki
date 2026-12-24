@@ -1,7 +1,7 @@
 /**
  * What this machine is, for the Machines page (lib/machine-info): its name,
  * cores, load, memory and GPUs. Read from the OS each heartbeat; GPUs from
- * `nvidia-smi` where it is installed, looked up once and kept, because a GPU
+ * `nvidia-smi` where it is installed and AMD's from the kernel, looked up once and kept, because a GPU
  * does not come and go between heartbeats. Never throws: a field it cannot
  * read is left out, and the page says "unknown".
  */
@@ -10,6 +10,7 @@ import { existsSync, readFileSync, statfsSync } from 'fs'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
+import { readAmdCards } from './amd-graphics'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { isHealCheckTab } from '@/lib/heal-check'
 import { endedSessions } from './session-ends'
@@ -38,7 +39,7 @@ import { quietExec } from '@/lib/quiet-exec'
 
 let gpus: MachineGpu[] | null = null
 
-async function readGpus(): Promise<MachineGpu[]> {
+async function readNvidiaCards(): Promise<MachineGpu[]> {
   const r = await quietExec(
     'nvidia-smi',
     ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'],
@@ -55,6 +56,8 @@ async function readGpus(): Promise<MachineGpu[]> {
       return { name: name ?? 'GPU', memoryMb: Number.isFinite(memoryMb) ? memoryMb : null }
     })
 }
+
+const readGpus = async (): Promise<MachineGpu[]> => [...(await readNvidiaCards()), ...readAmdCards()]
 
 /** MemAvailable on Linux (what can be used without swapping); freemem elsewhere. */
 function availableMb(): number {

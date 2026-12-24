@@ -16,24 +16,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { readJsonBody } from "@/lib/api/route-helpers";
-import {
-  listSiteDomains,
-  removeSiteDomain,
-  siteDomainOwner,
-  verifySiteDomain,
-} from "@/db/queries/sites";
-import { readAppsConf } from "@/lib/register/apps-conf";
+import { listSiteDomains, removeSiteDomain, verifySiteDomain } from "@/db/queries/sites";
 import { checkOwnDomain } from "@/lib/site-domain-attach";
+import { domainHeldBy } from "@/lib/site-domain-holder";
 import { isApexDomain, normalizeOwnDomain } from "@/lib/site-domain";
 import { requireSiteOwner } from "@/lib/sites/owner";
 
 type Ctx = { params: Promise<{ siteId: string }> };
 const Body = z.object({ domain: z.string().trim().min(1).max(253) });
-
-/** An app on the box already answers on this host. */
-function heldByAnApp(host: string): string | null {
-  return readAppsConf().find((app) => app.domains.includes(host))?.name ?? null;
-}
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   const owned = await requireSiteOwner(params);
@@ -54,19 +44,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const domain = parsed.domain;
 
-  const app = heldByAnApp(domain);
-  if (app)
-    return NextResponse.json(
-      { error: `${domain} is already the address of ${app}.` },
-      { status: 409 },
-    );
-  const holder = await siteDomainOwner(domain);
-  if (holder && holder !== owned.site.id) {
-    return NextResponse.json(
-      { error: `${domain} is already another site's address.` },
-      { status: 409 },
-    );
-  }
+  const held = await domainHeldBy(domain, { siteId: owned.site.id });
+  if (held) return NextResponse.json({ error: held }, { status: 409 });
 
   const check = await checkOwnDomain(domain, owned.site.slug);
   if (!check.verdict.ready) {
@@ -82,12 +61,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (isApexDomain(domain)) {
     const www = `www.${domain}`;
     const wwwCheck = await checkOwnDomain(www, owned.site.slug);
-    const wwwHolder = await siteDomainOwner(www);
-    if (
-      wwwCheck.verdict.ready &&
-      !heldByAnApp(www) &&
-      (!wwwHolder || wwwHolder === owned.site.id)
-    ) {
+    if (wwwCheck.verdict.ready && !(await domainHeldBy(www, { siteId: owned.site.id }))) {
       await verifySiteDomain(owned.site.id, www);
       attached.push(www);
     }

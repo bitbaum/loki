@@ -396,6 +396,92 @@ async function main() {
     "under /p/…: the cookie stays scoped to /p",
   );
 
+  // ---- they said yes: online, and what stays behind the code ----
+  const FOUND = { name: "Francesco Tarallo", widgetToken: "fcw_abc123" };
+  const online = deps({
+    findProject: async () => ({ ...FOUND, online: true, ownAddress: true }),
+  });
+  files.set(path.join(DIR, "improvements.json"), '{"headline":"Ours to say"}');
+  const plainGet = (p: string, d: PreviewDeps, own = true) =>
+    handlePreviewGet(own ? rooted(p) : get(p), "francesco-tarallo", seg(p), d);
+  res = await plainGet("/index.html", online);
+  body = await res.text();
+  ok(res.status === 200 && body.includes("<h1>Francesco</h1>"), "online: anyone reads the page");
+  ok(res.headers.get("x-robots-tag") === null, "…search engines may list it");
+  ok(body.includes('data-fc-project="fcw_abc123"'), "…and notes can still be left on it");
+  res = await plainGet("/img/portrait.jpg", online);
+  ok(res.status === 200, "online: its files too");
+  res = await plainGet("/index.html", online, false);
+  ok(
+    res.status === 200 && res.headers.get("x-robots-tag") === "noindex, nofollow",
+    "online: the /p/ copy of a site with its own address is not indexed",
+  );
+  for (const hidden of ["/_loki/before-after", "/improvements.json"]) {
+    res = await plainGet(hidden, online);
+    ok(
+      res.status === 401 && !(await res.text()).includes("Ours to say"),
+      `online: ${hidden} still needs the code`,
+    );
+  }
+  for (const never of ["/.loki/source.json", "/.git/config"]) {
+    res = await plainGet(never, online);
+    ok(res.status === 404, `online: ${never} is never served`);
+  }
+  files.delete(path.join(DIR, "improvements.json"));
+
+  // ---- not interested: closed, at both addresses, with the right code too ----
+  const closed = deps({
+    allowAttempt: () => true,
+    findProject: async () => ({ ...FOUND, online: true, closed: true }),
+  });
+  const missing = await (
+    await plainGet("/index.html", deps({ findProject: async () => null }))
+  ).text();
+  for (const p of ["/index.html", "/img/portrait.jpg", "/_loki/before-after"])
+    for (const own of [true, false]) {
+      const init = { headers: { cookie } };
+      res = await handlePreviewGet(
+        own ? rooted(p, init) : get(p, init),
+        "francesco-tarallo",
+        seg(p),
+        closed,
+      );
+      ok(
+        res.status === 404 && (await res.text()) === missing,
+        `closed: ${p} answers like a site that is not there`,
+      );
+    }
+  res = await handlePreviewGet(get("", { headers: { cookie } }), "francesco-tarallo", [], closed);
+  ok(res.status === 404, "closed: the bare address does not even redirect");
+  res = await handlePreviewPost(post("aaaaaa11"), "francesco-tarallo", "1.1.1.1", closed);
+  ok(res.status === 404 && !res.headers.get("set-cookie"), "closed: the code opens nothing");
+
+  // ---- "they opened it": somebody else, past the gate ----
+  let opened = 0;
+  const watched = (over: object = {}) =>
+    deps({
+      allowAttempt: () => true,
+      findProject: async () => ({ ...FOUND, projectId: "p1", ownerId: "u1", ...over }),
+      onOpened: async () => void opened++,
+    });
+  const enter = (payload: object, d: PreviewDeps) =>
+    handlePreviewPost(
+      new Request(BASE, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      "francesco-tarallo",
+      "1.1.1.1",
+      d,
+    );
+  await enter({ code: "wrong" }, watched());
+  await enter({ code: "aaaaaa11", owner: true }, watched());
+  await enter({ code: "mine-99" }, watched({ code: "theirs-11", ownerCode: "mine-99" }));
+  ok(opened === 0, "a wrong code, the owner's browser and the owner's own code are not a visit");
+  res = await enter({ code: "aaaaaa11", owner: false }, watched());
+  ok(res.status === 200 && Number(opened) === 1, "the person it was sent to is");
+
   // ---- the owner's own code (set in the app) beats the server's ----
   const ownDeps = (over: Partial<PreviewDeps> = {}) =>
     deps({

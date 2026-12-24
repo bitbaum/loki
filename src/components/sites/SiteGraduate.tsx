@@ -7,7 +7,19 @@ import { GitBranch, Loader2 } from "lucide-react";
 import { FIRST_SITE_COPY as C } from "@/config/first-site";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 
-export function SiteGraduate({ siteId, repo }: { siteId: string; repo: { url: string } | null }) {
+export function SiteGraduate({
+  endpoint,
+  returnTo,
+  repo = null,
+  onMade,
+}: {
+  /** The route that makes the repository; `{ database }` in, `{ repoUrl }` out. */
+  endpoint: string;
+  /** Where GitHub's sign-in comes back to. */
+  returnTo: string;
+  repo?: { url: string } | null;
+  onMade?: () => void;
+}) {
   const [database, setDatabase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<string | null>(repo?.url ?? null);
@@ -17,7 +29,7 @@ export function SiteGraduate({ siteId, repo }: { siteId: string; repo: { url: st
   const go = async () => {
     setBusy(true);
     setProblem(null);
-    const res = await fetch(`/api/sites/${siteId}/graduate`, {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ database }),
@@ -28,7 +40,10 @@ export function SiteGraduate({ siteId, repo }: { siteId: string; repo: { url: st
       code?: string;
     } | null;
     setBusy(false);
-    if (res?.ok && body?.repoUrl) return setMade(body.repoUrl);
+    if (res?.ok && body?.repoUrl) {
+      setMade(body.repoUrl);
+      return onMade?.();
+    }
     if (body?.code === "needs-github") setNeedsGithub(true);
     setProblem(body?.code === "needs-github" ? C.needGithub : (body?.error ?? C.noModel));
   };
@@ -79,7 +94,7 @@ export function SiteGraduate({ siteId, repo }: { siteId: string; repo: { url: st
               {busy && <Loader2 className="ui-spinner-sm" aria-hidden />}
               {busy ? C.graduating : C.graduateGo}
             </button>
-            {needsGithub && <LinkGithubButton size="sm" callbackUrl={`/sites/${siteId}`} />}
+            {needsGithub && <LinkGithubButton size="sm" callbackUrl={returnTo} />}
           </div>
           {problem && (
             <p role="alert" className="text-status-negative text-sm">

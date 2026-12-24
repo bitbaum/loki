@@ -12,39 +12,17 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { sites, siteVersions, userProjects, type Site } from "@/db/schema";
-import { GITHUB_API_BASE } from "@/lib/github-api";
 import { githubLoginFor } from "@/lib/github-provision";
 import { exportCommits } from "@/lib/sites/export-files";
+import { createOwnRepo, gh, type Gh, type OwnRepoFailure } from "@/lib/sites/own-repo";
 
 export type GraduateResult =
   | { ok: true; repoUrl: string; commits: number }
-  | { ok: false; status: number; code: "needs-github" | "has-repo" | "github"; error: string };
+  | OwnRepoFailure
+  | { ok: false; status: number; code: "has-repo"; error: string };
 
 /** At most this many versions become commits (the newest ones); older ones stay in Loki. */
 const MAX_COMMITS = 60;
-
-type Gh = <T>(
-  method: string,
-  path: string,
-  token: string,
-  body?: unknown,
-) => Promise<{ status: number; body: T | null }>;
-
-const gh: Gh = async (method, path, token, body) => {
-  const res = await fetch(`${GITHUB_API_BASE}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(30_000),
-  });
-  const parsed = await res.json().catch(() => null);
-  return { status: res.status, body: parsed };
-};
 
 export async function graduateSite(
   input: { userId: string; site: Site; database: boolean },
@@ -102,27 +80,13 @@ export async function graduateSite(
 
   // One name per site. A retry after a lost response or interrupted export
   // cannot leave suffix copies on the owner's GitHub.
-  type Repo = { name: string; owner: { login: string }; html_url: string; default_branch: string };
-  const made = await call<Repo>("POST", "/user/repos", token, {
+  const made = await createOwnRepo(call, token, {
     name: site.slug,
     description: `${project.name}, made with Loki`,
-    private: true,
-    auto_init: true,
+    autoInit: true,
   });
-  if (made.status !== 201 || !made.body) {
-    const needsGithub = made.status === 401 || made.status === 403;
-    return {
-      ok: false,
-      status: made.status === 422 ? 409 : 502,
-      code: needsGithub ? "needs-github" : "github",
-      error: needsGithub
-        ? "GitHub did not let Loki make a repository with your sign-in. Connect GitHub again and allow repositories."
-        : made.status === 422
-          ? `GitHub could not create “${site.slug}”. Check whether that repository already exists on your account.`
-          : `GitHub refused the new repository (${made.status}).`,
-    };
-  }
-  const repo = made.body;
+  if (!made.ok) return made;
+  const repo = made.repo;
   const full = `/repos/${repo.owner.login}/${repo.name}`;
   const branch = repo.default_branch || "main";
 

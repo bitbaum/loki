@@ -44,6 +44,10 @@ export function AddMachineDrawer({
           <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
             Get Loki Desktop
           </Link>
+          <p className="mt-2 text-sm text-text-secondary">
+            On Tlonix it is built in: switch on tlonix.loki.enable, then run{" "}
+            <code>tlonix-loki sign-in</code>.
+          </p>
         </div>
       </div>
 

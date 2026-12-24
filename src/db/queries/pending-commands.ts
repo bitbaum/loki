@@ -33,6 +33,8 @@ import { closeIdleRunsAhead } from "./idle-run-close";
 import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { openShellSealState } from "@/lib/shell-key-lane";
 import { requireNotDemo } from "@/lib/demo-guard";
+import { isPreviewDir } from "@/lib/previews/root";
+import { findPreviewProject } from "./previews";
 import { NEW_SITE_NOT_TAKEN, tellNewSiteEnding } from "@/lib/hosted-runner/new-site-notice";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
@@ -367,6 +369,13 @@ async function assertMayQueue(
   // person types into it (lib/home-terminal).
   const homeRefusal = homeCommandRefusal(command.type, command.payload);
   if (homeRefusal) throw new Error(homeRefusal);
+  // No builds on a closed site, whoever starts one: a retry, a night run, a
+  // resumed lane. Stopping and closing a session are other kinds of command.
+  if (command.type === "dispatch") {
+    const { dir } = command.payload as DispatchPayload;
+    if (isPreviewDir(dir) && (await findPreviewProject(dir))?.facts.closedAt)
+      throw new Error("This site is closed, so nothing is built on it. Open it again first.");
+  }
 }
 
 export async function enqueuePendingCommand(

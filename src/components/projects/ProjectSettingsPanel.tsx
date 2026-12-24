@@ -28,9 +28,10 @@ export function ProjectSettingsPanel({
   /** user_projects.code_custody === "loki": Loki made and keeps the code. */
   codeKeptByLoki?: boolean;
   /**
-   * A site kept as a folder, with no repository yet (lib/previews). Provision
-   * would start an empty repository and leave the folder's work behind, so it
-   * is not offered here (PRD compute-continuity R943).
+   * A site served from a folder (lib/previews). Provision would start an empty
+   * repository and leave the folder's work behind, and taking the site down
+   * works on the register it is not in: both are on its ladder instead, on
+   * the Site tab (FolderSiteLadder).
    */
   isFolderSite?: boolean;
   /** The viewer has a GitHub account connected — where a handover goes. */
@@ -46,7 +47,7 @@ export function ProjectSettingsPanel({
           <ProjectProvision projectId={projectId} onReload={() => router.refresh()} />
         )}
         {codeKeptByLoki && <ProjectCodeCustody projectId={projectId} hasGithub={hasGithub} />}
-        {liveUrl && <SiteRetirePanel projectId={projectId} liveUrl={liveUrl} />}
+        {liveUrl && !isFolderSite && <SiteRetirePanel projectId={projectId} liveUrl={liveUrl} />}
         <ProjectTeardown
           hasSite={Boolean(liveUrl)}
           projectName={projectName}

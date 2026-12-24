@@ -109,11 +109,13 @@ export function ListRow({
   const interactive = !!href || !!onClick;
   const titleNode = <span className="ui-listrow-title">{title}</span>;
   const hit = href ? (
-    external ? (
+    external || href.startsWith("#") ? (
+      // A place on this page is a plain link too: the browser then says the
+      // address changed, which is what a page's tabs listen for.
       <a
         href={href}
-        target="_blank"
-        rel="noreferrer"
+        target={external ? "_blank" : undefined}
+        rel={external ? "noreferrer" : undefined}
         onClick={onClick}
         aria-label={label}
         className="ui-listrow-hit ui-listrow-title"

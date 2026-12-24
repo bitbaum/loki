@@ -16,9 +16,7 @@ import { projectStateKeys } from "@/lib/project-build-status";
 import { reconcileSiteLiveUrl } from "@/lib/site-live-reconcile";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getGithubToken } from "@/lib/github-token";
-import { getProjectPreviewCode } from "@/db/queries/preview-code";
-import { previewCodeFor } from "@/lib/previews/access";
-import { isPreviewDir } from "@/lib/previews/root";
+import { getFolderSiteView, type FolderSiteView } from "@/lib/previews/ladder-view";
 
 import { FleetProjectRoute } from "@/components/projects/FleetProjectRoute";
 
@@ -53,24 +51,17 @@ export default async function ProjectPage({
       .catch(() => false),
   ]);
 
+  // A site kept as a folder: its owner gets its ladder on the Site tab.
+  let folderSite: FolderSiteView | null = null;
   // The owner looking at a project with a repository but no live URL is the
   // moment to ask again whether its site went live since registration. Not
   // awaited: the page never waits on GitHub; the next load shows the answer.
-  // A private site (a preview behind its code): its owner can share it and
-  // see the code it asks for, right under "Open the site".
-  let siteShare: { url: string; code: string | null } | null = null;
   if (dossier.ownerId === session.user.id) {
     const up = await getUserProjectByEntityId(session.user.id, id).catch(() => null);
     if (up && !up.liveUrl && up.gitUrl) {
       void reconcileSiteLiveUrl(session.user.id, id, up.id).catch(() => undefined);
     }
-    if (up?.liveUrl && isPreviewDir(up.dirPath)) {
-      const own = await getProjectPreviewCode({
-        userId: session.user.id,
-        entityProjectId: id,
-      }).catch(() => null);
-      siteShare = { url: up.liveUrl, code: previewCodeFor(own) };
-    }
+    folderSite = await getFolderSiteView(session.user.id, id, up?.gitUrl ?? null).catch(() => null);
   }
 
   // What each session left for the next one: the owner's only.
@@ -116,7 +107,7 @@ export default async function ProjectPage({
         viewerIsSiteOperator={viewerIsSiteOperator}
         viewerMayOpenOrgRepo={viewerMayOpenOrgRepo}
         viewerHasGithub={viewerHasGithub}
-        siteShare={siteShare}
+        folderSite={folderSite}
         handoffs={handoffs}
         // The owner and every Builder get a pass: it is what makes a note on
         // the site build at once (lib/feedback/pass-rule.ts, mayHoldPass).

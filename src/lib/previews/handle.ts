@@ -54,7 +54,15 @@ export type PreviewDeps = {
     /** The project and its owner, for "Ask for the code". */
     projectId?: string | null;
     ownerId?: string | null;
+    /** They said yes: anyone may read the site, no code. */
+    online?: boolean;
+    /** Not interested: the site is kept and answers like one that is not there. */
+    closed?: boolean;
+    /** It has an address of its own, so /p/<slug> is only a copy of it. */
+    ownAddress?: boolean;
   } | null>;
+  /** Someone who is not the owner got past the gate. */
+  onOpened?(project: { projectId: string; ownerId: string }): Promise<void>;
   /** Tell the owner someone asked for the code (lib/previews/notify-code-request). */
   askForCode?(input: {
     projectId: string;
@@ -90,6 +98,18 @@ const PRIVATE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/** What a page of a site that is online says instead: found, and by search
+ *  engines at its one real address only. */
+function siteHeaders(req: Request, project: Found["project"]): Record<string, string> {
+  if (!project.online) return PRIVATE_HEADERS;
+  const headers: Record<string, string> = {
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (project.ownAddress && !isRooted(req)) headers["X-Robots-Tag"] = "noindex, nofollow";
+  return headers;
+}
+
 function htmlResponse(body: string, status: number): Response {
   return new Response(body, {
     status,
@@ -112,7 +132,8 @@ function readCookie(req: Request, name: string): string | undefined {
 async function locate(slug: string, deps: PreviewDeps) {
   const dir = previewDirFor(slug);
   const project = dir ? await deps.findProject(dir) : null;
-  return dir && project ? { dir, project } : null;
+  // Closed is answered exactly like "no such site", on every path and address.
+  return dir && project && !project.closed ? { dir, project } : null;
 }
 
 /**
@@ -148,11 +169,13 @@ export async function handlePreviewGet(
       headers: { Location: new URL(previewEntryPath(slug), req.url).toString() },
     });
   }
-  const codes = acceptedCodes(found.project);
-  if (codes.length === 0) return htmlResponse(previewsOffPage(), 503);
-
   const file = resolvePreviewFile(found.dir, segments);
   const type = file ? previewContentType(file) : null;
+  if (found.project.online && !isForTheOwner(segments))
+    return siteFile(req, file, type, found.project, deps);
+
+  const codes = acceptedCodes(found.project);
+  if (codes.length === 0) return htmlResponse(previewsOffPage(), 503);
 
   // The code this visitor's cookie was issued for: everything signed further
   // down is signed for the same one, so it keeps opening for them.
@@ -169,19 +192,33 @@ export async function handlePreviewGet(
 
   if (segments[0] === LOKI_PATH) return lokiPage(req, slug, segments.slice(1), found, code, deps);
 
+  return siteFile(req, file, type, found.project, deps);
+}
+
+/** Drafts, the before-and-after tour and the build's own account of what it
+ *  changed stay behind the code when the site itself is online. */
+function isForTheOwner(segments: readonly string[]): boolean {
+  return segments[0] === LOKI_PATH || segments.join("/") === IMPROVEMENTS_FILE;
+}
+
+/** One file of the site, for someone who may see it. */
+async function siteFile(
+  req: Request,
+  file: string | null,
+  type: string | null,
+  project: Found["project"],
+  deps: PreviewDeps,
+): Promise<Response> {
   const bytes = file && type ? await deps.readFile(file) : null;
   if (!file || !type || !bytes) return htmlResponse(previewNotFoundPage(), 404);
-
-  if (!isHtmlFile(file)) {
-    return new Response(bytes as BodyInit, {
-      headers: {
-        ...PRIVATE_HEADERS,
-        "Content-Type": type,
-        "Cache-Control": "private, max-age=300",
-      },
-    });
-  }
-  return pageResponse(req, new TextDecoder().decode(bytes), found.project.widgetToken, deps);
+  const headers = siteHeaders(req, project);
+  if (isHtmlFile(file))
+    return pageResponse(req, new TextDecoder().decode(bytes), project.widgetToken, deps, headers);
+  // `private` when online too: a site taken back is gone from every cache but
+  // the visitor's own within minutes.
+  return new Response(bytes as BodyInit, {
+    headers: { ...headers, "Content-Type": type, "Cache-Control": "private, max-age=300" },
+  });
 }
 
 /** A page of the preview, with Loki's widget on it — unless Loki itself is photographing it. */
@@ -190,6 +227,7 @@ function pageResponse(
   html: string,
   widgetToken: string | null,
   deps: PreviewDeps,
+  siteHeaders: Record<string, string> = PRIVATE_HEADERS,
 ): Response {
   let page = html;
   if (widgetToken && req.headers.get(PICTURE_HEADER) !== "1") {
@@ -199,7 +237,7 @@ function pageResponse(
   }
   return new Response(page, {
     headers: {
-      ...PRIVATE_HEADERS,
+      ...siteHeaders,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
     },
@@ -364,10 +402,20 @@ async function picture(
 }
 
 /** The code, from the gate's script (JSON) or a plain form post; or an ask. */
-async function readGateBody(req: Request): Promise<{ code: string; ask?: unknown }> {
+async function readGateBody(
+  req: Request,
+): Promise<{ code: string; ask?: unknown; owner?: boolean }> {
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
-    const body = (await req.json().catch(() => null)) as { code?: unknown; ask?: unknown } | null;
-    return { code: typeof body?.code === "string" ? body.code : "", ask: body?.ask };
+    const body = (await req.json().catch(() => null)) as {
+      code?: unknown;
+      ask?: unknown;
+      owner?: unknown;
+    } | null;
+    return {
+      code: typeof body?.code === "string" ? body.code : "",
+      ask: body?.ask,
+      owner: body?.owner === true,
+    };
   }
   const form = await req.formData().catch(() => null);
   const value = form?.get("code");
@@ -427,6 +475,14 @@ export async function handlePreviewPost(
   }
   const cookie = createPreviewAccessCookie(Date.now(), code);
   if (!cookie) return htmlResponse(previewsOffPage(), 503);
+
+  // The first visit by someone else is what "they opened it" means. The
+  // owner's own browser says so, and a code only the owner has says so too.
+  const { projectId, ownerId, online } = found.project;
+  const ownersCode =
+    Boolean(found.project.ownerCode) && code === previewCodeFor(found.project.ownerCode);
+  if (!online && projectId && ownerId && !body.owner && !ownersCode)
+    await deps.onOpened?.({ projectId, ownerId }).catch(() => undefined);
 
   // Rooted: the preview is the host, so the cookie must reach every path.
   const headers = new Headers(PRIVATE_HEADERS);

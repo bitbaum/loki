@@ -155,20 +155,25 @@ export async function setOwnDomain(input: {
 
   // Exit 4 still changed the address: the free host already forwards to the
   // new one, so the new one is where the site is — its certificate is late.
-  await setProjectLiveUrl(input.userId, input.userProjectId, liveUrl);
-  await upsertEntityAttribute(
-    input.userId,
-    input.entityProjectId,
-    PROJECT_ATTR.PRODUCTION_URL,
-    liveUrl,
-  );
-  if (input.domain) await widenWidgetOrigins(input.userId, input.entityProjectId, input.domain);
+  await recordSiteAddress(input, liveUrl, input.domain);
 
   return {
     status: input.domain ? "attached" : "detached",
     liveUrl,
     certificatePending: ran.code === 4,
   };
+}
+
+/** The new address, everywhere the project keeps it; its feedback works there too. */
+export async function recordSiteAddress(
+  project: { userId: string; entityProjectId: string; userProjectId: string },
+  liveUrl: string,
+  domain: string | null,
+): Promise<void> {
+  const { userId, entityProjectId } = project;
+  await setProjectLiveUrl(userId, project.userProjectId, liveUrl);
+  await upsertEntityAttribute(userId, entityProjectId, PROJECT_ATTR.PRODUCTION_URL, liveUrl);
+  if (domain) await widenWidgetOrigins(userId, entityProjectId, domain);
 }
 
 async function widenWidgetOrigins(userId: string, projectId: string, domain: string) {

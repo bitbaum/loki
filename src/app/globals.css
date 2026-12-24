@@ -10297,8 +10297,9 @@
   .ui-listrow-secondary-text {
     @apply min-w-0 truncate;
   }
-  /* Crew names a role, a way of working and a rate. On a phone that line
-     wraps instead of ending in an ellipsis. */
+  /* Crew names a role, a way of working and a rate, and a site's ladder what
+     each step means. On a phone that line wraps instead of ending in an ellipsis. */
+  .ui-ladder-row .ui-listrow-secondary-text,
   .ui-crew-row .ui-listrow-secondary-text {
     @apply whitespace-normal;
   }

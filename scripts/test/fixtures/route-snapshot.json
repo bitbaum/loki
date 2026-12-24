@@ -324,6 +324,8 @@
     "/api/projects/[id]/feedback/ai-review handler",
     "/api/projects/[id]/feedback/dispatch-batch handler",
     "/api/projects/[id]/feedback/synthesize handler",
+    "/api/projects/[id]/folder-site handler",
+    "/api/projects/[id]/folder-site/export handler",
     "/api/projects/[id]/handover handler",
     "/api/projects/[id]/interactions handler",
     "/api/projects/[id]/interview handler",

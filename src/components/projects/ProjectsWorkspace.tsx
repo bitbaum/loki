@@ -26,6 +26,7 @@ import {
   projectListTrailing,
   type ProjectRunNow,
 } from "@/lib/project-list-line";
+import { folderSiteWords } from "@/lib/previews/standing";
 import type { WorkingSession } from "@/lib/project-working-session";
 import type { ProjectGridRow } from "./project-grid-row";
 import { ProjectRow } from "./ProjectRow";
@@ -38,6 +39,7 @@ const FILTER_PARAMS = new Set<ProjectsPageFilter>([
   "working",
   "attention",
   "live",
+  "client-sites",
   "next-step",
   "team",
   "needs-plan",
@@ -53,7 +55,7 @@ function parseFilter(raw: string | null): ProjectsPageFilter {
 const SHOW: {
   id: ProjectsPageFilter;
   label: string;
-  count: (s: ProjectsPageStats) => number;
+  count: (s: ProjectsPageStats & { clientSites: number }) => number;
 }[] = [
   // The sheet's four, in its order and its words (projects-phone-r3): All,
   // Working, Needs you, Live. Then the two this list already had.
@@ -61,6 +63,7 @@ const SHOW: {
   { id: "working", label: "Working", count: (s) => s.working },
   { id: "attention", label: "Needs you", count: (s) => s.attention },
   { id: "live", label: "Live", count: (s) => s.live },
+  { id: "client-sites", label: "Client sites", count: (s) => s.clientSites },
   { id: "next-step", label: "With a next step", count: (s) => s.withNextStep },
   { id: "team", label: "Shared with you", count: (s) => s.team },
   // From Missions, which is folded into this list.
@@ -154,13 +157,26 @@ export function ProjectsWorkspace({
     () => ({ newNotesByProject, runNowByProject, planByProject }),
     [newNotesByProject, runNowByProject, planByProject],
   );
-  const stats = useMemo(() => computeProjectsPageStats(current, rowFacts), [current, rowFacts]);
+  // The closed ones fold under Archived, and this lens still shows them: it is
+  // where someone looks for every site they made for somebody.
+  const clientSites = useMemo(() => projects.filter((p) => p.folderSite), [projects]);
+  const stats = useMemo(
+    () => ({ ...computeProjectsPageStats(current, rowFacts), clientSites: clientSites.length }),
+    [current, rowFacts, clientSites],
+  );
   const lenses = SHOW.filter((l) => l.id === null || l.count(stats) > 0);
 
   const filtered = useMemo(
     () =>
-      filterProjects(current, debouncedQuery, pageFilter, lastDispatchByProject, sort, rowFacts),
-    [current, debouncedQuery, pageFilter, lastDispatchByProject, sort, rowFacts],
+      filterProjects(
+        pageFilter === "client-sites" ? clientSites : current,
+        debouncedQuery,
+        pageFilter,
+        lastDispatchByProject,
+        sort,
+        rowFacts,
+      ),
+    [clientSites, current, debouncedQuery, pageFilter, lastDispatchByProject, sort, rowFacts],
   );
   const archivedShown = useMemo(
     () => (pageFilter ? [] : filterProjects(archived, debouncedQuery, null, undefined, "az")),
@@ -333,7 +349,14 @@ export function ProjectsWorkspace({
           </summary>
           <List aria-label="Archived projects">
             {archivedShown.map((p) =>
-              row(p, isEarlierCopy(p.name) ? "An earlier copy" : "Archived"),
+              row(
+                p,
+                p.folderSite?.standing === "no"
+                  ? folderSiteWords("no")
+                  : isEarlierCopy(p.name)
+                    ? "An earlier copy"
+                    : "Archived",
+              ),
             )}
           </List>
         </details>
