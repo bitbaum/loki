@@ -10,6 +10,7 @@
  *
  * Pure: the words sent and the check on what comes back. The call is elsewhere.
  */
+import { keepSources } from "./figures";
 import { PathSchema, type WalkPath } from "./model";
 
 export const COMMENT_MAX = 1000;
@@ -23,7 +24,7 @@ export const REVISE_SYSTEM = [
   "- A screen is `{ blocks: [...] }`. Block kinds: title{text}, big{text}, text{text,tone?}, code{text}, tabs{items,active}, row{label,value?,tone?,action?}, button{label,style?}, choice{label,detail?,selected?}, switch{label,on}, and card{emphasis?,blocks} which holds any of the others but never another card. tone is one of good, warn, bad, muted. button style is one of primary, accent, plain.",
   "- At most 12 blocks on a screen, 8 in a card. At most one card with emphasis: it is the one thing that needs the eye.",
   "- Write as the product speaks: plain words, short sentences, no jargon, no exclamation marks, no emoji. A button says exactly what happens.",
-  "- Do not invent measurements. Keep the figures that are there unless the comment gives new ones.",
+  "- Do not invent measurements. Keep the figures that are there unless the comment gives new ones. A block's `source` says where its figure was measured: leave it as it is, and never add one.",
   "- `ask` is one open question to the owner. If the comment answers it, apply the answer to the screens and steps and leave `ask` out of what you return: an answered question must not be asked again.",
   "- If the comment asks a question or cannot be applied to this path, return the path unchanged.",
 ].join("\n");
@@ -111,5 +112,5 @@ export function parseRevision(answer: string, was: WalkPath): Revision {
       ok: false,
       reason: "The revised screen marked more than one thing as the most important.",
     };
-  return { ok: true, path: parsed.data };
+  return { ok: true, path: keepSources(was, parsed.data) };
 }

@@ -17,12 +17,34 @@ export const TONES = ["good", "warn", "bad", "muted"] as const;
 export type Tone = (typeof TONES)[number];
 const tone = z.enum(TONES).optional();
 
+/**
+ * Where a measured number on a block comes from (R953). A number without one is
+ * drawn with the word "example" beside it (figures.ts), so none is unmarked.
+ */
+const source = z
+  .object({
+    /** What was counted, in words: "Runs on GitHub, this repository". */
+    what: short(160),
+    /** Over which time: "8 to 15 December 2026". */
+    period: short(60),
+    /** The day it was read. */
+    readAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    /** Where to look at it: a page of the product or a web address. */
+    href: z
+      .string()
+      .max(500)
+      .regex(/^(?:https:\/\/|\/(?![/\\]))/)
+      .optional(),
+  })
+  .optional();
+export type NumberSource = NonNullable<z.infer<typeof source>>;
+
 /** What a screen is made of. Small on purpose: a mock-up, not a page builder. */
 const leaf = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("title"), text: short(80) }),
-  z.object({ kind: z.literal("big"), text: short(120) }),
-  z.object({ kind: z.literal("text"), text: short(400), tone }),
-  z.object({ kind: z.literal("code"), text: short(60) }),
+  z.object({ kind: z.literal("title"), text: short(80), source }),
+  z.object({ kind: z.literal("big"), text: short(120), source }),
+  z.object({ kind: z.literal("text"), text: short(400), tone, source }),
+  z.object({ kind: z.literal("code"), text: short(60), source }),
   z.object({
     kind: z.literal("tabs"),
     items: z.array(short(24)).min(2).max(5),
@@ -34,6 +56,7 @@ const leaf = z.discriminatedUnion("kind", [
     value: short(40).optional(),
     tone,
     action: short(30).optional(),
+    source,
   }),
   z.object({
     kind: z.literal("button"),
@@ -45,6 +68,7 @@ const leaf = z.discriminatedUnion("kind", [
     label: short(60),
     detail: short(160).optional(),
     selected: z.boolean().optional(),
+    source,
   }),
   z.object({ kind: z.literal("switch"), label: short(80), on: z.boolean() }),
 ]);

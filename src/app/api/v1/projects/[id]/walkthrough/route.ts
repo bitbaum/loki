@@ -27,6 +27,7 @@ import {
 import { loadWalkthrough, withKeptChanges, type WalkthroughLoad } from "@/lib/walkthrough/load";
 import { WalkthroughSchema } from "@/lib/walkthrough/model";
 import { changedParts } from "@/lib/walkthrough/model";
+import { planItemsOf } from "@/lib/walkthrough/state";
 import {
   COMMENT_MAX,
   REVISE_SYSTEM,
@@ -113,9 +114,7 @@ async function open(params: Promise<{ id: string }>) {
       items: async (s) => {
         const prd = await loadPrdPage({ gitUrl, viewerId: userId, slug: s });
         if (prd.state !== "ready") return null;
-        return prd.data.phases.flatMap((ph) =>
-          ph.items.map((i) => ({ id: i.id, title: i.title, status: i.status, reason: i.reason })),
-        );
+        return planItemsOf(prd.data.phases);
       },
     });
   return { userId, readonly: dossier.readonly, load, idea: null };

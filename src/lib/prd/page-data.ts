@@ -21,12 +21,17 @@ import {
   countStatuses,
   statusOf,
   verifiedCount,
+  type BuiltPictures,
   type PrdCounts,
   type PrdEvidence,
   type PrdItemStatus,
 } from "./status";
 
-export type PrdPageItem = PrdItem & PrdItemStatus;
+export type PrdPageItem = PrdItem &
+  PrdItemStatus & {
+    /** Pictures of the built page, when its walk is saved (R954). */
+    pictures?: BuiltPictures;
+  };
 
 export type PrdPagePhase = {
   key: string;
@@ -141,7 +146,8 @@ export function buildPrdPage(input: {
     // Two requirements that disagree wait for a decision, not for a session.
     const clash = read.status === "not-started" ? openContradiction(item.body) : null;
     const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;
-    return { ...item, ...status };
+    const pictures = evidence.walks[item.id]?.pictures;
+    return { ...item, ...status, ...(pictures ? { pictures } : {}) };
   });
 
   // The index lists items in the order they were written; the page reads in

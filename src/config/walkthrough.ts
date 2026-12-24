@@ -69,8 +69,20 @@ export const WALK_COPY = {
         "no-item": "This piece names no PRD item, so its state is the word in the file.",
         "item-not-in-prd":
           "The PRD has no item with this piece's number, so its state is the word in the file.",
-        "prd-unread": "The PRD could not be read just now, so the state is the word in the file.",
+        "prd-unread": "The PRD could not be read just now, so what is built is not known.",
       },
+    },
+    numbers: {
+      example: "example",
+      heading: "Where the numbers come from",
+      from: (period: string, read: string) => `${period}, read ${read}`,
+    },
+    /** The drawing beside the built page (R954). */
+    built: {
+      heading: "The page as it was built",
+      picture: (title: string, i: number) => `${title}, built, picture ${i}`,
+      none: "No picture of the built page at this width is saved yet.",
+      open: "Open full size",
     },
     undrawn: {
       heading: (n: number) =>

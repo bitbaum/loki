@@ -11,6 +11,7 @@ import { itemIdsOf } from "@/lib/prd/status";
 import { projectTitle } from "@/lib/project-display";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { loadWalkthrough } from "@/lib/walkthrough/load";
+import { planItemsOf } from "@/lib/walkthrough/state";
 import {
   LEFT_KINDS,
   leftBehind,
@@ -50,9 +51,7 @@ async function changedPieces(
       items: async (s) => {
         const prd = await loadPrdPage({ gitUrl, viewerId: userId, slug: s });
         if (prd.state !== "ready") return null;
-        return prd.data.phases.flatMap((ph) =>
-          ph.items.map((i) => ({ id: i.id, title: i.title, status: i.status, reason: i.reason })),
-        );
+        return planItemsOf(prd.data.phases);
       },
     }).catch(() => null);
     if (walk?.state !== "ok") continue;

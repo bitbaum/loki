@@ -44,7 +44,7 @@ export function drawWalkthroughPrompt(slug: string): string {
     "It shows what the PRD describes, before it is built: one path per thing a person comes to do. Read the PRD and the pages that exist, then write 4 to 12 paths.",
     'The file is JSON: { "title", "intro", "paths": [ { "id" (lowercase-with-hyphens), "title", "status"? (only for a path with no "item": "live" if a person can do it today, "built-off" if built and switched off, "proposal" if not built; a path with an "item" takes its state from the evidence for that item, so write "built-off" there only when it is built and switched off), "want" (what the person wants, in their words), "steps": [ { "does", "why" } ], "removed"?: [what was taken away so nobody reads or presses in vain], "ask"?: (the one open decision for the owner), "item"?: ("R12", the PRD item it delivers), "phone": { "blocks": [...] }, "desktop"?: { "blocks": [...] } } ] }.',
     "A screen's blocks, at most 12: title{text}, big{text}, text{text,tone?}, code{text}, tabs{items,active}, row{label,value?,tone?,action?}, button{label,style?}, choice{label,detail?,selected?}, switch{label,on}, and card{emphasis?,blocks} holding up to 8 of the others, never a card. tone: good, warn, bad, muted. style: primary, accent, plain. At most one card with emphasis per screen.",
-    "Rules: every step says why it is needed; a step that cannot say why is removed. Screens show a realistic state with real words, never placeholder text. Check status against the code, not the PRD's wording. Use figures only where they are measured, and say when a figure is an example. Plain words, short sentences.",
+    'Rules: every step says why it is needed; a step that cannot say why is removed. Screens show a realistic state with real words, never placeholder text. Check status against the code, not the PRD\'s wording. A measured figure carries its source on its block: "source": {"what", "period", "readAt": "YYYY-MM-DD", "href"?}. Never write a source for a figure you did not read; without one the page marks it as an example. Plain words, short sentences.',
     "The shape is checked by src/lib/walkthrough/model.ts where the project has it; otherwise keep exactly to the shape above.",
   ].join("\n");
 }
@@ -55,7 +55,7 @@ export function drawItemPrompt(slug: string, item: { id: string; title: string }
     `Add one path to ${FILE(slug)} for PRD item ${item.id} ("${item.title}") in docs/prd/${slug}/PRD.md. Change no other file. One pull request.`,
     `Read the item and the pages that exist first. If the item changes nothing a person sees or presses, add no path: say so in the pull request and close it.`,
     `Otherwise write the path the way the others in the file are written, with "item": "${item.id}" and no "status": what the person wants in their words, each step with why it is needed, and the phone screen as blocks (the wide screen only if it differs).`,
-    "Screens show a realistic state with real words. Use figures only where they are measured, and say when a figure is an example. Plain words, short sentences.",
+    'Screens show a realistic state with real words. A measured figure carries its source on its block: "source": {"what", "period", "readAt": "YYYY-MM-DD", "href"?}. Never write a source for a figure you did not read; without one the page marks it as an example. Plain words, short sentences.',
     "The shape is checked by src/lib/walkthrough/model.ts where the project has it.",
   ].join("\n");
 }

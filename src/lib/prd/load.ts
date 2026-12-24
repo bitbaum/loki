@@ -48,7 +48,13 @@ import { nowEntries } from "./now-block";
 import { planName, type PrdPlanSummary } from "./at-a-glance";
 import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionInfo, type SessionStateRow } from "./sessions";
-import { mergeOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
+import {
+  builtPictures,
+  mergeOf,
+  type PrdEvidence,
+  type PrdSession,
+  type PrdTestResult,
+} from "./status";
 
 export type PrdLoadResult =
   | { state: "ready"; data: PrdPageData }
@@ -673,8 +679,21 @@ async function readMirrored(
     if (walks === null) unread.push("The walk folders could not be read.");
     else
       for (const set of sets)
-        for (const [id, walk] of Object.entries(walks[set]!))
-          evidence.walks[id] = { files: [...(evidence.walks[id]?.files ?? []), ...walk.files] };
+        for (const [id, walk] of Object.entries(walks[set]!)) {
+          const had = evidence.walks[id];
+          const at = ["docs", "walks", set, id].map(encodeURIComponent).join("/");
+          const ref = (defaultBranch ?? batchBranch).split("/").map(encodeURIComponent).join("/");
+          const now = builtPictures(
+            walk.files,
+            (file) =>
+              `${SOURCE_MIRROR}/${repoPath}/raw/branch/${ref}/${at}/${file.split("/").map(encodeURIComponent).join("/")}`,
+          );
+          evidence.walks[id] = {
+            files: [...(had?.files ?? []), ...walk.files],
+            // The newest set that has pictures: an older plan's are of an older page.
+            pictures: now.phone.length + now.wide.length > 0 ? now : had?.pictures,
+          };
+        }
     // The build's own status list and what it suggests: from the branches that
     // carry items, then from the merged one. A set new on a branch counts too.
     const wanted = (set: string) =>

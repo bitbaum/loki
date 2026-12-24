@@ -97,7 +97,11 @@ async function machineWaste(userId: string, status: Status, now: number): Promis
   const machine = status.machines.find((m) => m.channel === "local" && m.on);
   if (!machine) return [];
   const waste = fullMachine({
-    machine: { name: machine.name ?? "Your computer", load1: machine.load1, cores: machine.cores },
+    machine: {
+      name: machine.name ?? "One of your computers",
+      load1: machine.load1,
+      cores: machine.cores,
+    },
     waiting: await startsCloudCouldTake(userId),
     now,
   });
