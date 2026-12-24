@@ -100,7 +100,7 @@ export default function ReleasesPage() {
         <ol className="ui-pp-entries">
           {currentLine.slice(0, CURRENT_LINE_SHOWN).map((release) => (
             <ReleaseEntry
-              key={release.tag}
+              key={release.version}
               release={release}
               isLatest={release.version === (published ?? latest.version)}
             />
@@ -151,7 +151,7 @@ function Fold({
       </summary>
       <ol className="ui-pp-entries">
         {releases.map((release) => (
-          <ReleaseEntry key={release.tag} release={release} isLatest={false} />
+          <ReleaseEntry key={release.version} release={release} isLatest={false} />
         ))}
       </ol>
     </details>

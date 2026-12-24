@@ -66,7 +66,7 @@ dispatch is queued and that the result will arrive as a push; do NOT poll.
 bash .../loki.sh hosted <project> "<task>"
 ```
 Clone → agent → PR, independent of the laptop. Use when George says "in the
-cloud", or the fleet runner is known offline.
+cloud", or Loki Desktop is known offline.
 
 ## List the approval queue
 
