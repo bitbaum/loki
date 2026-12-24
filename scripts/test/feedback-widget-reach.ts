@@ -151,6 +151,15 @@ ok(
   "loki-core still cannot file feedback — the reason the widget must reach the app",
 );
 
+// Public pages: nothing floats over the words. The page says it draws the way
+// to report a problem itself, and it does (footer link, PublicReportLinks).
+const surface = readFileSync(join(ROOT, "src/components/public/PublicSurface.tsx"), "utf8");
+ok(
+  /<div data-fc-place="host">\s*<PublicFooter \/>/.test(surface),
+  "public pages draw no floating launcher",
+);
+ok(/<PublicReportLinks \/>/.test(surface), "and their Report a problem link still opens the sheet");
+
 // The widget mounts from the ROOT layout, so coverage is not per-page opt-in.
 const layout = readFileSync(join(ROOT, "src/app/layout.tsx"), "utf8");
 ok(

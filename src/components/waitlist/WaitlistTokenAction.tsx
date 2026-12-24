@@ -6,6 +6,7 @@ import { AuthHeading, AuthSubmitButton } from "@/components/auth/AuthShell";
 import { WAITLIST_COPY as COPY } from "@/config/waitlist";
 import { postJson } from "@/lib/api/fetch";
 import { ROUTES } from "@/config/auth";
+import { forgetVisitor, rememberVisitor } from "@/lib/visitor-memory";
 
 type Action = "confirm" | "leave";
 
@@ -60,7 +61,12 @@ export function WaitlistTokenAction({ action, token }: { action: Action; token: 
     setState("busy");
     try {
       const res = await postJson(`/api/waitlist/${action}`, { token });
-      if (res.ok) return setState("done");
+      if (res.ok) {
+        // The landing says "You're on the list" here instead of asking again.
+        if (action === "confirm") rememberVisitor("listed");
+        else forgetVisitor();
+        return setState("done");
+      }
       if (res.status === 404 || res.status === 400) return setState("failed");
       setError("That didn't go through. Please try again.");
       setState("idle");

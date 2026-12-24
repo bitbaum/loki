@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthHeading } from "@/components/auth/AuthShell";
 import { ROUTES } from "@/config/auth";
+import { RememberVisitor } from "@/components/public/RememberVisitor";
 import { APP_NAME } from "@/config/brand";
 
 /**
@@ -12,6 +13,7 @@ import { APP_NAME } from "@/config/brand";
 export function SignedOutCard() {
   return (
     <>
+      <RememberVisitor as="account" />
       <AuthHeading
         title="See you soon"
         description={`You're signed out of ${APP_NAME} on this device.`}

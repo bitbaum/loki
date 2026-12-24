@@ -1,18 +1,31 @@
-import { Check, MapPin } from "lucide-react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, MapPin, Pause, Play } from "lucide-react";
 import { LokiMark } from "@/components/shell/LokiMark";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import {
+  HERO_ASKED,
+  HERO_FRAMES,
+  HERO_LAST,
+  HERO_SAID,
+  HERO_STEPS,
+  nextHeroFrame,
+} from "@/lib/hero-story";
 
 /**
- * What Loki does, in one picture (redesign PRD R134-13.1): the sentence a
- * person says, the steps the work goes through, the site that comes out, and
- * the change asked for on the site itself.
+ * What Loki does, played (redesign PRD R134-13.1): the sentence a person says
+ * appears word by word, the steps are ticked, the site grows with them, then a
+ * change is asked for on the site and the hours grow.
  *
- * Drawn, not captured, so it follows light and dark, is sharp at every size
- * and cannot go stale the way a screenshot does. It plays: the stylesheet
- * brings each part in when its step is done and grows the hours when the
- * change is asked for, and shows the finished picture under reduced motion. It claims nothing about a
- * customer: the caption says it is an example, and the address is the pattern
- * every new site gets. The sentence is the one the box beside it suggests.
- * The picture is hidden from assistive tech; the caption says what it shows.
+ * Drawn, not filmed, so it follows light and dark, is sharp at every size and
+ * cannot go stale the way a recording does. The story is a list of frames
+ * (lib/hero-story). The server sends the last one, the finished picture; the
+ * browser plays from there while it is on the screen, with a button to pause.
+ * Under reduced motion it stays finished until Play is pressed. It claims
+ * nothing about a customer: the caption says it is an example, and the address
+ * is the pattern every new site gets. The picture is hidden from assistive
+ * tech; the caption says what it shows.
  */
 const HOURS = [
   ["Monday to Friday", "06:00 to 18:30"],
@@ -20,44 +33,76 @@ const HOURS = [
   ["Sunday", "Closed"],
 ] as const;
 
-const DONE = ["Project set up", "Pages built", "Checked on a phone", "Online"] as const;
-
 export function ProductPicture() {
+  const [at, setAt] = useState(HERO_LAST);
+  // What the person asked for with the button; until then, their motion setting.
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const [seen, setSeen] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const playing = asked ?? !lessMotion;
+  const frame = HERO_FRAMES[at] ?? HERO_FRAMES[HERO_LAST]!;
+
+  // Off the screen it waits, so a phone does not draw what nobody sees.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const watch = new IntersectionObserver(([entry]) => setSeen(Boolean(entry?.isIntersecting)));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!playing || !seen) return;
+    const timer = setTimeout(() => setAt(nextHeroFrame), frame.ms);
+    return () => clearTimeout(timer);
+  }, [playing, seen, at, frame.ms]);
+
+  function toggle() {
+    // Play on the finished picture starts the story, not another long wait.
+    if (!playing && at === HERO_LAST) setAt(0);
+    setAsked(!playing);
+  }
+
   return (
     <figure className="ui-hero-pic">
-      <div className="ui-hero-pic-window" aria-hidden="true">
+      <div ref={stage} className="ui-hero-pic-window" aria-hidden="true">
         <div className="ui-hero-pic-talk">
-          <p className="ui-hero-pic-you">A website for my bakery, with opening hours and a map</p>
+          <Said text={HERO_SAID} count={frame.said} />
           <ul className="ui-hero-pic-steps">
-            {DONE.map((step) => (
-              <li key={step}>
+            {HERO_STEPS.map((step, i) => (
+              <li key={step} className="ui-hero-pic-part" data-on={frame.steps > i}>
                 <Check className="h-3.5 w-3.5 shrink-0" />
                 <span>{step}</span>
               </li>
             ))}
           </ul>
-          <p className="ui-hero-pic-you ui-hero-pic-later">Make the opening hours bigger</p>
-          <p className="ui-hero-pic-now ui-hero-pic-later">
-            <span className="ui-hero-pic-pulse" />
-            Changing it now
+          <Said text={HERO_ASKED} count={frame.asked} />
+          <p className="ui-hero-pic-now ui-hero-pic-part" data-on={frame.change !== "none"}>
+            {frame.change === "done" ? (
+              <Check className="h-3.5 w-3.5 shrink-0 text-status-positive" />
+            ) : (
+              <span className="ui-hero-pic-pulse" />
+            )}
+            {frame.change === "done" ? "Changed and online" : "Changing it now"}
           </p>
         </div>
 
         <div className="ui-hero-pic-browser">
           <div className="ui-hero-pic-address">yourname.orangecat.ch</div>
           <div className="ui-hero-pic-site">
-            <div className="ui-hero-pic-site-nav">
+            <div className="ui-hero-pic-site-nav ui-hero-pic-part" data-on={frame.steps > 0}>
               <strong>The bakery</strong>
               <span>Bread</span>
               <span>Hours</span>
               <span>Find us</span>
             </div>
-            <div className="ui-hero-pic-site-top">
+            <div className="ui-hero-pic-site-top ui-hero-pic-part" data-on={frame.steps > 1}>
               <p className="ui-hero-pic-site-title">Fresh bread from six.</p>
               <Loaves />
             </div>
-            <div className="ui-hero-pic-site-foot">
-              <dl className="ui-hero-pic-hours">
+            <div className="ui-hero-pic-site-foot ui-hero-pic-part" data-on={frame.steps > 2}>
+              <dl className="ui-hero-pic-hours" data-bigger={frame.change === "done"}>
                 {HOURS.map(([day, time]) => (
                   <div key={day}>
                     <dt>{day}</dt>
@@ -67,16 +112,46 @@ export function ProductPicture() {
               </dl>
               <StreetMap />
             </div>
-            <span className="ui-hero-pic-button">
+            <span className="ui-hero-pic-button ui-hero-pic-part" data-on={frame.steps > 3}>
               <LokiMark turns="tiny" size={20} />
             </span>
           </div>
         </div>
       </div>
-      <figcaption className="ui-hero-pic-caption">
-        An example: a bakery&rsquo;s site from one sentence, then changed from the site itself.
-      </figcaption>
+      <div className="ui-hero-pic-below">
+        <button
+          type="button"
+          className="ui-hero-pic-toggle"
+          onClick={toggle}
+          aria-label={playing ? "Pause the example" : "Play the example"}
+        >
+          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
+        <div className="min-w-0">
+          <p className="ui-hero-pic-says" aria-hidden="true">
+            {frame.now}
+          </p>
+          <figcaption className="ui-hero-pic-caption">
+            An example: a bakery&rsquo;s site from one sentence, then changed from the site itself.
+          </figcaption>
+        </div>
+      </div>
     </figure>
+  );
+}
+
+/** What the person says. The words still to come hold their place, so nothing
+ *  moves while it is being said. */
+function Said({ text, count }: { text: string; count: number }) {
+  const words = text.split(" ");
+  return (
+    <p className="ui-hero-pic-you ui-hero-pic-part" data-on={count > 0}>
+      {words.slice(0, count).join(" ")}
+      <span className="invisible">
+        {count > 0 ? " " : ""}
+        {words.slice(count).join(" ")}
+      </span>
+    </p>
   );
 }
 
