@@ -224,6 +224,35 @@ between_runs() {
   ! grep -qx -- "$1" <<<"$2"
 }
 
+# quiet_screen_containers — the fc-ws-… names of sessions whose SCREEN has
+# printed nothing for QUIET_SECS, as the runner itself reports it, one per
+# line; prints nothing when that cannot be read. The relay's byte counters
+# cannot tell this: an open session at its prompt relays 3 to 10 KB a minute
+# with nothing new on the screen. 2026-12-24: three such sessions, idle for
+# over an hour, held a runner release back, and every new task with it.
+#
+# Only a report of the last three minutes counts, and a tab name used twice
+# must be quiet both times. A session at the heavy-step lock, or one that asks
+# the person something, is not between tasks however still its screen is.
+quiet_screen_containers() {
+  local tabs
+  tabs="$(sudo -u postgres psql -d "${LOKI_DB:-loki}" -qtAX -c "SELECT p->>'tab' FROM runtime_snapshots s, jsonb_array_elements(s.panes) p WHERE s.channel = 'cloud' AND s.observed_at > NOW() - INTERVAL '3 minutes' GROUP BY 1 HAVING bool_and(COALESCE((p->>'lastOutputAt')::timestamptz < NOW() - make_interval(secs => ${QUIET_SECS}), false) AND p->>'heavyLockSince' IS NULL AND p->>'heavyLockWaitSince' IS NULL AND p->>'waiting' IS NULL)" </dev/null 2>/dev/null)" || return 0
+  printf '%s\n' "$tabs" | while read -r t; do
+    [ -n "$t" ] && printf 'fc-ws-%s\n' "$(printf '%s' "runner:$t" | sha256sum | cut -c1-24)"
+  done
+  return 0
+}
+
+# gone_quiet <name> <quiet for, seconds> <quiet screens> — nothing happens in
+# this sealed session: by its relay, or by the runner's report of its screen.
+# Neither alone lets a restart through; the caller also asks between_runs.
+# Pure, pinned by test-drain-and-restart-runner.sh.
+gone_quiet() {
+  [ -n "$1" ] || return 1
+  [ -n "$2" ] && [ "$2" -ge "$QUIET_SECS" ] 2>/dev/null && return 0
+  grep -qx -- "$1" <<<"$3"
+}
+
 # unit_procs <cgroup dir> — every pid in the unit, its sub-cgroups included.
 # Reading only the unit's own cgroup.procs misses a process systemd or the
 # runner put in a child cgroup: with `DelegateSubgroup=runner` (lane cgroups,
@@ -241,10 +270,11 @@ mkdir -p "$(dirname "$WAITING_FILE")" 2>/dev/null || true
 count_agents() {
   : > "${WAITING_FILE}.new" 2>/dev/null || true
   [ -d "$CGROUP" ] || { echo 0; return 0; }
-  local c=0 p comm quiet now open open_ok=""
+  local c=0 p comm quiet now open open_ok="" screens name
   now="$(date +%s)"
   forget_ended
   open="$(open_run_containers)" && open_ok=1
+  screens="$(quiet_screen_containers)"
   for p in $(unit_procs "$CGROUP"); do
     quiet=""
     comm="$(cat "/proc/$p/comm" 2>/dev/null || true)"
@@ -259,7 +289,8 @@ count_agents() {
       # also quiet. A working session with no recorded run still holds the
       # restart: on 21 Dec 2026 a deploy forwarded SIGTERM into a working
       # Codex container.
-      if [ -n "$open_ok" ] && between_runs "$(sealed_name "$p")" "$open" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" && [ -n "$quiet" ] && [ "$quiet" -ge "$QUIET_SECS" ] 2>/dev/null; then
+      name="$(sealed_name "$p")"
+      if [ -n "$open_ok" ] && between_runs "$name" "$open" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" && gone_quiet "$name" "$quiet" "$screens"; then
         continue
       fi
     fi
