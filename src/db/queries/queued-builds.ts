@@ -21,10 +21,10 @@ const WINDOW_DAYS = 45;
 const QUEUED_LIKES = executionFailureLikes(["queued-for-loki", "cloud-builder-private"]);
 
 /**
- * Projects whose owner's first build was saved for Loki to start
- * (execution-status "queued-for-loki") and that no one has taken over yet: the
- * run ended with one of the status's own wordings, and the project still belongs to the
- * account that asked. Newest attempt per project, with the prompt it saved.
+ * Projects with work saved for Loki to start (execution-status
+ * "queued-for-loki") that nobody has started yet: the run ended with one of the
+ * status's own wordings, and nothing else has run on the project since. Newest
+ * attempt per project, with the prompt it saved.
  * No table of its own — the run IS the record.
  *
  * With `userId`, only that account's own: what its Home says is queued
@@ -48,9 +48,10 @@ export async function listQueuedBuilds(opts: { userId?: string } = {}): Promise<
     .innerJoin(users, eq(users.id, orchestrationRuns.userId))
     .innerJoin(
       userProjects,
+      // Whoever owns it: a co-developer asks for work on a project that is not
+      // theirs, and was told "saved" while this list left the request out.
       and(
         eq(userProjects.entityProjectId, orchestrationRuns.projectId),
-        eq(userProjects.userId, orchestrationRuns.userId),
         eq(userProjects.isActive, true),
       ),
     )

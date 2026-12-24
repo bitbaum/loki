@@ -26,6 +26,7 @@ import {
   runNewSite,
   siteFactoryEnabled,
 } from "@/lib/hosted-runner/new-site";
+import { tellNewSiteEnding } from "@/lib/hosted-runner/new-site-notice";
 import {
   runRetireSite,
   siteFactoryEnabled as retireFactoryEnabled,
@@ -237,6 +238,10 @@ async function tickNewSite(userId: string, cmdId: string, payload: unknown): Pro
   if (!parsed.ok) {
     console.warn(`[hosted-runner] new-site rejected: ${parsed.reason}`);
     await markCommandExecuted(cmdId, userId, { ok: false, text: `rejected: ${parsed.reason}` });
+    const asked = payload as Partial<HostedNewSitePayload> | null;
+    await tellNewSiteEnding(userId, cmdId, "refused", {
+      title: asked?.title?.trim() || asked?.slug || "Your site",
+    });
     return true;
   }
   const req = parsed.value;
@@ -247,6 +252,7 @@ async function tickNewSite(userId: string, cmdId: string, payload: unknown): Pro
     const msg = "site factory disabled on this runner (set LOKI_SITE_FACTORY=1 to arm it)";
     console.warn(`[hosted-runner] ${msg}`);
     await markCommandExecuted(cmdId, userId, { ok: false, text: msg });
+    await tellNewSiteEnding(userId, cmdId, "refused", { title: req.title });
     return true;
   }
 
@@ -255,6 +261,7 @@ async function tickNewSite(userId: string, cmdId: string, payload: unknown): Pro
     const msg = "LOKI_NEW_SITE_SCRIPT is not set; refusing to guess where new-site.sh lives";
     console.warn(`[hosted-runner] ${msg}`);
     await markCommandExecuted(cmdId, userId, { ok: false, text: msg });
+    await tellNewSiteEnding(userId, cmdId, "refused", { title: req.title });
     return true;
   }
 
@@ -270,8 +277,10 @@ async function tickNewSite(userId: string, cmdId: string, payload: unknown): Pro
       ok: true,
       text: `Created ${req.title}\n\nhttps://${res.host}\n${res.repo}\n\n${res.output.slice(-4000)}`,
     });
+    await tellNewSiteEnding(userId, cmdId, "built", { title: req.title, host: res.host });
   } else {
     await markCommandExecuted(cmdId, userId, { ok: false, text: res.error.slice(0, 4000) });
+    await tellNewSiteEnding(userId, cmdId, "stopped", { title: req.title });
   }
   return true;
 }

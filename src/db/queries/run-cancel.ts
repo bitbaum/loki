@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { orchestrationRuns, pendingCommands } from "@/db/schema";
 import { emitRunEvent } from "@/db/queries/run-events";
+import { tellOrangeCatRunClosed } from "@/lib/integrations/orangecat-run-update";
 import { ORCH_STATE, ORCHESTRATION_OUTCOME } from "@/lib/orchestration/contract";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { CANCELLED_WARNING } from "@/lib/run-cancel";
@@ -58,12 +59,14 @@ export async function closeRunCancelled(userId: string, runId: string): Promise<
         isNull(orchestrationRuns.finishedAt),
       ),
     )
-    .returning({ id: orchestrationRuns.id });
+    .returning();
   if (closed) {
     void emitRunEvent(runId, userId, "closed", {
       outcome: ORCHESTRATION_OUTCOME.USER_ABORT,
       by: "cancel",
     });
+    // The person who pressed it knows; an app that sent the task does not.
+    void tellOrangeCatRunClosed(closed);
   }
   return Boolean(closed);
 }

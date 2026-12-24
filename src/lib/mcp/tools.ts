@@ -27,6 +27,7 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import { mayPeekTab } from "@/lib/peek-access";
 import { plainSessionText } from "@/lib/session-screen";
 import { isShellTab } from "@/lib/shell-session";
@@ -112,7 +113,9 @@ function describeSite(s: SiteView): string {
     building
       ? `Being written now${step ? `: ${step}` : ""}. Not finished yet; the preview already opens and fills in page by page.`
       : s.build?.status === "failed"
-        ? `The last build did not finish: ${s.build.error ?? "no reason recorded"}`
+        ? s.canRetry
+          ? `The site stopped before it was finished: ${s.build.error ?? "no reason recorded"} To write it again from the same words, call loki_build_site with only this site's id.`
+          : `The last change was not made, and the site is as it was: ${s.build.error ?? "no reason recorded"}`
         : "Written and ready to look at.",
     `Private preview, for whoever has the link: ${s.previewUrl}`,
     s.online
@@ -195,21 +198,39 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
   loki_build_site: define({
     title: "Build a website",
     description:
-      "Write the owner a website from their own words and get a private link to it at once; Loki fills it in page by page over the next minute or two. No repository, builder or approval needed. For a small business, a person, an event or a project that needs a site; use loki_dispatch for code in an existing project. Put in `words` only what the owner said or what their own files say: prices, hours, addresses and claims are never to be invented. Give the owner the preview link straight away, then use loki_sites to see when it is finished. It is not public until loki_publish_site.",
+      "Write the owner a website from their own words and get a private link to it at once; Loki fills it in page by page over the next minute or two. No repository, builder or approval needed. For a small business, a person, an event or a project that needs a site; use loki_dispatch for code in an existing project. Put in `words` only what the owner said or what their own files say: prices, hours, addresses and claims are never to be invented. Give the owner the preview link straight away, then use loki_sites to see when it is finished. It is not public until loki_publish_site. When loki_sites says a site stopped before it was finished, pass only its id as `site`: Loki writes it again from the words it already has.",
     input: z.object({
-      name: z.string().trim().min(1).max(80).describe("What the site is called."),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .optional()
+        .describe("What the site is called. Needed for a new site."),
       words: z
         .string()
         .trim()
         .min(FIRST_SITE.wordsMin)
         .max(FIRST_SITE.wordsMax)
-        .describe("What it is, who it is for, and every fact the site should state."),
+        .optional()
+        .describe(
+          "What it is, who it is for, and every fact the site should state. Needed for a new site.",
+        ),
+      site: z
+        .uuid()
+        .optional()
+        .describe("Only to write a stopped site again: its id, from loki_sites."),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     async run(args, { userId, services }) {
-      const started = await services.startSite(userId, args);
+      const { site: again, name, words } = args;
+      if (!again && (!name || !words))
+        return toolError("A new site needs a name and the owner's words about it.");
+      const started = again
+        ? await services.retrySite(userId, again)
+        : await services.startSite(userId, { name: name ?? "", words: words ?? "" });
       if (!started.ok) {
-        const [mine] = await services.sites(userId);
+        const [mine] = again ? [] : await services.sites(userId);
         return toolError(mine ? `${started.error}\n\n${describeSite(mine)}` : started.error);
       }
       const site = (await services.sites(userId)).find((s) => s.id === started.siteId);
@@ -465,9 +486,18 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
           `${String(body.error ?? "Project not found")}. Call loki_projects for the names Loki knows.`,
         );
       }
+      // Kept, and somebody starts it: an answer, not an error.
+      if (isQueuedForLokiCode(body.code)) {
+        return text(`${String(body.error)} Nothing is running yet.`, {
+          mode: "queued",
+          queuedForLoki: true,
+        });
+      }
       if (status >= 400 || body.ok === false) {
-        const next = typeof body.nextAction === "string" ? ` ${body.nextAction}` : "";
-        return toolError(`${String(body.error ?? `Dispatch failed (${status})`)}.${next}`);
+        const said = String(body.error ?? `Dispatch failed (${status})`);
+        const next = [body.nextAction, body.nextUrl].filter((n) => typeof n === "string" && n);
+        // Most refusals are whole sentences already: one full stop, not two.
+        return toolError([/[.!?]$/.test(said) ? said : `${said}.`, ...next].join(" "));
       }
       const where =
         body.hostedDispatchId !== undefined

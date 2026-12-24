@@ -201,7 +201,7 @@ check(
 check(
   "its words read as the status line, not the chain",
   !/dispatch|injection/i.test(dispatchContentForPerson(OLD_TEXT)) &&
-    /Loki will start this for you/.test(dispatchContentForPerson(OLD_TEXT)),
+    /A person at Loki starts it/.test(dispatchContentForPerson(OLD_TEXT)),
 );
 check(
   "other words are left alone",

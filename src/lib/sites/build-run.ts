@@ -31,6 +31,7 @@ import {
   readPlan,
   type SitePlan,
 } from "@/lib/sites/generate";
+import { FUNDING_REFUSAL } from "@/lib/own-model-verdict";
 import { lookOfTheme, lookTheme } from "@/lib/sites/looks";
 
 /** One model call: a system prompt and a user prompt in, the answer out. */
@@ -116,6 +117,21 @@ class Steps {
   }
 }
 
+/** A vendor's allowance for the whole day, as opposed to its limit for this minute. */
+const DAY_ALLOWANCE = /tokens per day|requests per day|\((?:TPD|RPD)\)|daily limit/i;
+
+/**
+ * What to say when no model answered. A spent allowance does not come back in
+ * a minute, so it is named as one. Addresses are taken out first: a vendor
+ * links its billing page from a limit that is over in seconds.
+ */
+export function modelFailureLine(e: unknown): string {
+  const said = (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "");
+  return DAY_ALLOWANCE.test(said) || FUNDING_REFUSAL.test(said)
+    ? FIRST_SITE_COPY.spendLimit
+    : FIRST_SITE_COPY.noModel;
+}
+
 async function askTwice<T>(
   ask: AskModel,
   system: string,
@@ -131,8 +147,8 @@ async function askTwice<T>(
     let answer: string;
     try {
       answer = await ask(system, prompt, { attempt });
-    } catch {
-      last = { ok: false, reason: FIRST_SITE_COPY.noModel, noModel: true };
+    } catch (e) {
+      last = { ok: false, reason: modelFailureLine(e), noModel: true };
       continue;
     }
     const got = read(answer);
@@ -168,11 +184,11 @@ export async function runFirstSiteBuild(
         note: "From your words, as written (no AI answered)",
       });
       await steps.end("plan", "failed", {
-        label: planned.noModel ? FIRST_SITE_COPY.noModel : FIRST_SITE_STEPS.plan,
+        label: planned.noModel ? planned.reason : FIRST_SITE_STEPS.plan,
         ...(plain.ok ? { n: plain.n } : {}),
       });
       await deps.sink.finish(
-        { status: "failed", error: planned.noModel ? FIRST_SITE_COPY.noModel : planned.reason },
+        { status: "failed", error: planned.noModel ? planned.reason : FIRST_SITE_COPY.unusable },
         steps.list,
       );
       return;
@@ -189,6 +205,7 @@ export async function runFirstSiteBuild(
 
     const pagePaths = new Set(plan.pages.map((p) => p.path));
     const written: SiteSpec["pages"] = [];
+    let noPage: string = FIRST_SITE_COPY.unusable;
     for (const page of plan.pages) {
       const key = `page:${page.path || "home"}`;
       await steps.doing(key, FIRST_SITE_STEPS.page(page.title));
@@ -198,6 +215,7 @@ export async function runFirstSiteBuild(
         pagePrompt(plan, page, input.words, input.profile),
         (a) => readPage(a, page, pagePaths),
       );
+      if (!got.ok && got.noModel) noPage = got.reason;
       const checked = got.ok
         ? await grounded(deps.ask, got.value, input.words, input.profile)
         : null;
@@ -223,7 +241,7 @@ export async function runFirstSiteBuild(
         note: "From your words, as written (no page could be written)",
       });
       await steps.end("check", "failed", plain.ok ? { n: plain.n } : undefined);
-      await deps.sink.finish({ status: "failed", error: FIRST_SITE_COPY.noModel }, steps.list);
+      await deps.sink.finish({ status: "failed", error: noPage }, steps.list);
       return;
     }
     const skipped = plan.pages.length - written.length;
@@ -242,12 +260,9 @@ export async function runFirstSiteBuild(
     await steps.doing("done", FIRST_SITE_STEPS.done);
     await steps.end("done", "done");
     await deps.sink.finish({ status: "done" }, steps.list);
-  } catch (e) {
+  } catch {
     await deps.sink
-      .finish(
-        { status: "failed", error: e instanceof Error ? FIRST_SITE_COPY.noModel : String(e) },
-        steps.list,
-      )
+      .finish({ status: "failed", error: FIRST_SITE_COPY.broke }, steps.list)
       .catch(() => {});
   }
 }
@@ -277,9 +292,7 @@ export async function runSiteChange(
       await deps.sink.finish(
         {
           status: "failed",
-          error: got.noModel
-            ? FIRST_SITE_COPY.noModel
-            : `That change could not be made: ${got.reason}`,
+          error: got.noModel ? got.reason : `That change could not be made: ${got.reason}`,
         },
         steps.list,
       );
@@ -330,9 +343,21 @@ export async function runSiteChange(
     );
   } catch {
     await deps.sink
-      .finish({ status: "failed", error: FIRST_SITE_COPY.noModel }, steps.list)
+      .finish({ status: "failed", error: FIRST_SITE_COPY.broke }, steps.list)
       .catch(() => {});
   }
+}
+
+/**
+ * The stopped first build a person may start again: the newest one, as long as
+ * nothing has been written to the end since and nothing is being written now.
+ * `builds` is newest first.
+ */
+export function retryableFirstBuild<B extends { kind: string; status: string }>(
+  builds: readonly B[],
+): B | null {
+  if (builds.some((b) => b.status !== "failed")) return null;
+  return builds.find((b) => b.kind === "first") ?? null;
 }
 
 /** Is a running build actually over (the server restarted mid-way)? */

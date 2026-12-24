@@ -10,13 +10,19 @@
  * two of its three repositories is worse than one that reaches none: the two
  * agents are told a third is handling its part, and nobody is. So an unknown
  * name refuses the whole task, and the refusal lists the names that would
- * have worked — the caller fixes one word instead of guessing.
+ * have worked — the caller fixes one word instead of guessing. A project with
+ * no place for code refuses the whole task for the same reason.
  */
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import { isProjectBusy } from "@/db/queries/orchestration-runs";
 import type { RunnerChannel } from "@/db/schema/pending-commands";
 import { APP_URL } from "@/config/brand";
 import { injectPrompt } from "@/lib/inject-core";
+import { refuseWithoutPlace } from "@/lib/no-place-check";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
+import { tellOwnerQueuedForLoki } from "@/lib/kickoff/queued-for-loki";
+import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
+import type { OrangeCatRunOrigin } from "@/lib/integrations/orangecat-run-update";
 import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 import type { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
 import {
@@ -37,18 +43,41 @@ export type ProjectTaskOutcome = {
   commandId?: string;
   /** The dispatcher's own sentence when it refused or warned (runner offline). */
   message?: string;
+  /** "runner-offline": saved, and no builder is there to take it now. */
+  warning?: string;
+  /** Behind the project's open run, which `waitingOn` names when it is known. */
+  queuedBehind?: boolean;
+  waitingOn?: Record<string, unknown>;
+  /** Another AI tool than the project's own took it, and why. */
+  agentNotice?: string;
+  /** Kept, not running: the account has no builder, so a person at Loki starts
+   *  it. Not a failure, and there is no run to follow yet. */
+  queuedForLoki?: boolean;
 };
 
 export type MultiDispatchResult =
-  | { ok: true; status: 200; results: ProjectTaskOutcome[]; sent: number; failed: number }
+  | {
+      ok: true;
+      status: 200;
+      results: ProjectTaskOutcome[];
+      sent: number;
+      failed: number;
+      /** Kept for a person at Loki to start: neither sent nor failed. */
+      saved: number;
+    }
   | {
       ok: false;
-      status: 400 | 404 | 409;
+      status: 400 | 404 | 409 | 422;
       error: string;
       unknown?: string[];
       available?: string[];
       /** On 409: the projects that already have an open run. */
       busy?: string[];
+      /** On 422: the named projects have no folder and no repository. */
+      code?: typeof NO_PLACE_FOR_CODE;
+      noPlaceForCode?: string[];
+      /** Where the person can put that right. */
+      nextUrl?: string;
     };
 
 export type MultiDispatchInput = {
@@ -58,6 +87,8 @@ export type MultiDispatchInput = {
   /** Push each project's close outcome to the operator's chat. True for any
    *  caller whose person is not watching a Loki tab (OrangeCat, MCP). */
   notifyOnClose?: boolean;
+  /** Set when OrangeCat sent the task, so each run reports back there. */
+  orangecat?: OrangeCatRunOrigin;
   /** Prefer this builder where a project is not locked to one (inject-core). */
   builderChannel?: RunnerChannel;
   /**
@@ -97,6 +128,45 @@ function str(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
 }
 
+/**
+ * What one project answered, from the dispatcher's own answer. Everything
+ * that explains a wait is carried: a task behind another run, or on another
+ * AI tool, used to come back as a plain "queued".
+ */
+export function projectTaskOutcome(
+  project: string,
+  { status, body }: { status: number; body: Record<string, unknown> },
+): ProjectTaskOutcome {
+  if (isQueuedForLokiCode(body.code)) {
+    return {
+      project,
+      ok: true,
+      mode: "queued",
+      message: str(body.error),
+      queuedForLoki: true,
+    };
+  }
+  const ok = status < 300;
+  const runId = str(body.runId);
+  const agentNotice = str(body.agentNotice);
+  const warning = str(body.warning);
+  return {
+    project,
+    ok,
+    mode: body.mode === "queued" ? "queued" : ok ? "direct" : undefined,
+    runId,
+    ...(runId ? { statusUrl: runStatusUrl(runId) } : {}),
+    commandId: str(body.commandId),
+    message: str(body.error) ?? str(body.message),
+    ...(warning ? { warning } : {}),
+    ...(body.queuedBehind === true ? { queuedBehind: true } : {}),
+    ...(body.waitingOn && typeof body.waitingOn === "object"
+      ? { waitingOn: body.waitingOn as Record<string, unknown> }
+      : {}),
+    ...(agentNotice ? { agentNotice } : {}),
+  };
+}
+
 export async function dispatchToProjects(
   input: MultiDispatchInput,
   userId: string,
@@ -126,12 +196,14 @@ export async function dispatchToProjects(
     ensureUserProjectEntityLinks(userId).catch(() => []),
     getOrgProjects(userId).catch(() => []),
   ]);
-  const byKey = new Map<string, string>();
-  for (const p of [...team, ...own]) byKey.set(p.name.toLowerCase(), p.name);
+  const byKey = new Map<string, (typeof own)[number]>();
+  for (const p of [...team, ...own]) byKey.set(p.name.toLowerCase(), p);
 
   const unknown = requested.filter((name) => !byKey.has(name.toLowerCase()));
   if (unknown.length > 0) {
-    const available = [...new Set(byKey.values())].sort((a, b) => a.localeCompare(b));
+    const available = [...new Set([...byKey.values()].map((p) => p.name))].sort((a, b) =>
+      a.localeCompare(b),
+    );
     return {
       ok: false,
       status: 404,
@@ -143,7 +215,31 @@ export async function dispatchToProjects(
 
   // Canonical spelling from here on, so the preamble names projects the way
   // the agents and the Control rail do.
-  const canonical = requested.map((name) => byKey.get(name.toLowerCase()) as string);
+  const targets = requested.map((name) => byKey.get(name.toLowerCase())!);
+  const canonical = targets.map((p) => p.name);
+
+  const refusals = (
+    await Promise.all(
+      targets.map(async (project) => ({
+        project: project.name,
+        refusal: await refuseWithoutPlace(userId, project, { fresh: input.session === "fresh" }),
+      })),
+    )
+  ).flatMap((r) => (r.refusal ? [{ project: r.project, body: r.refusal.body }] : []));
+  if (refusals.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      error: [
+        ...refusals.map((r) => r.body.error),
+        // Named together with a project that could have taken it.
+        ...(canonical.length > 1 ? ["Nothing was sent to any of them."] : []),
+      ].join(" "),
+      code: NO_PLACE_FOR_CODE,
+      noPlaceForCode: refusals.map((r) => r.project),
+      nextUrl: refusals.length === 1 ? refusals[0].body.nextUrl : `${APP_URL}/projects`,
+    };
+  }
 
   // A fresh session never touches the project's open run, so a busy project
   // is no reason to refuse it.
@@ -160,7 +256,7 @@ export async function dispatchToProjects(
   const results = await Promise.all(
     canonical.map(async (project): Promise<ProjectTaskOutcome> => {
       try {
-        const { status, body } = await injectPrompt(
+        const answer = await injectPrompt(
           {
             tab: project,
             customPrompt: buildProjectTaskPrompt(task, project, canonical),
@@ -169,19 +265,13 @@ export async function dispatchToProjects(
             ...(input.builderChannel ? { builderChannel: input.builderChannel } : {}),
             ...(input.whenBusy ? { whenBusy: input.whenBusy } : {}),
             ...(input.session ? { session: input.session } : {}),
+            ...(input.orangecat ? { orangecat: input.orangecat } : {}),
+            // One request, so the operator hears of it once, below.
+            forLoki: "save",
           },
           userId,
         );
-        const ok = status < 300;
-        return {
-          project,
-          ok,
-          mode: body.mode === "queued" ? "queued" : ok ? "direct" : undefined,
-          runId: str(body.runId),
-          ...(str(body.runId) ? { statusUrl: runStatusUrl(str(body.runId) as string) } : {}),
-          commandId: str(body.commandId),
-          message: str(body.error) ?? str(body.message),
-        };
+        return projectTaskOutcome(project, answer);
       } catch (err) {
         return {
           project,
@@ -192,6 +282,20 @@ export async function dispatchToProjects(
     }),
   );
 
-  const sent = results.filter((r) => r.ok).length;
-  return { ok: true, status: 200, results, sent, failed: results.length - sent };
+  const waiting = targets.filter((_, i) => results[i].queuedForLoki);
+  await tellOwnerQueuedForLoki(
+    userId,
+    waiting.map((p) => ({ id: p.entityProjectId, name: p.name })),
+  );
+
+  const failed = results.filter((r) => !r.ok).length;
+  const saved = waiting.length;
+  return {
+    ok: true,
+    status: 200,
+    results,
+    sent: results.length - failed - saved,
+    failed,
+    saved,
+  };
 }

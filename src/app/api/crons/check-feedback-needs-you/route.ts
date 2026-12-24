@@ -5,7 +5,8 @@
 // Boss-mode: ping when the flag goes up (same raise/refresh/resolve pattern
 // as check-pending-approvals).
 //
-// The same tick follows chat builds to live (lib/run-follow-notify).
+// The same tick follows chat builds to live (lib/run-follow-notify), and
+// closes website builds the server lost, so whoever asked is told.
 //
 // Schedule: every 15 min at :05 (systemd timer, scripts/install-hetzner-crons.sh).
 
@@ -20,6 +21,7 @@ import { siteFeedback } from "@/db/schema";
 import { decisionNoticeFor } from "@/lib/feedback/notify-new";
 import { retryHeldDecisions, syncAllNoChannelAlerts } from "@/lib/notify/decision";
 import { followChatRuns } from "@/lib/run-follow-notify";
+import { closeLostSiteBuilds } from "@/lib/sites/first-site";
 
 export async function GET(req: NextRequest) {
   const denied = requireCronAuth(req);
@@ -39,7 +41,9 @@ export async function GET(req: NextRequest) {
   // card stayed open (lib/run-follow-notify). GitHub and the site's release
   // receipt only; no model.
   const followed = await followChatRuns().catch(() => ({ looked: 0, announced: 0 }));
+  const lostSites = await closeLostSiteBuilds().catch(() => 0);
   const didSomething =
+    lostSites > 0 ||
     held.retried > 0 ||
     retry.retried > 0 ||
     result.raised > 0 ||
@@ -50,7 +54,7 @@ export async function GET(req: NextRequest) {
     source: "crons/check-feedback-needs-you",
     level: didSomething ? "warn" : "info",
     message: `users ${result.users}: raised ${result.raised}, pinged ${result.pinged}, cleared ${result.cleared}`,
-    meta: { ...result, retry, held, followed },
+    meta: { ...result, retry, held, followed, lostSites },
   });
-  return NextResponse.json({ ok: true, ...result, retry, held, followed });
+  return NextResponse.json({ ok: true, ...result, retry, held, followed, lostSites });
 }

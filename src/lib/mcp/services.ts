@@ -13,9 +13,10 @@
  *                       handoffs, and the notes of /api/agents/handoffs)
  *   sites, watchSite  → loadBirthData     (what the website's watch page polls)
  *   startSite         → startFirstSite    (POST /api/first-site)
+ *   retrySite         → retryFirstSite    (POST /api/sites/[id]/retry)
  *   changeSite        → startSiteChange   (POST /api/sites/[id]/change)
  *   siteContact       → saveSiteContact   (PUT /api/sites/[id]/contact)
- *   publishSite       → publishSiteVersion (POST /api/sites/[id]/publish)
+ *   publishSite       → publishSite       (POST /api/sites/[id]/publish)
  *   browserTask       → browserTaskPath   (the /fill link the chat's fill_web_form gives too)
  *
  * With handoffs.ts, the only modules under lib/mcp that touch the database; the
@@ -36,12 +37,14 @@ import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { enqueuePendingCommand, getCommandById } from "@/db/queries/pending-commands";
 import { after } from "next/server";
 import { sitesLokiWroteFor } from "@/db/queries/site-builds";
-import { getSiteWithOwner, publishSiteVersion } from "@/db/queries/sites";
+import { getSiteWithOwner } from "@/db/queries/sites";
 import type { Site } from "@/db/schema";
 import { loadBirthData } from "@/lib/sites/birth-data";
 import { readHandoffs, writeHandoff } from "@/lib/mcp/handoffs";
 import {
   hourlyRefusal,
+  publishSite,
+  retryFirstSite,
   saveSiteContact,
   startFirstSite,
   startSiteChange,
@@ -78,7 +81,7 @@ async function ownedSite(userId: string, siteId: string): Promise<Site | null> {
 }
 
 async function siteView(userId: string, site: Site): Promise<SiteView> {
-  const { site: s, build, changesLeft, contact } = await loadBirthData(site, userId);
+  const { site: s, build, canRetry, changesLeft, contact } = await loadBirthData(site, userId);
   const online = s.state === "published" && s.publishedN !== null;
   return {
     id: s.id,
@@ -92,6 +95,7 @@ async function siteView(userId: string, site: Site): Promise<SiteView> {
       steps: build.steps.map(({ label, state }) => ({ label, state })),
       error: build.error,
     },
+    canRetry,
     changesLeft,
     missingContact: contact?.missing ?? [],
   };
@@ -130,6 +134,17 @@ export const lokiMcpServices: McpServices = {
     return { ok: true, siteId: started.siteId };
   },
 
+  retrySite: async (userId, siteId) => {
+    const site = await ownedSite(userId, siteId);
+    if (!site) return NOT_YOURS;
+    const tooMany = hourlyRefusal("first-site", userId);
+    if (tooMany) return { ok: false, error: tooMany.error };
+    const started = await retryFirstSite(userId, site);
+    if (!started.ok) return { ok: false, error: started.error };
+    after(started.run);
+    return { ok: true, siteId };
+  },
+
   changeSite: async (userId, siteId, words) => {
     const site = await ownedSite(userId, siteId);
     if (!site) return NOT_YOURS;
@@ -153,8 +168,8 @@ export const lokiMcpServices: McpServices = {
   publishSite: async (userId, siteId) => {
     const site = await ownedSite(userId, siteId);
     if (!site) return NOT_YOURS;
-    const published = await publishSiteVersion(siteId);
-    return published.ok ? { ok: true, siteId } : NOT_YOURS;
+    const published = await publishSite(site);
+    return published.ok ? { ok: true, siteId } : { ok: false, error: published.error };
   },
 
   browserTask: async (_userId, recipe, params) => {

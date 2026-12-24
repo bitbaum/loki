@@ -627,6 +627,9 @@ export async function dispatchStep(
       allowHostedFallback: false,
       customPrompt: composed.prompt,
       adapter,
+      // The first build is the saved project itself: whoever takes it over
+      // starts it again from there, and the owner is told below.
+      ...(input.kind === "kickoff" ? { forLoki: "leave" as const } : {}),
     },
     owner,
   );
@@ -634,7 +637,7 @@ export async function dispatchStep(
   if (input.kind === "kickoff" && isQueuedForLokiCode(refusal)) {
     // A new account with no builder of its own: not a failure, not "install
     // something". Saved, and put at the top of the owner's alerts.
-    await tellOwnerQueuedForLoki(access.ownerUserId, id, dossier.detail.project.name);
+    await tellOwnerQueuedForLoki(access.ownerUserId, [{ id, name: dossier.detail.project.name }]);
     return json({ ok: true, queuedForLoki: true, code: "queued-for-loki" });
   }
   const runId = typeof result.body.runId === "string" ? result.body.runId : null;

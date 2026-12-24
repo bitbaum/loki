@@ -33,6 +33,7 @@ import { closeIdleRunsAhead } from "./idle-run-close";
 import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { openShellSealState } from "@/lib/shell-key-lane";
 import { requireNotDemo } from "@/lib/demo-guard";
+import { NEW_SITE_NOT_TAKEN, tellNewSiteEnding } from "@/lib/hosted-runner/new-site-notice";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
 import { homeCommandRefusal } from "@/lib/home-terminal";
@@ -515,7 +516,8 @@ export async function enqueueHostedRetireSiteCommand(
  * Counts REQUESTS, not successes, and that is deliberate: a caller firing ten
  * provisioning requests that all fail downstream has still done ten rounds of
  * work against a repo host, a DNS zone and a certificate authority, and a quota
- * that only counted the ones that worked would have stopped none of it.
+ * that only counted the ones that worked would have stopped none of it. One no
+ * builder ever took did none of that work, and is left out.
  */
 export async function countRecentNewSiteCommands(userId: string, since: Date): Promise<number> {
   const [row] = await db
@@ -526,6 +528,7 @@ export async function countRecentNewSiteCommands(userId: string, since: Date): P
         eq(pendingCommands.userId, userId),
         eq(pendingCommands.type, "hosted_new_site"),
         gte(pendingCommands.createdAt, since),
+        sql`(${pendingCommands.result}->>'warning') IS DISTINCT FROM 'not-taken'`,
       ),
     );
   return row?.n ?? 0;
@@ -780,23 +783,53 @@ const HOSTED_COMMAND_TYPES = [
 // runner (drains in seconds) never trips it.
 const STALE_COMMAND_MAX_AGE_MINUTES = 20;
 
-/** Delete the offline backlog: unclaimed + unexecuted commands older than the
- *  staleness cutoff. The original dispatch is still recorded in
- *  control_audit_events, so nothing auditable is lost. Returns the count. */
+/** Clear the offline backlog: unclaimed + unexecuted commands older than the
+ *  staleness cutoff are deleted, a requested site is marked not taken. The
+ *  original dispatch is still recorded in control_audit_events, so nothing
+ *  auditable is lost. Returns the count. */
 export async function purgeStalePendingCommands(userIds: string[]): Promise<number> {
   if (userIds.length === 0) return 0;
   const userFilter =
     userIds.length === 1
       ? eq(pendingCommands.userId, userIds[0])
       : inArray(pendingCommands.userId, userIds);
+  const outdated = and(
+    userFilter,
+    isNull(pendingCommands.claimedAt),
+    isNull(pendingCommands.executedAt),
+    sql`${pendingCommands.createdAt} < NOW() - INTERVAL '1 minute' * ${STALE_COMMAND_MAX_AGE_MINUTES}`,
+  );
+  // A site somebody asked for has no run and no session to tell its story:
+  // deleted, it left no trace, and the caller polling the command got a 404.
+  // It is kept, marked with the reason, and the person is told.
+  const untaken = await db
+    .update(pendingCommands)
+    .set({
+      claimedAt: new Date(),
+      executedAt: new Date(),
+      result: { ok: false, error: NEW_SITE_NOT_TAKEN, warning: "not-taken" },
+    })
+    .where(and(outdated, eq(pendingCommands.type, "hosted_new_site")))
+    .returning({
+      id: pendingCommands.id,
+      userId: pendingCommands.userId,
+      payload: pendingCommands.payload,
+    });
+  // Awaited: a one-shot runner exits as soon as its queue is empty, and would
+  // take an unfinished message with it. Rare enough not to slow a poll.
+  await Promise.all(
+    untaken.map((row) => {
+      const site = row.payload as HostedNewSitePayload;
+      return tellNewSiteEnding(row.userId, row.id, "not-taken", {
+        title: site.title || site.slug,
+      });
+    }),
+  );
   const deleted = await db
     .delete(pendingCommands)
     .where(
       and(
-        userFilter,
-        isNull(pendingCommands.claimedAt),
-        isNull(pendingCommands.executedAt),
-        sql`${pendingCommands.createdAt} < NOW() - INTERVAL '1 minute' * ${STALE_COMMAND_MAX_AGE_MINUTES}`,
+        outdated,
         // A dispatch/inject held by the per-project serialization gate is NOT an
         // offline backlog — it is legitimately waiting for the older run to close.
         // Purging it would silently drop the work AND leave its own open run
@@ -833,7 +866,7 @@ export async function purgeStalePendingCommands(userIds: string[]): Promise<numb
       ),
     )
     .returning({ id: pendingCommands.id });
-  return deleted.length;
+  return deleted.length + untaken.length;
 }
 
 /** Commands claimed but never finished (runner crash/restart) become claimable again. */

@@ -8,9 +8,10 @@ import { compactRelativeDate } from "@/lib/dates";
 import type { QueuedBuild } from "@/db/queries/queued-builds";
 
 /**
- * New accounts' first builds saved for Loki to start (execution-status
- * "queued-for-loki"). One button takes the project into your account — they
- * stay on it as co-developer — and starts the saved kickoff as your own work.
+ * Work saved for Loki to start (execution-status "queued-for-loki"). One
+ * button takes the project into your account, they stay on it as co-developer,
+ * and starts the saved request as your own work. The request is shown whole:
+ * it runs with your rights, so nothing of it may be out of sight.
  * Owner-only: the page does not load this for anyone else.
  */
 export function QueuedBuilds({ builds }: { builds: QueuedBuild[] }) {
@@ -71,7 +72,7 @@ function Row({ build: b }: { build: QueuedBuild }) {
       {b.prompt && (
         <details className="text-xs text-text-secondary">
           <summary className="cursor-pointer">Saved request</summary>
-          <p className="mt-1 whitespace-pre-wrap break-words">{b.prompt.slice(0, 1500)}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">{b.prompt}</p>
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
