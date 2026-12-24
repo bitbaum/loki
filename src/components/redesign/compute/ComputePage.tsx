@@ -487,13 +487,12 @@ function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: str
               {cheapest.name.replace(/^NVIDIA\s+/, "")}: from{" "}
               {`$${cheapest.usd_per_gpu_hour.toFixed(2)}`} per GPU hour
               <span className="block text-text-tertiary">
-                Lambda, read {prices.read_at}
-                {prices.staleLabel ? ` · ${prices.staleLabel}` : ""}, plus tax
+                At Lambda, plus tax{prices.staleLabel ? ` · ${prices.staleLabel}` : ""}
               </span>
             </p>
           )}
           <Link href="/compute/more?tab=rent" className="ui-btn-secondary mt-3 min-h-11 self-start">
-            Get more power
+            See GPUs to rent
           </Link>
         </div>
       )}

@@ -10255,7 +10255,7 @@
      above it is the page stack's gap (PageLayout), not a margin, so it holds
      wherever the section sits. */
   .ui-section-head {
-    @apply mb-2.5 flex items-center justify-between gap-3 px-1;
+    @apply mb-2.5 flex items-center justify-between gap-3;
   }
   .ui-section-heading {
     font-size: var(--text-section);
