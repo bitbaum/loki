@@ -139,7 +139,7 @@ function adviceFor(
       label: "Add a key",
     },
     {
-      // Said as planned: lending is R920 to R922 and Tlonix has no runner yet.
+      // Said as planned: lending is R920 to R922, and R921 is not proved.
       text: "Somebody you trust may have a machine or a graphics card standing idle. Lending it as a node is planned with Tlonix and is not open yet.",
       href: TLONIX,
       label: "Open Tlonix",
