@@ -484,7 +484,8 @@ export async function POST(req: NextRequest) {
         {
           tab: project.name,
           ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
-          customPrompt: prompt,
+          customPrompt: promptWithAttachments,
+          ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
           adapter,
           forLoki: "save-and-tell",
         },
