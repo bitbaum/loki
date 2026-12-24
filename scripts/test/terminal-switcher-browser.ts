@@ -126,7 +126,7 @@ async function main() {
       const earlier = list.getByRole("region", { name: "Earlier sessions" });
       assert.match(
         (await earlier.innerText()).replace(/\s+/g, " "),
-        /Receipts by mail.* Claude .* Resume/,
+        /Receipts by mail.* Claude .*Resume.*reason not recorded/,
       );
       // Started outside Loki: closed, listed as reported, and each can be read.
       const outside = list.locator("details");

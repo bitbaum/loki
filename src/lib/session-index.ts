@@ -223,6 +223,26 @@ function runForTab(tab: string, runs: readonly IndexRun[]): IndexRun | null {
   );
 }
 
+/**
+ * A run that reported work after its machine last sent its list of sessions is
+ * open, though it is not on that list yet. A computer sends the list every five
+ * minutes at worst, and until then a session that was busy working was listed as
+ * ended, with a button to start it again (24 Dec 2026).
+ */
+function openSinceLastList(
+  run: IndexRun,
+  machine: string,
+  snapshots: readonly IndexSnapshot[],
+  now: number,
+): boolean {
+  const heard = run.lastProgressAt;
+  if (run.finishedAt || !heard) return false;
+  const snap = snapshots.find((s) => s.channel === machine);
+  return Boolean(
+    snap?.observedAt && isHeartbeatFresh(snap.observedAt, now) && heard > snap.observedAt,
+  );
+}
+
 export function buildSessionIndex(input: {
   snapshots: readonly IndexSnapshot[];
   runs: readonly IndexRun[];
@@ -323,8 +343,13 @@ export function buildSessionIndex(input: {
         (st) =>
           lower(st.tab) === lower(run.sessionTab!) && Date.parse(st.at) >= run.startedAt.getTime(),
       );
+    const open = openSinceLastList(run, machine, input.snapshots, now);
+    if (open) {
+      liveKeys.add(lower(run.sessionTab));
+      if (run.folder) liveFolders.add(run.folder);
+    }
     const { state } = sessionStateOf({
-      live: false,
+      live: open,
       run: {
         finished: run.finishedAt !== null,
         outcome: run.outcome,
@@ -340,7 +365,7 @@ export function buildSessionIndex(input: {
       folder: run.folder,
       provider: run.adapter,
       origin: "loki_pty",
-      liveness: resumable ? "ended_resumable" : "ended",
+      liveness: open ? "live_pty" : resumable ? "ended_resumable" : "ended",
       state,
       waitingReason: null,
       title: run.title,

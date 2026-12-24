@@ -150,8 +150,16 @@ async function pushOnce(): Promise<void> {
     // reason other than quota), is not somewhere to send work.
     try {
       const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim() === 'cloud' ? 'cloud' : 'local'
-      providerInventory = await probeProviderInventory(channel)
-      lastInventory = providerInventory
+      const looking = probeProviderInventory(channel).then((found) => (lastInventory = found))
+      // Each AI tool is asked in turn, and one that hangs held the whole report
+      // back: a session just opened was missing from the list until it answered.
+      looking.catch(() => undefined)
+      providerInventory = lastInventory.length
+        ? await Promise.race([
+            looking,
+            new Promise<ProviderInventoryEntry[]>((r) => setTimeout(() => r(lastInventory), INVENTORY_WAIT_MS)),
+          ])
+        : await looking
       const usable = new Set(usableAgents(providerInventory))
       const known = new Set(providerInventory.map((e) => e.id))
       installedAgents = installedAgents.filter((id) => !known.has(id) || usable.has(id))
@@ -353,6 +361,8 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
 }
 
 /** The tools as last looked at, for what a session's tool can do. */
+/** How long a report waits for the AI tools before it goes out with the last answer. */
+const INVENTORY_WAIT_MS = 4_000
 let lastInventory: ProviderInventoryEntry[] = []
 
 /**

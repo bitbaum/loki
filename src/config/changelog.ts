@@ -32,7 +32,10 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     version: "0.8.95",
     tag: "fleet-runner-v0.8.95",
     date: "2026-12-24T07:00:00Z",
-    highlights: ["A conversation started outside Loki can now be read in Loki, by its own id."],
+    highlights: [
+      "A conversation started outside Loki can now be read in Loki, by its own id.",
+      "A new session shows in the Terminal within seconds, not minutes.",
+    ],
     breaking: [],
     notes: "",
   },

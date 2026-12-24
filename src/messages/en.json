@@ -41,7 +41,7 @@
     "private": "Private area"
   },
   "navDescription": {
-    "compute-ai": "What is left on each AI tool, and when it comes back",
+    "compute-ai": "Which AI works here, its limits, and when each refills",
     "compute-speed": "How fast answers and pages come",
     "compute-desk": "Your devices with Loki open, and what each shows",
     "ideas": "Everything you said was an idea, and what became of it",

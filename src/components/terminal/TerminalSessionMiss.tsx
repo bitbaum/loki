@@ -18,6 +18,7 @@ import { CarryOnButton } from "./CarryOnSheet";
 import { resumeSession } from "./resume-session";
 import { folderTail } from "./session-names";
 import { baseProjectKey } from "@/lib/run-tab";
+import { taskTitle } from "@/lib/task-title";
 import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";
 
@@ -101,17 +102,24 @@ export function TerminalSessionMiss({
       ]
     : [];
   const projectKey = baseProjectKey(requestedTab);
+  // It works, and its machine has not listed it yet: nothing to start again.
+  const starting = match?.liveness === "live_pty";
   const own = (resume?.projects ?? []).filter(
     (p) =>
       p.name.toLowerCase() === requestedTab.toLowerCase() ||
       p.name.toLowerCase() === projectKey.toLowerCase(),
   );
   const laneResume =
+    !starting &&
     Boolean(match?.tab) &&
     (match?.liveness === "ended_resumable" || Boolean(stopped) || Boolean(match?.folder));
   const canResume = laneResume || (Boolean(resume) && own.length > 0);
   const shell = isShellTab(requestedTab);
-  const name = shell ? "This shell" : match?.title?.trim() || projectTitle({ name: requestedTab });
+  const name = shell
+    ? "This shell"
+    : match?.title
+      ? taskTitle(match.title)
+      : projectTitle({ name: requestedTab });
   const others =
     openSessions.length > 0 && onOpenSession ? (
       <Section title="Open now" className="md:hidden">
@@ -138,7 +146,12 @@ export function TerminalSessionMiss({
   // list under this one.
   return (
     <div className="ui-term-miss">
-      <p className="ui-term-miss-title">{name} isn’t open</p>
+      <p className="ui-term-miss-title">{starting ? name : `${name} isn’t open`}</p>
+      {starting ? (
+        <p className="ui-term-miss-body" role="status">
+          It is working. Its screen opens here in a moment.
+        </p>
+      ) : null}
       {reason ? (
         <p className="ui-term-stopped" role="status">
           {reason}
@@ -179,7 +192,7 @@ export function TerminalSessionMiss({
         >
           {resumeBusy ? "Resuming…" : "Continue here"}
         </button>
-      ) : shell ? null : canResume && resume ? (
+      ) : shell || starting ? null : canResume && resume ? (
         <TerminalResume {...resume} projects={own} />
       ) : (
         <Link
