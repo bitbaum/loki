@@ -156,6 +156,21 @@ function unclaimed(
   );
 }
 
+/** Fewer than this say nothing about the next one. */
+const WAITS_NEEDED = 3;
+
+/**
+ * When a held start may get its place, from how long the last held ones
+ * waited in all: the middle one. Null when too few have waited to say.
+ */
+export function waitEstimate(lastWaitsMs: readonly number[], waitedMs: number): string | null {
+  if (lastWaitsMs.length < WAITS_NEEDED) return null;
+  const sorted = [...lastWaitsMs].sort((a, b) => a - b);
+  const usual = sorted[Math.floor(sorted.length / 2)]!;
+  if (waitedMs >= usual) return `It has waited longer than the usual ${minutes(usual)}.`;
+  return `Going by the last ones, it starts in about ${minutes(usual - waitedMs)}.`;
+}
+
 /** "Next in line" / "3rd in line": said beside the reason. */
 export function placeInLine(position: number | null): string | null {
   if (position === null || position < 1) return null;

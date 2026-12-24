@@ -35,6 +35,38 @@ export function policyFromFleetSettings(settings: unknown): SwitchPolicy {
   return parseSwitchPolicy(raw);
 }
 
+/** The whole policy in one choice (R928); "own" is a mix the person set by hand. */
+export type SwitchPreset = "automatic" | "ask" | "own";
+
+const MACHINE_IDS = ["cloud", "local"] as const;
+
+export function presetPolicy(
+  preset: Exclude<SwitchPreset, "own">,
+  tools: readonly string[],
+): SwitchPolicy {
+  if (preset === "ask") return { tools: {}, machines: {}, models: {} };
+  return {
+    tools: Object.fromEntries(
+      tools.filter((t) => !NEVER_AUTOMATIC.has(t)).map((t) => [t, "automatic" as const]),
+    ),
+    machines: Object.fromEntries(MACHINE_IDS.map((m) => [m, "automatic" as const])),
+    models: {},
+  };
+}
+
+export function presetOf(policy: SwitchPolicy, tools: readonly string[]): SwitchPreset {
+  if (Object.keys(policy.models).length > 0) return "own";
+  const modes = [
+    ...tools.filter((t) => !NEVER_AUTOMATIC.has(t)).map((t) => policy.tools[t] ?? "ask"),
+    ...MACHINE_IDS.map((m) => policy.machines[m] ?? "ask"),
+  ];
+  return modes.every((m) => m === "ask")
+    ? "ask"
+    : modes.every((m) => m === "automatic")
+      ? "automatic"
+      : "own";
+}
+
 export type SwitchTarget = {
   tool?: string | null;
   model?: string | null;

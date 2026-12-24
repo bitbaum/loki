@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { PROVIDERS } from "@/lib/agents/provider-specs";
 import type { LaunchOptions } from "@/lib/agents/launch-options";
-import { NEVER_AUTOMATIC } from "@/lib/switch-policy";
+import { NEVER_AUTOMATIC, presetOf, presetPolicy } from "@/lib/switch-policy";
 import { modelLabel } from "@/lib/claude-transcript";
 import type { SwitchMode, SwitchPolicy } from "@/lib/switch-policy";
 
 /** Every AI tool a session can run on, by the name a person reads. */
 const TOOLS = PROVIDERS.filter((p) => p.session).map((p) => ({ id: p.id, label: p.label }));
+const TOOL_IDS = TOOLS.map((t) => t.id);
 const MACHINES = ["cloud", "local"] as const;
 
 const EMPTY: SwitchPolicy = { tools: {}, machines: {}, models: {} };
@@ -53,6 +54,7 @@ export function SwitchPolicySettings() {
     setNote(res.ok ? "Saved." : "The switching policy could not be saved.");
   }
 
+  const preset = presetOf(policy, TOOL_IDS);
   const modeOf = (kind: "tools" | "machines", id: string): SwitchMode => policy[kind][id] ?? "ask";
 
   return (
@@ -64,6 +66,29 @@ export function SwitchPolicySettings() {
         Automatic switches happen without asking. Ask waits for your yes. Grok is never switched to
         automatically.
       </p>
+      <Segmented
+        label="When a tool or machine runs out"
+        options={[
+          {
+            id: "ask",
+            label: "Ask first",
+            means: "Work waits, and Loki asks you before it goes on somewhere else.",
+          },
+          {
+            id: "automatic",
+            label: "Automatic",
+            means:
+              "Work goes on with the next AI tool or machine that is ready. What charges for each use still asks.",
+          },
+          ...(preset === "own"
+            ? [{ id: "own", label: "Your mix", means: "Set one by one below." }]
+            : []),
+        ]}
+        value={preset}
+        onChange={(id) => {
+          if (id !== "own") void save(presetPolicy(id as "ask" | "automatic", TOOL_IDS));
+        }}
+      />
       {TOOLS.map(({ id: tool, label }) => {
         const never = NEVER_AUTOMATIC.has(tool);
         return (
