@@ -12,6 +12,86 @@ gets paid for, gets built).
 
 Essays still owed are listed in [thoughts-series.md](../thoughts-series.md). The weekly cadence had missed four weeks by this date.
 
+## Read again on 2026-12-24
+
+Read from GitHub, the live site and the code at `dcbe20095` between 00:00 and
+02:00 UTC. The sections below it are kept as the record of 16 to 18 December;
+where they disagree with this one, this one is newer.
+
+**Live.** Production serves `dcbe20095`, the tip of `main`. Nothing merged
+waits for a deploy of the web app.
+
+**Not on anyone's own computer yet.** [#1902](https://github.com/bitbaum/loki/pull/1902)
+(1,016 files: every page rebuilt, and the runner half of redesign items R134
+to R138: sessions that heal, memory guards, prompt tracing, real limits)
+merged on 23 Dec at 12:41 UTC. Loki Desktop 0.8.92 was released at 03:45 UTC
+that day and does not contain it. `desktop/package.json` says 0.8.93; no tag
+`fleet-runner-v0.8.93` exists. Until that release, a person's own machine runs
+the old runner against the new web app.
+
+**Open pull requests.** One: #998 (terms and privacy, the owner's read).
+#1846, #1764 and #1695 are closed. The branches listed below as waiting are no
+longer branches: they are kept under `refs/archive/…` with their decisions in
+[2026-12-18-open-work.md](2026-12-18-open-work.md). `next` still exists.
+
+**Three plans, and what each is for.**
+
+| Plan | Where | State |
+| --- | --- | --- |
+| Roadmap | `ROADMAP.md` | Public order of work. Several boxes are behind the code (the rebuilt pages merged; their boxes are open until the live walk) |
+| Redesign PRD (R-1 to R138) | Private folder on the Loki Cloud server, `docs/prd/loki-redesign/PROGRESS-R134.md` here | Almost every row reads "built, not proven live": the walk on the live site after the deploy (R135) has not been done, so nothing is checked off |
+| Compute Continuity PRD (R901 to R956) | `docs/prd/compute-continuity/PRD.md` | Read against the code below |
+
+**The Compute Continuity PRD against the code.** Read from the source, not
+from commit messages, unless marked. "Built" means a person can reach it in
+production; it is not "verified": no item has a walk folder under
+`docs/walks/`, so the PRD page can show none as verified or live.
+
+| State | Items |
+| --- | --- |
+| Built | R901, R902, R903, R913, R915, R925, R930, R931 (own computer), R937, R938, R939, R942, R948, R952, R955 |
+| Built in part | R904 (Claude Code and Codex only), R905 (alerts; no 10% and 5% steps, no checkpoint offer), R908 (`/compute/more`; no hosted CI, trust or queue time), R911 (the link, since 24 Dec; no live acceptance check is linked), R912, R914 (presence still per channel), R929 (the forge path has no page-size check), R932 (no clean-machine test per system), R934, R935, R940, R941 (one project only), R943, R944, R945 and R946 (data sites only, nothing for folder sites) |
+| Not built | R906, R907, R909, R910, R916 to R924, R926 to R928, R933, R936, R947, R949 to R951, R953, R954, R956 |
+
+Until 24 Dec the PRD page showed R915, R938, R939 and R948 as "No linked
+evidence" although they are built: they shipped inside #1832 and #1842, whose
+titles carry other IDs. The file now links them (R911, see "How this plan is
+kept" in the PRD), and an item can be dropped with its reason instead of
+deleted.
+
+**What stands between today and "anyone can build", in order.**
+
+1. Release Loki Desktop 0.8.93, so the runner people have matches the app.
+2. Walk the rebuilt pages on the live site at 390 and 1920 px (R135) and save
+   the pictures: that is the only thing that checks the redesign PRD off.
+3. Phase 7, the ladder (R943, R944, R946, R947): a site with no repository can
+   be published, get its own domain and be closed, from one page. This is the
+   path of a person who is not a developer, and every step after the first is
+   still operator-only.
+4. R932 and R956: a clean computer, and a Tlonix computer, become one of the
+   account's machines without a terminal. Tlonix and Loki are joined today by
+   one link and one enum value.
+5. Phase 2 (R905 to R907) from `refs/archive/feat/continuation-v1`,
+   `…/portable-session-handoff` and `…/model-handoff-failover-prd`.
+6. One walk of the whole path with a person who is not the owner.
+
+Sharing a machine and paying for it (R919 to R924) stay behind step 6, as
+agreed on 16 Dec. `LOKI_MARKETPLACE_OPEN`, `LOKI_COMPUTE_SALES_OPEN` and
+`LOKI_PAYMENTS_OPEN` are off, and Compute's two sentences that said Tlonix
+lends a machine and Cat Credits pay for capacity now say "not open yet".
+
+**Candidates to drop, the owner's call.** R912 (the batch branch it reconciles
+is `next`, which no release uses since 17 Dec), R910 (a two-vendor review
+pilot nobody has asked for since), R918 (GitHub checks every public repository
+free, so there is no allowance to meter). Each would be one `**Dropped …:**`
+line.
+
+**Found on the way.** `ask_loki` knows no PRD: asked for the plan's items it
+answers "not in your data". The registry in `src/config/flags.ts` says
+`LOKI_PROVIDER_LOGIN` defaults off; the route only blocks on `"off"`, so it is
+on. The PRD page reads the last 400 commits of a branch, so evidence older
+than that will fall out of sight, linked or not.
+
 ## One combined pull request (late on 2026-12-16)
 
 The owner asked for one large pull request instead of several small ones, so

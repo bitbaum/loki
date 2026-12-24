@@ -648,7 +648,8 @@ how production was checked, read
 
 What is live, what is waiting (open pull requests, branches with no pull
 request, commits never pushed) and the agreed order of work, as read on
-2026-12-16: [state and next](docs/handoffs/2026-12-16-state-and-next.md).
+2026-12-16, read again on 2026-12-24 with every Compute Continuity item checked
+against the code: [state and next](docs/handoffs/2026-12-16-state-and-next.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

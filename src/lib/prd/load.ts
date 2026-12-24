@@ -379,9 +379,10 @@ async function readMirrored(
     const onDefault = defaultCommits ?? (defaultBranch === batchBranch ? batchCommits : null);
     evidence.defaultBranch = defaultBranch;
     evidence.isLive = liveCheck(onDefault, buildCommit());
+    const linked = new Set(prd.items.flatMap((i) => i.linked ?? []));
     const merged = [
-      ...(defaultCommits ? mergedFrom(defaultCommits, defaultBranch!) : []),
-      ...mergedFrom(batchCommits ?? [], batchBranch),
+      ...(defaultCommits ? mergedFrom(defaultCommits, defaultBranch!, linked) : []),
+      ...mergedFrom(batchCommits ?? [], batchBranch, linked),
     ];
     // What is pushed and not merged, with the items its commits name.
     const mergedShas = new Set(
@@ -418,7 +419,13 @@ async function readMirrored(
     const wanted = new Map<string, string[]>();
     for (const pr of merged) {
       if (!pr.mergeCommit) continue;
-      const ids = itemIdsOf(pr).filter((id) => known.has(id));
+      const ids = [
+        ...itemIdsOf(pr).filter((id) => known.has(id)),
+        // An item the file links to this pull request reads the same checks.
+        ...prd.items
+          .filter((i) => pr.number !== null && i.linked?.includes(pr.number))
+          .map((i) => i.id),
+      ];
       if (ids.length > 0 && !wanted.has(pr.mergeCommit)) wanted.set(pr.mergeCommit, ids);
     }
     const results = await Promise.all(

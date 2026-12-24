@@ -6,6 +6,21 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-24 — A plan you can check off
+
+- **Work built earlier counts on the plan.** {#prd-linked-evidence}
+  A PRD item that was built inside another change showed "No linked
+  evidence". Write the pull request under the item (`**Linked evidence:**
+  #1842`) and the PRD page reads that merge, its checks and its walk like any
+  other. A number that was never merged counts for nothing.
+- **Drop an item without losing it.** {#prd-dropped}
+  Write `**Dropped 24 Dec 2026:** the reason` under an item that no longer
+  makes sense. It leaves the counts and the queue, keeps its number, and stays
+  on the page under "Dropped" with the reason, so nobody builds it again.
+- **Compute no longer promises what is not open.** {#compute-honest-offers}
+  Lending a machine through Tlonix and paying for capacity with Cat Credits
+  are planned. The page now says so.
+
 ## 2026-12-23 — Your agent can connect itself to Loki
 
 - **Any AI tool can pick up where another stopped.** {#agent-handoffs}

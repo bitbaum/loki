@@ -1,6 +1,6 @@
 # Continue work across agents and machines
 
-**Version 1.0**, 15 December 2026. This is a public product specification. See the [implementation guide](../../compute-work-notes.md) for what can be exercised today. An item in this plan is not a release announcement.
+**Version 1.1**, 24 December 2026. This is a public product specification. See the [implementation guide](../../compute-work-notes.md) for what can be exercised today. An item in this plan is not a release announcement.
 
 ## 1. The experience
 
@@ -56,6 +56,7 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R913** Show where each kind of job would go now, by the placement rule over the account's real machines, with the reason for each machine passed over. Advice only. Figures of a machine the viewer may not see stay out of the words.
 - **R914** Give every machine its own identity: the runner mints an id and sends it; reports, presence and command claims are per machine; a runner that sends none keeps working as before. Built 16 Dec, the additive half: the runner mints an id once (`~/.loki/machine-id`) and sends it with each heartbeat; the server keeps one row per machine with its own name and readings beside the per-channel snapshot, and the Machines page lists every computer. Walked with two machines reporting to one new account. Command claims are per machine since R915. Not built: presence is still per channel, so the one card still sees "a computer", not which one. Needs a Loki Desktop release to reach real machines.
 - **R915** Let a command and a project name a machine. A command addressed to one machine is never claimed by another on the same account. Built 16 Dec: a command may carry `machineId`; the claim hands it to that machine alone, and a runner that sends no id gets only unaddressed work; a project stores its choice (`machine_pref`, run setup, "Which computer") and its work for "local" is addressed at the one place commands are made. Walked as a new account with two computers: the other computer and an older app were handed nothing, the named one got the job. The same choice is in the project's Settings tab ("Where the work runs"), which a phone can open; the Inbox card's run setup cannot be on a phone. Not built: nothing yet offers to move work when the named computer stays off.
+  **Linked evidence:** #1842
 - **R916** Let the rule place jobs that have no session to stay near on the account's own machines, behind a flag, with each decision and its sentence in Activity and a pin per kind.
 - **R917** Measure what each kind of job really uses, and replace the proposed needs with measurements.
 - **R918** Treat a hosted runner as a source: read its usage against the vendor's allowance, and send it only its own repository's checks.
@@ -77,6 +78,7 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R934** A page of the AI tools and models an account can use: what each is good at, what it costs, and what the account's plan allows, linked from Compute.
 - **R935** The adviser reads the account's activity, not only its machines: it names the bottleneck in one sentence and the best fix for this person. The fix depends on their situation: open code is pointed at a code host's free machines; closed code is shown renting, buying and borrowing idle machines, each with its price and its downside. (Owner, 15 December 2026: "in my case the advice would be: get GitHub back to work.")
 - **R936** Autopilot: the adviser's fix applied without asking, inside the cap the person set and never past it, reported afterwards in one sentence with what it cost. Off until the person turns it on. Its measure: a person who knows none of this keeps building and never has to decide where work runs.
+- **R956** A Tlonix computer joins Loki by itself: a NixOS module installs and runs the existing runner (the headless install path, no second execution system), the person signs in once with their own account, and the computer is on Compute within a minute with its engines and graphics cards. Turning the module off removes the service. Needs R914. Agreed with the owner on 16 December 2026 as "Loki OS is a NixOS module for the existing runner"; written down as an item on 24 December. Not built: neither repository holds such a module, and Compute's sentence about Tlonix says so.
 
 ### Phase 6: See it before it is built
 
@@ -84,7 +86,9 @@ Said by G on 15 Dec: reading the screens first and changing them by commenting c
 
 - **R937** The walkthrough: a file beside a PRD (`WALKTHROUGH.json`) with one path per thing a person comes to do, each with its steps, why every step exists, what was taken away, and the screen as data for phone and computer. Loki draws it at `/projects/<id>/walkthrough`, opened from the PRD.
 - **R938** Comment and watch it change: a comment on a path returns the path redrawn, checked before it is shown, kept as that account's own layer with Undo. Loki never writes to the repository for it.
+  **Linked evidence:** #1832
 - **R939** One press: "Draw the walkthrough" has an agent write the file from the PRD; "Build this" hands one path, as the owner last left it, to an agent, which also writes the agreed version into the file.
+  **Linked evidence:** #1832
 - **R940** Point at one part of a screen and comment on that: only that screen may change, whatever else the model touched is put back. Not built: comments from other members of the project; the revision a build was made from shown beside what was built.
 - **R941** Nothing is abandoned silently (G, 15 Dec): every PRD item, walkthrough path, open pull request and draft that nobody has touched for 14 days appears in one list, oldest first, each with three presses: continue it, park it with a reason, or drop it. A thing leaves the list only by one of the three. Built 16 Dec for a project, at the foot of its Plan page: unmerged branches (an open pull request or a draft is a branch on the mirror) and drawings the owner changed and never had built; a decision is tied to the state the thing was in, so work that resumes and stops again is asked about again; "drop" is recorded and deletes nothing. Not built: one list across all projects, PRD items with no branch, and telling the owner without the page being opened.
 - **R942** The same instant comment-and-change for PRD items, and each PRD item shows the walkthrough path that delivers it, so the requirement and its screen are one thing.
@@ -126,9 +130,19 @@ own evidence. These links record a delivered slice and do not close an item.
 On 15 Dec a session ran the whole test suite and a build on the owner's laptop for 18 minutes although GitHub checks this repository for free. The rule was written down in three places and nothing enforced it. Audit that day: the push hook already left the work to GitHub (since 14 Dec) and the end-of-session hook already skipped it; the gap was a person or agent starting the suite by hand.
 
 - **R948** One setting says where a repository's whole check runs (`scripts/ci/where-checks-run.json`: `github` or `here`), and everything that can start it asks that setting. Started in the wrong place, it refuses and prints what to do instead. Built for Loki on 15 Dec.
+  **Linked evidence:** #1832
 - **R949** The setting is changed from Loki, per project, with the choices a person understands: GitHub, this computer, or one of their machines by name. Loki writes the file through a pull request. Not built.
 - **R950** The analyzer watches while work runs, not only afterwards (G, 15 Dec): a check running in two places at once, a whole suite on a computer that the setting sends elsewhere, a run repeating one that already passed on the same tree, a machine at full load with work queued behind it. Each is raised when it starts. Not built.
 - **R951** Every such alert is clear and actionable (G, 15 Dec): one sentence saying what is being wasted and how much so far, and one press that stops it or moves it. An alert that cannot say what to press is not sent. Not built.
+
+## How this plan is kept
+
+Nobody types a status into this file. The PRD page reads each item's state from evidence: a merged pull request whose title carries the item's ID in brackets (`[R915]`), its checks on that commit, its saved walk, and the production build. Two marks in an item's own text are read as well, each on a line under the item:
+
+- `**Linked evidence:** #1842` names the merged pull request that built the item when that change carried another item's ID (R911). The link only says where to look: the merge, its checks and the walk are still read, and a number that is not merged counts for nothing. An item that is built in part is not linked; its text says what exists and what is missing.
+- `**Dropped 24 Dec 2026:** the reason` takes an item out of the build. It leaves the counts and the queue, keeps its ID, and stays on the page under "Dropped" with the reason, so nobody builds it again and nobody wonders where it went.
+
+An item is checked off by the page, when its proof is there. An item that no longer makes sense is dropped with its reason, never deleted.
 
 ## Stop points
 
@@ -175,6 +189,7 @@ On 15 Dec a session ran the whole test suite and a build on the owner's laptop f
 | R934 | 5 | AI tools and models page | 3 | — | Every tool on Compute links to its entry | 1 |
 | R935 | 5 | Adviser from activity | 2, 3 | — | A known bottleneck in recorded activity is named, with a fix that differs for open and closed code | 1 |
 | R936 | 5 | Autopilot | 2, 3 | — | Cap of zero: nothing paid starts; every action taken is in Activity with its cost | 1 |
+| R956 | 5 | A Tlonix computer joins by itself | 2 | — | A fresh Tlonix install with the module on appears on Compute within a minute; off removes the service | 1 |
 | R937 | 6 | Walkthrough file and page | 1 | WALKTHROUGH.json | The committed file fits the shape; no sideways scroll at 390 | 1 |
 | R938 | 6 | Comment redraws a path | 1 | WALKTHROUGH.json | A revision cannot rename a path or add what the page cannot draw; Undo restores | 1 |
 | R939 | 6 | Draw and build with one press | 1 | WALKTHROUGH.json | The prompt carries the path as last left and fits the dispatch limit | 1 |

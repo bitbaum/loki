@@ -114,7 +114,10 @@ export function placeAfterStep(
 
 /** "R139": one past the highest number used by the file or a kept change, so
  *  a removed item's ID is never given to another. */
-export function nextItemId(items: readonly PrdItem[], kept: readonly KeptChange[]): string {
+export function nextItemId(
+  items: ReadonlyArray<Pick<PrdItem, "id" | "alsoKnownAs">>,
+  kept: readonly KeptChange[],
+): string {
   const ids = [...items.flatMap((i) => [i.id, ...i.alsoKnownAs]), ...kept.map((k) => k.itemId)];
   const highest = Math.max(0, ...ids.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)));
   return `R${highest + 1}`;

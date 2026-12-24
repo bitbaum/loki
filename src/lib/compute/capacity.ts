@@ -33,7 +33,7 @@ export type CapacitySummary = {
   advice: CapacityAdvice[];
 };
 
-const TLONIX = "https://tlonix.orangecat.ch";
+const TLONIX = "https://tlonix.com";
 const ORANGECAT = "https://orangecat.ch";
 
 export function capacitySummary(input: {
@@ -142,13 +142,15 @@ function adviceFor(
       label: "Add a key",
     },
     {
-      text: "Somebody you trust may have a machine or a graphics card standing idle. Tlonix lends it as a node.",
+      // Said as planned: lending is R920 to R922 and Tlonix has no runner yet.
+      text: "Somebody you trust may have a machine or a graphics card standing idle. Lending it as a node is planned with Tlonix and is not open yet.",
       href: TLONIX,
       label: "Open Tlonix",
       external: true,
     },
     {
-      text: "Cat Credits on OrangeCat pay for capacity, and others can fund what you build.",
+      // Paying for capacity waits for R923 and R924 (LOKI_PAYMENTS_OPEN is off).
+      text: "Others can fund what you build on OrangeCat. Paying for capacity with Cat Credits is not open yet.",
       href: ORANGECAT,
       label: "Open OrangeCat",
       external: true,
