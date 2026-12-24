@@ -13,6 +13,7 @@ import { executor } from "@/lib/agent-execution";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { assembleInjectPrompt } from "@/lib/inject-prompt";
 import { AttachmentsField, stageAttachmentsForAgent } from "@/lib/composer-attachments";
+import type { AgentImage } from "@/lib/agent-attachments";
 import { materializeImages } from "@/lib/agent-attachments-fs";
 import {
   coldStartWorkspaceDir,
@@ -354,16 +355,7 @@ export async function POST(req: NextRequest) {
   // for 'substrata' on this runner", 2026-10-21), so Send to terminal failed
   // on every repo-only project. One path, shared with /api/inject.
   if (project && !project.dirPath) {
-    const { status, body } = await injectPrompt(
-      {
-        tab: project.name,
-        ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
-        customPrompt: promptWithAttachments,
-        ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
-        forLoki: "save-and-tell",
-      },
-      userId,
-    );
+    const { status, body } = await sendThroughCore(userId, project, staged);
     return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
   }
 
@@ -480,17 +472,7 @@ export async function POST(req: NextRequest) {
     // No builder on this account: the inject core keeps the words and tells
     // the operator, so "Saved" is true here too.
     if (project && isQueuedForLokiCode(execution.code)) {
-      const { status, body } = await injectPrompt(
-        {
-          tab: project.name,
-          ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
-          customPrompt: promptWithAttachments,
-          ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
-          adapter,
-          forLoki: "save-and-tell",
-        },
-        userId,
-      );
+      const { status, body } = await sendThroughCore(userId, project, staged, adapter);
       return NextResponse.json(body, { status });
     }
     return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
@@ -580,5 +562,26 @@ export async function POST(req: NextRequest) {
       openUrl: sessionOpenUrl(tab, execution.channel ?? null, runId ?? null),
       ...(runId ? { runId } : {}),
     }),
+  );
+}
+
+/** What was typed here, sent by the inject core: it picks the builder and opens
+ *  the run, and keeps the words when a person at Loki has to start it. */
+function sendThroughCore(
+  userId: string,
+  project: UserProject,
+  staged: { prompt: string; images: AgentImage[] },
+  adapter?: AdapterId,
+) {
+  return injectPrompt(
+    {
+      tab: project.name,
+      ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
+      customPrompt: staged.prompt,
+      ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
+      ...(adapter ? { adapter } : {}),
+      forLoki: "save-and-tell",
+    },
+    userId,
   );
 }

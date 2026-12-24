@@ -68,6 +68,7 @@ function ProjectsNotLinked({ count }: { count: number }) {
 /**
  * Control lists the projects an agent can work in, so one with no folder and
  * no repository was in no list here, and nothing said why it was missing.
+ * With no project listed at all, ControlEmptyState says it instead.
  */
 export function NoPlaceForCode({ line }: { line: string | null | undefined }) {
   if (!line) return null;

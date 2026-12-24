@@ -610,13 +610,10 @@ export function ControlPanel({
           }}
         />
       </div>
-
-      {/* With no project listed at all, the empty state above says it. */}
       {data.projects.length > 0 && <NoPlaceForCode line={data.inventory?.noPlaceForCode} />}
 
       {/* The terminal tabs, for an operator at a desk. On a phone the job
-          cards above already open each live session, and this list repeated
-          the project list in machine terms. */}
+          cards above open each session, and this repeated the project list. */}
       <div className="max-md:hidden">
         <WorkspacesSection
           detailsRef={liveDetailsRef}
