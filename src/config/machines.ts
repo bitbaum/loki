@@ -94,6 +94,18 @@ export const MACHINES_COPY = {
     shared: "Shared. Every session runs in its own sealed space.",
   },
 
+  /** The projects whose work goes to one computer (R12, R915). */
+  projectsHere: {
+    title: "Projects that work here",
+    none: "None is set to work on this computer.",
+    add: "Put a project here",
+    takeOff: "Take off",
+    whyServer: "New work of these projects starts on this server.",
+    whyComputer:
+      "New work of these projects starts on this computer. The project’s folder has to be on it already.",
+    failed: "That was not saved. Try again.",
+  },
+
   /** Sharing one of your own computers (R12.5, R80). */
   sharing: {
     ownDevices:
@@ -136,8 +148,7 @@ export const MACHINES_COPY = {
   known: {
     server: "Your server",
     offNow: "It is off, so nothing can be checked now. This is what it last said.",
-    startHere:
-      "To put work here, open a project and choose this computer under Which computer. Its open sessions are not listed yet.",
+    sessionsUnread: "Its open sessions are not listed here yet.",
     unnamed: "A computer that sent no name",
     legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
     size: (cpus: number | null, memMb: number | null) =>

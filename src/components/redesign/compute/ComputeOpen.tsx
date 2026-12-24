@@ -14,6 +14,7 @@ import { MACHINES_COPY as C } from "@/config/machines";
 import { describeCron } from "@/lib/cron-words";
 import { healCheckWords } from "@/lib/heal-check";
 import { MachineCare } from "./MachineCare";
+import { MachineProjects } from "./MachineProjects";
 import { MachineSharing } from "./MachineSharing";
 
 type Tab = "tools" | "health" | "scheduled" | "share";
@@ -108,13 +109,11 @@ export function ComputeOpen({
                 </Link>
               )}
             </div>
+            {machine.computer && (
+              <MachineProjects computer={machine.computer} server={machine.server ?? false} />
+            )}
             {machine.sessionsUnread && (
-              <p className="text-sm text-text-secondary">
-                {C.known.startHere}{" "}
-                <Link href="/projects" className="underline underline-offset-2">
-                  Projects
-                </Link>
-              </p>
+              <p className="text-sm text-text-secondary">{C.known.sessionsUnread}</p>
             )}
           </div>
         )}

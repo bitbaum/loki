@@ -227,3 +227,14 @@ safety and liability, which this document does not cover.
 5. Nothing is rented or bought without a cap the person set.
 6. A step with an outside effect is never repeated on doubt.
 7. The older runner keeps working through every migration.
+
+## Sharing a computer with a person (24 Dec 2026)
+
+`machine_shares` holds one row per invited person and computer, named by the
+owner's account and the machine id together. The rules are in
+`src/lib/machines/shares.ts`: an open link is taken once, either side ends it
+at once, and a guest is told the computer's name and whether it is on.
+
+A share grants no work. The claim query only ever hands a runner the commands
+of its own account, and nothing in the sharing code writes a command. Guest
+work needs the sealed environment and its escape tests (R921) first.
