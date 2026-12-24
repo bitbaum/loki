@@ -26,8 +26,12 @@ import { runLaneOfTab } from "@/lib/run-tab";
 import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 import {
   RUN_IDLE_RELEASE_MINUTES,
+  RUN_LOST_SENTENCE,
+  RUN_NEVER_STARTED_SENTENCE,
   RUN_PROGRESS_HORIZON_SECONDS,
+  RUN_WAIT_MAX_HOURS,
   RUN_WENT_QUIET_SENTENCE as RUN_WENT_QUIET,
+  runTooLongSentence,
 } from "@/lib/run-progress";
 import {
   SESSION_EVENT_KINDS,
@@ -70,12 +74,41 @@ type RunAlias = "r" | "own" | "orchestration_runs";
  *
  * So there is one clock, rendered here, and every timer reads it. The closer
  * already used this floor (runEffectiveStartMs); now the reaper and the gate
- * do too. An undelivered run falls back to `started_at`, so a run no builder
- * ever claims is still bounded.
+ * do too. An undelivered run falls back to `started_at`; one that still waits
+ * in the queue is not timed by this clock at all (runWaitsToStartSql).
  */
 export function runLifeStartSql(alias: RunAlias) {
   const t = sql.raw(alias);
   return sql`COALESCE((${t}.payload->>'deliveredAt')::timestamptz, ${t}.started_at)`;
+}
+
+/**
+ * A run whose work is still in the queue: nothing has delivered it, and its
+ * command has not been carried out. Held for a free place, waiting its turn,
+ * or waiting for a computer that is off.
+ *
+ * Such a run is waiting, not running. It was timed from when it was asked for,
+ * so an hour in line closed it as "exceeded maximum duration", and its command
+ * was then dropped as belonging to a closed run.
+ */
+export function runWaitsToStartSql(alias: RunAlias) {
+  const t = sql.raw(alias);
+  return sql`(
+    (${t}.payload->>'deliveredAt') IS NULL
+    AND EXISTS (
+      SELECT 1 FROM pending_commands waiting
+      WHERE waiting.user_id = ${t}.user_id
+        AND waiting.payload->>'runId' = ${t}.id::text
+        AND waiting.executed_at IS NULL
+    )
+  )`;
+}
+
+/** Waiting, and within the time work may wait (RUN_WAIT_MAX_HOURS). */
+function runMayStillWaitSql(alias: RunAlias) {
+  const t = sql.raw(alias);
+  return sql`(${runWaitsToStartSql(alias)}
+    AND ${t}.started_at > NOW() - make_interval(hours => ${RUN_WAIT_MAX_HOURS}))`;
 }
 
 /**
@@ -88,10 +121,15 @@ export function runLifeStartSql(alias: RunAlias) {
  * then on, any agent turn longer than an hour let the next dispatch into the
  * same tab. The reaper is what decides a run is dead; the gate waits for its
  * verdict (finished_at), and only past the point where the reaper would
- * certainly have reaped it does the gate stop waiting.
+ * certainly have reaped it does the gate stop waiting. For a run that is still
+ * waiting to start that point is the end of its wait: let a younger one past
+ * it, and both would later be typed into the same session.
  */
 export function laneLifeFloorSql(alias: RunAlias) {
-  return sql`${runLifeStartSql(alias)} > NOW() - make_interval(hours => ${MAX_RUN_HOURS})`;
+  return sql`(
+    ${runLifeStartSql(alias)} > NOW() - make_interval(hours => ${MAX_RUN_HOURS})
+    OR ${runMayStillWaitSql(alias)}
+  )`;
 }
 
 /**
@@ -722,6 +760,18 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
   // runs the runner itself reported as never having started.
   const idle = runIdleSql("orchestration_runs");
 
+  // `project_states` is kept for a project's own tab. A run in a lane of its
+  // own has no row there, so it read as dead an hour in while it was printing.
+  // Its beats are the evidence: work inside the time after which a run counts
+  // as idle means it is at work, whichever tab it is in.
+  const workedLately = sql`COALESCE(
+    (${orchestrationRuns.payload}->>'lastProgressAt')::timestamptz
+      > NOW() - make_interval(mins => ${RUN_IDLE_RELEASE_MINUTES}),
+    false
+  )`;
+  const waitsToStart = runWaitsToStartSql("orchestration_runs");
+  const pastCeiling = sql`${effectiveStart} < NOW() - make_interval(hours => ${MAX_RUN_HOURS})`;
+
   const runNeverStarted = sql`EXISTS (
     SELECT 1 FROM pending_commands pc
     WHERE pc.payload->>'runId' = ${orchestrationRuns.id}::text
@@ -740,22 +790,14 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
     // line was not an hour into its work (see runLifeStartSql). Or idle: its
     // agent has printed no work for half an hour and is not asking anyone.
     sql`(${effectiveStart} < NOW() - INTERVAL '1 minute' * ${STALE_RUN_MINUTES} OR ${idle})`,
-    // A run still waiting its turn is not stale at all — it has not been
-    // allowed to start. The gate is withholding its command because an older
-    // run holds the lane; reaping it here stamped `timeout` on work that never
-    // got a chance, and then the command purge (which follows the run) dropped
-    // the job itself — the 2026-08-24 "four of five feedback fixes lost" class,
-    // reached by a different road. Bounded, not a shelter forever: the lane
-    // holder is itself reaped by the rules above, and the gate stops honouring
-    // it past MAX_RUN_HOURS.
-    sql`NOT (
-      (${orchestrationRuns.payload}->>'deliveredAt') IS NULL
-      AND EXISTS (${olderOpenRunSql(
-        sql`(orchestration_runs.started_at, orchestration_runs.id)`,
-        sql`orchestration_runs.user_id`,
-        sql`orchestration_runs.project_key`,
-      )})
-    )`,
+    // A run still waiting is not stale at all — it has not started. Only the
+    // one waiting behind its own project's older run was spared; one held for
+    // a free place, or for a computer that is off, was stamped `timeout` after
+    // an hour, and then the command purge (which follows the run) dropped the
+    // job itself — the 2026-08-24 "four of five feedback fixes lost" class,
+    // reached by a different road. Bounded, not a shelter forever: after
+    // RUN_WAIT_MAX_HOURS it ends and says so.
+    sql`NOT ${runMayStillWaitSql("orchestration_runs")}`,
     // Live agents are spared — but only up to a hard ceiling, so a wedged
     // process that keeps its heartbeat alive can't hold a run open forever,
     // and never when the runner has already said this run never started.
@@ -764,14 +806,14 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
     // one too, and its project's heartbeat sheltered the run for up to
     // MAX_RUN_HOURS while the queue waited behind it (orangecat, 2026-11-12).
     // The run's own beats say whether it is working (runIdleSql).
-    sql`(NOT ${liveNow} OR ${runNeverStarted} OR ${idle} OR ${effectiveStart} < NOW() - make_interval(hours => ${MAX_RUN_HOURS}))`,
+    sql`(NOT (${liveNow} OR ${workedLately}) OR ${runNeverStarted} OR ${idle} OR ${pastCeiling})`,
   );
   const reaped = await db
     .update(orchestrationRuns)
     .set({
       // done (worked) vs error (dead). A reaped run must record a terminal
       // OUTCOME (not null) so it can't silently vanish from the streak/stats.
-      state: sql`CASE WHEN ${wroteAfterStart} THEN 'done' ELSE 'error' END`,
+      state: sql`CASE WHEN ${wroteAfterStart} AND NOT ${waitsToStart} THEN 'done' ELSE 'error' END`,
       // Three facts, three names. `runNeverStarted` is the runner's ack that
       // it injected the prompt but never saw the agent start generating — it
       // was already computed above (to disqualify liveness sheltering) and
@@ -787,7 +829,12 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
       //
       // wroteAfterStart is checked FIRST: evidence that work landed outranks
       // an ack saying it never started.
+      //
+      // A run that waited all its time in the queue did not time out: no agent
+      // had it. It is asked before everything else, because a handoff newer
+      // than the run is then somebody else's work.
       outcome: sql`CASE
+        WHEN ${waitsToStart} THEN 'error'
         WHEN ${wroteAfterStart} THEN 'partial'
         WHEN ${runNeverStarted} THEN 'unconfirmed'
         ELSE 'timeout' END`,
@@ -800,25 +847,29 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
       // own heartbeat reported output at 16:48:14 and it was not reaped until
       // 17:15 — a backdated close that made the overlap with the next run
       // invisible in the ledger. Capped at NOW() so it can never be future.
-      finishedAt: sql`LEAST(
+      finishedAt: sql`CASE WHEN ${waitsToStart} THEN NOW() ELSE LEAST(
         NOW(),
         GREATEST(
           ${effectiveStart} + make_interval(mins => ${STALE_RUN_MINUTES}),
           (${orchestrationRuns.payload}->>'lastProgressAt')::timestamptz
         )
-      )`,
+      ) END`,
       // A `partial` run did not fail, so its explanation goes to `note`
       // (neutral) and a real timeout keeps `error` (red). Both used to land in
       // `error`, which is how a success ended up styled as a failure and
       // phrased in reaper vocabulary.
       payload: sql`CASE
+        WHEN ${waitsToStart}
+          THEN jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb(${RUN_NEVER_STARTED_SENTENCE}::text))
         WHEN ${wroteAfterStart}
           THEN jsonb_set(COALESCE(payload, '{}'), '{note}', to_jsonb(${EXECUTOR_COPY.honesty.reapedButHandoffWritten}::text))
         WHEN ${runNeverStarted}
           THEN jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb(${EXECUTOR_COPY.honesty.dispatchNeverConfirmed}::text))
         WHEN ${idle}
           THEN jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb(${RUN_WENT_QUIET}::text))
-        ELSE jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb('Timed out — run exceeded maximum duration and was cleaned up'::text))
+        WHEN ${pastCeiling} AND (${liveNow} OR ${workedLately})
+          THEN jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb(${runTooLongSentence(MAX_RUN_HOURS)}::text))
+        ELSE jsonb_set(COALESCE(payload, '{}'), '{error}', to_jsonb(${RUN_LOST_SENTENCE}::text))
       END`,
     })
     // No userId (the cron janitor) → reap across ALL users; the page-load call
@@ -855,13 +906,15 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
     // practice, but deriving it rather than assuming keeps one rule for what a
     // close does to a ladder — and `correctTimeoutReapsWithRepoEvidence` above
     // can flip a timeout to `partial`, which must resolve, not advance.
-    if (ladderEffectForClose(r.outcome, r).kind === "advance") {
+    // One that never started says nothing about the project's work.
+    const neverStarted = r.payload?.error === RUN_NEVER_STARTED_SENTENCE;
+    if (!neverStarted && ladderEffectForClose(r.outcome, r).kind === "advance") {
       void advanceEscalation({
         userId: r.userId,
         projectKey: r.projectKey,
         runId: r.id,
         outcome: r.outcome ?? "timeout",
-        error: "Timed out — run exceeded maximum duration and was cleaned up",
+        error: r.payload?.error ?? RUN_LOST_SENTENCE,
       });
     }
     // ...and announce them, for the same reason. The funnel notifies on ANY
@@ -881,6 +934,53 @@ export async function cleanupStaleOrchestrationRuns(userId?: string) {
     void notifyRunClosed(r);
   }
   return reaped;
+}
+
+/** What a run learned from its last attempt; a new attempt starts without it. */
+const ATTEMPT_FACTS = [
+  "error",
+  "note",
+  "deliveredAt",
+  "lastProgressAt",
+  "lastBeatAt",
+  "lastLogAt",
+  "lastStep",
+  "blocked",
+  "blockedQuestion",
+  "injectVerified",
+  "injectWarning",
+  "followUp",
+];
+
+/**
+ * Open a failed run again, because its command is being sent again. The queue
+ * drops a command whose run is over (retireSupersededDispatches), so a retry
+ * without this was taken out of the queue at the next check and never ran.
+ * It stands in line from now, not from its first attempt. Work that finished,
+ * or that a person stopped, stays closed.
+ */
+export async function reopenFailedRun(userId: string, runId: string): Promise<void> {
+  await db
+    .update(orchestrationRuns)
+    .set({
+      state: ORCH_STATE.WAITING,
+      outcome: null,
+      finishedAt: null,
+      startedAt: new Date(),
+      payload: sql`COALESCE(payload, '{}') - ARRAY[${sql.join(
+        ATTEMPT_FACTS.map((key) => sql`${key}`),
+        sql`, `,
+      )}]::text[]`,
+    })
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        isNotNull(orchestrationRuns.finishedAt),
+        sql`${orchestrationRuns.outcome} IS DISTINCT FROM ${ORCHESTRATION_OUTCOME.SUCCESS}`,
+        sql`${orchestrationRuns.outcome} IS DISTINCT FROM ${ORCHESTRATION_OUTCOME.USER_ABORT}`,
+      ),
+    );
 }
 
 /**

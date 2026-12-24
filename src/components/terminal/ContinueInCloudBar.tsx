@@ -33,7 +33,11 @@ export function ContinueInCloudBar({ move }: { move: ReturnType<typeof useSessio
           })}
         </span>{" "}
         <span className="text-text-secondary">
-          {status.state === "failed" ? status.error : "The cloud can carry on with this work."}
+          {status.state === "failed"
+            ? status.error
+            : reason === "offline"
+              ? "The cloud can go on from what was last pushed. Changes that were not pushed stay on that computer."
+              : "The cloud can go on with this work. That computer is asked to push its changes first."}
         </span>
       </span>
       <button

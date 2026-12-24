@@ -1,6 +1,7 @@
 import type { ActivityEvent } from "@/lib/activity-events";
 import { taskTitle } from "@/lib/task-title";
 import { classifyExecutionFailure } from "@/lib/execution-status";
+import { timeLimitReason } from "@/lib/run-progress";
 import type { ProjectNames } from "./activity-shared";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
@@ -14,6 +15,8 @@ import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): string {
   const raw = event.error?.trim() ?? "";
   const lower = raw.toLowerCase();
+  const ended = timeLimitReason(raw);
+  if (ended) return ended;
   // The runner's own sentence opens "launched claude (pty) + injected, but Loki
   // could not verify generation", which reached the page as it was
   // (2026-11-11). The cause is what follows it, so the specific ones go first.
@@ -30,7 +33,7 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
   // Before the runner check: "you stopped waiting … after no runner picked it up".
   if (/stopped waiting/.test(lower)) return "You cancelled it before it started.";
   if (isCapacityFailure(event))
-    return "Too many tasks were running at once. Run it again when one finishes.";
+    return "No place came free for it. Run it again and it waits in line.";
   if (/no runner picked it up|no runner (is )?(online|available|claimed)/.test(lower))
     return "No computer was free to take it.";
   if (/cwd does not exist|no such file or directory/.test(lower))
@@ -48,8 +51,8 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
 }
 
 /** "8 agent sessions are already open on the cloud builder, which is as many
- *  as it runs at once." Running it again only meets the same full builder. */
-export function isCapacityFailure(event: Pick<ActivityEvent, "error">): boolean {
+ *  as it runs at once." Sent again, it is held in line until a place is free. */
+function isCapacityFailure(event: Pick<ActivityEvent, "error">): boolean {
   return classifyExecutionFailure(event.error) === "builder-full";
 }
 

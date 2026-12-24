@@ -73,7 +73,7 @@ import {
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
-import { tabByFolder, unseenSessions } from '@/lib/pane-tabs'
+import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from '@/lib/pane-tabs'
 import { isPersonTab } from '@/lib/home-terminal'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
@@ -328,20 +328,19 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
 
   const records: PaneRecord[] = []
   for (const [tab, matches] of byTab) {
-    // Stable sort by (agentId, cwd) so paneIndex doesn't churn between
-    // heartbeats. AgentProcess has no pid field; this is the next best key.
-    matches
-      .sort((a, b) => (a.agentId + a.cwd).localeCompare(b.agentId + b.cwd))
-      .forEach((p, i) => {
-        records.push({
-          tab,
-          paneIndex: i,
-          agentCli: p.agentId,
-          cwd: p.cwd,
-          // The first pane is the session Loki started in this tab.
-          ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock, waiters) : {}),
-        })
+    // The tool Loki started here, while its terminal is open.
+    const tool = isPtyBacked(tab) ? ptyAgentForTab(tab) : null
+    const dir = ptyDirForTab(tab)
+    orderTabTools(matches, tool && dir ? { agentId: tool, cwd: dir } : null).forEach((p, i) => {
+      records.push({
+        tab,
+        paneIndex: i,
+        agentCli: p.agentId,
+        cwd: p.cwd,
+        // The first pane is the session Loki started in this tab.
+        ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock, waiters) : {}),
       })
+    })
   }
   // An open session whose process this machine cannot see (sealed, or just
   // starting) is still the AI tool Loki started there. Without its record the
@@ -610,7 +609,8 @@ function withSealedAgents(found: ReturnType<typeof getAgentProcesses>): ReturnTy
     const dir = ptyDirForTab(tab)
     const agent = ptyAgentForTab(tab)
     if (!dir || !agent) continue
-    if (out.some((p) => p.cwd === dir || p.cwd.startsWith(`${dir}/`))) continue
+    // The same tool, seen: counted already. Another tool in its folder is not it.
+    if (toolSeenIn(out, { agentId: agent, cwd: dir })) continue
     out.push({ agentId: agent, cwd: dir, sessionLifecycleSignals: false, pid: 0 })
   }
   return out

@@ -8,6 +8,7 @@ import { atUsageLimit, LIMIT_QUIET_MS } from "@/lib/handoff/limit-screen";
 import {
   handoffContext,
   handoffKey,
+  handoffOptions,
   parseHandoffPayload,
   planHandoff,
   type HandoffMachine,
@@ -105,6 +106,34 @@ assert.equal(
   "none",
   "an offline machine takes nothing",
 );
+
+// ── What a person can choose for an ended session ───────────────────────────
+{
+  const from = {
+    ...base,
+    machines: [machine("local", [tool("codex"), tool("claude")]), cloud],
+  };
+  const choices = handoffOptions({ ...from, sameTool: true }).map(
+    ({ target }) => `${target.tool}@${target.machine}`,
+  );
+  assert.equal(choices[0], "claude@cloud", "the machine that has the files comes first");
+  assert.ok(choices.includes("codex@local"), "the same tool, on another computer");
+  assert.ok(!choices.includes("codex@cloud"), "that is Resume");
+  assert.equal(choices.at(-1), "grok@cloud", "a last resort is last");
+  assert.ok(
+    !handoffOptions(from).some(({ target }) => target.tool === "codex"),
+    "a tool that ran out is not switched to by itself",
+  );
+  const moved = handoffContext({
+    request: "Fix the bell",
+    itemIds: [],
+    moves: true,
+    fromMachineName: "Loki Cloud",
+    branch: "fc/1a2b",
+  });
+  assert.match(moved, /git fetch origin fc\/1a2b/);
+  assert.match(moved, /say what is missing/);
+}
 
 // ── Once per wall ───────────────────────────────────────────────────────────
 const reset = Date.parse("2026-12-26T22:20:00Z");

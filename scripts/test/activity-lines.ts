@@ -156,9 +156,55 @@ assert.deepEqual(
   );
   assert.equal(
     lines[3]!.text,
-    "Loki Cloud: Stopped by Loki: it had stopped answering (loki~3e3e35b2). Its work is kept; Resume opens it in the same folder.",
+    "Loki on Loki Cloud. Stopped by Loki: it had stopped answering. Its work is kept; Resume opens it in the same folder.",
   );
   assert.equal(lines[3]!.href, "/terminal?tab=loki~3e3e35b2");
   assert.ok(!lines.some((l) => l.text === "long ago"), "outside the window is not listed");
+}
+
+// Work that moved to another machine is a line, by both machines' names.
+{
+  const [line] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    names: { cloud: "Loki Cloud", local: "g-latitude" },
+    moves: [
+      {
+        id: "m1",
+        at: new Date(now - 60_000),
+        tab: "loki~1a2b3c4d",
+        title: "Loki · Fix the bell",
+        from: "local",
+        to: "cloud",
+      },
+    ],
+  });
+  assert.equal(line?.kind, "machine_move");
+  assert.equal(line?.text, "“Loki · Fix the bell” moved from g-latitude to Loki Cloud.");
+  assert.equal(line?.href, "/terminal?tab=loki~1a2b3c4d&source=cloud");
+}
+
+// A stop that lost files does not say the work is kept, and no line shows a session's key.
+{
+  const [line] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [
+      {
+        name: "Loki Cloud",
+        stopped: [
+          {
+            tab: "loki~3e3e35b2",
+            why: "over-memory",
+            at: new Date(now - 60_000).toISOString(),
+            filesKept: false,
+          },
+        ],
+      },
+    ],
+  });
+  assert.match(line!.text, /could not be copied/);
+  assert.doesNotMatch(line!.text, /Its work is kept|~/);
 }
 console.log("activity-lines: ok");

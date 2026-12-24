@@ -11,6 +11,7 @@
  * Pure: no clock of its own, no disk. The runner records; the session index
  * and the terminal read.
  */
+import { RESUME_CLOSING } from "@/lib/agent-execution/box-watch";
 import { isTranscriptProvider, transcriptLocation } from "@/lib/transcript-providers";
 
 export const SESSION_END_WHYS = [
@@ -23,6 +24,7 @@ export const SESSION_END_WHYS = [
   "quota",
   "exit",
   "runner-restart",
+  "app-closed",
   "closed",
 ] as const;
 
@@ -194,10 +196,24 @@ export function settleSessionEnd(previous: SessionEnd | null, next: SessionEnd):
   };
 }
 
+/**
+ * What an AI tool's own exit means. Leaving it (`/exit`, or Ctrl-C twice) ends
+ * the session on purpose: it was called a crash, and Loki brought back what a
+ * person had just left.
+ */
+export function endOfOwnExit(
+  exit: { exitCode?: number | null; signal?: number | null },
+  outOfUsage: boolean,
+): "quota" | "exit" | "crash" {
+  if (outOfUsage) return "quota";
+  const interrupted = exit.signal === 2 || (!exit.signal && exit.exitCode === 130);
+  return interrupted || (!exit.signal && exit.exitCode === 0) ? "exit" : "crash";
+}
+
 /** A session that was working and did not finish: the builder is told. */
 export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): boolean {
   if (!wasWorking) return false;
-  return why !== "closed" && why !== "exit" && why !== "idle";
+  return why !== "closed" && why !== "exit" && why !== "idle" && why !== "app-closed";
 }
 
 /**
@@ -258,6 +274,8 @@ export function sessionEndReason(
         return `The session ended${when}.`;
       case "runner-restart":
         return `The builder restarted${when} and this session ended with it.`;
+      case "app-closed":
+        return `Loki Desktop was closed${when} and this session ended with it.`;
       case "closed":
         return `The session was closed${when}.`;
     }
@@ -335,6 +353,32 @@ function recoverWords(
     : "";
 }
 
+const RESUME_OPENS =
+  /^(?:Stopped by Loki|Stopped: out of memory|Closed by Loki|Loki stopped (?:the previous|this) session|The (?:previous )?session (?:stopped|ended|was closed)|The builder restarted|Loki Desktop was closed)/;
+const RESUME_SAYS =
+  /^(?:Stopped|Closed) by Loki\b|The worktree is still at |The task was: |Continue the same work|Loki resumed this session|Loki handed the work to you/;
+
+/**
+ * What the session is for, out of words that may be Loki's own. Resuming
+ * sends the AI tool a message written by Loki; taken for the person's
+ * request, it became the session's name ("Stopped by Loki: memory 4.9 GB
+ * of"). Such a message gives the task it quotes, or null when it quotes none;
+ * a person's own words come back as they are.
+ */
+export function taskNotResumeWords(text: string | null | undefined): string | null {
+  let words = text?.trim() ?? "";
+  // A task can itself be a resume message, from before this was sorted out.
+  for (let depth = 0; depth < 4; depth++) {
+    if (!words) return null;
+    if (!RESUME_OPENS.test(words) || !RESUME_SAYS.test(words)) return words;
+    words =
+      /The task was: ([\s\S]*?)(?= Its uncommitted files could| A copy of its uncommitted files| Continue the same work| The worktree is still at|\n|$)/
+        .exec(words)?.[1]
+        ?.trim() ?? "";
+  }
+  return null;
+}
+
 export function resumeAfterEndPrompt(
   end: Pick<
     SessionEnd,
@@ -342,9 +386,10 @@ export function resumeAfterEndPrompt(
   >,
 ): string {
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
-  const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
+  const asked = taskNotResumeWords(end.task);
+  const task = asked ? ` The task was: ${asked}` : "";
   const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
-  return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  return `${cause}${where}${task}${recoverWords(end)} ${RESUME_CLOSING}`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {
@@ -421,7 +466,9 @@ export function unexpectedEnds(
   return recentEnds(ends, now).filter((e) => e.unexpected && !live.has(e.tab.toLowerCase()));
 }
 
-/** Every end that is not live again: each one is a bell and Inbox item. */
+/** Every end that is not live again: each one is a bell and Inbox item, but
+ *  for the sessions that closed with Loki Desktop, which is one act of the
+ *  person's own and not five pieces of news. */
 export function endsToAnnounce(
   ends: readonly SessionEnd[],
   liveTabs: readonly string[],
@@ -429,5 +476,19 @@ export function endsToAnnounce(
 ): SessionEnd[] {
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
   // A session Loki already brought back is live again, and still worth saying.
-  return recentEnds(ends, now).filter((e) => e.resumedAt || !live.has(e.tab.toLowerCase()));
+  return recentEnds(ends, now).filter(
+    (e) => e.resumedAt || (e.why !== "app-closed" && !live.has(e.tab.toLowerCase())),
+  );
+}
+
+/** Of these ends, the ones an earlier alert was already about: the same
+ *  session, stopped at the same moment. */
+export function endsToldAlready(
+  ends: readonly SessionEnd[],
+  told: ReadonlyArray<{ tab?: unknown; at?: unknown } | null>,
+): Set<SessionEnd> {
+  const key = (tab: unknown, at: unknown) =>
+    typeof tab === "string" && typeof at === "string" ? `${tab.toLowerCase()} ${at}` : "";
+  const before = new Set(told.map((m) => key(m?.tab, m?.at)));
+  return new Set(ends.filter((e) => before.has(key(e.tab, e.at))));
 }

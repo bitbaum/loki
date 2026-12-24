@@ -422,8 +422,15 @@ export function removeWorktreeIfClean(
 
 /** Sweep all of a tab's worktrees, removing every clean one. Crash-recovery:
  *  runs that never reached their close hook leave worktrees behind; this keeps
- *  the pool bounded without ever touching dirty trees. Returns removed count. */
-export function pruneWorktrees(tab: string, primaryDir: string): number {
+ *  the pool bounded without ever touching dirty trees. Returns removed count.
+ *  A worktree another open session works in stays, clean or not: closing one
+ *  tab used to take the folder from under a second session in it (R149).
+ *  `inUse` is the folders of the sessions that stay open. */
+export function pruneWorktrees(
+  tab: string,
+  primaryDir: string,
+  inUse: readonly string[] = [],
+): number {
   const tabRoot = path.join(WORKTREES_ROOT, sanitize(tab));
   let removed = 0;
   let entries: string[];
@@ -433,6 +440,8 @@ export function pruneWorktrees(tab: string, primaryDir: string): number {
     return 0;
   }
   for (const runId of entries) {
+    const wtDir = worktreePath(tab, runId);
+    if (inUse.some((dir) => dir === wtDir || dir.startsWith(`${wtDir}${path.sep}`))) continue;
     if (removeWorktreeIfClean(tab, primaryDir, runId) === "removed") removed++;
   }
   // Clear git's bookkeeping for any worktree dirs deleted out-of-band.

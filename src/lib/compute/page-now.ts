@@ -39,6 +39,9 @@ export function computePageNow(input: {
   ciJobs: readonly PageCiJob[];
   ciRead: boolean;
   capacity: CapacitySummary | null;
+  /** Each machine's working places taken, as the builder itself counts them
+   *  when it decides whether a new start may begin. */
+  places?: readonly { name: string; online: boolean; placesTaken?: number | null }[];
 }): ComputePageNow {
   const { work } = input;
   const working = workingWords(work);
@@ -81,6 +84,26 @@ export function computePageNow(input: {
   } else {
     runningLine = "Nothing is running anywhere.";
   }
+
+  // The builder counts a session as holding a place for a while after it last
+  // worked. "Nothing is running" beside a job told "2 of 2 working" was both
+  // counts, each without the other.
+  if (!working) {
+    const holder = input.places?.find((m) => m.online && (m.placesTaken ?? 0) > 0);
+    if (holder) {
+      const n = holder.placesTaken ?? 0;
+      runningLine = [
+        `No AI tool is working now, but ${n} ${n === 1 ? "session" : "sessions"} on ${holder.name} still ${n === 1 ? "holds a place" : "hold places"} there.`,
+        ciLive > 0 ? `${ciLive} ${ciLive === 1 ? "check runs" : "checks run"} on GitHub.` : null,
+        waits > 0 ? `${waitsWords}.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+  const starts = work.queued.length;
+  if (starts > 0)
+    runningLine = `${runningLine} ${starts} ${starts === 1 ? "job waits" : "jobs wait"} to start.`;
 
   const cap = input.capacity;
   const worksLine = cap

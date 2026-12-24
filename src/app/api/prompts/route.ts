@@ -20,7 +20,8 @@ export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const rows = await listPromptsForUser(userId);
-  return NextResponse.json({ prompts: rows });
+  // A colleague's shared prompt is listed too, and is never merged with yours.
+  return NextResponse.json({ prompts: rows.map((p) => ({ ...p, own: p.userId === userId })) });
 }
 
 export async function POST(req: NextRequest) {

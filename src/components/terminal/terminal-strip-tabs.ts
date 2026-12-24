@@ -52,12 +52,13 @@ export function openSessionNames(
     ]),
   );
 }
+import { sessionToolName } from "@/lib/session-place";
 import type { TabAliases } from "./terminal-agent";
 import { arrangeTabs, readableTabName, type TabLayout } from "./terminal-tab-order";
 import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
-import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
+import type { SessionState } from "@/lib/execution-status";
 import { sessionPlaceName, sessionTask } from "@/lib/session-list-display";
 
 /** The part of a session-index row the strip draws. */
@@ -67,6 +68,8 @@ export type TabSession = {
   state: SessionState;
   folder?: string | null;
   branch?: string | null;
+  /** The same words its row in every list has: tool, model, effort, state. */
+  line?: string;
 };
 
 /**
@@ -98,7 +101,6 @@ export function buildStripTabs(
     const project = projectOf(tab);
     // A second session of a project is `<project>~<id8>`: a run-id fragment
     // tells nobody anything, so its name says what it is for or its number.
-    // The full alias stays in the tooltip.
     const session = sessions[tab.toLowerCase()];
     const derived = openSessionName(tab, tabs, project, session);
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
@@ -110,13 +112,11 @@ export function buildStripTabs(
       label,
       original: derived,
       badge,
+      line: session?.line,
       title:
         [
           session?.title ?? null,
-          label !== tab ? tab : null,
-          badge,
-          session?.model ?? null,
-          session ? SESSION_STATE_LABEL[session.state] : null,
+          session?.line ?? badgeNames(badge, undefined),
           statuses[tab] ? SESSION_STATUS_WORDS[statuses[tab]] : null,
         ]
           .filter(Boolean)
@@ -147,7 +147,7 @@ export function badgeNames(
   if (!badge) return null;
   return badge
     .split("+")
-    .map((id) => roster?.find((a) => a.id === id)?.label ?? id)
+    .map((id) => roster?.find((a) => a.id === id)?.label ?? sessionToolName(id) ?? id)
     .join(" + ");
 }
 

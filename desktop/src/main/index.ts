@@ -22,6 +22,8 @@ import { startPusher, stopPusher, restartPusher, pushNow } from './pusher'
 import { startCalendarDrain, stopCalendarDrain, restartCalendarDrain } from './calendar-drain'
 import { dispatchAutopilot } from './dispatch'
 import { peekPtyBuffer } from './pty-runtime'
+import { recordOpenSessionsClosed, startOpenSessionRecord } from './open-sessions'
+import { startSessionHeal } from './session-heal'
 import { loadToken, saveToken, clearToken, tokenDir } from './token-store'
 import { ensureCaptureHook } from './capture-hook'
 import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
@@ -1195,6 +1197,14 @@ app.whenReady().then(async () => {
       if (!w.isDestroyed()) w.webContents.send('poller-status', status)
     })
   })
+  // Before the first command can open a session: what the last run left open.
+  try {
+    startOpenSessionRecord()
+  } catch (e) {
+    console.warn('[desktop] open sessions not recorded:', (e as Error).message)
+  }
+  // A session that crashes here comes back by itself, as on the cloud builder.
+  startSessionHeal(() => void pushNow())
   startPoller()
   // Typed-prompt capture: ensure the Claude UserPromptSubmit hook is installed
   // so prompts typed directly into a Claude tab (not dispatched through the
@@ -1327,6 +1337,7 @@ app.on('window-all-closed', () => {
 // to the command poller — without aborting it, the long-poll fetch leaves
 // the process alive after the windows are closed.
 app.on('before-quit', () => {
+  try { recordOpenSessionsClosed() } catch { /* the next start lists them */ }
   if (stopWatcher) {
     try { stopWatcher() } catch { /* ignore */ }
     stopWatcher = null

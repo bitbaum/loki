@@ -109,6 +109,25 @@ assert.deepEqual(
   ],
 );
 assert.match(asks.outsideLine ?? "", /1 open session was not started by Loki/);
+// The builder's own count and the page's say one thing (24 Dec 2026: "Nothing
+// is running anywhere" beside a job told "2 of 2 working").
+const placed = (placesTaken: number | null, jobs: number) =>
+  computePageNow({
+    work: {
+      ...nothing,
+      queued: Array.from({ length: jobs }, (_, i) => entry("queued", { id: `start:${i}` })),
+    },
+    places: [{ name: "Loki Cloud", online: true, placesTaken }],
+    ciJobs: [],
+    ciRead: true,
+    capacity,
+  }).runningLine;
+assert.equal(
+  placed(2, 2),
+  "No AI tool is working now, but 2 sessions on Loki Cloud still hold places there. 2 jobs wait to start.",
+);
+assert.equal(placed(0, 1), "Nothing is running anywhere. 1 job waits to start.");
+assert.equal(placed(null, 0), "Nothing is running anywhere.");
 
 const grouped = groupSessions([
   {

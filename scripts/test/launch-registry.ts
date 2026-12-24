@@ -190,6 +190,27 @@ check("quota uses the reset time from the probe", () => {
   assert(view.reason === "Out of weekly limit, back Thu 24 Dec 07:00.", view.reason);
 });
 
+check("the reset time is in the person's own zone", () => {
+  const view = launchToolState({
+    spec: LAUNCH_TOOLS.find((t) => t.id === "claude")!,
+    entry: entry({
+      id: "claude",
+      probe: {
+        ok: false,
+        at: "2026-12-21T12:00:00.000Z",
+        detail: "You've hit your weekly limit · resets Dec 24, 6am (UTC)",
+      },
+      healthy: false,
+    }),
+    reported: true,
+    turnedOn: DEFAULT_ON,
+    machineOnline: true,
+    now: Date.parse("2026-12-21T12:10:00.000Z"),
+    timeZone: "America/New_York",
+  });
+  assert(view.reason === "Out of weekly limit, back Thu 24 Dec 01:00.", view.reason);
+});
+
 check("a tool that is off says who turned it off, and when", () => {
   const view = (id: string, over: Partial<ProviderInventoryEntry>, turnedOn: string[]) =>
     launchToolState({

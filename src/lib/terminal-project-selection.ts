@@ -29,3 +29,15 @@ export function resolveProjectToTab(
   if (direct) return direct.tab;
   return context.tabs.find((tab) => tab.projectName?.toLowerCase() === lower)?.tab ?? projectOrTab;
 }
+
+/** The project a new task starts on: the first wanted one that can start, else the first that can. */
+export function startProject<T extends { name: string }>(input: {
+  startable: readonly T[];
+  wanted: readonly (string | null | undefined)[];
+}): T | null {
+  for (const name of input.wanted) {
+    const found = name && input.startable.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (found) return found;
+  }
+  return input.startable[0] ?? null;
+}

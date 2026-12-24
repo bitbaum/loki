@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import {
   LANE_LIVE_QUIET_MS,
+  laneOccupancy,
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
   largestHolder,
@@ -22,6 +23,7 @@ import {
 } from "../../src/lib/agent-execution/lane-admission";
 import { builderSlotWaitLine, parseLaneHold } from "../../src/lib/execution-status";
 import { HOME_TAB } from "../../src/lib/home-terminal";
+import { QUIET_COMMAND_MAX_MS } from "../../src/lib/run-progress";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -34,6 +36,8 @@ const NOW = Date.parse("2026-12-06T18:00:00Z");
 const GiB = 1024 ** 3;
 const roomy = { availableBytes: 8 * GiB, swapUsed: 0.1 };
 const limits = { workingMax: 2, liveMax: 3 };
+/** Sessions that print right now. */
+const busySessions = { lastOutputAt: () => NOW, kept: () => false };
 const unknownSessions = { lastOutputAt: () => null, kept: () => false };
 const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
   name,
@@ -125,7 +129,7 @@ check("two working lanes hold a third, but one working and one quiet allow a sta
     { ...lane("fc-ws-b", "running"), tab: "quiet" },
   ];
   const input = { lanes, stoppingSince: new Map(), memory: roomy, now: NOW, limits };
-  const full = admitLane({ ...input, session: unknownSessions });
+  const full = admitLane({ ...input, session: busySessions });
   assert.equal(!full.admit && full.reason, "working-full");
   const session = {
     lastOutputAt: (tab: string) => (tab === "quiet" ? NOW - 180_000 : NOW),
@@ -253,17 +257,16 @@ check("limits: 2 working and 3 live by default; live never below working", () =>
   });
 });
 
-check("quiet lanes with protected work and unlabelled lanes still count as working", () => {
-  const lanes = [
-    { ...lane("fc-ws-quiet", "running"), tab: "quiet" },
-    { ...lane("fc-ws-locked", "running"), tab: "locked" },
-    lane("fc-ws-unknown", "running"),
-  ];
+check("a quiet lane at a heavy step keeps its place; an idle one beside it does not", () => {
+  const lanes = ["quiet", "locked", "printing"].map((tab) => ({
+    ...lane(`fc-ws-${tab}`, "running"),
+    tab,
+  }));
   const verdict = admitLane({
     lanes,
     stoppingSince: new Map(),
     session: {
-      lastOutputAt: () => NOW - LANE_LIVE_QUIET_MS,
+      lastOutputAt: (tab) => (tab === "printing" ? NOW : NOW - LANE_LIVE_QUIET_MS),
       kept: (tab) => tab === "locked",
     },
     memory: roomy,
@@ -273,11 +276,44 @@ check("quiet lanes with protected work and unlabelled lanes still count as worki
   assert.deepEqual(verdict, { admit: false, reason: "working-full", detail: "2 of 2 working" });
 });
 
+check("a session kept open but silent for an hour frees its place for the queue", () => {
+  const lanes = ["shop", "blog"].map((tab) => ({ ...lane(`fc-ws-${tab}`, "running"), tab }));
+  const at = (quietMs: number) =>
+    admitLane({
+      lanes,
+      stoppingSince: new Map(),
+      session: { lastOutputAt: () => NOW - quietMs, kept: () => true },
+      memory: roomy,
+      now: NOW,
+      limits,
+    });
+  assert.equal(at(QUIET_COMMAND_MAX_MS - 1).admit, false, "a long quiet command is work");
+  // The queued job asks again at its next check and gets in.
+  assert.equal(at(QUIET_COMMAND_MAX_MS).admit, true, "both places held by nobody at work");
+});
+
+check("containers nobody holds a session for never fill the working places", () => {
+  const old = [lane("fc-ws-a", "running"), { ...lane("fc-ws-b", "running"), tab: "forgotten" }];
+  assert.deepEqual(laneOccupancy(old, unknownSessions, NOW), { running: 0, working: 0 });
+  // One that has just started is starting, and one with no date is only open.
+  const young = { ...lane("fc-ws-c", "running"), startedAt: NOW - 30_000 };
+  const undated = { ...lane("fc-ws-d", "running"), startedAt: null };
+  assert.deepEqual(laneOccupancy([young, undated], unknownSessions, NOW), {
+    running: 2,
+    working: 1,
+  });
+  // One that does not answer is the watchdog's, and holds its place until then.
+  assert.deepEqual(laneOccupancy([lane("fc-ws-e", "unanswering")], unknownSessions, NOW), {
+    running: 1,
+    working: 1,
+  });
+});
+
 check("the structured hold preserves the reason and presents plain words", () => {
   const v = admitLane({
-    lanes: [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")],
+    lanes: ["a", "b"].map((tab) => ({ ...lane(`fc-ws-${tab}`, "running"), tab })),
     stoppingSince: new Map(),
-    session: unknownSessions,
+    session: busySessions,
     memory: roomy,
     now: NOW,
     limits,

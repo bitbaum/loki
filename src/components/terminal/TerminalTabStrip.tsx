@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { Pin, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { badgeNames } from "./terminal-strip-tabs";
 
 export type TerminalTab = {
   id: string;
@@ -11,6 +12,8 @@ export type TerminalTab = {
   original?: string;
   /** Live agent CLI(s) in this tab — "claude", "grok", "claude+codex". */
   badge?: string;
+  /** What it runs and what it is doing, for the phone's list. */
+  line?: string;
   /** Dot class (`ui-dot-positive` etc). Omit for no status dot. */
   dot?: string;
   /** What the session is doing, when known (terminal-session-status.ts). */
@@ -224,7 +227,9 @@ export function TerminalTabStrip({
               ) : (
                 <>
                   <span className="ui-term-tab-label">{tab.label}</span>
-                  {tab.badge && <span className="ui-term-tab-badge">{tab.badge}</span>}
+                  {tab.badge && (
+                    <span className="ui-term-tab-badge">{badgeNames(tab.badge, undefined)}</span>
+                  )}
                 </>
               )}
               {onTogglePin && (

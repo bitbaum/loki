@@ -18,9 +18,12 @@ import path from "node:path";
 import {
   enableTabMemory,
   forgetTab,
+  noteWorkingTabs,
   rememberTab,
   rememberedTabs,
   restoreTabs,
+  tabsBeforeRestart,
+  takeLostTabs,
 } from "../../desktop/src/main/tab-memory";
 
 let passed = 0;
@@ -72,6 +75,28 @@ async function main(): Promise<void> {
     [...launched].sort().join() === "Center SOM|codex|-,bitbaum|claude|c0ffee",
   );
 
+  // Which sessions are mid-work is written down, so a restart can ask those to
+  // go on. One redraw of a quiet screen is not work, one pause does not end it.
+  const working = () =>
+    rememberedTabs()
+      .filter((t) => t.working)
+      .map((t) => t.tab)
+      .join();
+  const look = (...busy: string[]) => noteWorkingTabs((tab) => busy.includes(tab));
+  look("bitbaum", "Center SOM");
+  check("one look is not enough", working() === "");
+  look("bitbaum");
+  check("a session seen at work twice is at work", working() === "bitbaum");
+  look();
+  check("one quiet moment does not end a turn", working() === "bitbaum");
+  check(
+    "the next start reads it, and when the sessions were last seen",
+    tabsBeforeRestart().tabs.some((t) => t.tab === "bitbaum" && t.working === true) &&
+      Math.abs(Date.now() - tabsBeforeRestart().seenAt) < 60_000,
+  );
+  look();
+  check("a quiet session is not", working() === "");
+
   // Already live (the poller beat us to it): left alone.
   launched.length = 0;
   await restoreTabs({
@@ -104,6 +129,11 @@ async function main(): Promise<void> {
   // Closed on purpose (or the agent exited while the builder stayed up).
   forgetTab("bitbaum", genA2);
   check("a session that really ended is crossed off", rememberedTabs().length === 0);
+
+  // Loki Desktop reopens nothing: what it had open is taken once, to be listed.
+  rememberTab({ tab: "bitbaum", dir: dirA, agent: "claude" });
+  check("what an app that went away had open", takeLostTabs().tabs[0]?.tab === "bitbaum");
+  check("is taken once", takeLostTabs().tabs.length === 0 && rememberedTabs().length === 0);
 
   fs.rmSync(root, { recursive: true, force: true });
   console.log(`\n${passed}/${passed} tab-memory cases passed`);

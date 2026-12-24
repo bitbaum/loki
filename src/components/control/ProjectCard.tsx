@@ -177,7 +177,7 @@ export function ProjectCard({
     if (!agentId) {
       setLocalAgent(null);
       if (project.id) {
-        patchJson(`/api/user-projects/${project.id}`, { agentPref: undefined }).catch(() => {});
+        patchJson(`/api/user-projects/${project.id}`, { agentPref: null }).catch(() => {});
       }
       return;
     }

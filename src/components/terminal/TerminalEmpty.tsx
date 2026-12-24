@@ -58,12 +58,15 @@ function emptyStateHint(input: {
 export function TerminalEmpty({
   gatedMessage,
   offline,
+  taskWaits = false,
   presence,
   scope,
   nothingOpen,
 }: {
   gatedMessage: string | null;
   offline: boolean;
+  /** A project was named: its task can be written now and waits for the builder. */
+  taskWaits?: boolean;
   presence: BuilderPresenceSnapshot;
   scope: {
     source: TerminalSource;
@@ -72,10 +75,11 @@ export function TerminalEmpty({
   };
   nothingOpen: Omit<
     ComponentProps<typeof TerminalNothingOpen>,
-    "source" | "sources" | "onSourceChange"
+    "source" | "sources" | "onSourceChange" | "offline"
   >;
 }) {
-  if (!gatedMessage && !offline) return <TerminalNothingOpen {...scope} {...nothingOpen} />;
+  if (!gatedMessage && (!offline || taskWaits))
+    return <TerminalNothingOpen {...scope} {...nothingOpen} offline={offline} />;
   const hint =
     gatedMessage ?? emptyStateHint({ offline, source: scope.source, presence, tabHint: null });
   return (

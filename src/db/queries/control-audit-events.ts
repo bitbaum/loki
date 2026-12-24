@@ -125,3 +125,56 @@ export async function recordLevelChanges(
       meta: { from, to, channel },
     });
 }
+
+export type MachineMove = {
+  tab: string;
+  /** What the work is called, as its session is ("Loki · Fix the bell"). */
+  title: string;
+  from: "cloud" | "local";
+  to: "cloud" | "local";
+};
+
+/** Work went on, or was started, on another machine: a line in Activity. */
+export function recordMachineMove(userId: string, move: MachineMove): Promise<unknown> {
+  const { tab, title, from, to } = move;
+  return recordControlAuditEvent({
+    userId,
+    event: "machine_move",
+    source: "machines",
+    action: to,
+    tabName: tab,
+    meta: { title: title.slice(0, 200), from, to },
+  });
+}
+
+export async function listMachineMoves(
+  userId: string,
+  since: Date,
+): Promise<(MachineMove & { id: string; at: Date })[]> {
+  const rows = await db
+    .select({
+      id: controlAuditEvents.id,
+      tab: controlAuditEvents.tabName,
+      meta: controlAuditEvents.meta,
+      at: controlAuditEvents.createdAt,
+    })
+    .from(controlAuditEvents)
+    .where(
+      and(
+        eq(controlAuditEvents.userId, userId),
+        eq(controlAuditEvents.event, "machine_move"),
+        gt(controlAuditEvents.createdAt, since),
+      ),
+    )
+    .orderBy(desc(controlAuditEvents.createdAt))
+    .limit(50);
+  const machine = (v: unknown) => (v === "cloud" || v === "local" ? v : null);
+  return rows.flatMap((r) => {
+    const meta = (r.meta ?? {}) as Record<string, unknown>;
+    const from = machine(meta.from);
+    const to = machine(meta.to);
+    if (!r.tab || !from || !to) return [];
+    const title = typeof meta.title === "string" && meta.title ? meta.title : r.tab;
+    return [{ id: r.id, at: r.at, tab: r.tab, title, from, to }];
+  });
+}

@@ -4,7 +4,7 @@ import { useShownTerminal } from "./use-shown-terminal";
 import { isWorkLink } from "@/lib/terminal-links";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { stripTerminalReports } from "@/lib/terminal-reports";
-import { keystrokeWrites } from "@/lib/session-keystrokes";
+import { keystrokeWrites, pasteAsBlock } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -421,6 +421,7 @@ function watchTerminalOutput(
 export function TerminalView({
   transport,
   interactive = false,
+  aiTool = false,
   onStatus,
   onSend,
   fill = false,
@@ -446,6 +447,8 @@ export function TerminalView({
    *  about being live, and takes the keyboard back when it is shown again. */
   shown?: boolean;
   transport: TerminalTransport;
+  /** An AI tool runs here, not a plain shell: pasted lines go in as one block. */
+  aiTool?: boolean;
   /** Where the whole conversation is, offered when a swipe runs out of
    *  terminal (the session's Chat view). */
   onShowChat?: () => void;
@@ -515,9 +518,11 @@ export function TerminalView({
   const fontOverride = font.size;
   const termRef = useRef<import("@xterm/xterm").Terminal | null>(null);
   const onActivateRef = useRef(onActivate);
+  const aiToolRef = useRef(aiTool);
   const autoFocusRef = useRef(autoFocus);
   useEffect(() => {
     onActivateRef.current = onActivate;
+    aiToolRef.current = aiTool;
     autoFocusRef.current = autoFocus;
   });
   const press = usePressVerb();
@@ -807,7 +812,7 @@ export function TerminalView({
         ? term.onData((data) => {
             const keys = stripTerminalReports(data); // query answers are not keys
             if (!keys || oldLineRef.current(keys)) return;
-            inputBuffer += keys;
+            inputBuffer += aiToolRef.current ? pasteAsBlock(keys) : keys;
             void flushInput();
           })
         : null;
