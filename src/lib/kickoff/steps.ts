@@ -5,7 +5,7 @@ import { z } from "zod";
 import { upsertWidgetToken } from "@/db/queries/widget-tokens";
 import { appUrl } from "@/lib/email";
 import { planSiteCd } from "@/lib/site-cd";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
 import { isSiteOperator } from "@/db/queries/users";
 import {
@@ -279,9 +279,7 @@ export async function provisionStep(
   const upBefore = await getUserProjectByEntityId(userId, id);
   const gitUrlBefore = project.gitUrl ?? upBefore?.gitUrl ?? null;
   const write = await getRepoWriteToken(userId, {
-    lokiKept:
-      gitUrlBefore !== null &&
-      lokiKeepsCode({ gitUrl: gitUrlBefore, codeCustody: upBefore?.codeCustody ?? null }),
+    lokiKept: lokiKeepsRepo(gitUrlBefore, upBefore),
   });
   if (!write) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
@@ -487,7 +485,8 @@ export async function registerCdStep(
     return json({ error: "No user_projects row for this entity — cannot record liveUrl." }, 400);
   }
 
-  const token = (await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(up) }))?.token ?? null;
+  const token =
+    (await getRepoWriteToken(userId, { lokiKept: lokiKeepsRepo(gitUrl, up) }))?.token ?? null;
   if (!token) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
   }

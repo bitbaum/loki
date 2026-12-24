@@ -23,7 +23,7 @@ import { getCommandById } from "@/db/queries/pending-commands";
 import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { getSiteForProject, setSiteState } from "@/db/queries/sites";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { deprovisionGithubRepo, repoSlug, setGithubRepoVisibility } from "@/lib/github-provision";
 import { requestRetireSite } from "@/lib/hosted-runner/provision";
 import { RETIRE_MODES, REPO_ACTIONS, defaultRepoAction } from "@/lib/hosted-runner/retire-site";
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   };
   if (confirm && repoAction !== "keep" && gitUrl) {
     const write = await getRepoWriteToken(userId, {
-      lokiKept: lokiKeepsCode({ gitUrl, codeCustody: userProject?.codeCustody ?? null }),
+      lokiKept: lokiKeepsRepo(gitUrl, userProject),
     });
     if (!write) {
       repoResult = {

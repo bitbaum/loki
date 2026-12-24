@@ -2,7 +2,7 @@ import { and, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userProjects } from "@/db/schema";
 import { getProjectCore } from "@/db/queries/projects";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { findCodeCustodyByGitUrl } from "@/db/queries/user-projects";
 import { parseGithubRepoUrl } from "@/lib/github-provision";
 import { checkProjectSiteDeployment } from "@/lib/site-cd-register";
@@ -45,7 +45,7 @@ export async function reconcileSiteLiveUrl(
   const token =
     (
       await getRepoWriteToken(userId, {
-        lokiKept: lokiKeepsCode({ gitUrl: project.gitUrl, codeCustody: custody }),
+        lokiKept: lokiKeepsRepo(project.gitUrl, { gitUrl: project.gitUrl, codeCustody: custody }),
       }).catch(() => null)
     )?.token ?? null;
   if (!token) return "skipped";

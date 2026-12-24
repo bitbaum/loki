@@ -20,7 +20,7 @@ assert.doesNotMatch(
 );
 
 // The check and the step use the same token rule.
-assert.match(route, /getRepoWriteToken\(userId, \{ lokiKept: lokiKeepsCode\(up\) \}\)/);
+assert.match(route, /getRepoWriteToken\(userId, \{ lokiKept: lokiKeepsRepo\(gitUrl, up\) \}\)/);
 
 // No GitHub account: answered as a state, with the sentence and the flag.
 assert.match(

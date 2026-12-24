@@ -3,7 +3,9 @@
  * server's org token.
  * Run: npx tsx scripts/test/github-org-token.ts
  */
-import { lokiKeepsCode, mayUseOrgToken, pickRepoWriteToken } from "@/lib/github-org-token";
+import { lokiKeepsRepo, mayUseOrgToken, pickRepoWriteToken } from "@/lib/github-org-token";
+import { readFileSync } from "node:fs";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 const org = pickRepoWriteToken("org-tok", "user-tok");
 if (!org || org.source !== "org" || org.token !== "org-tok") {
@@ -32,20 +34,54 @@ if (mayUseOrgToken(false, { lokiKept: false })) {
   throw new Error("explicitly not Loki-kept is the same as not saying so");
 }
 
-// What counts as code Loki keeps: a project with no repository yet (the one
-// about to be created is Loki's), or one whose custody says so. A linked
-// repository with no custody recorded is the person's own — it was linked by
-// hand, and nothing proves Loki made it.
-if (!lokiKeepsCode(null)) throw new Error("no project row yet → the repo to create is Loki's");
-if (!lokiKeepsCode({ gitUrl: null })) throw new Error("no repository yet → Loki's to create");
-if (!lokiKeepsCode({ gitUrl: "https://github.com/bitbaum/x", codeCustody: "loki" })) {
-  throw new Error("custody loki → Loki keeps it");
-}
-if (lokiKeepsCode({ gitUrl: "https://github.com/bitbaum/orangecat", codeCustody: null })) {
-  throw new Error("a linked repo with no custody is the person's — never the org token");
-}
-if (lokiKeepsCode({ gitUrl: "https://github.com/me/x", codeCustody: "own" })) {
-  throw new Error("custody own → the person's token only");
+// What counts as code Loki keeps: the repository the row itself links, with
+// custody "loki" recorded on it. Everything else is the person's own.
+const kept = { gitUrl: "https://github.com/bitbaum/x", codeCustody: "loki" };
+for (const same of ["https://github.com/bitbaum/x", "git@github.com:Bitbaum/X.git"]) {
+  if (!lokiKeepsRepo(same, kept)) throw new Error(`custody loki → Loki keeps ${same}`);
 }
 
-console.log("✓ github org token");
+// Two accounts. Ana's row says Loki keeps `x`. Ben owns a project with no
+// repository on its row. Neither can name a repository that is not theirs.
+const ben = { gitUrl: null, codeCustody: null };
+const refused: [string, string | null, Parameters<typeof lokiKeepsRepo>[1]][] = [
+  ["no row", "https://github.com/bitbaum/y", null],
+  ["an address the row does not hold", "https://github.com/bitbaum/y", ben],
+  ["custody of x says nothing about y", "https://github.com/bitbaum/y", kept],
+  ["custody without an address", "https://github.com/bitbaum/y", { codeCustody: "loki" }],
+  ["no address asked", null, kept],
+  ["linked, no custody", kept.gitUrl, { gitUrl: kept.gitUrl, codeCustody: null }],
+  ["custody own", kept.gitUrl, { gitUrl: kept.gitUrl, codeCustody: "own" }],
+];
+for (const [why, url, row] of refused) {
+  if (lokiKeepsRepo(url, row)) throw new Error(`${why}: never the org token`);
+}
+
+// Custody does not travel to the next address: the write keeps it only while
+// the address stays the same repository.
+const queries = readFileSync("src/db/queries/user-projects.ts", "utf8");
+if ((queries.match(/codeCustody: custodyForRepo\(/g) ?? []).length !== 2) {
+  throw new Error("both writers of a repository address reset custody");
+}
+
+async function custodyIsCleared() {
+  // The module opens a lazy pool; nothing connects.
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { custodyForRepo } = await import("@/db/queries/user-projects");
+  const set = new PgDialect().sqlToQuery(custodyForRepo(" https://github.com/Bitbaum/X.git "));
+  if (!/^case when .* = \$1 then .*"code_custody" else null end$/.test(set.sql)) {
+    throw new Error(`unexpected custody update: ${set.sql}`);
+  }
+  if (set.params[0] !== "https://github.com/bitbaum/x") throw new Error(String(set.params[0]));
+}
+
+void custodyIsCleared().then(
+  () => {
+    console.log("✓ github org token");
+    process.exit(0);
+  },
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

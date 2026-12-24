@@ -51,7 +51,7 @@ export type RepoWriteScope = {
   /**
    * The write concerns code Loki keeps: creating a repository for a project
    * that has none, or acting on one whose custody is "loki". The caller
-   * derives this from the project row (`lokiKeepsCode`), never from the
+   * derives this from the project row (`lokiKeepsRepo`), never from the
    * request.
    */
   lokiKept?: boolean;
@@ -66,18 +66,22 @@ export function mayUseOrgToken(entitled: boolean, scope: RepoWriteScope = {}): b
 }
 
 /**
- * Does Loki keep this project's code — i.e. may the org token act on its
- * repository for the person who owns the project? True when the project has
- * no repository yet (the one about to be created will be Loki's) or its
- * custody says so. A linked repository with no custody recorded is the
- * person's own.
+ * May the org token act on THIS repository for the person who owns the row?
+ *
+ * The strict question, for every write or read on a repository that already
+ * exists. Custody is recorded on the project row, and an address can also
+ * stand on the entity or in a run's own words: the row's custody speaks only
+ * for the repository the row itself links. No address, no row, or another
+ * repository is a no, never a "not created yet".
  */
-export function lokiKeepsCode(
-  project: { gitUrl?: string | null; codeCustody?: string | null } | null | undefined,
+export function lokiKeepsRepo(
+  repoUrl: string | null | undefined,
+  row: { gitUrl?: string | null; codeCustody?: string | null } | null | undefined,
 ): boolean {
-  if (!project) return true;
-  if (!project.gitUrl) return true;
-  return project.codeCustody === "loki";
+  if (row?.codeCustody !== "loki") return false;
+  const asked = parseGithubRepo(repoUrl);
+  const kept = parseGithubRepo(row.gitUrl);
+  return !!asked && !!kept && asked.slug.toLowerCase() === kept.slug.toLowerCase();
 }
 
 /**
@@ -102,6 +106,7 @@ export async function getRepoWriteToken(
   );
 }
 
+import { parseGithubRepo } from "@/lib/github-repo-ref";
 import type { OrgTokenHealth } from "@/lib/github-org-token-words";
 export { orgTokenHealthWords, type OrgTokenHealth } from "@/lib/github-org-token-words";
 

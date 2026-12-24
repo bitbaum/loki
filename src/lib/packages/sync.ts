@@ -28,7 +28,7 @@
 import { GITHUB_API_BASE } from "@/lib/github-api";
 import { GITHUB_REPO_OWNER } from "@/config/github-owner";
 import { parseGithubRepo, type RepoRef } from "@/lib/github-repo-ref";
-import { getOrgGithubToken, lokiKeepsCode, mayUseOrgToken } from "@/lib/github-org-token";
+import { getOrgGithubToken, lokiKeepsRepo, mayUseOrgToken } from "@/lib/github-org-token";
 import { getGithubToken } from "@/lib/github-token";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -313,7 +313,9 @@ export async function repoTokenPicker(
       repoOwner: ref.owner,
       orgOwner: GITHUB_REPO_OWNER,
       orgToken,
-      orgAllowed: mayUseOrgToken(entitled, { lokiKept: lokiKeepsCode(project) }),
+      orgAllowed: mayUseOrgToken(entitled, {
+        lokiKept: lokiKeepsRepo(`https://github.com/${ref.slug}`, project),
+      }),
       userToken,
     });
 }

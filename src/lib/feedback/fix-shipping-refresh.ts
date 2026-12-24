@@ -16,7 +16,7 @@ import {
   relationFromCompare,
 } from "@/lib/feedback/served-release";
 import { GITHUB_API_BASE } from "@/lib/github-api";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { findCodeCustodyByGitUrl } from "@/db/queries/user-projects";
 import { stampRunFix } from "@/db/queries/orchestration-runs";
 import { decideAutoShip, prOwnership } from "@/lib/feedback/auto-ship";
@@ -417,7 +417,10 @@ export async function refreshFixShipping(input: FixRefreshInput): Promise<FixShi
         ? await findCodeCustodyByGitUrl(input.userId, input.gitUrl).catch(() => null)
         : null;
       const picked = await getRepoWriteToken(input.userId, {
-        lokiKept: lokiKeepsCode({ gitUrl: input.gitUrl ?? null, codeCustody: custody }),
+        lokiKept: lokiKeepsRepo(`https://github.com/${ref.owner}/${ref.repo}`, {
+          gitUrl: input.gitUrl,
+          codeCustody: custody,
+        }),
       });
       if (!picked) fix = claimed;
       else {
