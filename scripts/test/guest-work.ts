@@ -24,6 +24,7 @@ import {
   limitsFor,
   ROOM_IMAGE,
   sealProblems,
+  stricterFilter,
   type SealLimits,
 } from "../../desktop/src/main/guest/seal";
 
@@ -142,6 +143,24 @@ for (const tool of ["podman", "docker"] as const) {
     "the command is one word, after the image",
   );
 }
+// Podman's filter loses what Docker's refuses, wherever it was allowed.
+const filter = stricterFilter({
+  defaultAction: "SCMP_ACT_ERRNO",
+  syscalls: [
+    { names: ["read", "unshare", "clone"], action: "SCMP_ACT_ALLOW" },
+    { names: ["mount"], action: "SCMP_ACT_ALLOW" },
+  ],
+});
+assert.equal(filter.defaultAction, "SCMP_ACT_ERRNO");
+assert.deepEqual(
+  filter.syscalls!.map((r) => [r.names!.join(), r.action, r.args !== undefined]),
+  [
+    ["read", "SCMP_ACT_ALLOW", false],
+    ["clone", "SCMP_ACT_ALLOW", true],
+    ["clone3", "SCMP_ACT_ERRNO", false],
+  ],
+);
+
 const made = () => ({
   Config: { User: "65534:65534", Env: ["PATH=/bin", "HOME=/job/home", "HTTP_PROXY="] },
   HostConfig: {

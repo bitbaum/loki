@@ -10,6 +10,7 @@ import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { useFetch } from "@/hooks/use-fetch";
 import { deleteJson } from "@/lib/api/fetch";
+import { formatViewerDateTime } from "@/lib/dates";
 
 const C = MACHINES_COPY.sharing;
 const SHARES = "/api/machines/shares";
@@ -53,7 +54,7 @@ export function SharedWithMe({ openShare }: { openShare?: string | null }) {
             {C.guestGets.map((line) => (
               <p key={line}>{line}</p>
             ))}
-            {open.endsAt && <p>{C.until(new Date(open.endsAt).toLocaleString())}</p>}
+            {open.endsAt && <p>{C.until(formatViewerDateTime(open.endsAt))}</p>}
             <button
               type="button"
               className="ui-btn-secondary min-h-11"

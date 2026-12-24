@@ -8,6 +8,7 @@ import { MACHINES_COPY } from "@/config/machines";
 import { useFetch } from "@/hooks/use-fetch";
 import { deleteJson, patchJson, postJson } from "@/lib/api/fetch";
 import { GUEST_WORK_COPY } from "@/config/guest-work";
+import { formatViewerDateTime } from "@/lib/dates";
 import type { OwnerShare, ShareMode } from "@/lib/machines/shares";
 
 import { GuestWorkPanel } from "./GuestWork";
@@ -180,7 +181,7 @@ function OneShare({ share, onChange }: { share: OwnerShare; onChange: () => void
             {share.state !== "active"
               ? C.waiting
               : share.expiresAt
-                ? C.activeUntil(new Date(share.expiresAt).toLocaleString())
+                ? C.activeUntil(formatViewerDateTime(share.expiresAt))
                 : C.active}
           </span>
         </span>

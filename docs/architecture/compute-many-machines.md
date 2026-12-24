@@ -275,7 +275,8 @@ running, done, failed, stopped, refused.
 `desktop/src/main/guest/seal.ts`: one throw-away container per job, by rootless
 Podman, else Docker, from one official image named by its digest.
 
-- No network, no capability, no new privileges, the default system call filter,
+- No network, no capability, no new privileges, a system call filter (Docker's
+  own; Podman's lets a job make a new user space, so it is made as strict),
   a read-only system, the user "nobody", nothing of the runner's environment.
 - Half the processors, at most half the memory and 6 GB, 512 processes, 30
   minutes, 512,000 characters of output.
