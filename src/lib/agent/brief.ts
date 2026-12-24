@@ -181,7 +181,8 @@ export async function buildFleetBrief(userId: string): Promise<Directive[]> {
     { ORCH_STATE },
     { FEEDBACK_STATUS },
     { DAY_MS },
-    { timeLabel, agoLabel, excerpt },
+    { agoLabel, excerpt },
+    { timeLabel },
   ] = await Promise.all([
     import("@/db/queries/orchestration-runs"),
     import("@/db/queries/site-feedback"),
@@ -193,6 +194,7 @@ export async function buildFleetBrief(userId: string): Promise<Directive[]> {
     import("@/lib/constants/statuses"),
     import("@/lib/constants/time"),
     import("@/lib/agent/fact-utils"),
+    import("@/lib/agent/when-labels"),
   ]);
 
   const [waiting, errored, byState, feedback, access, approvals, alerts, shared] =

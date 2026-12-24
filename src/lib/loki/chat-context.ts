@@ -3,7 +3,7 @@
  * chat turns (same getProjectContext as dispatch, without sending work to the runner).
  */
 import { USER_MESSAGE_MARKER } from "@/lib/loki/chat-scope";
-import { loadPicture } from "@/lib/awareness/load";
+import { FOR_AN_ANSWER, loadPicture } from "@/lib/awareness/load";
 import { asksForPicture, pictureWords } from "@/lib/awareness/next-step";
 import { getProjectContext } from "@/db/queries/project-context";
 import { renderProjectContextBlock } from "@/lib/orchestration";
@@ -26,21 +26,25 @@ export async function buildLokiChatPrompt(
   userId: string,
   userMessage: string,
   projectKey: string | null,
+  /** The asker's zone, for the times in the facts. */
+  timeZone?: string,
 ): Promise<string> {
   // Asked how things stand, Loki answers from what is read now (R92).
-  const picture = asksForPicture(userMessage)
-    ? await loadPicture(userId).then(
-        (p) => pictureWords(p),
-        () => null,
-      )
-    : null;
+  const [picture, ctx] = await Promise.all([
+    asksForPicture(userMessage)
+      ? loadPicture(userId, FOR_AN_ANSWER).then(
+          (p) => pictureWords(p, timeZone),
+          () => null,
+        )
+      : null,
+    projectKey ? getProjectContext(userId, projectKey).catch(() => null) : null,
+  ]);
   const live = picture
-    ? `[Facts for this answer. Say a time read where it matters, and say what is unknown.]\n${picture}\n`
+    ? `[Facts for this answer, read just now. Use the few that answer the question; say so when one that matters is unknown.]\n${picture}\n`
     : null;
   const bare = live ? [live, USER_MESSAGE_MARKER, userMessage].join("\n") : userMessage;
   if (!projectKey) return bare;
 
-  const ctx = await getProjectContext(userId, projectKey).catch(() => null);
   const block = renderProjectContextBlock(ctx ?? undefined);
   if (!block) return bare;
 

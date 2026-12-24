@@ -50,7 +50,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   });
   assert.deepEqual(
     lines.map((l) => [l.id, l.text, l.aside]),
-    [["being-built", "Nothing is being built right now.", "Checked 08:55."]],
+    [["being-built", "Nothing is running right now.", "Checked 08:55."]],
   );
 }
 
@@ -67,7 +67,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
     clock,
   });
   assert.equal(lines.length, 1);
-  assert.equal(lines[0]!.text, "Redesign on Claude Code, g-latitudee7470.");
+  assert.equal(lines[0]!.text, "Loki: Redesign on Claude Code, g-latitudee7470.");
   assert.doesNotMatch(lines[0]!.text, /your computer|this computer/i);
 }
 
