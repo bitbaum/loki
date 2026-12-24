@@ -14,6 +14,7 @@ import { callTextDetailed } from "@/lib/groq";
 import { stripReasoning } from "@/lib/agent/llm";
 import { freeDayCapacityTokens } from "@/lib/ai/free-capacity";
 import { reachableLinks } from "@/lib/widget-chat/reachable";
+import { PICTURE_TOKENS_ESTIMATE } from "@/lib/feedback/verify-live-rules";
 import { recordVisitorSpend, visitorPoolAllows } from "@/lib/widget-chat/visitor-pool";
 import { appUrl } from "@/lib/email";
 import { getStudioCommission, type StudioCommissionContract } from "@/lib/studio-commission";
@@ -116,12 +117,14 @@ async function readPictures(images: string[], question: string): Promise<string 
   if (!parts.length) return null;
   try {
     const { text } = await analyzeImages({
+      payer: "caller-books",
       systemPrompt: VISITOR_VISION_SYSTEM,
       prompt: question.slice(0, 500) || "Describe what this picture shows.",
       images: parts,
       maxTokens: 400,
       timeoutMs: 30_000,
     });
+    recordVisitorSpend(PICTURE_TOKENS_ESTIMATE * parts.length);
     return text.trim() || null;
   } catch (e) {
     console.warn("[widget-chat] pictures unread:", e instanceof Error ? e.message : e);
@@ -249,6 +252,7 @@ export async function POST(req: NextRequest) {
       conciergePrompt(data.history ?? [], data.message + pictureNote(pictures, images.length)),
       {
         feature: "widget-chat",
+        payer: "caller-books",
         systemPrompt:
           conciergeSystemPrompt(renderConciergeFacts(map, await studioContract()), {
             url: data.url,
@@ -348,6 +352,7 @@ async function intakeTurn(data: ChatInput): Promise<NextResponse> {
       intakePrompt(history, data.message, pictureNote(pictures, images.length)),
       {
         feature: "widget-chat",
+        payer: "caller-books",
         systemPrompt: intakeSystemPrompt(studio, purpose, { url: data.url, title: data.pageTitle }),
         maxTokens: 1600,
         temperature: 0.3,

@@ -119,6 +119,7 @@ function clampFields(value: unknown): unknown {
  * Throws on Groq/parse failure — callers map that to a 502.
  */
 export async function extractProjectProfile(
+  userId: string,
   projectName: string,
   sourceText: string,
 ): Promise<ExtractedProfile> {
@@ -130,6 +131,7 @@ export async function extractProjectProfile(
     try {
       raw = await callGroqText(prompt, {
         feature: "project-brief",
+        payer: { userId },
         systemPrompt: SYSTEM_PROMPT,
         // The fast model is a REASONING model: its hidden thinking is billed
         // against this same ceiling. Twenty keys at up to 400 chars is ~2k
@@ -181,12 +183,14 @@ Omit any key you have no basis for. Write in the same language as the source tex
  * budget on its own. Same key definitions, same clamping, same schema subset.
  */
 export async function extractReachProfile(
+  userId: string,
   projectName: string,
   sourceText: string,
 ): Promise<ExtractedProfile> {
   const prompt = `Project name: ${projectName}\n\nSource text:\n${sourceText.slice(0, 12_000)}`;
   const raw = await callGroqText(prompt, {
     feature: "project-brief",
+    payer: { userId },
     systemPrompt: REACH_SYSTEM_PROMPT,
     maxTokens: 300,
     temperature: 0.2,
@@ -262,6 +266,7 @@ Rules:
 
 /** Diff current fields against an updated doc → a patch (changed fields + proposed new ones). Throws on Groq/parse failure. */
 export async function reconcileProfile(
+  userId: string,
   projectName: string,
   currentFields: Record<string, string>,
   newDoc: string,
@@ -276,6 +281,7 @@ export async function reconcileProfile(
     try {
       raw = await callGroqText(prompt, {
         feature: "project-brief",
+        payer: { userId },
         systemPrompt: RECONCILE_SYSTEM,
         maxTokens: 1600,
         temperature: 0.2,
@@ -297,13 +303,18 @@ export async function reconcileProfile(
 }
 
 /** Extract an ordered build roadmap (milestones) from spec text. Throws on Groq/parse failure. */
-export async function extractRoadmap(projectName: string, sourceText: string): Promise<Roadmap> {
+export async function extractRoadmap(
+  userId: string,
+  projectName: string,
+  sourceText: string,
+): Promise<Roadmap> {
   const prompt = `Project name: ${projectName}\n\nSpec:\n${sourceText.slice(0, 12_000)}`;
   let raw = "";
   for (let attempt = 0; ; attempt++) {
     try {
       raw = await callGroqText(prompt, {
         feature: "project-brief",
+        payer: { userId },
         systemPrompt: ROADMAP_SYSTEM,
         // Reasoning tokens share this ceiling — see extractProjectProfile.
         maxTokens: 2500,

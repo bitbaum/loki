@@ -249,10 +249,12 @@ export async function recordAiSpend(
   userId: string,
   tokens: number,
   now = new Date(),
+  /** 0 for a helper that is not an answer of its own (lib/ai-budget/payer). */
+  turns = 1,
 ): Promise<void> {
   try {
     const { recordSpend } = await ledger();
-    await recordSpend(userId, tokens > 0 ? tokens : ESTIMATED_TURN_TOKENS, now);
+    await recordSpend(userId, tokens > 0 ? tokens : ESTIMATED_TURN_TOKENS, now, turns);
   } catch (e) {
     console.error("[ai-budget] record failed:", e instanceof Error ? e.message : e);
   }

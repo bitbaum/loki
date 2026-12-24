@@ -8,6 +8,7 @@ import { fetchAttributesByEntityIds } from "@/db/queries/utils";
 import { GITHUB_API_BASE } from "@/lib/github-api";
 import { HTTP_TIMEOUT_SHORT_MS } from "@/lib/constants/time";
 import { readAgentDocs } from "@/lib/agent-notes";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 // Repo → profile. The project's own README (plus its agent notes, AGENTS.md first)
 // already says what the project is — websites and repos hold the context,
@@ -92,8 +93,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   let profile;
   try {
-    profile = await extractProjectProfile(project.name, source);
+    profile = await extractProjectProfile(userId, project.name, source);
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return NextResponse.json({ error: spent }, { status: 429 });
     return NextResponse.json(
       {
         error: "Could not extract a profile from the repo docs. Try again in a moment.",

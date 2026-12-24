@@ -14,6 +14,7 @@ import { getBeaconSettings } from "@/db/queries/beacon-settings";
 import { CROSS_SITE_REFUSAL, isCrossSiteWrite } from "@/lib/auth/same-origin";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { voiceRefusal, voiceUseOf } from "@/lib/voice/voice-allowance";
 
 const execFileAsync = promisify(execFile);
 
@@ -181,6 +182,9 @@ export async function POST(req: NextRequest) {
   if (audio.size > MAX_AUDIO_BYTES) {
     return NextResponse.json({ error: "Recording too large (max 120 MB)." }, { status: 413 });
   }
+
+  const refusal = await voiceRefusal(userId, voiceUseOf(audio.size));
+  if (refusal) return NextResponse.json({ error: refusal }, { status: 429 });
 
   const { whisperModel: model, provider } = await readTranscriptionSettings();
 

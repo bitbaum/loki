@@ -94,16 +94,23 @@ export async function changesLeft(userId: string, siteId: string): Promise<numbe
   return Math.max(0, FIRST_SITE.changesPerSite - used);
 }
 
-/** The production model call: Groq's strong model, named in the AI ledger. */
-export const askSiteModel: AskModel = (system, prompt, { attempt }) =>
-  callGroqText(prompt, {
-    feature: "site-write",
-    systemPrompt: system,
-    model: GROQ_STRONG_MODEL,
-    maxTokens: 5000,
-    temperature: attempt === 0 ? 0.4 : 0.6,
-    timeoutMs: 60_000,
-  });
+/**
+ * The production model call: Groq's strong model, named in the AI ledger and
+ * booked to the account whose site it writes. Not asked again per call: how
+ * many builds an account may start is decided above, before the first one.
+ */
+export const siteModelFor =
+  (userId: string): AskModel =>
+  (system, prompt, { attempt }) =>
+    callGroqText(prompt, {
+      feature: "site-write",
+      payer: { userId, admitted: true },
+      systemPrompt: system,
+      model: GROQ_STRONG_MODEL,
+      maxTokens: 5000,
+      temperature: attempt === 0 ? 0.4 : 0.6,
+      timeoutMs: 60_000,
+    });
 
 function dbSink(buildId: string, siteId: string, userId: string): BuildSink {
   return {
@@ -203,7 +210,7 @@ export async function startFirstSite(
     kind: "first",
     request: input.words.trim(),
   });
-  const ask = deps.ask ?? askSiteModel;
+  const ask = deps.ask ?? siteModelFor(userId);
   const sink = dbSink(build.id, made.siteId, userId);
   return {
     ok: true,
@@ -254,7 +261,7 @@ export async function startSiteChange(
   // the checker must count them as said, or it would take them off again.
   const contact = contactFacts(contactOf(current.spec as SiteSpec));
   const facts = [...earlier, contact, request.trim()].filter(Boolean).join("\n\n");
-  const ask = deps.ask ?? askSiteModel;
+  const ask = deps.ask ?? siteModelFor(userId);
   const sink = dbSink(build.id, site.id, userId);
   return {
     ok: true,

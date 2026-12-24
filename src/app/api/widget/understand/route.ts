@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
       }),
       {
         feature: "widget-understand",
+        payer: "caller-books",
         systemPrompt: WALK_READ_SYSTEM,
         // One call per spoken note, read by the person before anything is
         // built: the fast model copied "look at all these things" back

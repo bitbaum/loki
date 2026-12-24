@@ -45,6 +45,7 @@ import {
   PROVISION_TEMPLATE_IDS,
   inferProvisionTemplate,
 } from "@/config/project-templates";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 import { extractProjectProfile, applyProjectProfile, extractRoadmap } from "@/lib/project-brief";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
 import { pastedText } from "@/lib/api/pasted-text";
@@ -118,7 +119,7 @@ export async function briefStep(
 
   let profile;
   try {
-    profile = await extractProjectProfile(project.name, input.text);
+    profile = await extractProjectProfile(userId, project.name, input.text);
   } catch (e) {
     console.error("[brief] profile extraction failed:", e instanceof Error ? e.message : e);
     return json(
@@ -173,8 +174,10 @@ export async function roadmapStep(
 
   let roadmap;
   try {
-    roadmap = await extractRoadmap(project.name, input.text);
+    roadmap = await extractRoadmap(userId, project.name, input.text);
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return json({ error: spent }, 429);
     return json(
       {
         error: "Could not extract a roadmap from that text. Try again in a moment.",

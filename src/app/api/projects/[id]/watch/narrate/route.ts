@@ -72,6 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }),
       {
         feature: "watch-narrate",
+        payer: "caller-books",
         systemPrompt: NARRATION_SYSTEM,
         maxTokens: 300,
         temperature: 0.2,

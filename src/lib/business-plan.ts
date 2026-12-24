@@ -116,6 +116,7 @@ export async function generateBusinessPlan(
     try {
       raw = await callGroqText(context.slice(0, 14_000), {
         feature: "business-plan",
+        payer: { userId },
         systemPrompt: SYSTEM_PROMPT,
         maxTokens: 2200,
         temperature: 0.3,

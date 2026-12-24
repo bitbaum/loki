@@ -114,6 +114,7 @@ Rules:
  * it's deterministically testable). Returns null when nothing should be queued.
  */
 export async function extractActionProposal(
+  userId: string,
   userMessage: string,
   nowISO: string,
 ): Promise<ExtractedProposal | null> {
@@ -124,6 +125,7 @@ export async function extractActionProposal(
 
   const raw = await callGroqText(`Current time: ${nowISO}\n\nMessage:\n${text}`, {
     feature: "proposal-extract",
+    payer: { userId },
     systemPrompt: SYSTEM_PROMPT,
     model: GROQ_FAST_MODEL,
     maxTokens: 300,

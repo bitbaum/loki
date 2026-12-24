@@ -26,7 +26,7 @@ export async function fillProfileFromHandoff(
   const description = intent.entity.description?.trim();
   if (!description || description.length < 40) return;
   try {
-    const profile = await extractProjectProfile(intent.entity.title, description);
+    const profile = await extractProjectProfile(userId, intent.entity.title, description);
     // The deterministic pass above already owns these; the model must not
     // overwrite a stated fact with an inferred one.
     delete profile.status;

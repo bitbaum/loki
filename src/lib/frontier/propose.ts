@@ -269,6 +269,7 @@ export async function generateProposals(
     // the judges run on different models and so draw on different buckets.
     raw = await callGroqText(user, {
       feature: "frontier-propose",
+      payer: "loki",
       systemPrompt: GENERATE_SYSTEM,
       maxTokens: 4000,
       temperature: 0.4,
@@ -387,6 +388,7 @@ async function runJudge(drafts: DraftProposal[], judge: Judge): Promise<JudgeRun
   try {
     raw = await callGroqText(user, {
       feature: "frontier-judge",
+      payer: "loki",
       systemPrompt: CRITIQUE_SYSTEM,
       maxTokens: judge.maxTokens,
       temperature: 0.1,

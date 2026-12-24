@@ -389,7 +389,13 @@ async function tick(userId: string): Promise<boolean> {
         "task_started",
         `Hosted analysis — ${p.task.slice(0, 120)}`,
       );
-      const res = await analyzeRepo({ gitUrl: p.gitUrl, task: p.task, projectContext: ctx, token });
+      const res = await analyzeRepo({
+        userId,
+        gitUrl: p.gitUrl,
+        task: p.task,
+        projectContext: ctx,
+        token,
+      });
       if (res.ok) {
         await markCommandExecuted(cmd.id, userId, { ok: true, text: res.report });
         await logResult(userId, p.projectKey, p.task, { ok: true, kind: "analysis" });

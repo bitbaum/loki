@@ -35,6 +35,7 @@ import {
   reviseUser,
   targetBlock,
 } from "@/lib/walkthrough/revise";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 /**
  * /api/v1/projects/:id/walkthrough — a project's walkthrough: what a person
@@ -166,13 +167,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
       answer = await callGroqText(reviseUser(was, body.comment, target), {
         feature: "walkthrough-revise",
+        payer: { userId: ctx.userId },
         systemPrompt: REVISE_SYSTEM,
         model: GROQ_STRONG_MODEL,
         maxTokens: 3000,
         temperature: attempt === 0 ? 0.2 : 0.4,
         timeoutMs: 30_000,
       });
-    } catch {
+    } catch (e) {
+      const spent = aiShareSpent(e);
+      if (spent) return jsonError(spent, 429, { code: "share-spent" });
       return jsonError("No AI answered just now. Your comment is not lost: send it again.", 503, {
         code: "no-model",
       });
@@ -240,13 +244,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     try {
       answer = await callGroqText(draftUser(ctx.idea.name, body.brief), {
         feature: "walkthrough-draw",
+        payer: { userId: ctx.userId },
         systemPrompt: DRAFT_SYSTEM,
         model: GROQ_STRONG_MODEL,
         maxTokens: 6000,
         temperature: attempt === 0 ? 0.3 : 0.5,
         timeoutMs: 60_000,
       });
-    } catch {
+    } catch (e) {
+      const spent = aiShareSpent(e);
+      if (spent) return jsonError(spent, 429, { code: "share-spent" });
       return jsonError("No AI answered just now. Your words are not lost: send them again.", 503, {
         code: "no-model",
       });

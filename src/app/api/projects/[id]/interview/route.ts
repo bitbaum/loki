@@ -57,6 +57,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // Tailoring is best-effort by construction (see project-interview-ai); a
   // model outage costs plainer wording, never the interview.
   const questions = await tailorInterviewQuestions(
+    userId,
     {
       projectName: project.name,
       publicText: interviewContextText({

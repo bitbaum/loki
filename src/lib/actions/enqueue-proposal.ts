@@ -41,7 +41,7 @@ export async function enqueueProposalFromMessage(
   rawMessage: string,
   nowISO: string,
 ): Promise<QueuedActionSummary | null> {
-  const proposal = await extractActionProposal(rawMessage, nowISO).catch(() => null);
+  const proposal = await extractActionProposal(userId, rawMessage, nowISO).catch(() => null);
   if (!proposal) return null;
 
   const hint = typeof proposal.payload?.to === "string" ? proposal.payload.to : undefined;

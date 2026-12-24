@@ -10,6 +10,7 @@ import { fetchAttributesByEntityIds, upsertEntityAttribute } from "@/db/queries/
 import { patchProject } from "@/db/queries/projects";
 import { reconcileProfile } from "@/lib/project-brief";
 import { pastedText } from "@/lib/api/pasted-text";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 // Sync-from-doc. Two phases so nothing is silently overwritten:
 //   POST { text }                    → PREVIEW: diff the doc against current fields,
@@ -86,8 +87,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let patch;
   try {
-    patch = await reconcileProfile(entity.name, currentFields, parsed.data.text);
+    patch = await reconcileProfile(userId, entity.name, currentFields, parsed.data.text);
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return NextResponse.json({ error: spent }, { status: 429 });
     return NextResponse.json(
       {
         error: "Could not reconcile the doc. Try again in a moment.",

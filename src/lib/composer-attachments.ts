@@ -44,13 +44,14 @@ export type RawAttachments = z.infer<typeof AttachmentsField>;
  * description could not be generated would be the worse trade.
  */
 export async function foldAttachmentsIntoPrompt(
+  userId: string,
   prompt: string,
   raw: RawAttachments,
 ): Promise<string> {
   if (!raw || raw.length === 0) return prompt;
   const attachments = raw.map(normalizeAttachment);
   const images = attachments.filter((a): a is ImageAttachment => a.kind === "image");
-  const imageNote = images.length ? await describeAttachedImages(images, prompt) : "";
+  const imageNote = images.length ? await describeAttachedImages(userId, images, prompt) : "";
   return `${prompt}${imageNote}${renderTextAttachments(attachments)}`;
 }
 

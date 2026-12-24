@@ -156,55 +156,56 @@ export type EventRecovery = (
 /** Passed IN by callers acting on a person's tap, never reached by default: a
  *  standing rule executes from a cron tick with nobody asking, and a model call
  *  there would spend the box's shared free tier (2026-09-25). */
-export const recoverEventPayloadFromText: EventRecovery = async (
-  payload,
-  fallbackTitle,
-  context,
-) => {
-  // The call walks the whole free chain, not Groq alone.
-  if (usableChatChain().length === 0) return payload;
-  const text = [payload?.subject, payload?.body, payload?.eventTitle, fallbackTitle, context]
-    .map((v) => (typeof v === "string" ? v.trim() : ""))
-    .filter(Boolean)
-    .join("\n");
-  if (!text) return payload;
+export const recoverEventPayloadFor =
+  (userId: string): EventRecovery =>
+  async (payload, fallbackTitle, context) => {
+    // The call walks the whole free chain, not Groq alone.
+    if (usableChatChain().length === 0) return payload;
+    const text = [payload?.subject, payload?.body, payload?.eventTitle, fallbackTitle, context]
+      .map((v) => (typeof v === "string" ? v.trim() : ""))
+      .filter(Boolean)
+      .join("\n");
+    if (!text) return payload;
 
-  const system = `Extract calendar-event fields from the text. Respond with ONE JSON object only:
+    const system = `Extract calendar-event fields from the text. Respond with ONE JSON object only:
 {"eventTitle":"<short title>","eventStart":"<RFC3339 start, or omit>","eventEnd":"<RFC3339 end, or omit>","eventDate":"<YYYY-MM-DD when only a day is known, or omit>","eventLocation":"<place, or omit>","allDay":<true when there is no time-of-day>}
 Resolve relative/human/German dates against the current time; output absolute values. Include the timezone offset in eventStart/eventEnd when the text names one. eventLocation must be a real place (venue, address, or city) — never a timezone, an organization name, or a note; omit it if none is given. Omit any field you cannot determine.`;
-  let raw: string;
-  try {
-    raw = await callGroqText(`Current time: ${new Date().toISOString()}\n\nText:\n${text}`, {
-      feature: "calendar-extract",
-      systemPrompt: system,
-      model: GROQ_FAST_MODEL,
-      maxTokens: 300,
-      temperature: 0,
-      timeoutMs: HTTP_TIMEOUT_SHORT_MS,
-    });
-  } catch {
-    return payload;
-  }
-  const s = raw.indexOf("{"),
-    e = raw.lastIndexOf("}");
-  if (s === -1 || e <= s) return payload;
-  let obj: Record<string, unknown>;
-  try {
-    obj = JSON.parse(raw.slice(s, e + 1));
-  } catch {
-    return payload;
-  }
-  const pick = (k: string) =>
-    typeof obj[k] === "string" && (obj[k] as string).trim() ? (obj[k] as string).trim() : undefined;
-  const merged: ActionPayload = { ...(payload ?? {}) };
-  merged.eventTitle ??= pick("eventTitle");
-  merged.eventStart ??= pick("eventStart");
-  merged.eventEnd ??= pick("eventEnd");
-  merged.eventDate ??= pick("eventDate");
-  merged.eventLocation ??= pick("eventLocation");
-  if (merged.allDay === undefined && obj.allDay === true) merged.allDay = true;
-  return merged;
-};
+    let raw: string;
+    try {
+      raw = await callGroqText(`Current time: ${new Date().toISOString()}\n\nText:\n${text}`, {
+        feature: "calendar-extract",
+        payer: { userId },
+        systemPrompt: system,
+        model: GROQ_FAST_MODEL,
+        maxTokens: 300,
+        temperature: 0,
+        timeoutMs: HTTP_TIMEOUT_SHORT_MS,
+      });
+    } catch {
+      return payload;
+    }
+    const s = raw.indexOf("{"),
+      e = raw.lastIndexOf("}");
+    if (s === -1 || e <= s) return payload;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(raw.slice(s, e + 1));
+    } catch {
+      return payload;
+    }
+    const pick = (k: string) =>
+      typeof obj[k] === "string" && (obj[k] as string).trim()
+        ? (obj[k] as string).trim()
+        : undefined;
+    const merged: ActionPayload = { ...(payload ?? {}) };
+    merged.eventTitle ??= pick("eventTitle");
+    merged.eventStart ??= pick("eventStart");
+    merged.eventEnd ??= pick("eventEnd");
+    merged.eventDate ??= pick("eventDate");
+    merged.eventLocation ??= pick("eventLocation");
+    if (merged.allDay === undefined && obj.allDay === true) merged.allDay = true;
+    return merged;
+  };
 
 /**
  * Book the event by running gog. Assumes the caller already checked the local
@@ -213,7 +214,7 @@ Resolve relative/human/German dates against the current time; output absolute va
  */
 /**
  * Resolve the `gog calendar create` argv for a payload, recovering structured
- * fields from free text when they're missing (see recoverEventPayloadFromText).
+ * fields from free text when they're missing (see recoverEventPayloadFor).
  * Exported so a repair/dry-run can inspect what WOULD be booked without running
  * gog. Returns null when the event still can't be resolved.
  */
@@ -238,7 +239,7 @@ export async function bookCalendarEvent(
   context?: string | null,
 ): Promise<BookEventResult> {
   // Structured fields present → book directly. Missing → recover from free text,
-  // but only when the caller passed a recovery (see recoverEventPayloadFromText).
+  // but only when the caller passed a recovery (see recoverEventPayloadFor).
   const args = await resolveGogCreateArgs(payload, fallbackTitle, recover, context);
   if (!args) return { ok: false, error: "missing title or date/time in event payload" };
 

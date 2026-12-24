@@ -151,6 +151,7 @@ type DispatchOpts = {
 };
 
 async function buildAttachmentSuffix(
+  userId: string,
   attachments: Attachment[] | undefined,
   userText: string,
 ): Promise<string> {
@@ -158,7 +159,7 @@ async function buildAttachmentSuffix(
   const images = normalized.filter(
     (a): a is Extract<Attachment, { kind: "image" }> => a.kind === "image",
   );
-  const vision = await describeAttachedImages(images, userText);
+  const vision = await describeAttachedImages(userId, images, userText);
   return renderTextAttachments(normalized) + vision;
 }
 
@@ -919,7 +920,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // Describing an attached screenshot is a model call of its own and can take
       // seconds — named here rather than spent in silence.
       if (hasImages) emit({ type: "status", label: "reading-images" });
-      const attachmentSuffix = await buildAttachmentSuffix(attachments, text);
+      const attachmentSuffix = await buildAttachmentSuffix(userId, attachments, text);
 
       if (!dispatchOnly) {
         await persistUserTurn(userId, conversationId, existing, text, attachments, displayText);

@@ -20,16 +20,20 @@ export const POST = createFormAssistHandler({
       ? { ok: true }
       : { ok: false, status: 401, error: "Sign in to use the assistant." },
 
-  complete: ({ system, prompt, maxTokens, temperature }) =>
-    callGroqText(prompt, {
+  complete: async ({ system, prompt, maxTokens, temperature }) => {
+    const userId = await getApiUserId();
+    if (!userId) throw new Error("no account to charge");
+    return callGroqText(prompt, {
       feature: "form-assist",
+      payer: { userId },
       systemPrompt: system,
       maxTokens,
       temperature,
       // Form assistance writes several fields at once; the short default
       // timeout cuts off multi-field JSON mid-object.
       timeoutMs: HTTP_TIMEOUT_LONG_MS,
-    }),
+    });
+  },
 
   respond: (result) =>
     result.ok

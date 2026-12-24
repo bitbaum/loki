@@ -141,6 +141,7 @@ export async function POST(req: NextRequest) {
     ]);
     const answered = await callTextDetailed(advisePrompt(data.history ?? [], data.question), {
       feature: "widget-advise",
+      payer: "caller-books",
       systemPrompt: adviseSystemPrompt({
         scope: data.scope,
         snapshot: data.snapshot,

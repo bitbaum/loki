@@ -90,6 +90,7 @@ async function askText(
       verifyPrompt({ report: ask.report, didLine: ask.didLine, text }),
       {
         feature: "fix-verify",
+        payer: "caller-books",
         systemPrompt: verifySystemPrompt(),
         maxTokens: 300,
         temperature: 0.1,
@@ -133,6 +134,7 @@ async function askPicture(
   if (!mayAsk) return { answer: null, dataUrl, failed: "no AI budget was left to read it" };
   try {
     const seen = await analyzeImages({
+      payer: "caller-books",
       systemPrompt: pictureSystemPrompt(),
       prompt: picturePrompt({ report: ask.report, didLine: ask.didLine, pointedAt: ask.pointedAt }),
       images: [{ mimeType: shot.mimeType, dataBase64: shot.base64, name: "live page" }],
