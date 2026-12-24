@@ -133,6 +133,17 @@ async function main() {
     },
     "fc-sealed",
   );
+  check("without a kept folder, /tmp is the container's", !sealed.join(" ").includes("dst=/tmp"));
+  const kept = buildDockerRunArgs(
+    { id: "user:repo", cwd, command: "bash" },
+    { ...config, runtime: "podman" },
+    "fc-sealed",
+    "/var/tmp/loki-session-tmp-1000/fc-ws-abc",
+  );
+  check(
+    "a session's /tmp is a folder that outlives its container (R67)",
+    hasPair(kept, "--mount", "type=bind,src=/var/tmp/loki-session-tmp-1000/fc-ws-abc,dst=/tmp"),
+  );
   check("sealed build runs as the tenant", sealed.includes("--userns=keep-id"));
   check(
     "sealed build is labelled with its tab, for the lane census",

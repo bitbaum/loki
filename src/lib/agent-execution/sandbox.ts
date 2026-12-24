@@ -22,6 +22,7 @@ import type { WorkspaceId, WorkspaceSpec } from "./types";
 import { PtyExecutor, type PtyWorkspaceState } from "./pty-executor";
 import { closeLaneContainer, type LaneExec } from "./lane-close";
 import { laneNamesOnHost, lanesToReap, readHostProcesses, type LaneFacts } from "./lane-survivors";
+import { prepareSessionTmp, sweepSessionTmp } from "./session-tmp";
 import { redactedErrorText } from "@/lib/secret-redact";
 
 export type SandboxNetwork = "none" | "bridge";
@@ -146,9 +147,12 @@ export function buildDockerRunArgs(
   spec: WorkspaceSpec,
   config: SandboxExecutorConfig,
   containerName = sandboxContainerName(spec.id),
+  /** The session's kept /tmp (./session-tmp); null: the container's own. */
+  tmpDir: string | null = null,
 ): string[] {
   const cwd = assertSandboxCwdAllowed(spec.cwd, config.workspaceRoot);
-  if (config.runtime === "podman") return buildPodmanRunArgs(spec, config, containerName, cwd);
+  if (config.runtime === "podman")
+    return buildPodmanRunArgs(spec, config, containerName, cwd, tmpDir);
   const userArgs =
     config.user === "current"
       ? ["--user", `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`]
@@ -275,6 +279,7 @@ function buildPodmanRunArgs(
   config: SandboxExecutorConfig,
   containerName: string,
   cwd: string,
+  tmpDir: string | null,
 ): string[] {
   const envArgs = Object.entries(spec.env ?? {}).flatMap(([key, value]) => [
     "--env",
@@ -327,6 +332,7 @@ function buildPodmanRunArgs(
     cwd,
     "--mount",
     `type=bind,src=${config.home},dst=${config.home}`,
+    ...(tmpDir ? ["--mount", `type=bind,src=${tmpDir},dst=/tmp`] : []),
     // Rootless "bridge" goes through pasta, which could not open its netns
     // under the runner unit on the box (2026-10-21); slirp4netns works.
     "--network",
@@ -381,7 +387,7 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
       this.config.runtime === "podman"
         ? `${sandboxContainerName(spec.id)}-${randomBytes(3).toString("hex")}`
         : sandboxContainerName(spec.id);
-    const args = buildDockerRunArgs(spec, this.config, containerName);
+    const args = buildDockerRunArgs(spec, this.config, containerName, this.tmpFor(spec.id));
     const { spawn } = await import("node-pty");
     const pty = spawn(this.config.runtime, args, {
       name: "xterm-color",
@@ -400,6 +406,15 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
 
     this.started.set(containerName, spec.id);
     return { pty, meta: { containerName } };
+  }
+
+  /** The session's own /tmp, and the week-old ones of others cleared away. */
+  private tmpFor(id: WorkspaceId): string | null {
+    // An operator who mounts something at /tmp has decided already.
+    if (this.config.runtime !== "podman" || this.config.extraRunArgs.some((a) => /\/tmp\b/.test(a)))
+      return null;
+    sweepSessionTmp([...this.started.keys(), ...laneNamesOnHost(readHostProcesses(), LANE_PREFIX)]);
+    return prepareSessionTmp(sandboxContainerName(id));
   }
 
   /**
