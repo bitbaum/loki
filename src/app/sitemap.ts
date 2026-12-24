@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ];
 
-  if (defaultUser?.username) {
+  if (defaultUser?.username && defaultUser.profilePublic) {
     base.push({
       url: `${APP_URL}/u/${defaultUser.username}`,
       lastModified: defaultUser.updatedAt ?? now,

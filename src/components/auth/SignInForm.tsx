@@ -300,8 +300,7 @@ function FormInner({
       ) : (
         <AuthCard>
           <p className="ui-auth-owner-note">
-            Use the owner password set in{" "}
-            <code className="ui-auth-inline-code">LOCAL_AUTH_PASSWORD</code>.
+            For the person who runs this Loki: the owner password chosen when it was set up.
           </p>
           <form onSubmit={handleOwnerPassword} className="space-y-3">
             <AuthField label="Owner password">

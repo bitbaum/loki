@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { auth } from "@/auth";
+import { signupsOpen } from "@/lib/auth/signup-gate";
 import { PublicPage } from "@/components/public/PublicPage";
 import { TakeRepoBrief } from "@/components/public/TakeRepoBrief";
 
@@ -27,7 +28,11 @@ export default async function TakePage({
       facts="Open source under the MIT licence. You can also take the code straight from GitHub, with no account."
     >
       <div data-wide>
-        <TakeRepoBrief signedIn={Boolean(session?.user)} initialRepo={repo} />
+        <TakeRepoBrief
+          signedIn={Boolean(session?.user)}
+          signupsPaused={!signupsOpen()}
+          initialRepo={repo}
+        />
       </div>
     </PublicPage>
   );

@@ -1177,6 +1177,13 @@
       "when": 1798117200000,
       "tag": "0167_owner_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798120800000,
+      "tag": "0168_profile_public",
+      "breakpoints": true
     }
   ]
 }

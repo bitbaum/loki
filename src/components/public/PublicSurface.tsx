@@ -42,7 +42,12 @@ export function PublicSurface({
         {children}
       </div>
 
-      <PublicFooter />
+      {/* The page offers "Report a problem" itself (footer and phone menu), so
+          the feedback widget draws nothing of its own: its "Watching" pill sat
+          over the words of every public page. */}
+      <div data-fc-place="host">
+        <PublicFooter />
+      </div>
     </div>
   );
 }

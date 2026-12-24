@@ -6,6 +6,7 @@ import { Composer } from "@/components/composer/Composer";
 import { InstantPreview, type InstantLook } from "@/components/public/InstantPreview";
 import { SiteConsultation } from "@/components/public/SiteConsultation";
 import { COMMISSION, WEBSITE_MODES, WEBSITE_MODE_IDS, type WebsiteMode } from "@/config/commission";
+import { PausedNote } from "@/components/public/PausedNote";
 import { ROUTES } from "@/config/auth";
 import {
   CONSULT_CHECKS,
@@ -47,7 +48,15 @@ import { VISITOR_VOICE } from "@/components/composer/voice";
  * → lib/previews/from-website) that "Watch it work" shows with its link, code
  * and before-and-after tour.
  */
-export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
+export function WebsiteChangeBrief({
+  signedIn,
+  signupsPaused = false,
+}: {
+  signedIn: boolean;
+  /** Said before anything is typed: a brief that ends on a waitlist is work
+   *  somebody did for nothing (redesign PRD 6.1.1). */
+  signupsPaused?: boolean;
+}) {
   const router = useRouter();
   const [website, setWebsite] = useState("");
   const [changes, setChanges] = useState("");
@@ -218,6 +227,7 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
       <div className="ui-change-intro">
         <h1 className="ui-public-page-title">{copy.title}</h1>
         <p className="ui-pp-lede">{copy.intro}</p>
+        {!signedIn && signupsPaused && <PausedNote />}
       </div>
       <div className="ui-change-work">
         <Segmented
@@ -334,7 +344,9 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
                     ? "Pick a fix above, or say what you want."
                     : signedIn
                       ? copy.note
-                      : "You sign in next; this brief stays here."}
+                      : signupsPaused
+                        ? "The waitlist comes next; this brief stays here."
+                        : "You sign in next; this brief stays here."}
               </span>
             </div>
           </section>

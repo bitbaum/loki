@@ -20,6 +20,8 @@ const PatchBody = z.object({
     )
     .optional(),
   name: z.string().trim().min(1).max(120).optional(),
+  /** Whether anyone may open /u/<username>. */
+  profilePublic: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -35,7 +37,7 @@ export async function PATCH(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const dataOrResp = await readJsonBody(req, PatchBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { username, name } = dataOrResp;
+  const { username, name, profilePublic } = dataOrResp;
 
   if (username) {
     const existing = await getUserByUsername(username);
@@ -47,6 +49,7 @@ export async function PATCH(req: NextRequest) {
   const updated = await updateUser(userId, {
     username,
     name,
+    profilePublic,
   });
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
 

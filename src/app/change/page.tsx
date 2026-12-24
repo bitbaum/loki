@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { signupsOpen } from "@/lib/auth/signup-gate";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { COMMISSION } from "@/config/commission";
@@ -28,7 +29,7 @@ export default async function ChangeWebsitePage({
   return (
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="ui-pp">
-        <WebsiteChangeBrief signedIn={Boolean(session?.user)} />
+        <WebsiteChangeBrief signedIn={Boolean(session?.user)} signupsPaused={!signupsOpen()} />
       </main>
     </PublicSurface>
   );

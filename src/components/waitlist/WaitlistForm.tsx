@@ -18,6 +18,7 @@ import {
   type WaitlistLocale,
 } from "@/config/waitlist";
 import { postJson } from "@/lib/api/fetch";
+import { rememberVisitor } from "@/lib/visitor-memory";
 
 /**
  * "Join the Loki waitlist": one heading, one sentence, an email,
@@ -58,6 +59,7 @@ export function WaitlistForm({
         return;
       }
       setState("sent");
+      rememberVisitor("asked");
     } catch {
       setError(COPY.failedOffline);
       setState("idle");

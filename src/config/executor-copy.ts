@@ -116,7 +116,7 @@ export const EXECUTOR_COPY = {
   // tenant-scoped", which is true and meant nothing to the person reading it
   // (seen on the live site, 2026-10-17).
   onboarding: {
-    stepTitle: "You're ready to build",
+    stepTitle: "Where it gets built",
     stepDescriptionTeam:
       "Use Loki from any browser. Connect a computer of yours only when agents should work on files that live on it.",
     stepDescription: "Same account in your browser and on the desktop app.",

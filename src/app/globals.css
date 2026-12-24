@@ -1793,7 +1793,8 @@
     @apply flex flex-wrap items-center justify-center gap-x-4;
   }
   /* Quiet beside the one action: for someone who is not new. */
-  .ui-hero-waitlist-links a {
+  .ui-hero-waitlist-links a,
+  .ui-hero-waitlist-links button {
     @apply text-sm font-normal text-text-secondary hover:text-text-primary;
   }
   .ui-public-hero-console-dot {
@@ -2206,8 +2207,13 @@
   .ui-hero-counts {
     @apply mt-6;
   }
+  /* The whole row opens it, with the house chevron instead of the browser's
+     triangle. */
   .ui-home-fold > summary {
-    @apply mx-auto w-full max-w-6xl cursor-pointer px-4 sm:px-6 lg:px-10;
+    @apply mx-auto flex min-h-11 w-full max-w-6xl cursor-pointer list-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10;
+    &::-webkit-details-marker {
+      display: none;
+    }
   }
   .ui-home-fold > .ui-public-section {
     @apply pt-4;
@@ -2372,184 +2378,32 @@
     color: var(--site-paper);
     box-shadow: var(--shadow-panel);
   }
+  .ui-hero-pic-below {
+    @apply mt-3 flex items-center gap-3;
+  }
+  .ui-hero-pic-toggle {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-default text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-hero-pic-says {
+    @apply text-sm font-medium text-text-primary;
+  }
   .ui-hero-pic-caption {
-    @apply mt-3 text-sm text-text-tertiary;
+    @apply text-sm text-text-tertiary;
     text-wrap: pretty;
   }
-  /* The picture plays what it shows, once every 18 seconds: the sentence,
-     each step as it is done, the site as it is built, then the change asked
-     for on the site and the hours growing. Opacity and transform only, so
-     nothing moves around it. With reduced motion it is the finished picture. */
-  @media (prefers-reduced-motion: no-preference) {
-    .ui-hero-pic-talk > .ui-hero-pic-you:first-child {
-      animation: ui-hero-pic-in-02 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(1) {
-      animation: ui-hero-pic-in-10 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(2) {
-      animation: ui-hero-pic-in-18 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(3) {
-      animation: ui-hero-pic-in-26 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(4),
-    .ui-hero-pic-button {
-      animation: ui-hero-pic-in-32 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-nav {
-      animation: ui-hero-pic-in-10 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-top {
-      animation: ui-hero-pic-in-18 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-foot {
-      animation: ui-hero-pic-in-26 18s ease-out infinite both;
-    }
-    p.ui-hero-pic-you.ui-hero-pic-later {
-      animation: ui-hero-pic-in-46 18s ease-out infinite both;
-    }
-    .ui-hero-pic-now {
-      animation: ui-hero-pic-working 18s ease-out infinite both;
-    }
+  /* A part of the picture is there or not yet (data-on, from lib/hero-story).
+     Opacity and transform only, so nothing around it moves. */
+  .ui-hero-pic-part {
+    @apply transition duration-500 ease-out motion-reduce:transition-none;
   }
-  @keyframes ui-hero-pic-in-02 {
-    0%,
-    2% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    5%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
+  .ui-hero-pic-part[data-on="false"] {
+    @apply translate-y-1.5 opacity-0;
   }
-  @keyframes ui-hero-pic-in-10 {
-    0%,
-    10% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    13%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
+  .ui-hero-pic-hours {
+    @apply origin-left transition-transform duration-700 ease-in-out motion-reduce:transition-none;
   }
-  @keyframes ui-hero-pic-in-18 {
-    0%,
-    18% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    21%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-26 {
-    0%,
-    26% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    29%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-32 {
-    0%,
-    32% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    35%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-46 {
-    0%,
-    46% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    49%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  /* "Changing it now" is there only while it is true. */
-  @keyframes ui-hero-pic-working {
-    0%,
-    52% {
-      opacity: 0;
-    }
-    55%,
-    68% {
-      opacity: 1;
-    }
-    72%,
-    100% {
-      opacity: 0;
-    }
-  }
-  @keyframes ui-hero-pic-bigger {
-    0%,
-    66% {
-      transform: none;
-    }
-    72%,
-    93% {
-      transform: scale(1.18);
-    }
-    97%,
-    100% {
-      transform: none;
-    }
-  }
-  /* A phone shows the sentence, that it is online, and the site. The second
-     request needs room it does not have. */
-  @media (max-width: 63.98rem) {
-    .ui-hero-pic-later {
-      display: none;
-    }
+  .ui-hero-pic-hours[data-bigger="true"] {
+    transform: scale(1.18);
   }
   @media (min-width: 64rem) {
     .ui-hero-pic-window {
@@ -2568,12 +2422,6 @@
     }
     .ui-hero-pic-hours {
       @apply gap-2.5 text-sm;
-      transform-origin: left center;
-    }
-  }
-  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-    .ui-hero-pic-hours {
-      animation: ui-hero-pic-bigger 18s ease-in-out infinite both;
     }
   }
   @media (min-width: 90rem) {
@@ -4818,6 +4666,10 @@
   .ui-profile {
     @apply mx-auto w-full max-w-screen-2xl px-4 pt-8 pb-20 sm:px-8;
   }
+  /* The owner's own line over their profile: who can open it. */
+  .ui-profile-owner {
+    @apply flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-base p-4 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between;
+  }
   .ui-profile-head {
     @apply flex flex-col items-center gap-2 py-6 text-center md:py-10;
   }
@@ -6191,9 +6043,6 @@
   .ui-auth-link {
     @apply text-text-secondary underline-offset-2 hover:underline;
   }
-  .ui-auth-inline-code {
-    @apply rounded bg-surface-raised px-1 py-0.5 text-xs text-text-secondary;
-  }
   .ui-auth-inset-panel {
     @apply rounded-xl border border-border-subtle bg-surface-raised p-3;
   }
@@ -6301,9 +6150,6 @@
   }
   .ui-auth-icon-faint {
     @apply h-3 w-3 shrink-0 text-text-muted;
-  }
-  .ui-auth-status-meta {
-    @apply text-xs text-text-muted;
   }
   .ui-auth-meta-inline {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-muted;

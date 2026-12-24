@@ -19,6 +19,7 @@
 // running, so the hero never claims "LIVE" falsely.
 
 import { getShowcaseProjects } from "./user-projects";
+import { publicProfileHref } from "@/lib/profile-visibility";
 import { publicHeroNote, projectTitle } from "@/lib/project-display";
 
 export type HeroFleetRow = {
@@ -98,16 +99,16 @@ async function getFleetWideMetrics(): Promise<{
 /**
  * The byline for a showcased project.
  *
- * Handle first, because @name is the public identity and /u/[username] is a
- * real page to send someone to — being credited AND linked is most of what a
- * tenant gets back for consenting. Display name is the fallback when there is
+ * Handle first, because @name is the public identity, linked to the profile
+ * when its owner made it public (lib/profile-visibility) — being credited AND
+ * linked is most of what a tenant gets back for consenting. Display name is the fallback when there is
  * no handle (nothing to link to, so no link). Neither: no byline at all, and
  * never a stand-in label — Anonymous, or some generic phrase for a Loki user —
  * because that is a name we would be inventing for somebody.
  */
-function byline(owner: { username: string | null; name: string | null }) {
+function byline(owner: { username: string | null; name: string | null; profilePublic: boolean }) {
   const handle = owner.username?.trim();
-  if (handle) return { label: `@${handle}`, href: `/u/${handle}` };
+  if (handle) return { label: `@${handle}`, href: publicProfileHref(owner) };
   const name = owner.name?.trim();
   return name ? { label: name, href: null } : null;
 }

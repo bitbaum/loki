@@ -161,12 +161,12 @@ export const INVESTORS = {
   whyNow: [
     "Agent capability has crossed the orchestration threshold. The bottleneck is no longer raw generation. It is human direction.",
     "People are already running several agents at once across several projects — and people who never wrote code want the same result. Both need one place to direct, check and ship the work.",
-    "The winning architecture combines remote command with a clear choice of execution location. Loki supports the shared cloud runner for eligible accounts and Loki Desktop on your computer.",
+    "The winning architecture combines remote command with a clear choice of execution location. Loki supports Loki Cloud for eligible accounts and Loki Desktop on your computer.",
     "Open-weight models keep closing the gap on frontier capability. A layer that runs many vendors' agents is neutral to which model wins.",
     "The same control patterns transfer to physical robotics. The market has not yet appreciated this.",
   ],
   built:
-    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Antigravity, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on the shared cloud runner; Loki Desktop runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
+    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Antigravity, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on Loki Cloud, a shared server; Loki Desktop runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
   // Scannable bullets, not a prose wall — the page pairs these with the live
   // fleet snapshot (same real data source as the homepage hero).
   traction: [
@@ -175,7 +175,7 @@ export const INVESTORS = {
     "The homepage and this page show the same snapshot of projects whose owners chose to show them — real data, never fabricated numbers.",
     "The bet: the same workflow generalizes to anyone running many agents at once.",
   ],
-  ask: "We are raising to open the cloud runner to everyone who signs up, with each account isolated, to improve Loki Desktop, and to broaden open-model support.",
+  ask: "We are raising to open Loki Cloud to everyone who signs up, with each account isolated, to improve Loki Desktop, and to broaden open-model support.",
 };
 
 export const INVESTOR_DETAILS = {
@@ -225,7 +225,7 @@ export const ROADMAP: {
     items: [
       {
         title: "The execution location is visible and chosen.",
-        body: "Projects run on their configured runner. Eligible accounts can use the cloud runner; Loki Desktop runs work on your computer when you choose it.",
+        body: "Projects run on the computer you set. Eligible accounts can use Loki Cloud; Loki Desktop runs work on your computer when you choose it.",
       },
       {
         // The local path is a public https endpoint (a tunnel to Ollama or LM
@@ -240,7 +240,7 @@ export const ROADMAP: {
       },
       {
         title: "Outbound connections only.",
-        body: "The local client connects out to the control plane, not the other way around. Easier to firewall. Easier to reason about. Credible to security-conscious operators.",
+        body: "The app on your computer connects out to Loki, not the other way around. Easier to firewall. Easier to reason about. Credible to security-conscious operators.",
       },
       {
         title: "Nothing hidden.",

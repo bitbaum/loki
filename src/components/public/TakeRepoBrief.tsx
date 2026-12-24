@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { PausedNote } from "@/components/public/PausedNote";
 import { ROUTES } from "@/config/auth";
 import {
   OPEN_SOURCE_STARTERS,
@@ -26,9 +27,12 @@ const isStarter = (value: unknown): value is OpenSourceStarterId =>
  */
 export function TakeRepoBrief({
   signedIn,
+  signupsPaused = false,
   initialRepo,
 }: {
   signedIn: boolean;
+  /** Said before anything is typed (WebsiteChangeBrief). */
+  signupsPaused?: boolean;
   initialRepo?: string;
 }) {
   const router = useRouter();
@@ -123,6 +127,7 @@ export function TakeRepoBrief({
 
   return (
     <div className="ui-take">
+      {!signedIn && signupsPaused && <PausedNote />}
       <fieldset className="ui-take-list">
         <legend>Start from</legend>
         {OPEN_SOURCE_STARTER_IDS.map((id) => (
@@ -194,7 +199,9 @@ export function TakeRepoBrief({
           <span className="text-sm text-text-muted">
             {signedIn
               ? "Agents copy it, rename it and show you before anything runs."
-              : "You sign in next; this brief stays here."}
+              : signupsPaused
+                ? "The waitlist comes next; this brief stays here."
+                : "You sign in next; this brief stays here."}
           </span>
         </div>
       </section>
