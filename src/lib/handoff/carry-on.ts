@@ -15,20 +15,22 @@ import { projectDirOn, startHandoff } from "./run";
 
 type Refused = { ok: false; status: 404 | 409; error: string };
 
-async function endedSession(userId: string, tab: string) {
+type Ended = { ok: true; tab: string; machine: HandoffMachine["id"]; tool: string };
+
+async function endedSession(userId: string, tab: string): Promise<Ended | Refused> {
   const session = await findSession(userId, tab);
   if (!session?.tab) {
-    return { ok: false, status: 404, error: "Loki does not know this session." } satisfies Refused;
+    return { ok: false, status: 404, error: "Loki does not know this session." };
   }
   if (session.liveness === "live_pty" || session.liveness === "waiting_start") {
     return {
       ok: false,
       status: 409,
       error: "This session is open again. Open it instead.",
-    } satisfies Refused;
+    };
   }
   const machine: HandoffMachine["id"] = session.machine === "local" ? "local" : "cloud";
-  return { ok: true as const, tab: session.tab, machine, tool: session.provider ?? "" };
+  return { ok: true, tab: session.tab, machine, tool: session.provider ?? "" };
 }
 
 /** What can go on with it now, best first. */
