@@ -10,12 +10,12 @@ import {
 import { appUrl } from "@/lib/email";
 
 const ShareBody = z.object({
-  audience: z.enum(["advisor", "team", "public"]).default("advisor"),
-  includeRoadmap: z.boolean().default(true),
-  includeChangelog: z.boolean().default(true),
-  includeResources: z.boolean().default(true),
-  includeRepo: z.boolean().default(false),
-  includeLiveUrl: z.boolean().default(true),
+  audience: z.enum(["advisor", "team", "public"]).optional(),
+  includeRoadmap: z.boolean().optional(),
+  includeChangelog: z.boolean().optional(),
+  includeResources: z.boolean().optional(),
+  includeRepo: z.boolean().optional(),
+  includeLiveUrl: z.boolean().optional(),
 });
 
 // Build the shared link from the canonical public base URL (NEXTAUTH_URL), NOT

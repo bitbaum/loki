@@ -1,7 +1,12 @@
 // A project's changelog (lib/project-changelog; redesign PRD 9C.3, R9.1):
 // from commits, successful runs and reports, never typed. Pure.
 import assert from "node:assert/strict";
-import { changeHeadline, commitAiTool, projectChangelog } from "../../src/lib/project-changelog";
+import {
+  changeAnchor,
+  changeHeadline,
+  commitAiTool,
+  projectChangelog,
+} from "../../src/lib/project-changelog";
 
 const toolWords = [
   { word: /claude/i, name: "Claude Code" },
@@ -31,6 +36,18 @@ assert.equal(
   null,
   "only a co-author line counts",
 );
+
+// The pull request and the plan items stay with the line, out of its words.
+const linked = projectChangelog({
+  commits: [{ sha: "c", message: "[R5.2] feat: start a session (#1801)", atMs: day(11) }],
+  runs: [],
+  reports: [],
+  aiToolNames,
+  toolWords,
+}).entries[0]!;
+assert.equal(linked.pr, 1801);
+assert.deepEqual(linked.items, ["R5.2"]);
+assert.equal(changeAnchor(1801), "change-1801");
 
 const log = projectChangelog({
   commits: [

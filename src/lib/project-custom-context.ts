@@ -1,4 +1,5 @@
 import { humanizeAttrKey, projectFieldByKey } from "@/config/project-attrs";
+import { isProposalKey } from "@/lib/project-proposals";
 import { datedLine, type Dated } from "@/lib/context-packet/dated";
 
 /**
@@ -40,7 +41,7 @@ export function operatorAddedContextLines(
   now = Date.now(),
 ): string[] {
   const custom = Object.entries(attrs)
-    .filter(([key, value]) => value?.trim() && !projectFieldByKey.has(key))
+    .filter(([key, value]) => value?.trim() && !projectFieldByKey.has(key) && !isProposalKey(key))
     .sort(([a], [b]) => a.localeCompare(b));
   if (custom.length === 0) return [];
 

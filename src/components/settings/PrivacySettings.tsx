@@ -38,7 +38,7 @@ function usePinSubmit(onSuccess: () => void) {
       }
       onSuccess();
     } catch {
-      setErr("Network error — try again");
+      setErr("No connection. Try again.");
     } finally {
       setLoading(false);
     }

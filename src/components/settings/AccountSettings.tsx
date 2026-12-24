@@ -98,7 +98,7 @@ function ConnectedAccountsSection({
       }
       refetch();
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setDisconnecting(null);
     }

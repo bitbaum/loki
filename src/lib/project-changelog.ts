@@ -9,6 +9,8 @@
  * a commit names it when its message carries a co-author line for one. A
  * commit with neither says nothing about who wrote it.
  */
+import { itemIdsOf } from "@/lib/prd/status";
+
 export type ChangelogEntry = {
   key: string;
   /** ISO. */
@@ -20,7 +22,15 @@ export type ChangelogEntry = {
   source: "commit" | "run" | "report";
   /** The run it came from, when it is one. */
   runId: string | null;
+  /** The pull request a commit names, and the plan items it carries. */
+  pr: number | null;
+  items: string[];
 };
+
+/** Where one pull request's line stands on the Overview; a plan item links here. */
+export function changeAnchor(pr: number): string {
+  return `change-${pr}`;
+}
 
 export const CHANGELOG_SHOWN = 8;
 
@@ -84,6 +94,8 @@ export function projectChangelog(input: {
       by: commitAiTool(commit.message, input.toolWords),
       source: "commit",
       runId: null,
+      pr: Number(/\(#(\d+)\)\s*$/.exec(firstLine(commit.message))?.[1]) || null,
+      items: itemIdsOf({ title: firstLine(commit.message), branch: "" }),
     });
   }
   for (const run of input.runs) {
@@ -97,6 +109,8 @@ export function projectChangelog(input: {
       by: input.aiToolNames[run.adapter] ?? null,
       source: "run",
       runId: run.id,
+      pr: null,
+      items: [],
     });
   }
   for (const [i, report] of input.reports.entries()) {
@@ -113,6 +127,8 @@ export function projectChangelog(input: {
       by: null,
       source: "report",
       runId: null,
+      pr: null,
+      items: [],
     });
   }
   entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

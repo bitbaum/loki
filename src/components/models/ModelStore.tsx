@@ -89,7 +89,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
       const body = (await res.json().catch(() => ({}))) as Partial<ModelStoreData> & {
         error?: string;
       };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(body.error ?? "That did not work. Try again.");
       const next = body as ModelStoreData;
       const before = new Set(data.models.map((m) => m.id));
       const added = next.models.filter((m) => !before.has(m.id));

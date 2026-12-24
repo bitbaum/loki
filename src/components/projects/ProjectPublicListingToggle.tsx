@@ -41,7 +41,7 @@ export function ProjectPublicListingToggle({
       const res = await patchJson(`/api/projects/${projectId}`, { listedPublicly: next });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? `HTTP ${res.status}`);
+        setError(body.error ?? "That did not work. Try again.");
         setListed(!next); // the stored answer did not change, so neither may the shown one
         return;
       }

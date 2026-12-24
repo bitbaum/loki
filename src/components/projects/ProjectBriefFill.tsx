@@ -50,7 +50,7 @@ export function ProjectBriefFill({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(json.error ?? `HTTP ${res.status}`);
+        setError(json.error ?? "That did not work. Try again.");
         return;
       }
       if (kind === "roadmap") setCreatedGoals(json.created ?? []);
@@ -59,7 +59,7 @@ export function ProjectBriefFill({
       setOpen(false);
       onReload();
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setBusy(null);
     }

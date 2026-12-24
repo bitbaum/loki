@@ -43,7 +43,7 @@ export function ProjectDocSync({
       const res = await postJson(`/api/projects/${projectId}/reconcile`, { text });
       const json = (await res.json()) as Preview & { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error ?? `HTTP ${res.status}`);
+        setError(json.error ?? "That did not work. Try again.");
         return;
       }
       if (json.updates.length === 0 && json.newAttributes.length === 0) {
@@ -57,7 +57,7 @@ export function ProjectDocSync({
       });
       setRejected(new Set());
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setBusy(null);
     }
@@ -77,7 +77,7 @@ export function ProjectDocSync({
       });
       const json = (await res.json()) as { ok?: boolean; applied?: string[]; error?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error ?? `HTTP ${res.status}`);
+        setError(json.error ?? "That did not work. Try again.");
         return;
       }
       setDoneMsg(
@@ -88,7 +88,7 @@ export function ProjectDocSync({
       setOpen(false);
       onReload();
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setBusy(null);
     }

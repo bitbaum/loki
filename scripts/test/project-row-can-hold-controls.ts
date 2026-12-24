@@ -114,7 +114,7 @@ check("the line: broken, then busy, then waiting on you, then how it is", () => 
   const quiet = projectListLine(base, { runNow: "quiet" }).text;
   assert(/^Went quiet/.test(quiet), `a run that started and went silent said ${quiet}`);
   const never = projectListLine(base, { runNow: "stalled" }).text;
-  assert(/^Didn't start/.test(never), `a run nobody took said ${never}`);
+  assert(/^It did not start/.test(never), `a run nobody took said ${never}`);
   const notes = projectListLine(base, { newNotes: 3 });
   assert(
     notes.text === "Needs you: 3 notes" && notes.tone === "warning",

@@ -43,7 +43,7 @@ export function NotificationSettings() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error || `HTTP ${res.status}`);
+        throw new Error(data?.error || "That did not work. Try again.");
       }
       setCadence(next);
     } catch (e) {
