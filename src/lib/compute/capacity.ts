@@ -5,7 +5,7 @@
  * reported; nothing here starts, buys or connects anything. Pure.
  */
 import type { LaunchMachineView } from "@/lib/agents/launch-options";
-import { recommendLaunch } from "@/lib/agents/launch-options";
+import { recommendLaunch } from "@/lib/agents/launch-recommend";
 import { formatReset } from "@/lib/tool-state-label";
 
 export type CapacityExtras = {
@@ -13,8 +13,6 @@ export type CapacityExtras = {
   gpus: readonly string[];
   /** null: Ollama is not there or was not looked for. */
   ollama: { models: readonly string[] | null } | null;
-  /** Why a new session would wait there now, in words; null when it starts. */
-  hold: string | null;
 };
 
 export type CapacityAdvice = { text: string; href: string; label: string; external?: boolean };
@@ -25,7 +23,7 @@ export type CapacitySummary = {
   out: Array<{ tool: string; where: string; until: string | null }>;
   /** Off on this account until its owner turns it on: Loki never uses these. */
   off: string[];
-  /** "The next job goes to Codex on Loki Cloud and starts at once." */
+  /** "A new session goes to Codex on Loki Cloud and starts at once." */
   next: string;
   /** Models that run on the account's own machines. */
   local: Array<{ machine: string; models: string[] }>;
@@ -71,10 +69,9 @@ export function capacitySummary(input: {
   });
   const where = input.machines.find((m) => m.id === pick.machineId);
   const tool = where?.tools.find((t) => t.id === pick.toolId && t.startable && !t.lastResort);
-  const hold = where ? extra(where.id)?.hold : null;
   const next =
     where && tool
-      ? `The next job goes to ${tool.label} on ${where.name}${hold ? `. ${hold}` : " and starts at once."}`
+      ? `A new session goes to ${tool.label} on ${where.name}${where.wait ? `. ${where.wait}` : " and starts at once."}`
       : online.length === 0
         ? "No machine is online, so new work waits."
         : "No AI tool can take a job now, so new work waits.";

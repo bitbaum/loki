@@ -5,11 +5,13 @@
 import { formatViewerDateTime } from "@/lib/dates";
 import { sanitizeRunKey } from "@/lib/run-branches";
 import type { KeptWorktree } from "@/lib/machine-info";
+import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
 import { sessionsOfProject } from "@/lib/run-tab";
 import type { ProviderInventoryEntry } from "./provider-inventory";
-import { extraReportedTools, pickLaunchTool } from "./launch-registry";
+import { extraReportedTools } from "./launch-registry";
+import type { LaunchRecommendation } from "./launch-recommend";
 import { launchToolsForMachine, type LaunchToolView } from "./launch-tool-state";
 
 export type LaunchMachineId = "cloud" | "local";
@@ -34,6 +36,8 @@ export type LaunchMachineView = {
   tools: LaunchToolView[];
   extraTools: Array<{ id: string; label: string; install: string }>;
   disabledReason: string | null;
+  /** Why a new session would wait there now, in words; null when it starts. */
+  wait?: string | null;
 };
 
 export type LaunchProjectView = {
@@ -44,6 +48,10 @@ export type LaunchProjectView = {
   agentPref: string | null;
   /** People use it at a public address. */
   live?: boolean;
+  /** The one kind of machine that has its files; null when any can get them. */
+  onlyOn?: LaunchMachineId | null;
+  /** The computer its work is set to run on (R915). */
+  computer?: string | null;
   openSessions: string[];
 };
 
@@ -67,13 +75,7 @@ export type LaunchOptions = {
   ownerDefaults: boolean;
   /** Nobody has started a session on this account yet. */
   firstSession?: boolean;
-  recommended: {
-    machineId: LaunchMachineId | null;
-    toolId: string;
-    model: "auto";
-    effort: "auto";
-    project: string;
-  };
+  recommended: LaunchRecommendation;
 };
 
 export type LaunchSnapshot = {
@@ -86,6 +88,7 @@ export type LaunchSnapshot = {
     memAvailableMb?: number | null;
     memTotalMb?: number | null;
     sessions?: { sessions?: Array<{ tool: string }> } | null;
+    newSessionHold?: LaneHold | null;
   } | null;
   panes?: Array<{ agentCli?: string }> | null;
 };
@@ -158,6 +161,7 @@ export function buildLaunchMachine(input: {
     input.id === "cloud"
       ? LOKI_CLOUD_NAME
       : input.snapshot?.machine?.hostname?.trim() || UNNAMED_COMPUTER;
+  const hold = input.snapshot?.machine?.newSessionHold;
   let disabledReason: string | null = null;
   if (input.id === "cloud" && !input.allowed) {
     disabledReason = "The cloud is for invited accounts during the beta.";
@@ -181,6 +185,7 @@ export function buildLaunchMachine(input: {
     ),
     extraTools: extraReportedTools(input.snapshot?.providerInventory?.map((e) => e.id) ?? []),
     disabledReason,
+    wait: online && hold ? builderSlotWaitLine(hold) : null,
   };
 }
 
@@ -256,42 +261,6 @@ export function launchWorktrees(
   );
 }
 
-export function recommendLaunch(input: {
-  machines: readonly LaunchMachineView[];
-  projects: readonly LaunchProjectView[];
-  activeProject: string | null | undefined;
-  preferredChannel: LaunchMachineId | null | undefined;
-}): LaunchOptions["recommended"] {
-  const open = input.machines.filter((m) => !m.disabledReason);
-  const preferred =
-    (input.preferredChannel && open.find((m) => m.id === input.preferredChannel)) ||
-    open.find((m) => m.tools.some((t) => t.startable && !t.lastResort)) ||
-    open[0] ||
-    null;
-  const project =
-    (input.activeProject && input.projects.some((p) => p.name === input.activeProject)
-      ? input.activeProject
-      : input.projects[0]?.name) ?? "";
-  const pref = input.projects.find((p) => p.name === project)?.agentPref ?? null;
-  const toolId = preferred
-    ? pickLaunchTool(
-        preferred.tools.map((t) => ({
-          id: t.id,
-          ready: t.startable,
-          lastResort: t.lastResort,
-        })),
-        pref,
-      )
-    : "";
-  return {
-    machineId: preferred?.id ?? null,
-    toolId,
-    model: "auto",
-    effort: "auto",
-    project,
-  };
-}
-
 export function projectOpenSessions(
   projects: ReadonlyArray<{
     name: string;
@@ -299,6 +268,8 @@ export function projectOpenSessions(
     dir: string;
     agentPref: string | null;
     live?: boolean;
+    onlyOn?: LaunchMachineId | null;
+    computer?: string | null;
   }>,
   openTabs: readonly string[],
 ): LaunchProjectView[] {

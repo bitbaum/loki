@@ -23,6 +23,7 @@ import {
   pickLaunchTool,
 } from "@/lib/agents/launch-registry";
 import type { LaunchMachineView, LaunchOptions } from "@/lib/agents/launch-options";
+import { projectBlockedOn, recommendLaunch } from "@/lib/agents/launch-recommend";
 import {
   recommendLaunchPermission,
   LAUNCH_PERMISSION_CHOICES,
@@ -170,9 +171,8 @@ export function TerminalLaunch({
       .then((data) => {
         if (cancelled) return;
         setLoad({ status: "ready", data });
-        const first = data.machines.find((m) => m.id === data.recommended.machineId);
-        setMachineId((prev) => prev ?? (first ? launchMachineKey(first) : null));
-        setToolId((prev) => prev ?? data.recommended.toolId);
+        const { machineId: id, computer } = data.recommended;
+        const first = data.machines.find((m) => m.id === id && (m.computer ?? null) === computer);
         setProjectName((prev) => prev ?? data.recommended.project);
         setModelId(AUTO_CHOICE);
         setEffortId(AUTO_CHOICE);
@@ -192,23 +192,33 @@ export function TerminalLaunch({
   }, [reload, checkMachine]);
 
   const data = load.status === "ready" ? load.data : null;
+  const project =
+    data?.projects.find((p) => p.name === (projectName ?? data.recommended.project)) ??
+    data?.projects[0] ??
+    null;
+  // Until the person picks a machine or a tool, both follow the project.
+  const suggested = recommendLaunch({
+    machines: data?.machines ?? [],
+    projects: project ? [project] : [],
+    activeProject: project?.name,
+    preferredChannel: channel,
+  });
   const machine =
-    data?.machines.find((m) => launchMachineKey(m) === machineId) ?? data?.machines[0] ?? null;
+    data?.machines.find((m) => launchMachineKey(m) === machineId) ??
+    data?.machines.find(
+      (m) => m.id === suggested.machineId && (m.computer ?? null) === suggested.computer,
+    ) ??
+    data?.machines[0] ??
+    null;
+  const blocked = machine && (machine.disabledReason ?? projectBlockedOn(project, machine));
   const tools = machine?.tools ?? [];
   const pickedToolId =
     toolId && tools.some((t) => t.id === toolId && t.startable)
       ? toolId
       : machine
-        ? pickLaunchTool(
-            machine.tools.map((t) => ({ id: t.id, ready: t.startable, lastResort: t.lastResort })),
-            toolId,
-          )
+        ? pickLaunchTool(machine.tools, toolId ?? project?.agentPref)
         : "";
   const tool = tools.find((t) => t.id === pickedToolId) ?? null;
-  const project =
-    data?.projects.find((p) => p.name === (projectName ?? data.recommended.project)) ??
-    data?.projects[0] ??
-    null;
   const machineTabs = machine?.sessions.length ? machine.sessions : openTabs;
   const running = project ? sessionsOfProject(machineTabs, project.name) : [];
   const elsewhere = running.find((tab) => tab !== currentTab) ?? running[0] ?? null;
@@ -229,7 +239,7 @@ export function TerminalLaunch({
   const keptDir = kept.some((w) => w.folder === worktreeDir) ? worktreeDir : kept[0]?.folder;
 
   const start = async () => {
-    if (!project || !tool?.startable || !machine || machine.disabledReason) return;
+    if (!project || !tool?.startable || !machine || blocked) return;
     const tab =
       running.length > 0
         ? nextLaneTab([...openTabs, ...reservedTabs], project.name, crypto.randomUUID(), openTabs)
@@ -368,9 +378,9 @@ export function TerminalLaunch({
                 <MachineRow
                   key={launchMachineKey(m)}
                   machine={m}
+                  blocked={projectBlockedOn(project, m)}
                   selected={machine !== null && launchMachineKey(machine) === launchMachineKey(m)}
                   onSelect={() => {
-                    if (m.disabledReason) return;
                     setMachineId(launchMachineKey(m));
                     if (lastCheckFailed(m) && !checking) void checkMachine(m);
                     setToolId(null);
@@ -380,6 +390,11 @@ export function TerminalLaunch({
                 />
               ))}
             </div>
+            {suggested.why && !machineId ? (
+              <p className="ui-launch-hint" data-testid="launch-why">
+                {suggested.why}
+              </p>
+            ) : null}
           </section>
 
           <section className="ui-launch-section" aria-labelledby="launch-tool-label">
@@ -576,9 +591,7 @@ export function TerminalLaunch({
                   type="button"
                   className="ui-btn-primary"
                   onClick={() => void start()}
-                  disabled={
-                    busy || !tool?.startable || !machine || Boolean(machine.disabledReason) || full
-                  }
+                  disabled={busy || !tool?.startable || !machine || Boolean(blocked) || full}
                 >
                   {busy ? <Loader2 className="ui-spinner" /> : null}
                   Start another
@@ -592,16 +605,14 @@ export function TerminalLaunch({
               type="button"
               className="ui-btn-primary self-start"
               onClick={() => void start()}
-              disabled={
-                busy || !project || !tool?.startable || !machine || Boolean(machine.disabledReason)
-              }
+              disabled={busy || !project || !tool?.startable || !machine || Boolean(blocked)}
             >
               {busy ? <Loader2 className="ui-spinner" /> : null}
               Start
             </button>
           )}
           <WhyNoStart reason={tool && !tool.startable ? tool.reason : null} />
-          <WhyNoStart reason={machine?.disabledReason ?? null} />
+          <WhyNoStart reason={blocked ?? null} />
         </>
       )}
       {error && <p className="ui-error">{error}</p>}
