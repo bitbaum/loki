@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
 import { PublicPage } from "@/components/public/PublicPage";
-import { planCheckout, planCheckoutPath } from "@/lib/plan-reservation";
+import { openPlanCheckout, planCheckoutPath } from "@/lib/plan-reservation";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 import {
@@ -39,11 +39,11 @@ export default async function PricingPage() {
   const open = signupsOpen();
   const start = (label: string) => (open ? { href: ROUTES.SIGN_UP, label } : startAction(false));
 
-  function ctaFor(plan: PricingPlan): { href: string; label: string } {
+  async function ctaFor(plan: PricingPlan): Promise<{ href: string; label: string }> {
     if (plan.key === "free") {
       return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start(plan.cta);
     }
-    const checkout = planCheckout(plan);
+    const checkout = await openPlanCheckout(plan);
     if (checkout.kind === "pay") return { href: checkout.url, label: "Pay in Bitcoin" };
     if (checkout.kind === "reserve") {
       return { href: planCheckoutPath(plan.key), label: `Reserve ${plan.name}` };
@@ -55,6 +55,9 @@ export default async function PricingPage() {
   // A plan with a price (Free included) gets a card; one without is
   // announced, not sold, and gets one line.
   const available = PRICING_PLANS.filter((p) => p.priceMonthly !== null);
+  const ctas = new Map(
+    await Promise.all(available.map(async (p) => [p.key, await ctaFor(p)] as const)),
+  );
   const later = PRICING_PLANS.filter((p) => p.priceMonthly === null);
 
   return (
@@ -65,7 +68,7 @@ export default async function PricingPage() {
       <div data-wide>
         <div className="ui-price-grid">
           {available.map((plan) => {
-            const cta = ctaFor(plan);
+            const cta = ctas.get(plan.key)!;
             return (
               <div
                 key={plan.key}

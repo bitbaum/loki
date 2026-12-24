@@ -21,9 +21,24 @@ export function planCheckoutPath(plan: Plan): string {
 
 export type PlanCheckout = { kind: "pay"; url: string } | { kind: "reserve" } | { kind: "none" };
 
-/** What can happen on a plan's checkout page right now. */
+/** What a plan's button does, by its price and address alone. Pages ask openPlanCheckout. */
 export function planCheckout(plan: PricingPlan): PlanCheckout {
   if (!reservablePlan(plan.key)) return { kind: "none" };
   const url = orangeCatPayUrl(plan.key);
   return url ? { kind: "pay", url } : { kind: "reserve" };
+}
+
+/**
+ * What a plan's button does right now. A plan whose AI time cannot be given
+ * today (the prepaid balance is too low) is reserved, not sold: nobody pays
+ * for something that would then be refused.
+ */
+export async function openPlanCheckout(
+  plan: PricingPlan,
+  canDeliver: (plan: Plan) => Promise<boolean> = async (p) =>
+    (await import("@/lib/plan-engine/grant")).planCanBeDelivered(p),
+): Promise<PlanCheckout> {
+  const checkout = planCheckout(plan);
+  if (checkout.kind !== "pay") return checkout;
+  return (await canDeliver(plan.key).catch(() => false)) ? checkout : { kind: "reserve" };
 }
