@@ -23,6 +23,8 @@ export type StageView = {
   theme: "dark" | "light";
   /** Text direction of the page; `rtl` checks the mirrored layout. */
   dir?: "ltr" | "rtl";
+  /** The reader's time zone; the machine's own when absent. */
+  timeZone?: string;
 };
 
 export type Stage = {
@@ -152,6 +154,7 @@ export async function openStage(input: {
         isMobile: view.width < 768,
         hasTouch: view.width < 1024,
         colorScheme: view.theme,
+        ...(view.timeZone ? { timezoneId: view.timeZone } : {}),
       });
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));

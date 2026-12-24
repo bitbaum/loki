@@ -453,7 +453,8 @@ export function ProjectWorkspaceView({
                               (redesign PRD R21.1). Empty when none is. */}
                           <ProjectStaleFields
                             projectId={project.id}
-                            fields={staleFields(detail.attrMeta)}
+                            fields={staleFields(detail.attrMeta, dossier.builtAtMs)}
+                            now={dossier.builtAtMs}
                           />
                         </div>
                       )}

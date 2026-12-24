@@ -33,7 +33,11 @@ const review = (over: Partial<SiteReviewFacts> = {}): SiteReviewFacts => ({
 
 // A finished walk: one line per page (two widths are one page, the worse result is said).
 {
-  const site = projectSiteView({ liveUrl: "https://www.loki.orangecat.ch/", review: review() });
+  const site = projectSiteView({
+    timeZone: "Europe/Zurich",
+    liveUrl: "https://www.loki.orangecat.ch/",
+    review: review(),
+  });
   assert.equal(site.address, "loki.orangecat.ch");
   assert.equal(site.headline, "Last walk: 10 Dec 2026, 21:40. 3 pages opened, 2 findings.");
   assert.deepEqual(site.pages, [
@@ -52,22 +56,33 @@ const review = (over: Partial<SiteReviewFacts> = {}): SiteReviewFacts => ({
   assert.equal(site.walking, false);
 }
 
+// When it was walked is on the reader's clock.
+assert.equal(
+  projectSiteView({ timeZone: "Asia/Tokyo", liveUrl: null, review: review() }).headline,
+  "Last walk: 11 Dec 2026, 05:40. 3 pages opened, 2 findings.",
+);
+
 // No walk yet: said, and no page is listed as checked.
 {
-  const site = projectSiteView({ liveUrl: "https://heidi.example/", review: null });
+  const site = projectSiteView({
+    timeZone: "Europe/Zurich",
+    liveUrl: "https://heidi.example/",
+    review: null,
+  });
   assert.equal(site.headline, "Loki has not walked through this site yet.");
   assert.deepEqual(site.pages, []);
   assert.deepEqual(site.findings, []);
 }
 // No live address.
 {
-  const site = projectSiteView({ liveUrl: null, review: null });
+  const site = projectSiteView({ timeZone: "Europe/Zurich", liveUrl: null, review: null });
   assert.equal(site.address, null);
   assert.equal(site.headline, "This project has no live site yet. Loki can still read its code.");
 }
 // A walk going on now, a paused one, a failed one.
 {
   const running = projectSiteView({
+    timeZone: "Europe/Zurich",
     liveUrl: "https://a.example",
     review: review({ status: "running" }),
   });
@@ -75,12 +90,14 @@ const review = (over: Partial<SiteReviewFacts> = {}): SiteReviewFacts => ({
   assert.equal(running.action, "Open the walk");
   assert.equal(running.walking, true);
   const paused = projectSiteView({
+    timeZone: "Europe/Zurich",
     liveUrl: "https://a.example",
     review: review({ status: "paused" }),
   });
   assert.equal(paused.headline, "A walk is paused. 3 pages so far, 2 findings.");
   assert.equal(paused.action, "Open the walk");
   const failed = projectSiteView({
+    timeZone: "Europe/Zurich",
     liveUrl: "https://a.example",
     review: review({ status: "failed", findings: [], coverage: [review().coverage[0]!] }),
   });

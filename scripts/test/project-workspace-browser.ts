@@ -81,6 +81,7 @@ async function main() {
   const out = path.resolve(".tmp/project-workspace");
   // What the Site tab is given: the real rules over a fixture walk.
   const SITE = projectSiteView({
+    timeZone: "Europe/Zurich",
     liveUrl: "https://loki.orangecat.ch/",
     review: {
       id: "r1",
