@@ -224,7 +224,7 @@ export const ALERT_TYPES = {
     producer: "src/lib/feedback/notify-shipped.ts",
   },
   fix_deploy_failed: {
-    label: "A merged fix failed to deploy — the site still shows the old version",
+    label: "A merged fix failed to deploy. The site still shows the old version.",
     audience: "operator",
     decision: true,
     action: "See what failed",
@@ -238,7 +238,7 @@ export const ALERT_TYPES = {
     producer: "src/lib/feedback/notify-needs-you.ts",
   },
   gateway_down: {
-    label: "WhatsApp and the Telegram chat are not being read — the gateway is down",
+    label: "WhatsApp and the Telegram chat are not being read. The gateway is down.",
     audience: "system",
     decision: false,
     action: "See details",
@@ -252,7 +252,7 @@ export const ALERT_TYPES = {
     producer: "src/app/api/crons/check-gateway/route.ts",
   },
   orangecat_link_broken: {
-    label: "OrangeCat rejected the account's token — publishing is paused",
+    label: "OrangeCat rejected the account's token: publishing is paused",
     audience: "system",
     decision: false,
     action: "Reconnect",

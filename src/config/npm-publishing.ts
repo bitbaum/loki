@@ -45,8 +45,8 @@ export const SaveNpmKeyBody = z.object({
 
 export const NPM_PUBLISH_MESSAGES = {
   rejected: "npm did not accept that key. Check you copied all of it, and that it is not expired.",
-  unreachable: "Could not reach npm just now — try again in a minute.",
-  rateLimited: "Saved several times just now — wait a moment.",
+  unreachable: "Could not reach npm just now. Try again in a minute.",
+  rateLimited: "Saved several times just now. Wait a moment.",
   noAccess:
     "Loki can only publish packages whose repository you own. Connect GitHub, or ask the package's owner.",
 } as const;

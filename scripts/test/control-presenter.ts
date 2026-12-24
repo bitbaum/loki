@@ -630,7 +630,7 @@ function runTests(): void {
   check("fleet pulse: a fleet that only half-delivers says so", () => {
     // Observed live on 2026-09-18: a project reading "5 of last 5 partial"
     // under a hero that said nothing was wrong. Nothing FAILED, so the old
-    // code fell through to "Idle — nothing queued", which reads as a clean
+    // code fell through to "Idle, nothing queued", which reads as a clean
     // desk when it is a pile of half-finished work.
     const pulse = deriveFleetPulse({
       automationMode: "on",
@@ -689,7 +689,7 @@ function runTests(): void {
       });
       assert(pulse.key === "waiting", "quiet fleet with autopilot on is waiting, not building");
       assert(
-        pulse.label === "Idle — nothing queued",
+        pulse.label === "Idle, nothing queued",
         "an empty quiet fleet must not promise an imminent dispatch",
       );
     },
@@ -1139,7 +1139,7 @@ function runTests(): void {
   });
 
   // ── The hero and the inbox must agree ──────────────────────────────────────
-  // Observed on prod 2026-09-20: the Control hero read "Idle — nothing queued"
+  // Observed on prod 2026-09-20: the Control hero read "Idle, nothing queued"
   // while the panel one screen below it was titled "Needs you" and badged 6.
   // One page, one question, two answers. These pin the rule that the confident
   // answer is the one that has to earn it.

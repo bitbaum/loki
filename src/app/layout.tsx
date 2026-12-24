@@ -18,7 +18,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
-  title: { default: APP_NAME, template: `%s — ${APP_NAME}` },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
   manifest: "/manifest.json",
   applicationName: APP_NAME,

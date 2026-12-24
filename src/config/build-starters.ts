@@ -55,7 +55,7 @@ export const BUILD_STARTERS: readonly BuildStarter[] = [
     label: "A tool you keep wishing for",
     name: "tool",
     description:
-      "A small web tool for one chore I repeat every week — the first version does exactly one thing well.",
+      "A small web tool for one chore I repeat every week. The first version does exactly one thing well.",
     why: "A small web tool for one chore you repeat every week.",
   },
 ] as const;

@@ -29,6 +29,7 @@ import {
 } from "@/lib/project-interview";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 type Question = {
   id: InterviewFieldId;
@@ -160,9 +161,7 @@ export function ProjectInterview({
         <MessageCircleQuestion className="mt-0.5 h-5 w-5 shrink-0 text-accent-text" aria-hidden />
         <div className="min-w-0">
           <p className="ui-kicker">Interview</p>
-          <h2 id="project-interview-title" className="ui-project-section-title">
-            A few questions first
-          </h2>
+          <SectionHeading id="project-interview-title" title="A few questions first" />
           {!open && (
             <p className="mt-1 text-sm leading-relaxed text-text-secondary">
               {interviewIntro(planned)}

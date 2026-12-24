@@ -4,7 +4,7 @@ export const ACTION_COPY = {
   checkin: {
     groupTitle: (n: number) => `Reach out to ${n} people`,
     groupWhy:
-      "These contacts went quiet. Reminding you does not message them — it puts a due date on Today under Commitments.",
+      "These contacts went quiet. Reminding you does not message them. It puts a due date on Today under Commitments.",
     remind: "Remind me",
     remindAll: (n: number) => `Remind me about all (${n})`,
     reminded: "Reminder set. It is under Commitments on Today.",
@@ -20,7 +20,7 @@ export const ACTION_COPY = {
     sent: (project: string) => `Sent to ${project}. An agent is picking it up.`,
     watch: "Open the project",
     stay: "Back to the queue",
-    failed: "The agent did not start. Try again — the proposal is still here.",
+    failed: "The agent did not start. Try again. The proposal is still here.",
     deferred: "Queued, but nothing is running yet. Open Inbox to see why.",
   },
 } as const;

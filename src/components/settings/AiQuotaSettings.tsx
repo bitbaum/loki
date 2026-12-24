@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, Gauge, Loader2 } from "lucide-react";
 import { aiFeatureLabel } from "@/config/ai-feature-labels";
 import type { QuotaRowView } from "@/lib/ai/quota-view";
 import { SettingsRefresh, SettingsSectionHeader } from "./SettingsSectionHeader";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 /**
  * What is left at each AI vendor, and what happens when it runs out — the
@@ -170,12 +171,11 @@ function QuotaRow({ row }: { row: QuotaRowView }) {
       {/* A gauge only where there is a ceiling to draw against. An unknown or
           uncapped counter gets no bar rather than a misleading empty one. */}
       {row.level !== null && (
-        <div className="ui-quota-track" role="presentation">
-          <span
-            className={row.state === "exhausted" ? "ui-quota-fill-spent" : "ui-quota-fill"}
-            style={{ width: `${Math.round(row.level * 100)}%` }}
-          />
-        </div>
+        <ProgressBar
+          className="ui-quota-track"
+          value={Math.round(row.level * 100)}
+          tone={row.state === "exhausted" ? "negative" : "accent"}
+        />
       )}
 
       <p className="ui-quota-detail">
@@ -262,12 +262,11 @@ function SpendToday({ spend, total }: { spend: SpendRow[]; total: number }) {
             {/* Relative to the heaviest feature, not to a quota: these bars
                 compare features with each other, which is the comparison that
                 tells you what to change. */}
-            <div className="ui-quota-track" role="presentation">
-              <span
-                className="ui-quota-fill"
-                style={{ width: `${Math.max(2, Math.round((r.tokens / widest) * 100))}%` }}
-              />
-            </div>
+            <ProgressBar
+              className="ui-quota-track"
+              value={Math.round((r.tokens / widest) * 100)}
+              minPercent={2}
+            />
           </div>
         ))}
       </div>

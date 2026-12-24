@@ -90,12 +90,12 @@ export const DEFAULT_VACUUMS = [
   {
     name: "Kitchen vacuum",
     class: ROBOT_CLASS.VACUUM,
-    description: "Robot vacuum — kitchen and ground floor.",
+    description: "Robot vacuum: kitchen and ground floor.",
   },
   {
     name: "Hallway vacuum",
     class: ROBOT_CLASS.VACUUM,
-    description: "Robot vacuum — hallway and upstairs.",
+    description: "Robot vacuum: hallway and upstairs.",
   },
 ] as const;
 

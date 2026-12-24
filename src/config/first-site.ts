@@ -134,7 +134,7 @@ export const FIRST_SITE_COPY = {
   limitSites:
     "This account already has its free site. Open it to keep changing it, or make it its own project.",
   limitDay:
-    "Loki has built a lot of sites today. Try again tomorrow — your words are kept on this page.",
+    "Loki has built a lot of sites today. Try again tomorrow. Your words are kept on this page.",
   noModel: "No AI answered just now. Nothing is lost: press again in a minute.",
   stale: "The server restarted during this build. Press again to finish it.",
   demo: "The demo cannot build sites.",

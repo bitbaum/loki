@@ -43,6 +43,7 @@ import {
 } from "@/lib/kickoff-run";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /** "Saved, Loki starts it", in the status model's words: the same label and
  *  line as Home's card, the chat and /approvals. */
@@ -173,9 +174,7 @@ export function ProjectKickoff({
     <section className="ui-card-shell space-y-4 p-4 sm:p-5" aria-labelledby="project-kickoff-title">
       <div>
         <p className="ui-kicker">Start</p>
-        <h2 id="project-kickoff-title" className="ui-project-section-title">
-          Make it happen
-        </h2>
+        <SectionHeading id="project-kickoff-title" title="Make it happen" />
         {!steps && !choosePreview && (
           <p className="mt-1 text-sm leading-relaxed text-text-secondary">
             One tap sets it up: {plan.map((id) => KICKOFF_STEP_LABEL[id].toLowerCase()).join(", ")}.

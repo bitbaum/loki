@@ -48,7 +48,7 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
   if (!raw) return "It failed without saying why.";
   // An unknown cause is the builder's own text — paths, codes, flags. Watch
   // shows it in full; the feed says where to look.
-  return "It failed — open it to see why.";
+  return "It failed. Open it to see why.";
 }
 
 /** "8 agent sessions are already open on the cloud builder, which is as many

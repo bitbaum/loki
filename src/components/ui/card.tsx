@@ -59,31 +59,3 @@ export function CardSkeleton() {
     </div>
   );
 }
-
-export function StatCard({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  /**
-   * ReactNode, not string: a figure that is really SEVERAL figures (a burn in
-   * two currencies) has to stack, and joining it into one string wrapped
-   * mid-number at 390px. Every existing caller passes a string and is
-   * unaffected.
-   */
-  value: React.ReactNode;
-  sub: string;
-}) {
-  // Not built on <Card>: below `sm` this is a chip on one scrollable line, and
-  // Card hard-codes the padding and radius that shape would have to fight. The
-  // responsive behaviour lives in `.ui-stat-card` — globals.css carries the
-  // measurement for why three tall cards were the wrong thing on a phone.
-  return (
-    <div className="ui-stat-card">
-      <div className="ui-stat-card-label">{label}</div>
-      <div className="ui-stat-card-value">{value}</div>
-      <div className="ui-stat-card-sub">{sub}</div>
-    </div>
-  );
-}

@@ -81,7 +81,7 @@ export function GoalDetail({
   };
 
   return (
-    <PageLayout title={g.displayTitle} back={back} maxWidth="max-w-2xl">
+    <PageLayout title={g.displayTitle} back={back}>
       <div className="space-y-3">
         {g.titleEdit.editing && (
           <input

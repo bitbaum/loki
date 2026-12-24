@@ -66,7 +66,7 @@ export const EXECUTOR_COPY = {
     building: "Building",
     setupOptional: "Browser only",
     uncertain: "Status uncertain",
-    staleSync: "Cached value — runner hasn't pushed fresh state",
+    staleSync: "Cached value, runner hasn't pushed fresh state",
     versionPrefix: "runner",
   },
 
@@ -102,12 +102,12 @@ export const EXECUTOR_COPY = {
 
   desktopApp: `${APP_NAME} desktop`,
 
-  queuedWhenOffline: "Queued — runs when the runner is online",
+  queuedWhenOffline: "Queued, runs when the runner is online",
 
   queuedWhenOfflineLong: `Work stays in the queue for up to ${RUN_WAIT_MAX_HOURS} hours and starts when a runner is online (cloud or this computer).`,
 
   /** Cloud web app always queues; this means a live builder will drain it. */
-  queuedWithBuilderOnline: "With runner — starting shortly",
+  queuedWithBuilderOnline: "With runner, starting shortly",
   queuedWithBuilderOnlineLong: `a runner is online and will claim it shortly. ${NAV.control.label} shows where it is; ${NAV.terminal.label} lets you watch the agent and talk to it. You get a notification when the run finishes.`,
 
   // The first screens a new person reads. Written for someone who has never
@@ -132,7 +132,7 @@ export const EXECUTOR_COPY = {
       href: "/download",
     },
     finishLabel: "Continue →",
-    connectedBanner: "This computer is connected — agents can work on it",
+    connectedBanner: "This computer is connected. Agents can work on it.",
   },
 
   runnerBanner: {
@@ -153,7 +153,7 @@ export const EXECUTOR_COPY = {
     neverSeenBody:
       "Agents need a computer to run on. Install the desktop app and they run on yours, in your own folders.",
     offlineBody:
-      "Nothing is building right now. Work you send waits its turn — nothing is lost. Open the desktop app on your computer to start it.",
+      "Nothing is building right now. Work you send waits its turn. Nothing is lost. Open the desktop app on your computer to start it.",
     reconnectHint: "Using this computer? Open the desktop app from the menu bar. Still stuck?",
     settingsLink: "Settings → Agent tokens",
     downloadLink: "re-install the desktop app",
@@ -162,10 +162,10 @@ export const EXECUTOR_COPY = {
     // from a second computer they sent the owner to a download (2026-10-12).
     cloudTitle: "Agents run on the cloud runner",
     cloudNeverSeenBody:
-      "This account builds on Loki's cloud runner — there is nothing to install. Connect a computer of yours only when an agent should work on files that live there.",
+      "This account builds on Loki's cloud runner. There is nothing to install. Connect a computer of yours only when an agent should work on files that live there.",
     cloudOfflineTitle: "Cloud runner offline",
     cloudOfflineBody:
-      "The cloud runner is offline. Work stays queued — nothing is lost, and nothing needs installing: it is a service on Loki Cloud that reconnects on its own once it is back.",
+      "The cloud runner is offline. Work stays queued. Nothing is lost, and nothing needs installing: it is a service on Loki Cloud that reconnects on its own once it is back.",
     alsoThisComputer: "Also run agents on a computer of yours",
   },
 
@@ -173,20 +173,20 @@ export const EXECUTOR_COPY = {
     started: (n: number) =>
       `Started **${n}** project loop${n === 1 ? "" : "s"}. Autopilot keeps going when agents finish.`,
     startedQueued: (n: number) =>
-      `Queued **${n}** project${n === 1 ? "" : "s"} to build — starts when the runner is online.`,
+      `Queued **${n}** project${n === 1 ? "" : "s"} to build, starts when the runner is online.`,
     slotsBusy: (max: number) =>
-      `All **${max}** build slots are busy — loops continue automatically when agents finish.`,
+      `All **${max}** build slots are busy. Loops continue automatically when agents finish.`,
     nothingToKick:
-      "No idle projects to kick right now — agents may already be working, queued, or paused per project.",
+      "No idle projects to kick right now. Agents may already be working, queued, or paused per project.",
     watchControl: "Watch progress on [Control](/control).",
   },
 
   inject: {
-    queuedOfflineApi: "Queued — runner offline (runs when online)",
-    hostedFallback: "Runner offline — cloud worker will make the change and open a PR.",
+    queuedOfflineApi: "Queued, runner offline (runs when online)",
+    hostedFallback: "Runner offline. The cloud worker will make the change and open a PR.",
     hostedAndLocal:
-      "Runner offline — cloud worker started; this computer runs it too when connected.",
-    queuedOnly: "Queued — runs when the runner is online.",
+      "Runner offline. The cloud worker started; this computer runs it too when connected.",
+    queuedOnly: "Queued, runs when the runner is online.",
     // Either builder (cloud box-runner or desktop) can claim the queued
     // command. "Queued — a connected runner (cloud or this computer) will
     // claim it" was the whole of every row under "What Loki decided"
@@ -247,7 +247,7 @@ export const EXECUTOR_COPY = {
     // reach this, and "ran out of time" was false for a session the builder's
     // restart ended.
     reapedButWorkInRepo:
-      "This run ended before it could report back, but its work reached the repo — so it counts as partial rather than failed.",
+      "This run ended before it could report back, but its work reached the repo, so it counts as partial rather than failed.",
     // This one IS a failure, so it keeps payload.error. Note what it does NOT
     // claim: the runner's ack says "injected", and what it could not establish
     // is whether the agent picked the prompt up. An earlier draft of this line
@@ -256,7 +256,7 @@ export const EXECUTOR_COPY = {
     // agent may have been wedged. State the observation; the recovery is the
     // same either way, and nothing was completed.
     dispatchNeverConfirmed:
-      "The prompt was injected, but the agent was never seen starting work — nothing ran to completion. Safe to retry: no work was recorded for this run.",
+      "The prompt was injected, but the agent was never seen starting work. Nothing ran to completion. Safe to retry: no work was recorded for this run.",
     watchQueued: "Watch Control for state. Terminal only while a session is running.",
   },
 
@@ -295,7 +295,7 @@ export const EXECUTOR_COPY = {
     // one desktop runner. From any other device the first line is a trap, so
     // an account with the cloud builder gets the way that works from anywhere.
     thisComputerOfflineCloudHint:
-      "Your computer is not connected. The cloud runs this project from anywhere — nothing to install.",
+      "Your computer is not connected. The cloud runs this project from anywhere. Nothing to install.",
     thisComputerOfflineCloudDownHint:
       "Neither your computer nor the cloud is connected. Work you send waits until one is back.",
     useCloudBuilder: "Use the cloud",

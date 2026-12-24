@@ -113,7 +113,7 @@ const post = async (url: string, body: unknown): Promise<void> => {
     try {
       response = await postJson(url, body);
     } catch {
-      throw new Error("Could not reach Loki — check your connection and try again.");
+      throw new Error("Could not reach Loki. Check your connection and try again.");
     }
   }
   if (response.ok) return;

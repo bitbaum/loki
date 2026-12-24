@@ -31,7 +31,7 @@ export const DOCS_GUIDES: readonly DocsGuide[] = [
   {
     id: "widget",
     title: "Feedback widget",
-    body: "Put a feedback button on any site you run — what visitors report becomes work for an agent.",
+    body: "Put a feedback button on any site you run: what visitors report becomes work for an agent.",
     short: "A feedback button on your site",
     href: "/docs/feedback-widget",
   },

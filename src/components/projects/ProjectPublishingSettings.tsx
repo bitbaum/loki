@@ -5,6 +5,7 @@ import { ProjectPublicListingToggle } from "./ProjectPublicListingToggle";
 import { ProjectFeatureToggle } from "./ProjectFeatureToggle";
 import { ProjectClientConsent } from "./ProjectClientConsent";
 import { SolonFoundButton } from "./SolonFoundButton";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /** Public destinations belong together, away from everyday work. */
 export function ProjectPublishingSettings({
@@ -90,9 +91,7 @@ export function ProjectPublishingSettings({
   ];
   return (
     <section className="ui-project-detail-block" aria-labelledby="project-sharing-title">
-      <h2 id="project-sharing-title" className="ui-project-section-title">
-        Sharing and publishing
-      </h2>
+      <SectionHeading id="project-sharing-title" title="Sharing and publishing" />
       <SettingRows>
         {destinations
           .filter((destination) => destination.control)

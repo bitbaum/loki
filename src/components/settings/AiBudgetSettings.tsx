@@ -5,6 +5,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import type { BudgetView, FreePoolBudget, OwnKeyBudget } from "@/lib/ai/budget-view";
 import { describeChatModel } from "@/lib/loki/models";
 import { SettingsRefresh, SettingsSectionHeader } from "./SettingsSectionHeader";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 /**
  * "What you have left" — every source Loki can answer from, what is left on
@@ -152,14 +153,10 @@ function PlanSource({ plan }: { plan: NonNullable<BudgetView["plan"]> }) {
         </span>
       </div>
       {/* The bar is the allowance used, so a glance reads the same on the 2nd and the 28th. */}
-      <div className="ui-quota-track" role="presentation">
-        <span
-          className="ui-quota-fill"
-          style={{
-            width: `${Math.round((1 - plan.answersLeft / Math.max(1, plan.answersMonthly)) * 100)}%`,
-          }}
-        />
-      </div>
+      <ProgressBar
+        className="ui-quota-track"
+        value={Math.round((1 - plan.answersLeft / Math.max(1, plan.answersMonthly)) * 100)}
+      />
       <p className="ui-budget-left">{plan.line}</p>
       <p className="ui-quota-consequence">
         Counted only when the free share is spent, with no daily wait. Starts over on the 1st.
@@ -230,16 +227,11 @@ function FreePoolSource({
         <>
           {/* The bar is the SHARE, used: the one quantity that only moves one way
               through a day, so a glance reads the same at 09:00 and 21:00. */}
-          <div className="ui-quota-track" role="presentation">
-            <span
-              className={
-                pool.state === "spent" || pool.state === "pool-spent"
-                  ? "ui-quota-fill-spent"
-                  : "ui-quota-fill"
-              }
-              style={{ width: `${Math.round(pool.usedLevel * 100)}%` }}
-            />
-          </div>
+          <ProgressBar
+            className="ui-quota-track"
+            value={Math.round(pool.usedLevel * 100)}
+            tone={pool.state === "spent" || pool.state === "pool-spent" ? "negative" : "accent"}
+          />
           {/* Every number names its basis. The per-answer cost is this person's
               own mean once there is one, and a starting estimate — said to be
               one — before that. */}

@@ -360,10 +360,10 @@ export function estimateNightCost(history: RunCostSample[], runs: number): Night
 
 /** "$1.20 (from your last 20 runs)" / "no metered cost — your builder is on a subscription" / "no runs to go on". */
 export function estimateText(e: NightEstimate): string {
-  if (e.runs === 0) return "nothing to spend — no runs planned";
+  if (e.runs === 0) return "nothing to spend. No runs planned.";
   if (e.sample === 0) return "no past runs to estimate from";
   if (e.totalUsd == null) {
-    return `no metered cost — your runner reported no price on the last ${e.sample} ${e.sample === 1 ? "run" : "runs"}`;
+    return `no metered cost. Your runner reported no price on the last ${e.sample} ${e.sample === 1 ? "run" : "runs"}`;
   }
   const tokens = e.perRunTokens ? `, ~${Math.round(e.perRunTokens / 1000)}k tokens a run` : "";
   return `~$${e.totalUsd.toFixed(2)} (your last ${e.sample} runs averaged $${(e.perRunUsd as number).toFixed(2)}${tokens})`;
@@ -438,13 +438,13 @@ export function nightAllowance(
 ): NightAllowanceVerdict {
   const until = settings.night_allow_until ? Date.parse(settings.night_allow_until) : NaN;
   if (Number.isNaN(until) || until <= now) {
-    return { auto: false, reason: "no allowance — the plan waits for your yes" };
+    return { auto: false, reason: "no allowance. The plan waits for your yes." };
   }
   const cap = settings.night_cost_cap_usd;
   if (cap != null && estimate.totalUsd != null && estimate.totalUsd > cap) {
     return {
       auto: false,
-      reason: `estimated $${estimate.totalUsd.toFixed(2)} is over your $${cap.toFixed(2)} cap — the plan waits for your yes`,
+      reason: `estimated $${estimate.totalUsd.toFixed(2)} is over your $${cap.toFixed(2)} cap, so the plan waits for your yes`,
     };
   }
   const day = new Date(until).toISOString().slice(0, 10);

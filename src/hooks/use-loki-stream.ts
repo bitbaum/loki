@@ -134,7 +134,7 @@ export function useLokiStream({
           const data = (await res.json().catch(() => ({}))) as { error?: string };
           throw new Error(data.error ?? `Message failed (HTTP ${res.status}).`);
         }
-        if (!res.body) throw new Error("Message failed — no response body.");
+        if (!res.body) throw new Error("Message failed. Try again.");
 
         let landed = false;
         await readEventStream<LokiStreamEvent>(res.body, (event) => {

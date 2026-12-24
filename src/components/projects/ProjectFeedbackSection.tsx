@@ -33,6 +33,7 @@ import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { DispatchedNote } from "@/components/projects/ProjectActionButtons";
 import { WidgetPlacementControl } from "@/components/projects/WidgetPlacementControl";
 import { RowActions } from "@/components/ui/row-actions";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/utils";
 
 type WidgetTokenInfo = {
@@ -150,7 +151,7 @@ export function ProjectFeedbackSection({
           and up to four buttons — one of them filled — wrapping into each
           other on a phone. */}
       <div className="ui-section-head">
-        <h2 id="project-feedback-title" className="ui-project-section-title">
+        <h2 id="project-feedback-title" className="ui-section-heading">
           Notes from visitors
         </h2>
         <RowActions label="Feedback actions">
@@ -460,7 +461,7 @@ function WidgetSetupCard({
       <div className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="ui-project-section-title">The feedback button</h2>
+            <SectionHeading title="The feedback button" />
             <p className="mt-0.5 text-sm text-text-secondary">
               Visitors tap it on your site and point at what is wrong. Their notes land here.
             </p>

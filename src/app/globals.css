@@ -786,25 +786,6 @@
        the next line (Activity showed only "20:06."). */
     @apply sticky top-0 z-20 -mx-4 flex gap-2 overflow-x-auto bg-surface-page px-4 py-2 md:mx-0 md:px-0;
   }
-  .ui-status-chip {
-    @apply inline-flex items-center gap-1.5 text-sm text-text-secondary;
-  }
-  .ui-status-chip-positive {
-    @apply text-text-primary;
-  }
-  .ui-status-chip-warning,
-  .ui-status-chip-negative {
-    @apply text-text-primary;
-  }
-  .ui-data-table {
-    @apply w-full border-collapse text-left text-sm;
-  }
-  .ui-data-table th {
-    @apply border-b border-border-subtle px-3 py-2 font-medium text-text-tertiary;
-  }
-  .ui-data-table td {
-    @apply border-b border-border-subtle px-3 py-2 text-text-primary;
-  }
   .ui-list-detail {
     /* minmax(0) on a phone too: one long title must not set the page's width. */
     @apply grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
@@ -5099,8 +5080,7 @@
   .ui-mrow-bar-fill {
     @apply block h-full rounded-full bg-text-secondary;
   }
-  .ui-mrow-bar-warn,
-  .ui-mrow-bar-bad {
+  .ui-mrow-bar-warn {
     @apply bg-status-warning;
   }
   .ui-mrow-line {
@@ -6289,54 +6269,6 @@
   .ui-health-done-toggle {
     @apply mt-3 flex w-full items-center gap-1.5 border-t border-border-subtle pt-3 text-xs text-text-tertiary transition-colors hover:text-text-secondary;
   }
-  /* Three-up stats row (Goals, Habits, Money, Memory). Two columns on a phone
-     so each card can hold its number; the odd card out spans the row instead
-     of sitting half-width beside a gap. See components/ui/stat-row.tsx. */
-  /* ── Summary stats ───────────────────────────────────────────────────────
-     Below `sm` these are ONE scrollable line, not a grid of cards.
-
-     Three cards, each a kicker plus a 2xl number plus a sub-line, measured
-     ~130px tall — and they stack two-up, so /goals spent ~280px of an 844px
-     phone on reference figures ("19 active · 24% avg · 23 total") before the
-     first goal. Nothing on that strip is a decision; you scrolled past all of
-     it to reach the list the page is named after.
-
-     The chip strip is not a new invention: /today's SummaryBar already answers
-     exactly this job — a few counts, one horizontally scrollable line — so
-     this borrows an idiom the app has already proven rather than adding a
-     second way to show the same thing.
-
-     From `sm` up, where the height is free, it stays the card grid it was. */
-  .ui-stat-row {
-    @apply flex gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden;
-    @apply sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-x-visible;
-  }
-  .ui-stat-card {
-    @apply flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full bg-surface-base px-3.5 py-2;
-    @apply sm:block sm:shrink sm:whitespace-normal sm:rounded-2xl sm:p-5 md:p-6;
-    box-shadow: var(--shadow-panel);
-  }
-  /* DOM order is label → value → sub, which is the desktop reading order. The
-     chip reads value-first, so the mobile layout reorders with flex `order`
-     rather than duplicating the markup. */
-  .ui-stat-card-label {
-    @apply order-2 text-xs font-medium normal-case text-text-secondary;
-    @apply sm:order-none sm:block sm:font-semibold;
-    /* Matches .ui-kicker at sm+ — the same 0.75rem and label tracking, stated
-       as CSS rather than an arbitrary `text-[0.75rem]` utility. */
-    @media (min-width: 40rem) {
-      font-size: 0.75rem;
-      letter-spacing: var(--tracking-label);
-    }
-  }
-  .ui-stat-card-value {
-    @apply order-1 text-sm font-semibold text-text-primary;
-    @apply sm:order-none sm:mt-2 sm:block sm:text-2xl sm:font-medium md:text-3xl;
-  }
-  .ui-stat-card-sub {
-    @apply order-3 text-xs text-text-muted;
-    @apply sm:order-none sm:mt-1 sm:block sm:text-sm sm:text-text-secondary;
-  }
   /* Back-to-parent affordance above a flow page's title. -ml-2 so the label
      optically aligns with the title while the tap area still extends left. */
   .ui-page-back {
@@ -6639,12 +6571,6 @@
   .ui-quota-track {
     @apply h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay;
   }
-  .ui-quota-fill {
-    @apply block h-full rounded-full bg-accent-primary;
-  }
-  .ui-quota-fill-spent {
-    @apply block h-full rounded-full bg-status-negative;
-  }
   .ui-quota-detail {
     @apply text-xs text-text-secondary;
     font-variant-numeric: tabular-nums;
@@ -6698,9 +6624,6 @@
   }
   /* A source sits on the raised surface, so its track needs the next tone
      up or an empty track is invisible and a 3% fill reads as a stray dash. */
-  .ui-budget-source .ui-quota-track {
-    @apply bg-surface-overlay;
-  }
   .ui-list-item {
     @apply flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3;
   }
@@ -8472,11 +8395,6 @@
   .ui-project-detail-block {
     @apply space-y-2;
   }
-  .ui-project-section-title {
-    font-size: var(--text-section);
-    letter-spacing: -0.018em;
-    @apply font-semibold leading-snug text-text-primary;
-  }
   /* A small label inside a section ("Saved changes", "Past work"). */
   .ui-project-subhead {
     @apply text-sm font-medium text-text-secondary;
@@ -9994,10 +9912,6 @@
   .ui-store-index {
     @apply inline-block h-1.5 w-16 overflow-hidden rounded-full bg-surface-overlay;
   }
-  .ui-store-index > i {
-    @apply block h-full rounded-full;
-    background-color: var(--accent-primary);
-  }
   /* overflow-x-auto is the backstop: a table wider than its column scrolls
      inside its own box, never the page. */
   .ui-store-table-wrap {
@@ -10363,7 +10277,7 @@
   .ui-section-heading {
     font-size: var(--text-section);
     letter-spacing: -0.018em;
-    @apply min-w-0 truncate font-semibold leading-snug text-text-primary;
+    @apply min-w-0 break-words font-semibold leading-snug text-text-primary;
   }
   /* Inside a card, a panel or a dialog a section is a part, not a place. */
   :is(.ui-card-shell, .ui-panel, .ui-modal-panel, .ui-settings-section) .ui-section-heading {

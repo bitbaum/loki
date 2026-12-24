@@ -109,7 +109,7 @@ function Outcome({
   projectId: string;
 }) {
   return (
-    <PageLayout title="" maxWidth="max-w-md">
+    <PageLayout title="">
       <div className="ui-card space-y-4 p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 shrink-0">{icon}</span>

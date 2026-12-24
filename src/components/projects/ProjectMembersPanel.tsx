@@ -8,6 +8,7 @@ import { deleteJson, postJson, throwApiError } from "@/lib/api/fetch";
 import { PROJECT_ROLE_VALUES, type ProjectRole } from "@/db/schema/project-memberships";
 import { ROLE_LABELS } from "@/lib/project-capabilities";
 import { OPEN_INVITE_TTL_DAYS } from "@/lib/project-invite-limits";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 type Member = {
   userId: string;
@@ -131,9 +132,7 @@ export function ProjectMembersPanel({
       aria-labelledby="project-people-title"
     >
       <div>
-        <h2 id="project-people-title" className="ui-project-section-title">
-          Invite someone to {projectName}
-        </h2>
+        <SectionHeading id="project-people-title" title={`Invite someone to ${projectName}`} />
         <p className="mt-1 text-sm text-text-secondary">
           Create a link and send it however you talk to them: WhatsApp, a text. It works once, for
           whoever opens it first, for {OPEN_INVITE_TTL_DAYS} days. They sign in with OrangeCat, or
