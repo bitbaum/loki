@@ -313,6 +313,7 @@
     "/api/projects/[id]/brief handler",
     "/api/projects/[id]/build-grants handler",
     "/api/projects/[id]/business-plan handler",
+    "/api/projects/[id]/checks-place handler",
     "/api/projects/[id]/dispatch handler",
     "/api/projects/[id]/domain handler",
     "/api/projects/[id]/enrich handler",
