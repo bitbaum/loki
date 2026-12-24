@@ -197,9 +197,9 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   only ever to a newer version. The installer also adds a "Loki Desktop" menu
   entry.
 - **Loki Desktop says Loki Desktop.** {#loki-desktop-own-name}
-  The window, menu, tray, About box and connect dialog still said "Fleet
-  Runner". They say Loki Desktop now; your settings and sign-in stay as they
-  were.
+  The window, menu, tray, About box and connect dialog still carried the
+  app's earlier name. They say Loki Desktop now; your settings and sign-in
+  stay as they were.
 - **Machines show how busy each one is, and the line.** {#machines-queue}
   Heavy checks take turns on one computer, which made waits look like faults.
   Each machine now says how busy it is ("Overloaded · load 20 on 4 cores") and
