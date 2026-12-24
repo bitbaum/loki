@@ -31,7 +31,8 @@ export type TakeOverResult =
  * lane: the task they wrote when one was saved, the project's first build
  * otherwise.
  * Owner-only, audited in debug_logs, idempotent: a project already the
- * operator's is not moved again, and starting twice is the usual "queued".
+ * operator's is not moved again, and a request that was started is not started
+ * twice.
  */
 export async function takeOverQueuedProject(
   operatorId: string,
@@ -43,11 +44,11 @@ export async function takeOverQueuedProject(
   // The operator has no access yet, so read the owner from the row itself.
   const mine = await getProjectAccess(operatorId, projectId);
   let alreadyOwner = mine?.role === "owner";
-  // Read before the project moves: afterwards the request belongs to an
-  // account that no longer owns it, and the list leaves it out.
-  const asked = alreadyOwner
-    ? null
-    : ((await listQueuedBuilds().catch(() => [])).find((b) => b.projectId === projectId) ?? null);
+  // A failed read stops here: starting the first build in place of the task
+  // the person wrote would be the wrong work.
+  const asked = (await listQueuedBuilds()).find((b) => b.projectId === projectId) ?? null;
+  // Yours, and nothing waits on it any more: an earlier press started it.
+  if (alreadyOwner && !asked) return { ok: true, alreadyOwner, started: true };
   if (!alreadyOwner) {
     const [row] = await db
       .select({ owner: userProjects.userId })

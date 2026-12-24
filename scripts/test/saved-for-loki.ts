@@ -70,6 +70,29 @@ async function main() {
   assert.equal(queuedBuildTitle(["bakery"]), "bakery is waiting for Loki to start it");
   assert.match(queuedBuildTitle(["bakery", "garage"]), /^bakery, garage are waiting/);
 
+  // The doors that keep nothing must not borrow the sentence.
+  const { decideQueuedExecution, executionAccessErrorBody } =
+    await import("../../src/lib/execution-access");
+  const access = {
+    userId: "u-1",
+    cloudBuilderAllowed: false,
+    presence: { cloud: false, local: false, any: false },
+  };
+  for (const requestedChannel of [null, "cloud"] as const) {
+    const refused = decideQueuedExecution(access, { requestedChannel });
+    assert.ok(!refused.ok);
+    const said = executionAccessErrorBody(refused).error;
+    assert.match(said, /did not go through/);
+    assert.equal(classifyExecutionFailure(said), null, "read as saved work");
+  }
+
+  // A co-developer's request on a project somebody else owns is in the
+  // operator's list too, and the take-over sends that request, not a first build.
+  const list = readFileSync("src/db/queries/queued-builds.ts", "utf8");
+  assert.doesNotMatch(list, /eq\(userProjects\.userId, orchestrationRuns\.userId\)/);
+  const take = readFileSync("src/lib/kickoff/take-over.ts", "utf8");
+  assert.match(take, /const asked = \(await listQueuedBuilds\(\)\)\.find/);
+
   // "Saved" is said only after the words were kept.
   const core = readFileSync("src/lib/inject-core.ts", "utf8");
   const failure = core.slice(core.indexOf("if (!result.ok) {"));
