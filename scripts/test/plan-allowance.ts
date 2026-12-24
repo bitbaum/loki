@@ -111,29 +111,20 @@ async function main() {
   );
   const personal = PRICING_PLANS.find((p) => p.key === "personal")!;
   const saved = {
-    url: process.env.ORANGECAT_PAY_URL_PERSONAL,
     open: process.env.LOKI_PAYMENTS_OPEN,
   };
-  delete process.env.ORANGECAT_PAY_URL_PERSONAL;
   delete process.env.LOKI_PAYMENTS_OPEN;
-  check("with no OrangeCat pass, the button reserves", planCheckout(personal).kind === "reserve");
-  // Live 2026-10-17: the URLs were on the box before the passes existed, and
-  // every paid plan's button went to an OrangeCat 404 instead of reserving.
-  process.env.ORANGECAT_PAY_URL_PERSONAL = "https://orangecat.ch/pay/personal";
   check(
-    "a pay URL alone does not open payments — the button still reserves",
+    "while payments are closed, the button reserves",
     planCheckout(personal).kind === "reserve",
   );
   process.env.LOKI_PAYMENTS_OPEN = "1";
   const pay = planCheckout(personal);
   check(
     "once payments are switched on, the same button pays",
-    pay.kind === "pay" && pay.url.endsWith("/personal"),
+    pay.kind === "pay" && pay.url.endsWith("/loki-pass/personal"),
   );
-  for (const [k, v] of [
-    ["ORANGECAT_PAY_URL_PERSONAL", saved.url],
-    ["LOKI_PAYMENTS_OPEN", saved.open],
-  ] as const) {
+  for (const [k, v] of [["LOKI_PAYMENTS_OPEN", saved.open]] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }

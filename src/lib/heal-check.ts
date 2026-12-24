@@ -26,6 +26,37 @@ export function isHealCheckTab(tab: string): boolean {
   return tab.toLowerCase().startsWith(`${CHECK_PROJECT}~`);
 }
 
+/** How a problem begins that is the check's own, not the sessions'. */
+export const CHECK_DID_NOT_RUN = "the check itself failed";
+
+/** The test never got as far as stopping a session: it says nothing about them. */
+export const healCheckDidNotRun = (c: Pick<HealCheck, "ok" | "problem">): boolean =>
+  !c.ok && (c.problem?.startsWith(CHECK_DID_NOT_RUN) ?? false);
+
+/**
+ * The one box the test session runs in, once it is there. A first start can
+ * take most of a minute (the image is read from a cold disk).
+ */
+export async function waitForOneBox(input: {
+  boxes: () => Promise<string[]>;
+  /** Its terminal is still open; closed means it will never have a box. */
+  open: () => boolean;
+  maxMs?: number;
+  everyMs?: number;
+}): Promise<string> {
+  const { maxMs = 90_000, everyMs = 1_000 } = input;
+  const until = Date.now() + maxMs;
+  for (;;) {
+    const names = await input.boxes();
+    if (names.length === 1) return names[0]!;
+    if (names.length > 1) throw new Error(`the test session has ${names.length} boxes`);
+    if (!input.open()) throw new Error("the test session ended before it had started");
+    if (Date.now() >= until)
+      throw new Error(`the test session had not started after ${Math.round(maxMs / 1000)} seconds`);
+    await new Promise((r) => setTimeout(r, everyMs));
+  }
+}
+
 export function judgeHealCheck(input: {
   killedAt: number;
   end: SessionEnd | null;
@@ -75,6 +106,8 @@ export function sanitizeHealCheck(raw: unknown): HealCheck | null {
 
 /** "A stopped test session was back after 24 seconds". */
 export function healCheckWords(c: HealCheck): string {
+  if (healCheckDidNotRun(c))
+    return "Not tested since the last update: the test session did not start. Loki tries again by itself.";
   return c.ok
     ? `A stopped test session was back after ${c.seconds} seconds`
     : `A stopped test session did not come back as it should: ${c.problem}`;

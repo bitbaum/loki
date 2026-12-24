@@ -17,7 +17,7 @@
 # Usage (from the workflow; needs ssh to the box as ubuntu):
 #   loki-switches.sh show
 #   loki-switches.sh open  signups
-#   loki-switches.sh close signups
+#   loki-switches.sh close signups      (or payments, marketplace, sales, sharing)
 #
 # Overridable for tests (test-loki-switches.sh): LOKI_SWITCHES_LOCAL=1 runs the
 # box half here against BOX_LOKI_ENV with no ssh, no sudo and no restart.
@@ -30,10 +30,10 @@ SWITCH="${2:-}"
 
 # switch | variable | the value that means "on". Off is the line removed:
 # every reader of these fails closed on anything but the exact on-value.
-SWITCHES="signups|LOKI_SIGNUPS_OPEN|true"
+SWITCHES="signups|LOKI_SIGNUPS_OPEN|true payments|LOKI_PAYMENTS_OPEN|1 marketplace|LOKI_MARKETPLACE_OPEN|1 sales|LOKI_COMPUTE_SALES_OPEN|1 sharing|LOKI_COMPUTER_SHARING|1"
 
 # What a person can rely on once sign-ups are open. Names only.
-READINESS="LOKI_OPERATOR_USER_ID BYOK_SEAL_SECRET GROQ_API_KEY OPENROUTER_API_KEY OPENROUTER_MANAGEMENT_KEY ORANGECAT_WEBHOOK_SECRET ORANGECAT_OAUTH_CLIENT_ID LOKI_PAYMENTS_OPEN"
+READINESS="LOKI_OPERATOR_USER_ID BYOK_SEAL_SECRET GROQ_API_KEY OPENROUTER_API_KEY OPENROUTER_MANAGEMENT_KEY ORANGECAT_WEBHOOK_SECRET ORANGECAT_OAUTH_CLIENT_ID LOKI_BUSINESS_INPUTS_FILE"
 
 case "$ACTION" in
   show) ;;

@@ -7,6 +7,8 @@
  * machine is the one that took the run when that was recorded, and is left
  * out when it was not: nothing is filled in.
  */
+import { ranOnName, type MachineNames, type RanOn } from "@/lib/machine-name";
+
 export type WorkingSession = { aiTool: string | null; machine: string | null };
 
 export function workingSessions(
@@ -15,9 +17,9 @@ export function workingSessions(
     adapter: string | null;
     startedAt: Date;
     finishedAt: Date | null;
-    payload: { ranOn?: { channel?: string | null; hostname?: string | null } | null } | null;
+    payload: { ranOn?: RanOn | null } | null;
   }>,
-  names: { aiTools: Readonly<Record<string, string>>; cloud: string },
+  names: { aiTools: Readonly<Record<string, string>>; machines: MachineNames },
 ): Record<string, WorkingSession> {
   const out: Record<string, WorkingSession> = {};
   const newest = new Map<string, (typeof runs)[number]>();
@@ -27,10 +29,9 @@ export function workingSessions(
     if (!seen || run.startedAt > seen.startedAt) newest.set(run.projectId, run);
   }
   for (const [projectId, run] of newest) {
-    const ranOn = run.payload?.ranOn;
     out[projectId] = {
       aiTool: run.adapter ? (names.aiTools[run.adapter] ?? null) : null,
-      machine: ranOn?.channel === "cloud" ? names.cloud : (ranOn?.hostname ?? null),
+      machine: ranOnName(names.machines, run.payload?.ranOn),
     };
   }
   return out;

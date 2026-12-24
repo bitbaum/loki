@@ -82,6 +82,7 @@ export async function ActivityView({
     listLaunches(userId, new Date(sinceMs)).catch(() => []),
     listMachineMoves(userId, new Date(sinceMs)).catch(() => []),
   ]);
+  const allNames = machineStatus?.names ?? machineNamesFrom(machineStatus?.machines);
   const machineNames = new Map((machineStatus?.machines ?? []).map((m) => [m.channel, m.name]));
   const takeOvers = await listTakeOvers(
     userId,
@@ -96,7 +97,7 @@ export async function ActivityView({
     launches,
     moves,
     takeOvers,
-    names: machineNamesFrom(machineStatus?.machines),
+    names: allNames,
     sinceMs,
   });
   const context = [
@@ -184,6 +185,7 @@ export async function ActivityView({
             digestWindow={digest.window}
             projectKey={digest.projectKey}
             names={names}
+            machines={allNames}
             side={beside}
           />
           {digest.listCapped && (

@@ -18,6 +18,7 @@ import {
   formatTrayTooltip,
 } from './poller'
 import { startPromptReporter } from './prompt-reporter'
+import { startGuestWork, stopGuestWork } from './guest-work'
 import { startPusher, stopPusher, restartPusher, pushNow } from './pusher'
 import { startCalendarDrain, stopCalendarDrain, restartCalendarDrain } from './calendar-drain'
 import { dispatchAutopilot } from './dispatch'
@@ -1217,6 +1218,8 @@ app.whenReady().then(async () => {
   // working. See pusher.ts for the why.
   startPusher()
   startPromptReporter()
+  // Work of guests the owner let in, sealed off from this computer's files.
+  startGuestWork(() => powerMonitor.getSystemIdleTime())
   // Book cloud-approved calendar events locally via gog. Runs alongside the
   // poller/pusher, sharing their token + base URL. See calendar-drain.ts.
   startCalendarDrain()
@@ -1348,6 +1351,7 @@ app.on('before-quit', () => {
   }
   try { stopPoller() } catch { /* ignore */ }
   try { stopPusher() } catch { /* ignore */ }
+  try { stopGuestWork() } catch { /* ignore */ }
   try { stopCalendarDrain() } catch { /* ignore */ }
 })
 

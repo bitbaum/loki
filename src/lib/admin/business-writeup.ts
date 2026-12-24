@@ -10,7 +10,7 @@
  *
  * Pure: it is given what was loaded.
  */
-import { PRICING_BILLING_NOTE, PRICING_PLANS, PRICING_PROMISE } from "@/config/plans";
+import { PRICING_PLANS, PRICING_PROMISE, pricingBillingNote } from "@/config/plans";
 import type { LoadedBusinessModel } from "@/lib/admin/business-model";
 import type { DeckFigure } from "@/lib/business/deck";
 import { buildWriteup, type WriteupSection } from "@/lib/business/writeup";
@@ -42,7 +42,7 @@ export function lokiWriteup(input: {
     },
     "how-we-charge": {
       paragraphs: [
-        PRICING_BILLING_NOTE,
+        pricingBillingNote(input.paymentsOpen),
         input.paymentsOpen
           ? "Paying is switched on on this server."
           : "Paying is switched off on this server: a paid plan can be reserved, and nobody is charged.",

@@ -82,7 +82,7 @@ sequenceDiagram
   participant L as Loki
   participant O as OrangeCat
   U->>L: Settings → Billing → Buy Pro
-  L->>O: /products/<pass> (ORANGECAT_PAY_URL_PRO)
+  L->>O: /loki-pass/pro, which opens the pass
   U->>O: pays the Lightning invoice
   O->>L: POST /api/orangecat/entitlement (HMAC, ORANGECAT_WEBHOOK_SECRET)
   L->>L: oc_billing_grants row (external_id unique) + users.plan/expires_at
@@ -361,28 +361,22 @@ something metered of its own: hosted builder minutes
 
 ## What needs a decision (George)
 
-The code is complete and the rail is dark only because four numbers and two
-secrets are unset. Each is one edit, no code change.
+`LOKI_PAYMENTS_OPEN=1` is the owner's switch (workflow "Loki switches", or
+System → Health to see it).
 
-1. **Prices — decided 2026-10-17: CHF 15 / 40 / 90** (`src/config/plans.ts`).
-   The same figures still have to go into OrangeCat `src/config/loki-passes.ts`
-   and `scripts/seed-loki-passes.ts` re-run there once the company is
-   registered. Until a plan's pass exists, its button on `/pricing` opens
-   `/pricing/<plan>`, which RESERVES the plan (`plan_reservations`, one row per
-   person, charges and grants nothing); System → Revenue shows who is waiting
-   on which plan. The day `LOKI_PAYMENTS_OPEN=1` is set beside
-   `ORANGECAT_PAY_URL_<PLAN>`, the same button reads "Pay in Bitcoin" — no
-   code change. The URL alone is not enough: the three were set on the box
-   before the passes existed, and pointed every paid button at an OrangeCat
-   404 until the switch was added.
-2. **`ORANGECAT_WEBHOOK_SECRET`** — the same value on both boxes. Without it a
-   paid pass settles on OrangeCat and nothing reaches Loki (the operator
-   would grant it by hand from the card above).
-3. **`ORANGECAT_PAY_URL_PERSONAL / _PRO / _TEAM`** on the Loki box — the
-   product URLs the seed script prints.
-4. **Whose wallet receives it.** The seed script creates the passes under an
-   OrangeCat actor; that actor's wallet is where the sats land. The legal
-   question of who may receive business revenue is outside this document.
+1. **Prices: CHF 15 / 40 / 90** (`src/config/plans.ts`), the same in OrangeCat
+   `src/config/loki-passes.ts`. While payments are closed a plan's button
+   RESERVES it (`plan_reservations`, charges and grants nothing).
+2. **`ORANGECAT_WEBHOOK_SECRET`**: the same value on both boxes. Without it a
+   paid pass settles on OrangeCat and nothing reaches Loki.
+3. **Where a plan is paid**: OrangeCat's `/loki-pass/<plan>`. OrangeCat finds or
+   makes the pass behind that address, so no product address is copied here.
+   The person connects their OrangeCat account first (`/pricing/<plan>`): that
+   is how the payment finds their Loki account. One that does not is reported to
+   the operator (`pass_unclaimed`).
+4. **Whose wallet receives it**: the OrangeCat account named in
+   `loki-passes.ts` (`SELLER_USERNAME`). The legal question of who may receive
+   business revenue is outside this document.
 5. **Refunds** are manual in Bitcoin (the operator revokes the pass and sends
    sats back from the receiving wallet). Acceptable at this scale; state it
    on /pricing once prices exist.

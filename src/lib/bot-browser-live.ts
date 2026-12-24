@@ -358,7 +358,7 @@ async function personPerform(s: Session, action: PersonBrowserAction): Promise<s
       await page.keyboard.press(action.key);
       break;
     case "scroll":
-      await page.mouse.wheel(0, action.by === "down" ? 640 : -640);
+      await page.mouse.wheel(0, (action.by === "down" ? 1 : -1) * (action.px ?? 640));
       break;
     case "back":
       await page.goBack({ waitUntil: "domcontentloaded" }).catch(() => null);

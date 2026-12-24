@@ -172,6 +172,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const layout = sessionLayout(termView, terminalOnly, chatAvailable, railFits, wide);
   // `pane` is what the main column draws; `view` is what the switch says.
   const { view, bodyView: pane, browserBeside, switchViews, canSwitchView, setView } = layout;
+  // The browser with no session beside it is the whole phone screen.
+  const browserFills = !railFits && !activeTab && view === "browser";
   const [liveState, setLiveState] = useTerminalLiveState(`${channel}:${activeTab}:${pane}`);
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
   const projectKey = rawTab ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
@@ -403,7 +405,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     ) : undefined;
   const column = (
     <div className="flex h-full min-h-0 flex-col gap-2" style={wide ? undefined : rootStyle}>
-      {!wide && (
+      {!wide && !browserFills && (
         <Toolbar
           onPhone={!activeTab && !quiet}
           {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
@@ -430,7 +432,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           error={ta.actionError}
         />
       )}
-      {!quiet && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
+      {!quiet && !browserFills && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
       {activeTab && activity && (
         <TerminalWorkStatus
@@ -602,6 +604,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         details,
         transport,
         mirror: Boolean(activeTab) && pane === "chat",
+        browserAsked: view === "browser",
+        closeBrowser: termView.closeBrowser,
         font,
         fix: fixTarget,
       }}

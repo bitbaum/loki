@@ -94,18 +94,7 @@ export function TerminalNothingOpen({
     />
   );
   if (browser?.view === "browser" && !browserBeside) {
-    return (
-      <div className="flex h-full min-h-0 flex-col gap-2">
-        <button
-          type="button"
-          className="ui-btn-ghost min-h-11 self-start"
-          onClick={browser.closeBrowser}
-        >
-          ← Sessions
-        </button>
-        <ScreenPane />
-      </div>
-    );
+    return <ScreenPane onBack={browser.closeBrowser} />;
   }
 
   const earlier = earlierForProject(sessions, null);

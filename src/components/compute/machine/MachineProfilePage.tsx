@@ -1,0 +1,161 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Pencil } from "lucide-react";
+import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
+import { MachineProjects } from "@/components/redesign/compute/MachineProjects";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageActionButton } from "@/components/ui/page-action";
+import { PageLayout } from "@/components/ui/page-layout";
+import { Section } from "@/components/ui/section-heading";
+import { MACHINES_COPY } from "@/config/machines";
+import { usePoll } from "@/hooks/use-poll";
+import { MachinePicture, MachineState } from "./look";
+import { MachineFacts, MachineSeen } from "./MachineFacts";
+import { MachineNow } from "./MachineNow";
+import { MachineUpkeep } from "./MachineUpkeep";
+import { MachineRuns, MachineTools } from "./MachineWork";
+import { EditMachine } from "./NameMachine";
+import { RemoveMachine } from "./RemoveMachine";
+
+/** Its own chunk: most computers are shared with nobody. */
+const MachineSharing = dynamic(() => import("@/components/redesign/compute/MachineSharing"));
+
+const C = MACHINES_COPY.profile;
+const BACK = { href: "/compute", label: MACHINES_COPY.title };
+
+/** The machine at this address: its own id, or "cloud". */
+const machineAt = (data: MachinesResponse, key: string): MachineCard | null =>
+  [data.computer, data.loki, ...(data.others ?? [])].find((m) => m?.about.key === key) ?? null;
+
+/** What it is, unless that is already its name. */
+const modelOf = (m: MachineCard): string | null => {
+  const model = m.about.groups
+    .flatMap((g) => g.facts)
+    .find((f) => f.label === C.facts.model)?.value;
+  return model && !m.name.startsWith(model) ? model : null;
+};
+
+/** One machine: its name, how it is doing, what runs on it and what it is. */
+export function MachineProfilePage({ machineKey }: { machineKey: string }) {
+  const router = useRouter();
+  const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
+  const [editing, setEditing] = useState(false);
+  const machine = data && machineAt(data, machineKey);
+
+  if (!machine) {
+    if (loading && !data)
+      return (
+        <PageLayout title={MACHINES_COPY.title} back={BACK} pushed>
+          <div className="ui-card-shell min-h-24 p-4" role="status" aria-busy="true">
+            <p className="text-sm text-text-secondary">Reading this machine…</p>
+          </div>
+        </PageLayout>
+      );
+    return (
+      <PageLayout title={MACHINES_COPY.title} back={BACK} pushed>
+        <EmptyState
+          title={data ? C.gone : "This machine could not be read"}
+          action={
+            data ? (
+              <Link href={BACK.href} className="ui-btn-primary min-h-11">
+                {C.back}
+              </Link>
+            ) : (
+              <button type="button" className="ui-btn-primary min-h-11" onClick={refetch}>
+                Try again
+              </button>
+            )
+          }
+        >
+          {data ? C.goneWhy : "Nothing was stopped or changed."}
+        </EmptyState>
+      </PageLayout>
+    );
+  }
+
+  const { about } = machine;
+  return (
+    <PageLayout
+      title={machine.name}
+      back={BACK}
+      pushed
+      action={
+        about.canName && !editing ? (
+          <PageActionButton label={C.rename} icon={Pencil} onClick={() => setEditing(true)} />
+        ) : undefined
+      }
+    >
+      {editing ? (
+        <EditMachine
+          machine={machine}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            refetch();
+          }}
+        />
+      ) : (
+        <div className="flex items-center gap-4">
+          <MachinePicture look={about.look} on={machine.online} />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <MachineState m={machine} />
+            <p className="text-sm text-text-secondary">
+              {[machine.kind, modelOf(machine)].filter(Boolean).join(" · ")}
+            </p>
+            {about.note ? (
+              <p className="break-words text-sm text-text-primary">{about.note}</p>
+            ) : (
+              about.canName && (
+                <button
+                  type="button"
+                  className="ui-btn-ghost -ml-2 min-h-11 self-start px-2 text-sm"
+                  onClick={() => setEditing(true)}
+                >
+                  {C.addNote}
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="ui-compute">
+        <div className="ui-compute-main">
+          <MachineNow
+            machine={machine}
+            restartWaiting={machine.id === "cloud" ? data.restartWaiting : null}
+            onChange={refetch}
+          />
+          <MachineRuns machine={machine} />
+          <MachineTools machine={machine} onChange={refetch} />
+          {machine.computer && (
+            <MachineProjects computer={machine.computer} server={machine.server ?? false} />
+          )}
+        </div>
+        <div className="ui-compute-side">
+          <MachineFacts machine={machine} />
+          <MachineSeen machine={machine} />
+          {machine.shareable && (
+            <div id="sharing">
+              <Section title={C.sharing}>
+                <MachineSharing computer={machine.computer} name={machine.name} />
+              </Section>
+            </div>
+          )}
+          <MachineUpkeep machine={machine} view={data} />
+          {about.canRemove && (
+            <RemoveMachine
+              machineKey={about.key}
+              name={machine.name}
+              onRemoved={() => router.push(BACK.href)}
+            />
+          )}
+        </div>
+      </div>
+    </PageLayout>
+  );
+}

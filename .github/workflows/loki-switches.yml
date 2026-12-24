@@ -1,7 +1,8 @@
 name: Loki switches
 
 # Loki's public on/off switches on the box (scripts/hetzner/loki-switches.sh):
-# today, whether new people can create an account. `show` changes nothing and
+# new accounts, paying for a plan, the marketplace, Loki Cloud's own sales and
+# sharing a computer. `show` changes nothing and
 # prints names, never values. Started by hand only: opening the door is the
 # owner's decision, and this run is the record of it.
 on:
@@ -18,7 +19,7 @@ on:
         required: true
         default: signups
         type: choice
-        options: [signups]
+        options: [signups, payments, marketplace, sales, sharing]
 
 permissions:
   contents: read

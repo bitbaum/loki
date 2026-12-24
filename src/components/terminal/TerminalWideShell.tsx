@@ -57,6 +57,9 @@ export function TerminalWideShell({
     /** The middle shows the conversation: the Monitor may show the terminal. */
     mirror: boolean;
     font: ReturnType<typeof useTerminalFont>;
+    /** "Open the browser" was pressed in the page (or its link was opened). */
+    browserAsked: boolean;
+    closeBrowser: () => void;
     /** The open session, for the browser's "Fix this". */
     fix?: FixTarget;
   };
@@ -86,8 +89,19 @@ export function TerminalWideShell({
     terminal: canMirror,
     browser: browserHere,
   };
-  const view: MonitorView | null = offered[picked] ? picked : offered.details ? "details" : null;
-  const paneShown = open && view !== null;
+  const asked = monitor.browserAsked && browserHere;
+  const view: MonitorView | null = asked
+    ? "browser"
+    : offered[picked]
+      ? picked
+      : offered.details
+        ? "details"
+        : null;
+  const paneShown = (asked || open) && view !== null;
+  const closePane = () => {
+    if (asked) monitor.closeBrowser();
+    setOpen(false);
+  };
 
   useEffect(() => {
     const sub = window.fleetRunner?.onDesktopCommand;
@@ -109,7 +123,8 @@ export function TerminalWideShell({
         aria-label={on ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
         title={label}
         onClick={() => {
-          if (on) return setOpen(false);
+          if (on) return closePane();
+          if (asked) monitor.closeBrowser();
           setPicked(id);
           setOpen(true);
         }}
@@ -181,7 +196,7 @@ export function TerminalWideShell({
               view === "terminal" ? "terminal" : hasNativeDesktop ? "new-tab" : "browser"
             }
             overlayPaused={overlayPaused}
-            onClose={() => setOpen(false)}
+            onClose={closePane}
             fix={monitor.fix}
             terminalSlot={
               canMirror && monitor.transport ? (

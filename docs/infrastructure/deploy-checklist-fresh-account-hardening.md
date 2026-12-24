@@ -57,13 +57,13 @@ Proven on a scratch copy of the `next` schema (logs:
   23 Dec 2026 and cannot spend; `src/config/welcome-changes.ts`). Purely
   additive. Runs already recorded this month on a Loki engine still count.
 
-**Welcome builds on free models** need `OPENROUTER_FREE_BUILD_KEY` in the app's
-env: an OpenRouter key made with a **credit limit of 0**. Loki asks OpenRouter
-for that limit and hands the key to no builder unless it is exactly 0. Unset, or
-any other limit, and no welcome build starts: people build on their own key. The
-models are the free ones in `LOKI_OPENROUTER_MODELS` (else the list in
-`@bitbaum/ai-kit`). Before announcing it, run one build: OpenRouter's docs do not
-say whether a key with limit 0 may call free models.
+**Welcome builds on free models** need no key of their own. The builder holds a
+pass to `/api/free-build`, and Loki sends its requests to the free models in
+`LOKI_OPENROUTER_MODELS` (else the list in `@bitbaum/ai-kit`) with
+`OPENROUTER_API_KEY`, which never leaves the server. OpenRouter counts free
+requests per day for the whole account: about 50 without credit, about 1000 once
+credit was bought. A welcome build starts only while enough are left
+(`REQUESTS_FOR_A_BUILD`).
 
 No migration for IPs: `auth_sessions.ip_address` (0130) and
 `shell_audit_events.ip` already exist; this release starts filling the first.

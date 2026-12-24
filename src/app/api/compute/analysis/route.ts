@@ -10,11 +10,10 @@ import { isDemoUserId } from "@/lib/demo-guard";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
 import { listMachines } from "@/db/queries/machines";
-import { isHeartbeatFresh } from "@/lib/builder-presence";
+import { knownMachines } from "@/lib/machines/identity";
 import { adviseProject, type ProjectAdvice } from "@/lib/compute/adviser";
 import { loadPriceList } from "@/lib/compute/price-list";
 import { getApiActor } from "@/lib/session";
-import { UNNAMED_COMPUTER } from "@/lib/machine-name";
 
 /**
  * GET /api/compute/analysis?project=<id>: where one project's shipping time
@@ -83,14 +82,14 @@ export async function GET(req: Request) {
   if (!project) return reply({ error: "That project is not one of yours." }, 404);
 
   const advise = async (report: Report): Promise<ProjectAdvice> => {
-    const computers = await listMachines(actor.userId).catch(() => []);
+    const computers = knownMachines(await listMachines(actor.userId).catch(() => []), Date.now());
     const prices = loadPriceList();
     return adviseProject({
       project,
       report,
       computers: computers.map((c) => ({
-        name: c.name ?? UNNAMED_COMPUTER,
-        online: isHeartbeatFresh(c.lastSeenAt),
+        name: c.name,
+        online: c.online,
       })),
       servers: prices.hetzner_cloud,
       pricesReadAt: prices.read_at,

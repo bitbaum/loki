@@ -6,8 +6,12 @@ import { loadPriceList, matchLambdaPrice } from "../../src/lib/compute/price-lis
 const compute = readFileSync("src/components/redesign/compute/ComputePage.tsx", "utf8");
 const more = readFileSync("src/components/redesign/marketplace/MorePowerPage.tsx", "utf8");
 const drawer = readFileSync("src/components/redesign/compute/AddMachineDrawer.tsx", "utf8");
+const cloud = readFileSync("src/components/redesign/marketplace/CloudTab.tsx", "utf8");
+const offer = readFileSync("src/components/redesign/marketplace/OfferTab.tsx", "utf8");
 const choose = readFileSync("src/app/api/compute/choose/route.ts", "utf8");
-const offers = readFileSync("src/app/api/compute/offers/route.ts", "utf8");
+const notify = readFileSync("src/lib/compute/market-notify.ts", "utf8");
+const listing = readFileSync("src/app/api/compute/listings/[id]/route.ts", "utf8");
+const gate = readFileSync("src/lib/compute/market-gate.ts", "utf8");
 const page = readFileSync("src/app/(app)/compute/more/page.tsx", "utf8");
 
 assert.match(compute, /Get more power/);
@@ -22,16 +26,17 @@ assert.match(more, /Rent elsewhere/);
 assert.match(more, /From Loki Cloud/);
 assert.match(more, /Offer your machine/);
 assert.match(more, /Loki earns nothing|sourceLine/);
-assert.match(more, /Price not set yet/);
-assert.match(more, /payments, identity checks and terms/);
+assert.match(cloud, /Not on sale yet/);
+assert.match(offer, /marketplace\s+is\s+not\s+open\s+yet/);
+assert.doesNotMatch(more + offer, /identity checks/, "the old reason is not true any more");
 assert.match(more, /state=loading|preview === "loading"/);
 assert.match(more, /preview === "error"/);
 assert.match(more, /preview === "empty"/);
 assert.match(choose, /charged: outcome.charge/);
-assert.match(choose, /Someone wants this/);
+assert.match(notify, /Someone wants this/);
 assert.doesNotMatch(choose, /stripe|chargeCard|paymentIntent/i);
-assert.match(offers, /listingStateAfterSave/);
-assert.match(offers, /live: false/);
+assert.match(listing, /mayTakePart\(userId, "owner"/, "publishing passes the gate");
+assert.match(gate, /if \(!marketplaceOpen\(\)\) return/, "and the gate asks the switch first");
 assert.match(page, /MorePowerPage/);
 
 const prices = loadPriceList();

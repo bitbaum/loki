@@ -84,7 +84,8 @@ export const LOKI_SCREENS: readonly LokiScreenDef[] = [
     id: "compute-more",
     label: "More power",
     href: "/compute/more",
-    whenToUse: "Rent a server or GPU, ask for Loki Cloud room, share a machine, or see perks",
+    whenToUse:
+      "Use someone else's computer, offer your own, ask for Loki Cloud room, rent a server or GPU, or see perks",
     keywords: ["gpu", "rent", "marketplace", "more power", "perk", "lambda", "hetzner"],
   },
   {

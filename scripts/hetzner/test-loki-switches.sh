@@ -27,7 +27,15 @@ out="$(run close signups)"
 grep -q "signups: closed" <<<"$out" || fail "close closes"
 grep -q '^LOKI_SIGNUPS_OPEN=' "$envf" && fail "closed is the line removed"
 
-run open payments >/dev/null 2>&1 && fail "a switch off the list is refused"
+for pair in payments:LOKI_PAYMENTS_OPEN marketplace:LOKI_MARKETPLACE_OPEN sales:LOKI_COMPUTE_SALES_OPEN sharing:LOKI_COMPUTER_SHARING; do
+  out="$(run open "${pair%%:*}")"
+  grep -q "^${pair%%:*}: OPEN" <<<"$out" || fail "${pair%%:*} opens"
+  grep -qx "${pair##*:}=1" "$envf" || fail "${pair##*:}=1 is written"
+  run close "${pair%%:*}" >/dev/null
+  grep -q "^${pair##*:}=" "$envf" && fail "${pair%%:*} closes"
+done
+
+run open secrets >/dev/null 2>&1 && fail "a switch off the list is refused"
 run open 'signups|X|y' >/dev/null 2>&1 && fail "a crafted name is refused"
 run flip signups >/dev/null 2>&1 && fail "an unknown action is refused"
 grep -qx 'GROQ_API_KEY=gsk_secret_value' "$envf" || fail "refusals write nothing"

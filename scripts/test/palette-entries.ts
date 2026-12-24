@@ -355,7 +355,7 @@ check("hand-picked slips land on the project first", () => {
           { tab: "heidi~1", label: null, state: "waiting", aiTool: null },
         ],
       },
-      { channel: "cloud", name: "bitbaum", on: true, takesWork: false, sessions: [] },
+      { channel: "cloud", name: "Loki Cloud", on: true, takesWork: false, sessions: [] },
     ],
     inbox: paletteInboxRows({
       recent: [

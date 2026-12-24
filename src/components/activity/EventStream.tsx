@@ -25,7 +25,7 @@ import {
   type ProjectNames,
 } from "./activity-shared";
 import { eventLine, plainFailure, plainLine, watchHref } from "./activity-words";
-import { DEFAULT_MACHINE_NAMES } from "@/lib/machine-name";
+import type { MachineNames } from "@/lib/machine-name";
 import { ActivityTable, type ActivityLine } from "./ActivityTable";
 
 const SHOW_LABEL: Record<ActivityFilter, string> = {
@@ -50,6 +50,7 @@ export function EventStream({
   digestWindow,
   projectKey,
   names,
+  machines,
   side,
 }: {
   events: ActivityEvent[];
@@ -59,13 +60,15 @@ export function EventStream({
   digestWindow: DigestWindow;
   projectKey: string | null;
   names: ProjectNames;
+  /** What each machine is called. */
+  machines: MachineNames;
   /** What stands beside the table on a computer until a line is opened. */
   side?: React.ReactNode;
 }) {
   // The menus offer what the whole window names; the list and its counts are
   // of the AI tool and machine chosen.
-  const choices = whereOptions(everyEvent, DEFAULT_MACHINE_NAMES);
-  const events = filterByWhere(everyEvent, where, DEFAULT_MACHINE_NAMES);
+  const choices = whereOptions(everyEvent, machines);
+  const events = filterByWhere(everyEvent, where, machines);
   const tallies = tallyActivityEvents(events);
   // Running runs have their own section at the top (RunningNowCard); the
   // mixed feed does not repeat them unless "Running" is what was asked for.
@@ -100,7 +103,7 @@ export function EventStream({
       // How it went, how many times, and which AI tool on which machine.
       secondary={`${eventLine(event)}${
         (event.repeats ?? 1) > 1 ? ` ×${event.repeats}` : ""
-      } · ${eventWhere(event, DEFAULT_MACHINE_NAMES)}`}
+      } · ${eventWhere(event, machines)}`}
       trailing={formatClockTime(event.occurredAt)}
     />
   );
@@ -112,7 +115,7 @@ export function EventStream({
       time: formatClockTime(event.occurredAt),
       project: titleOf(event.projectKey),
       what: eventLine(event),
-      where: eventWhere(event, DEFAULT_MACHINE_NAMES),
+      where: eventWhere(event, machines),
       tone: failed
         ? "negative"
         : event.outcome === "waiting"

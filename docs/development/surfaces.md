@@ -77,8 +77,9 @@ src/
 │   ├── loki/      → LokiWorkspace, Thread, LokiComposer (Composer.tsx), ThreadRail (conversation list) (chat assistant)
 │   │                 StartToday on /loki: one next action, what runs now and where, what needs you, projects with PRD progress.
 │   ├── redesign/app/ → loading and error shells for the signed-in work pages rebuilt 23 Dec 2026.
-│   ├── redesign/compute/ → ComputePage (/compute): one reading of what runs, AI tools, next job, then machine cards. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer is the four doors. GpuMachineCard shows a connected GPU.
-│   ├── redesign/marketplace/ → MorePowerPage (/compute/more): Rent elsewhere, From Loki Cloud, Offer your machine, plus perks.
+│   ├── redesign/compute/ → ComputePage (/compute): the machines first, each a card that opens its page, then what runs, AI tools and next job. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer waits for a new computer and asks its name. GpuMachineCard shows a connected GPU. MachineSharing (on a machine's page) and SharedWithMe hold guest work, drawn by GuestWork: docs/architecture/compute-many-machines.md.
+│   ├── compute/machine/ → MachineProfilePage (/compute/machines/[id]): name and note, how it is doing, what runs, AI tools, facts, sharing, remove. MachineTile is its card on Compute. Names come from lib/machines/names.
+│   ├── redesign/marketplace/ → MorePowerPage (/compute/more): with the marketplace open, Use, Offer, Cloud, Rent; closed, Rent elsewhere, From Loki Cloud, Offer your machine; plus perks. ListingPage (/compute/more/[id]): one computer on offer. Rules: /terms/marketplace. The site owner answers and pauses in /admin/marketplace.
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,
 │   │                 ProviderStatus (who is signed in: ONE chip in the

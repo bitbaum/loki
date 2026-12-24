@@ -1,9 +1,10 @@
 // Who is building a project now, on its row (lib/project-working-session;
 // redesign PRD 6.4, R9). Pure.
 import assert from "node:assert/strict";
+import { DEFAULT_MACHINE_NAMES } from "../../src/lib/machine-name";
 import { buildingNowLine, workingSessions } from "../../src/lib/project-working-session";
 
-const names = { aiTools: { claude: "Claude Code", grok: "Grok" }, cloud: "Loki Cloud" };
+const names = { aiTools: { claude: "Claude Code", grok: "Grok" }, machines: DEFAULT_MACHINE_NAMES };
 const at = (min: number) => new Date(Date.parse("2026-12-11T02:00:00Z") + min * 60_000);
 const run = (over: Record<string, unknown>) => ({
   projectId: "p1",

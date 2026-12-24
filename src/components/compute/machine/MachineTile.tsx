@@ -1,0 +1,54 @@
+"use client";
+
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import type { MachineCard } from "@/app/api/machines/route";
+import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
+import { MachinePicture, MachineState, machineHref } from "./look";
+
+/**
+ * One machine on Compute: what it is called, whether it is on, how much disk
+ * and memory are left. The whole card opens its page, where the rest is.
+ */
+export function MachineTile({ machine }: { machine: MachineCard }) {
+  const { about } = machine;
+  // Loki Cloud is shared: an invited account sees what it gets of it.
+  const shared = about.look === "cloud" && machine.disk === null && machine.memory === null;
+  // The reading alone: what to do about it is on the machine's page.
+  const care = machine.care[0]?.text.split(" · ")[0]?.replace(/\.$/, "");
+  return (
+    <section className="ui-mtile" aria-label={machine.name}>
+      <div className="flex items-center gap-4">
+        <MachinePicture look={about.look} on={machine.online} />
+        <span className="ui-mrow-id">
+          <Link href={machineHref(about.key)} className="ui-mtile-link">
+            {machine.name}
+          </Link>
+          <MachineState m={machine} />
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+      </div>
+      {shared ? (
+        <p className="text-sm text-text-secondary">{machine.size}</p>
+      ) : (
+        <div className="flex gap-4">
+          <ComputeMeter
+            label="Disk"
+            line={machine.disk}
+            used={machine.diskUsed}
+            of="machine-disk"
+            readAt={machine.lastSeen}
+          />
+          <ComputeMeter
+            label="Memory"
+            line={machine.memory}
+            used={machine.memoryUsed}
+            of="machine-memory"
+            readAt={machine.lastSeen}
+          />
+        </div>
+      )}
+      {care && machine.online && <p className="text-sm text-status-warning">{care}</p>}
+    </section>
+  );
+}

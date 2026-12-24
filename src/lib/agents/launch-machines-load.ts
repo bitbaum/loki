@@ -13,19 +13,24 @@ import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { buildLaunchMachine } from "@/lib/agents/launch-options";
 import { withEachComputer } from "@/lib/agents/launch-computers";
 import { listMachines } from "@/db/queries/machines";
+import { ranOnName } from "@/lib/machine-name";
+import { currentRows } from "@/lib/machines/identity";
+import { namesOfMachines } from "@/lib/machines/names";
 
 export async function loadLaunchMachines(
   userId: string,
   /** `eachComputer`: a person's computers one by one, not as one "local". */
   { eachComputer = false }: { eachComputer?: boolean } = {},
 ) {
-  const [snapshots, presence, access, turnedOn, prefs] = await Promise.all([
+  const [snapshots, presence, access, turnedOn, prefs, rows] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
     getUserPreferences(userId).catch(() => null),
+    listMachines(userId).catch(() => []),
   ]);
+  const names = namesOfMachines(currentRows(rows, Date.now()));
   const timeZone = getActiveTimezone(prefs);
 
   const cloudAllowed = access?.cloudBuilderAllowed === true;
@@ -52,6 +57,12 @@ export async function loadLaunchMachines(
           : null,
         connected: id === "cloud" ? presence.cloud : presence.local,
         allowed: id === "cloud" ? cloudAllowed : true,
+        name:
+          ranOnName(names, {
+            channel: id,
+            hostname: snap?.machine?.hostname,
+            computer: snap?.machine?.capacity?.machine_id,
+          }) ?? undefined,
         turnedOn,
         timeZone,
       });
@@ -65,17 +76,22 @@ export async function loadLaunchMachines(
         snapshot: null,
         connected: presence.cloud,
         allowed: true,
+        name: names.cloud,
         turnedOn,
       }),
     );
   }
 
   if (eachComputer) {
-    const rows = await listMachines(userId).catch(() => []);
+    const own = snapshots.find((s) => s.channel === "local")?.machine;
     machines.splice(
       0,
       machines.length,
-      ...withEachComputer(machines, rows, { turnedOn, timeZone }),
+      ...withEachComputer(machines, rows, {
+        turnedOn,
+        timeZone,
+        reported: { hostname: own?.hostname ?? null, id: own?.capacity?.machine_id },
+      }),
     );
   }
 
