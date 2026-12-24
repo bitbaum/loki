@@ -54,6 +54,7 @@ const cards = nowCards({
   metrics: buildExport(facts()),
   signupsOpen: false,
   waitlist: { waiting: 7, confirmed: 5 },
+  finance: { state: "not-set" },
 });
 assert.deepEqual(
   cards.map((c) => [c.id, c.status]),
@@ -77,6 +78,7 @@ const open = nowCards({
   metrics: buildExport(facts({ customersByPlan: { pro: 1 }, mrrGross: 40 })),
   signupsOpen: true,
   waitlist: null,
+  finance: { state: "ready", checks: [{ ok: true }] },
 });
 assert.ok(!open.some((c) => c.id === "signups-paused"));
 const paying = open.find((c) => c.id === "paying")!;
@@ -87,14 +89,29 @@ const unread = nowCards({
   metrics: buildExport(facts({ active: null, signups: null, customersByPlan: null })),
   signupsOpen: true,
   waitlist: null,
+  finance: { state: "ready", checks: [{ ok: true }] },
 });
 assert.deepEqual(
   unread.map((c) => c.id),
-  ["financial-model"],
+  [],
 );
 // The waitlist could not be read: said, not counted as empty.
 assert.match(
-  nowCards({ metrics: buildExport(facts()), signupsOpen: false, waitlist: null })[0]!.why,
+  nowCards({
+    metrics: buildExport(facts()),
+    signupsOpen: false,
+    waitlist: null,
+    finance: { state: "not-set" },
+  })[0]!.why,
   /could not be read/,
 );
+// The model: no inputs, wrong inputs, a failing check; all well is no card.
+const model = (finance: Parameters<typeof nowCards>[0]["finance"]) =>
+  nowCards({ metrics: buildExport(facts()), signupsOpen: true, waitlist: null, finance }).find(
+    (c) => c.id === "financial-model",
+  );
+assert.match(model({ state: "not-set" })!.title, /no inputs/);
+assert.match(model({ state: "unusable" })!.title, /could not be used/);
+assert.match(model({ state: "ready", checks: [{ ok: false }, { ok: true }] })!.title, /A check/);
+assert.equal(model({ state: "ready", checks: [{ ok: true }] }), undefined);
 console.log("business-overview: ok");

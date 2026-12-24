@@ -320,7 +320,7 @@ function MemoryConsentToggle() {
     setError(null);
     try {
       const res = await patchJson("/api/me/preferences", { memoryEnabled: !enabled });
-      if (!res.ok) throw new Error(`Save failed (${res.status})`);
+      if (!res.ok) throw new Error("This was not saved. Try again.");
       refetch();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
@@ -366,7 +366,7 @@ function ExportDataButton() {
     setError(null);
     try {
       const res = await fetch("/api/me/export");
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      if (!res.ok) throw new Error("The file could not be made. Try again.");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

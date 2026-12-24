@@ -294,6 +294,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "awareness", // Read-only: the caller's own projects, sessions and quota picture.
   "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",
+  "unsubscribe", // Turns one kind of mail off for the account a signed link names; sends nothing.
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.
   "away", // "Back in N minutes": two timestamps on the caller's own preferences, read back as a summary of their own runs and feedback.
   "beacon-settings",

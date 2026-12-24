@@ -11,6 +11,8 @@
  * else's site and this server cannot see it.
  */
 
+import { signupsOpen } from "@/lib/auth/signup-gate";
+
 type Env = Record<string, string | undefined>;
 
 export type ReadinessCheck = {
@@ -21,7 +23,7 @@ export type ReadinessCheck = {
 };
 
 export type ReadinessRail = {
-  id: "signups" | "free" | "own-keys" | "frontier" | "bitcoin" | "mail";
+  id: "signups" | "free" | "own-keys" | "frontier" | "bitcoin" | "model" | "mail";
   title: string;
   /** Every required line is set. */
   ready: boolean;
@@ -38,6 +40,7 @@ const has = (env: Env, name: string) => Boolean(env[name]?.trim());
 
 /** Named once and read by that name, as the flags registry asks of a LOKI_ variable. */
 const OPERATOR_VAR = "LOKI_OPERATOR_USER_ID";
+const MODEL_VAR = "LOKI_BUSINESS_INPUTS_FILE";
 
 function rail(
   env: Env,
@@ -67,7 +70,7 @@ export function readiness(
   /** What only the running server can say (mail-kit's own check). */
   facts: { mailConfigured: boolean } = { mailConfigured: false },
 ): ReadinessRail[] {
-  const signupsOn = env.LOKI_SIGNUPS_OPEN === "true";
+  const signupsOn = signupsOpen(env);
   const paymentsOn = env.LOKI_PAYMENTS_OPEN?.trim() === "1";
   return [
     rail(env, {
@@ -82,9 +85,7 @@ export function readiness(
         },
         { name: "AUTH_SECRET", note: "Signs sessions." },
       ],
-      steps: [
-        "Open or close the door with the “Loki switches” workflow on GitHub (open signups / close signups). The run is the record.",
-      ],
+      steps: ["Open or pause sign-ups under People. Each change is written down there."],
       summary: (ready, missing) =>
         !ready
           ? missingLine(missing)
@@ -171,6 +172,23 @@ export function readiness(
           : paymentsOn
             ? "Plan buttons lead to checkout; a paid pass is granted by itself."
             : "Ready to switch on. Plan buttons reserve a plan and charge nothing.",
+    }),
+    rail(env, {
+      id: "model",
+      title: "The financial model",
+      on: null,
+      checks: [
+        {
+          name: MODEL_VAR,
+          set: Boolean(env[MODEL_VAR]?.trim()),
+          note: "Where Finance's inputs are on this server, as JSON.",
+        },
+      ],
+      steps: [],
+      summary: (ready) =>
+        ready
+          ? "Money shows the costs, break-even and the checks."
+          : "Money shows no cost and no break-even until Finance's inputs are on this server.",
     }),
     {
       id: "mail",

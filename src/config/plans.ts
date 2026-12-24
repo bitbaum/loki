@@ -70,6 +70,9 @@ const engineLabel = (plan: Plan): string =>
 export const PRICING_PROMISE =
   "Never charged past your plan. When AI time runs out, Loki says so, the free models are one tap away and your own keys keep working. Nothing renews by itself.";
 
+/** CHF a month, until the owner changes one in Business. */
+export const BUILT_PRICE = { personal: 15, pro: 40, team: 90 } as const;
+
 /**
  * The plans. A paid plan's price and the lines about its AI time are read when
  * they are asked for, so a change the owner makes in Business (lib/owner-settings)
@@ -95,7 +98,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     key: "personal",
     name: "Personal",
     get priceMonthly() {
-      return priceInForce("personal", 15);
+      return priceInForce("personal", BUILT_PRICE.personal);
     },
     tagline: "For one person who uses Loki every day.",
     get highlights() {
@@ -113,7 +116,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     key: "pro",
     name: "Pro",
     get priceMonthly() {
-      return priceInForce("pro", 40);
+      return priceInForce("pro", BUILT_PRICE.pro);
     },
     tagline: "For people running many projects at once.",
     get highlights() {
@@ -131,7 +134,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     key: "team",
     name: "Team",
     get priceMonthly() {
-      return priceInForce("team", 90);
+      return priceInForce("team", BUILT_PRICE.team);
     },
     tagline: "For a studio: shared projects everyone can see.",
     get highlights() {

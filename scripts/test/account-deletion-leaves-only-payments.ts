@@ -26,6 +26,8 @@ const SOMEBODY_ELSES = {
   "site_versions.created_by": "the site owner's",
   "studio_requests.builder_user_id": "the requester's",
   "loki_key_reservations.user_id": "Loki's own count of what its key spent",
+  "plan_settings.created_by": "Loki's own price, in force whoever set it",
+  "server_switches.changed_by": "Loki's own switch, in force whoever set it",
 };
 
 const outlive: string[] = [];

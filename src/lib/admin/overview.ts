@@ -54,6 +54,42 @@ export function businessFigures(metrics: AdminMetricsExport): BusinessFigure[] {
   ];
 }
 
+export type FinanceState =
+  | { state: "not-set" }
+  | { state: "unusable" }
+  | { state: "ready"; checks: ReadonlyArray<{ ok: boolean }> };
+
+function financeCard(finance: FinanceState): NowCard | null {
+  const card = (title: string, why: string, label: string): NowCard => ({
+    id: "financial-model",
+    title,
+    why,
+    next: { label, href: "/admin/money#model" },
+    status: "Decide",
+  });
+  if (finance.state === "not-set")
+    return card(
+      "The financial model has no inputs",
+      "Until its inputs are on this server, no cost, break-even or check can be shown.",
+      "See what it needs",
+    );
+  if (finance.state === "unusable")
+    return card(
+      "The financial model's inputs could not be used",
+      "No cost, break-even or check is shown until they are corrected.",
+      "See what is wrong",
+    );
+  const failing = finance.checks.filter((c) => !c.ok).length;
+  if (failing === 0) return null;
+  return card(
+    failing === 1
+      ? "A check of the financial model fails"
+      : `${failing} checks of the financial model fail`,
+    "A plan may cost more to serve than its price allows.",
+    "See the checks",
+  );
+}
+
 export type NowStatus = "Decide" | "Watch" | "On track";
 
 export type NowCard = {
@@ -76,6 +112,8 @@ export function nowCards(input: {
   signupsOpen: boolean;
   /** People on the waitlist; null when it could not be read. */
   waitlist: { waiting: number; confirmed: number } | null;
+  /** The financial model as it stands on this server. */
+  finance: FinanceState;
 }): NowCard[] {
   const cards: NowCard[] = [];
   const { metrics } = input;
@@ -127,12 +165,7 @@ export function nowCards(input: {
       status: active > 0 ? "On track" : "Watch",
     });
   }
-  cards.push({
-    id: "financial-model",
-    title: "The financial model is not in Loki yet",
-    why: "Its inputs are the company's costs, salaries and raise figures, and this repository is public today. They are not copied in without your word.",
-    next: { label: "What is not built", href: "#not-built" },
-    status: "Decide",
-  });
+  const finance = financeCard(input.finance);
+  if (finance) cards.push(finance);
   return cards.slice(0, 5);
 }

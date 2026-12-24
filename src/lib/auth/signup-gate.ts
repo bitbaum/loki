@@ -29,7 +29,7 @@
 import { ownerSettings } from "@/lib/owner-settings/live";
 
 /** Read where it is used, so a change holds from the next request on. */
-export function signupsOpen(env: NodeJS.ProcessEnv = process.env): boolean {
+export function signupsOpen(env: Record<string, string | undefined> = process.env): boolean {
   const owner = ownerSettings();
   if (!owner) return process.env.NODE_ENV !== "production" && env.LOKI_SIGNUPS_OPEN === "true";
   if (owner.signups === null) return env.LOKI_SIGNUPS_OPEN === "true";

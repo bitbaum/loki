@@ -17,7 +17,11 @@ import {
   type PlanInput,
 } from "@/lib/business/model";
 import { PRICING_PLANS } from "@/config/plans";
+import type { Plan } from "@/db/schema/users";
 import { planEngineUsd } from "@/lib/plan";
+
+/** A price and AI time to try in the model, before anything is saved (R16.2). */
+export type PlanTrial = { plan: Plan; priceMonthly: number; engineUsd: number };
 
 /**
  * Loki's plans as the model reads them, from the SAME source the Pricing
@@ -27,13 +31,14 @@ import { planEngineUsd } from "@/lib/plan";
  * and the checks run on what is really sold, not on a second list
  * (redesign PRD 9.4 point 2). Free is not a sale and is not in the model.
  */
-export function lokiPlans(fx: ModelInputs["fx"]): PlanInput[] {
+export function lokiPlans(fx: ModelInputs["fx"], trying?: PlanTrial): PlanInput[] {
   return PRICING_PLANS.filter((p) => (p.priceMonthly ?? 0) > 0).map((p) => {
-    const usd = planEngineUsd(p.key);
+    const tried = trying?.plan === p.key ? trying : null;
+    const usd = tried?.engineUsd ?? planEngineUsd(p.key);
     return {
       id: p.key,
       name: p.name,
-      price: p.priceMonthly!,
+      price: tried?.priceMonthly ?? p.priceMonthly!,
       periodDays: 30,
       ai: usd > 0,
       aiCapChf: usd > 0 ? usd * (1 + BUSINESS_MODEL.aiCreditFeePct) * fx.usdChf : null,
@@ -59,6 +64,7 @@ export function loadBusinessModel(
     if (fs.statSync(file).size > MAX_BYTES) throw new Error("too large");
     return fs.readFileSync(file, "utf8");
   },
+  trying?: PlanTrial,
 ): LoadedBusinessModel {
   const file = env.LOKI_BUSINESS_INPUTS_FILE?.trim();
   if (!file) return { state: "not-set" };
@@ -72,7 +78,7 @@ export function loadBusinessModel(
   const parsed = fromFinanceInputs(raw, {
     app: null,
     hostingCostId: BUSINESS_MODEL.hostingCostId,
-    plans: lokiPlans,
+    plans: (fx) => lokiPlans(fx, trying),
   });
   if ("error" in parsed) return { state: "unusable", why: parsed.error };
   const model = buildModel(parsed.inputs);
