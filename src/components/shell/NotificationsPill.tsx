@@ -76,7 +76,12 @@ export function NotificationsPill() {
       <button
         type="button"
         onClick={() => setPanelOpen(!panelOpen)}
-        className={cn("ui-topbar-btn relative", hasAlerts && "text-text-primary")}
+        // From a tablet up. On a phone the Inbox tab carries this count and
+        // opens the same list, so the bar does not say it a second time.
+        className={cn(
+          "ui-topbar-btn ui-topbar-wide-only relative",
+          hasAlerts && "text-text-primary",
+        )}
         title={bellTitle(inboxCount)}
         aria-label={bellTitle(inboxCount)}
         aria-haspopup="dialog"
