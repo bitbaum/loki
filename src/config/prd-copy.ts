@@ -302,7 +302,9 @@ export const PRD_COPY = {
       `What changes: ${plural(added, "line", "lines")} in, ${removed} out${more > 0 ? `, and ${more} more` : ""}`,
     added: "In:",
     removed: "Out:",
-    noLines: "The change is too large to show here. Open it on GitHub to read it.",
+    noLines: "The changed lines cannot be shown here. Open it on GitHub to read them.",
+    also: (files: readonly string[]) =>
+      `It also changes ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}. Read ${files.length === 1 ? "that" : "those"} on GitHub.`,
     accept: "Accept",
     decline: "Not this",
     busy: "Asking GitHub…",

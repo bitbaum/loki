@@ -79,6 +79,14 @@ async function main() {
     [[1, "shop: cash too", "shop", "main", false, 2]],
     "only what is titled as a PRD and touches nothing else",
   );
+  const wider = github({
+    "/repos/acme/shop/pulls/1/files?per_page=100": [...prdFiles, f("docs/prd/shop/adr/1.md")],
+  });
+  assert.deepEqual(
+    (await readProposals(wider.call, "acme/shop"))?.[0]?.also,
+    ["adr/1.md"],
+    "a change that is not shown is named",
+  );
   assert.equal(await readProposals(async () => ({ status: 500, json: null }), "acme/shop"), null);
 
   // Accept: made ready, then merged at the commit that was read.

@@ -108,6 +108,7 @@ function Proposal({
       ) : (
         <p className="ui-prd-note">{copy.noLines}</p>
       )}
+      {p.also.length > 0 && <p className="ui-prd-note break-words">{copy.also(p.also)}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

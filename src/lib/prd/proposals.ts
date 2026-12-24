@@ -28,6 +28,8 @@ export type PrdProposal = {
   lines: Array<{ kind: "added" | "removed"; text: string }>;
   /** Changed lines past those shown. */
   more: number;
+  /** Other files of the plan's folder it changes, by name: their lines are not shown. */
+  also: string[];
 };
 
 /** One call to GitHub: the answer's status and its JSON. */
@@ -120,6 +122,7 @@ async function readOne(call: GithubCall, repo: string, pull: Pull): Promise<PrdP
     at: pull.created_at ?? null,
     lines: lines.slice(0, LINES_SHOWN),
     more: Math.max(0, lines.length - LINES_SHOWN),
+    also: files.filter((f) => f !== file).map((f) => f.filename!.slice(`docs/prd/${slug}/`.length)),
   };
 }
 
