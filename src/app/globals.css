@@ -914,8 +914,9 @@
     backdrop-filter: blur(24px) saturate(1.6);
     @apply fixed inset-x-2 z-40 mx-auto flex max-w-lg rounded-pill border border-border-subtle p-0.5 shadow-panel-strong md:hidden;
   }
+  /* Equal shares, and more for a name that needs it in a longer language. */
   .ui-mobile-nav-item {
-    @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-colors;
+    @apply relative flex min-h-11 min-w-min flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-colors;
   }
   .ui-mobile-nav-item > svg {
     @apply h-6 w-6;
