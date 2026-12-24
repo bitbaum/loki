@@ -169,12 +169,20 @@ export async function readBranchCommits(
   return out;
 }
 
-/** The commits of a branch that carry an item ID, as merges into it. */
-export function mergedFrom(commits: readonly BranchCommit[], base: string): PrdPullRequest[] {
+/**
+ * The commits of a branch that carry an item ID, as merges into it, and the
+ * ones whose pull request the PRD links as an item's evidence.
+ */
+export function mergedFrom(
+  commits: readonly BranchCommit[],
+  base: string,
+  linked: ReadonlySet<number> = new Set(),
+): PrdPullRequest[] {
   const merged: PrdPullRequest[] = [];
   for (const c of commits) {
-    if (itemIdsOf({ title: c.title, branch: "" }).length === 0) continue;
     const number = /\(#(\d+)\)\s*$/.exec(c.title);
+    const isLinked = number !== null && linked.has(Number(number[1]));
+    if (!isLinked && itemIdsOf({ title: c.title, branch: "" }).length === 0) continue;
     merged.push({
       number: number ? Number(number[1]) : null,
       title: c.title,

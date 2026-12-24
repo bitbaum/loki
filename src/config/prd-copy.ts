@@ -52,6 +52,10 @@ export const PRD_COPY = {
   nothingNext: "Every item of this build has work linked to it.",
   allWait: "Nothing can start now: what is left waits for other items, or you put it off.",
   problems: "What this page could not read",
+  /** Items the file dropped: still named, so nobody builds them again. */
+  dropped: (n: number) => `Dropped · ${n}`,
+  droppedMeans: "No longer part of this plan. Kept here with the reason, and never built.",
+  droppedSince: (when: string) => `Dropped ${when}`,
   /** A session's own report. Its words; the page checks none of them. */
   report: {
     title: "What the session says",

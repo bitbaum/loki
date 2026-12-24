@@ -827,6 +827,22 @@ export function PrdView({
         </div>
       </div>
 
+      {data.dropped && data.dropped.length > 0 && (
+        <section className="ui-prd-card ui-prd-problems">
+          <h3 className="ui-prd-kicker">{PRD_COPY.dropped(data.dropped.length)}</h3>
+          <p>{PRD_COPY.droppedMeans}</p>
+          <ul>
+            {data.dropped.map((d) => (
+              <li key={d.id}>
+                <strong>{d.id}</strong> {d.title}.{" "}
+                {d.when ? `${PRD_COPY.droppedSince(d.when)}: ` : ""}
+                {d.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {data.problems.length > 0 && (
         <section className="ui-prd-card ui-prd-problems">
           <h3 className="ui-prd-kicker">{PRD_COPY.problems}</h3>

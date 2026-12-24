@@ -14,7 +14,12 @@
  *   - decisions: table rows that open with `| D<n> |`;
  *   - stop points: the numbered list under a heading that contains
  *     "Stop points";
- *   - phases: headings of the form `### Phase 2: the app`.
+ *   - phases: headings of the form `### Phase 2: the app`;
+ *   - two marks in an item's own text, each on a line of its own:
+ *     `**Linked evidence:** #1832` names the merged pull request that built
+ *     the item when that change did not carry its ID (R911), and
+ *     `**Dropped 24 Dec 2026:** why` takes the item out of the build without
+ *     erasing it.
  *
  * Everything else in the file is prose and stays prose. Pure: text in, data
  * out, no file or network access, so the same code reads a PRD from a
@@ -51,6 +56,15 @@ export type PrdItem = {
   yourChanges?: string[];
   /** Added on the PRD page and not in the file yet (src/lib/prd/item-layer.ts). */
   added?: true;
+  /**
+   * Pull requests the file names as this item's evidence, for work merged
+   * before the item was written or inside a change that carried another ID.
+   * The link is a claim about where to look: the merge, its checks and the
+   * walk are still read, and a number that is not merged counts for nothing.
+   */
+  linked?: number[];
+  /** Why the item is no longer built, and since when, as the file says it. */
+  dropped?: { when: string | null; reason: string };
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */
@@ -83,6 +97,11 @@ export type ParsedPrd = {
   decisions: PrdDecision[];
   stopPoints: PrdStopPoint[];
   phases: PrdPhase[];
+  /**
+   * Items the file marks as dropped. They are not in `items`, so nothing
+   * counts, queues or builds them, and they stay on the page with the reason.
+   */
+  dropped?: PrdItem[];
   /** What the file should have and does not; shown on the page, never swallowed. */
   problems: string[];
 };
@@ -296,6 +315,27 @@ function parsePhases(lines: string[]): PrdPhase[] {
   return phases;
 }
 
+const LINKED_MARK = /\*\*Linked evidence:\*\*([^\n]*)/g;
+const DROPPED_MARK = /\*\*Dropped(?:\s+([^:*\n]+))?:\*\*[ \t]*([^\n]*)/;
+
+/** The pull request numbers an item's text links as its evidence. */
+export function linkedEvidence(body: string | null | undefined): number[] {
+  const numbers = new Set<number>();
+  for (const line of (body ?? "").matchAll(LINKED_MARK)) {
+    for (const m of line[1].matchAll(/#(\d+)\b/g)) numbers.add(Number(m[1]));
+  }
+  return [...numbers];
+}
+
+/** The mark that drops an item, or null. A mark with no reason drops nothing. */
+export function droppedMark(
+  body: string | null | undefined,
+): { when: string | null; reason: string } | null {
+  const m = body?.match(DROPPED_MARK);
+  const reason = m?.[2].trim();
+  return m && reason ? { when: m[1]?.trim() || null, reason } : null;
+}
+
 export function parsePrd(markdown: string): ParsedPrd {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const problems: string[] = [];
@@ -318,15 +358,24 @@ export function parsePrd(markdown: string): ParsedPrd {
 
   const items = parseIndex(lines, problems);
   const bodies = parseBodies(lines);
+  const dropped: PrdItem[] = [];
   for (const item of items) {
     item.body = bodies.get(item.id) ?? null;
+    const linked = linkedEvidence(item.body);
+    if (linked.length > 0) item.linked = linked;
+    const mark = droppedMark(item.body);
+    if (mark) dropped.push({ ...item, dropped: mark });
+    else if (/\*\*Dropped\b[^*\n]*\*\*/.test(item.body ?? ""))
+      problems.push(`${item.id} is marked dropped without a reason, so it is still listed.`);
   }
+  const droppedIds = new Set(dropped.map((d) => d.id));
 
   return {
     title: titleLine ? titleLine.replace(/^#\s+/, "").trim() : null,
     version: versionMatch ? versionMatch[1].replace(/\.$/, "") : null,
     versionDate: versionDate || null,
-    items,
+    items: items.filter((i) => !droppedIds.has(i.id)),
+    ...(dropped.length > 0 ? { dropped } : {}),
     decisions: parseDecisions(lines),
     stopPoints: parseStopPoints(lines),
     phases: parsePhases(lines),

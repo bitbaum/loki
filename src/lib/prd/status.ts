@@ -10,6 +10,10 @@
  *                walk is saved
  *   Live         Verified, and that commit is in the production build
  *
+ * A pull request counts for an item when it carries the item's ID, or when
+ * the PRD file links it as the item's evidence (R911): the link only says
+ * where to look, and the merge, its tests and the walk are read all the same.
+ *
  * A session that says "done" changes none of this. The claim is carried
  * beside the status, marked as not counted.
  *
@@ -175,7 +179,10 @@ export function walkIsSaved(item: Pick<PrdItem, "mockups">, walk: PrdWalk | unde
 
 export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
   const ids = new Set([item.id, ...item.alsoKnownAs]);
-  const mine = evidence.pullRequests.filter((pr) => itemIdsOf(pr).some((id) => ids.has(id)));
+  const carried = (pr: PrdPullRequest) => itemIdsOf(pr).some((id) => ids.has(id));
+  const linked = (pr: PrdPullRequest) =>
+    pr.state === "merged" && pr.number !== null && (item.linked ?? []).includes(pr.number);
+  const mine = evidence.pullRequests.filter((pr) => carried(pr) || linked(pr));
   const merged =
     mine.find(
       (pr) =>
@@ -206,7 +213,9 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
       label:
         merged.number === null
           ? `Merged into ${merged.base}`
-          : `PR #${merged.number} merged into ${merged.base}`,
+          : `PR #${merged.number} merged into ${merged.base}${
+              carried(merged) ? "" : " · linked in the PRD"
+            }`,
       met: true,
       url: merged.url,
     });

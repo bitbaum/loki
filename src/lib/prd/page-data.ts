@@ -49,6 +49,8 @@ export type PrdPageData = {
   queue: QueueEntry[];
   decisions: ParsedPrd["decisions"];
   stopPoints: ParsedPrd["stopPoints"];
+  /** Items the file dropped: kept in sight with the reason, never built. */
+  dropped?: Array<{ id: string; title: string; when: string | null; reason: string }>;
   /** What is wrong with the file, and which evidence could not be read. */
   problems: string[];
   batchBranch: string;
@@ -161,6 +163,16 @@ export function buildPrdPage(input: {
     queue,
     decisions: prd.decisions,
     stopPoints: prd.stopPoints,
+    ...(prd.dropped?.length
+      ? {
+          dropped: prd.dropped.map((d) => ({
+            id: d.id,
+            title: d.title,
+            when: d.dropped?.when ?? null,
+            reason: d.dropped?.reason ?? "",
+          })),
+        }
+      : {}),
     problems: [
       ...prd.problems,
       ...staleNowEntries(input.nowList ?? [], evidence.pullRequests),
