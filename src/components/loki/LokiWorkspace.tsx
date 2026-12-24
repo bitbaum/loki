@@ -43,6 +43,7 @@ import type {
   ModelChoice,
 } from "./types";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { localMessageImages } from "@/lib/loki/message-images";
 import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
 import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
@@ -500,6 +501,7 @@ export function LokiWorkspace({
 
     const landed = await stream.send(`/api/conversations/${convoId}/messages`, {
       text,
+      timeZone: deviceTimeZone(),
       selectedProjects: scopedProjects,
       ...(dispatchOnly ? { dispatchOnly: true } : {}),
       ...(chatOnly ? { chatOnly: true } : {}),
@@ -886,7 +888,7 @@ function LokiWorkspaceHeaderRow({
         <button
           type="button"
           onClick={onToggleRightCanvas}
-          className="me-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary lg:inline-flex"
+          className="me-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-raised px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-overlay hover:text-text-primary lg:inline-flex"
           title="Toggle Browser & Tools pane (Ctrl+Shift+B)"
         >
           {rightCanvasOpen ? "Hide pane" : "Browser & tabs"}
