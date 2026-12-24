@@ -3,7 +3,7 @@
  * asked, the steps so far, and how it ended. The watch page reads it; the
  * limits in config/first-site.ts count from it.
  */
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   siteBuilds,
@@ -48,6 +48,37 @@ export async function finishSiteBuild(
     .where(eq(siteBuilds.id, id));
 }
 
+/**
+ * Close a build whose server went away. Only while it is still open, so of two
+ * readers who find it at once one gets the row, and the person is told once.
+ */
+export async function failRunningSiteBuild(id: string, error: string): Promise<SiteBuild | null> {
+  const [row] = await db
+    .update(siteBuilds)
+    .set({ status: "failed", error, finishedAt: new Date() })
+    .where(and(eq(siteBuilds.id, id), eq(siteBuilds.status, "running")))
+    .returning();
+  return row ?? null;
+}
+
+/** Builds still open that began before `before`, every account's. */
+export async function openSiteBuildsBefore(before: Date): Promise<SiteBuild[]> {
+  return db
+    .select()
+    .from(siteBuilds)
+    .where(and(eq(siteBuilds.status, "running"), lt(siteBuilds.createdAt, before)))
+    .limit(50);
+}
+
+/** Every build of one site, newest first. */
+export async function listSiteBuilds(siteId: string): Promise<SiteBuild[]> {
+  return db
+    .select()
+    .from(siteBuilds)
+    .where(eq(siteBuilds.siteId, siteId))
+    .orderBy(desc(siteBuilds.createdAt));
+}
+
 export async function latestSiteBuild(siteId: string): Promise<SiteBuild | null> {
   const [row] = await db
     .select()
@@ -58,12 +89,21 @@ export async function latestSiteBuild(siteId: string): Promise<SiteBuild | null>
   return row ?? null;
 }
 
-/** Builds of one kind on one site (the changes-per-site limit). */
+/**
+ * Builds of one kind on one site (the changes-per-site limit). One that failed
+ * changed nothing, so it is not taken off what the person has left.
+ */
 export async function countSiteBuilds(siteId: string, kind: SiteBuildKind): Promise<number> {
   const [row] = await db
     .select({ c: sql<number>`count(*)::int` })
     .from(siteBuilds)
-    .where(and(eq(siteBuilds.siteId, siteId), eq(siteBuilds.kind, kind)));
+    .where(
+      and(
+        eq(siteBuilds.siteId, siteId),
+        eq(siteBuilds.kind, kind),
+        ne(siteBuilds.status, "failed"),
+      ),
+    );
   return row?.c ?? 0;
 }
 

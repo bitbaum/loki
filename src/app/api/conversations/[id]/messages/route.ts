@@ -101,6 +101,7 @@ import { projectTitle } from "@/lib/project-display";
 import { keepIdea } from "@/db/queries/ideas";
 import { saysIdea } from "@/lib/ideas/rules";
 import { createCapture, listCaptures, countCaptures } from "@/db/queries/captures";
+import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
 import { sseResponse } from "@/lib/api/sse";
 import { encodeLokiEvent, type LokiStreamEvent, type WireMessage } from "@/lib/loki/stream";
 
@@ -257,7 +258,9 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
       (opts.projectNote ? `\n\n${opts.projectNote}` : "")
     : queuedCode
       ? `${EXECUTION_STATUS[queuedCode].label}. ${EXECUTION_STATUS[queuedCode].line}`
-      : `Could not start ${opts.projectKey}: ${injectError ?? "it did not start"}`;
+      : inject.body.code === NO_PLACE_FOR_CODE
+        ? `${injectError} ${inject.body.nextUrl}`
+        : `Could not start ${opts.projectKey}: ${injectError ?? "it did not start"}`;
   const assistant = await addMessage(opts.conversationId, {
     role: "assistant",
     kind: "dispatch",

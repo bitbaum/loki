@@ -340,12 +340,24 @@ export function offlineFallbackChannel(project: ProjectLocus): RunnerChannel | n
   return isCloneableGitUrl(project?.gitUrl) ? "cloud" : null;
 }
 
+/**
+ * For the doors that keep nothing: opening, closing or switching a session,
+ * and a key typed into one. The dispatcher says "Saved" because it saves
+ * (inject-core saveForLoki); said here, it promised work nobody would start.
+ */
+const NOT_DONE: Record<Extract<QueuedExecutionDecision, { ok: false }>["code"], string> = {
+  "builder-required":
+    "This did not go through: no computer is connected for this account. Open Loki Desktop on yours and try again, or send the task to Loki in the chat.",
+  "cloud-builder-private":
+    "This did not go through: this account cannot use Loki Cloud. Open Loki Desktop on yours and try again, or send the task to Loki in the chat.",
+};
+
 export function executionAccessErrorBody(
   decision: Extract<QueuedExecutionDecision, { ok: false }>,
 ) {
   return {
     ok: false,
-    error: decision.message,
+    error: NOT_DONE[decision.code],
     code: decision.code,
     warning: decision.code,
     cloudBuilderAllowed: decision.access.cloudBuilderAllowed,

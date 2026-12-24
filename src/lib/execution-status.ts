@@ -85,8 +85,7 @@ export type ExecutionStatus = {
   ownerDetail: string;
 };
 
-const QUEUED_LINE =
-  "Loki will start this for you. Your request is saved. You do not need to do anything.";
+const QUEUED_LINE = "Saved. A person at Loki starts it. You do not need to do anything.";
 
 export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
   "queued-for-loki": {
@@ -152,6 +151,11 @@ const FAILURE_WORDINGS: ReadonlyArray<{
   test: RegExp;
   like: string;
 }> = [
+  {
+    code: "queued-for-loki",
+    test: /A person at Loki starts it/i,
+    like: "%A person at Loki starts it%",
+  },
   {
     code: "queued-for-loki",
     test: /Loki will start this for you/i,

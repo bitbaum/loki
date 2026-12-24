@@ -87,6 +87,8 @@ export type SiteView = {
     steps: Array<{ label: string; state: string }>;
     error: string | null;
   } | null;
+  /** Its first build stopped and can be started again from the same words. */
+  canRetry: boolean;
   /** Null: no limit. */
   changesLeft: number | null;
   /** What a visitor cannot find on it (phone, email, address, hours). Empty while it is written. */
@@ -159,6 +161,8 @@ export type McpServices = {
   /** One of them, after waiting a little for a running build. Null: not theirs. */
   watchSite(userId: string, siteId: string): Promise<SiteView | null>;
   startSite(userId: string, input: { name: string; words: string }): Promise<SiteOutcome>;
+  /** Write a stopped site again, from the words it was asked for with. */
+  retrySite(userId: string, siteId: string): Promise<SiteOutcome>;
   changeSite(userId: string, siteId: string, words: string): Promise<SiteOutcome>;
   /** Contact details onto the site, exactly as given; those not named stay. */
   siteContact(userId: string, siteId: string, contact: SiteContact): Promise<SiteOutcome>;

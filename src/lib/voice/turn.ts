@@ -24,6 +24,8 @@ import {
   spoken,
   type FleetSnapshot,
 } from "@/lib/voice/briefing";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
+import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
 import { loadFleetSnapshot } from "@/lib/voice/fleet-snapshot";
 import { askInVoiceMode, composeVoiceList, type VoiceModeState } from "@/lib/voice/self";
 import { NO_SCREEN_DEFAULT_VOICE } from "@/config/no-screen";
@@ -124,7 +126,9 @@ export async function runVoiceTurn(
       say =
         status < 400
           ? `Sent to ${spoken(cmd.project)}: ${excerptForSpeech(cmd.task, 120)}. I'll tell you when it finishes.`
-          : `Couldn't start that on ${spoken(cmd.project)}: ${excerptForSpeech(String(body.error ?? "unknown error"), 120)}.`;
+          : body.code === NO_PLACE_FOR_CODE || isQueuedForLokiCode(body.code)
+            ? String(body.error)
+            : `Couldn't start that on ${spoken(cmd.project)}: ${excerptForSpeech(String(body.error ?? "unknown error"), 120)}.`;
       break;
     }
     case "pause":

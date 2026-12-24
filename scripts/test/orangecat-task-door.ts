@@ -17,7 +17,8 @@ async function main(): Promise<void> {
   console.log("orangecat task door:");
   process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
 
-  const { busySentence, runStatusUrl } = await import("../../src/lib/multi-project-dispatch");
+  const { busySentence, projectTaskOutcome, runStatusUrl } =
+    await import("../../src/lib/multi-project-dispatch");
 
   assert.equal(
     busySentence(["orangecat"]),
@@ -31,6 +32,40 @@ async function main(): Promise<void> {
     /^https:\/\/.+\/api\/orchestration\/runs\/11111111-1111-4111-8111-111111111111$/,
   );
   console.log("  ✓ a run's status address is the run route");
+
+  const waitingOn = { runId: "r-0", label: "fix the header", since: "2026-12-24T03:00:00.000Z" };
+  assert.deepEqual(
+    projectTaskOutcome("loki", {
+      status: 200,
+      body: {
+        ok: true,
+        mode: "queued",
+        commandId: "c-1",
+        message: "Waiting behind fix the header.",
+        warning: "runner-offline",
+        queuedBehind: true,
+        waitingOn,
+        agentNotice: "Another AI tool took this.",
+      },
+    }),
+    {
+      project: "loki",
+      ok: true,
+      mode: "queued",
+      runId: undefined,
+      commandId: "c-1",
+      message: "Waiting behind fix the header.",
+      warning: "runner-offline",
+      queuedBehind: true,
+      waitingOn,
+      agentNotice: "Another AI tool took this.",
+    },
+  );
+  assert.deepEqual(
+    Object.keys(projectTaskOutcome("loki", { status: 200, body: { ok: true, mode: "direct" } })),
+    ["project", "ok", "mode", "runId", "commandId", "message"],
+  );
+  console.log("  ✓ why a project waits, and what took it, reach the caller");
 
   const { POST } = await import("../../src/app/api/orangecat/task/route");
   const { NextRequest } = await import("next/server");
@@ -73,10 +108,13 @@ async function main(): Promise<void> {
       { ...good, session: "lane" },
       { ...good, projects: [] },
       { ...good, task: "  " },
+      { ...good, ref: "x".repeat(101) },
     ]) {
       assert.equal((await POST(request(bad, sign(JSON.stringify(bad))))).status, 400);
     }
-    console.log("  ✓ an unknown builder, a non-boolean queue flag, no project, no task (400)");
+    console.log(
+      "  ✓ an unknown builder, a non-boolean queue flag, no project, no task, a ref too long (400)",
+    );
 
     const stale = { ...good, issuedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() };
     const staleRes = await POST(request(stale, sign(JSON.stringify(stale))));

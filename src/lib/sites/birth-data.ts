@@ -3,33 +3,26 @@
  * its steps, the versions, what is public and where, the changes left, and the
  * repository once it has one. The API polls it; the page renders it first.
  */
-import { FIRST_SITE_COPY } from "@/config/first-site";
-import { finishSiteBuild, latestSiteBuild } from "@/db/queries/site-builds";
+import { listSiteBuilds } from "@/db/queries/site-builds";
 import { getSiteVersionBody, listSiteVersions } from "@/db/queries/sites";
 import { getUserProject } from "@/db/queries/user-projects";
 import type { Site } from "@/db/schema";
 import type { SiteBirthData } from "@/components/sites/SiteBirth";
 import type { SiteSpec } from "@bitbaum/sitekit";
 import { contactOf, missingContact } from "@/lib/sites/contact";
-import { buildIsStale } from "@/lib/sites/build-run";
-import { changesLeft } from "@/lib/sites/first-site";
+import { retryableFirstBuild } from "@/lib/sites/build-run";
+import { changesLeft, currentSiteBuild } from "@/lib/sites/first-site";
+import { isUnwritten } from "@/lib/sites/skeleton";
 import { previewSitePath, publicSiteUrl } from "@/lib/sites/served";
 
 export async function loadBirthData(site: Site, userId: string): Promise<SiteBirthData> {
-  let build = await latestSiteBuild(site.id);
-  if (build && buildIsStale(build)) {
-    await finishSiteBuild(
-      build.id,
-      { status: "failed", error: FIRST_SITE_COPY.stale },
-      build.steps,
-    );
-    build = { ...build, status: "failed", error: FIRST_SITE_COPY.stale };
-  }
-  const [versions, left, project, body] = await Promise.all([
+  const build = await currentSiteBuild(site.id);
+  const [versions, left, project, body, builds] = await Promise.all([
     listSiteVersions(site.id),
     changesLeft(userId, site.id),
     getUserProject(site.projectId, userId),
     build?.status === "running" ? null : getSiteVersionBody(site.id),
+    build?.status === "failed" ? listSiteBuilds(site.id) : [],
   ]);
   return {
     site: {
@@ -54,6 +47,8 @@ export async function loadBirthData(site: Site, userId: string): Promise<SiteBir
         }
       : null,
     versions: versions.map((v) => ({ n: v.n, note: v.note, createdAt: v.createdAt.toISOString() })),
+    unwritten: body ? isUnwritten(body.spec as SiteSpec) : false,
+    canRetry: retryableFirstBuild(builds) !== null,
     changesLeft: left,
     repo: project?.gitUrl ? { url: project.gitUrl } : null,
     contact: body

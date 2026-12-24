@@ -17,6 +17,8 @@ import {
   enqueueHostedRetireSiteCommand,
 } from "@/db/queries/pending-commands";
 import { validateNewSiteRequest, type NewSiteRequest } from "@/lib/hosted-runner/new-site";
+import { NEW_SITE_NOT_SERVED } from "@/lib/hosted-runner/new-site-notice";
+import { hostedRunnerServes } from "@/lib/hosted-runner/serves";
 import { validateRetireSiteRequest, type RetireSiteRequest } from "@/lib/hosted-runner/retire-site";
 import { createDataSite, dataSitesEnabled, isDataSiteKind } from "@/lib/sites/data-site";
 
@@ -62,6 +64,11 @@ export async function requestNewSite(
     const made = await createDataSite(userId, { slug: req.slug, title: req.title }, { baseDomain });
     if (!made.ok) return made;
     return { ...made, mode: "data", request: req };
+  }
+  // Only the hosted runner takes this command, and it works for one account:
+  // anyone else's request would sit in the queue and be dropped.
+  if (!(await hostedRunnerServes(userId))) {
+    return { ok: false, status: 409, error: NEW_SITE_NOT_SERVED };
   }
   const commandId = await enqueueHostedNewSiteCommand(userId, {
     slug: req.slug,

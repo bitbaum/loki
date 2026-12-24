@@ -16,6 +16,7 @@ import type { SiteBuildStep } from "@/db/schema/sites";
 import type { ContactField, SiteContact } from "@/lib/sites/contact";
 import { SiteContactForm } from "@/components/sites/SiteContactForm";
 import { SiteGraduate } from "@/components/sites/SiteGraduate";
+import { SiteStopped } from "@/components/sites/SiteStopped";
 
 export type SiteBirthData = {
   site: {
@@ -38,6 +39,10 @@ export type SiteBirthData = {
     error: string | null;
   } | null;
   versions: Array<{ n: number; note: string | null; createdAt: string }>;
+  /** The latest version still says only that it is being written. */
+  unwritten: boolean;
+  /** The first build stopped and can be started again from the same words. */
+  canRetry: boolean;
   changesLeft: number | null;
   repo: { url: string } | null;
   /** Null while Loki writes: it is asked for once there is a site to put it on. */
@@ -205,8 +210,9 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
       headers: { "content-type": "application/json" },
       body: JSON.stringify(n ? { n } : {}),
     }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { error?: string } | null;
     setBusy(null);
-    if (!res?.ok) return setProblem(C.noModel);
+    if (!res?.ok) return setProblem(body?.error ?? C.publishFailed);
     setCelebrate(true);
     window.setTimeout(() => setCelebrate(false), 2200);
     await refresh();
@@ -223,6 +229,26 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
   const latestIsOnline = online && site.publishedN === site.previewN;
   const firstWords = build?.kind === "first" ? build.request : null;
   const failed = build?.status === "failed";
+  // The failed step already says why; it is said again only when no step does.
+  const why =
+    failed && build?.error && !build.steps.some((s) => s.label === build.error)
+      ? build.error
+      : null;
+  const lead = running
+    ? build?.kind === "change"
+      ? C.changingLead
+      : C.watchLead
+    : data.canRetry
+      ? data.unwritten
+        ? C.stoppedEmpty
+        : C.stoppedPartly
+      : failed
+        ? C.changeFailedLead
+        : data.unwritten
+          ? C.unwrittenLead
+          : online
+            ? C.onlineLead
+            : C.doneLead;
   const doingStep = build?.steps.find((s) => s.state === "doing");
 
   return (
@@ -246,19 +272,11 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
           ) : (
             <>
               <span className="ui-birth-name">{site.name}</span>{" "}
-              {failed && !site.previewN ? C.watchFailed : C.watchDone}
+              {data.canRetry ? C.watchFailed : C.watchDone}
             </>
           )}
         </h1>
-        <p className="text-text-secondary max-w-prose text-sm">
-          {running
-            ? build?.kind === "change"
-              ? C.changingLead
-              : C.watchLead
-            : online
-              ? C.onlineLead
-              : C.doneLead}
-        </p>
+        <p className="text-text-secondary max-w-prose text-sm">{lead}</p>
       </header>
 
       <div className="ui-birth">
@@ -294,11 +312,21 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
             </ol>
           )}
 
-          {/* The failed step already says why; say it again only when no step does. */}
-          {failed && build?.error && !build.steps.some((s) => s.label === build.error) && (
-            <p role="alert" className="text-status-negative text-sm">
-              {build.error}
-            </p>
+          {data.canRetry ? (
+            <SiteStopped
+              siteId={siteId}
+              why={why}
+              onStarted={async () => {
+                wasRunning.current = true;
+                await refresh();
+              }}
+            />
+          ) : (
+            why && (
+              <p role="alert" className="text-status-negative text-sm">
+                {why}
+              </p>
+            )
           )}
 
           {!running && (
@@ -338,12 +366,13 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
               <p role="status" className="text-text-secondary text-sm empty:hidden">
                 {contactSaved ? C.contactSaved : ""}
               </p>
-              {!latestIsOnline && site.previewN && (
+              {!latestIsOnline && !data.unwritten && site.previewN && (
                 <button
                   type="button"
                   onClick={() => void publish()}
                   disabled={busy !== null}
-                  className="ui-btn-primary min-h-11 w-full gap-2"
+                  // One main button: while a build has stopped, that is Try again.
+                  className={`${data.canRetry ? "ui-btn-secondary" : "ui-btn-primary"} min-h-11 w-full gap-2`}
                   data-birth-publish
                 >
                   {busy === "publish" ? (
@@ -356,8 +385,9 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
               )}
               {!online && <p className="text-text-tertiary text-xs">{C.privateNote}</p>}
 
+              {/* Nothing is there to change until the site has been written. */}
               <form
-                className="flex flex-col gap-2"
+                className={data.canRetry && data.unwritten ? "hidden" : "flex flex-col gap-2"}
                 data-birth-change
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -502,7 +532,9 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
         </details>
       )}
 
-      {!running && site.previewN && <SiteGraduate siteId={site.id} repo={data.repo} />}
+      {!running && !data.unwritten && site.previewN && (
+        <SiteGraduate siteId={site.id} repo={data.repo} />
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId, updateUserProject } from "@/db/queries/user-projects";
 import { getFeedbackByRunId } from "@/db/queries/site-feedback";
 import { logDebug } from "@/db/queries/debug-logs";
+import { orangeCatOriginOf } from "@/lib/integrations/orangecat-run-update";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { maySwitchAutomatically } from "@/lib/switch-policy";
 import { injectPrompt } from "@/lib/inject-core";
@@ -174,8 +175,11 @@ export async function retryProjectRun(
     because = decided.rerouted?.because ?? null;
   }
 
+  // The app that sent the task still waits for how it ends.
+  const orangecat = orangeCatOriginOf(run.payload);
   const { status, body } = await injectPrompt(
     {
+      ...(orangecat ? { orangecat } : {}),
       tab: project.name,
       projectId: run.projectId,
       allowHostedFallback: false,

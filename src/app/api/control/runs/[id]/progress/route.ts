@@ -7,6 +7,7 @@ import {
   stampRunProgress,
 } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
+import { notifyRunAnswered, notifyRunQuestion } from "@/lib/orchestration/notify-question";
 import { cleanBranchName } from "@/lib/run-branches";
 import { notePushTokenRefused } from "@/lib/alerts/push-token-refused";
 import { redactSecrets } from "@/lib/secret-redact";
@@ -123,6 +124,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               : `agent is asking: ${question ?? "permission to run a tool"}`,
       });
   }
+  if (live && blocked === RUN_BLOCKED.PERMISSION) void notifyRunQuestion(id, userId, question);
+  if (live && working && !blocked) void notifyRunAnswered(id, userId);
   // A dead agent is a finished run: Failed, with the cause, at once.
   const shipped =
     !blocked && typeof body.shipped === "string" && SHIPPED_PR_URL_RE.test(body.shipped)

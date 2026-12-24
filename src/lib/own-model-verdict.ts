@@ -22,7 +22,8 @@ import type { ByokProbe } from "@bitbaum/ai-kit/byok-probe";
  */
 export type OwnModelVerdict = "works" | "unfunded" | "refused" | "unreachable";
 
-const FUNDING =
+/** Words a vendor uses when it will not bill, as opposed to not knowing the key. */
+export const FUNDING_REFUSAL =
   /credit|spending limit|spend limit|balance|billing|insufficient[_ ]quota|payment required|top[- ]?up|prepaid|exceeded your current quota/i;
 
 export function ownModelVerdict(
@@ -32,6 +33,6 @@ export function ownModelVerdict(
   if (probe.status === null) return "unreachable";
   // 401 is the vendor saying "who?" — never a funding problem, whatever the text.
   if (probe.status === 401) return "refused";
-  if (probe.status === 402 || FUNDING.test(probe.message)) return "unfunded";
+  if (probe.status === 402 || FUNDING_REFUSAL.test(probe.message)) return "unfunded";
   return "refused";
 }

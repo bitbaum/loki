@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { readJsonBody } from "@/lib/api/route-helpers";
-import { publishSiteVersion } from "@/db/queries/sites";
+import { publishSite } from "@/lib/sites/first-site";
 import { requireSiteOwner } from "@/lib/sites/owner";
 import { publicSiteUrl } from "@/lib/sites/served";
 
@@ -20,16 +20,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sit
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
 
-  const published = await publishSiteVersion(owned.site.id, body.n);
+  const published = await publishSite(owned.site, body.n);
   if (!published.ok) {
     return NextResponse.json(
-      { error: published.reason === "gone" ? "Not found" : `there is no version ${body.n}` },
-      { status: published.reason === "gone" ? 404 : 400 },
+      { error: published.error, code: published.code },
+      { status: published.status },
     );
   }
   return NextResponse.json({
     ok: true,
     published: published.version,
-    url: publicSiteUrl(published.site.slug),
+    url: publicSiteUrl(published.slug),
   });
 }

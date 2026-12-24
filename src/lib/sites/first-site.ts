@@ -12,34 +12,104 @@
  */
 import type { SiteSpec } from "@bitbaum/sitekit";
 import { FIRST_SITE, FIRST_SITE_COPY } from "@/config/first-site";
-import { addSiteVersion, getSiteForProject, getSiteVersionBody } from "@/db/queries/sites";
+import {
+  addSiteVersion,
+  getSiteForProject,
+  getSiteVersionBody,
+  getSiteWithOwner,
+  publishSiteVersion,
+} from "@/db/queries/sites";
 import {
   siteBuildRequests,
   countSiteBuilds,
   countSiteBuildsSince,
+  failRunningSiteBuild,
   finishSiteBuild,
   latestSiteBuild,
+  listSiteBuilds,
+  openSiteBuildsBefore,
   saveSiteBuildSteps,
   sitesLokiWroteFor,
   startSiteBuild,
 } from "@/db/queries/site-builds";
-import type { Site } from "@/db/schema";
+import type { Site, SiteBuild } from "@/db/schema";
 import { isOperatorId } from "@/lib/auth/operator";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { redactedErrorText } from "@/lib/secret-redact";
 import { slugifyPreviewName } from "@/lib/previews/root";
 import { sitesBaseDomain } from "@/lib/site-cd";
-import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { getUserProject, getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { tellPerson } from "@/lib/notify/tell-person";
+import { siteBuildNotice } from "@/lib/sites/build-notice";
 import { applyContact, contactFacts, contactOf, type SiteContact } from "@/lib/sites/contact";
 import { createDataSite } from "@/lib/sites/data-site";
+import { isUnwritten } from "@/lib/sites/skeleton";
 import {
+  buildIsStale,
+  retryableFirstBuild,
   runFirstSiteBuild,
   runSiteChange,
   type AskModel,
   type BuildSink,
 } from "@/lib/sites/build-run";
+
+/**
+ * Push and Telegram when a first site is written or has stopped: it takes a
+ * minute or two, and whoever asked over an app or a chat has no page open. A
+ * change is not announced; it shows where it was asked for. Never throws.
+ */
+async function tellBuildEnding(
+  build: Pick<SiteBuild, "id" | "siteId" | "userId" | "kind">,
+  outcome: Parameters<BuildSink["finish"]>[0],
+): Promise<void> {
+  if (build.kind !== "first") return;
+  try {
+    const found = await getSiteWithOwner(build.siteId);
+    if (!found) return;
+    const project = await getUserProject(found.site.projectId, build.userId);
+    const site = { id: found.site.id, name: project?.name ?? found.site.slug };
+    await tellPerson(
+      build.userId,
+      "sites",
+      `site-build:${build.id}`,
+      siteBuildNotice(site, outcome),
+    );
+  } catch (e) {
+    console.error("[first-site] telling how a build ended failed:", redactedErrorText(e));
+  }
+}
+
+/** After this long a lost build is history: closed, but no longer news to anyone. */
+const LOST_BUILD_NEWS_MS = 24 * 60 * 60_000;
+
+/** Close a build the server lost, and say so to the person who asked for it. */
+async function closeLostBuild(build: SiteBuild): Promise<SiteBuild | null> {
+  const closed = await failRunningSiteBuild(build.id, FIRST_SITE_COPY.stale);
+  if (closed && Date.now() - closed.createdAt.getTime() < LOST_BUILD_NEWS_MS)
+    await tellBuildEnding(closed, { status: "failed", error: FIRST_SITE_COPY.stale });
+  return closed;
+}
+
+/** The site's latest build as it stands: one the server lost is closed on the way. */
+export async function currentSiteBuild(siteId: string): Promise<SiteBuild | null> {
+  const build = await latestSiteBuild(siteId);
+  if (!build || !buildIsStale(build)) return build;
+  // Not ours to close: it ended a moment ago, so read how.
+  return (await closeLostBuild(build)) ?? latestSiteBuild(siteId);
+}
+
+/** Lost builds nobody is looking at (crons/check-feedback-needs-you). */
+export async function closeLostSiteBuilds(now = new Date()): Promise<number> {
+  const open = await openSiteBuildsBefore(
+    new Date(now.getTime() - FIRST_SITE.staleMinutes * 60_000),
+  );
+  let closed = 0;
+  for (const build of open) if (buildIsStale(build, now) && (await closeLostBuild(build))) closed++;
+  return closed;
+}
 
 /** Requests an hour, whichever door they come through (the website, an agent). */
 const HOURLY = {
@@ -126,9 +196,10 @@ export const siteModelFor =
       timeoutMs: 60_000,
     });
 
-function dbSink(buildId: string, siteId: string, userId: string): BuildSink {
+function dbSink(build: SiteBuild): BuildSink {
+  const { siteId, userId } = build;
   return {
-    saveSteps: (steps) => saveSiteBuildSteps(buildId, steps),
+    saveSteps: (steps) => saveSiteBuildSteps(build.id, steps),
     addVersion: async (v) => {
       const added = await addSiteVersion({
         siteId,
@@ -147,7 +218,39 @@ function dbSink(buildId: string, siteId: string, userId: string): BuildSink {
             : added.issues.map((i) => `${i.path}: ${i.message}`).join("; "),
       };
     },
-    finish: (outcome, steps) => finishSiteBuild(buildId, outcome, steps),
+    finish: async (outcome, steps) => {
+      await finishSiteBuild(build.id, outcome, steps);
+      await tellBuildEnding(build, outcome);
+    },
+  };
+}
+
+/** A build that is recorded and waits for the caller to run it, after answering. */
+export type StartedBuild = { ok: true; buildId: string; run: () => Promise<void> };
+
+/**
+ * Record a first build of a site that exists, and hand back what writes it.
+ * Every door to a written site ends here: a new one, one tried again, and one
+ * OrangeCat asked for. `contact`: details put on the site before it was
+ * written, which the person therefore did say.
+ */
+export async function startWriting(
+  userId: string,
+  siteId: string,
+  input: { name: string; words: string; profile?: string },
+  opts: { ask?: AskModel; contact?: string } = {},
+): Promise<StartedBuild> {
+  const request = input.words.trim();
+  const build = await startSiteBuild({ siteId, userId, kind: "first", request });
+  const words = [request, opts.contact].filter(Boolean).join("\n\n");
+  return {
+    ok: true,
+    buildId: build.id,
+    run: () =>
+      runFirstSiteBuild(
+        { ...input, words },
+        { ask: opts.ask ?? siteModelFor(userId), sink: dbSink(build) },
+      ),
   };
 }
 
@@ -158,14 +261,7 @@ export function siteSlugFrom(name: string): string {
 
 const SLUG_TRIES = 20;
 
-export type Started = {
-  ok: true;
-  siteId: string;
-  projectId: string;
-  buildId: string;
-  /** Run this after answering (route: `after(run)`). */
-  run: () => Promise<void>;
-};
+export type Started = StartedBuild & { siteId: string; projectId: string };
 
 /**
  * Make the site (a project, a `sites` row and its skeleton version 1, owned by
@@ -218,21 +314,66 @@ export async function startFirstSite(
       code: "address",
       error: made && !made.ok ? made.error : "The site could not be made.",
     };
-  const build = await startSiteBuild({
-    siteId: made.siteId,
+  const started = await startWriting(userId, made.siteId, input, { ask: deps.ask });
+  return { ...started, siteId: made.siteId, projectId: made.projectId };
+}
+
+/**
+ * Write a stopped site again, on the same site and from the words it was asked
+ * for with. It is the same site, so it is not another of the account's sites;
+ * the day's ceiling still holds, because it costs what a first build costs.
+ */
+export async function retryFirstSite(
+  userId: string,
+  site: Site,
+  deps: { ask?: AskModel } = {},
+): Promise<StartedBuild | Refusal> {
+  if (await isDemoUserId(userId))
+    return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
+  const latest = await currentSiteBuild(site.id);
+  if (latest?.status === "running")
+    return {
+      ok: false,
+      status: 409,
+      code: "busy",
+      error: "Loki is already writing this site.",
+    };
+  const stopped = retryableFirstBuild(await listSiteBuilds(site.id));
+  if (!stopped) return { ok: false, status: 409, code: "no-retry", error: FIRST_SITE_COPY.noRetry };
+  const day = await dayRefusal(userId);
+  if (day) return day;
+  const [current, project] = await Promise.all([
+    getSiteVersionBody(site.id),
+    getUserProject(site.projectId, userId),
+  ]);
+  return startWriting(
     userId,
-    kind: "first",
-    request: input.words.trim(),
-  });
-  const ask = deps.ask ?? siteModelFor(userId);
-  const sink = dbSink(build.id, made.siteId, userId);
-  return {
-    ok: true,
-    siteId: made.siteId,
-    projectId: made.projectId,
-    buildId: build.id,
-    run: () => runFirstSiteBuild(input, { ask, sink }),
-  };
+    site.id,
+    { name: project?.name ?? site.slug, words: stopped.request },
+    {
+      ask: deps.ask,
+      ...(current ? { contact: contactFacts(contactOf(current.spec as SiteSpec)) } : {}),
+    },
+  );
+}
+
+/**
+ * Put a version online: the latest, or `n`. A site nobody has written yet is
+ * refused, whichever door it is asked through: "This site is being written" is
+ * not something to show the public.
+ */
+export async function publishSite(
+  site: Site,
+  n?: number,
+): Promise<{ ok: true; slug: string; version: { id: string; n: number } } | Refusal> {
+  const version = await getSiteVersionBody(site.id, n === undefined ? {} : { n });
+  if (version && isUnwritten(version.spec as SiteSpec))
+    return { ok: false, status: 409, code: "unwritten", error: FIRST_SITE_COPY.notWritten };
+  const published = await publishSiteVersion(site.id, n);
+  if (published.ok) return { ok: true, slug: published.site.slug, version: published.version };
+  return published.reason === "gone"
+    ? { ok: false, status: 404, code: "gone", error: "Not found" }
+    : { ok: false, status: 400, code: "no-such-version", error: `there is no version ${n}` };
 }
 
 /** A change to a site this account owns. Refused while another build runs. */
@@ -241,10 +382,10 @@ export async function startSiteChange(
   site: Site,
   request: string,
   deps: { ask?: AskModel } = {},
-): Promise<{ ok: true; buildId: string; run: () => Promise<void> } | Refusal> {
+): Promise<StartedBuild | Refusal> {
   if (await isDemoUserId(userId))
     return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
-  const running = await latestSiteBuild(site.id);
+  const running = await currentSiteBuild(site.id);
   if (running?.status === "running")
     return {
       ok: false,
@@ -276,7 +417,7 @@ export async function startSiteChange(
   const contact = contactFacts(contactOf(current.spec as SiteSpec));
   const facts = [...earlier, contact, request.trim()].filter(Boolean).join("\n\n");
   const ask = deps.ask ?? siteModelFor(userId);
-  const sink = dbSink(build.id, site.id, userId);
+  const sink = dbSink(build);
   return {
     ok: true,
     buildId: build.id,
@@ -302,7 +443,7 @@ export async function saveSiteContact(
 ): Promise<{ ok: true; n: number } | Refusal> {
   if (await isDemoUserId(userId))
     return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
-  const running = await latestSiteBuild(site.id);
+  const running = await currentSiteBuild(site.id);
   // A build saves whole versions of its own: one of them would drop this.
   if (running?.status === "running")
     return {

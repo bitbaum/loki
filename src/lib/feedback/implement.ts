@@ -24,6 +24,7 @@ import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
 import { nextFailoverProvider } from "@/lib/feedback/auto-reimplement-policy";
 import { livePageHref } from "@/lib/feedback/fix-shipping";
 import { captureBeforePicture } from "@/lib/feedback/before-picture";
+import { noPlaceForCodeRefusal } from "@/lib/no-place-for-code";
 
 /**
  * Implement a feedback item: queue a scoped agent run via injectPrompt.
@@ -115,13 +116,7 @@ export async function implementFeedback(
   // reads "Not running" ten minutes later with no explanation. Refuse here,
   // with the fix, before a run row exists.
   if (!row.hasWorkspace) {
-    return {
-      status: 422,
-      body: {
-        error:
-          "This project has no repository or folder yet, so there is nowhere for the agent to work. Add a Git URL on the project page, then Implement.",
-      },
-    };
+    return noPlaceForCodeRefusal(row.projectName, row.feedback.projectId);
   }
 
   if (

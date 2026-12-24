@@ -65,7 +65,18 @@ export const FIRST_SITE_COPY = {
 
   watchTitle: "Building",
   watchDone: "is here.",
-  watchFailed: "This build stopped",
+  watchFailed: "stopped before it was finished.",
+  stoppedEmpty: "There is nothing on it yet. Try again, and Loki writes it from your words.",
+  unwrittenLead: "There is nothing on it yet. Say below what it is for, and Loki writes it.",
+  stoppedPartly:
+    "What is there so far is in the preview. Try again, and Loki writes it once more from your words.",
+  changeFailedLead:
+    "Your last change was not made, so the site is as it was. It did not use up a change.",
+  retrying: "Starting again…",
+  retryFailed: "That did not start. Try again in a minute.",
+  noRetry: "This site has no stopped build to try again. Ask for a change instead.",
+  notWritten: "Nothing is written on this site yet, so there is nothing to put online.",
+  publishFailed: "That did not go online. Try again in a minute.",
   watchLead: "Loki is writing it from your words, one page at a time. Watch it appear.",
   doneLead: "Look around it. Change anything by saying so. When it feels right, put it online.",
   onlineLead: "It is on the internet. Send the link to someone.",
@@ -137,11 +148,17 @@ export const FIRST_SITE_COPY = {
   limitSites:
     "This account already has its free site. Open it to keep changing it, or make it its own project.",
   limitDay:
-    "Loki has built a lot of sites today. Try again tomorrow. Your words are kept on this page.",
+    "Loki has reached its limit on what it spends on websites in one day. Try again tomorrow with the same words.",
   limitAccountDay:
     "You have asked Loki for a lot of building today. It goes on tomorrow. Your words are kept on this page.",
-  noModel: "No AI answered just now. Nothing is lost: press again in a minute.",
-  stale: "The server restarted during this build. Press again to finish it.",
+  spendLimit:
+    "Loki has used up what it may spend on AI for now. Your words are kept. Try again later today or tomorrow.",
+  noModel: "No AI answered just now. Your words are kept. Try again in a minute.",
+  unusable:
+    "The AI answered, but nothing it wrote could be used. Your words are kept. Try again in a minute.",
+  broke:
+    "Something went wrong on Loki's side while it was writing. Your words are kept. Try again.",
+  stale: "The server restarted while Loki was writing. Your words are kept. Try again.",
   demo: "The demo cannot build sites.",
 } as const;
 

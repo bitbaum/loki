@@ -2,6 +2,7 @@ import { closeOneOffSession } from "@/lib/orchestration/one-off-close";
 import { notifyPerson } from "@/lib/notify/person";
 import { logDebug } from "@/db/queries/debug-logs";
 import { formatRunCloseMessage, runCloseButtons } from "@/lib/orchestration/notify-close-format";
+import { tellOrangeCatRunClosed } from "@/lib/integrations/orangecat-run-update";
 import { postRunOutcomeToConversation } from "@/lib/orchestration/run-outcome-post";
 import { pushToUser } from "@/lib/push-fanout";
 import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
@@ -38,6 +39,7 @@ export async function notifyRunClosed(run: OrchestrationRun): Promise<void> {
   // The thread that asked for the work is a channel too — the one the person
   // is most likely still looking at. Independent of push/Telegram configuration.
   void postRunOutcomeToConversation(run);
+  void tellOrangeCatRunClosed(run);
   try {
     const message = formatRunCloseMessage(run);
     if (!message) return;
