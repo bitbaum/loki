@@ -196,7 +196,7 @@ check("per-model headroom speaks only when there is something to act on", () => 
   const low = headroomNote(row({ answers: 3, urgent: true, refills: "in 40 minutes" }));
   assert(low === "Running low: about 3 answers left, refills in 40 minutes", `${low}`);
   const out = headroomNote(row({ state: "exhausted", answers: 0, refills: "in 3 hours" }));
-  assert(out === "Out of free budget, back in 3 hours : Auto moves past it", `${out}`);
+  assert(out === "Out of free budget, back in 3 hours. Auto moves past it", `${out}`);
   const skip = headroomNote(row({ state: "skipped", answers: null }));
   assert(skip === "Last request was too large for this model", `${skip}`);
   const v = userBudgetView(input({ vendorRows: [row({ answers: 3, urgent: true })] }));
@@ -223,7 +223,7 @@ check("every free model says what is left on it — not only the one about to ru
       vendorRows: [row({ state: "exhausted", answers: 0, refills: "in 3 hours", urgent: true })],
     }),
   );
-  assert(out.models[0]!.left === "None left right now: back in 3 hours", out.models[0]!.left);
+  assert(out.models[0]!.left === "None left right now, back in 3 hours", out.models[0]!.left);
   assert(
     out.models[1]!.left === `${today} left today`,
     "the other model still has the day's count",
@@ -278,7 +278,7 @@ check("own keys: their own line, no Loki cap, and the pool becomes the fallback"
     a!.line,
   );
   assert(
-    /No limit from Loki: Anthropic bills you directly — set a spend limit there/.test(
+    /No limit from Loki. Anthropic bills you directly. Set a spend limit there/.test(
       a!.consequence,
     ),
     a!.consequence,

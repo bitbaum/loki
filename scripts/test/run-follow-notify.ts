@@ -184,7 +184,7 @@ const blockedSaid = chatRunBlockedMessage({
   prUrl: "https://github.com/bitbaum/orangecat/pull/1664",
   prNumber: 1664,
 });
-assert.match(blockedSaid.content, /\*\*orangecat\*\* — the pull request cannot merge yet\./);
+assert.match(blockedSaid.content, /\*\*orangecat\*\*: the pull request cannot merge yet\./);
 assert.match(blockedSaid.content, /2 checks failed: check, e2e\./);
 assert.match(
   blockedSaid.content,

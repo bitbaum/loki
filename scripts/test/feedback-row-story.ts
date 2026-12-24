@@ -73,7 +73,7 @@ s = rowStory(
   },
   NOW,
 );
-assert.equal(s.headline, "An agent is working on it — 4 min so far.");
+assert.equal(s.headline, "An agent is working on it, 4 min so far.");
 
 // Stuck / failed: the headline is the fact, the next line is the way out.
 s = rowStory(
