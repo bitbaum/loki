@@ -35,7 +35,6 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     highlights: [
       "A conversation started outside Loki can now be read in Loki, by its own id.",
       "A new session shows in the Terminal within seconds, not minutes.",
-      "What an agent puts in its temporary folder is still there after its session was stopped.",
       "Nothing new starts on a disk that is nearly full, and the wait says that is why.",
       "A session that stays open only for unsaved work can put that work on a branch and close, in one press.",
       "A session closes by itself once its change is live. What it did stays under Earlier.",

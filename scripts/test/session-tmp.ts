@@ -1,50 +1,40 @@
-// A session's /tmp outlives its container, is only its own, and is cleared
-// away a week after its last use (R67).
+// A session's /tmp can outlive its container, and is cleared away two weeks
+// after it was made (R67).
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import {
   SESSION_TMP_KEEP_MS,
-  prepareSessionTmp,
-  sessionTmpRoot,
+  keepsSessionTmp,
+  oldSessionTmpVolumes,
+  sessionTmpVolume,
   sweepSessionTmp,
 } from "../../src/lib/agent-execution/session-tmp";
 
-const base = fs.mkdtempSync(path.join(os.tmpdir(), "loki-session-tmp-test-"));
-try {
-  assert.ok(!sessionTmpRoot(1000).startsWith(os.homedir()), "outside the home sessions share");
+async function main() {
+  assert.equal(keepsSessionTmp({}), false, "off until it was tried on the server");
+  assert.equal(keepsSessionTmp({ LOKI_SESSION_TMP: " Keep " }), true);
+  assert.equal(keepsSessionTmp({ LOKI_SESSION_TMP: "1" }), false);
 
-  const root = path.join(base, "root");
-  const dir = prepareSessionTmp("fc-ws-abc", root)!;
-  assert.equal(dir, path.join(root, "fc-ws-abc"));
-  assert.equal(fs.statSync(dir).mode & 0o077, 0, "for its owner only");
-  fs.mkdirSync(path.join(dir, "work"));
-  fs.writeFileSync(path.join(dir, "work", "unsaved.ts"), "kept");
-  fs.writeFileSync(path.join(dir, ".X99-lock"), "12");
-  assert.equal(prepareSessionTmp("fc-ws-abc", root), dir);
-  assert.equal(fs.readFileSync(path.join(dir, "work", "unsaved.ts"), "utf8"), "kept");
-  assert.ok(!fs.existsSync(path.join(dir, ".X99-lock")), "an old display does not block a new one");
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  const old = new Date(now - SESSION_TMP_KEEP_MS - 1000).toISOString();
+  const list = JSON.stringify([
+    { Name: sessionTmpVolume("fc-ws-old"), CreatedAt: old },
+    { Name: sessionTmpVolume("fc-ws-new"), CreatedAt: new Date(now).toISOString() },
+    { Name: sessionTmpVolume("fc-ws-undated") },
+    { Name: "somebody-elses", CreatedAt: old },
+    null,
+  ]);
+  assert.deepEqual(oldSessionTmpVolumes(list, now), ["loki-tmp-fc-ws-old"]);
+  assert.deepEqual(oldSessionTmpVolumes("not json", now), []);
 
-  for (const bad of ["..", ".", "a/b", "", "../x"])
-    assert.equal(prepareSessionTmp(bad, root), null, bad);
-  const elsewhere = path.join(base, "elsewhere");
-  fs.mkdirSync(elsewhere);
-  fs.symlinkSync(elsewhere, path.join(root, "fc-ws-link"));
-  assert.equal(prepareSessionTmp("fc-ws-link", root), null, "never a link to somewhere else");
-
-  const later = Date.now() + SESSION_TMP_KEEP_MS + 60_000;
-  assert.deepEqual(sweepSessionTmp([], Date.now(), root), [], "used today: kept");
-  assert.deepEqual(
-    sweepSessionTmp(["fc-ws-abc-1f2e3d"], later, root).includes("fc-ws-abc"),
-    false,
-    "a session that is still open keeps its folder, however old",
-  );
-  assert.ok(sweepSessionTmp([], later, root).includes("fc-ws-abc"));
-  assert.ok(!fs.existsSync(dir));
-  assert.ok(fs.existsSync(elsewhere), "a link is removed, not what it points at");
-  assert.deepEqual(sweepSessionTmp([], later, path.join(base, "none")), []);
-} finally {
-  fs.rmSync(base, { recursive: true, force: true });
+  const ran: string[] = [];
+  await sweepSessionTmp(async (_cmd, args) => {
+    ran.push(args.join(" "));
+    return { ok: true, stdout: list };
+  }, now);
+  assert.deepEqual(ran, ["volume ls --format json", "volume rm loki-tmp-fc-ws-old"], "no force");
+  console.log("session-tmp: ok");
 }
-console.log("session-tmp: ok");
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

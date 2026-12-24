@@ -734,6 +734,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_SESSION_TMP",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "off",
+    changes:
+      "keep makes a sealed session's temporary folder a volume of its own, so what is in it is still there when the session goes on after a stop; it is removed two weeks after it was made. Try it on one builder first: it changes how every sealed session starts.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_SESSION_TOKEN",
     kind: "secret",
     owner: "Accounts",

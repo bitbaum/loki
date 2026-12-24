@@ -22,7 +22,7 @@ import type { WorkspaceId, WorkspaceSpec } from "./types";
 import { PtyExecutor, type PtyWorkspaceState } from "./pty-executor";
 import { closeLaneContainer, type LaneExec } from "./lane-close";
 import { laneNamesOnHost, lanesToReap, readHostProcesses, type LaneFacts } from "./lane-survivors";
-import { prepareSessionTmp, sweepSessionTmp } from "./session-tmp";
+import { keepsSessionTmp, sessionTmpVolume, sweepSessionTmp } from "./session-tmp";
 import { redactedErrorText } from "@/lib/secret-redact";
 
 export type SandboxNetwork = "none" | "bridge";
@@ -148,11 +148,11 @@ export function buildDockerRunArgs(
   config: SandboxExecutorConfig,
   containerName = sandboxContainerName(spec.id),
   /** The session's kept /tmp (./session-tmp); null: the container's own. */
-  tmpDir: string | null = null,
+  tmpVolume: string | null = null,
 ): string[] {
   const cwd = assertSandboxCwdAllowed(spec.cwd, config.workspaceRoot);
   if (config.runtime === "podman")
-    return buildPodmanRunArgs(spec, config, containerName, cwd, tmpDir);
+    return buildPodmanRunArgs(spec, config, containerName, cwd, tmpVolume);
   const userArgs =
     config.user === "current"
       ? ["--user", `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`]
@@ -279,7 +279,7 @@ function buildPodmanRunArgs(
   config: SandboxExecutorConfig,
   containerName: string,
   cwd: string,
-  tmpDir: string | null,
+  tmpVolume: string | null,
 ): string[] {
   const envArgs = Object.entries(spec.env ?? {}).flatMap(([key, value]) => [
     "--env",
@@ -332,7 +332,7 @@ function buildPodmanRunArgs(
     cwd,
     "--mount",
     `type=bind,src=${config.home},dst=${config.home}`,
-    ...(tmpDir ? ["--mount", `type=bind,src=${tmpDir},dst=/tmp`] : []),
+    ...(tmpVolume ? ["--mount", `type=volume,src=${tmpVolume},dst=/tmp`] : []),
     // Rootless "bridge" goes through pasta, which could not open its netns
     // under the runner unit on the box (2026-10-21); slirp4netns works.
     "--network",
@@ -408,13 +408,13 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
     return { pty, meta: { containerName } };
   }
 
-  /** The session's own /tmp, and the week-old ones of others cleared away. */
+  /** The volume that is this session's /tmp, when the operator keeps them. */
   private tmpFor(id: WorkspaceId): string | null {
-    // An operator who mounts something at /tmp has decided already.
-    if (this.config.runtime !== "podman" || this.config.extraRunArgs.some((a) => /\/tmp\b/.test(a)))
-      return null;
-    sweepSessionTmp([...this.started.keys(), ...laneNamesOnHost(readHostProcesses(), LANE_PREFIX)]);
-    return prepareSessionTmp(sandboxContainerName(id));
+    if (this.config.runtime !== "podman" || !keepsSessionTmp()) return null;
+    void laneRun()
+      .then((run) => sweepSessionTmp(run))
+      .catch(() => undefined);
+    return sessionTmpVolume(sandboxContainerName(id));
   }
 
   /**

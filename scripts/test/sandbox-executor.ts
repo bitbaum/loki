@@ -138,11 +138,11 @@ async function main() {
     { id: "user:repo", cwd, command: "bash" },
     { ...config, runtime: "podman" },
     "fc-sealed",
-    "/var/tmp/loki-session-tmp-1000/fc-ws-abc",
+    "loki-tmp-fc-ws-abc",
   );
   check(
-    "a session's /tmp is a folder that outlives its container (R67)",
-    hasPair(kept, "--mount", "type=bind,src=/var/tmp/loki-session-tmp-1000/fc-ws-abc,dst=/tmp"),
+    "a session's /tmp is a volume that outlives its container (R67)",
+    hasPair(kept, "--mount", "type=volume,src=loki-tmp-fc-ws-abc,dst=/tmp"),
   );
   check("sealed build runs as the tenant", sealed.includes("--userns=keep-id"));
   check(
