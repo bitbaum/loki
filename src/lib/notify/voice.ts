@@ -76,7 +76,10 @@ export function voicePitch(appUrl: string, now = new Date()): NoticeRequest {
     title: "Hear these as voice notes",
     body: "Voice notes use a paid voice model. They come with the Personal plan; until then you get the text.",
     actions: [
-      { label: pay ? "Get Personal" : "See plans", url: `${appUrl}${pay ? planCheckoutPath("personal") : "/settings#billing"}` },
+      {
+        label: pay ? "Get Personal" : "See plans",
+        url: `${appUrl}${pay ? planCheckoutPath("personal") : "/settings#billing"}`,
+      },
     ],
     urgency: "today",
     key: `voice-pitch:${now.toISOString().slice(0, 7)}`,
