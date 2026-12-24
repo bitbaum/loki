@@ -17,7 +17,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { WhereFrom } from "@/components/ui/where-from";
 import { ListDetail } from "@/components/ui/list-detail";
 
-const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
+const GROUP_LABEL: Record<string, string | undefined> = Object.fromEntries(
+  INBOX_GROUPS.map((g) => [g.id, g.label]),
+);
 
 function Row({
   row,
@@ -222,8 +224,9 @@ export function InboxList() {
     </p>
   ) : inbox.unread.length > 0 ? (
     <p className="ui-dlist-note" role="status">
-      Could not be read just now: {inbox.unread.map((g) => GROUP_LABEL[g]).join(", ")}. They are not
-      counted above.
+      Could not be read just now:{" "}
+      {inbox.unread.map((g) => GROUP_LABEL[g] ?? "Open sessions").join(", ")}. They are not counted
+      above.
     </p>
   ) : null;
 

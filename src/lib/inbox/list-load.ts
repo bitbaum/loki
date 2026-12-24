@@ -53,9 +53,11 @@ const feedbackHref = (projectName: string, id: string) =>
 
 const projectHref = (key: string) => `/projects?project=${encodeURIComponent(baseProjectKey(key))}`;
 
+export type UnreadSource = InboxGroupId | "sessions";
+
 export type LoadedInbox = InboxList & {
-  /** Groups whose source could not be read just now. */
-  unread: InboxGroupId[];
+  /** What could not be read just now, by its group; open sessions by themselves. */
+  unread: UnreadSource[];
   /**
    * Items that are clearly somebody's test. Never counted and never among the
    * decisions; the list shows them only behind its "Test items" switch.
@@ -64,8 +66,8 @@ export type LoadedInbox = InboxList & {
 };
 
 export async function loadInbox(userId: string, now = Date.now()): Promise<LoadedInbox> {
-  const unread: InboxGroupId[] = [];
-  const read = async <T>(group: InboxGroupId, fn: () => Promise<T>, empty: T): Promise<T> => {
+  const unread: UnreadSource[] = [];
+  const read = async <T>(group: UnreadSource, fn: () => Promise<T>, empty: T): Promise<T> => {
     try {
       return await fn();
     } catch (e) {
@@ -118,7 +120,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     }
   }
 
-  const sessions = await read("approvals", () => loadSessionIndex(userId, now), []);
+  const sessions = await read("sessions", () => loadSessionIndex(userId, now), []);
   items.push(...waitingSessionItems(sessions, title, new Date(now).toISOString()));
 
   for (const report of reports) {
