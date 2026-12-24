@@ -329,7 +329,7 @@ export function ModelPicker({
         aria-expanded={open}
         aria-label={`Loki answers with: ${current}${budget ? ` — ${budget.headline}` : ""}`}
         title={
-          budget ? budget.headline : value ? `Starts at ${current}` : "Auto — best available model"
+          budget ? budget.headline : value ? `Starts at ${current}` : "Auto: best available model"
         }
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />

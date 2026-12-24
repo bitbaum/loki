@@ -27,7 +27,7 @@ export function ProposalRow({ proposal }: { proposal: FrontierProposalRow }) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       router.refresh();
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
       setBusy(null);
     }
   }
@@ -39,7 +39,7 @@ export function ProposalRow({ proposal }: { proposal: FrontierProposalRow }) {
           <span className="ui-proposal-title">{proposal.title}</span>
           <span
             className="ui-badge shrink-0"
-            title="consensus score — the lowest across the judge panel"
+            title="consensus score: the lowest across the judge panel"
           >
             {proposal.score}
           </span>

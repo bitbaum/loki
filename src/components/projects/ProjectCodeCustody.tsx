@@ -54,7 +54,7 @@ export function ProjectCodeCustody({
     return (
       <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-status-positive">
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-        On its way to your GitHub as {done.login}. GitHub has sent you an e-mail — accept it there
+        On its way to your GitHub as {done.login}. GitHub has sent you an e-mail. Accept it there
         and the code is yours to manage from{" "}
         <a href={done.gitUrl} target="_blank" rel="noreferrer" className="underline">
           {done.gitUrl.replace("https://github.com/", "")}
@@ -71,7 +71,7 @@ export function ProjectCodeCustody({
       <p className="text-xs leading-relaxed text-text-secondary">
         Loki keeps this project&apos;s code for you, free, so you never had to open an account
         anywhere else. It is yours all the same: move it to your own GitHub and manage it there from
-        then on — history and all, nothing copied, nothing left behind.
+        then on, history and all, nothing copied, nothing left behind.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {hasGithub ? (

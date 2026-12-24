@@ -63,7 +63,7 @@ export function MemberGuide({
       {liveUrl && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <p className="min-w-0 flex-1 text-sm text-text-tertiary">
-            Or tap Feedback on the site itself — there you can also point at the spot.
+            Or tap Feedback on the site itself. There you can also point at the spot.
           </p>
           <a
             href={

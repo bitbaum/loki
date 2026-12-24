@@ -125,7 +125,7 @@ export function FeedbackItemRow({
         title={
           work.terminalReady
             ? "Open this run's terminal and watch the agent work, live"
-            : "Open this run's terminal — it fills once the agent starts"
+            : "Open this run's terminal. It fills once the agent starts."
         }
       >
         Watch in Terminal
@@ -201,7 +201,7 @@ export function FeedbackItemRow({
           onClick={onRunInCloud}
           disabled={busy}
           className="ui-btn-save"
-          title="Move this to the cloud runner — it starts now, nothing is lost"
+          title="Move this to the cloud runner. It starts now, nothing is lost."
         >
           {busy && <Loader2 className="ui-spinner-xs" />}
           Run it in the cloud

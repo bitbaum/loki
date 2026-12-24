@@ -221,7 +221,7 @@ function Stop({
                     </span>
                     <span className="min-w-0">
                       {recordText(m.title)}
-                      <span className="sr-only">{m.done ? " — done" : " — not done"}</span>
+                      <span className="sr-only">{m.done ? ": done" : ": not done"}</span>
                       {cites.length > 0 && (
                         <span className="ui-journey-cites">
                           {m.done ? "Shipped" : "Worked on"}

@@ -242,8 +242,7 @@ export function ProjectFeedbackSection({
 
             {tokenUnknown && (
               <p className="mb-3 text-xs text-status-negative" role="status">
-                Couldn&apos;t check whether the widget is enabled — showing neither state rather
-                than guessing.{" "}
+                Couldn&apos;t check whether the button is on, so neither state is shown.{" "}
                 <button
                   type="button"
                   onClick={tokenFetch.refetch}
@@ -492,12 +491,12 @@ function WidgetSetupCard({
                     : live
                       ? `Live${site ? ` · ${site.replace(/^https:\/\//, "")}` : ""}`
                       : token
-                        ? "Turned on — not seen on the site yet"
+                        ? "Turned on, not seen on the site yet"
                         : "Not on your site yet"}
                 </p>
                 <p className="mt-0.5 text-xs text-text-secondary">
                   {paused
-                    ? "Resume to show the FAB again — no deploy needed."
+                    ? "Resume to show the button again. No deploy needed."
                     : live
                       ? `Last boot ${compactRelativeDate(new Date(token!.lastSeenAt!))}`
                       : token
@@ -579,7 +578,7 @@ function WidgetSetupCard({
             {(agentNote || agentPhase === "queued") && (
               <div className="ui-callout-warning flex-col items-stretch">
                 <p className="text-xs font-medium text-text-primary">
-                  {agentPhase === "queued" ? "Queued — not confirmed working" : "Install"}
+                  {agentPhase === "queued" ? "Queued, not confirmed working" : "Install"}
                 </p>
                 {agentNote && (
                   <p className="mt-1 text-xs leading-relaxed text-text-secondary">{agentNote}</p>
@@ -723,7 +722,7 @@ function AiReviewCard({
           </div>
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
             An agent opens the page in a headless browser, reviews it on desktop and mobile, and
-            files each issue into this inbox — you triage and implement fixes as usual.
+            files each issue into this inbox. You triage and implement fixes as usual.
           </p>
         </div>
         <button
@@ -801,7 +800,7 @@ function BuildGrantsToggles({ projectId }: { projectId: string }) {
       await patchJson(`/api/projects/${projectId}/build-grants`, { [grant]: next });
       refetch();
     } catch {
-      setError("Couldn't save that — the setting is unchanged.");
+      setError("Couldn't save that. The setting is unchanged.");
     } finally {
       setSaving(false);
     }
@@ -815,7 +814,7 @@ function BuildGrantsToggles({ projectId }: { projectId: string }) {
     {
       grant: "editorsMayBuild" as const,
       title: "Let editors start builds",
-      says: "An editor can start work on a change. Off, only you can — what an editor asks for waits for you.",
+      says: "An editor can start work on a change. When this is off, only you can, and what an editor asks for waits for you.",
     },
   ];
   return (
@@ -861,7 +860,7 @@ function AutoShipToggle({ projectId }: { projectId: string }) {
       await patchJson(`/api/projects/${projectId}/auto-ship`, { autoShip: next });
       refetch();
     } catch {
-      setError("Couldn't save that — the setting is unchanged.");
+      setError("Couldn't save that. The setting is unchanged.");
     } finally {
       setSaving(false);
     }
@@ -874,7 +873,7 @@ function AutoShipToggle({ projectId }: { projectId: string }) {
           {on
             ? "When an agent's pull request passes its tests, Loki merges it and the site deploys. A repository with no tests is never merged, and one broken deploy pauses this."
             : neverChosen
-              ? "Right now a fix waits for you to merge its pull request. Loki can do that itself once its tests pass — it only ever merges the pull request it opened for this project."
+              ? "Right now a fix waits for you to merge its pull request. Loki can do that itself once its tests pass. It only ever merges the pull request it opened for this project."
               : "A fix waits for you to merge its pull request."}
         </p>
         {error && <p className="mt-1 text-xs text-status-negative">{error}</p>}

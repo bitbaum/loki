@@ -79,7 +79,7 @@ export function MomentsWalk({
                       <Loader2 className="ui-spinner-xs" /> Loki is opening that view…
                     </>
                   ) : picture === "failed" ? (
-                    "Could not take the picture — try again"
+                    "Could not take the picture. Try again."
                   ) : (
                     <>
                       <Camera className="h-3.5 w-3.5" aria-hidden /> See what they saw

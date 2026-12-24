@@ -243,7 +243,7 @@ export function ProjectInterview({
               }
             >
               {draft.length >= INTERVIEW_ANSWER_MAX
-                ? `${INTERVIEW_ANSWER_MAX} of ${INTERVIEW_ANSWER_MAX} — that is the limit. The agent reads this field whole, so keep what matters most.`
+                ? `${INTERVIEW_ANSWER_MAX} of ${INTERVIEW_ANSWER_MAX}, and that is the limit. The agent reads this field whole, so keep what matters most.`
                 : `${draft.length} of ${INTERVIEW_ANSWER_MAX}`}
             </p>
           )}

@@ -34,12 +34,12 @@ export function ProjectAskBox({
     setError(null);
     try {
       const res = await postJson(`/api/projects/${projectId}/ask`, { text });
-      if (!res.ok) await throwApiError(res, "Could not send that — try again.");
+      if (!res.ok) await throwApiError(res, "Could not send that. Try again.");
       const data = (await res.json()) as Omit<Sent, "text">;
       setSent((prev) => [{ text, ...data }, ...prev]);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not send that — try again.");
+      setError(e instanceof Error ? e.message : "Could not send that. Try again.");
       // Keep the words in the box: a failed send is retried, never retyped.
       return false;
     } finally {
@@ -56,7 +56,7 @@ export function ProjectAskBox({
         attach={false}
         sending={sending}
         disabled={sending}
-        hint="Type it, or use the mic and say it — in any language."
+        hint="Type it, or use the mic and say it, in any language."
       />
       {error && (
         <p role="alert" className="ui-error">

@@ -16,7 +16,7 @@ export default function ThoughtNotFound() {
           <h1 className="text-2xl font-medium text-text-primary">Essay not found</h1>
           <p className="max-w-lg text-base leading-relaxed text-text-secondary md:text-lg">
             That slug is not in the library yet. If you followed a fresh link, the deploy may still
-            be rolling out — check again in a minute, or browse what is live below.
+            be rolling out. Check again in a minute, or browse what is live below.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <Link

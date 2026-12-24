@@ -297,7 +297,7 @@ function PaneOverlay({
       <TerminalStalledOverlay
         message={
           stalledHint ??
-          "Connected, but no output arrived — the session may be unresponsive. Reopen it, or restart the executor."
+          "Connected, but no output arrived. The session may be unresponsive. Reopen it, or restart the executor."
         }
       />
     );
@@ -1025,8 +1025,8 @@ export function TerminalView({
             className={belowTarget ? "ui-term-cols ui-term-cols-warn" : "ui-term-cols"}
             title={
               belowTarget
-                ? `${geometry.cols} columns — this screen is narrower than the ${TERMINAL_TARGET_COLS} an agent TUI draws for, so wide output may wrap. Use − for more columns.`
-                : `${geometry.cols}×${geometry.rows} — wide enough for standard agent output.`
+                ? `${geometry.cols} columns. This screen is narrower than the ${TERMINAL_TARGET_COLS} an agent TUI draws for, so wide output may wrap. Use − for more columns.`
+                : `${geometry.cols}×${geometry.rows}: wide enough for standard agent output.`
             }
           >
             {geometry.cols}c

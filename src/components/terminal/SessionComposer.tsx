@@ -198,7 +198,7 @@ export function SessionComposer({
       return null;
     }
     if (data.blocked) {
-      setError(`Not sent — someone is typing in “${tab}” right now. Try again in a moment.`);
+      setError(`Not sent. Someone is typing in “${tab}” right now. Try again in a moment.`);
       return null;
     }
     return data;
@@ -305,7 +305,7 @@ export function SessionComposer({
         {sent.kind === "typed"
           ? `Typed ${sent.what} into the terminal.`
           : (dispatch?.label ??
-            `Sent as a task — it starts ${agentLabel} in ${projectLabel}, or waits for the runner.`)}
+            `Sent as a task. It starts ${agentLabel} in ${projectLabel}, or waits for the runner.`)}
         {failedWhy && <span className="block text-text-tertiary">{failedWhy}</span>}
       </span>
       {failed && queued && !text.trim() && (

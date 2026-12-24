@@ -121,7 +121,7 @@ export default async function PublicProjectProfile({
                         </span>
                         <span className="min-w-0">
                           {recordText(m.title)}
-                          <span className="sr-only">{m.done ? " — done" : " — not done"}</span>
+                          <span className="sr-only">{m.done ? ": done" : ": not done"}</span>
                         </span>
                       </li>
                     ))}
@@ -197,7 +197,7 @@ function identityEntries(project: FleetMapEntry): [string, string][] {
 /** What state the project is in, in a reader's words rather than a column's. */
 function statusLine(project: FleetMapEntry): string {
   if (project.status === "live" || project.status === "validating")
-    return "Beta — running, not released";
+    return "Beta: running, not released";
   if (project.status === "not live") return "Not running yet";
   return project.status;
 }

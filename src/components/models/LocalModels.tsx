@@ -52,7 +52,7 @@ export function LocalModels({ hasEndpoint }: { hasEndpoint: boolean }) {
                   >
                     Tailscale Funnel
                   </a>
-                  , <code className="inline">tailscale funnel 11434</code> — or{" "}
+                  , <code className="inline">tailscale funnel 11434</code>, or{" "}
                   <code className="inline">cloudflared tunnel --url http://localhost:11434</code>,
                   or <code className="inline">ngrok http 11434</code>. Each prints an https address.
                 </li>

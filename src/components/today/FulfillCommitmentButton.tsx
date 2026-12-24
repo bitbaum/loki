@@ -14,7 +14,7 @@ export function FulfillCommitmentButton({ commitmentId }: { commitmentId: string
     try {
       await handleFulfillCommitment(commitmentId);
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
     } finally {
       setBusy(false);
     }

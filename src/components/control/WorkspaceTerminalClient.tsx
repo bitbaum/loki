@@ -80,7 +80,7 @@ export function WorkspaceTerminalClient() {
           {exitedFast ? (
             <>
               This embedded terminal runs on the server hosting Loki, which can&apos;t reach your
-              machine when you&apos;re on the hosted app — so the agent exited.{" "}
+              machine when you&apos;re on the hosted app, so the agent exited.{" "}
             </>
           ) : (
             <>This embedded terminal runs on the server hosting Loki. </>
@@ -88,8 +88,8 @@ export function WorkspaceTerminalClient() {
           To have an agent work on a project, use <strong>Dispatch</strong> on it in{" "}
           <Link href="/inbox" className="text-accent-text underline">
             Control
-          </Link>{" "}
-          — it runs on your connected Loki Desktop or the cloud runner.
+          </Link>
+          . It runs on your connected Loki Desktop or the cloud runner.
         </div>
       </details>
       <div className="ui-callout-warning hidden md:flex">
@@ -98,7 +98,7 @@ export function WorkspaceTerminalClient() {
           {exitedFast ? (
             <>
               This embedded terminal runs on the server hosting Loki, which can&apos;t reach your
-              machine when you&apos;re on the hosted app — so the agent exited.{" "}
+              machine when you&apos;re on the hosted app, so the agent exited.{" "}
             </>
           ) : (
             <>This embedded terminal runs on the server hosting Loki. </>
@@ -106,8 +106,8 @@ export function WorkspaceTerminalClient() {
           To have an agent work on a project, use <strong>Dispatch</strong> on it in{" "}
           <Link href="/inbox" className="text-accent-text underline">
             Control
-          </Link>{" "}
-          — it runs on your connected Loki Desktop or the cloud runner.
+          </Link>
+          . It runs on your connected Loki Desktop or the cloud runner.
         </div>
       </div>
 

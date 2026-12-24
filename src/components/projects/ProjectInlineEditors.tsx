@@ -198,7 +198,7 @@ export function StatusEditor({
     <button
       onClick={() => ie.start(value ?? "")}
       title="Edit lifecycle stage"
-      aria-label={value ? `Stage: ${value} — edit` : "Set the lifecycle stage"}
+      aria-label={value ? `Stage: ${value}: edit` : "Set the lifecycle stage"}
       className="flex min-h-11 items-center"
     >
       {value ? <StatusBadge value={value} /> : <span className="ui-add-chip">+ stage</span>}

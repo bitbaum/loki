@@ -97,7 +97,7 @@ export function NewPreviewButton({
       </Field>
       <Field
         label="What do you know about them?"
-        hint="Links, where they are, what they do — the more, the closer the first version."
+        hint="Links, where they are, what they do. The more, the closer the first version."
         aiTouched={form.isAiTouched("about")}
       >
         <DictationField
@@ -153,7 +153,7 @@ export function NewPreviewButton({
           className="ui-btn-chip self-start"
           onClick={() => fileRef.current?.click()}
         >
-          {archive ? `${archive.name} — change` : "Choose a .zip (index.html at the top)"}
+          {archive ? `${archive.name}: change` : "Choose a .zip (index.html at the top)"}
         </button>
       </div>
       {/* "Build it" stays grey until these are in; say which, not nothing. */}

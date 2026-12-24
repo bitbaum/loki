@@ -111,7 +111,7 @@ export function OrangeCatBuildHandoff({
         <h1 className="ui-public-page-title mt-3">Bring “{intent.entity.title}” into Loki</h1>
         <p className="ui-public-lede mt-4 max-w-2xl">
           You came from a “Build it with Loki” button on OrangeCat. OrangeCat is where a project is
-          made public, financed, and — in its Studio — where video, music, writing and artwork get
+          made public, financed, and (in its Studio) where video, music, writing and artwork get
           made; Loki is where software gets built. This link carries the title and description
           across so you do not retype them.
         </p>
@@ -143,8 +143,8 @@ export function OrangeCatBuildHandoff({
                 <span>
                   <strong className="font-medium text-text-primary">
                     You choose where it lands
-                  </strong>{" "}
-                  — a new Loki project, or one you already have.
+                  </strong>
+                  : a new Loki project, or one you already have.
                 </span>
               </li>
             </>
@@ -211,7 +211,7 @@ export function OrangeCatBuildHandoff({
               <h2 className="text-lg font-semibold text-text-primary">Already connected</h2>
               <p className="mt-2 text-sm text-text-secondary">
                 “{intent.entity.title}” on OrangeCat is already connected to a Loki project. There
-                is nothing to set up — this is what it is connected to.
+                is nothing to set up. This is what it is connected to.
               </p>
               <ProjectConnections project={connected} orangeCatUrl={intent.entity.publicUrl} />
               <a href={connected.lokiPath} className="ui-btn-primary mt-6 w-full min-h-11 gap-2">
@@ -223,14 +223,14 @@ export function OrangeCatBuildHandoff({
             <>
               <h2 className="text-lg font-semibold text-text-primary">Creating the project</h2>
               <p className="mt-2 text-sm text-text-secondary">
-                One moment — your OrangeCat brief will be ready in the website builder.
+                One moment. Your OrangeCat brief will be ready in the website builder.
               </p>
             </>
           ) : (
             <>
               <h2 className="text-lg font-semibold text-text-primary">Where should this live?</h2>
               <p className="mt-2 text-sm text-text-secondary">
-                In a <strong className="font-medium text-text-primary">Loki project</strong> — the
+                In a <strong className="font-medium text-text-primary">Loki project</strong>: the
                 workspace that briefs, tasks and agents hang off. It is not a code repository, but
                 it can point at one, at a folder on your machine, and at a live site.
               </p>
@@ -290,7 +290,7 @@ export function OrangeCatBuildHandoff({
                         {projects.map((project) => (
                           <option key={project.id} value={project.id}>
                             {project.name}
-                            {project.linkedTo ? " — connected to another OrangeCat page" : ""}
+                            {project.linkedTo ? ": connected to another OrangeCat page" : ""}
                           </option>
                         ))}
                       </select>
@@ -312,7 +312,7 @@ export function OrangeCatBuildHandoff({
                     </span>
                     <span className="mt-1 block text-sm text-text-secondary">
                       Starts with the title, brief, OrangeCat origin and Loki’s plan. No code
-                      repository and no folder on your machine are attached — you connect those on
+                      repository and no folder on your machine are attached. You connect those on
                       the project page afterwards.
                     </span>
                   </span>
@@ -342,8 +342,8 @@ export function OrangeCatBuildHandoff({
                       >
                         {selected.linkedTo.title ?? "another OrangeCat page"}
                       </a>
-                      . Confirming repoints it — and the funding it reads — at {intent.entity.title}
-                      . Tick to replace.
+                      . Confirming repoints it (and the funding it reads) at {intent.entity.title}.
+                      Tick to replace.
                     </span>
                   </span>
                 </label>

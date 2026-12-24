@@ -107,7 +107,7 @@ export function NewGoalButton({
               onChange={(e) => form.setValue("parentGoalId", e.target.value)}
               className="ui-input"
             >
-              <option value="">Nothing — a goal of its own</option>
+              <option value="">Nothing, a goal of its own</option>
               {flatGoals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {"  ".repeat(g.depth)}

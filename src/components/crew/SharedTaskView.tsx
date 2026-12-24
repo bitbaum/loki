@@ -48,13 +48,13 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        setError(data.error ?? "That didn't go through — try again.");
+        setError(data.error ?? "That didn't go through. Try again.");
         return;
       }
       setTask(data.task as SharedTask);
       setNote("");
     } catch {
-      setError("Network error — try again.");
+      setError("Network error. Try again.");
     } finally {
       setBusy(null);
     }
@@ -102,7 +102,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
           {task.payToUrl ? (
             <p className="text-sm text-text-secondary">
               {fee}
-              {sats ? ` (${sats})` : ""}, sent to your OrangeCat profile —{" "}
+              {sats ? ` (${sats})` : ""}, sent to your OrangeCat profile:{" "}
               <a href={task.payToUrl} target="_blank" rel="noreferrer" className="ui-link">
                 {task.payToUrl.replace(/^https?:\/\//, "")}
               </a>
@@ -113,7 +113,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
             // destination on file is the thing worth knowing BEFORE you say yes.
             <p className="text-sm text-status-warning">
               {fee}
-              {sats ? ` (${sats})` : ""} — but {task.fromName} has no OrangeCat profile on file for
+              {sats ? ` (${sats})` : ""}, but {task.fromName} has no OrangeCat profile on file for
               you, so there is nowhere to send it yet. Send them your profile link before you start.
             </p>
           )}
@@ -166,7 +166,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
       ) : (
         <p className="text-sm text-text-tertiary">
           {task.status === HUMAN_TASK_STATUS.DELIVERED
-            ? `Thanks — ${task.fromName} has it and will take it from here.`
+            ? `Thanks, ${task.fromName} has it and will take it from here.`
             : `Nothing to answer right now. ${task.fromName} has this one.`}
         </p>
       )}

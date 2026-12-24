@@ -195,7 +195,7 @@ function HandheldHandoff({ start }: { start: { label: string; href: string } }) 
         You&apos;re on a phone
       </span>
       <h3 className="ui-public-download-handoff-title">
-        Loki Desktop installs on a computer — but you don&apos;t need it to start.
+        Loki Desktop installs on a computer, but you don&apos;t need it to start.
       </h3>
       <p className="ui-public-download-handoff-body">
         Everything in {APP_NAME} works from this phone: start work, watch every agent while it
@@ -268,7 +268,7 @@ function ComingSoonPanel({
     <div className="ui-public-download-panel">
       <div className="flex flex-col items-center gap-3 text-center">
         <p className="ui-public-download-lede">
-          The {platform.label} build is not published yet — watch releases to get the{" "}
+          The {platform.label} build is not published yet. Watch releases to get the{" "}
           {platform.label} build the moment it lands, or use Loki on the web now.
         </p>
         <div className="flex flex-wrap justify-center gap-2">

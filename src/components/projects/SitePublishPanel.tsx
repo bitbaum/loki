@@ -47,7 +47,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
       setDone(success);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reach Loki — try again.");
+      setError(e instanceof Error ? e.message : "Could not reach Loki. Try again.");
     } finally {
       setBusy(null);
     }
@@ -119,7 +119,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
             ) : (
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
             )}
-            Undo — back to version {undo}
+            Undo: back to version {undo}
           </button>
         )}
         <a

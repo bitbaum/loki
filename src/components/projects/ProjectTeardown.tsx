@@ -64,14 +64,14 @@ export function ProjectTeardown({
         Danger zone
       </div>
       <p className="text-xs text-text-tertiary">
-        This removes the project from Loki — its brief, milestones, feedback and settings — and, if
+        This removes the project from Loki (its brief, milestones, feedback and settings) and, if
         you ask, its repository.
         {hasSite
           ? " It does not take the live site off the internet: use “The live site” above for that."
           : " This project has no deployed site, so there is nothing public to take down."}
       </p>
       <p className="text-xs text-text-tertiary">
-        What agents actually did — runs, prompts and their outcomes — is kept as history, under the
+        What agents actually did (runs, prompts and their outcomes) is kept as history, under the
         project&rsquo;s name. Queued work that has not run yet is cancelled with the project.
       </p>
       <div className="space-y-4">
@@ -106,8 +106,8 @@ export function ProjectTeardown({
                   would be worse than sending people where it works. */}
               <p className="text-xs text-text-tertiary">
                 {codeKeptByLoki
-                  ? "Archived code is kept, read-only, and can be brought back — Loki never destroys code."
-                  : "Deleting the repository outright happens on GitHub — Loki can archive it, but never destroy it."}{" "}
+                  ? "Archived code is kept, read-only, and can be brought back. Loki never destroys code."
+                  : "Deleting the repository outright happens on GitHub. Loki can archive it, but never destroy it."}{" "}
                 {repoUrl && !codeKeptByLoki && (
                   <a
                     className="inline-flex items-center gap-1 underline hover:text-text-secondary"

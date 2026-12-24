@@ -82,8 +82,8 @@ export function ProjectMembersPanel({
       if (body.member)
         setMessage(
           body.emailed
-            ? `Added — they already had an account. ${to} has an email with the link to ${projectName}.`
-            : "Added — they already had an account and can open it now.",
+            ? `Added. They already had an account. ${to} has an email with the link to ${projectName}.`
+            : "Added. They already had an account and can open it now.",
         );
       else if (body.link) {
         setLink(body.link);
@@ -91,7 +91,7 @@ export function ProjectMembersPanel({
           setMessage(
             body.emailed
               ? `Emailed to ${to}. You can also send them this link:`
-              : `No email was sent from here — send ${to} this link:`,
+              : `No email was sent from here, send ${to} this link:`,
           );
       }
       setEmail("");
@@ -105,7 +105,7 @@ export function ProjectMembersPanel({
 
   async function remove(body: { userId: string } | { invitationId: string }) {
     const response = await deleteJson(`/api/projects/${projectId}/members`, body);
-    if (!response.ok) setMessage("That did not work — try again.");
+    if (!response.ok) setMessage("That did not work. Try again.");
     members.refetch();
   }
 
@@ -135,7 +135,7 @@ export function ProjectMembersPanel({
           Invite someone to {projectName}
         </h2>
         <p className="mt-1 text-sm text-text-secondary">
-          Create a link and send it however you talk to them — WhatsApp, a text. It works once, for
+          Create a link and send it however you talk to them: WhatsApp, a text. It works once, for
           whoever opens it first, for {OPEN_INVITE_TTL_DAYS} days. They sign in with OrangeCat, or
           create that account on the way.
         </p>

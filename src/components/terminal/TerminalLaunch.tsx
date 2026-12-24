@@ -627,7 +627,7 @@ function LaunchStarted({
         role="status"
       >
         <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden="true" />
-        Opening {tool} in “{project}” — the session appears here in a moment.
+        Opening {tool} in “{project}”. The session appears here in a moment.
       </p>
       {warning && (
         <p className="text-center text-sm text-text-secondary" role="status">

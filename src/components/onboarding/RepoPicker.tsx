@@ -21,7 +21,7 @@ export function RepoPicker({ onSelect }: { onSelect: (repo: GitHubRepo) => void 
 
   return (
     <div className="space-y-2">
-      <p className="ui-auth-repo-hint">Your GitHub repos — pick one to start</p>
+      <p className="ui-auth-repo-hint">Your GitHub repos: pick one to start</p>
       <div className="ui-auth-repo-scroll">
         {repos.map((repo) => (
           <RepoRow

@@ -30,10 +30,10 @@ export function DemoBanner() {
           closed, and the long sentence was four lines — a sixth of the screen
           on every page (design reset, 2026-10-21). */}
       <span className="min-w-0 flex-1 sm:hidden">
-        Demo — agents and messages are off, resets nightly.
+        Demo: agents and messages are off, resets nightly.
       </span>
       <span className="hidden min-w-0 flex-1 sm:inline">
-        You&rsquo;re in the demo — explore freely. Dispatching agents, terminals and outbound
+        You&rsquo;re in the demo. Explore freely. Dispatching agents, terminals and outbound
         messages are off, and everything here resets nightly.
       </span>
       <Link href={ROUTES.SIGN_UP} className="ui-btn-secondary ui-btn-xs shrink-0">

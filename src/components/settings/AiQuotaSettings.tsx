@@ -62,9 +62,7 @@ export function AiQuotaSettings() {
         // tell "we could not look" from "there is nothing left" — the whole
         // point of the three states this panel draws.
         if (alive) {
-          setError(
-            "Could not read the AI companies just now — this says nothing about your quota.",
-          );
+          setError("Could not read the AI companies just now. This says nothing about your quota.");
         }
       } finally {
         if (alive) setLoading(false);
@@ -89,7 +87,7 @@ export function AiQuotaSettings() {
       <SettingsSectionHeader
         id="vendors-title"
         title="This server's free vendors"
-        lede="What each free vendor still allows this server today, read from the vendors' own replies, and where today's tokens went. Only you see this — it is the pool everyone's share is cut from."
+        lede="What each free vendor still allows this server today, read from the vendors' own replies, and where today's tokens went. Only you see this. It is the pool everyone's share is cut from."
         action={<SettingsRefresh loading={loading} onClick={reload} />}
       />
 
@@ -236,7 +234,7 @@ function SpendToday({ spend, total }: { spend: SpendRow[]; total: number }) {
       <div className="ui-settings-subpanel">
         <p className="ui-micro-label">Spent today</p>
         <p className="text-sm text-text-muted">
-          Nothing recorded yet today — this fills as features call a model.
+          Nothing recorded yet today. This fills as features call a model.
         </p>
       </div>
     );

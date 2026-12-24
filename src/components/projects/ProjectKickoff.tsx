@@ -178,8 +178,8 @@ export function ProjectKickoff({
         </h2>
         {!steps && !choosePreview && (
           <p className="mt-1 text-sm leading-relaxed text-text-secondary">
-            One tap sets it up — {plan.map((id) => KICKOFF_STEP_LABEL[id].toLowerCase()).join(", ")}
-            . Everything it writes stays editable.
+            One tap sets it up: {plan.map((id) => KICKOFF_STEP_LABEL[id].toLowerCase()).join(", ")}.
+            Everything it writes stays editable.
           </p>
         )}
         {!steps && firstTarget && (
@@ -209,7 +209,7 @@ export function ProjectKickoff({
       {!steps && editingBrief && (
         <div className="space-y-1.5">
           <label htmlFor="project-kickoff-brief" className="ui-micro-label">
-            The brief — everything is written from this
+            The brief: everything is written from this
           </label>
           <DictationField
             id="project-kickoff-brief"
@@ -218,7 +218,7 @@ export function ProjectKickoff({
             rows={5}
             disabled={running}
             ariaLabel="The brief"
-            placeholder={`What is ${projectName}, who is it for, and what should exist at the end? A paragraph is plenty — everything else is derived from it.`}
+            placeholder={`What is ${projectName}, who is it for, and what should exist at the end? A paragraph is plenty. Everything else is derived from it.`}
             className="w-full"
             voice={LOKI_VOICE}
           />
@@ -226,7 +226,7 @@ export function ProjectKickoff({
           {isThinBrief(text) && (
             <p className="text-xs text-text-secondary">
               That is about a sentence. It will run, but the result can only be as specific as this
-              is — say who it is for and what should exist at the end.
+              is, so say who it is for and what should exist at the end.
             </p>
           )}
         </div>
@@ -303,7 +303,7 @@ export function ProjectKickoff({
           )}
           {!choosePreview && !ready && (
             <span className="text-xs text-text-secondary">
-              Write a sentence about the project first — that is the whole brief.
+              Write a sentence about the project first. That is the whole brief.
             </span>
           )}
           {ready && interviewHref && (
@@ -355,7 +355,7 @@ export function ProjectKickoff({
           left edge (operator, 2026-10-07). */}
       {running && (
         <p className="pl-6.5 text-xs text-text-tertiary">
-          Runs on Loki — you can close this page; it keeps going.
+          Runs on Loki. You can close this page; it keeps going.
         </p>
       )}
 
@@ -472,7 +472,7 @@ function KickoffNextStep({
         </div>
         {failures > 0 && (
           <p className="text-xs text-text-secondary">
-            Anything marked above can be filled in later on this page — it does not stop the agent.
+            Anything marked above can be filled in later on this page. It does not stop the agent.
           </p>
         )}
       </div>
@@ -524,7 +524,7 @@ function KickoffNextStep({
           Your build is saved and will start soon.
         </p>
         <p className="text-xs leading-relaxed text-text-secondary">
-          Nothing is running yet — the work is saved and starts by itself as soon as a builder is
+          Nothing is running yet. The work is saved and starts by itself as soon as a builder is
           free.
         </p>
         <div className="flex flex-wrap items-center gap-2">

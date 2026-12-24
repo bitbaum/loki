@@ -328,7 +328,7 @@ function ChatEmpty({
   }
   const [title, body] = received
     ? started
-      ? ["Nothing said yet", `Write the first message below — it goes straight to ${agentLabel}.`]
+      ? ["Nothing said yet", `Write the first message below. It goes straight to ${agentLabel}.`]
       : running
         ? // Running, with no conversation Loki can read: never "not started" (R36).
           [`${agentLabel} is running`, "Its conversation cannot be read here. Open the terminal."]

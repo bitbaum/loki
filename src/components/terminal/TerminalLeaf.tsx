@@ -189,7 +189,7 @@ export function TerminalLeaf({
                WHERE the silent shell is. */
             stalledHint={
               where
-                ? `Connected, but nothing has come back from ${shortPath(where, homeDir)} — the shell may not have started.`
+                ? `Connected, but nothing has come back from ${shortPath(where, homeDir)}. The shell may not have started.`
                 : undefined
             }
             className="h-full w-full"

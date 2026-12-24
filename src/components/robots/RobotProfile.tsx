@@ -50,7 +50,7 @@ export function RobotProfile({ robot }: { robot: RobotWithAttributes }) {
           setListingNote(`Listed on OrangeCat as ${listing.assetId}.`);
         } else if (listing.reason === "orangecat-not-configured") {
           setListingNote(
-            "Offer saved here. OrangeCat is not connected — listing is not public yet.",
+            "Offer saved here. OrangeCat is not connected, so the listing is not public yet.",
           );
         } else if (listing.reason) {
           setListingNote(`Offer saved here. OrangeCat listing failed: ${listing.reason}`);
@@ -160,7 +160,7 @@ export function RobotProfile({ robot }: { robot: RobotWithAttributes }) {
         <h2 className="ui-kicker">Marketplace</h2>
         <p className="text-sm text-text-secondary">
           A robot can be booked, rented, or sold. A person cannot. Listing publishes to OrangeCat as
-          an asset — checkout is not live yet.
+          an asset. Checkout is not live yet.
         </p>
         <div className="flex flex-col gap-1">
           {MARKET_OFFERS.map((offer) => (

@@ -1,3 +1,4 @@
+import { Fold } from "@/components/ui/fold";
 import { ADAPTER_DEFINITIONS } from "@/lib/orchestration/adapters";
 import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { timeAgo } from "@/lib/dates";
@@ -18,11 +19,8 @@ function author(entry: SessionHandoffEntry): string {
 export function ProjectHandoffs({ entries }: { entries: SessionHandoffEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <details className="ui-card-shell mt-7 p-4">
-      <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
-        What agents left for the next one ({entries.length})
-      </summary>
-      <ul className="ui-devlog mt-3">
+    <Fold title="Notes for the next session" note={String(entries.length)}>
+      <ul className="ui-devlog">
         {entries.map((entry) => (
           <li key={`${entry.tab}-${entry.at}`} className="ui-devlog-row">
             <div className="min-w-0 flex-1 break-words">
@@ -38,6 +36,6 @@ export function ProjectHandoffs({ entries }: { entries: SessionHandoffEntry[] })
           </li>
         ))}
       </ul>
-    </details>
+    </Fold>
   );
 }

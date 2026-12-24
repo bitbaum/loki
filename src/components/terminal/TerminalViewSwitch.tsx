@@ -62,7 +62,7 @@ export function TerminalViewSwitch({
             id: "chat" as const,
             label: "Chat",
             Icon: MessagesSquare,
-            hint: `Talk to ${agent} — the session as messages, not a terminal screen`,
+            hint: `Talk to ${agent}: the session as messages, not a terminal screen`,
           },
         ]
       : []),
@@ -78,7 +78,7 @@ export function TerminalViewSwitch({
             id: "browser" as const,
             label: "Browser",
             Icon: Globe,
-            hint: "The builder's browser — watch the agent use it, tap to take over",
+            hint: "The builder's browser. Watch the agent use it, tap to take over.",
           },
         ]
       : []),
@@ -99,7 +99,7 @@ export function TerminalViewSwitch({
           type="button"
           className={shown(id) ? "ui-term-view-active" : "ui-term-view"}
           aria-pressed={shown(id)}
-          title={shown(id) ? `${hint} — tap again to switch back` : hint}
+          title={shown(id) ? `${hint}, tap again to switch back` : hint}
           onClick={() => onViewChange(shown(id) ? back(id) : id)}
         >
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />

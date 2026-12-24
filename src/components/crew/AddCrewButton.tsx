@@ -141,7 +141,7 @@ export function AddCrewButton({
         </Field>
       </div>
 
-      <Field label="What they're good for — comma separated">
+      <Field label="What they're good for, separated by commas">
         <input
           value={skills}
           onChange={(e) => setSkills(e.target.value)}
@@ -182,7 +182,7 @@ export function AddCrewButton({
         </Field>
       </div>
 
-      <Field label="OrangeCat profile — where they get paid in BTC">
+      <Field label="OrangeCat profile, where they get paid in BTC">
         <input
           value={orangecatProfile}
           onChange={(e) => setOrangecatProfile(e.target.value)}

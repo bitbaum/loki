@@ -284,7 +284,7 @@ export default function OnboardingPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Could not copy — select the line and copy it yourself.");
+      setError("Could not copy. Select the line and copy it yourself.");
     }
   }
 

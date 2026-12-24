@@ -66,7 +66,7 @@ export function SitePages({
         <p className="mt-4 text-sm text-text-tertiary">No site URL registered yet.</p>
       ) : paths.length === 0 ? (
         <p className="mt-4 text-sm text-text-tertiary">
-          No internal links found — either the site has not been checked yet, or its homepage links
+          No internal links found. Either the site has not been checked yet, or its homepage links
           nowhere.
         </p>
       ) : (

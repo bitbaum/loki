@@ -214,7 +214,7 @@ export async function ActionQueueCard({
       items.push({
         id: action.id,
         title: name,
-        secondary: "Matched contact — nothing was sent.",
+        secondary: "Matched contact. Nothing was sent.",
         detail: (
           <MessageReachCard
             actionId={action.id}

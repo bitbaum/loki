@@ -246,7 +246,7 @@ export function TerminalLokiRail({
             type="button"
             onClick={summarize}
             disabled={session.sending}
-            title="What the agent is doing, in plain words — and what you can do next"
+            title="What the agent is doing, in plain words, and what you can do next"
             aria-label="What's going on?"
             className="ui-term-pane-btn"
           >

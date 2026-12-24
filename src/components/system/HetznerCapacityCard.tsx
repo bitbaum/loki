@@ -195,7 +195,7 @@ export function HetznerCapacityCard() {
       ) : (
         <p className="mt-3 text-xs text-text-tertiary">
           A bigger server is not available to book right now. You get a Telegram message the moment
-          one is — or see the {radarLink}.
+          one is, or see the {radarLink}.
         </p>
       )}
     </SystemBlock>

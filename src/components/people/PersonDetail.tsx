@@ -57,7 +57,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
   const patch = async (body: Record<string, unknown>) => {
     const res = await patchJson(`/api/people/${person.id}`, body);
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!json.ok) throw new Error(json.error ?? "Could not save — try again");
+    if (!json.ok) throw new Error(json.error ?? "Could not save. Try again.");
   };
 
   const commitName = () => {
@@ -74,7 +74,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
         router.refresh();
       })
       .then((ok) => {
-        if (!ok) setError("Could not rename — that name may already be in your book.");
+        if (!ok) setError("Could not rename. That name may already be in your book.");
       });
   };
 
@@ -87,7 +87,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
         setDescription(trimmed || null);
       })
       .then((ok) => {
-        if (!ok) setError("Could not save the note — try again");
+        if (!ok) setError("Could not save the note. Try again.");
       });
   };
 
@@ -187,7 +187,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
           <ChannelsSection personId={person.id} attrs={attrs} onUpdate={setAttrs} />
           {!reachable && (
             <p className="-mt-4 text-sm text-text-tertiary">
-              Without one, this is only a name — Loki cannot remind you how to reach them.
+              Without one, this is only a name. Loki cannot remind you how to reach them.
             </p>
           )}
 
@@ -236,7 +236,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
               <DeleteButton
                 onDelete={async () => {
                   const res = await deleteJson(`/api/people/${person.id}`);
-                  if (!res.ok) await throwApiError(res, "Could not delete — try again");
+                  if (!res.ok) await throwApiError(res, "Could not delete. Try again.");
                   router.push("/people");
                   router.refresh();
                 }}

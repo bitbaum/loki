@@ -86,7 +86,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
         tone: "ok",
         text:
           added.length === 0
-            ? "Checked just now — nothing new since the last read."
+            ? "Checked just now. Nothing new since the last read."
             : `${added.length} new model${added.length === 1 ? "" : "s"} since the last read: ${added
                 .slice(0, 4)
                 .map((m) => m.name)
@@ -251,7 +251,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
         <p className="max-w-prose">
           Prices are OpenRouter&apos;s quoted USD rates per 1M tokens. Context and dates are from
           its public catalogue
-          {readAt === null ? " — not read yet" : ` (read at ${readAt})`}. Intelligence is Artificial
+          {readAt === null ? ": not read yet" : ` (read at ${readAt})`}. Intelligence is Artificial
           Analysis&apos; index as OpenRouter relays it; &quot;open weights&quot; means the lab
           published them on Hugging Face. Direct AI companies and your own endpoint may have
           different costs; check the AI company&apos;s billing page.

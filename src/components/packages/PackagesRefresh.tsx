@@ -48,7 +48,7 @@ export function PackagesRefresh({
       setState("idle");
       setMessage(
         body.failed
-          ? `${body.failed} ${body.failed === 1 ? "repository" : "repositories"} could not be read — see below.`
+          ? `${body.failed} ${body.failed === 1 ? "repository" : "repositories"} could not be read. See below.`
           : null,
       );
       router.refresh();

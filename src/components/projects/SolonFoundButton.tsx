@@ -89,7 +89,7 @@ export function SolonFoundButton({ projectId }: { projectId: string }) {
         target="_blank"
         rel="noreferrer"
         className="ui-btn-ghost min-h-11 gap-1.5"
-        title="This project is governed by a Solon organization — view its roster and record"
+        title="This project is governed by a Solon organization. View its roster and record."
         aria-label="View this project's organization on Solon"
       >
         <Landmark className="h-4 w-4 text-accent-text" aria-hidden /> On Solon
@@ -105,7 +105,7 @@ export function SolonFoundButton({ projectId }: { projectId: string }) {
           router.push("/sign-in?callbackUrl=" + encodeURIComponent(window.location.pathname));
         }}
         className="ui-btn-ghost min-h-11 gap-1.5"
-        title="Govern on Solon — connect your OrangeCat account first; the organization is founded under that identity"
+        title="Govern on Solon. Connect your OrangeCat account first; the organization is founded under that identity."
         aria-label="Connect OrangeCat to govern this project on Solon"
       >
         <Landmark className="h-4 w-4" aria-hidden /> Govern
@@ -119,7 +119,7 @@ export function SolonFoundButton({ projectId }: { projectId: string }) {
       onClick={() => void found()}
       disabled={view.phase === "opening"}
       className="ui-btn-ghost min-h-11 gap-1.5"
-      title="Found a Solon organization for this project — you sign with your own Bitcoin key on Solon"
+      title="Found a Solon organization for this project. You sign with your own Bitcoin key on Solon."
       aria-label="Found a Solon organization for this project"
     >
       <Landmark

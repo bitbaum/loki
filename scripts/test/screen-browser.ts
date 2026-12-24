@@ -252,7 +252,7 @@ async function main() {
 
     // Take over: the bot is still and blind until the owner hands back.
     await page.getByRole("alert").getByRole("button", { name: "Take over" }).click();
-    await page.getByText("You have control — the agent is paused").waitFor({ timeout: 10_000 });
+    await page.getByText("You have control. The agent is paused.").waitFor({ timeout: 10_000 });
     const refused = await engine.botBrowserStep(USER, "loki", { do: "look" });
     assert.ok(!refused.ok && refused.detail === TAKEN_OVER, "a look is refused too");
 

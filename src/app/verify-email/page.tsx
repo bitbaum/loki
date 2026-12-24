@@ -67,7 +67,7 @@ function VerifyEmailInner() {
         />
         {sent ? (
           <p className="ui-auth-hint-emphasis">
-            Check your inbox — a new verification link is on the way.
+            Check your inbox. A new verification link is on the way.
           </p>
         ) : (
           <AuthCard>
@@ -102,7 +102,7 @@ function VerifyEmailInner() {
     <AuthPage>
       <AuthHeading title={AUTH_COPY.verify.title} description={AUTH_COPY.verify.description} />
       {sent ? (
-        <p className="ui-auth-hint-emphasis">New link sent — check your inbox (and spam folder).</p>
+        <p className="ui-auth-hint-emphasis">New link sent. Check your inbox (and spam folder).</p>
       ) : (
         <>
           <p className="ui-auth-hint-emphasis mb-4">

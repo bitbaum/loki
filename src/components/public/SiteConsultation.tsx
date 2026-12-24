@@ -195,7 +195,7 @@ function Talk({
 
       {talk.firstMove && (
         <LokiSays>
-          <p className="ui-consult-advice-kicker">My advice — start here</p>
+          <p className="ui-consult-advice-kicker">My advice: start here</p>
           <p className="ui-consult-finding-title mt-1">{talk.firstMove.title}</p>
           <p className="ui-consult-why">{talk.firstMove.because}</p>
         </LokiSays>
@@ -211,13 +211,13 @@ function Talk({
           {c.site.title ? (
             <div className="ui-consult-snippet-title">{c.site.title}</div>
           ) : (
-            <div className="ui-consult-snippet-missing">No title — Google makes one up.</div>
+            <div className="ui-consult-snippet-missing">No title. Google makes one up.</div>
           )}
           {c.site.description ? (
             <p className="ui-consult-snippet-desc">{c.site.description}</p>
           ) : (
             <p className="ui-consult-snippet-missing">
-              No description — Google picks a random line from the page.
+              No description. Google picks a random line from the page.
             </p>
           )}
         </div>
@@ -225,7 +225,7 @@ function Talk({
 
       {groups.length > 0 && (
         <LokiSays>
-          <p>Everything I would fix — each one is in the build unless you take it out:</p>
+          <p>Everything I would fix, each one in the build unless you take it out:</p>
           <div className="mt-3 space-y-4">
             {groups.map((group) => (
               <div key={group.severity} className="ui-consult-group">
@@ -317,7 +317,7 @@ function Talk({
       {open === -1 && (
         <LokiSays>
           <p>
-            Got it. Your brief is below — add anything else in your own words, then start the build.
+            Got it. Your brief is below. Add anything else in your own words, then start the build.
           </p>
         </LokiSays>
       )}

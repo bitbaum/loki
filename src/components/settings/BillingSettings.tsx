@@ -200,7 +200,7 @@ export function BillingSettings({
             </>
           ) : (
             <p className="ui-settings-lede">
-              Prices are not announced yet — every plan is free until they are.
+              Prices are not announced yet. Every plan is free until they are.
             </p>
           )}
         </Section>

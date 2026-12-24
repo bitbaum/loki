@@ -171,7 +171,7 @@ check("shows each row with both pictures, both links and the account", () => {
   assert.ok(html.includes("Каталог теперь открывается"));
   assert.ok(html.includes("The engineer&#39;s account") || html.includes("The engineer's account"));
   assert.ok(html.includes("Личный кабинет"));
-  assert.ok(html.includes("None — checked."));
+  assert.ok(html.includes("None, checked."));
   assert.ok(html.includes('name="robots" content="noindex'));
 });
 check("agent text is text, never markup", () => {

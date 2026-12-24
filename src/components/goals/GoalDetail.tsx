@@ -310,7 +310,7 @@ export function GoalDetail({
           <DeleteButton
             onDelete={async () => {
               const res = await deleteGoal(goal.id);
-              if (!res.ok) throw new Error("Could not delete — try again");
+              if (!res.ok) throw new Error("Could not delete. Try again.");
               router.push(back.href);
               router.refresh();
             }}

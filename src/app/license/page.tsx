@@ -54,7 +54,7 @@ export default function LicensePage() {
         <h2>The name is not part of the grant</h2>
         <p>
           MIT covers the code. It does not grant rights to the &ldquo;Loki&rdquo; name, the
-          wordmark, or the visual identity. Fork the software freely — just ship it under your own
+          wordmark, or the visual identity. Fork the software freely, just ship it under your own
           name, so nobody is misled about who stands behind a build.
         </p>
       </section>
@@ -82,7 +82,7 @@ export default function LicensePage() {
           >
             github.com/bitbaum/loki/issues
           </a>
-          . You do not need to ask for usage rights — MIT already granted them.
+          . You do not need to ask for usage rights: MIT already granted them.
         </p>
       </section>
     </PublicPage>

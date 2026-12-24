@@ -248,7 +248,7 @@ export function WebsiteChangeBrief({
           // Signed out, the server's transcriber answers 401: use the browser's.
           voice={signedIn ? true : "visitor"}
           disabled={!ready || sending}
-          hint="Type it, or use the mic and say it — in any language."
+          hint="Type it, or use the mic and say it, in any language."
         />
 
         {refresh && (
@@ -308,7 +308,7 @@ export function WebsiteChangeBrief({
                 Math.max(3, changes.split("\n").length + Math.ceil(changes.length / 40)),
               )}
               placeholder={
-                report ? "e.g. “Add online booking” — or leave it to the fixes above." : undefined
+                report ? "e.g. “Add online booking”, or leave it to the fixes above." : undefined
               }
               maxLength={COMMISSION.maxChanges}
               value={changes}

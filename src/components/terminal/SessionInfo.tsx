@@ -300,7 +300,7 @@ export function SessionInfo({
                 <p className="ui-sheet-hint">
                   {name
                     ? `Answering now: ${name}.`
-                    : "Not named yet — it shows on the agent's next answer."}
+                    : "Not named yet. It shows on the agent's next answer."}
                 </p>
                 <AskStatus pending={wantModel} refused={modelAsk.refused} agentName={agentName} />
                 {models.length > 0 ? (

@@ -45,7 +45,7 @@ export function ActionButtons({
       refreshInbox();
       onDone?.();
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -61,7 +61,7 @@ export function ActionButtons({
       refreshInbox();
       onDone?.();
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
     } finally {
       setBusy(false);
     }

@@ -99,10 +99,10 @@ export function OrangeCatPublishButton({ projectId }: { projectId: string }) {
         return;
       }
       const json = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(json.error ?? "Could not take it down — try again shortly.");
+      setError(json.error ?? "Could not take it down. Try again shortly.");
       setState({ phase: "published", orangecatProjectId: ocId });
     } catch {
-      setError("Could not reach OrangeCat — try again shortly.");
+      setError("Could not reach OrangeCat. Try again shortly.");
       setState({ phase: "published", orangecatProjectId: ocId });
     }
   }
@@ -118,7 +118,7 @@ export function OrangeCatPublishButton({ projectId }: { projectId: string }) {
           target="_blank"
           rel="noreferrer"
           className="ui-btn-ghost min-h-11 gap-1.5"
-          title="Published on OrangeCat — view public page"
+          title="Published on OrangeCat. View the public page."
           aria-label="View on OrangeCat"
         >
           <Cat className="h-4 w-4 text-accent-text" aria-hidden /> Published
@@ -130,7 +130,7 @@ export function OrangeCatPublishButton({ projectId }: { projectId: string }) {
           onClick={() => void unpublish()}
           disabled={busy}
           className="ui-btn-text-cancel min-h-11 gap-1.5"
-          title="Set the OrangeCat project back to draft — it stops being public, and nothing is deleted"
+          title="Set the OrangeCat project back to draft. It stops being public, and nothing is deleted."
         >
           {busy ? "Taking it down…" : "Take it down"}
         </button>
@@ -148,7 +148,7 @@ export function OrangeCatPublishButton({ projectId }: { projectId: string }) {
             "/sign-in?callbackUrl=" + encodeURIComponent(window.location.pathname);
         }}
         className="ui-btn-ghost min-h-11 gap-1.5"
-        title="Publish to OrangeCat — connect your OrangeCat account first"
+        title="Publish to OrangeCat. Connect your OrangeCat account first."
         aria-label="Connect OrangeCat to publish"
       >
         <Cat className="h-4 w-4" aria-hidden /> Publish
@@ -162,7 +162,7 @@ export function OrangeCatPublishButton({ projectId }: { projectId: string }) {
       onClick={publish}
       disabled={state.phase === "publishing"}
       className="ui-btn-ghost min-h-11 gap-1.5"
-      title="Publish to OrangeCat — a public page that can be funded. OrangeCat's timeline gets one post saying the project is public; build activity stays in Loki."
+      title="Publish to OrangeCat: a public page that can be funded. OrangeCat's timeline gets one post saying the project is public; build activity stays in Loki."
       aria-label="Publish to OrangeCat"
     >
       <Cat

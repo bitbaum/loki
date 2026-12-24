@@ -49,7 +49,7 @@ export function AiBudgetSettings() {
       {/* What failed AND what it does not mean: "could not look" is not "nothing left". */}
       {error && !data && (
         <p className="ui-error text-sm">
-          Could not read your sources just now — this says nothing about what is left.
+          Could not read your sources just now. This says nothing about what is left.
         </p>
       )}
 
@@ -116,7 +116,7 @@ function OwnKeySource({ source }: { source: OwnKeyBudget }) {
       <p className={source.left?.spent ? "ui-error text-sm" : "ui-budget-left"}>
         {source.left
           ? source.left.line
-          : `${source.label} has not reported what is left on your account yet — it shows here as soon as the vendor says so with an answer.`}
+          : `${source.label} has not reported what is left on your account yet. It shows here as soon as the vendor says so with an answer.`}
       </p>
       <p className="ui-quota-detail">{source.line}</p>
       <p className="ui-quota-consequence">

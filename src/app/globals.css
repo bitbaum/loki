@@ -4226,9 +4226,6 @@
       grid-template-columns: minmax(0, 1fr) minmax(22rem, 30%);
     }
   }
-  .ui-ptab-heading {
-    @apply mb-4 text-lg font-semibold text-text-primary;
-  }
   /* Under the Inbox's list: the way to what the person sent themselves. */
   .ui-dlist-foot {
     @apply mt-2 text-sm;
@@ -4719,7 +4716,7 @@
     @apply bg-text-secondary;
   }
   /* The project's changelog on its Overview: when, what, by which AI tool. */
-  .ui-pchange > li {
+  .ui-pchange > li + li {
     @apply border-t border-border-subtle;
   }
   .ui-pchange-row {
@@ -4735,14 +4732,6 @@
   .ui-pchange-by {
     grid-column: 2;
     @apply text-xs text-text-tertiary;
-  }
-  @media (min-width: 64rem) {
-    .ui-pchange-row {
-      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
-    }
-    .ui-pchange-by {
-      grid-column: 3;
-    }
   }
   /* A project's Site tab: the live address, pages and findings of the last walk. */
   .ui-psite {

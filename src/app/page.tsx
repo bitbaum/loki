@@ -294,7 +294,7 @@ export default async function LandingPage({
           </summary>
           <div className="ui-public-container">
             <p className="ui-public-section-lede">
-              {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
+              {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do, and
               shows you what they are doing, what they changed, and what went online.
             </p>
             <ul className="ui-public-section-gap ui-public-rows ui-public-rows-2">

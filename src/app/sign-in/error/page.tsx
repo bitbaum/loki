@@ -32,7 +32,7 @@ export default async function SignInErrorPage({
           kicker: "Sign in to Loki",
           deniedBody: "Your sign-in went through, but Loki could not accept this account.",
           failedBody:
-            "Nothing was changed. Start again — it usually works the second time. If it keeps failing, the service you signed in with may be briefly unavailable.",
+            "Nothing was changed. Start again: it usually works the second time. If it keeps failing, the service you signed in with may be briefly unavailable.",
         }}
       />
     </AuthShell>

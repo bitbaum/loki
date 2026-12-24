@@ -130,7 +130,7 @@ export function SiteGuides({
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Optional — when you would use this"
+            placeholder="Optional: when you would use this"
             aria-label="Guide description"
             className="w-full rounded-lg border border-border-default bg-surface-raised px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary"
           />
@@ -170,7 +170,7 @@ export function SiteGuides({
                           prev.map((s, j) => (j === i ? { ...s, note: e.target.value } : s)),
                         )
                       }
-                      placeholder="Note — the button to press, the gotcha (optional)"
+                      placeholder="Note: the button to press, the gotcha (optional)"
                       aria-label={`Step ${i + 1} note`}
                       className="flex-1 rounded-lg border border-border-default bg-surface-raised px-3 py-1.5 text-xs text-text-primary placeholder:text-text-tertiary"
                     />
