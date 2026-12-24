@@ -110,7 +110,17 @@ home_terminal() {
   local root="${PROC_ROOT:-/proc}" home cwd
   home="$({ tr '\0' '\n' < "$root/$1/environ"; } 2>/dev/null | sed -n 's/^HOME=//p' | head -1)"
   cwd="$(readlink "$root/$1/cwd" 2>/dev/null || true)"
-  [ -n "$home" ] && [ "$cwd" = "$home" ]
+  [ -n "$home" ] && [ "$cwd" = "$home" ] && return 0
+  # Its agent can have moved to another folder; the tab's name stays.
+  { tr '\0' '\n' < "$root/$1/environ"; } 2>/dev/null | grep -qx 'LOKI_TAB=loki-home'
+}
+
+# sealed_home_terminal <name> — the same terminal, sealed. Its agent's folder is
+# not visible from here, but its name is: the container of the tab loki-home.
+# 2026-12-24: with every other session between tasks, this one alone kept
+# holding the restart, and three tasks waited behind it.
+sealed_home_terminal() {
+  [ "$1" = "fc-ws-$(printf 'runner:loki-home' | sha256sum | cut -c1-24)" ]
 }
 
 # session_name <pid> — what to call the session a process belongs to.
@@ -290,6 +300,7 @@ count_agents() {
       # restart: on 21 Dec 2026 a deploy forwarded SIGTERM into a working
       # Codex container.
       name="$(sealed_name "$p")"
+      sealed_home_terminal "$name" && continue
       if [ -n "$open_ok" ] && between_runs "$name" "$open" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" && gone_quiet "$name" "$quiet" "$screens"; then
         continue
       fi
