@@ -53,60 +53,93 @@ Then restart `loki-app`. The folder root is created on the first preview. The
 previews are served at `/p/<slug>/` and, when the box can attach a vhost, at
 `<slug>.orangecat.ch` ("Its own address" below).
 
+## What happens after it is built: the ladder
+
+Built 24 December 2026 (PRD items R943 to R947). A site moves up one ladder:
+**private → online → its own domain → its own app**, or it is closed. Every step
+is on one place, the **Site** tab of its project (`FolderSiteLadder.tsx`): where
+it is now, what the next step adds and costs, and the press that takes it there.
+Only the owner sees it and only the owner's session can take a step
+(`POST /api/projects/[id]/folder-site`); members, agent keys and the demo cannot.
+
+What is stored is what happened and when, on the project's own row
+(`entities.metadata.folderSite`, `src/db/queries/folder-sites.ts`). The rest is
+worked out in `src/lib/previews/standing.ts`: the word people read, the ladder,
+and `folderSiteRefusal`, the one rule the routes refuse by and the page offers by.
+
+- **They said yes** (R943). The folder itself is the published site: the code
+  goes away, search engines may list it at its own address (the `/p/` copy says
+  noindex), the address and the folder's history stay. Drafts, the
+  before-and-after tour and `improvements.json` still ask for the code, and
+  `.loki/` and `.git/` are never served. "Take it back to private" undoes it.
+  Provision is not offered on a folder site and its route refuses one.
+- **Its own domain** (R944). The same button and the same checks as every other
+  site (`OwnDomainButton`, `/api/projects/[id]/domain`). The step on the server
+  is `attach-preview-host.sh <address> --domain <host>`: the domain is served,
+  its `www.` too when that points here, and the free address answers with a 308.
+  The first line of the Caddy file remembers the domain, so the six-hourly heal
+  keeps it. `--free` goes back. A host any app, data site or other folder has is
+  refused (`lib/site-domain-holder.ts`), and a file Caddy does not accept is put
+  back as it was.
+- **It needs to be an app** (R945). The folder's history goes to a private
+  repository on the owner's own GitHub, never the studio's
+  (`lib/previews/export.ts`, `export-copy.ts`). It works on a fresh bare copy, so
+  a hook or a setting left in the folder never meets the token, which travels in
+  git's environment only. The site's own branch goes: no drafts, no tags, and
+  `.loki/`, `.env` and `.env.local` are taken out of every commit. Changes not
+  committed yet go along as one more commit. Database files are added only when
+  ticked; no database is made. The project then points at the repository, and the
+  site stays served from its folder, unchanged, until the app has a place to run.
+- **Not interested** (R946). Closed: every address, page, file and code answers
+  exactly like a site that does not exist, the feedback key is paused, nothing is
+  built on it (`refuseWithoutPlace`, and once more where commands are queued).
+  The folder is kept where it is and "Open it again" brings everything back.
+- **Where it stands** (R946): being built, built, sent, opened, notes received,
+  yes, no. "Sent" is the Share button, the copied message, the mailed code, or
+  "I sent it another way". "Opened" is the first correct code from someone who is
+  not the owner. The Projects list says it on each row and has a "Client sites"
+  view, closed ones included.
+
+Left out: the app does not take over the site's address by itself (putting it
+online from the repository is refused with that sentence while the folder is
+served), and an own domain or a repository fixes the free address, so such a site
+can no longer be moved to another one.
+
 ## What comes next, per repository
 
 ### Loki (this repo)
 
-1. **Graduation: "They said yes." Not built (checked against the code on
-   15 Dec 2026).** No code turns a preview into anything else. Two things this
-   document used to say here were wrong:
-   - It said graduation would use "the existing `provision` step" and that
-     "nothing is rebuilt". That step (`src/lib/kickoff/steps.ts`) creates a
-     **new** repository from a starter template and points the project at a
-     fresh clone. It never adds an origin to the preview folder or pushes its
-     history, so the folder's work would be left behind. Until graduation is
-     built, the generic Provision button must not be offered on a preview.
-   - Which thing a preview graduates **into** is decided by
-     `adr/ADR-0001-the-sites-platform.md` (20 Nov 2026), which is later than
-     this section: a simple site becomes a published site with no repository
-     of its own, and only an app gets a repository. The ADR also says no code
-     path yet turns a folder preview into a published site. The steps are
-     PRD items R943 to R946 (`docs/prd/compute-continuity/PRD.md`).
-2. **"Not interested."** Archive: the project is closed, the widget key
-   revoked, the folder moved to `previews/.archive/` (kept, not served).
-3. **The preview list.** Projects that are previews get a badge and a filter,
-   with the status of each: built, sent, opened, notes received, yes, no.
-4. **The shared site kit.** The parts every preview reuses (the audio player
+1. **The shared site kit.** The parts every preview reuses (the audio player
    with waveforms, the video grid, the discography table, the booking block,
    image handling) as a small library copied into each folder at build time,
    so a fix to the kit reaches the next preview without a dependency on Loki.
-5. **The check before anyone sees it.** The phone/desktop audit used on the
+2. **The check before anyone sees it.** The phone/desktop audit used on the
    first preview (sideways scroll, tap targets, stretched images, clipped
    text, empty grid cells) as a script the build agent must pass before it
    commits.
 
 ### Prospecting (Loki, later)
 
-6. **A neighbourhood sweep.** Businesses in an area (Witikon first) from
+3. **A neighbourhood sweep.** Businesses in an area (Witikon first) from
    OpenStreetMap (free; tags whether a business has a website) and the Swiss
    company register (Zefix). For each one with a site, Loki's existing
    `site-consult` check scores it; the weak ones and the ones with no site get
    a preview. A list, not an auto-pitch: a person decides who to approach.
-7. **Outreach rules**, written into the flow: one personal message per
+4. **Outreach rules**, written into the flow: one personal message per
    business, never a bulk send (UWG Art. 3 lit. o), and any "normally costs"
    price must be a real, provable reference (UWG and the price indication
    ordinance).
 
 ### OrangeCat and Solon
 
-8. Nothing is needed for previews. A graduated client gets the usual OrangeCat
+5. Nothing is needed for previews. A graduated client gets the usual OrangeCat
    project and, if they want governance, a Solon organisation. The Witikon
    local-association idea (a symbolic share of revenue to a Witikon Verein) is
    a Solon question and is planned there, not here.
 
 ### Box (bitbaum/fleet)
 
-9. Set the two env lines above. Each preview gets its own address through
+6. Set the two env lines above. Each preview gets its own address through
    `attach-preview-host.sh` ("Its own address" below); the app works at `/p/`
    without it.
 
@@ -135,7 +168,7 @@ operator's code, which opens all their previews.
 Added 2026-12-08: the owner sent a friend the site, and the friend reached the
 gate with no code and no way to get one.
 
-- **Share it** (Overview, under "Open the site", owner only): the phone's share
+- **Share it** (the project's Site tab, owner only): the phone's share
   sheet with a link that opens the site without typing. The code rides in the
   fragment, `#code=…` (`lib/previews/share-link.ts`), which browsers never send
   to a server; the gate's script posts it like a typed code and takes it out of
@@ -180,11 +213,8 @@ things now stand behind every preview address:
 Every preview is served at `/p/<address>/`, and when this server can set it up
 it is also the whole of `<address>.orangecat.ch` (`francesco.orangecat.ch`).
 That is what the prospect is sent: it reads like their own site, and the day
-they buy a domain the move is `attach-domain.sh`, nothing else.
-
-(Checked 15 Dec 2026: this is not yet true for a preview. `attach-domain.sh`
-and the project's own-domain button act on a site that has a row in
-`apps.conf`; a preview has none, so its own domain waits for graduation.)
+they buy a domain it moves there with the own-domain button on its Site tab
+(the ladder above).
 
 - **Wildcard DNS** (`*.orangecat.ch`) already points every label at the box, so
   there is no record to set. The Caddy vhost is the switch.
@@ -301,13 +331,13 @@ The whole flow, from "create website for Murphy's Bar":
    `<address>.orangecat.ch`, and hands the brief to the cloud builder.
 3. The result is the address to send, opened with the access code, and the owner
    link whose notes start changes. No repository, no PR, nothing public.
-4. "They said yes": record consent, then graduate (repository) and
-   `attach-domain.sh` for their own domain.
+4. "They said yes": record consent, then the Site tab: put it online, then their
+   own domain. A repository only when it needs to be an app.
 
 ## Rules that must not drift
 
 - A preview never gets a GitHub repository or a public domain before the
-  person says yes.
+  person says yes. The server refuses both until it is online.
 - One name for one site, everywhere: the address, the project and — when it
   graduates — the repository are the same word (`centersom.orangecat.ch` →
   project `centersom` → `bitbaum/centersom`). Fix a wrong name by moving the
@@ -316,7 +346,8 @@ The whole flow, from "create website for Murphy's Bar":
   beside `centersom` and `xhiva` (2026-10-19): the old build was retired
   offline (`apps.conf` status `archived`, which a full sync no longer
   regenerates) and its repository archived.
-- The code is checked on every request, pages and files alike.
+- While a site is private the code is checked on every request, pages and
+  files alike.
 - Agents building a preview never push and never add a remote. Every dispatch
   to a preview folder says so (`src/lib/previews/delivery-note.ts`, "Where
   this goes"), and the box contract repeats it — the contract's "invisible
