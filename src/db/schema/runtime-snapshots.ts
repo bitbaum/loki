@@ -60,6 +60,8 @@ export type PaneRecord = {
   /** Why the screen is waiting on the person (permission, dialog, question,
    *  sign_in), or "ci" while it waits on a background task. */
   waiting?: string;
+  /** Since when it waits for that reason (ISO), as the runner saw it (R39). */
+  waitingSince?: string;
   /** When the session's screen last printed anything (ISO). */
   lastOutputAt?: string;
   /** Processes the session started that are still running (a test run, a
@@ -101,6 +103,8 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
     ["permission", "dialog", "question", "ci", "sign_in", "limit"].includes(obj.waiting)
   )
     out.waiting = obj.waiting;
+  const waitingSince = iso(obj.waitingSince);
+  if (out.waiting && waitingSince) out.waitingSince = waitingSince;
   const lastOutputAt = iso(obj.lastOutputAt);
   if (lastOutputAt) out.lastOutputAt = lastOutputAt;
   if (typeof obj.children === "number" && Number.isFinite(obj.children))

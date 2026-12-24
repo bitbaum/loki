@@ -7,7 +7,7 @@ import {
   prdItemPrompt,
   prdItemSessionTitle,
 } from "../../src/lib/prd/start";
-import { sessionsFromRuns } from "../../src/lib/prd/sessions";
+import { ASKED_OWNER, sessionsFromRuns } from "../../src/lib/prd/sessions";
 
 const item = {
   id: "R12.1",
@@ -149,6 +149,30 @@ assert.equal(prdItemCanStart("verified"), false);
     "g-latitudee7470",
     "the machine that took it, not where it was sent",
   );
+  // One that asked its owner something steps aside after ten minutes, so that
+  // the items that do not depend on it go on; a quick question does not.
+  const asking = (minutes: number) =>
+    sessionsFromRuns(
+      [
+        {
+          adapter: "claude",
+          startedAt: new Date(now),
+          payload: {
+            prdBuild: {
+              slug: "loki-redesign",
+              tab: "loki",
+              item: "R12",
+              askedAt: now - minutes * 60_000,
+            },
+            lastProgressAt: new Date(now - 60_000).toISOString(),
+          },
+        },
+      ],
+      opts,
+    )[0]!;
+  assert.equal(asking(3).state, "working");
+  assert.equal(asking(11).state, "held");
+  assert.equal(asking(11).heldReason, ASKED_OWNER);
   // A plan that was only written down (a resume due soon) is not a hold.
   const [planned] = sessionsFromRuns(
     [

@@ -52,6 +52,7 @@ const mocks: Record<string, string> = {
   "@/lib/alerts/tool-limits": noop("alertToolLimits"),
   "@/lib/alerts/session-ended": noop("alertUnexpectedSessionEnds"),
   "@/lib/alerts/session-notices": noop("alertSessionNotices"),
+  "@/lib/alerts/session-asks": noop("tellSessionAsks"),
   "@/lib/budget-switch-run": "export function switchForBudgetSoon() {}",
   "@/lib/handoff/run": noop("handOffStoppedWork"),
   "@/lib/machines/cleanup-access": "export function mayCleanMachine() { return false; }",

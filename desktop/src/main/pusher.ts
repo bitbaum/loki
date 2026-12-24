@@ -72,6 +72,7 @@ import {
   openAgentSessions,
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
+import { ASKING_LOOK_MS, createAskingWatch } from '@/lib/session-waiting-events'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from '@/lib/pane-tabs'
 import { isPersonTab } from '@/lib/home-terminal'
@@ -108,6 +109,9 @@ let started = false
 const schedule = createHeartbeatSchedule(() => void pushNow())
 const admitTracker = createAdmitTracker(() => void pushNow())
 let admitWatch: NodeJS.Timeout | null = null
+/** A session that begins to ask its person something is said at once (R39). */
+const askingWatch = createAskingWatch(() => void pushNow())
+let askingLook: NodeJS.Timeout | null = null
 /** Starts waiting for this machine, as the server last said; null: not told. */
 let queuedHere: number | null = null
 
@@ -365,6 +369,11 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
 const INVENTORY_WAIT_MS = 4_000
 let lastInventory: ProviderInventoryEntry[] = []
 
+/** What a session's screen asks its person, or 'limit' when its tool has no usage left. */
+function waitingOf(tab: string, agentId: string) {
+  return detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000)) ?? (ptyAtLimit(tab) ? 'limit' : null)
+}
+
 /**
  * What the runner knows about the session in a tab: what it was started with,
  * why its screen waits, when it last printed and what it still runs. Words
@@ -380,8 +389,8 @@ function sessionFacts(
 ): Partial<PaneRecord> {
   if (!isPtyBacked(tab)) return {}
   const started = ptyStartedForTab(tab)
-  const waiting =
-    detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000)) ?? (ptyAtLimit(tab) ? 'limit' : null)
+  const waiting = waitingOf(tab, agentId)
+  const waitingSince = waiting ? askingWatch.since(tab, waiting) : null
   const lastOutput = ptyLastOutputAt(tab)
   const branch = branchOf(ptyDirForTab(tab))
   const base = baseOf(ptyDirForTab(tab))
@@ -406,6 +415,7 @@ function sessionFacts(
     ...(started?.name ? { label: started.name } : {}),
     ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
     ...(waiting ? { waiting } : {}),
+    ...(waitingSince ? { waitingSince: new Date(waitingSince).toISOString() } : {}),
     ...(lastOutput ? { lastOutputAt: new Date(lastOutput).toISOString() } : {}),
     ...sessionLiveness(tab, pid, parents, lock, waiters),
     // Loki put off closing it (it is at the lock, or holds unshipped work).
@@ -542,6 +552,10 @@ export function startPusher(): void {
       .then((admit) => admitTracker.observe(admit))
       .catch((err) => console.warn('[pusher] admit check failed:', (err as Error).message))
   }, RUNNER_ADMIT_WATCH_MS)
+  askingLook = setInterval(() => {
+    const open = openAgentSessions().map((s) => ({ tab: s.tab, reason: waitingOf(s.tab, s.agent) }))
+    askingWatch.look(open, Date.now())
+  }, ASKING_LOOK_MS)
   // The check queue changes between heartbeats; say so within seconds.
   stopWorkWatch = watchWorkQueue(() => void pushNow())
   // So does a session whose model was changed in it.
@@ -561,6 +575,8 @@ export function stopPusher(): void {
   schedule.stop()
   if (admitWatch) clearInterval(admitWatch)
   admitWatch = null
+  if (askingLook) clearInterval(askingLook)
+  askingLook = null
 }
 
 /**
