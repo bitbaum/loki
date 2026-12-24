@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
+import { useInbox } from "@/hooks/use-inbox-count";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { useOverlayLock } from "@/hooks/use-overlay-lock";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
@@ -32,7 +33,6 @@ import {
   type PaletteRow,
   type UserProjectLite,
 } from "./palette-entries";
-import type { InboxList } from "@/lib/inbox/list";
 import { useCommandComposer } from "./use-command-composer";
 import {
   PALETTE_RECENT_STORAGE_KEY,
@@ -141,14 +141,14 @@ export function CommandPalette() {
   const { data: live } = useFetch<{ status?: { machines?: PaletteMachine[] } }>(
     open ? "/api/v1/status" : null,
   );
-  const { data: waiting } = useFetch<{ inbox?: InboxList }>(open ? "/api/v1/inbox" : null);
+  const { inbox: waiting } = useInbox(open);
   const entries = useMemo<PaletteEntry[]>(
     () =>
       buildPaletteEntries({
         agentPrompts,
         projects,
         machines: live?.status?.machines,
-        inbox: paletteInboxRows(waiting?.inbox),
+        inbox: paletteInboxRows(waiting ?? undefined),
       }),
     [agentPrompts, projects, live, waiting],
   );

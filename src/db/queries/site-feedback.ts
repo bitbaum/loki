@@ -476,6 +476,8 @@ export type WaitingReport = {
   stale: boolean;
   /** People who sent the same ask (duplicate_count). */
   people: number;
+  /** Pictures came with it (GET /api/feedback/[id]/screenshot). */
+  hasPictures: boolean;
   /** Loki's read, when it has one. */
   size: string | null;
   meaning: string | null;
@@ -544,8 +546,8 @@ const canReadFeedbackSql = (userId: string) => sql`(${siteFeedback.userId} = ${u
     AND ${projectMemberships.role} = 'editor'
 ))`;
 
-/** How much of a report's text the waiting rule and the Home row need. */
-const WAITING_TEXT_MAX = 400;
+/** How much of a report's text a list carries: enough to decide on. */
+const WAITING_TEXT_MAX = 4000;
 /** A ceiling on one read. Newest first, so what is cut off is the oldest of
  *  the stale rows, which are offered for archive and never counted. */
 const WAITING_SCAN_MAX = 2000;
@@ -562,7 +564,8 @@ async function waitingCandidates(userId: string) {
       id: siteFeedback.id,
       projectId: siteFeedback.projectId,
       projectName: entities.name,
-      text: sql<string>`left(${siteFeedback.suggestion}, ${sql.raw(String(WAITING_TEXT_MAX + 1))})`,
+      // Enough to judge whether it is a test; the rows that are shown get all of it.
+      text: sql<string>`left(${siteFeedback.suggestion}, 400)`,
       page: siteFeedback.page,
       source: siteFeedback.source,
       createdAt: siteFeedback.createdAt,
@@ -585,6 +588,9 @@ async function waitingCandidates(userId: string) {
     .limit(WAITING_SCAN_MAX);
 }
 
+const clipText = (text: string) =>
+  text.length > WAITING_TEXT_MAX ? `${text.slice(0, WAITING_TEXT_MAX)}…` : text;
+
 /**
  * The reports waiting for the owner, one row each, fresh first — the Home
  * list. Same rows, same rule and same access as the summary's count
@@ -593,11 +599,31 @@ async function waitingCandidates(userId: string) {
 export async function listWaitingReports(userId: string, limit = 40): Promise<WaitingReport[]> {
   const rows = (await waitingCandidates(userId)).filter(isReportToRead).slice(0, limit);
   const now = Date.now();
+  const bodies = new Map(
+    rows.length === 0
+      ? []
+      : (
+          await db
+            .select({
+              id: siteFeedback.id,
+              text: sql<string>`left(${siteFeedback.suggestion}, ${sql.raw(String(WAITING_TEXT_MAX + 1))})`,
+              hasPictures: hasScreenshotsSql(),
+            })
+            .from(siteFeedback)
+            .where(
+              inArray(
+                siteFeedback.id,
+                rows.map((r) => r.id),
+              ),
+            )
+        ).map((b) => [b.id, b] as const),
+  );
   return rows.map((r) => ({
     id: r.id,
     projectId: r.projectId,
     projectName: r.projectName,
-    text: r.text.length > WAITING_TEXT_MAX ? `${r.text.slice(0, WAITING_TEXT_MAX)}…` : r.text,
+    text: clipText(bodies.get(r.id)?.text ?? r.text),
+    hasPictures: bodies.get(r.id)?.hasPictures ?? false,
     page: r.page,
     source: r.source,
     createdAt: r.createdAt.toISOString(),

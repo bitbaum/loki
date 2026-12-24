@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { WIDE_QUERY } from "@/hooks/use-is-narrow";
-import { refreshInboxCount } from "@/hooks/use-inbox-count";
+import { useInbox } from "@/hooks/use-inbox-count";
 import { useCallback, useState } from "react";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
-import { usePoll } from "@/hooks/use-poll";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { SessionAnswer } from "./SessionAnswer";
 import { StallAnswer } from "./StallAnswer";
+import { DismissDecision, FailedRunsDecision, ReportDecision, RequestDecision } from "./decisions";
 import { ActionButtons } from "@/components/today/ActionButtons";
-import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -68,8 +67,8 @@ function Row({
 /**
  * The decision panel (redesign PRD 6.3, "Inbox list and decision panel"): what
  * kind of decision it is, the whole of the selected line, why Loki asks, and
- * the one thing to do at the foot. An approval is answered right here;
- * anything else opens where it is decided.
+ * the decision at the foot. Every kind that can be decided here is; a project
+ * or a machine that needs you opens where it is put right.
  */
 function DecisionPanel({
   row,
@@ -123,22 +122,44 @@ function DecisionPanel({
       )}
       {row.stall && <StallAnswer key={row.id} session={row.stall} onDone={onDone} />}
       {row.session && <SessionAnswer key={row.id} session={row.session} onDone={onDone} />}
-      <div className="ui-dpanel-actions">
-        {row.actionId ? (
-          <>
-            <ActionButtons key={row.actionId} actionId={row.actionId} panel onDone={onDone} />
-            <Link href={row.href} className="ui-dpanel-more">
-              Open in Approvals
-            </Link>
-            <p className="ui-dpanel-promise">Nothing is done until you approve.</p>
-          </>
-        ) : (
-          <Link href={row.href} className={row.session ? "ui-dpanel-more" : "ui-dpanel-yes"}>
-            {row.session ? "Open the terminal" : row.action}
-          </Link>
-        )}
-      </div>
+      <Decide key={`decide:${row.id}`} row={row} onDone={onDone} />
     </aside>
+  );
+}
+
+/** The foot of the panel: the yes and the no of this kind of line. */
+function Decide({ row, onDone }: { row: InboxRow; onDone: () => void }) {
+  if (row.actionId) {
+    return (
+      <div className="ui-dpanel-actions">
+        <ActionButtons actionId={row.actionId} panel onDone={onDone} />
+        <Link href={row.href} className="ui-dpanel-more">
+          Open in Approvals
+        </Link>
+        <p className="ui-dpanel-promise">Nothing is done until you approve.</p>
+      </div>
+    );
+  }
+  if (row.feedback) {
+    return <ReportDecision feedback={row.feedback} href={row.href} onDone={onDone} />;
+  }
+  if (row.failed) {
+    return <FailedRunsDecision failed={row.failed} href={row.href} onDone={onDone} />;
+  }
+  if (row.requestId) {
+    return <RequestDecision requestId={row.requestId} href={row.href} onDone={onDone} />;
+  }
+  if (row.dismiss) {
+    return (
+      <DismissDecision dismiss={row.dismiss} href={row.href} action={row.action} onDone={onDone} />
+    );
+  }
+  return (
+    <div className="ui-dpanel-actions">
+      <Link href={row.href} className={row.session ? "ui-dpanel-more" : "ui-dpanel-yes"}>
+        {row.session ? "Open the terminal" : row.action}
+      </Link>
+    </div>
   );
 }
 
@@ -165,11 +186,7 @@ function SentByYou() {
  * true.
  */
 export function InboxList() {
-  const { data, loading, error, refetch, readAt } = usePoll<{ inbox: LoadedInbox }>(
-    "/api/v1/inbox",
-    30_000,
-  );
-  const inbox = data?.inbox;
+  const { inbox, loading, failed, refetch, readAt } = useInbox();
   // A line opens in the panel beside the list on a computer, and as a
   // full-screen detail with Back on a phone.
   // undefined: not chosen yet. null: closed. A computer opens the first line
@@ -190,9 +207,7 @@ export function InboxList() {
   if (!inbox) {
     return (
       <div className="ui-dlist-note" role="alert">
-        <span>
-          The Inbox could not be read{error ? `: ${error}` : ""}. Nothing here says it is empty.
-        </span>
+        <span>The Inbox could not be read just now. That does not mean it is empty.</span>
         <button type="button" className="ui-btn-secondary min-h-11" onClick={refetch}>
           Try again
         </button>
@@ -200,13 +215,16 @@ export function InboxList() {
     );
   }
 
-  const unread =
-    inbox.unread.length > 0 ? (
-      <p className="ui-dlist-note" role="status">
-        Could not be read just now: {inbox.unread.map((g) => GROUP_LABEL[g]).join(", ")}. They are
-        not counted above.
-      </p>
-    ) : null;
+  const unread = failed ? (
+    <p className="ui-dlist-note" role="status">
+      This could not be read again just now. It shows what was read before.
+    </p>
+  ) : inbox.unread.length > 0 ? (
+    <p className="ui-dlist-note" role="status">
+      Could not be read just now: {inbox.unread.map((g) => GROUP_LABEL[g]).join(", ")}. They are not
+      counted above.
+    </p>
+  ) : null;
 
   const tests = inbox.tests ?? [];
   if (inbox.total === 0 && tests.length === 0) {
@@ -248,7 +266,8 @@ export function InboxList() {
       ? wide
         ? (all[0] ?? null)
         : null
-      : (all.find((r) => r.id === pickedId) ?? null);
+      : // Decided, so gone from the list: a computer goes on to the next line.
+        (all.find((r) => r.id === pickedId) ?? (wide && pickedId ? (all[0] ?? null) : null));
   const onSelect = (r: InboxRow) => setPickedId(r.id);
 
   const list = (
@@ -358,10 +377,7 @@ export function InboxList() {
             row={picked}
             position={`${all.indexOf(picked) + 1} of ${all.length}`}
             onClose={closePicked}
-            onDone={() => {
-              refetch();
-              refreshInboxCount();
-            }}
+            onDone={refetch}
           />
         ) : null
       }

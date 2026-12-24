@@ -182,6 +182,20 @@ export async function getActiveAlerts(userId: string) {
     .limit(20);
 }
 
+/** Open alerts of these types, newest first. Asked by type, so a night of system
+ *  events cannot push a decision out of the newest twenty. */
+export async function getActiveAlertsOfTypes(userId: string, types: readonly string[]) {
+  if (types.length === 0) return [];
+  return db
+    .select()
+    .from(alerts)
+    .where(
+      and(eq(alerts.userId, userId), eq(alerts.dismissed, false), inArray(alerts.type, [...types])),
+    )
+    .orderBy(desc(alerts.createdAt))
+    .limit(100);
+}
+
 export async function dismissAlert(id: string, userId: string) {
   return db
     .update(alerts)

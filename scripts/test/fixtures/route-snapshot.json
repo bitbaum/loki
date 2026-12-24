@@ -420,6 +420,7 @@
     "/api/user-projects/[id]/solon-grant handler",
     "/api/v1/brief handler",
     "/api/v1/inbox handler",
+    "/api/v1/inbox/runs handler",
     "/api/v1/projects/[id]/left-behind handler",
     "/api/v1/projects/[id]/prd handler",
     "/api/v1/projects/[id]/prd/item handler",

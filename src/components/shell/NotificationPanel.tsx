@@ -14,7 +14,7 @@ import { patchJson } from "@/lib/api/fetch";
 import { timeAgo } from "@/lib/dates";
 import { ALERT_SEVERITY } from "@/lib/constants/statuses";
 import { BELL_COUNTS, bellLines, bellTitle } from "@/lib/inbox/bell";
-import type { InboxList } from "@/lib/inbox/list";
+import { refreshInbox, useInbox } from "@/hooks/use-inbox-count";
 import { useT } from "@/components/i18n/Messages";
 
 /** An alert as the bell receives it (app/api/alerts). */
@@ -51,8 +51,8 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
   const t = useT();
   const { data, loading, error, refetch } = useFetch<{ alerts: BellRow[] }>("/api/alerts");
   // What needs you: the Inbox's own list, its first lines (sheets u-bell-*).
-  const inbox = useFetch<{ inbox: InboxList }>("/api/v1/inbox");
-  const needs = inbox.data ? bellLines(inbox.data.inbox) : null;
+  const { inbox, loading: reading, failed } = useInbox();
+  const needs = inbox ? bellLines(inbox) : null;
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [clearing, setClearing] = useState(false);
   const ownId = useId();
@@ -78,6 +78,8 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
       setGone(new Set());
       refetch();
     }
+    // One of them can be a line in the Inbox.
+    refreshInbox();
   };
 
   return (
@@ -85,7 +87,7 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
       <header className="ui-notification-header">
         <div className="min-w-0 flex-1">
           <h2 id={headingId} className="ui-notification-title">
-            {bellTitle(inbox.data ? inbox.data.inbox.total : null)}
+            {bellTitle(inbox && !failed ? inbox.total : null)}
           </h2>
           <p className="ui-notification-sub">{BELL_COUNTS}</p>
         </div>
@@ -108,12 +110,10 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
         }}
       >
         {/* The Inbox's first lines, then the way to the rest. */}
-        {inbox.loading && !inbox.data && (
+        {reading && !inbox && !failed && (
           <p className="ui-notification-quiet">{t("bell.loading")}</p>
         )}
-        {inbox.error && !inbox.data && (
-          <p className="ui-notification-quiet">{t("bell.inboxFailed")}</p>
-        )}
+        {failed && !inbox && <p className="ui-notification-quiet">{t("bell.inboxFailed")}</p>}
         {needs && needs.lines.length > 0 && (
           <List aria-label={t("bell.needsYou")}>
             {needs.lines.map((line) => (

@@ -30,7 +30,8 @@ export function ProjectQueue({ workspaceKey }: { workspaceKey: string }) {
     let cancelled = false;
     getJson<QueueResult>(url)
       .then((result) => {
-        if (!cancelled) setState({ queue: result.queue, revision: result.revision });
+        if (cancelled || !Array.isArray(result.queue)) return;
+        setState({ queue: result.queue, revision: result.revision });
       })
       .catch(() => {
         // Nothing to show without it, and the page has nothing to repair.

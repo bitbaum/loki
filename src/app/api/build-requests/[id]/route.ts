@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { isValidUuid } from "@/lib/utils";
+import { getBuildRequest } from "@/db/queries/build-requests";
 import { isSiteOperator } from "@/db/queries/users";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { decideBuildRequest } from "@/lib/build-requests/decide";
@@ -14,6 +15,22 @@ const Body = z.discriminatedUnion("decision", [
     note: z.string().trim().max(BUILD_REQUESTS.noteMax).nullable().default(null),
   }),
 ]);
+
+/** What a request asks for: its words, and the site before and after when the
+ *  page made that picture. Operator only, like the decision. */
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const userId = await getApiUserId();
+  if (!userId) return jsonError("Sign in first.", 401);
+  if (!(await isSiteOperator(userId))) return jsonError("Only the operator reads these.", 403);
+  const { id } = await params;
+  const row = isValidUuid(id) ? await getBuildRequest(id) : null;
+  if (!row) return jsonError("No such request.", 404);
+  return jsonOk({
+    website: row.website,
+    words: typeof row.brief.changes === "string" ? row.brief.changes.trim() : "",
+    look: row.look,
+  });
+}
 
 /**
  * The operator approves or declines a new account's build request

@@ -19,7 +19,7 @@ const ONE: Record<InboxGroupId, string> = {
   "studio-requests": "Studio request",
   projects: "Project",
   alerts: "Alert",
-  machines: "Machine",
+  machines: "Compute",
 };
 
 /** Something is wrong now (red on the sheet); the rest wait for a yes or a read. */

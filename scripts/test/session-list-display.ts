@@ -235,7 +235,7 @@ check("the ended-session alert is for the person, the bell, and the Inbox", () =
   assert.equal(isSystemAlertType("session_ended_unexpectedly"), false);
   assert.equal(alertRestatesListedSource("session_ended_unexpectedly"), false);
   const inbox = readFileSync("src/lib/inbox/list-load.ts", "utf8");
-  assert.match(inbox, /loadNeedsYouExtras/);
+  assert.match(inbox, /loadNeedsYouAlerts/);
   assert.match(inbox, /group: "alerts"/);
   const extras = readFileSync("src/lib/needs-you-server.ts", "utf8");
   assert.match(extras, /session_ended_unexpectedly/);

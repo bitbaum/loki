@@ -6,21 +6,26 @@
  */
 import { getPendingActions } from "@/db/queries/actions";
 import { listBuildRequests } from "@/db/queries/build-requests";
-import { listRecentRuns } from "@/db/queries/orchestration-runs";
+import { listAgentMessages } from "@/db/queries/agent-messages";
+import { listInboxRuns } from "@/db/queries/inbox-runs";
 import { listUserFeedback, listWaitingReports } from "@/db/queries/site-feedback";
 import { isOperatorId } from "@/lib/auth/operator";
 import { loadNeedsYouProjects } from "@/lib/needs-you-projects";
-import { loadNeedsYouExtras } from "@/lib/needs-you-server";
+import { loadNeedsYouAlerts } from "@/lib/needs-you-server";
+import { BUILD_REQUESTS } from "@/config/build-requests";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
+import { baseProjectKey } from "@/lib/run-tab";
 import { isTestFixtureText } from "@/lib/test-fixture";
 import { loadSessionIndex } from "@/lib/session-index-load";
 import { readStatus } from "@/lib/status/read";
+import { workKey } from "./subject";
 import {
   composeInboxList,
   failedRunItems,
   machineCareItems,
+  settledWork,
   waitingSessionItems,
   type InboxGroupId,
   type InboxItem,
@@ -30,6 +35,10 @@ import {
 
 const DAY = 24 * 3_600_000;
 const title = (name: string) => projectTitle({ name });
+/** A line is short; the whole of it is in the panel. */
+const LINE_MAX = 160;
+const short = (text: string) =>
+  text.length > LINE_MAX ? `${text.slice(0, LINE_MAX - 1).trimEnd()}…` : text;
 /**
  * Where one report is decided: the Feedback page, on its project, with that
  * report's sheet open. (There is no page per report; an address shaped like
@@ -37,6 +46,8 @@ const title = (name: string) => projectTitle({ name });
  */
 const feedbackHref = (projectName: string, id: string) =>
   `/inbox/reports?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
+
+const projectHref = (key: string) => `/projects?project=${encodeURIComponent(baseProjectKey(key))}`;
 
 export type LoadedInbox = InboxList & {
   /** Groups whose source could not be read just now. */
@@ -55,7 +66,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       return await fn();
     } catch (e) {
       console.error(`[inbox] ${group} could not be read:`, (e as Error).message);
-      unread.push(group);
+      if (!unread.includes(group)) unread.push(group);
       return empty;
     }
   };
@@ -64,7 +75,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     isPrivateZoneLocked(userId).catch(() => true),
     read("approvals", () => getPendingActions(userId), []),
     read("visitor-reports", () => listWaitingReports(userId, 60), []),
-    read("failed-runs", () => listRecentRuns(userId, { limit: 50, sinceMs: 30 * DAY }), []),
+    read("failed-runs", () => listInboxRuns(userId, new Date(now - 30 * DAY)), []),
     read("suggested-fixes", () => listUserFeedback(userId, 200), []),
     read(
       "studio-requests",
@@ -111,10 +122,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `report:${report.id}`,
       group: "visitor-reports",
       who: title(report.projectName),
-      text: report.text,
+      text: short(report.text),
+      ...(report.text.length > LINE_MAX ? { detail: report.text } : {}),
       at: report.createdAt,
-      action: "Open",
+      action: "Decide",
       href: feedbackHref(report.projectName, report.id),
+      feedback: { id: report.id, hasPictures: report.hasPictures, page: report.page },
     });
   }
 
@@ -129,11 +142,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `fix:${row.id}`,
       group: "suggested-fixes",
       who: title(row.projectName),
-      text: row.suggestion.length > 160 ? `${row.suggestion.slice(0, 160)}…` : row.suggestion,
-      ...(row.suggestion.length > 160 ? { detail: row.suggestion } : {}),
+      text: short(row.suggestion),
+      ...(row.suggestion.length > LINE_MAX ? { detail: row.suggestion } : {}),
       at: row.createdAt.toISOString(),
       action: "Approve fix",
       href: feedbackHref(row.projectName, row.id),
+      feedback: { id: row.id, hasPictures: row.hasScreenshots, page: row.page },
     });
   }
 
@@ -146,14 +160,16 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: "A build request waits for your decision.",
       at: request.createdAt.toISOString(),
       action: "Decide",
-      href: "/inbox/studio",
+      href: BUILD_REQUESTS.reviewPath,
+      requestId: request.id,
     });
   }
 
   // Projects flagged or blocked, and the alerts meant for the person: the
   // other half of what the old front door counted. Read through the same rules
-  // as Today (lib/needs-you-projects, lib/needs-you-server). A project is a
-  // standing condition, so its line is dated by this reading.
+  // as Today (lib/needs-you-projects, lib/needs-you-server). A project's line
+  // is dated by when it was flagged or its run ended, or by this reading when
+  // nothing recorded that.
   const projectsNeedingYou = await read("projects", () => loadNeedsYouProjects(userId), []);
   for (const p of projectsNeedingYou) {
     items.push({
@@ -162,25 +178,53 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       who: p.name,
       text: p.reason || "Needs a look.",
       ...(p.fullReason && p.fullReason !== p.reason ? { detail: p.fullReason } : {}),
-      at: new Date(now).toISOString(),
+      at: p.since ?? new Date(now).toISOString(),
       action: "Open",
       href: p.href ?? "/projects",
+      ...(p.blockedWork ? { about: [workKey(p.blockedWork)] } : {}),
       ...(p.urgent ? { urgent: true } : {}),
     });
   }
-  const extras = await read("alerts", () => loadNeedsYouExtras(userId), null);
-  for (const a of extras?.alerts ?? []) {
+  const alerts = await read("alerts", () => loadNeedsYouAlerts(userId, locked, now), []);
+  for (const a of alerts) {
     items.push({
       id: `alert:${a.id}`,
       group: "alerts",
-      who: "Loki",
+      who: a.projectKey ? title(baseProjectKey(a.projectKey)) : "Loki",
       text: a.title,
       ...(a.description ? { detail: a.description.split(/\n\s*\n/)[0]!.trim() } : {}),
       at: a.at ?? new Date(now).toISOString(),
       action: "Open",
-      href: a.href ?? "/compute/health",
+      // One that only points back here opens its project, or what happened.
+      href:
+        a.href && a.href !== "/inbox"
+          ? a.href
+          : a.projectKey
+            ? projectHref(a.projectKey)
+            : "/activity",
+      dismiss: { kind: "alert", id: a.id },
+      ...(a.about?.length ? { about: a.about } : {}),
       ...(a.stall ? { stall: a.stall } : {}),
       ...(a.urgent ? { urgent: true } : {}),
+    });
+  }
+
+  // An agent that could not go on and asked for the person, until it is read.
+  // It can name anyone, so it waits for the PIN like an alert does.
+  const messages = locked ? [] : await read("alerts", () => listAgentMessages(userId), []);
+  for (const m of messages) {
+    if (m.type !== "escalation" || m.read) continue;
+    const sent = Date.parse(m.ts);
+    items.push({
+      id: `message:${m.id}`,
+      group: "alerts",
+      who: title(baseProjectKey(m.from)),
+      text: short(m.re || m.body),
+      ...(m.re || m.body.length > LINE_MAX ? { detail: m.body } : {}),
+      at: new Date(Number.isFinite(sent) ? sent : now).toISOString(),
+      action: "Read",
+      href: projectHref(m.from),
+      dismiss: { kind: "message", id: m.id },
     });
   }
 
@@ -193,7 +237,11 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   const isTest = (i: InboxItem) => [i.text, i.who, i.detail].some(isTestFixtureText);
   const hidden = composeInboxList({ items: items.filter(isTest), now });
   return {
-    ...composeInboxList({ items: items.filter((i) => !isTest(i)), now }),
+    ...composeInboxList({
+      items: items.filter((i) => !isTest(i)),
+      now,
+      settled: settledWork(runs),
+    }),
     unread,
     tests: [...hidden.recent.flatMap((g) => g.rows), ...hidden.older],
   };

@@ -41,8 +41,9 @@ async function reportCappedGoal(input: {
       userId: input.userId,
       type: "goal_capped",
       severity: "warning",
-      title: `${input.projectKey}: goal stopped after ${input.attempts} attempts`,
-      description: `The definition of done was not met and autopilot stopped re-looping. Still missing: ${input.gap}`,
+      title: `The goal is not reached after ${input.attempts} attempts`,
+      description: `Loki stopped trying. Still missing: ${input.gap}`,
+      metadata: { projectKey: input.projectKey },
     });
     if (!created) return; // already open — don't re-notify every close
     await notifyPerson(input.userId, {
