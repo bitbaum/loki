@@ -96,6 +96,17 @@ async function main() {
     post: async () => assert.fail("a run nobody on OrangeCat started was posted"),
   });
 
+  // The run ended while "needs you" waited for its next try: it is not sent
+  // after the end, which it would replace on the other side.
+  let late = 0;
+  await tellOrangeCatAboutRun(run, "needs_you", {
+    waits: [0, 0],
+    stillTrue: async () => false,
+    post: async () => (late++, down),
+  });
+  assert.equal(late, 1);
+  assert.equal(runUpdateBody(run, origin, "working").summary, null);
+
   // Every close goes through notifyRunClosed (one-off-close.ts holds that),
   // except the two a person presses, which send it themselves.
   const read = (f: string) => readFileSync(f, "utf8");

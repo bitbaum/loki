@@ -10,7 +10,6 @@ import {
   ORCHESTRATION_OUTCOME,
   orchestrationRuns,
   type NewOrchestrationRun,
-  type OrchestrationRun,
   type OrchestrationOutcome,
 } from "@/db/schema/orchestration-runs";
 import type { OrchestrationTaskIntentId } from "@/lib/orchestration";
@@ -1192,11 +1191,8 @@ export async function stampRunProgress(
   // what lets "no work since delivery" be read as idle rather than unknown
   // (runIdleSql). Only a working beat moves lastProgressAt.
   const seenBeat = sql`jsonb_set(COALESCE(payload, '{}'), '{lastBeatAt}', ${JSON.stringify(now)}::jsonb)`;
-  // Once it works again its last question is answered: the same one asked
-  // later is told again (claimRunQuestion).
-  const answered = blocked ? sql`` : sql` - 'questionTold'::text`;
   const progressed = working
-    ? sql`(jsonb_set(${seenBeat}, '{lastProgressAt}', ${JSON.stringify(now)}::jsonb)${answered})`
+    ? sql`jsonb_set(${seenBeat}, '{lastProgressAt}', ${JSON.stringify(now)}::jsonb)`
     : seenBeat;
   const beat = sql`jsonb_set(jsonb_set(
         ${progressed},
@@ -1238,34 +1234,6 @@ export async function stampRunProgress(
     )
     .returning({ id: orchestrationRuns.id });
   return rows.length > 0;
-}
-
-/**
- * The right to tell the person this question, given once: the run when nobody
- * was told it yet, null when they were or the run is over. One statement, so
- * two beats at the same moment cannot both send it.
- */
-export async function claimRunQuestion(
-  runId: string,
-  userId: string,
-  question: string,
-): Promise<OrchestrationRun | null> {
-  const told = redactSecrets(question);
-  const [row] = await db
-    .update(orchestrationRuns)
-    .set({
-      payload: sql`COALESCE(${orchestrationRuns.payload}, '{}'::jsonb) || ${JSON.stringify({ questionTold: told })}::jsonb`,
-    })
-    .where(
-      and(
-        eq(orchestrationRuns.id, runId),
-        eq(orchestrationRuns.userId, userId),
-        isNull(orchestrationRuns.finishedAt),
-        sql`${orchestrationRuns.payload}->>'questionTold' IS DISTINCT FROM ${told}`,
-      ),
-    )
-    .returning();
-  return row ?? null;
 }
 
 /** Cache the fix ledger on the run (payload.fix). Closed runs included — the

@@ -75,7 +75,9 @@ export function runUpdateBody(
   const report =
     state === "needs_you"
       ? (opts.question?.trim() ?? "")
-      : redactSecrets(runReportText(run) || (run.payload?.note ?? ""));
+      : state === "working"
+        ? ""
+        : redactSecrets(runReportText(run) || (run.payload?.note ?? ""));
   // "done" is the only word the door has for work that landed in part.
   const partly = state === "done" && run.outcome === ORCHESTRATION_OUTCOME.PARTIAL;
   const summary = [partly ? "Partly done." : "", report].filter(Boolean).join(" ");
@@ -111,6 +113,9 @@ export async function tellOrangeCatAboutRun(
     question?: string | null;
     post?: typeof postSignedToOrangeCat;
     waits?: readonly number[];
+    /** Asked before a further try: a late "needs you" must not land after the
+     *  answer or the end of the run, which carry an earlier time. */
+    stillTrue?: () => Promise<boolean>;
   } = {},
 ): Promise<void> {
   try {
@@ -135,6 +140,7 @@ export async function tellOrangeCatAboutRun(
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, waits[tries]));
+      if (opts.stillTrue && !(await opts.stillTrue())) return;
     }
   } catch (e) {
     console.error("[orangecat] telling a run's state failed:", redactedErrorText(e));

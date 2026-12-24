@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { questionNotice } from "../../src/lib/orchestration/question-notice";
+import { isWorkingBeat, RUN_BLOCKED } from "../../src/lib/run-progress";
 
 const run = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -31,7 +32,11 @@ assert.match(
   "only an open run that asks is told; a sign-in or an ended agent has its own words",
 );
 // The right to tell is taken in the same statement that checks it.
-const queries = readFileSync("src/db/queries/orchestration-runs.ts", "utf8");
+const queries = readFileSync("src/db/queries/run-question.ts", "utf8");
 const claim = queries.slice(queries.indexOf("export async function claimRunQuestion"));
-assert.match(claim.slice(0, 1200), /'questionTold' IS DISTINCT FROM/);
+assert.match(claim.slice(0, 1200), /\.where\([\s\S]*\$\{before\} IS NULL OR \$\{another\}/);
+// A blocked beat counts as a working one (isWorkingBeat), so only a beat that
+// is not blocked may forget the question: else it is told on every beat.
+assert.equal(isWorkingBeat({ outputBytes: 0, blocked: RUN_BLOCKED.PERMISSION }), true);
+assert.match(route, /live && working && !blocked\) void notifyRunAnswered\(/);
 console.log("run question notice: ok");
