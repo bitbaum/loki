@@ -2186,6 +2186,18 @@
     --site-score: oklch(0.88 0.06 80);
     --site-water: oklch(0.84 0.04 220);
   }
+  /* At night the bakery's page is the bakery at night: the same hues, dark
+     roast for paper and cream for ink. Cream paper on a black page was the
+     brightest thing on the screen (owner, 24 Dec 2026). */
+  .dark .ui-hero-pic {
+    --site-paper: oklch(0.24 0.025 60);
+    --site-ink: oklch(0.93 0.03 85);
+    --site-soft: oklch(0.72 0.035 75);
+    --site-line: oklch(0.36 0.03 65);
+    --site-crust: oklch(0.66 0.1 62);
+    --site-score: oklch(0.86 0.06 80);
+    --site-water: oklch(0.5 0.06 225);
+  }
   .ui-hero-pic-window {
     @apply grid gap-3 overflow-hidden rounded-2xl border border-border-default bg-surface-base p-3;
     box-shadow: var(--shadow-panel);
@@ -2300,6 +2312,174 @@
     @apply mt-3 text-sm text-text-tertiary;
     text-wrap: pretty;
   }
+  /* The picture plays what it shows, once every 18 seconds: the sentence,
+     each step as it is done, the site as it is built, then the change asked
+     for on the site and the hours growing. Opacity and transform only, so
+     nothing moves around it. With reduced motion it is the finished picture. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ui-hero-pic-talk > .ui-hero-pic-you:first-child {
+      animation: ui-hero-pic-in-02 18s ease-out infinite both;
+    }
+    .ui-hero-pic-steps li:nth-child(1) {
+      animation: ui-hero-pic-in-10 18s ease-out infinite both;
+    }
+    .ui-hero-pic-steps li:nth-child(2) {
+      animation: ui-hero-pic-in-18 18s ease-out infinite both;
+    }
+    .ui-hero-pic-steps li:nth-child(3) {
+      animation: ui-hero-pic-in-26 18s ease-out infinite both;
+    }
+    .ui-hero-pic-steps li:nth-child(4),
+    .ui-hero-pic-button {
+      animation: ui-hero-pic-in-32 18s ease-out infinite both;
+    }
+    .ui-hero-pic-site-nav {
+      animation: ui-hero-pic-in-10 18s ease-out infinite both;
+    }
+    .ui-hero-pic-site-top {
+      animation: ui-hero-pic-in-18 18s ease-out infinite both;
+    }
+    .ui-hero-pic-site-foot {
+      animation: ui-hero-pic-in-26 18s ease-out infinite both;
+    }
+    p.ui-hero-pic-you.ui-hero-pic-later {
+      animation: ui-hero-pic-in-46 18s ease-out infinite both;
+    }
+    .ui-hero-pic-now {
+      animation: ui-hero-pic-working 18s ease-out infinite both;
+    }
+  }
+  @keyframes ui-hero-pic-in-02 {
+    0%,
+    2% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    5%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes ui-hero-pic-in-10 {
+    0%,
+    10% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    13%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes ui-hero-pic-in-18 {
+    0%,
+    18% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    21%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes ui-hero-pic-in-26 {
+    0%,
+    26% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    29%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes ui-hero-pic-in-32 {
+    0%,
+    32% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    35%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes ui-hero-pic-in-46 {
+    0%,
+    46% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    49%,
+    93% {
+      opacity: 1;
+      transform: none;
+    }
+    97%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  /* "Changing it now" is there only while it is true. */
+  @keyframes ui-hero-pic-working {
+    0%,
+    52% {
+      opacity: 0;
+    }
+    55%,
+    68% {
+      opacity: 1;
+    }
+    72%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes ui-hero-pic-bigger {
+    0%,
+    66% {
+      transform: none;
+    }
+    72%,
+    93% {
+      transform: scale(1.18);
+    }
+    97%,
+    100% {
+      transform: none;
+    }
+  }
   /* A phone shows the sentence, that it is online, and the site. The second
      request needs room it does not have. */
   @media (max-width: 47.99rem) {
@@ -2324,6 +2504,12 @@
     }
     .ui-hero-pic-hours {
       @apply gap-2.5 text-sm;
+      transform-origin: left center;
+    }
+  }
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    .ui-hero-pic-hours {
+      animation: ui-hero-pic-bigger 18s ease-in-out infinite both;
     }
   }
   @media (min-width: 90rem) {

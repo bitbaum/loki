@@ -17,6 +17,10 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   Write `**Dropped 24 Dec 2026:** the reason` under an item that no longer
   makes sense. It leaves the counts and the queue, keeps its number, and stays
   on the page under "Dropped" with the reason, so nobody builds it again.
+- **The picture on the front page plays.** {#hero-plays}
+  It shows the sentence, each step as it is done, the site as it is built,
+  then a change asked for on the site itself. In dark mode the example site
+  is dark too, instead of the brightest thing on the page.
 - **Compute no longer promises what is not open.** {#compute-honest-offers}
   Lending a machine through Tlonix and paying for capacity with Cat Credits
   are planned. The page now says so.

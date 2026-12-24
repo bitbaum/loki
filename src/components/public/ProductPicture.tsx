@@ -7,7 +7,9 @@ import { LokiMark } from "@/components/shell/LokiMark";
  * the change asked for on the site itself.
  *
  * Drawn, not captured, so it follows light and dark, is sharp at every size
- * and cannot go stale the way a screenshot does. It claims nothing about a
+ * and cannot go stale the way a screenshot does. It plays: the stylesheet
+ * brings each part in when its step is done and grows the hours when the
+ * change is asked for, and shows the finished picture under reduced motion. It claims nothing about a
  * customer: the caption says it is an example, and the address is the pattern
  * every new site gets. The sentence is the one the box beside it suggests.
  * The picture is hidden from assistive tech; the caption says what it shows.
