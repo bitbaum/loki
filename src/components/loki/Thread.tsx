@@ -7,6 +7,7 @@ import { AnswerMarkdown } from "./AnswerMarkdown";
 import { readReplies } from "@/lib/loki/replies";
 import { projectSwitches } from "@/lib/loki/project-switches";
 import type { LiveTurn } from "@/hooks/use-loki-stream";
+import { useAnswerStart } from "@/hooks/use-answer-start";
 import { useLiveStatus } from "@/hooks/use-live-status";
 import { FollowUpRows, FollowUps } from "./FollowUps";
 import { MessageTurn } from "./MessageTurn";
@@ -77,7 +78,15 @@ export function Thread({
   // height measured after the first paint), re-armed by every new turn.
   const { scrollRef, endRef, following, onScroll, jumpToBottom } = useStickToBottom(
     [messages.length, live?.preview, live?.work.length, live?.steps.length, sending],
-    messages.length,
+    // Only the person's own turns: an answer that lands is not a reason to be
+    // taken away from what one is reading.
+    messages.filter((m) => m.role === "user").length,
+  );
+  useAnswerStart(
+    scrollRef,
+    live !== null,
+    `${messages.length}:${live?.preview.length ?? 0}:${live?.steps.length ?? 0}`,
+    following,
   );
   // "12s · Working on it" — the clock matters: without it forty seconds and
   // four minutes read as the same three dots (hooks/use-live-status).

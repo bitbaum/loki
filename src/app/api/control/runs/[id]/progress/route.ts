@@ -92,7 +92,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // Nor is silence at the builder's heavy-step lock idleness: the session is
   // waiting its turn for a typecheck or a test run, or running one.
   const busy = isRunBusy(body.busy) ? body.busy : null;
-  const working = isWorkingBeat({ outputBytes, blocked, busy });
+  const quietMs = lastOutputAt === null ? null : Date.now() - Date.parse(lastOutputAt);
+  const working = isWorkingBeat({ outputBytes, blocked, busy, quietMs });
   const logMs = typeof body.lastLogAt === "string" ? Date.parse(body.lastLogAt) : NaN;
   const lastLogAt = Number.isFinite(logMs)
     ? new Date(Math.min(logMs, Date.now())).toISOString()

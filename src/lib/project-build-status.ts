@@ -18,10 +18,14 @@
  *  - An open run is not a running agent. The run above stayed "open" for 104
  *    minutes while nothing happened. Past a short grace window, an open run
  *    with no fresh runtime observation is a dispatch that nobody picked up.
+ *  - A run that is still in the queue was picked up: it waits, and the queue
+ *    knows for what (lib/queue-wait). "Nobody picked it up" stood over two
+ *    jobs a builder was holding for a free place (24 Dec 2026).
  */
 import { humanStep } from "@/lib/execution-status";
 import type { ProjectState } from "@/db/schema/project-states";
 import type { RepoCommit } from "@/lib/github-commits";
+import type { QueueWait } from "@/lib/queue-wait";
 import { isRuntimeObservationFresh } from "@/lib/project-session";
 import { MINUTE_MS } from "@/lib/constants/time";
 import { isRunProgressFresh } from "@/lib/run-progress";
@@ -33,6 +37,7 @@ type StateLike = Pick<
 >;
 
 type RunLike = {
+  id?: string;
   startedAt: Date;
   finishedAt: Date | null;
   outcome: string | null;
@@ -45,6 +50,28 @@ type RunLike = {
  *  rather than starting. The runner heartbeats every 5 minutes; three missed
  *  beats is no longer "warming up". */
 export const BUILD_QUEUED_GRACE_MS = 15 * MINUTE_MS;
+
+/** Why a run has not started, as the queue says it (lib/queue-wait). */
+export type RunWait = {
+  line: string;
+  /** Its place in line, 1 = next; null when it stands in none. */
+  position: number | null;
+  /** A computer took it and nothing opened: it will not start by itself. */
+  stuck: boolean;
+};
+
+/** The waits of an account's open runs, by run id. */
+export function runWaits(
+  starts: readonly { runId: string | null; wait: QueueWait }[],
+): Record<string, RunWait> {
+  return Object.fromEntries(
+    starts.flatMap(({ runId, wait }) =>
+      runId
+        ? [[runId, { line: wait.line, position: wait.position, stuck: wait.code === "no_lane" }]]
+        : [],
+    ),
+  );
+}
 
 export type LastAttempt = {
   /** `outcome` when the run has one, else its terminal state. */
@@ -67,7 +94,7 @@ export type BuildStatus =
   /** A runner observed an agent on this project within the offline threshold. */
   | { kind: "building"; sinceMs: number | null; label: string | null }
   /** Dispatched moments ago; no runtime observation yet. */
-  | { kind: "queued"; sinceMs: number }
+  | { kind: "queued"; sinceMs: number; wait?: RunWait }
   /** The open run's agent is waiting on a person (a question, a sign-in) or
    *  stopped before finishing — the same reading Feedback and Watch give. */
   | { kind: "needs_you"; sinceMs: number; question: string }
@@ -80,9 +107,11 @@ export function deriveBuildStatus(input: {
   state: StateLike | null | undefined;
   runs: RunLike[];
   commits: RepoCommit[] | null | undefined;
+  /** Why the runs that have not started wait (runWaits). */
+  waits?: Readonly<Record<string, RunWait>>;
   nowMs: number;
 }): BuildStatus {
-  const { state, runs, commits, nowMs } = input;
+  const { state, runs, commits, waits, nowMs } = input;
 
   // A live agent process is not a live build. Once a run CLOSES, Claude Code
   // sits at its prompt with the process still up, so the runner keeps
@@ -107,9 +136,12 @@ export function deriveBuildStatus(input: {
     };
   }
 
-  const open = runs
+  const waitOf = (run: RunLike) => (run.id ? waits?.[run.id] : undefined);
+  const opened = runs
     .filter((run) => !run.finishedAt)
-    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+  // One that has started says more than a newer one that waits behind it.
+  const open = opened.find((run) => !waitOf(run)) ?? opened[0];
   if (open) {
     const sinceMs = open.startedAt.getTime();
     // The run's own record outranks the process scan: a sealed agent runs in
@@ -148,7 +180,9 @@ export function deriveBuildStatus(input: {
     // A request that reached an agent which then went silent is not one
     // "nobody picked up": Watch said the agent went quiet while this page
     // said nobody came, for the same run (2026-10-22).
-    const delivered = typeof p.deliveredAt === "string";
+    const delivered = typeof p.deliveredAt === "string" || typeof p.lastProgressAt === "string";
+    const wait = delivered ? undefined : waitOf(open);
+    if (wait) return { kind: "queued", sinceMs, wait };
     return nowMs - sinceMs < BUILD_QUEUED_GRACE_MS
       ? { kind: "queued", sinceMs }
       : { kind: "stalled", sinceMs, ...(delivered ? { delivered: true } : {}) };

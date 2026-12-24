@@ -14,6 +14,7 @@
 import { isPersonTab } from "@/lib/home-terminal";
 import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
+import { QUIET_COMMAND_MAX_MS } from "@/lib/run-progress";
 
 /** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
 export const LANES_WORKING_MAX_DEFAULT = 2;
@@ -269,6 +270,18 @@ export const LANE_WORKING_QUIET_MS = 120_000;
 /** Give recently active lanes time to sit at a prompt without losing their place. */
 export const LANE_LIVE_QUIET_MS = 10 * 60_000;
 
+/**
+ * Who holds a place. A session at work holds a working one, and "at work" is
+ * shown by what it printed: in the last two minutes, or in the last hour with
+ * a command of its own or a heavy step still going. After that it is open,
+ * not working, whatever is kept in its folder.
+ *
+ * A container whose last output nobody knows (a runner restart forgets its
+ * sessions while their containers live on) is dated from its start. It
+ * counted as printing right now for as long as it existed, so two of them
+ * held both places and queued work never started. The memory reading covers
+ * what such a container uses.
+ */
 export function laneOccupancy(
   lanes: LaneContainer[],
   session: AdmissionInput["session"],
@@ -278,12 +291,26 @@ export function laneOccupancy(
   let working = 0;
   for (const lane of lanes) {
     if (!laneIsLive(lane) || isPersonTab(lane.tab)) continue;
-    // An unknown or unanswering container still takes a place.
-    const last = lane.tab && lane.state === "running" ? session.lastOutputAt(lane.tab) : null;
-    const quiet = last === null ? 0 : now - last;
-    const protectedWork = lane.tab && quiet >= LANE_WORKING_QUIET_MS && session.kept(lane.tab);
-    if (protectedWork || quiet < LANE_LIVE_QUIET_MS) running += 1;
-    if (protectedWork || quiet < LANE_WORKING_QUIET_MS) working += 1;
+    // One that does not answer is the watchdog's to judge (box-watch); until
+    // it has, it takes a place.
+    if (lane.state === "unanswering") {
+      running += 1;
+      working += 1;
+      continue;
+    }
+    const last = (lane.tab ? session.lastOutputAt(lane.tab) : null) ?? lane.startedAt;
+    if (last === null) {
+      running += 1;
+      continue;
+    }
+    const quiet = now - last;
+    const atWork =
+      lane.tab !== null &&
+      quiet >= LANE_WORKING_QUIET_MS &&
+      quiet < QUIET_COMMAND_MAX_MS &&
+      session.kept(lane.tab);
+    if (atWork || quiet < LANE_LIVE_QUIET_MS) running += 1;
+    if (atWork || quiet < LANE_WORKING_QUIET_MS) working += 1;
   }
   return { running, working };
 }

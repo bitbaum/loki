@@ -10,6 +10,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { computePageNow } from "../../src/lib/compute/page-now";
+import { workNow } from "../../src/lib/status/work-now";
 import { openStage, smallTapTargets, stageErrors } from "./lib/render-fixture";
 
 const WALK_DIR = process.env.WALK_DIR;
@@ -63,6 +65,7 @@ const machines = {
   capacity: null,
   ciJobs: [],
   ciError: null,
+  now: computePageNow({ work: workNow(null), ciJobs: [], ciRead: true, capacity: null }),
   restartWaiting: ["Checkout redesign"] as string[] | null,
   productLimits: [],
   readAt: at,

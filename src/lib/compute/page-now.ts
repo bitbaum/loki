@@ -1,17 +1,11 @@
 /**
  * The three answers at the top of Compute, from one reading (R75, R94).
- * Sessions, GitHub checks and waiting work are counted here so the page
- * cannot say both "nothing is running" and "37 jobs are running".
+ * What works and waits comes from lib/status/work-now, as everywhere else;
+ * GitHub's checks are added here, so the page cannot say both "nothing is
+ * running" and "37 jobs are running".
  */
 import type { CapacitySummary } from "@/lib/compute/capacity";
-import { groupSessions, type GroupableSession } from "@/lib/compute/session-groups";
-
-export type PageMachine = {
-  id: string;
-  name: string;
-  online: boolean;
-  sessions: readonly GroupableSession[];
-};
+import { workingWords, workName, type WorkNow } from "@/lib/status/work-now";
 
 export type PageCiJob = {
   conclusion: string | null;
@@ -22,7 +16,8 @@ export type WaitingGroup = {
   name: string;
   count: number;
   why: string;
-  href: string;
+  /** Null for one started outside Loki: there is no screen of it here. */
+  href: string | null;
 };
 
 export type ComputePageNow = {
@@ -39,63 +34,76 @@ export type ComputePageNow = {
 const liveCi = (job: PageCiJob) => !job.conclusion && job.status !== "completed";
 
 export function computePageNow(input: {
-  machines: readonly PageMachine[];
+  /** What works and waits now (lib/status/work-now). */
+  work: WorkNow;
   ciJobs: readonly PageCiJob[];
   ciRead: boolean;
   capacity: CapacitySummary | null;
-  outsideCount?: number;
+  /** Each machine's working places taken, as the builder itself counts them
+   *  when it decides whether a new start may begin. */
+  places?: readonly { name: string; online: boolean; placesTaken?: number | null }[];
 }): ComputePageNow {
-  const working: Array<{ name: string; machine: string; tool: string | null }> = [];
+  const { work } = input;
+  const working = workingWords(work);
   const waitingMap = new Map<string, WaitingGroup>();
-
-  for (const machine of input.machines) {
-    if (!machine.online) continue;
-    for (const session of groupSessions(machine.sessions)) {
-      if (session.state === "working") {
-        working.push({
-          name: session.count > 1 ? `${session.name} · ${session.count}` : session.name,
-          machine: machine.name,
-          tool: session.aiTool,
-        });
-      } else if (session.state === "waiting") {
-        const key = `${session.name}|${machine.name}`;
-        const prev = waitingMap.get(key);
-        if (prev) prev.count += session.count;
-        else
-          waitingMap.set(key, {
-            name: session.name,
-            count: session.count,
-            why: `Waiting for your answer on ${machine.name}`,
-            href: `/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`,
-          });
-      }
-    }
+  for (const entry of work.waiting) {
+    const name = workName(entry);
+    const key = `${name}|${entry.machine ?? ""}|${entry.line}`;
+    const prev = waitingMap.get(key);
+    if (prev) prev.count += 1;
+    else
+      waitingMap.set(key, {
+        name,
+        count: 1,
+        why: entry.machine ? `${entry.line}, on ${entry.machine}` : entry.line,
+        href: entry.tab === null ? null : entry.href,
+      });
   }
 
   const ciLive = input.ciJobs.filter(liveCi).length;
-  const running = working.length > 0 || ciLive > 0;
+  const running = working !== null || ciLive > 0;
   const waiting = [...waitingMap.values()];
 
+  const waits = work.waiting.length;
+  const waitsWords = `${waits} ${waits === 1 ? "session waits" : "sessions wait"} for you`;
+
   let runningLine: string;
-  if (working.length > 0) {
-    const first = working[0]!;
-    const on = [first.tool, first.machine].filter(Boolean).join(" on ");
-    const more = working.length > 1 ? `, and ${working.length - 1} more` : "";
+  if (working) {
     const github =
       ciLive > 0 ? ` ${ciLive} ${ciLive === 1 ? "check runs" : "checks run"} on GitHub.` : "";
-    runningLine = `${first.name}${on ? ` · ${on}` : ""}${more}.${github}`.replace(/\.\./g, ".");
+    runningLine = `Working now: ${working}.${github}`;
   } else if (ciLive > 0) {
     runningLine = `No AI tool is working. ${ciLive} ${ciLive === 1 ? "check runs" : "checks run"} on GitHub.`;
   } else if (!input.ciRead) {
     runningLine =
       waiting.length > 0
-        ? `Nothing is running on your machines. Whether GitHub runs something could not be read. ${waiting.length} ${waiting.length === 1 ? "session waits" : "sessions wait"}.`
+        ? `Nothing is running on your machines. Whether GitHub runs something could not be read. ${waitsWords}.`
         : "Nothing is running on your machines. Whether GitHub runs something could not be read.";
   } else if (waiting.length > 0) {
-    runningLine = `Nothing is running anywhere. ${waiting.length} ${waiting.length === 1 ? "session waits" : "sessions wait"}.`;
+    runningLine = `Nothing is running anywhere. ${waitsWords}.`;
   } else {
     runningLine = "Nothing is running anywhere.";
   }
+
+  // The builder counts a session as holding a place for a while after it last
+  // worked. "Nothing is running" beside a job told "2 of 2 working" was both
+  // counts, each without the other.
+  if (!working) {
+    const holder = input.places?.find((m) => m.online && (m.placesTaken ?? 0) > 0);
+    if (holder) {
+      const n = holder.placesTaken ?? 0;
+      runningLine = [
+        `No AI tool is working now, but ${n} ${n === 1 ? "session" : "sessions"} on ${holder.name} still ${n === 1 ? "holds a place" : "hold places"} there.`,
+        ciLive > 0 ? `${ciLive} ${ciLive === 1 ? "check runs" : "checks run"} on GitHub.` : null,
+        waits > 0 ? `${waitsWords}.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+  const starts = work.queued.length;
+  if (starts > 0)
+    runningLine = `${runningLine} ${starts} ${starts === 1 ? "job waits" : "jobs wait"} to start.`;
 
   const cap = input.capacity;
   const worksLine = cap
@@ -128,10 +136,12 @@ export function computePageNow(input: {
 
   const nextLine = cap?.next ?? "Where the next job would go has not been read yet.";
 
-  const outside = input.outsideCount ?? 0;
+  const outside = [work.working, work.waiting, work.silent, work.idle]
+    .flat()
+    .filter((e) => e.outside).length;
   const outsideLine =
     outside > 0
-      ? `${outside} AI ${outside === 1 ? "tool is" : "tools are"} running that Loki did not start. They are not sessions you can open here.`
+      ? `${outside} open ${outside === 1 ? "session was" : "sessions were"} not started by Loki. ${outside === 1 ? "It opens in its" : "They open in their"} own terminal, not here.`
       : null;
 
   return {

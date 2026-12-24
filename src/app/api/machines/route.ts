@@ -1,6 +1,8 @@
 import { splitUnnamed } from "@/lib/machines/session-rows";
 import { groupSessions } from "@/lib/compute/session-groups";
 import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
+import { readStatus } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
 import { failedCheckWords } from "@/lib/compute/tool-check";
 import { newModelsLine } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
@@ -40,8 +42,10 @@ import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/li
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
 import { limitLines } from "@/lib/agents/tool-limits";
+import { toolStateLabel } from "@/lib/tool-state-label";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { builderSlotWaitLine } from "@/lib/execution-status";
-import { timeAgo } from "@/lib/dates";
+import { formatViewerDateTime, timeAgo } from "@/lib/dates";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
@@ -56,6 +60,8 @@ import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
 import { toolUseLine } from "@/lib/machines/tool-use";
 import { failedWords } from "@/lib/ci-failed-tests";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
+import { memoryGauge, type MemoryGauge } from "@/lib/session-memory";
+import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCapacity(userId: string): Promise<CapacitySummary> {
@@ -237,6 +243,8 @@ export type MachineCard = {
   toolsChecked?: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
+  /** Working places taken, as the builder counts them for admission. */
+  placesTaken?: number | null;
   /** Processes nobody can name: "7 Claude Code processes, state not reported". */
   unnamedSessions?: string[];
   /** The last cleanup, or null for none yet; absent where Loki cannot clean
@@ -251,6 +259,8 @@ export type MachineCard = {
 export type MachineSession = {
   tab: string;
   name: string;
+  /** What it holds now against what it may hold; null when not measured. */
+  memory?: MemoryGauge | null;
   aiTool: string | null;
   model: string | null;
   state: SessionStatus["state"];
@@ -319,6 +329,7 @@ export type MachinesResponse = {
     conclusion: string | null;
     failed?: string[];
     running?: string[];
+    baseWarning?: string | null;
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
@@ -349,21 +360,12 @@ function gpuFields(
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
-/** "10 Dec, 07:20" in the owner's zone, for when a tool last answered. */
-const SHORT_WHEN = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Zurich",
-});
-const shortWhen = (iso: string) => SHORT_WHEN.format(new Date(iso));
-
 /** One AI tool's row in a person's words (the panel speaks to operators). */
 function toolRow(
   row: PanelRowView,
   entry: ProviderInventoryEntry | null,
   toolsOn: readonly string[],
+  timeZone: string,
 ): MachineTool {
   const switchable = (SWITCHABLE_AI_TOOLS as readonly string[]).includes(row.id);
   const on = !switchable || toolsOn.includes(row.id);
@@ -386,19 +388,9 @@ function toolRow(
   const status =
     s.state === "expires"
       ? `Ready until ${DAY.format(new Date(s.expiresAt))}`
-      : s.state === "signed_in"
-        ? "Available"
-        : s.state === "signed_out"
-          ? "Not signed in"
-          : s.state === "not_installed"
-            ? "Not installed"
-            : s.state === "quota"
-              ? "Out of limit"
-              : s.state === "error"
-                ? failedCheckWords(entry?.probe?.detail).status
-                : s.state === "off"
-                  ? "Turned off"
-                  : "Not checked yet";
+      : s.state === "error"
+        ? failedCheckWords(entry?.probe?.detail).status
+        : toolStateLabel(s.state);
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -428,11 +420,19 @@ function toolRow(
                 : row.warn && s.state !== "expires"
                   ? (row.note ?? null)
                   : signInHere,
-    switchable,
+    // Off because its program was put aside on the machine: the account's own
+    // switch cannot bring it back, so no button says "Turn off" beside "Turned off".
+    switchable: switchable && s.state !== "off",
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
     ...(entry?.installed && (works || s.state === "quota")
-      ? { limits: limitLines({ id: row.id, label: row.label, limits: entry.limits }, Date.now()) }
+      ? {
+          limits: limitLines(
+            { id: row.id, label: row.label, limits: entry.limits },
+            Date.now(),
+            timeZone,
+          ),
+        }
       : {}),
   };
 }
@@ -475,17 +475,51 @@ function staleCheck(
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
  * Every account sees only its own: its computers, its Hetzner key's servers.
  */
+/** Each session on a machine: what it is, its AI tool, its state, its memory. */
+function sessionRowsOf(
+  named: readonly SessionStatus[],
+  panes: readonly PaneRecord[],
+  clock: (at: number) => string,
+): MachineSession[] {
+  return groupSessions(
+    named.map((s) => ({
+      tab: s.tab,
+      name: sessionDisplayName(s.tab, s.label),
+      aiTool: s.aiTool,
+      model: s.model,
+      state: s.state,
+      line: sessionLine(s, s.since ? clock(Date.parse(s.since)) : null),
+    })),
+  ).map((s) => ({
+    tab: s.tab,
+    name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
+    aiTool: s.aiTool,
+    model: s.model,
+    state: s.state as SessionStatus["state"],
+    line: s.line,
+    count: s.count,
+    memory:
+      s.count === 1
+        ? memoryGauge(panes.find((p) => p.tab === s.tab && p.paneIndex === 0)?.memory)
+        : null,
+  }));
+}
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [snapshots, presence, access, key, toolsOn, known] = await Promise.all([
+  const [snapshots, presence, access, key, toolsOn, known, prefs] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     getHetznerKey(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
     modelsAsKnown().catch(() => []),
+    getUserPreferences(userId).catch(() => null),
   ]);
+  const timeZone = getActiveTimezone(prefs);
+  /** "10 Dec, 07:20" in the person's own zone, for when a tool last answered. */
+  const shortWhen = (iso: string) => formatViewerDateTime(iso, timeZone);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
     ? "operator"
@@ -523,6 +557,7 @@ export async function GET() {
         row,
         snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
         toolsOn,
+        timeZone,
       );
       const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
       // A state a person can act on says what to do, not "not checked yet"
@@ -631,24 +666,8 @@ export async function GET() {
       memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
       healCheck: seesReadings ? info?.healCheck : undefined,
       unnamedSessions: sessions.unnamed,
-      sessionRows: groupSessions(
-        sessions.named.map((s) => ({
-          tab: s.tab,
-          name: sessionDisplayName(s.tab, s.label),
-          aiTool: s.aiTool,
-          model: s.model,
-          state: s.state,
-          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
-        })),
-      ).map((s) => ({
-        tab: s.tab,
-        name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
-        aiTool: s.aiTool,
-        model: s.model,
-        state: s.state as SessionStatus["state"],
-        line: s.line,
-        count: s.count,
-      })),
+      placesTaken: seesReadings ? (info?.capacity?.lanes.working ?? null) : null,
+      sessionRows: sessionRowsOf(sessions.named, snap?.panes ?? [], ownerClock),
       ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
       ...(seesReadings && info?.containers
         ? {
@@ -731,36 +750,22 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const [ciRead, capacity] = await Promise.all([
+  const [ciRead, capacity, accountStatus] = await Promise.all([
     readCiJobs(userId).catch(() => ({
       jobs: [] as CiJob[],
       error: "GitHub could not be read, so CI jobs are not shown.",
     })),
     readCapacity(userId).catch(() => null),
+    // The same reading every other page uses for what runs now.
+    readStatus(userId, now),
   ]);
   const ciJobs = ciRead.jobs;
   const pageNow = computePageNow({
-    machines: shown.map((m) => ({
-      id: m.id,
-      name: m.name,
-      online: m.online,
-      sessions: m.sessionRows,
-    })),
+    work: workNow(accountStatus),
+    places: shown,
     ciJobs,
     ciRead: !ciRead.error,
     capacity,
-    outsideCount: shown.reduce((n, m) => n + (m.unnamedSessions?.length ? 1 : 0), 0)
-      ? shown.reduce((n, m) => {
-          const line = m.unnamedSessions ?? [];
-          return (
-            n +
-            line.reduce((sum, text) => {
-              const count = Number.parseInt(text, 10);
-              return sum + (Number.isFinite(count) ? count : 0);
-            }, 0)
-          );
-        }, 0)
-      : 0,
   });
   const body: MachinesResponse = {
     role,
@@ -783,12 +788,15 @@ export async function GET() {
     ciError: ciRead.error,
     capacity,
     now: pageNow,
-    productLimits: [...PRODUCT_LIMITS],
+    // The live products are the operator's: nobody else is told their names.
+    productLimits: operator ? [...PRODUCT_LIMITS] : [],
     restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
-    productSwap:
-      snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
-      snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??
-      [],
+    // The server's own readings are the operator's to see, like its disk.
+    productSwap: operator
+      ? (snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
+        snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??
+        [])
+      : [],
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

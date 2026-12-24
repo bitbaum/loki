@@ -54,6 +54,11 @@ const ALLOWED: { file: string; fragment: string; why: string }[] = [
     why: "runAuthedGit: written out only through redactSecrets on the next lines",
   },
   {
+    file: "src/lib/agent-execution/base-branch-fetch.ts",
+    fragment: ".then((r) => r.stdout.trim())",
+    why: "git's branch name and yes/no answers, parsed as values; failures go through redactedErrorText",
+  },
+  {
     file: "desktop/src/main/salvage-ship.ts",
     fragment: ".stdout.trim()",
     why: "git/gh stdout parsed as values (branch, sha, PR url); failures go through commandFailure, which redacts",

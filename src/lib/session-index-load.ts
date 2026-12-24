@@ -20,6 +20,7 @@ import {
 } from "@/lib/session-index";
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
+import { taskNotResumeWords } from "@/lib/session-end";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { isSameModel } from "@/lib/session-settings";
 import { sessionTitleFor } from "@/lib/session-model";
@@ -29,8 +30,9 @@ import { listLevelChanges } from "@/db/queries/control-audit-events";
 import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
-import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
-import path from "path";
+import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
+import { toolQuotaOf } from "@/lib/agents/tool-limits";
+import { toolPaidBy } from "@/lib/machines/tool-facts";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -47,6 +49,12 @@ export type SessionIndexRow = SessionRecord & {
   providerName?: string | null;
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
+  /** "Subscription" or "Your own key"; null when its machine has not said. */
+  paidBy?: string | null;
+  /** When its AI tool's used-up limit starts again (ISO), while it waits for that. */
+  limitBackAt?: string | null;
+  /** The plan item it builds, when it was started for one. */
+  prdItem?: string | null;
   activity?: SessionActivity | null;
   /** Its permission level changed while it ran, newest first. */
   levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
@@ -66,26 +74,11 @@ export async function loadSessionIndex(
     listWaitingStarts(userId, now).catch(() => []),
     listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
   ]);
-  const projectFolders: Record<string, string> = {};
-  for (const p of projects) {
-    // A known project always has a folder: the stored path, or the box
-    // checkout kickoff writes (`LOKI_BOX_DEV_ROOT/<slug>`). Substrata's
-    // Earlier rows said "folder unknown" on 22 Dec 2026 while
-    // /home/ubuntu/dev/substrata existed, because dirPath was empty.
-    const folder =
-      p.dirPath?.trim() ||
-      (p.slug?.trim() ? path.join(BOX_DEV_ROOT, p.slug.trim()) : null) ||
-      (p.name?.trim() ? path.join(BOX_DEV_ROOT, p.name.trim().toLowerCase()) : null);
-    if (!folder) continue;
-    if (p.name) {
-      projectFolders[p.name] = folder;
-      projectFolders[p.name.toLowerCase()] = folder;
-    }
-    if (p.slug) {
-      projectFolders[p.slug] = folder;
-      projectFolders[p.slug.toLowerCase()] = folder;
-    }
-  }
+  const projectFolders = projectFoldersByMachine(projects);
+  const foldersOn = (machine: string): Readonly<Record<string, string>> =>
+    machine === "cloud" || machine === "local" ? projectFolders[machine] : {};
+  const machineOf = (r: (typeof runs)[number]) =>
+    r.payload?.ranOn?.channel ?? r.payload?.oneOffChannel ?? null;
   const indexRuns: IndexRun[] = runs.map((r) => ({
     id: r.id,
     projectKey: r.projectKey ?? "",
@@ -94,12 +87,17 @@ export async function loadSessionIndex(
     finishedAt: r.finishedAt ?? null,
     outcome: r.outcome ?? null,
     sessionTab: r.payload?.sessionTab ?? null,
-    channel: r.payload?.oneOffChannel ?? null,
+    channel: machineOf(r),
     model: r.payload?.model ?? null,
     title: r.payload?.sessionTitle ?? null,
     error: r.payload?.error ?? null,
     delivered: Boolean(r.payload?.deliveredAt),
-    folder: r.projectPath || r.payload?.projectPath || null,
+    folder: runFolderOn(
+      machineOf(r) ?? "cloud",
+      r.projectKey ?? "",
+      r.projectPath || r.payload?.projectPath || null,
+      projectFolders,
+    ),
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
     prdItem: r.payload?.prdBuild?.item ?? null,
     routeReason: r.payload?.routeReason ?? null,
@@ -130,18 +128,17 @@ export async function loadSessionIndex(
     })),
     now,
   });
+  const toolOf = (machine: string, provider: string | null) =>
+    snapshots.find((s) => s.channel === machine)?.providerInventory?.find((p) => p.id === provider);
   const authOf = (machine: string, provider: string | null) => {
     if (!provider) return "unknown";
-    const inventory = snapshots.find((s) => s.channel === machine)?.providerInventory;
-    const entry = inventory?.find((p) => p.id === provider);
+    const entry = toolOf(machine, provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   /** Whether this session's limit will last until it resets, with numbers (R86). */
   const budgetOf = (r: SessionRecord): SessionBudget | null => {
     if (!r.provider || !r.liveness.startsWith("live")) return null;
-    const entry = snapshots
-      .find((s) => s.channel === r.machine)
-      ?.providerInventory?.find((p) => p.id === r.provider);
+    const entry = toolOf(r.machine, r.provider);
     if (!entry?.limits) return null;
     const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
     if (advice.kind !== "warn") return null;
@@ -156,6 +153,11 @@ export async function loadSessionIndex(
         isSameModel(r.model ?? undefined, run.payload.model),
       ),
     };
+  };
+  const limitBackAtOf = (r: SessionRecord): string | null => {
+    const entry = r.waitingReason === "limit" ? toolOf(r.machine, r.provider) : undefined;
+    const at = entry ? toolQuotaOf(entry, now).resetsAt : null;
+    return at && at > now ? new Date(at).toISOString() : null;
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {
@@ -182,12 +184,14 @@ export async function loadSessionIndex(
       const fromPrompt = prompt
         ? sessionTitleFor({ request: prompt.customPrompt ?? prompt.resolvedPrompt })
         : undefined;
-      const fromRun = run?.payload?.sessionTitle ?? null;
+      // The newest of its runs may be a resume, whose words are Loki's own; an
+      // earlier one still has what the person asked for.
+      const fromRun = taskNotResumeWords(run?.payload?.sessionTitle) ?? titleOfRuns(r.tab, runs);
       const fromPrd = run?.payload?.prdBuild?.item ? `PRD ${run.payload.prdBuild.item}` : null;
       const fromBranch = run?.payload?.branches?.[0] ?? null;
       // A name the person typed stays. A stored prompt that was cut short
       // may still be recovered; a recovered prompt never replaces a typed name.
-      const stored = r.title?.trim() || null;
+      const stored = taskNotResumeWords(r.title);
       const title =
         stored && !looksTruncated(stored)
           ? stored
@@ -200,12 +204,17 @@ export async function loadSessionIndex(
         runId: r.runId ?? run?.id ?? null,
         title,
         folder:
-          (r.folder && r.folder.includes("/") ? r.folder : null) ||
-          prompt?.projectPath ||
-          run?.projectPath ||
-          projectFolders[r.projectKey] ||
-          projectFolders[r.projectKey.toLowerCase()] ||
-          (r.tab?.toLowerCase() === "loki-home" ? os.homedir() : null) ||
+          [
+            r.folder,
+            ...[prompt?.projectPath, run?.projectPath].map((f) =>
+              runFolderOn(r.machine, r.projectKey, f ?? null, projectFolders),
+            ),
+          ]
+            // "workspace:<name>" is a reference for the builder, not a folder.
+            .find((f) => f?.includes("/")) ||
+          foldersOn(r.machine)[r.projectKey.toLowerCase()] ||
+          // This server's own home is the cloud builder's, no other machine's.
+          (r.tab?.toLowerCase() === "loki-home" && r.machine === "cloud" ? os.homedir() : null) ||
           null,
       };
     }),
@@ -222,6 +231,9 @@ export async function loadSessionIndex(
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
     budget: budgetOf(r),
+    paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
+    limitBackAt: limitBackAtOf(r),
+    prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),
     levelChanges: levels
@@ -241,6 +253,20 @@ export async function loadSessionIndex(
         )
       : null,
   }));
+}
+
+/** The first real title among one tab's runs, newest first. */
+function titleOfRuns(
+  tab: string | null,
+  runs: Awaited<ReturnType<typeof listRunsForSessionIndex>>,
+): string | null {
+  if (!tab) return null;
+  for (const run of runs) {
+    if (run.payload?.sessionTab?.toLowerCase() !== tab.toLowerCase()) continue;
+    const title = taskNotResumeWords(run.payload.sessionTitle);
+    if (title) return title;
+  }
+  return null;
 }
 
 function waitingStartRow(s: WaitingStart): SessionRecord {

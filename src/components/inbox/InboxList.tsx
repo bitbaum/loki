@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { refreshInboxCount } from "@/hooks/use-inbox-count";
 import { useCallback, useState } from "react";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
@@ -175,7 +176,7 @@ export function InboxList() {
   // until the person closes it; a phone starts on the list.
   const [pickedId, setPickedId] = useState<string | null | undefined>(undefined);
   const closePicked = useCallback(() => setPickedId(null), []);
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery(WIDE_QUERY);
   const [span, setSpan] = useState<Span>("all");
   const [testsShown, setTestsShown] = useState(false);
 

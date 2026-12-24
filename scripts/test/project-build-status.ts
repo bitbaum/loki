@@ -9,7 +9,10 @@ import {
   deriveBuildStatus,
   isBuildActive,
   projectStateKeys,
+  runWaits,
 } from "@/lib/project-build-status";
+import { projectStateSentence } from "@/lib/project-state-sentence";
+import { queueWait } from "@/lib/queue-wait";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { MINUTE_MS } from "@/lib/constants/time";
 
@@ -153,6 +156,54 @@ eq(
   { kind: "stalled", sinceMs: NOW - (graceMinutes + 1) * MINUTE_MS },
   "open run past the grace window with no runtime → stalled",
 );
+
+// One the queue still holds is waiting, however long, and says for what.
+{
+  const wait = queueWait({
+    now: NOW,
+    createdAt: NOW - 49 * MINUTE_MS,
+    claimedAt: null,
+    executedAt: null,
+    delivered: false,
+    heldFor: "builder-full",
+    heldLane: { reason: "working-full", detail: "2 of 2 working" },
+    connected: true,
+    laneOpen: false,
+    position: 1,
+  })!;
+  const waits = runWaits([{ runId: "r1", wait }]);
+  const held = { ...run({ startedMinutesAgo: 49 }), id: "r1" };
+  const status = deriveBuildStatus({ state: null, runs: [held], commits: null, waits, nowMs: NOW });
+  eq(status.kind, "queued", "a run held for a place → waiting, never stalled");
+  const said = projectStateSentence(status);
+  eq(said.headline, "Waiting to start", "the page says it waits");
+  eq(/2 of 2 working/.test(said.detail) && /Next in line/.test(said.detail), true, "and for what");
+  eq(/nobody|picked/.test(`${said.headline} ${said.detail}`), false, "never that nobody came");
+
+  const working = {
+    ...run({ startedMinutesAgo: 90 }),
+    id: "r0",
+    payload: { lastProgressAt: at(1).toISOString() },
+  };
+  eq(
+    deriveBuildStatus({ state: null, runs: [held, working], commits: null, waits, nowMs: NOW })
+      .kind,
+    "building",
+    "one that works outranks a newer one that waits behind it",
+  );
+
+  const stuck = { ...wait, code: "no_lane" as const, line: "No session opened." };
+  const dead = projectStateSentence({
+    kind: "queued",
+    sinceMs: NOW,
+    wait: runWaits([{ runId: "r1", wait: stuck }]).r1,
+  });
+  eq(
+    [dead.headline, dead.waitingOnYou],
+    ["It did not start", true],
+    "a start that failed asks you",
+  );
+}
 
 // A request an agent received and then went silent on is "stalled" too, but it
 // is not "nobody picked it up" — Watch says the agent went quiet.

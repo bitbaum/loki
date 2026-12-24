@@ -217,6 +217,37 @@ between_runs fc-ws-cccccccccccccccccccccccc "$OPEN" 60 \
 between_runs "" "$OPEN" 5000 \
   && no "a session with no name was called between tasks" \
   || ok "a session whose name cannot be read holds the restart"
+
+# 2026-12-24: three sessions idle for over an hour held a release back, because
+# the relay of an open session is never quiet. The runner's report of the
+# screen says so; either sign is enough, and no sign at all is not.
+SCREENS=$'fc-ws-cccccccccccccccccccccccc'
+gone_quiet fc-ws-cccccccccccccccccccccccc 0 "$SCREENS" \
+  && ok "a chatty relay with a still screen has gone quiet" \
+  || no "a still screen does not count as quiet"
+gone_quiet fc-ws-dddddddddddddddddddddddd "$QUIET_SECS" "" \
+  && ok "a quiet relay has gone quiet without a report of its screen" \
+  || no "a quiet relay no longer counts"
+gone_quiet fc-ws-dddddddddddddddddddddddd 0 "$SCREENS" \
+  && no "another session's still screen let this one through" \
+  || ok "a session nothing calls quiet holds the restart"
+gone_quiet fc-ws-dddddddddddddddddddddddd "" "" \
+  && no "a session nothing is known about was called quiet" \
+  || ok "a session nothing is known about holds the restart"
+gone_quiet "" "$QUIET_SECS" "$SCREENS" \
+  && no "a session with no name was called quiet" \
+  || ok "a nameless session is never quiet"
+HOME_BOX="fc-ws-$(printf 'runner:loki-home' | sha256sum | cut -c1-24)"
+sealed_home_terminal "$HOME_BOX" \
+  && ok "the sealed home terminal never holds the restart" \
+  || no "the sealed home terminal is not recognised"
+{ sealed_home_terminal "" || sealed_home_terminal fc-ws-cccccccccccccccccccccccc; } \
+  && no "another session was taken for the home terminal" \
+  || ok "another session is not the home terminal"
+grep -q 'between_runs "$name" "$open" .* && gone_quiet "$name" "$quiet" "$screens"' "$SCRIPT" \
+  && ok "a still screen lets a restart through only between runs" \
+  || no "count_agents no longer asks both between_runs and gone_quiet"
+
 grep -q 'open="$(open_run_containers)" && open_ok=1' "$SCRIPT" \
   && ok "count_agents reads the open runs, and keeps the old rule when it cannot" \
   || no "count_agents does not read the open runs"
@@ -259,5 +290,12 @@ PROC_ROOT="$fake" home_terminal 11 \
 [ "$(PROC_ROOT="$fake" session_name 11)" = heidi ] \
   && ok "a waiting session is named by its tab" \
   || no "a waiting session has no name"
+mkdir -p "$fake/12"
+printf 'HOME=%s\0LOKI_TAB=loki-home\0' "$fake/home/u" > "$fake/12/environ"
+ln -s "$fake/work" "$fake/12/cwd"
+PROC_ROOT="$fake" home_terminal 12 \
+  && ok "the home terminal is recognised in another folder too" \
+  || no "the home terminal in another folder holds the restart"
 rm -rf "$fake"
-
+# The checks above run after the summary; they count as well.
+[ "$FAIL" -eq 0 ]

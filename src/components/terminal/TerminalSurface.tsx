@@ -27,11 +27,12 @@ import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
 import { SessionMemoryNotice } from "./SessionMemory";
+import { SessionRanOut } from "./SessionRanOut";
 import { SessionSignIn } from "./SessionSignIn";
-import { sessionWhereLine } from "@/lib/session-place";
+import { sessionToolLine, sessionToolName, sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
-import { useOpenNames, useSessionStrip } from "./use-session-index";
+import { startedToolOf, useOpenNames, useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
@@ -154,10 +155,12 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
 
   const honesty = toolbarHonesty(terminalHonesty({ source, gatedMessage, presence, tabs, local }));
 
-  const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab, {
-    channel,
-    isShell: rawTab,
-  });
+  const { agents, tabContext, activeAgentId, termView } = useSessionAgent(
+    context,
+    activeTab,
+    { channel, isShell: rawTab },
+    startedToolOf(sessions, activeTab, source),
+  );
   // Fall back per session without changing the saved view.
   const [noTranscript, setNoTranscript] = useState<ReadonlySet<string>>(() => new Set());
   const transcriptMissing = activeTab !== null && noTranscript.has(activeTab);
@@ -233,7 +236,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const sessionName = isHome ? "Home terminal" : headerTitle;
   const fixTarget = useFixTarget(activeTab && sessionName, sendReported);
   const headerAgent =
-    agentShown && agentName(activeStrip?.badge, context?.agents.agents, agentShown);
+    agentShown &&
+    (sessionToolName(activeSession?.provider) ??
+      agentName(activeStrip?.badge, context?.agents.agents, agentShown));
+  // Tool, model and effort in the words its row uses (R35).
+  const toolLine = activeSession?.provider ? sessionToolLine(activeSession) : headerAgent || null;
   const launchProps = sessionLaunchProps({
     context,
     agents,
@@ -274,7 +281,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       />
     ) : null;
   const where = sessionWhereLine({
-    tool: headerAgent || null,
+    tool: toolLine,
     machine: machineNameFor(machineNames, source),
     folder: activeSession?.folder ?? tabContext?.dir,
     branch: activeSession?.branch,
@@ -283,6 +290,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     <TerminalMobileHeader
       title={headerTitle}
       agent={headerAgent}
+      runsOn={toolLine}
       state={headerState}
       status={activeStrip?.status ?? null}
       activityLabel={activityLabel}
@@ -384,7 +392,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         onViewChange={canSwitchView ? setView : undefined}
         viewOptions={switchViews}
         agentSwitch={!quiet}
-        model={activeSession?.model ?? null}
+        model={activeSession?.model ? modelLabel(activeSession.model) : null}
         memory={activeSession?.memory}
       />
     ) : undefined;
@@ -433,6 +441,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         sendKey={sendReported}
       />
       <SessionSignIn session={activeSession} channel={channel} />
+      <SessionRanOut
+        session={activeSession}
+        onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
+      />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}
@@ -451,16 +463,6 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
               onAllProjects: launchProps && !quiet ? () => setNewSessionOpen(true) : undefined,
               quiet,
               browser: termView.browserAvailable ? termView : null,
-              lastEnded:
-                sessions.find(
-                  (s) =>
-                    s.liveness === "ended_resumable" &&
-                    Boolean(s.ended?.unexpected || s.stopped) &&
-                    (!(initialTab ?? fleetProject) ||
-                      s.tab?.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase() ||
-                      s.projectKey.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase()),
-                ) ?? null,
-              sessions,
               onResumed: refreshSessions,
             }}
           >

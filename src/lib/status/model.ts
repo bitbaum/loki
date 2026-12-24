@@ -38,6 +38,7 @@ import {
   type SessionCensus,
 } from "@/lib/agents/session-census";
 import { modelLabel } from "@/lib/claude-transcript";
+import type { OpenRunState } from "@/lib/open-run-state";
 import { explicitlySignedOut } from "@/lib/agents/provider-words";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
@@ -75,6 +76,8 @@ export type StatusSnapshot = {
     waiting?: string;
     lastOutputAt?: string;
     heavyLockWaitSince?: string;
+    /** At its own heavy step, whose output goes to a file. */
+    heavyLockSince?: string;
   }>;
   /** Null when the runner sent no inventory. */
   aiTools: Array<{
@@ -99,7 +102,29 @@ export type SessionStatus = {
   /** From the session itself; null reads "not reported", never a default. */
   aiTool: string | null;
   model: string | null;
+  /** Started outside Loki: no screen here, only what the machine lists. */
+  outside?: boolean;
+  /** For one started outside: the project its folder belongs to, if any. */
+  project?: string | null;
 };
+
+/**
+ * The project an outside session's folder belongs to: the checkout's own
+ * name, also from inside one of its worktrees. A temporary or home folder is
+ * no project, and is never shown as one.
+ */
+export function projectOfFolder(folder: string | null | undefined): string | null {
+  if (!folder) return null;
+  const root = folder
+    .replace(/\\/g, "/")
+    .replace(/\/\.(?:claude|loki)\/worktrees\/.*$/, "")
+    .replace(/\/+$/, "");
+  if (/^(?:\/private)?\/(?:tmp|var|run)(?:\/|$)/.test(root)) return null;
+  // "/", "/root", "/home/name", "/Users/name", "C:/Users/name".
+  if (/^(?:[A-Za-z]:)?(?:\/(?:root|(?:home|Users)(?:\/[^/]+)?))?$/.test(root)) return null;
+  const name = root.split("/").at(-1) ?? "";
+  return name && !name.startsWith(".") ? name : null;
+}
 
 /**
  * How much of an AI tool is left. One shape wherever tools are listed
@@ -197,8 +222,8 @@ export function sessionStatusOf(
   const lastOutput = ms(pane.lastOutputAt);
   const waitingFor = WAITS_ON_PERSON.find((w) => w === pane.waiting) ?? null;
   if (waitingFor) return { ...base, state: "waiting", waitingFor, since: iso(lastOutput) };
-  // Waiting its turn for a heavy step prints nothing and is still working.
-  const queuedSince = ms(pane.heavyLockWaitSince);
+  // At a heavy step, or waiting its turn for one: quiet, and still working.
+  const queuedSince = ms(pane.heavyLockWaitSince) ?? ms(pane.heavyLockSince);
   if (pane.waiting === "ci" || queuedSince !== null)
     return { ...base, state: "working", waitingFor: null, since: iso(queuedSince ?? lastOutput) };
   if (lastOutput === null) return { ...base, state: "unknown", waitingFor: null, since: null };
@@ -293,6 +318,8 @@ export function sessionsOf(
       since: row.startedAt ? new Date(row.startedAt).toISOString() : null,
       aiTool: names[row.tool] ?? row.tool,
       model: null,
+      outside: true,
+      project: projectOfFolder(row.worktree ?? row.cwd),
     });
   }
   return merged;
@@ -456,20 +483,47 @@ export function memoryLine(
   return `${gbWords(m.memoryFreeMb * MB)} free of ${gbWords(m.memoryTotalMb * MB)}`;
 }
 
-/** A run an AI tool is working on now (lib/status/open-runs.ts). */
-export type WorkingRun = {
-  project: string;
-  /** Its terminal, so a run is never counted beside its own session. */
+/** A run that has not ended (lib/status/open-runs.ts). */
+export type OpenRun = {
+  id: string;
+  projectKey: string;
+  /** Its session, so a run is never counted beside its own session. */
   tab: string;
+  title: string | null;
   aiTool: string | null;
+  model: string | null;
   machine: string | null;
+  channel: string | null;
+  state: OpenRunState;
+  /** Why it stopped for a person, as its machine said it. */
+  blocked: string | null;
+  /** When it last reported work, or was handed to its session, ISO. */
+  heardAt: string | null;
+  startedAt: string;
+};
+
+/** A start somebody asked for that no session has taken yet. */
+export type QueuedStart = {
+  id: string;
+  tab: string;
+  channel: string | null;
+  title: string | null;
+  aiTool: string | null;
+  model: string | null;
+  machine: string | null;
+  runId: string | null;
+  askedAt: string;
+  /** Why it waits, in words. */
+  line: string;
 };
 
 export type Status = {
   machines: MachineStatus[];
   readAt: string;
-  /** Runs heard from lately. Absent from an answer that predates it. */
-  workingRuns?: WorkingRun[];
+  /** Runs that have not ended, newest first. Read through lib/status/work-now. */
+  openRuns?: OpenRun[];
+  /** Starts that wait their turn. Read through lib/status/work-now. */
+  queued?: QueuedStart[];
   /**
    * Who is looking: the owner sees Business and the Private area, a member
    * does not (redesign PRD 4.2, 5.3). Carried here because every menu already

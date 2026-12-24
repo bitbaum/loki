@@ -126,7 +126,7 @@ async function main() {
         "/inbox",
         "Inbox is one tap from the start screen's menu",
       );
-      assert.equal(resolvePlaceDirective(fresh.places), "tab");
+      assert.equal(resolvePlaceDirective(fresh.places), "hidden", "nothing floats on a phone");
       await mount("?c=00000000-0000-4000-8000-000000000001");
       await page.locator(".ui-loki-workspace").waitFor();
       const places = await page
@@ -134,8 +134,8 @@ async function main() {
         .evaluateAll((nodes) => nodes.map((e) => e.getAttribute("data-fc-place")));
       assert.equal(
         resolvePlaceDirective(places),
-        "tab",
-        "the app conversation keeps the launcher, as the slim edge tab — never hidden",
+        "hidden",
+        "nothing floats over a conversation; its menu has Report a problem",
       );
       // A long thread name is cut, not allowed to push the menu off a phone
       // (owner audit, 2026-11-12: the header grew to 578px at 390).

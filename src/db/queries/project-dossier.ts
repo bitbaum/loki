@@ -17,6 +17,7 @@
  * reads and the exact context an agent receives cannot drift apart.
  */
 import { DATED_CONTEXT_RULE, datedLine, type Dated } from "@/lib/context-packet/dated";
+import { cutAtLine } from "@/lib/context-packet/cut";
 import { getDataSiteSummary, type DataSiteSummary } from "@/db/queries/sites";
 import { listReporterFeedback } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
@@ -25,7 +26,8 @@ import { db } from "@/db";
 import { entities, userProjects } from "@/db/schema";
 import { and, eq, ilike } from "drizzle-orm";
 import { getProjectStateForProject } from "./project-states";
-import { projectStateKeys } from "@/lib/project-build-status";
+import { projectStateKeys, runWaits, type RunWait } from "@/lib/project-build-status";
+import { listWaitingStarts } from "./queue-wait";
 import { getProjectActivity, type ProjectActivityEvent } from "./activity";
 import {
   getProjectOrchestrationRuns,
@@ -77,6 +79,8 @@ export type ProjectDossier = {
   state: Awaited<ReturnType<typeof getProjectStateForProject>> | null;
   activity: ProjectActivityEvent[];
   runs: ProjectRunRow[];
+  /** Why its runs that have not started wait, by run id. */
+  waits?: Record<string, RunWait>;
   outcomes: RecentOutcome[];
   /** The runtime row (devLog lives on detail; this adds gitUrl/dirPath/OC link). */
   userProject: UserProject | null;
@@ -130,11 +134,12 @@ export async function getProjectDossier(
       : (await getUserById(ownerId).catch(() => null))?.name?.trim() || null;
   const projectKey = detail.project.name;
 
-  const [activity, runs, outcomes, userProject] = await Promise.all([
+  const [activity, runs, outcomes, userProject, starts] = await Promise.all([
     getProjectActivity(ownerId, projectKey, { days: 90, limit: 60 }).catch(() => []),
     getProjectOrchestrationRuns(ownerId, projectId, 25).catch(() => []),
     getRecentOutcomes(ownerId, projectKey, { limit: 10 }).catch(() => []),
     getUserProjectByEntityId(ownerId, projectId).catch(() => null),
+    listWaitingStarts(ownerId).catch(() => []),
   ]);
   // After userProject: the runner keys its row by the checkout directory, and
   // only the catalog row knows what that is.
@@ -176,6 +181,7 @@ export async function getProjectDossier(
     state,
     activity,
     runs,
+    waits: runWaits(starts),
     outcomes,
     userProject,
     dataSite,
@@ -222,6 +228,9 @@ export async function getSharedProjectDossier(token: string): Promise<SharedProj
   const dossier = await getProjectDossierByOwner(share.userId, share.projectId);
   return dossier ? { dossier, share } : null;
 }
+
+/** The most one dispatch pays for its project context. */
+const DOSSIER_MAX_CHARS = 9000;
 
 export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
   const { detail, userProject, state } = dossier;
@@ -295,7 +304,13 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
 
   // Fields the operator added themselves. See lib/project-custom-context.ts
   // for why only unregistered keys qualify.
-  lines.push(...operatorAddedContextLines(attrs));
+  const fieldDates = Object.fromEntries(
+    Object.entries(detail.attrMeta ?? {}).map(([key, meta]): [string, Dated] => [
+      key,
+      { changedAt: meta.updatedAt, reviewedAt: meta.reviewedAt ?? null },
+    ]),
+  );
+  lines.push(...operatorAddedContextLines(attrs, fieldDates, now));
 
   if (state) {
     lines.push("## Runtime");
@@ -361,5 +376,5 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
     }
   }
 
-  return lines.join("\n").slice(0, 9000);
+  return cutAtLine(lines.join("\n"), DOSSIER_MAX_CHARS);
 }

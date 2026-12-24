@@ -10,6 +10,7 @@
  */
 
 import { executionLineFor } from "@/lib/execution-status";
+import { timeLimitReason } from "@/lib/run-progress";
 
 const has = (text: string, ...needles: (string | RegExp)[]) =>
   needles.some((n) => (typeof n === "string" ? text.includes(n) : n.test(text)));
@@ -24,6 +25,8 @@ export function explainRunFailure(
   // A queue state is not a failure: say what it is, in the status model's words.
   const queued = executionLineFor(error);
   if (queued) return queued;
+  const ended = timeLimitReason(error);
+  if (ended) return ended;
   if (
     has(
       text,

@@ -1,4 +1,4 @@
-import { getUserPreferences } from "@/db/queries/user-preferences";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { getRuntimeSnapshot, getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { pickDispatchChannel } from "@/lib/execution-access";
@@ -126,6 +126,7 @@ export async function providerChoiceFor(
         inventory: snapshot.providerInventory,
         turnedOn,
         machineOnline: true,
+        timeZone: getActiveTimezone(prefs),
         liveTools: (snapshot.panes ?? []).flatMap((p) => (p.agentCli ? [p.agentCli] : [])),
       })
     : null;

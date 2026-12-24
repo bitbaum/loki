@@ -6,6 +6,23 @@
 // its first download while NEXT_PUBLIC_SENTRY_DSN was set nowhere (checked 15
 // Dec 2026: not in the build, not on the server), and it reported to nobody.
 import { redactInviteTokensDeep } from "@/lib/auth/invite-token-redact";
+import { installDomGuard } from "@/lib/dom-guard";
+
+// Before React starts: an element something else moved must not blank the page.
+installDomGuard((what) => {
+  void fetch("/api/debug-log", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      source: "dom-guard",
+      message: what.slice(0, 2000),
+      path: window.location.pathname.slice(0, 500),
+    }),
+    keepalive: true,
+  }).catch(() => {
+    /* the page goes on without the log */
+  });
+});
 
 type SentryModule = typeof import("@sentry/nextjs");
 let sentry: SentryModule | null = null;

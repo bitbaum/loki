@@ -333,8 +333,8 @@ function ChatEmpty({
         ? // Running, with no conversation Loki can read: never "not started" (R36).
           [`${agentLabel} is running`, "Its conversation cannot be read here. Open the terminal."]
         : [
-            `${agentLabel} hasn't started here yet`,
-            "Write below to begin, or open the terminal to view the live session.",
+            "No AI tool is running in this session",
+            "Open the terminal to look at it, or start a new session.",
           ]
     : connected
       ? // Only seen by a caller that does not take onUnavailable; the

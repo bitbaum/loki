@@ -97,6 +97,10 @@ for (const [route, file] of [
     // sheet — over the More sheet's close × (audit, 2026-11-12).
     "src/components/shell/CommandPalette.tsx",
     "src/components/shell/MobileNavSheet.tsx",
+    // The app's own phone frame: nothing floats over a page there, and
+    // reporting is a row of the More sheet (Help). From md up the marker is not
+    // rendered, so it says nothing.
+    "src/components/shell/MobileNav.tsx",
   ]);
   const walk = (dir: string): string[] =>
     readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>

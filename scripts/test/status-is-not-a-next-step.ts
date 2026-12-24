@@ -72,10 +72,8 @@ assert(
 const today = readFileSync(join(root, "src/db/queries/today.ts"), "utf8");
 const summary = today.slice(today.indexOf("export async function getFleetSummary"));
 assert(
-  /const running = Object\.keys\(await getOpenAgentTurnsByProject\(userId\)\)\.length/.test(
-    summary,
-  ),
-  "Today's running count must come from live agent turns, the source Control uses",
+  /workNow\(await readStatusOnce\(userId\)\)/.test(summary),
+  "Today's running count must come from the one reading every page uses",
 );
 
 console.log("✓ a status is not a next step, and Today's running agrees with Control");

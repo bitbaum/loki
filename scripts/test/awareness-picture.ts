@@ -3,7 +3,8 @@
  * Run: npx tsx scripts/test/awareness-picture.ts
  */
 import assert from "node:assert/strict";
-import { idleLine, isLiveWork, pictureOf, fact } from "../../src/lib/awareness/picture";
+import type { WorkEntry, WorkNow } from "../../src/lib/status/work-now";
+import { runningWords, pictureOf, fact } from "../../src/lib/awareness/picture";
 import { ciJobFromRun, shownCiJobs, unexpectedBase, withCiParts } from "../../src/lib/ci-jobs";
 import { failedTestsIn, failedWords } from "../../src/lib/ci-failed-tests";
 import { toolUseLine } from "../../src/lib/machines/tool-use";
@@ -21,10 +22,38 @@ const check = (name: string, fn: () => void) => {
   console.log(`  ✓ ${name}`);
 };
 
+const work = (...entries: WorkEntry[]): WorkNow => ({
+  machineOn: true,
+  lastSeen: null,
+  working: entries.filter((e) => e.state === "working"),
+  waiting: entries.filter((e) => e.state === "waiting"),
+  queued: entries.filter((e) => e.state === "queued"),
+  silent: entries.filter((e) => e.state === "silent"),
+  idle: entries.filter((e) => e.state === "idle"),
+});
+const entry = (project: string, state: WorkEntry["state"]): WorkEntry => ({
+  id: project,
+  state,
+  projectKey: project,
+  project: project.toUpperCase(),
+  title: "Fix the form",
+  aiTool: "Codex",
+  model: null,
+  machine: "Loki Cloud",
+  since: "2026-12-23T10:00:00Z",
+  line: state === "waiting" ? "Asking for permission" : "Working",
+  tab: project,
+  href: `/terminal?tab=${project}`,
+  outside: false,
+});
+
 check("nothing running is said, with what is waiting", () => {
-  assert.equal(idleLine(0, []), "Nothing is running anywhere.");
-  assert.match(idleLine(0, ["hold label"]), /1 session is waiting/);
-  assert.match(idleLine(2, []), /2 jobs are running/);
+  assert.equal(runningWords(work()), "Nothing is running right now.");
+  assert.equal(
+    runningWords(work(entry("a", "waiting"), entry("b", "queued"))),
+    "Nothing is running right now. In all, 1 waits for you, 1 is queued.",
+  );
+  assert.match(runningWords(work(entry("a", "working"))), /^Working now: A: Fix the form on Codex/);
 });
 
 check("an unread fact is unknown, never guessed", () => {
@@ -52,6 +81,12 @@ check("a CI run names the PR and the runner", () => {
 check("a PR against next is flagged", () => {
   assert.match(unexpectedBase("next") ?? "", /next/);
   assert.equal(unexpectedBase("main"), null);
+  assert.equal(unexpectedBase("master"), null);
+  const into = (ref: string) =>
+    ciJobFromRun("a/b", { id: 1, name: "CI", pull_requests: [{ number: 7, base: { ref } }] }, null)
+      ?.baseWarning;
+  assert.equal(into("next"), "goes into next, not main");
+  assert.equal(into("main"), null);
 });
 
 check("a snapshot copies uncommitted files to persistent storage", () => {
@@ -70,31 +105,12 @@ check("a snapshot copies uncommitted files to persistent storage", () => {
   if (snap.ok) assert.ok(snap.files.includes("b.txt"));
 });
 
-check("the picture joins sessions and says when nothing runs", () => {
-  const p = pictureOf({
-    now: new Date("2026-12-22T12:00:00Z"),
-    projects: [],
-    sessions: [],
-    tools: [],
-    waiting: ["usage limit until Thu"],
-  });
-  assert.equal(p.runningAnywhere, false);
-  assert.match(p.idleLine, /Nothing is running anywhere/);
-});
-
 check("a session waiting for an answer is not running", () => {
-  const session = { id: "a", project: "loki", tool: null, model: null, effort: null };
-  const at = (state: string) =>
-    pictureOf({
-      now: new Date("2026-12-22T12:00:00Z"),
-      projects: [],
-      sessions: [{ ...session, machine: "cloud", state, readAt: null }],
-      tools: [],
-      waiting: state === "waiting" ? ["loki: waiting for your answer"] : [],
-    });
+  const at = (state: WorkEntry["state"]) =>
+    pictureOf({ now: new Date(), projects: [], work: work(entry("a", state)), tools: [] });
   assert.equal(at("working").runningAnywhere, true);
   assert.equal(at("waiting").runningAnywhere, false);
-  assert.match(at("waiting").idleLine, /1 session is waiting/);
+  assert.match(at("waiting").idleLine, /1 waits for you/);
 });
 
 check("a CI run names the part that failed and a person's own runner", () => {
@@ -150,18 +166,6 @@ check("each AI tool works, waits or is idle", () => {
 
 check("the best next step: an answer, then a quiet session, then new work", () => {
   const at = "2026-12-23T10:00:00Z";
-  const session = (project: string, state: string) => ({
-    id: project,
-    project,
-    tool: "codex",
-    model: null,
-    effort: null,
-    machine: "cloud",
-    state,
-    readAt: at,
-    title: "Fix the form",
-    href: `/terminal?tab=${project}`,
-  });
   const project = (key: string, left: number) => ({
     key,
     done: fact(["R1"], "PRD", at, ""),
@@ -174,38 +178,28 @@ check("the best next step: an answer, then a quiet session, then new work", () =
     href: `/projects/${key}#prd`,
     next: { id: "R2", title: "Dark mode" },
   });
-  const picture = (sessions: ReturnType<typeof session>[]) =>
+  const picture = (...entries: WorkEntry[]) =>
     pictureOf({
       now: new Date(at),
       projects: [project("a", 9), project("b", 2)],
-      sessions,
+      work: work(...entries),
       tools: [],
-      waiting: [],
     });
   assert.equal(
-    bestNextStep(picture([session("a", "stalled"), session("b", "waiting")]))?.href,
+    bestNextStep(picture(entry("a", "silent"), entry("b", "waiting")))?.href,
     "/terminal?tab=b",
   );
-  assert.match(bestNextStep(picture([session("a", "stalled")]))!.title, /^Look at/);
+  assert.match(bestNextStep(picture(entry("a", "silent")))!.title, /^Look at/);
   // Closest to done first, but not where somebody works already.
-  assert.equal(bestNextStep(picture([]))?.href, "/projects/b#prd");
-  assert.equal(bestNextStep(picture([session("b", "working")]))?.href, "/projects/a#prd");
-  const words = pictureWords(picture([session("a", "working")]));
-  assert.match(words, /Project b: 1 item built, 2 left, next is R2 Dark mode/);
+  assert.equal(bestNextStep(picture())?.href, "/projects/b#prd");
+  assert.equal(bestNextStep(picture(entry("b", "working")))?.href, "/projects/a#prd");
+  const words = pictureWords(picture(entry("a", "working")), "America/New_York");
+  assert.match(words, /Project B: 1 item built, 2 left, next is Dark mode/);
+  // On the reader's clock, and nothing a server would say.
+  assert.match(words, /since Wed 23 Dec 05:00/);
+  assert.doesNotMatch(words, /UTC|\/tmp|\/home/);
   assert.ok(asksForPicture("What's going on?") && asksForPicture("how much quota is left"));
   assert.ok(!asksForPicture("Write a poem about winter"));
-});
-
-check("an ended session is not live work; one that runs outside Loki is", () => {
-  const row = { tab: "loki", liveness: "live_pty", state: "working", origin: "loki_pty" };
-  assert.equal(isLiveWork(row), true);
-  assert.equal(isLiveWork({ ...row, liveness: "ended_resumable", state: "waiting" }), false);
-  assert.equal(isLiveWork({ ...row, liveness: "waiting_start", state: "queued" }), false);
-  // Started in a person's own terminal: no tab here, filed with the ended.
-  const own = { tab: null, liveness: "ended_resumable", origin: "hook_reported" };
-  assert.equal(isLiveWork({ ...own, state: "working" }), true);
-  assert.equal(isLiveWork({ ...own, state: "done" }), false);
-  assert.equal(isLiveWork({ ...own, origin: "loki_pty", state: "working" }), false);
 });
 
 console.log(`awareness-picture: ${n} checks ok`);

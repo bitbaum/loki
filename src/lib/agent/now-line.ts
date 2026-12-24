@@ -11,7 +11,8 @@
  */
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 
-function isTimeZone(tz: string | null | undefined): tz is string {
+/** A zone name this server knows; anything a browser sends is checked here. */
+export function isTimeZone(tz: string | null | undefined): tz is string {
   if (!tz?.trim()) return false;
   try {
     new Intl.DateTimeFormat("en-GB", { timeZone: tz.trim() });
@@ -52,5 +53,5 @@ export function nowLine(now: Date, timeZone: string): string {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(now);
-  return `\n\nIt is now ${when} where the operator is (${tz}). Work out "today", "tomorrow", "tonight", "Monday" and "next week" from this yourself and write the actual date; never ask the operator for a date you can work out.`;
+  return `\n\nIt is now ${when} where the operator is (${tz}). Work out "today", "tomorrow", "tonight", "Monday" and "next week" from this yourself and write the actual date; every time in the records is already on this clock, so give it as it stands and name no time zone; never ask the operator for a date you can work out.`;
 }

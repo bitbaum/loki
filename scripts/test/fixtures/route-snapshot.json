@@ -82,6 +82,7 @@
     "/api/control/activity handler",
     "/api/control/agent handler",
     "/api/control/auto-continue handler",
+    "/api/control/carry-on handler",
     "/api/control/chat-send handler",
     "/api/control/close-tab handler",
     "/api/control/commands handler",

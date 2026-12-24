@@ -27,7 +27,8 @@ import {
   sql,
 } from "drizzle-orm";
 import type { FailedCommand } from "@/lib/control-types";
-import { closeRunSuperseded, olderOpenRunSql } from "./orchestration-runs";
+import { closeRunSuperseded, olderOpenRunSql, reopenFailedRun } from "./orchestration-runs";
+import { RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
 import { closeIdleRunsAhead } from "./idle-run-close";
 import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { openShellSealState } from "@/lib/shell-key-lane";
@@ -665,6 +666,20 @@ const notCancelled = () =>
   sql`coalesce(${pendingCommands.result}->>'warning', '') <> ${CANCELLED_WARNING}`;
 
 /**
+ * What waiting left on a command. Sent again with it, a command kept the first
+ * attempt's waiting time, and one that had used it up was refused at once.
+ */
+const HOLD_FACTS = [
+  "notBefore",
+  "heldFor",
+  "heldReason",
+  "heldLane",
+  "heldSince",
+  "offeredAt",
+  "yieldsTo",
+];
+
+/**
  * Re-enqueue a failed command. With `agent`, the same command for another
  * agent — the fix for "Grok is not installed on the cloud builder", which a
  * verbatim retry would repeat forever. The old agent's model goes with it:
@@ -695,19 +710,37 @@ export async function retryFailedCommand(
     )
     .limit(1);
   if (!row) return null;
-  const payload =
-    agent && row.payload && typeof row.payload === "object" && "agent" in row.payload
-      ? (() => {
-          const { model: _model, ...rest } = row.payload as Record<string, unknown>;
-          return { ...rest, agent };
-        })()
-      : row.payload;
+  const before = (row.payload ?? {}) as Record<string, unknown>;
+  const payload = Object.fromEntries(
+    Object.entries(before).filter(([key]) => !HOLD_FACTS.includes(key)),
+  );
+  if (agent && "agent" in payload) {
+    delete payload.model;
+    payload.agent = agent;
+  }
+  const runId = typeof payload.runId === "string" ? payload.runId : null;
+  if (runId) {
+    // Pressed twice, or already sent again elsewhere: it is in line once.
+    const [waiting] = await db
+      .select({ id: pendingCommands.id })
+      .from(pendingCommands)
+      .where(
+        and(
+          eq(pendingCommands.userId, userId),
+          isNull(pendingCommands.executedAt),
+          sql`${pendingCommands.payload}->>'runId' = ${runId}`,
+        ),
+      )
+      .limit(1);
+    if (waiting) return waiting.id;
+    await reopenFailedRun(userId, runId);
+  }
   // A command that ran had its screenshots moved to the bucket
   // (lib/media/command-images.ts); a runner needs the bytes again.
   return enqueuePendingCommand({
     userId,
     type: row.type,
-    payload: await withAttachmentBytes(payload),
+    payload: await withAttachmentBytes(payload as NewPendingCommand["payload"]),
   });
 }
 
@@ -803,9 +836,9 @@ export async function purgeStalePendingCommands(userIds: string[]): Promise<numb
         // wedging the project.
         //
         // A queued command lives exactly as long as the run it belongs to, and
-        // not one minute longer: the reaper is what bounds it (60 min for a dead
-        // project, up to MAX_RUN_HOURS while an agent is genuinely alive), so
-        // this needs no second timer of its own. It used to carry one — a flat
+        // not one minute longer: the reaper is what bounds it
+        // (RUN_WAIT_MAX_HOURS while it waits, MAX_RUN_HOURS once an agent has it),
+        // so this needs no second timer of its own. It used to carry one — a flat
         // STALE_RUN_MINUTES from its own start — which did not match how long a
         // run may legitimately stay open. Real agent turns run for hours, so the
         // command was deleted at 60 min while the run ahead was still working
@@ -820,6 +853,15 @@ export async function purgeStalePendingCommands(userIds: string[]): Promise<numb
           WHERE own.id = (${pendingCommands.payload}->>'runId')::uuid
             AND own.finished_at IS NULL
         )
+      )`,
+        // A start held for a free place was seen by a builder and told to wait.
+        // A session started by hand has no run to speak for it, so it was
+        // deleted from the queue after 20 minutes without a word. An hour past
+        // the hold's own limit, so that the hold ends it, with its reason.
+        sql`NOT coalesce(
+        (${pendingCommands.payload}->>'heldSince')::timestamptz
+          > now() - interval '1 millisecond' * ${SLOT_HOLD_MAX_MS + 60 * 60_000},
+        false
       )`,
       ),
     )
@@ -1241,9 +1283,9 @@ export async function getLatestTranscriptRead(
 }
 
 /** How long a command held for a place waits before the builder tries again. */
-export const SLOT_HOLD_SECONDS = 45;
+export const SLOT_HOLD_SECONDS = 20;
 /** After this long without a place, the hold ends and the refusal stands. */
-export const SLOT_HOLD_MAX_MS = 6 * 60 * 60 * 1000;
+export const SLOT_HOLD_MAX_MS = RUN_WAIT_MAX_HOURS * 60 * 60 * 1000;
 
 /**
  * The builder was full: put the command back in the queue instead of failing
@@ -1264,11 +1306,11 @@ export async function holdCommandForSlot(
       claimedAt: null,
       payload: sql`${pendingCommands.payload}
         || jsonb_build_object(
-          'notBefore', to_char(now() + interval '1 second' * ${SLOT_HOLD_SECONDS}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+          'notBefore', to_char((now() + interval '1 second' * ${SLOT_HOLD_SECONDS}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
           'heldReason', ${redactSecrets(reason)}::text,
           'heldLane', ${JSON.stringify(laneHold && { ...laneHold, detail: redactSecrets(laneHold.detail) })}::jsonb,
-          'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+          'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })
     .where(
@@ -1312,27 +1354,6 @@ export async function countQueuedForMachine(input: {
       ),
     );
   return row?.count ?? 0;
-}
-
-/** Where a held command stands: how many held or waiting starts are ahead of
- *  it on the same builder (1 = next). */
-export async function slotQueuePosition(userId: string, id: string): Promise<number | null> {
-  const [row] = await db
-    .select({
-      position: sql<number>`(
-        SELECT count(*)::int + 1 FROM pending_commands o
-        WHERE o.user_id = ${userId}
-          AND o.executed_at IS NULL
-          AND o.type IN ('dispatch', 'launch_agent')
-          AND o.payload->>'heldFor' IS NOT NULL
-          AND o.created_at < ${pendingCommands.createdAt}
-          AND coalesce(o.payload->>'channel', '') = coalesce(${pendingCommands.payload}->>'channel', '')
-      )`,
-    })
-    .from(pendingCommands)
-    .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
-    .limit(1);
-  return row?.position ?? null;
 }
 
 /**

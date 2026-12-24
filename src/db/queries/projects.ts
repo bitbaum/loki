@@ -35,7 +35,8 @@ import { attrValuesFromMeta, fetchAttributesWithMetaByEntityIds, getOrgPeerIds }
 import { findProjectEntityByName } from "./project-merge";
 import { z } from "zod";
 import { AUTO_INJECT_MODE_VALUES, type AutoInjectMode } from "@/config/beacon";
-import { deriveBuildStatus } from "@/lib/project-build-status";
+import { deriveBuildStatus, runWaits } from "@/lib/project-build-status";
+import { listWaitingStarts } from "@/db/queries/queue-wait";
 import type { ProjectRunNow } from "@/lib/project-list-line";
 import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -455,8 +456,8 @@ export async function getProjectsLastDispatch(userId: string): Promise<Record<st
 
 /**
  * What is running on each project right now, for the /projects list: entity
- * id → "building" / "queued" / "needs_you" / "stalled". Projects with nothing running are
- * absent.
+ * id → "building" / "queued" / "needs_you" / "stalled" (nobody took it) / "quiet"
+ * (taken, then silent). Projects with nothing running are absent.
  *
  * The same answer the project page gives (lib/project-build-status), from the
  * same two sources — the runner's last observation and the run ledger — so a
@@ -472,9 +473,10 @@ export async function getProjectsRunNow(
   working: Record<string, WorkingSession>;
 }> {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000);
-  const [runs, states] = await Promise.all([
+  const [runs, states, starts] = await Promise.all([
     db
       .select({
+        id: orchestrationRuns.id,
         projectId: orchestrationRuns.projectId,
         adapter: orchestrationRuns.adapter,
         startedAt: orchestrationRuns.startedAt,
@@ -508,7 +510,9 @@ export async function getProjectsRunNow(
           eq(projectStates.agentRunning, true),
         ),
       ),
+    listWaitingStarts(userId).catch(() => []),
   ]);
+  const waits = runWaits(starts);
   const ids = new Set<string>();
   for (const r of runs) if (r.projectId) ids.add(r.projectId);
   for (const s of states) if (s.projectId) ids.add(s.projectId);
@@ -518,9 +522,11 @@ export async function getProjectsRunNow(
       state: states.find((s) => s.projectId === id) ?? null,
       runs: runs.filter((r) => r.projectId === id).map((r) => ({ ...r, summary: null })),
       commits: null,
+      waits,
       nowMs,
     });
-    if (status.kind !== "idle") out[id] = status.kind;
+    if (status.kind !== "idle")
+      out[id] = status.kind === "stalled" && status.delivered ? "quiet" : status.kind;
   }
   // Who is building, only where the row says "Building now": the open run's
   // AI tool, and the machine that took it when that was recorded.

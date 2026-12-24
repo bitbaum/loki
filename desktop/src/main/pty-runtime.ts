@@ -47,7 +47,7 @@ import {
 } from "./session-ends";
 import { oomKilledJustNow } from "./oom-watch";
 import { snapshotWorktree, stopKeptLine, type SnapshotResult } from "@/lib/session-snapshot";
-import type { SessionEndWhy } from "@/lib/session-end";
+import { endOfOwnExit, sessionEndUnexpected, type SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
 import { atUsageLimit } from "@/lib/handoff/limit-screen";
@@ -287,9 +287,7 @@ export async function launchAgentPty(
           ? null
           : closedOnPurpose.has(key)
             ? "closed"
-            : looksLikeAgentCapacityIssue(screen)
-              ? "quota"
-              : "crash";
+            : endOfOwnExit(e, looksLikeAgentCapacityIssue(screen));
       if (why) {
         recordSessionEnd({
           tab,
@@ -300,7 +298,7 @@ export async function launchAgentPty(
           provider: agentByTab.get(key) ?? undefined,
           projectKey: baseProjectKey(tab),
           task: started?.name,
-          wasWorking: why !== "closed",
+          wasWorking: why !== "closed" && why !== "exit",
           exitCode: e.exitCode ?? undefined,
           signal: e.signal,
           outOfMemory: why === "crash" && oomKilledJustNow(),
@@ -727,7 +725,7 @@ export async function terminatePty(
   // Closed on purpose: it must not come back after the next restart.
   // The end is still written down, so Earlier can say when and why, and
   // whether the uncommitted files were kept.
-  noteSessionEnd(tab, why, why !== "closed" && why !== "idle" && why !== "exit", {
+  noteSessionEnd(tab, why, sessionEndUnexpected(why, true), {
     filesKept: snap.ok,
     snapshotDir: snap.ok ? snap.dir : undefined,
     snapshotFailed: snap.ok ? undefined : snap.reason,

@@ -24,7 +24,7 @@ import { buildingNowLine, type WorkingSession } from "@/lib/project-working-sess
  */
 
 /** What is running on a project right now (lib/project-build-status kinds). */
-export type ProjectRunNow = "building" | "queued" | "needs_you" | "stalled";
+export type ProjectRunNow = "building" | "queued" | "needs_you" | "stalled" | "quiet";
 
 export type ProjectListTone = "negative" | "warning" | "positive" | null;
 
@@ -67,8 +67,10 @@ export function projectListLine(
   }
 
   if (runNow === "building") return { text: buildingNowLine(working), tone: "positive" };
-  if (runNow === "queued") return { text: "Starting", tone: "positive" };
+  if (runNow === "queued") return { text: "Waiting to start", tone: "positive" };
   if (runNow === "needs_you") return { text: "Needs you: the agent is waiting", tone: "warning" };
+  // Its AI tool got the request and then said nothing: that did start.
+  if (runNow === "quiet") return { text: "Went quiet: look at its session", tone: "warning" };
   if (runNow === "stalled") return { text: "Didn't start — try again", tone: "warning" };
 
   if (newNotes > 0)

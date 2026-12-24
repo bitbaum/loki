@@ -16,7 +16,8 @@
 import { makeFact, type Fact } from "@bitbaum/ai-kit/grounding";
 import type { ConversationListRow } from "@/db/queries/conversations";
 import { deriveThreadState } from "@/lib/loki/thread-state";
-import { agoLabel, excerpt, timeLabel } from "@/lib/agent/fact-utils";
+import { agoLabel, excerpt } from "@/lib/agent/fact-utils";
+import { timeLabel } from "@/lib/agent/when-labels";
 import { DAY_MS } from "@/lib/constants/time";
 
 /** How far back "recently" reaches for threads. */

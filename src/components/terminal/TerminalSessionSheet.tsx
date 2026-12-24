@@ -21,6 +21,7 @@ export type SheetTab = {
   id: string;
   label: string;
   badge?: string;
+  line?: string;
   status?: SessionStatus | null;
 };
 
@@ -124,7 +125,6 @@ export function TerminalSessionSheet({
       className="ui-sheet"
       labelledBy="session-sheet-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <h2 id="session-sheet-title" className="sr-only">
           Sessions
@@ -140,12 +140,12 @@ export function TerminalSessionSheet({
                   // Every row reads "Agent · state", the agent by name: two of
                   // five rows had no state and the agent was its id ("claude").
                   // No status from the stream means nothing is happening there.
-                  secondary={[
-                    badgeNames(tab.badge, agents),
-                    SESSION_STATUS_WORDS[tab.status ?? "idle"],
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  secondary={
+                    tab.line ??
+                    [badgeNames(tab.badge, agents), SESSION_STATUS_WORDS[tab.status ?? "idle"]]
+                      .filter(Boolean)
+                      .join(" · ")
+                  }
                   status={tab.status ? STATUS_DOT[tab.status] : undefined}
                   onClick={() => {
                     onSelectTab(tab.id);

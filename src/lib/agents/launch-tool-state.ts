@@ -55,17 +55,6 @@ export type LaunchToolView = {
   left?: number | null;
 };
 
-function formatWhen(iso: string): string {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return iso;
-  return new Date(t).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function modelsOf(
   spec: LaunchToolSpec,
   entry: ProviderInventoryEntry | null,
@@ -111,8 +100,9 @@ function outOfLimit<T extends { resetAt: string | null }>(
   base: T,
   limit: string,
   resetsAt: number | null,
+  timeZone: string | undefined,
 ) {
-  const back = formatReset(resetsAt);
+  const back = formatReset(resetsAt, timeZone);
   return {
     ...base,
     state: "out_of_limit" as const,
@@ -133,6 +123,8 @@ export function launchToolState(input: {
   machineOnline: boolean;
   /** Tools with a live session on this machine: a running Claude is not out of limit. */
   liveTools?: readonly string[];
+  /** The person's own zone, for the times it says. */
+  timeZone?: string;
 }): LaunchToolView {
   const { spec, entry, reported, turnedOn, machineOnline } = input;
   const live = (input.liveTools ?? []).includes(spec.id);
@@ -222,6 +214,7 @@ export function launchToolState(input: {
       base,
       limitName(null, tightestWindow(entry.limits, now)?.minutes),
       quota.resetsAt,
+      input.timeZone,
     );
   }
   if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail) && !live) {
@@ -242,10 +235,10 @@ export function launchToolState(input: {
         startable: true,
       };
     }
-    return outOfLimit(base, limitName(entry.probe.detail), resetAt);
+    return outOfLimit(base, limitName(entry.probe.detail), resetAt, input.timeZone);
   }
   if (entry.probe && !entry.probe.ok) {
-    const when = entry.probe.at ? formatWhen(entry.probe.at) : "an unknown time";
+    const when = formatReset(entry.probe.at, input.timeZone) ?? "at an unknown time";
     return {
       ...base,
       state: "check_failed",
@@ -275,6 +268,7 @@ export function launchToolsForMachine(input: {
   turnedOn: readonly string[];
   machineOnline: boolean;
   liveTools?: readonly string[];
+  timeZone?: string;
 }): LaunchToolView[] {
   const reported = Array.isArray(input.inventory);
   return LAUNCH_TOOLS.map((spec) =>
@@ -285,6 +279,7 @@ export function launchToolsForMachine(input: {
       turnedOn: input.turnedOn,
       machineOnline: input.machineOnline,
       liveTools: input.liveTools,
+      timeZone: input.timeZone,
     }),
   );
 }

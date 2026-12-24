@@ -1,3 +1,5 @@
+import { NOTHING_RUNNING, restWords, workingWords, type WorkNow } from "@/lib/status/work-now";
+
 /**
  * One live picture per account (R92): projects, sessions, compute and quota.
  * A fact that could not be read is unknown, never guessed. Each fact carries
@@ -19,22 +21,11 @@ export type AwarenessPicture = {
     /** Its PRD page, and the next item nothing has started. */
     href?: string | null;
     next?: { id: string; title: string } | null;
+    /** Why its plan is unknown, in words a person can read. */
+    unread?: string;
   }>;
-  sessions: Array<{
-    id: string;
-    project: string;
-    tool: string | null;
-    model: string | null;
-    effort: string | null;
-    machine: string;
-    state: string;
-    readAt: string | null;
-    title?: string | null;
-    folder?: string | null;
-    outside?: boolean;
-    /** Where it opens in Loki. */
-    href?: string | null;
-  }>;
+  /** What works, waits, is queued or went quiet (lib/status/work-now). */
+  work: WorkNow;
   tools: Array<{
     id: string;
     machine: string;
@@ -46,7 +37,6 @@ export type AwarenessPicture = {
   }>;
   runningAnywhere: boolean;
   idleLine: string;
-  waiting: string[];
 };
 
 export function fact<T>(
@@ -61,47 +51,26 @@ export function fact<T>(
   return { value, source, readAt, unknownWhy: null };
 }
 
-export function idleLine(running: number, waiting: readonly string[]): string {
-  if (running > 0) return `${running} ${running === 1 ? "job is" : "jobs are"} running.`;
-  if (waiting.length === 0) return "Nothing is running anywhere.";
-  return `Nothing is running anywhere. ${waiting.length} ${
-    waiting.length === 1 ? "session is" : "sessions are"
-  } waiting.`;
-}
-
-/**
- * Whether a session is live work. One Loki runs is live while its terminal is
- * open. One started outside Loki has no terminal here, so the index files it
- * with the ended ones even while it runs: its own state says which it is.
- */
-export function isLiveWork(s: {
-  tab: string | null;
-  liveness: string;
-  state: string;
-  origin: string;
-}): boolean {
-  if (s.liveness === "live_pty") return true;
-  const reported = s.origin === "hook_reported" || s.origin === "machine_reported";
-  return !s.tab && reported && s.state !== "done" && s.state !== "failed";
+/** What runs, in one or two sentences; the first is the same on every page. */
+export function runningWords(work: WorkNow): string {
+  const working = workingWords(work);
+  const rest = restWords(work);
+  if (!working) return rest ? `${NOTHING_RUNNING} In all, ${rest}.` : NOTHING_RUNNING;
+  return `Working now: ${working}.${rest ? ` Besides that, ${rest}.` : ""}`;
 }
 
 export function pictureOf(input: {
   now: Date;
   projects: AwarenessPicture["projects"];
-  sessions: AwarenessPicture["sessions"];
+  work: WorkNow;
   tools: AwarenessPicture["tools"];
-  waiting: string[];
 }): AwarenessPicture {
-  // One that waits for the person's answer is not running: it is the reason
-  // nothing is.
-  const running = input.sessions.filter((s) => s.state === "working").length;
   return {
     readAt: input.now.toISOString(),
     projects: input.projects,
-    sessions: input.sessions,
+    work: input.work,
     tools: input.tools,
-    runningAnywhere: running > 0,
-    idleLine: idleLine(running, input.waiting),
-    waiting: input.waiting,
+    runningAnywhere: input.work.working.length > 0,
+    idleLine: runningWords(input.work),
   };
 }

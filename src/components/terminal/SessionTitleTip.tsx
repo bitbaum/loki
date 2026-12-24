@@ -1,103 +1,59 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+
+/** One tip at a time: a second would lie over the first and hide a row. */
+const shownTip: { close: (() => void) | null } = { close: null };
+
+function showOnly(set: (open: boolean) => void) {
+  shownTip.close?.();
+  shownTip.close = () => set(false);
+  set(true);
+}
 
 /**
- * The short Earlier title, with the full task in a panel on hover, keyboard
- * focus and tap. The native title attribute is not enough: it never appears
- * on a phone, and a keyboard user cannot keep it open.
+ * A session's short title, with the whole task in a panel over the list while
+ * the pointer or the keyboard is on it. With `onOpen` the title is a button of
+ * its own; without, it sits inside its row's button and a press is the row's.
  */
 export function SessionTitleTip({
   short,
   full,
   className,
-  nested = false,
   onOpen,
 }: {
   short: string;
   full: string;
   className: string;
-  /** True when the title already sits inside a row button. */
-  nested?: boolean;
-  /** Opens the same session the row's Resume / Open button opens. */
   onOpen?: () => void;
 }) {
   const id = useId();
-  const root = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
-  const same = full === short;
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-
-  if (same && !onOpen) {
-    return <span className={className}>{short}</span>;
-  }
-
-  if (same && onOpen) {
-    return (
-      <button type="button" className={className} onClick={onOpen}>
-        {short}
-      </button>
-    );
-  }
-
+  const shown = open && full !== short;
   return (
     <span
-      ref={root}
       className="ui-term-title-tip"
-      onMouseEnter={() => setOpen(true)}
+      onMouseEnter={() => showOnly(setOpen)}
       onMouseLeave={() => setOpen(false)}
     >
-      {nested ? (
-        <span
-          className={className}
-          tabIndex={0}
-          aria-describedby={open ? id : undefined}
-          onFocus={() => setOpen(true)}
-          onBlur={(e) => {
-            if (!root.current?.contains(e.relatedTarget as Node)) setOpen(false);
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (onOpen) onOpen();
-            else setOpen(true);
-          }}
-        >
-          {short}
-        </span>
-      ) : (
+      {onOpen ? (
         <button
           type="button"
           className={className}
-          aria-describedby={open ? id : undefined}
-          aria-expanded={open}
-          onFocus={() => setOpen(true)}
-          onBlur={(e) => {
-            if (!root.current?.contains(e.relatedTarget as Node)) setOpen(false);
-          }}
-          onClick={() => {
-            if (onOpen) onOpen();
-            else setOpen(true);
-          }}
+          aria-describedby={shown ? id : undefined}
+          // Opening the list puts the focus on its first title: only a person
+          // moving with the keyboard asked to read it.
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && showOnly(setOpen)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          onClick={onOpen}
         >
           {short}
         </button>
+      ) : (
+        <span className={className}>{short}</span>
       )}
-      {open && (
+      {shown && (
         <span id={id} role="tooltip" className="ui-term-title-tip-panel">
           {full}
         </span>

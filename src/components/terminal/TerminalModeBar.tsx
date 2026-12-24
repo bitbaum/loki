@@ -37,6 +37,7 @@ function Segment<T extends string>({
           type="button"
           onClick={() => onChange(option.id)}
           title={option.hint}
+          aria-label={`Show sessions on ${option.label}`}
           aria-pressed={option.id === value}
           className={option.id === value ? "ui-chip-toggle-active" : "ui-chip-toggle"}
         >
@@ -141,8 +142,7 @@ export function TerminalSessionBar({
    *  where the row is the view switch alone: the agent is named in the
    *  session's own chip, and changed from its box. */
   agentSwitch?: boolean;
-  /** The model this session was started on, when known. Shown, not a
-   *  control: it is set when a session starts, never by typing `/model`. */
+  /** The model the session is on now, by its name, when known. */
   model?: string | null;
   /** What the session holds now, when its machine measures it. */
   memory?: SessionMemory | null;
@@ -157,7 +157,7 @@ export function TerminalSessionBar({
       {/* The model is part of the agent's name ("Claude · Opus"), not a tag of
           its own beside it: one control, not three shapes in a row (G, 7 Dec). */}
       {model && !agentSwitch && (
-        <span className="ui-tag ui-tag-neutral" title="The model this session was started on">
+        <span className="ui-tag ui-tag-neutral" title="The model this session is on">
           {model}
         </span>
       )}

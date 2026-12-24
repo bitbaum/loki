@@ -6,7 +6,13 @@
  */
 import assert from "node:assert/strict";
 import { healBrief, healPlan } from "@/lib/session-heal";
-import { endsToAnnounce, sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import {
+  endOfOwnExit,
+  endsToAnnounce,
+  sessionEndReason,
+  sessionEndUnexpected,
+  type SessionEnd,
+} from "@/lib/session-end";
 
 const now = Date.parse("2026-12-22T19:00:00Z");
 const end: SessionEnd = {
@@ -30,6 +36,19 @@ assert.equal(healPlan({ ...end, folder: undefined }, [], now).kind, "say");
 const three = [now - 1_000, now - 2_000, now - 3_000];
 assert.equal(healPlan(end, three, now).kind, "say", "stops retrying after three in an hour");
 assert.equal(healPlan(end, [now - 2 * 60 * 60_000, ...three.slice(1)], now).kind, "resume");
+
+// Leaving an AI tool is not a crash: nothing brings back what a person left.
+assert.equal(endOfOwnExit({ exitCode: 0 }, false), "exit");
+assert.equal(endOfOwnExit({ exitCode: 130 }, false), "exit", "left with Ctrl-C");
+assert.equal(endOfOwnExit({ exitCode: 137 }, false), "crash");
+assert.equal(endOfOwnExit({ exitCode: 0, signal: 9 }, false), "crash");
+assert.equal(endOfOwnExit({ exitCode: 0 }, true), "quota");
+// Closing Loki Desktop is the person's doing: listed with the reason, no alarm.
+assert.equal(sessionEndUnexpected("app-closed", true), false);
+assert.match(
+  sessionEndReason({ why: "app-closed", at: end.at }, now, "Europe/Zurich"),
+  /^Loki Desktop was closed today 19:57 and this session ended with it\.$/,
+);
 
 const brief = healBrief(end, { lastCommit: "abc1234 fix: x", uncommitted: [" M a.ts"] });
 for (const part of ["7.4 GB of 7.5 GB", end.folder!, "abc1234", "M a.ts", "finish the redesign"]) {

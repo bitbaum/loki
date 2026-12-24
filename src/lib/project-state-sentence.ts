@@ -22,6 +22,7 @@
 import type { BuildStatus, LastAttempt } from "@/lib/project-build-status";
 import { FIX_SHIP_STATE } from "@/lib/feedback/fix-shipping";
 import { formatDurationMinutes, timeAgo } from "@/lib/dates";
+import { placeInLine } from "@/lib/queue-wait";
 
 export type ProjectStateSentence = {
   /** The one line. Short, present tense, no identifiers. */
@@ -69,6 +70,17 @@ export function projectStateSentence(
         waitingOnYou: false,
       };
     case "queued":
+      if (status.wait) {
+        const place = status.wait.stuck ? null : placeInLine(status.wait.position);
+        return {
+          headline: status.wait.stuck ? "It did not start" : "Waiting to start",
+          detail: [`Sent ${ago(status.sinceMs)}.`, status.wait.line, place && `${place}.`]
+            .filter(Boolean)
+            .join(" "),
+          tone: status.wait.stuck ? "waiting" : "working",
+          waitingOnYou: status.wait.stuck,
+        };
+      }
       return {
         headline: "Queued, starts by itself",
         detail: `Sent ${ago(status.sinceMs)}. Waiting for a runner to pick it up.`,
