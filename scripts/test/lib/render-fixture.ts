@@ -152,6 +152,9 @@ export async function openStage(input: {
         isMobile: view.width < 768,
         hasTouch: view.width < 1024,
         colorScheme: view.theme,
+        // Nothing moves while it is measured: a 44 px button inside a sheet
+        // that is still sliding in reads as 43.99997 (two false alarms, 24 Dec).
+        reducedMotion: "reduce",
       });
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
