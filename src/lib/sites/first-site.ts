@@ -80,10 +80,14 @@ async function tellBuildEnding(
   }
 }
 
+/** After this long a lost build is history: closed, but no longer news to anyone. */
+const LOST_BUILD_NEWS_MS = 24 * 60 * 60_000;
+
 /** Close a build the server lost, and say so to the person who asked for it. */
 async function closeLostBuild(build: SiteBuild): Promise<SiteBuild | null> {
   const closed = await failRunningSiteBuild(build.id, FIRST_SITE_COPY.stale);
-  if (closed) await tellBuildEnding(closed, { status: "failed", error: FIRST_SITE_COPY.stale });
+  if (closed && Date.now() - closed.createdAt.getTime() < LOST_BUILD_NEWS_MS)
+    await tellBuildEnding(closed, { status: "failed", error: FIRST_SITE_COPY.stale });
   return closed;
 }
 
