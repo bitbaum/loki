@@ -10,6 +10,7 @@
  *                                       endpoint (lib/models/endpoint-guard.ts gates the URL);
  *                                       baseUrl omitted = change model, keep it
  *   PATCH  { order: [vendor, …] }     → re-order the chain
+ *   PATCH  { vendor, resting }        → keep the key without using it, or use it again
  *   DELETE { vendor }                 → forgets that vendor's key
  *
  * A key is never returned by any method; `keyHint` ("…abcd") is all a client
@@ -34,7 +35,7 @@ import { ownModelVerdict } from "@/lib/own-model-verdict";
 import { ownUsageByVendor } from "@/db/queries/own-model-usage";
 import {
   deleteOwnModel,
-  listOwnModels,
+  listKeptModels,
   ownModelSealSecret,
   reorderOwnModels,
   saveOwnModel,
@@ -42,6 +43,7 @@ import {
   setForOrangecat,
   setOrangecatMonthlyCallLimit,
   setOwnModelChoice,
+  setResting,
   type OwnModelSummary,
 } from "@/db/queries/user-model-keys";
 import { buildEngineFor } from "@/config/build-engines";
@@ -66,6 +68,7 @@ function view(summary: OwnModelSummary) {
     forOrangecat: summary.forOrangecat,
     orangecatMonthlyCallLimit: summary.orangecatMonthlyCallLimit,
     orangecatCallsThisMonth: summary.orangecatCallsThisMonth,
+    resting: summary.resting,
     // Which agent CLI this key can drive in a private builder, or null when
     // it powers chat only (config/build-engines.ts).
     buildEngine: buildEngineFor(summary.vendor)?.agent ?? null,
@@ -84,7 +87,7 @@ export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return jsonError("Unauthorized", 401);
   const [models, usage] = await Promise.all([
-    listOwnModels(userId),
+    listKeptModels(userId),
     ownUsageByVendor(userId).catch(() => []),
   ]);
   return jsonOk({
@@ -132,7 +135,7 @@ export async function PUT(req: NextRequest) {
         400,
       );
     }
-    return jsonOk({ models: (await listOwnModels(userId)).map(view) });
+    return jsonOk({ models: (await listKeptModels(userId)).map(view) });
   }
 
   let baseUrl: string | undefined;
@@ -161,7 +164,7 @@ export async function PUT(req: NextRequest) {
   await saveOwnModel(userId, config);
   const vendor = vendorById(config.vendor)!;
   return jsonOk({
-    models: (await listOwnModels(userId)).map(view),
+    models: (await listKeptModels(userId)).map(view),
     ...(verdict === "unfunded"
       ? {
           unfunded: {
@@ -181,6 +184,8 @@ const PatchBody = z.union([
   // "Also for your OrangeCat bots": Loki makes their model calls with this
   // key (lib/orangecat-model.ts); the key itself stays here.
   z.object({ vendor: Vendor, forOrangecat: z.boolean() }),
+  // "Keep it, but don't use it": nothing is asked on this key until it is switched back.
+  z.object({ vendor: Vendor, resting: z.boolean() }),
   z.object({
     vendor: Vendor,
     orangecatMonthlyCallLimit: z.number().int().min(0).max(1_000_000).nullable(),
@@ -192,6 +197,11 @@ export async function PATCH(req: NextRequest) {
   if (!userId) return jsonError("Unauthorized", 401);
   const body = await readJsonBody(req, PatchBody);
   if (body instanceof NextResponse) return body;
+  if ("resting" in body) {
+    const changed = await setResting(userId, body.vendor, body.resting);
+    if (!changed) return jsonError("That key is not stored, or is your plan's own.", 404);
+    return jsonOk({ model: view(changed) });
+  }
   if ("forBuilding" in body) {
     const changed = await setForBuilding(userId, body.vendor, body.forBuilding);
     if (!changed) return jsonError("That key cannot drive a runner, or is not stored.", 404);
@@ -225,5 +235,5 @@ export async function DELETE(req: NextRequest) {
     return jsonError("Your plan's AI time ends with the pass; nothing to remove.", 400);
   }
   await deleteOwnModel(userId, body.vendor);
-  return jsonOk({ models: (await listOwnModels(userId)).map(view) });
+  return jsonOk({ models: (await listKeptModels(userId)).map(view) });
 }

@@ -39,6 +39,19 @@ assert.match(
 );
 assert.match(queries, /const engine = row\.forBuilding \? buildEngineFor\(row\.vendor\) : null;/);
 
+// A key that is kept and not used is opened by nothing: not a chat turn (or
+// the test button, which asks the same way), a build, or an OrangeCat bot.
+const bodyOf = (name: string) => {
+  const from = queries.indexOf(`function ${name}(`);
+  assert.ok(from > 0, `${name} is still there`);
+  return queries.slice(from, queries.indexOf("\n}\n", from));
+};
+assert.match(bodyOf("getOwnModels"), /if \(row\.resting \|\|/);
+assert.match(bodyOf("listBuildEngineKeys"), /if \(row\.resting\) continue;/);
+assert.match(bodyOf("approvedOrangecatKey"), /eq\(userModelKeys\.resting, false\)/);
+assert.match(bodyOf("listOwnModels"), /filter\(\(m\) => !m\.resting\)/, "nobody is offered one");
+assert.equal(queries.split("openSecret(").length - 1, 3, "a new place that opens a key asks too");
+
 // The unit env file: the CLI's variable, quoted, nothing else.
 assert.equal(renderEnvFile([]), "", "no keys, an empty file");
 assert.equal(
