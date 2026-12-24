@@ -1,9 +1,11 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userProjects } from "@/db/schema";
+import { listLedgerRuns } from "@/db/queries/run-events";
 import { analyze } from "@/lib/analyzer/findings";
 import { GithubReadError, githubFetcher, readChanges } from "@/lib/analyzer/github";
 import type { Report } from "@/lib/analyzer/model";
+import { waitFindings } from "@/lib/analyzer/waits";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
@@ -12,6 +14,9 @@ import { getApiActor } from "@/lib/session";
 /**
  * GET /api/compute/analysis?project=<id>: where one project's shipping time
  * went over the last seven days (lib/analyzer; PRD compute-continuity R925).
+ *
+ * What slowed the project's sessions (lib/analyzer/waits; R139) is ranked in
+ * the same list, from Loki's own run ledger.
  *
  * Reads the caller's own projects and reads GitHub with the caller's own
  * sign-in. It changes nothing anywhere.
@@ -92,8 +97,16 @@ export async function GET(req: Request) {
     to: to.toISOString(),
   };
   try {
-    const { changes, isPrivate } = await readChanges(githubFetcher(token), project.repo, window);
-    const report = analyze(changes, { repo: project.repo, isPrivate, ...window });
+    const [{ changes, isPrivate }, runs] = await Promise.all([
+      readChanges(githubFetcher(token), project.repo, window),
+      // Half a report is better than none.
+      listLedgerRuns(actor.userId, project.name, new Date(window.from)).catch(() => []),
+    ]);
+    const report = analyze(
+      changes,
+      { repo: project.repo, isPrivate, ...window },
+      waitFindings(runs, { from: Date.parse(window.from), to: to.getTime() }),
+    );
     kept.set(key, { at: Date.now(), report });
     return reply({ projects, selected: project.id, report, reason: null, action: null });
   } catch (e) {

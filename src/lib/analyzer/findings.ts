@@ -52,6 +52,8 @@ const dayName = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slic
 export function analyze(
   changes: readonly Change[],
   meta: { repo: string; isPrivate: boolean | null; from: string; to: string },
+  /** What slowed the project's sessions (waits.ts), ranked with the rest. */
+  sessions: readonly Finding[] = [],
 ): Report {
   const merged = changes.filter((c) => c.mergedAt);
   const abandoned = changes.filter((c) => c.closedAt && !c.mergedAt);
@@ -270,7 +272,7 @@ export function analyze(
   }
 
   // Worst first: measured time, then the ones with a count only, in the order found.
-  const ranked = findings
+  const ranked = [...findings, ...sessions]
     .map((f, i) => ({ f, i }))
     .sort((a, b) => (b.f.lostSeconds ?? -1) - (a.f.lostSeconds ?? -1) || a.i - b.i)
     .map((x) => x.f);
@@ -301,6 +303,7 @@ export function analyze(
     notMeasured: [
       "Run time is how long each run lasted from start to end. Jobs inside a run work side by side, so machine time is higher.",
       "When the new version went live is not in these records.",
+      "Sessions that were not started through Loki, and sessions working side by side: their waits are added up.",
       "Work done twice, such as the same app built by two jobs, is not detected yet.",
     ],
   };
