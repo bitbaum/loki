@@ -149,7 +149,7 @@ export async function executeInject(
         ok: false,
         mode: "queued",
         code: "fresh-session-unavailable",
-        error: await freshSessionRefusal(userId, payload),
+        error: await freshSessionRefusal(userId, payload, channel ?? null),
       };
     }
     const commandId = dir
@@ -203,6 +203,7 @@ async function freshSessionRefusal(
     projectKey?: string;
     runId?: string;
   },
+  channel: string | null,
 ): Promise<string> {
   const name = payload.projectKey ?? "this project";
   if (!payload.dir || !payload.projectKey) {
@@ -211,11 +212,14 @@ async function freshSessionRefusal(
   if (!payload.runId) {
     return `A fresh session needs a tracked run, and this request has none. Nothing was sent to the project's own session.`;
   }
-  const open = await countOpenParallelLanes(userId, payload.projectKey, payload.runId).catch(
-    () => null,
-  );
+  const open = await countOpenParallelLanes(
+    userId,
+    payload.projectKey,
+    payload.runId,
+    channel,
+  ).catch(() => null);
   if (open !== null && open >= MAX_PARALLEL_LANES_PER_PROJECT) {
-    return `${name} already has ${MAX_PARALLEL_LANES_PER_PROJECT} extra sessions open; a fresh one can start when one of them closes. Nothing was sent to the project's own session.`;
+    return `${name} already has ${MAX_PARALLEL_LANES_PER_PROJECT} extra sessions open${channel === "cloud" ? " on Loki Cloud" : channel === "local" ? " on your computer" : ""}; a fresh one can start when one of them closes. Nothing was sent to the project's own session.`;
   }
   return `Loki could not set up a fresh session for ${name} just now. Nothing was sent to the project's own session; send it again in a moment.`;
 }

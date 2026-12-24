@@ -2,7 +2,7 @@ import type { ActivityEvent } from "@/lib/activity-events";
 import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
 import { titleFor, type ProjectNames } from "./activity-shared";
-import { plainLine, watchHref } from "./activity-words";
+import { askTitle, watchHref } from "./activity-words";
 import { CancelRunButton } from "./CancelRunButton";
 
 /** "4 min" / "1h 5m" — minutes only: a seconds count reads as jitter. */
@@ -56,39 +56,39 @@ export function RunningNowCard({
     <Section title={title}>
       <List aria-label={title}>
         {running.map((event) => {
-          const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
+          const what = askTitle(event);
           return (
             <ListRow
               key={event.id}
               href={watchHref(event, names)}
               status="positive"
-              title={titleFor(names, event.projectKey)}
-              secondary={`Working for ${runningFor(event.occurredAt, now)} · ${what}`}
+              title={what}
+              secondary={`Working for ${runningFor(event.occurredAt, now)} · ${titleFor(names, event.projectKey)}`}
               menu={cancel(event)}
             />
           );
         })}
         {quiet.map((event) => {
-          const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
+          const what = askTitle(event);
           return (
             <ListRow
               key={event.id}
               href={watchHref(event, names)}
               status="warning"
-              title={titleFor(names, event.projectKey)}
-              secondary={`Stopped answering · ${what}`}
+              title={what}
+              secondary={`Stopped answering · ${titleFor(names, event.projectKey)}`}
               menu={cancel(event)}
             />
           );
         })}
         {queued.map((event) => {
-          const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
+          const what = askTitle(event);
           return (
             <ListRow
               key={event.id}
               href={watchHref(event, names)}
-              title={titleFor(names, event.projectKey)}
-              secondary={`Queued · ${event.waitingFor ?? "Waiting for a computer."} ${what}`}
+              title={what}
+              secondary={`${titleFor(names, event.projectKey)} · ${event.waitingFor ?? "Waiting for a computer."}`}
               menu={cancel(event)}
             />
           );

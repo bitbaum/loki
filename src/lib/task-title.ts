@@ -12,7 +12,7 @@
  * Pure: prompt in, one line out.
  */
 import { dispatchMessageDisplay } from "./terminal-conversation";
-import { plainText } from "./plain-words";
+import { briefTitle, plainText } from "./plain-words";
 import { PROMPT_TEMPLATES } from "@/config/prompt-library";
 
 const MAX = 72;
@@ -40,7 +40,7 @@ export function taskTitle(prompt: string | null | undefined, intent?: string | n
 
   const shown = dispatchMessageDisplay(raw).text;
   if (shown === "Task sent by Loki") return intentTitle(intent);
-  const line = firstLine(shown);
+  const line = briefTitle(shown) ?? firstLine(shown);
   return line ? clip(line) : intentTitle(intent);
 }
 

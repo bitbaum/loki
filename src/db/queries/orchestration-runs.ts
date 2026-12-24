@@ -1103,6 +1103,10 @@ export async function countOpenParallelLanes(
   userId: string,
   projectKey: string,
   excludeRunId?: string,
+  /** Only lanes on this machine: the limit is what one machine can carry, so
+   *  two waiting on Loki Cloud never keep a free computer from starting. A lane
+   *  that does not say where it runs counts everywhere. */
+  channel?: string | null,
 ): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -1115,6 +1119,9 @@ export async function countOpenParallelLanes(
         sql`${orchestrationRuns.payload}->>'sessionTab' IS NOT NULL`,
         laneLifeFloorSql("orchestration_runs"),
         excludeRunId ? sql`${orchestrationRuns.id} <> ${excludeRunId}` : undefined,
+        channel
+          ? sql`COALESCE(${orchestrationRuns.payload}->>'oneOffChannel', ${channel}) = ${channel}`
+          : undefined,
       ),
     );
   return row?.n ?? 0;

@@ -22,6 +22,7 @@
  */
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { isPersonTab } from "@/lib/home-terminal";
+import { briefTitle, plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
 import {
@@ -79,7 +80,8 @@ const RAW_ID = /^(?:pid:\d+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]
 
 const named = (value: string | null | undefined): string | null => {
   const text = value?.trim();
-  return text && !RAW_ID.test(text) ? text : null;
+  // A session is often called by its first words: a folder says nothing here.
+  return text && !RAW_ID.test(text) ? (briefTitle(text) ?? plainText(text)) || null : null;
 };
 
 /** Where a session opens. */
