@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PublicPage } from "@/components/public/PublicPage";
 import { INVESTOR_DETAILS } from "@/config/marketing-content";
 
@@ -53,9 +54,9 @@ export default function TermsPage() {
           paid in Bitcoin on OrangeCat at the price shown before you pay. It starts when the payment
           arrives, does not renew by itself, and never costs more than you paid. What each plan
           includes is on the{" "}
-          <a href="/pricing" className="ui-public-link">
+          <Link href="/pricing" className="ui-public-link">
             pricing page
-          </a>
+          </Link>
           . If you paid and the plan is not on, write to us and we put it right.
         </p>
       </section>
@@ -101,16 +102,16 @@ export default function TermsPage() {
           You own your data: projects, prompts, agent outputs, dashboards, everything you create. We
           hold it on your behalf so the product can function. You can export or delete it at any
           time (see{" "}
-          <a href="/privacy" className="ui-public-link">
+          <Link href="/privacy" className="ui-public-link">
             Privacy
-          </a>
+          </Link>
           ).
         </p>
         <p>
           The Loki source code is published under the license shown at{" "}
-          <a href="/license" className="ui-public-link">
+          <Link href="/license" className="ui-public-link">
             /license
-          </a>
+          </Link>
           .
         </p>
       </section>
