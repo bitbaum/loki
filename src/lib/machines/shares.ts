@@ -43,18 +43,23 @@ export type ShareRow = {
   guestUserId: string | null;
   expiresAt: Date;
   acceptedAt: Date | null;
+  /** When an accepted share stops by itself; null means when somebody ends it. */
+  endsAt: Date | null;
   revokedAt: Date | null;
 };
 
 export type ShareState = "waiting" | "active" | "expired" | "ended";
 
 export function shareState(
-  s: Pick<ShareRow, "acceptedAt" | "revokedAt" | "expiresAt" | "guestUserId">,
+  s: Pick<ShareRow, "acceptedAt" | "revokedAt" | "expiresAt" | "endsAt" | "guestUserId">,
   now: number,
 ): ShareState {
   if (s.revokedAt) return "ended";
   // A guest whose account is gone holds nothing any more.
-  if (s.acceptedAt) return s.guestUserId ? "active" : "ended";
+  if (s.acceptedAt) {
+    const over = s.endsAt !== null && s.endsAt.getTime() <= now;
+    return s.guestUserId && !over ? "active" : "ended";
+  }
   return s.expiresAt.getTime() <= now ? "expired" : "waiting";
 }
 

@@ -10,13 +10,18 @@ import {
 } from "@/lib/project-invites";
 import type { ShareMode } from "@/lib/machines/shares";
 
+/** Not past its own end date. */
+const notOver = () => or(isNull(machineShares.endsAt), gt(machineShares.endsAt, new Date()));
+
 /** What an account shares: only its own rows. */
 export async function listSharesByOwner(ownerUserId: string) {
   const rows = await db
     .select({ share: machineShares, guestName: users.name, guestEmail: users.email })
     .from(machineShares)
     .leftJoin(users, eq(users.id, machineShares.guestUserId))
-    .where(and(eq(machineShares.ownerUserId, ownerUserId), isNull(machineShares.revokedAt)))
+    .where(
+      and(eq(machineShares.ownerUserId, ownerUserId), isNull(machineShares.revokedAt), notOver()),
+    )
     .orderBy(desc(machineShares.createdAt))
     .limit(200);
   return rows.map((r) => ({ ...r.share, guestName: r.guestName, guestEmail: r.guestEmail }));
@@ -46,6 +51,7 @@ export async function listSharesWithGuest(guestUserId: string) {
         eq(machineShares.guestUserId, guestUserId),
         isNotNull(machineShares.acceptedAt),
         isNull(machineShares.revokedAt),
+        notOver(),
       ),
     )
     .orderBy(desc(machineShares.acceptedAt))
@@ -76,6 +82,48 @@ export async function createMachineShare(input: {
     expiresAt: inviteExpiry(new Date(), input.email === null),
   });
   return { token };
+}
+
+/**
+ * A share both sides already agreed to somewhere else, so nobody opens a link:
+ * the marketplace calls this once the owner said yes. It stops by itself at
+ * `expiresAt`; null means until one side ends it. No token exists for it.
+ * Returns null when the computer is not the owner's, or the guest is the owner.
+ */
+export async function grantMachineShare(input: {
+  ownerUserId: string;
+  machineId: string;
+  guestUserId: string;
+  mode: ShareMode;
+  expiresAt: Date | null;
+}): Promise<{ id: string } | null> {
+  if (input.ownerUserId === input.guestUserId) return null;
+  if (input.expiresAt && input.expiresAt.getTime() <= Date.now()) return null;
+  await requireNotDemo(input.ownerUserId, "tenancy");
+  await requireNotDemo(input.guestUserId, "tenancy");
+  const [own] = await db
+    .select({ machineId: machines.machineId })
+    .from(machines)
+    .where(and(eq(machines.userId, input.ownerUserId), eq(machines.machineId, input.machineId)))
+    .limit(1);
+  if (!own) return null;
+  const now = new Date();
+  const [row] = await db
+    .insert(machineShares)
+    .values({
+      ownerUserId: input.ownerUserId,
+      machineId: input.machineId,
+      email: null,
+      mode: input.mode,
+      // Nobody ever learns the token behind this hash.
+      tokenHash: hashInviteToken(newInviteToken()),
+      guestUserId: input.guestUserId,
+      expiresAt: now,
+      acceptedAt: now,
+      endsAt: input.expiresAt,
+    })
+    .returning({ id: machineShares.id });
+  return row ?? null;
 }
 
 export async function getMachineShareByToken(token: string) {

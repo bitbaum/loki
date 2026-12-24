@@ -55,6 +55,20 @@ async function main(): Promise<void> {
     assert.equal(await q.endMachineShare(third, share.id), false, "not a stranger's to end");
     assert.equal(await q.endMachineShare(guest, share.id), true, "the guest may leave");
     assert.equal((await q.listSharesWithGuest(guest)).length, 0);
+
+    // Agreed elsewhere: active at once, and over by itself on its end date.
+    const grant = { ownerUserId: owner, machineId, guestUserId: guest, mode: "idle" as const };
+    const soon = new Date(Date.now() + 1500);
+    assert.equal(
+      await q.grantMachineShare({ ...grant, guestUserId: owner, expiresAt: null }),
+      null,
+    );
+    assert.equal(await q.grantMachineShare({ ...grant, machineId: "nope", expiresAt: null }), null);
+    assert.ok(await q.grantMachineShare({ ...grant, expiresAt: soon }));
+    assert.equal((await q.listSharesWithGuest(guest)).length, 1);
+    await new Promise((r) => setTimeout(r, 1700));
+    assert.equal((await q.listSharesWithGuest(guest)).length, 0);
+    assert.equal((await q.listSharesByOwner(owner)).length, 0);
   } finally {
     await db.delete(users).where(inArray(users.id, people));
   }

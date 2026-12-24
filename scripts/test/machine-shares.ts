@@ -27,6 +27,7 @@ const row = (over: Partial<ShareRow> = {}): ShareRow => ({
   guestUserId: null,
   expiresAt: new Date(now + 86_400_000),
   acceptedAt: null,
+  endsAt: null,
   revokedAt: null,
   ...over,
 });
@@ -46,6 +47,13 @@ assert.equal(why(row({ email: "other@example.test" }), { ...guest, email: "" }),
 assert.equal(why(row({ expiresAt: new Date(now) })), "expired");
 assert.equal(why(row({ revokedAt: new Date(now) })), "ended");
 assert.equal(why(row(taken)), "yours");
+assert.equal(shareState(row({ ...taken, endsAt: new Date(now) }), now), "ended", "it had an end");
+assert.equal(shareState(row({ ...taken, endsAt: new Date(now + 1) }), now), "active");
+assert.equal(
+  shareState(row({ ...taken, expiresAt: new Date(now - 1) }), now),
+  "active",
+  "the date on the link says nothing about a share that was accepted",
+);
 assert.equal(why(row(taken), { userId: "third", email: null }), "used");
 assert.equal(
   why(row({ ...taken, revokedAt: new Date(now) })),

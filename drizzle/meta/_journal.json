@@ -1212,6 +1212,13 @@
       "when": 1798131601000,
       "tag": "0172_key_resting",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798131602000,
+      "tag": "0173_guest_jobs",
+      "breakpoints": true
     }
   ]
 }
