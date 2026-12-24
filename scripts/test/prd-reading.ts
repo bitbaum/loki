@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { groupByPhase, phaseGroup, phaseWaitsFor } from "@/lib/prd/phases";
 import { shippedSince, statesTime, versionMoment } from "@/lib/prd/shipped";
-import { findCited, sectionIndex, splitSections } from "@/lib/prd/sections";
+import { findCited, orderProblem, sectionIndex, splitSections } from "@/lib/prd/sections";
 import { freeHundred } from "@/lib/prd/load";
 import { itemsForPlan, setsOfPlan, trailerItems } from "@/lib/prd/mirror";
 import { versionOfFile } from "@/lib/prd/changes";
@@ -84,6 +84,14 @@ assert.deepEqual(findCited(index, "7.11"), { section: 1, part: "7.11 Shared comp
 assert.deepEqual(findCited(index, "7.12"), { section: 1 }, "the closest heading above it");
 assert.deepEqual(findCited(index, "9A"), { section: 2 });
 assert.equal(findCited(index, "12"), null);
+
+// The plan's parts in their order (R54); a part that is not there is not missed.
+const titled = (...titles: string[]) => titles.map((title, i) => ({ index: i, title, level: 2 }));
+assert.equal(orderProblem(titled("1. Vision", "3. Build plan", "4. Done")), null);
+assert.equal(
+  orderProblem(titled("1. Vision", "2. Done", "3. Open queue")),
+  "The plan reads out of order: Done stands before the open queue.",
+);
 
 // ── Whose work a commit is, when two plans both have an R1 ──────────────────
 const scope = { slug: "shop", others: ["shipping"] };

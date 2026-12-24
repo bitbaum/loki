@@ -16,6 +16,7 @@ import { builtLine } from "@/lib/prd/progress";
 import { findCited } from "@/lib/prd/sections";
 import { formatViewerDateTime } from "@/lib/dates";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { PrdAsk } from "./PrdAsk";
 import { PrdAtAGlance } from "./PrdAtAGlance";
 import { PrdHandover } from "./PrdHandover";
 import { PrdVisuals } from "./PrdVisuals";
@@ -431,6 +432,7 @@ function ItemSheet({
               </div>
             ))}
         </dl>
+        {screenOf && <PrdAsk projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />}
       </div>
     </DetailSheet>
   );
@@ -707,6 +709,7 @@ export function PrdView({
               ) : null
             }
           />
+          {projectId && <PrdAsk projectId={projectId} slug={data.slug} />}
           {building.length === 0 && held.length === 0 && !next && (
             <p className="ui-prd-card ui-prd-note">
               {data.queue.length > 0 ? PRD_COPY.allWait : PRD_COPY.nothingNext}

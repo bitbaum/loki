@@ -90,7 +90,10 @@ async function open(params: Promise<{ id: string }>, slug: string) {
   return { where: { userId: who.userId, repoPath: who.repoPath, slug }, gitUrl: who.gitUrl };
 }
 
-/** What the PRD already says about this: by its words, else by its meaning. */
+/**
+ * What the PRD already says about this: by its words, else by its meaning.
+ * "not-compared": no model answered, which is not "nothing like it".
+ */
 async function matchOf(
   userId: string,
   items: PrdItem[],
@@ -100,7 +103,7 @@ async function matchOf(
   const near = sameWords(items, finding);
   if (near || items.length + decisions.length === 0) return near;
   if (!checkRateLimit(`prd-find:${userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
-    return null;
+    return "not-compared" as const;
   try {
     const answer = await callGroqText(findingPrompt(items, decisions, finding), {
       feature: "prd-finding-check",
@@ -113,7 +116,7 @@ async function matchOf(
     return parseFinding(answer, items, decisions);
   } catch {
     // No model just now: the person's item is not held up for it.
-    return null;
+    return "not-compared" as const;
   }
 }
 
@@ -133,9 +136,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return jsonError("That phase is not in this PRD.", 400, { code: "no-phase" });
     const finding = { title: body.title, body: body.body };
     const { decisions } = prd.data;
+    let compared = true;
     if (!body.match) {
       const match = await matchOf(ctx.where.userId, items, decisions, finding);
-      if (match) return jsonOk({ kept: false, match });
+      if (match === "not-compared") compared = false;
+      else if (match) return jsonOk({ kept: false, match });
     }
     const same = body.match?.use === "report" && items.find((i) => i.id === body.match!.id);
     if (same) {
@@ -174,7 +179,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       body: text,
       place: { phase: body.phase, after: last?.id ?? null },
     });
-    return jsonOk({ item: itemId, kept: true });
+    return jsonOk({ item: itemId, kept: true, compared });
   }
 
   const was = items.find((i) => i.id === body.item);

@@ -286,6 +286,14 @@ export const PRD_COPY = {
     fresh: "It works in a new session of its own.",
     unread: "The machines could not be read, so only Auto is offered.",
   },
+  /** Questions about the plan (R5.1). */
+  ask: {
+    title: "Ask the plan",
+    item: "Ask about this item",
+    placeholder: "What is stuck, and why?",
+    means: "Answered from what this page knows. It changes nothing.",
+    failed: "No answer came back. Try again.",
+  },
   /** A version, or a whole plan, that waits to be accepted (R5.6.6). */
   proposals: {
     waits: (isNew: boolean) => (isNew ? "A new plan waits for you" : "A new version waits for you"),
@@ -389,6 +397,9 @@ export const PRD_COPY = {
 
 /** Changing one item by commenting on it (src/lib/prd/revise-item.ts). */
 export const PRD_CHANGE_COPY = {
+  notCompared:
+    "Added. Loki could not compare it with the rest of the plan just now, so look whether the plan has it already.",
+  ok: "Close",
   label: "Change this item",
   placeholder: "Say what should be different: a word, what it must do, what it must not.",
   send: "Change it",

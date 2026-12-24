@@ -14,7 +14,7 @@ import { PrdWords } from "./PrdWords";
 type Where = { projectId: string; slug: string };
 const urlOf = (projectId: string) => `/api/v1/projects/${projectId}/prd/item`;
 
-type Sent = { why: string | null; match?: FindingMatch };
+type Sent = { why: string | null; match?: FindingMatch; compared?: boolean };
 
 /** Sends one change to the list; `why` is null when it went through. */
 async function sendForAnswer(projectId: string, body: object, method = "POST"): Promise<Sent> {
@@ -30,8 +30,9 @@ async function sendForAnswer(projectId: string, body: object, method = "POST"): 
     const answer = (await res.json().catch(() => null)) as {
       error?: string;
       match?: FindingMatch;
+      compared?: boolean;
     } | null;
-    if (res.ok) return { why: null, match: answer?.match };
+    if (res.ok) return { why: null, match: answer?.match, compared: answer?.compared };
     return { why: answer?.error ?? C.listFailed };
   } catch {
     return { why: C.listFailed };
@@ -181,6 +182,7 @@ export function AddItem({
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const [match, setMatch] = useState<FindingMatch | null>(null);
+  const [uncompared, setUncompared] = useState(false);
   const ready = title.trim().length >= 3 && words.trim().length >= 2 && !busy;
   const add = async (use?: "report" | "contradiction" | "separate") => {
     setBusy(true);
@@ -194,8 +196,23 @@ export function AddItem({
     if (sent.match) setMatch(sent.match);
     if (sent.why || sent.match) return;
     onChanged();
+    // Added, but nobody looked whether the plan has it already: said, not hidden.
+    if (sent.compared === false) return setUncompared(true);
     onClose();
   };
+  if (uncompared)
+    return (
+      <DetailSheet title={C.addTitle} onClose={onClose} size="lg">
+        <div className="flex flex-col gap-3">
+          <p className="ui-prd-sheet-text" role="status">
+            {C.notCompared}
+          </p>
+          <button type="button" className="ui-btn-secondary min-h-11 self-start" onClick={onClose}>
+            {C.ok}
+          </button>
+        </div>
+      </DetailSheet>
+    );
   return (
     <DetailSheet title={C.addTitle} subtitle={C.addMeans} onClose={onClose} size="lg">
       <form

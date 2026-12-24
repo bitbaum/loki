@@ -8,7 +8,7 @@ import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
 import { groupByPhase } from "./phases";
 import type { HandoverOnPage } from "@/lib/prd-build/handover-step";
-import type { SectionIndex } from "./sections";
+import { orderProblem, type SectionIndex } from "./sections";
 import { shippedSince, statesTime, versionMoment, type ShippedSince } from "./shipped";
 import type { BranchCommit } from "./mirror";
 import { nextInQueue, orderQueue, type QueueEntry } from "./queue";
@@ -193,6 +193,7 @@ export function buildPrdPage(input: {
     problems: [
       ...prd.problems,
       ...(noTime ? ["The PRD's version line has a date and no time of day."] : []),
+      ...[orderProblem(input.sections ?? [])].filter((p): p is string => p !== null),
       ...staleNowEntries(input.nowList ?? [], [
         ...evidence.pullRequests,
         ...(evidence.mergedPulls ?? []).map((number) => ({ number, state: "merged" as const })),

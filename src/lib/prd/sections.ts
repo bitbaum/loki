@@ -67,6 +67,26 @@ export function findCited(
   return null;
 }
 
+/** The order a plan reads in (R54): what each part is called in its headings. */
+const ORDER: Array<[name: string, heading: RegExp]> = [
+  ["the vision", /\bvision\b/i],
+  ["the approach", /\bapproach\b/i],
+  ["the open queue", /\bopen queue\b|\bbuild plan\b/i],
+  ["Done", /^(?:[\d.]+\s+)?done\b/i],
+];
+
+/** Says when these parts stand in another order; parts it does not have are not missed. */
+export function orderProblem(sections: SectionIndex): string | null {
+  const found = ORDER.flatMap(([name, heading]) => {
+    const at = sections.findIndex((s) => s.level === 2 && heading.test(s.title));
+    return at < 0 ? [] : [{ name, at }];
+  });
+  const wrong = found.find((part, i) => i > 0 && part.at < found[i - 1]!.at);
+  if (!wrong) return null;
+  const before = found[found.indexOf(wrong) - 1]!;
+  return `The plan reads out of order: ${wrong.name} stands before ${before.name}.`;
+}
+
 export function splitSections(markdown: string): PrdSection[] {
   const lines = markdown.split("\n");
   const sections: PrdSection[] = [];
