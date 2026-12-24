@@ -176,6 +176,14 @@ export function SessionDetails({
               title: session.title?.slice(0, 200) || session.tab,
             }}
           />
+          {session.liveness === "live_pty" && (
+            <Link
+              href={`/voice?${new URLSearchParams({ tab: session.tab, source: sourceOfMachine(session.machine) ?? "cloud" })}`}
+              className="ui-btn-secondary w-full"
+            >
+              Talk with it
+            </Link>
+          )}
           <CopyLink href={sessionHref(session.tab, sourceOfMachine(session.machine) ?? "cloud")} />
         </footer>
       )}

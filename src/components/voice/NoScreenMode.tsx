@@ -13,6 +13,7 @@ import { useMediaSession } from "@/hooks/use-media-session";
 import { useSoundscape } from "@/hooks/use-soundscape";
 import { useNoScreenSettings } from "@/hooks/use-no-screen-settings";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
+import { useSessionTalk, type TalkTarget } from "@/hooks/use-session-talk";
 import { useStudioVoiceStatus } from "@/hooks/use-studio-voice-status";
 import { getJson, postJson } from "@/lib/api/fetch";
 import { parseVoiceCommand } from "@/lib/voice/commands";
@@ -75,7 +76,17 @@ type Armed = { ctx: AudioContext; speech: AudioNode };
  * is read aloud. A question goes with this screen's state, so Loki can answer
  * one about itself truthfully (lib/voice/self).
  */
-export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
+export function NoScreenMode({
+  isAdmin = false,
+  session = null,
+}: {
+  isAdmin?: boolean;
+  /** Start with this session chosen ("Talk with it" in the Terminal). */
+  session?: { tab: string; channel: "cloud" | "local" } | null;
+}) {
+  const [target, setTarget] = useState<TalkTarget | null>(
+    session ? { ...session, name: session.tab } : null,
+  );
   const [on, setOn] = useState(false);
   const [answer, setAnswer] = useState<{ id: string; text: string } | null>(null);
   const [lastSaid, setLastSaid] = useState("");
@@ -106,6 +117,12 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
     lastSaidRef.current = text;
     setLastSaid(text);
   };
+  /** Something about the chosen session, said unasked. */
+  const sayAloud = useCallback((text: string) => {
+    lastSaidRef.current = text;
+    setLastSaid(text);
+    sayRef.current(text);
+  }, []);
   const reply = (text: string) => {
     said(text);
     setAnswer({ id: crypto.randomUUID(), text });
@@ -134,7 +151,8 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
   /** Read a batch of changes: earcon, then the sentence, in urgency order. */
   const announce = useCallback(
     (changes: FleetChange[]) => {
-      if (changes.length === 0) return;
+      // With one session, only that session speaks up (useSessionTalk).
+      if (changes.length === 0 || target) return;
       lastChangesRef.current = changes;
       const { now, held } = splitByMode(changes, settingsRef.current.mode);
       heldRef.current = [...heldRef.current, ...held];
@@ -142,7 +160,7 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
         sayRef.current(a.text, () => sound.earcon(a.earcon));
       }
     },
-    [sound],
+    [sound, target],
   );
 
   /** Take a snapshot as the new baseline; announce what differs from the old one. */
@@ -169,6 +187,13 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
     reply(composeVoiceSwitched(next, off && next !== "phone" ? studioVoiceOffSentence(off) : null));
   };
 
+  const talk = useSessionTalk({
+    target,
+    on,
+    importantOnly: settings.mode === "important",
+    say: sayAloud,
+  });
+
   const send = async (text: string) => {
     const projects = snapshotRef.current?.projects ?? [];
     const cmd = parseVoiceCommand(text, projects);
@@ -182,6 +207,15 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
         text: lastSaidRef.current || "I haven't said anything yet.",
       });
       return;
+    }
+    if (target) {
+      try {
+        const answer = await talk.hear(text, cmd);
+        if (answer !== null) return reply(answer);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : "the connection failed";
+        return reply(`That didn't go through: ${why}. Say it again.`);
+      }
     }
     if (cmd.kind === "details")
       return reply(detailsFor([...lastChangesRef.current, ...heldRef.current]));
@@ -279,10 +313,11 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
     setSpeaker(makeSpeaker(settings.voice));
     if (settings.music) sound.startMusic();
     setOn(true);
-    void voice.start(OPENING);
+    void voice.start(target ? `Loki here. You are with ${target.name}.` : OPENING);
     getJson<FleetSnapshot>("/api/voice/snapshot")
       .then((s) => {
         snapshotRef.current = s;
+        if (target) return;
         const briefing = composeBriefing(s);
         said(briefing);
         sayRef.current(briefing);
@@ -351,6 +386,8 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
       <NoScreenStart
         settings={settings}
         update={update}
+        target={target}
+        onTarget={setTarget}
         studioOff={studio.notice}
         onDismissStudioOff={studio.dismiss}
         error={voice.error}
@@ -393,6 +430,7 @@ export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
         <p className="ui-voice-label ui-voice-label-lg" role="status" aria-live="polite">
           {line === "offline" ? "Reconnecting" : PHASE_LABEL[voice.phase]}
         </p>
+        {target && <p className="ui-voice-hint">With {target.name}</p>}
         <p className="ui-voice-hint">
           {studio.failure && settings.voice !== "phone" ? "Phone voice" : voiceLabel}
           {settings.music ? " · music on" : ""}

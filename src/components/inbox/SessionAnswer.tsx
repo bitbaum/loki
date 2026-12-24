@@ -2,14 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { postJson } from "@/lib/api/fetch";
-import { peekTabOnce } from "@/lib/peek-tab-client";
 import {
-  sameQuestion,
-  sessionQuestion,
-  type SessionChoice,
-  type SessionQuestion,
-} from "@/lib/session-question";
+  answerSessionQuestion,
+  readSessionQuestion,
+  type SessionAnswerResult,
+} from "@/lib/session-answer-client";
+import type { SessionChoice, SessionQuestion } from "@/lib/session-question";
+
+const NOTE: Record<SessionAnswerResult["outcome"], string> = {
+  changed: "The question changed. This is the new one.",
+  gone: "It was already answered.",
+  still: "The session still shows the question. Open the terminal to answer.",
+  next: "Answered. It asks something else now.",
+  answered: "Answered. The session goes on.",
+};
 
 type Look = { state: "reading" | "sending" } | { state: "shown"; note?: string };
 
@@ -31,10 +37,10 @@ export function SessionAnswer({
   const { tab } = session;
   const channel = session.channel === "local" ? "local" : "cloud";
 
-  const read = useCallback(async () => {
-    const screen = await peekTabOnce(tab, () => mounted.current, channel);
-    return screen === null ? null : sessionQuestion(screen);
-  }, [tab, channel]);
+  const read = useCallback(
+    () => readSessionQuestion(tab, channel, () => mounted.current),
+    [tab, channel],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -59,40 +65,17 @@ export function SessionAnswer({
   async function answer(choice: SessionChoice) {
     setLook({ state: "sending" });
     try {
-      const now = await read();
-      if (!mounted.current) return;
-      if (!sameQuestion(now, asked)) {
-        setAsked(now);
-        setLook({
-          state: "shown",
-          note: now ? "The question changed. This is the new one." : "It was already answered.",
-        });
-        if (!now) onDone();
-        return;
-      }
-      const res = await postJson("/api/control/tab-inject-raw", {
-        kind: "key",
+      const result = await answerSessionQuestion(
         tab,
         channel,
-        data: choice.keys,
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? "The answer was not sent.");
-      }
-      const after = await read();
-      if (!mounted.current) return;
-      const still = sameQuestion(after, asked);
-      setAsked(after);
-      setLook({
-        state: "shown",
-        note: still
-          ? "The session still shows the question. Open the terminal to answer."
-          : after
-            ? "Answered. It asks something else now."
-            : "Answered. The session goes on.",
-      });
-      if (!after) onDone();
+        asked,
+        choice,
+        () => mounted.current,
+      );
+      if (!result) return;
+      setAsked(result.question);
+      setLook({ state: "shown", note: NOTE[result.outcome] });
+      if (!result.question) onDone();
     } catch (e) {
       if (mounted.current)
         setLook({ state: "shown", note: e instanceof Error ? e.message : "It was not sent." });
