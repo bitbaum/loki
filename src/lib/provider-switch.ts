@@ -103,7 +103,7 @@ export function describeProviderEvidence(
     ? "across your runners"
     : evidence.channel === "local"
       ? "on the computer with Loki Desktop"
-      : "on the cloud runner";
+      : "on Loki Cloud";
   const at = evidence?.observedAt ? Date.parse(evidence.observedAt) : NaN;
   const when = Number.isFinite(at) ? `, ${timeAgo(at)}` : "";
   return `Installed list as observed ${where}${when}.`;

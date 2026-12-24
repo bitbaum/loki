@@ -109,7 +109,7 @@ export type RunTrackInput = {
    */
   agentGone?: string | null;
   /**
-   * Why the job is still on the queue, when Loki knows: the cloud runner is
+   * Why the job is still on the queue, when Loki knows: Loki Cloud is
    * taking an update and starts new work after it (lib/runner-update-hold).
    * Without it a held job read "usually under a minute", then "none is online".
    */

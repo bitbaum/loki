@@ -244,11 +244,10 @@ export function hasPostPromptGeneration(
  * quiet differ in what already happened, not in what to do about it.
  */
 function builderOfflineAsk(localQueue: boolean, cloudCanTake: boolean): string {
-  if (localQueue && cloudCanTake)
-    return "This computer is offline. The cloud runner can take it now.";
+  if (localQueue && cloudCanTake) return "This computer is offline. Loki Cloud can take it now.";
   return localQueue
     ? "Open Loki Desktop on your computer, or use Loki Cloud, then Retry"
-    : "The cloud runner is offline. The work waits and starts when it reconnects, or Retry.";
+    : "Loki Cloud is offline. The work waits and starts when it reconnects, or Retry.";
 }
 
 /** The cloud can take this local-queued work right now: online, allowed by
@@ -481,10 +480,10 @@ function derivePhase(
       ...(cloudCanTake(run) ? { rerouteTo: "cloud" as const } : {}),
       // watchable filled by withStep (in-flight); no PTY yet → terminalReady false
       diagnostic: run.hostedPending
-        ? "Cloud runner offline; hosted Hermes was queued but has not claimed yet."
+        ? "Loki Cloud offline; hosted Hermes was queued but has not claimed yet."
         : localQueue
           ? `This computer (Loki Desktop) is offline${claimed ? " and the prompt was already handed to it. No output since." : ": no agent session until it reconnects"}, or switch the project to Cloud.`
-          : `Cloud runner offline${claimed ? " and the prompt was already handed to it. No output since." : ": no agent session will appear until loki-box-runner is online (or Hermes accepts)"}.`,
+          : `Loki Cloud offline${claimed ? " and the prompt was already handed to it. No output since." : ": no agent session will appear until loki-box-runner is online (or Hermes accepts)"}.`,
     };
   }
   // Waiting its turn is not a fault, and must be read BEFORE the age-based
@@ -624,7 +623,7 @@ function derivePhase(
         // long ago. Whether that work survived on the machine is not something
         // this can see, so it does not say.
         diagnostic: `Worked ${worked}, then the ${
-          localQueue ? "computer with Loki Desktop" : "cloud runner"
+          localQueue ? "computer with Loki Desktop" : "Loki Cloud"
         } went offline, silent ${silent}.`,
       };
     }

@@ -765,7 +765,7 @@ function runTests(): void {
     assert(pulse.key === "stalled", "still the stalled state (the hero's button keys off it)");
     assert(pulse.label === "Waiting for this computer", `label: ${pulse.label}`);
     assert(
-      !!pulse.detail && /cloud runner is online and can take it/.test(pulse.detail),
+      !!pulse.detail && /Loki Cloud is online and can take it/.test(pulse.detail),
       "says the cloud can take it, not 'restart the desktop app'",
     );
     // Cloud offline too: the old diagnosis stands.
@@ -808,8 +808,8 @@ function runTests(): void {
     assert(cloudHeld.label === "Stalled", `label: ${cloudHeld.label}`);
     assert(cloudHeld.action === "stop_waiting", "a genuine stall offers Stop waiting");
     assert(
-      !!cloudHeld.detail && cloudHeld.detail.includes("cloud runner"),
-      `names the cloud runner: ${cloudHeld.detail}`,
+      !!cloudHeld.detail && cloudHeld.detail.includes("Loki Cloud"),
+      `names Loki Cloud: ${cloudHeld.detail}`,
     );
     assert(
       !!cloudHeld.detail && !/restart the desktop app/i.test(cloudHeld.detail),
@@ -1120,7 +1120,7 @@ function runTests(): void {
     assert(p.runtimeSyncCtx.syncStale === true, "and the card context says so too");
   });
 
-  check("a live cloud runner holds presence open while the heartbeat ages", () => {
+  check("a live Loki Cloud holds presence open while the heartbeat ages", () => {
     // The ADDITIVE rollout: connected===false from a pre-rollout runner must
     // not read as offline on its own.
     const p = deriveRunnerPresence({

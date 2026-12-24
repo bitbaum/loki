@@ -102,11 +102,11 @@ check("next action prefers the queue reason over a badge", () => {
   assert.equal(
     nextActionForWork(
       work({
-        queueReason: "Cloud runner offline — open Loki Desktop",
+        queueReason: "Loki Cloud offline — open Loki Desktop",
         detail: "Retry",
       }),
     ),
-    "Cloud runner offline — open Loki Desktop",
+    "Loki Cloud offline — open Loki Desktop",
   );
 });
 
@@ -174,7 +174,7 @@ check("attaching to a session is not the session being gone", () => {
 });
 
 check("empty Terminal explains session location and project routing", () => {
-  assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /cloud runner/i);
+  assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /Loki Cloud/i);
   assert.match(EXECUTOR_COPY.terminal.thisComputerEmptyHint, /your computer/i);
   assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /Runs on/i);
   assert.match(EXECUTOR_COPY.terminal.thisComputerEmptyHint, /Runs on/i);

@@ -137,7 +137,7 @@ export function summarizeRunStep(input: {
     return {
       kind: "hosted_queued",
       summary: "Queued on hosted runner (Hermes)",
-      detail: "Cloud runner was offline; Hermes will clone and open a PR when it accepts.",
+      detail: "Loki Cloud was offline; Hermes will clone and open a PR when it accepts.",
     };
   }
   if (input.pendingUnclaimed !== false) {
@@ -196,9 +196,9 @@ function waitingBuilderStep(
   if (channel === "cloud" && cloudOnline === false && localOnline !== true) {
     return {
       kind: "waiting_builder",
-      summary: "Cloud runner offline",
+      summary: "Loki Cloud offline",
       detail:
-        "This job is on the cloud queue and the cloud runner is offline. Nothing starts until it reconnects; the work is kept and runs the moment it does.",
+        "This job is on the cloud queue and Loki Cloud is offline. Nothing starts until it reconnects; the work is kept and runs the moment it does.",
     };
   }
   if (localOnline === true && cloudOnline !== true) {
@@ -212,14 +212,14 @@ function waitingBuilderStep(
   if (localOnline === true) {
     return {
       kind: "waiting_builder",
-      summary: "Waiting for cloud runner to claim",
+      summary: "Waiting for Loki Cloud to claim",
       detail:
         "This job waits for Loki Cloud. Your computer is on too: set the project to run there if you want Loki Desktop to take it, or wait.",
     };
   }
   return {
     kind: "waiting_builder",
-    summary: "Waiting for cloud runner to claim",
+    summary: "Waiting for Loki Cloud to claim",
     detail:
       "Command is in the cloud queue. If this stays put, Watch shows why. Telegram when it stalls.",
   };

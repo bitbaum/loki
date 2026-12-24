@@ -96,7 +96,7 @@ if (!onLocal.label.includes(EXECUTOR_COPY.ranOn.local) || onLocal.warn) {
 
 const onCloud = dispatchStatusLabel({ mode: "direct", channel: "cloud" });
 if (!onCloud.label.includes(EXECUTOR_COPY.ranOn.cloud)) {
-  throw new Error("direct dispatch must name the cloud runner");
+  throw new Error("direct dispatch must name Loki Cloud");
 }
 
 // The highest-value case: nothing is happening, and this says which machine to

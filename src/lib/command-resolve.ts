@@ -169,7 +169,7 @@ const BUILD_WORD_RE =
  * summary — not for work on a repository. Found live on 2026-12-08: "Write a
  * three-sentence announcement, for OrangeCat users, that Loki now has paid
  * plans…" matched ACTION_VERB_RE ("write") with a project named in the
- * sentence and was dispatched as a BUILD to OrangeCat's cloud runner, on
+ * sentence and was dispatched as a BUILD to OrangeCat's Loki Cloud, on
  * Claude and on Grok alike; neither answered. Writing is answered in the
  * chat. Narrow like PERSONAL_ACTION_RE: a text noun after the verb, and no
  * build word, so "write tests for the parser" and "write the README page"

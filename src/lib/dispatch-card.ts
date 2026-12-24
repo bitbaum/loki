@@ -259,7 +259,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Loki Desktop isn't connected on that computer. The cloud runner is online and can take this now. Nothing to install.",
+          "Loki Desktop isn't connected on that computer. Loki Cloud is online and can take this now. Nothing to install.",
         tone: "warning",
         primary: { label: "Run it in the cloud", action: "run-in-cloud" },
         secondary: only(control),
@@ -268,7 +268,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Loki Desktop isn't connected on that computer, and the cloud runner is offline too. The work stays queued; it starts the moment either is back.",
+          "Loki Desktop isn't connected on that computer, and Loki Cloud is offline too. The work stays queued; it starts the moment either is back.",
         tone: "warning",
         primary: control,
         secondary: only(),

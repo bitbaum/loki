@@ -37,7 +37,7 @@ export async function GET(req: Request) {
         unavailable: {
           code: "cloud-builder-private",
           // Read by a person on the Terminal page, so it says who the cloud
-          // is for and what works instead. It read "Cloud runner is private
+          // is for and what works instead. It read "Loki Cloud is private
           // for this account. Use This computer after connecting Fleet
           // Runner.": two internal names and a capitalised menu label.
           message:

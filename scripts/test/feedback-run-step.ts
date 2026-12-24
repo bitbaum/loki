@@ -18,7 +18,7 @@ const waitingCloud = summarizeRunStep({
   cloudOnline: false,
 });
 assert.equal(waitingCloud.kind, "waiting_builder");
-assert.match(waitingCloud.summary, /cloud runner/i);
+assert.match(waitingCloud.summary, /Loki Cloud/i);
 // 2026-10-12: the cloud builder was offline all night and this read "Command
 // is in the cloud queue. If this stays put, Watch shows why" — nothing showed
 // why. Offline is a fact the line has to state.
@@ -36,7 +36,7 @@ const waitingCloudUp = summarizeRunStep({
   cloudOnline: true,
 });
 assert.equal(waitingCloudUp.kind, "waiting_builder");
-assert.match(waitingCloudUp.summary, /waiting for cloud runner to claim/i);
+assert.match(waitingCloudUp.summary, /waiting for Loki Cloud to claim/i);
 
 const waitingLocal = summarizeRunStep({
   latestKind: "dispatched",

@@ -94,7 +94,7 @@ export const SHELL_REFUSALS = {
   "pin-required":
     "A shell needs a PIN first. Set one in Settings → Privacy, then come back. It takes a minute.",
   locked: "The shell is locked. Enter your PIN to unlock it.",
-  "no-channel": "Say where the shell should run: the cloud runner or your computer.",
+  "no-channel": "Say where the shell should run: Loki Cloud or your computer.",
   offline: "That runner is not connected, so there is nothing to open a shell on.",
   "too-many": `Three shells are already open there. Close one first.`,
   "rate-limited": "Too many shells opened in a short while. Wait a few minutes and try again.",
@@ -115,7 +115,7 @@ export function runnerOffersShell(env: Record<string, string | undefined>): bool
 
 /** The label a person reads for the builder a shell runs on. */
 export function shellPlaceLabel(channel: "cloud" | "local"): string {
-  return channel === "cloud" ? "the cloud runner" : "your computer";
+  return channel === "cloud" ? "Loki Cloud" : "your computer";
 }
 
 /** Audit events. NO command content, no output, no keystrokes — who, when,

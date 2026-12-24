@@ -270,12 +270,12 @@ check("an agent that never opened could not start — it did not stop", () => {
     eventKinds: ["dispatched", "claimed", "closed"],
     phase: "failed",
     run: { finishedAt: "2026-10-17T10:05:00Z", outcome: "failed" },
-    failure: "Grok is not installed on the cloud runner, so nothing was started.",
+    failure: "Grok is not installed on Loki Cloud, so nothing was started.",
   };
   const t = buildRunTrack(i);
   assert.equal(states(i), "done done failed next next next");
   assert.equal(t.stages[2].label, "Claude Code could not start");
-  assert.equal(t.summary, "Grok is not installed on the cloud runner, so nothing was started.");
+  assert.equal(t.summary, "Grok is not installed on Loki Cloud, so nothing was started.");
 });
 
 check("a run that ended before any runner claimed it fails at the runner stage", () => {
@@ -330,7 +330,7 @@ check("timings: took between dated stages, a clock on the current one, nothing f
       generating: "2026-10-17T09:53:10Z",
     },
     phase: "working",
-    builderLabel: "the cloud runner",
+    builderLabel: "Loki Cloud",
   };
   const t = buildRunTrack(i);
   const now = Date.parse("2026-10-17T09:55:10Z");
@@ -339,7 +339,7 @@ check("timings: took between dated stages, a clock on the current one, nothing f
   assert.equal(timing[1].took, 40, "runner: 40s after the ask");
   assert.equal(timing[2].soFar, 120, "working for two minutes so far");
   assert.equal(timing[3].took, null);
-  assert.equal(t.stages[1].label, "The cloud runner picked it up");
+  assert.equal(t.stages[1].label, "Loki Cloud picked it up");
   assert.ok(t.stages[1].facts.some((f) => f.text.includes("claimed the job")));
 });
 
@@ -477,11 +477,11 @@ check("a run that finished well was picked up, even with no claim on record", ()
       outcome: "success",
     },
     phase: "done",
-    builderLabel: "the cloud runner",
+    builderLabel: "Loki Cloud",
   };
   const t = buildRunTrack(i);
   assert.equal(t.stages[1].state, "done");
-  assert.equal(t.stages[1].label, "The cloud runner picked it up", "a label starts with a capital");
+  assert.equal(t.stages[1].label, "Loki Cloud picked it up", "a label starts with a capital");
   assert.ok(!t.stages.some((s) => s.state === "failed"), "no stage contradicts the finish");
 });
 

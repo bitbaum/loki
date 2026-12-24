@@ -65,7 +65,7 @@ export function textMentionsProject(text: string, projectName: string): boolean 
  * "Loki, add a dark mode toggle" typed with orangecat selected is sent to
  * the loki project: the greeting is read as the place to build. Found on
  * 2026-11-12, when a probe sent on the live site with orangecat selected and
- * the word "loki" in its marker came back "Sent loki to the cloud runner" and
+ * the word "loki" in its marker came back "Sent loki to Loki Cloud" and
  * sat behind that project's open run. That was the rule working as written;
  * an address to the assistant is the case where it should not apply.
  *

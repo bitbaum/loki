@@ -12,7 +12,7 @@ import { findAdapter } from "./index";
 export type BuilderWhere = "cloud" | "local" | null;
 
 const WHERE: Record<"cloud" | "local", string> = {
-  cloud: "the cloud runner",
+  cloud: "Loki Cloud",
   local: "this computer",
 };
 

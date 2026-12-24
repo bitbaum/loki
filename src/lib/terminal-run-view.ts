@@ -58,7 +58,7 @@ export function presentTerminalRun(
   pty: TerminalPtyState,
 ): TerminalRunPresentation {
   // The run ledger says "queued" while this tab's session is on the screen
-  // and answering: the panel read "Queued for a runner" under "Cloud runner
+  // and answering: the panel read "Queued for a runner" under "Loki Cloud
   // online" beside a live agent (owner, 2026-12-05). The ledger's row is the
   // project's NEXT task; the session in this tab is open. One status model
   // (lib/execution-status sessionStateOf): queued is impossible while live.

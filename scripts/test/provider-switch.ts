@@ -324,7 +324,7 @@ check("a scoped answer names the machine it came from", () => {
     { channel: "cloud", observedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
     true,
   );
-  assert.match(cloud, /cloud runner/);
+  assert.match(cloud, /Loki Cloud/);
   assert.ok(
     !/the computer with Loki Desktop/.test(cloud),
     "the cloud answer must not name the laptop",
@@ -414,12 +414,12 @@ check("an agent the runner does not have is routed to one it does, and says so",
     preferred: "grok",
     spent: {},
     options: rankFor("grok", {}, undefined, ["claude"]),
-    notInstalled: "Grok is not installed on the cloud runner",
+    notInstalled: "Grok is not installed on Loki Cloud",
   });
   assert.equal(out.agent, "claude");
   assert.ok(out.rerouted);
   assert.equal(out.rerouted.why, "not-installed");
-  assert.match(out.rerouted.because, /not installed on the cloud runner/);
+  assert.match(out.rerouted.because, /not installed on Loki Cloud/);
 });
 
 check("a spent reroute is marked spent", () => {
@@ -438,7 +438,7 @@ check(
       preferred: "grok",
       spent: {},
       options: rankFor("grok", {}, undefined, ["grok"]),
-      notInstalled: "Grok is not installed on the cloud runner",
+      notInstalled: "Grok is not installed on Loki Cloud",
     });
     assert.deepEqual(out, { agent: "grok", rerouted: null });
   },

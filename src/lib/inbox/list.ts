@@ -31,6 +31,8 @@ export type InboxItem = {
   group: InboxGroupId;
   /** Who or what it is about: a person, a project. */
   who: string;
+  /** Loki itself speaks, about the account: not the project of that name. */
+  account?: true;
   /** The decision, in one sentence. */
   text: string;
   /** When it was filed or happened, ISO. */

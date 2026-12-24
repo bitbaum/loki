@@ -63,7 +63,9 @@ export function controlView(input: {
     stuck: input.work.silent.filter(own),
     waiting: input.inbox.filter(
       (i) =>
-        names.has(i.who.trim().toLowerCase()) || tabIsOwn(i.session?.tab) || tabIsOwn(i.stall?.tab),
+        (!i.account && names.has(i.who.trim().toLowerCase())) ||
+        tabIsOwn(i.session?.tab) ||
+        tabIsOwn(i.stall?.tab),
     ),
     broken,
     next: input.plan?.queue ?? [],

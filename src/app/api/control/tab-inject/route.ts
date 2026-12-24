@@ -539,7 +539,7 @@ export async function POST(req: NextRequest) {
     if (await tabHasEnded(userId, tab)) return sessionEndedResponse(tab, "send");
   }
 
-  // The project's own builder is off and the cloud runner can clone it: the
+  // The project's own builder is off and Loki Cloud can clone it: the
   // work goes where it can start now, as it does from the chat (inject-core).
   // Without the fallback this composer queued for a computer that was shut and
   // answered "dispatch" with nothing else; the row then sat until the reaper
@@ -582,7 +582,7 @@ export async function POST(req: NextRequest) {
       tab,
       ...(execution.channel ? { channel: execution.channel } : {}),
       // On the other builder the project's stored folder is another machine's
-      // path; the cloud runner starts in the folder it clones into.
+      // path; Loki Cloud starts in the folder it clones into.
       dir:
         reroutedFrom || (execution.channel === "cloud" && projectChannelLock(project) === null)
           ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? project.dirPath)

@@ -997,7 +997,7 @@ async function executeAndReport(
   // Queued in the project's own session behind its open run (not given a
   // lane of its own): the claim gate holds it until that run has closed.
   const queuedBehind = result.mode === "queued" && projectBusy && !queued?.parallelTab;
-  // Queued for a cloud runner that is behind the deploy: it holds new work
+  // Queued for Loki Cloud that is behind the deploy: it holds new work
   // until it has restarted (lib/runner-update-hold). Say so now, with the
   // bound, instead of "starting shortly" over a task that sits for minutes.
   // What it waits behind, said with the run, its start and its last work.

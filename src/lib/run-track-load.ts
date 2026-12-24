@@ -56,7 +56,7 @@ import { RUN_BLOCKED } from "@/lib/run-progress";
 
 /** Which builder has it, in words. SSOT for the track's "picked it up" row. */
 const BUILDER_WORDS: Record<string, string> = {
-  cloud: "the cloud runner",
+  cloud: "Loki Cloud",
   local: "this computer",
 };
 
@@ -234,7 +234,7 @@ export async function loadRunTrack(
   // A pull request the ledger discounted (opened before the run) is not this
   // change's; the track must not point at it.
   const ownPr = fix && !fix.foreignPr ? (fix.pr ?? null) : null;
-  // Still unclaimed while the cloud runner is behind the deploy: it is
+  // Still unclaimed while Loki Cloud is behind the deploy: it is
   // holding new work for its restart, and the track says that.
   const waitingOnUpdate =
     !finished &&

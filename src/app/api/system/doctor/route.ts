@@ -235,7 +235,7 @@ async function checkRunnerTokens(userId: string): Promise<DoctorCheck[]> {
       out.push(
         check(
           "token-cloud",
-          "Cloud runner token",
+          "Loki Cloud token",
           res.ok ? "pass" : "fail",
           `${remoteBase} returned HTTP ${res.status}.`,
         ),
@@ -244,16 +244,14 @@ async function checkRunnerTokens(userId: string): Promise<DoctorCheck[]> {
       out.push(
         check(
           "token-cloud",
-          "Cloud runner token",
+          "Loki Cloud token",
           "fail",
           err instanceof Error ? err.message : String(err),
         ),
       );
     }
   } else {
-    out.push(
-      check("token-cloud", "Cloud runner token", "fail", "No fleet-runner-token file found."),
-    );
+    out.push(check("token-cloud", "Loki Cloud token", "fail", "No fleet-runner-token file found."));
   }
   return out;
 }

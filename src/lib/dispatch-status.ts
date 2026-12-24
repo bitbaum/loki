@@ -22,7 +22,7 @@ export type DispatchStatusInput = {
   channel?: BuilderChannel | null;
   /** The builder the project prefers was offline, so `channel` took the work. */
   reroutedFrom?: BuilderChannel | null;
-  /** The cloud runner is behind the deploy, so this waits for its restart,
+  /** Loki Cloud is behind the deploy, so this waits for its restart,
    *  for a bounded time (lib/runner-update-hold). */
   builderUpdating?: boolean | null;
   /** The project has an open run, and this one waits behind it in the same
@@ -194,7 +194,7 @@ export function dispatchAssistantContent(projectKey: string, input: DispatchStat
   if (input.mode === "queued" && !warn && input.builderUpdating) {
     // Not "starting shortly": the runner holds new work until it has
     // restarted on the new code, and the person is told how long at most.
-    return `Sent **${projectKey}** to the cloud runner. ${BUILDER_UPDATING_SENTENCE}`;
+    return `Sent **${projectKey}** to Loki Cloud. ${BUILDER_UPDATING_SENTENCE}`;
   }
   if (input.mode === "queued" && !warn) {
     const from = builderName(input.reroutedFrom);

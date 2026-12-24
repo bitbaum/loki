@@ -81,7 +81,7 @@ check("a dispatch that left an offline pinned builder says so in a sentence", ()
   const said = rerouteNotice("cloud", "local");
   assert(said !== null, "nothing said");
   assert(/the owner's computer, which is offline now/.test(said ?? ""), said ?? "");
-  assert(/the cloud runner took this one/.test(said ?? ""), said ?? "");
+  assert(/Loki Cloud took this one/.test(said ?? ""), said ?? "");
   assert(/The setting is unchanged\./.test(said ?? ""), said ?? "");
   assert(!/this computer/.test(said ?? ""), "names the caller's own machine");
 });

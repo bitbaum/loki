@@ -70,7 +70,7 @@ check(
 );
 check(
   "…and it names both runners as offline",
-  /cloud runner is offline too/.test(cloudDown.detail ?? ""),
+  /Loki Cloud is offline too/.test(cloudDown.detail ?? ""),
 );
 check("…with no download at all", !cloudDown.secondary.some((l) => l.href === "/download"));
 

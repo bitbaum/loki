@@ -99,6 +99,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: "approvals:locked",
       group: "approvals",
       who: "Loki",
+      account: true,
       text: `${pending.length} ${pending.length === 1 ? "action waits" : "actions wait"} for your yes, behind your PIN.`,
       at: pending[0]!.createdAt.toISOString(),
       action: "Unlock",
@@ -110,6 +111,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
         id: `approval:${action.id}`,
         group: "approvals",
         who: "Loki",
+        account: true,
         text: action.title,
         at: action.createdAt.toISOString(),
         action: "Review",
@@ -208,7 +210,9 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     items.push({
       id: `alert:${a.id}`,
       group: "alerts",
-      who: a.projectKey ? title(baseProjectKey(a.projectKey)) : "Loki",
+      ...(a.projectKey
+        ? { who: title(baseProjectKey(a.projectKey)) }
+        : { who: "Loki", account: true as const }),
       text: plain(a.title),
       ...(a.description ? { detail: plain(a.description.split(/\n\s*\n/)[0]!.trim()) } : {}),
       at: a.at ?? new Date(now).toISOString(),

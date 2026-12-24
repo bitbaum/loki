@@ -100,7 +100,7 @@ export const FLAGS = [
     owner: "Sessions",
     default: "6",
     changes:
-      "Hours an open agent session on the cloud runner may stay quiet before it is closed; 0 switches the closing off.",
+      "Hours an open agent session on Loki Cloud may stay quiet before it is closed; 0 switches the closing off.",
     turnedOnBy: "operator",
   },
   {
@@ -108,7 +108,7 @@ export const FLAGS = [
     kind: "setting",
     owner: "Sessions",
     default: "5",
-    changes: "How many agent sessions may be open at once on the cloud runner.",
+    changes: "How many agent sessions may be open at once on Loki Cloud.",
     turnedOnBy: "operator",
   },
   {

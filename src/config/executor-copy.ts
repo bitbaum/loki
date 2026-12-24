@@ -12,7 +12,7 @@ import { RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
  */
 /**
  * The two places agents work, named for someone who has never seen Loki.
- * Public pages said "cloud runner", "cloud builder" and "Loki's engine" for
+ * Public pages said "Loki Cloud", "cloud builder" and "Loki's engine" for
  * one machine (2026-11-12); a first-time reader could not tell whether that
  * was one thing or three. Public copy names it with these words only. In the
  * app the same places are `EXECUTOR_COPY.cloud` / `thisComputer`.
@@ -27,7 +27,7 @@ export const EXECUTOR_COPY = {
   builder: {
     online: "Runner online",
     /** The two tiers a project can be pinned to (Control → project profile → "Runs on"). */
-    cloudChoice: "Cloud runner",
+    cloudChoice: "Loki Cloud",
     localChoice: "Computer (Loki Desktop)",
     whereTitle: "Where the work runs",
     runsOn: "Runs on",
@@ -43,7 +43,7 @@ export const EXECUTOR_COPY = {
     hostedChoice: "Hosted runner (Hermes)",
     hostedDetail:
       "Runs in its own clone on Loki Cloud with the AI companies Loki Cloud already has keys for; every task ends in a pull request. Needs no Claude sign-in.",
-    cloudOnline: "Cloud runner online",
+    cloudOnline: "Loki Cloud online",
     localComputerOnline: "Computer online",
     bothOnline: "Loki Cloud and computer online",
     // On a phone, "This computer offline" read as if the phone itself were
@@ -54,10 +54,10 @@ export const EXECUTOR_COPY = {
     plainCloud: "Builds run in Loki's cloud",
     plainLocal: "Builds run on your computer",
     plainBoth: "Builds run in Loki's cloud and on your computer",
-    cloudOffline: "Cloud runner offline",
+    cloudOffline: "Loki Cloud offline",
     // A private cloud is not an offline one: a new account's Terminal read
     // "Cloud builder offline" beside "private for this account" (2026-10-12).
-    cloudPrivate: "Cloud runner private",
+    cloudPrivate: "Loki Cloud private",
     // This account's own private builder is off (not the fleet's runner).
     ownCloudOffline: "Your cloud builder offline",
     localComputerOffline: "Computer offline",
@@ -74,7 +74,7 @@ export const EXECUTOR_COPY = {
   thisComputer: "Computer (Loki Desktop)",
 
   /** Cloud = hosted builder channel (private beta until per-tenant sandboxes ship) */
-  cloud: "Cloud runner",
+  cloud: "Loki Cloud",
 
   /**
    * The builder named MID-SENTENCE — "Running now on this computer".
@@ -90,14 +90,14 @@ export const EXECUTOR_COPY = {
    */
   ranOn: {
     local: "the computer with Loki Desktop",
-    cloud: "the cloud runner",
+    cloud: "Loki Cloud",
   } as Record<BuilderChannel, string>,
 
   /** The same two builders, named for a caller that is not sitting at either:
    *  an API client or an MCP app, where "this computer" would be its own. */
   builderFromOutside: {
     local: "the owner's computer",
-    cloud: "the cloud runner",
+    cloud: "Loki Cloud",
   } as Record<BuilderChannel, string>,
 
   desktopApp: `${APP_NAME} desktop`,
@@ -160,12 +160,12 @@ export const EXECUTOR_COPY = {
     // An account that HAS the cloud builder never needs the desktop app to
     // build. The lines above were written for accounts that do not, and read
     // from a second computer they sent the owner to a download (2026-10-12).
-    cloudTitle: "Agents run on the cloud runner",
+    cloudTitle: "Agents run on Loki Cloud",
     cloudNeverSeenBody:
-      "This account builds on Loki's cloud runner. There is nothing to install. Connect a computer of yours only when an agent should work on files that live there.",
-    cloudOfflineTitle: "Cloud runner offline",
+      "This account builds on Loki Cloud. There is nothing to install. Connect a computer of yours only when an agent should work on files that live there.",
+    cloudOfflineTitle: "Loki Cloud offline",
     cloudOfflineBody:
-      "The cloud runner is offline. Work stays queued. Nothing is lost, and nothing needs installing: it is a service on Loki Cloud that reconnects on its own once it is back.",
+      "Loki Cloud is offline. Your work stays queued and starts when it is back. There is nothing to install.",
     alsoThisComputer: "Also run agents on a computer of yours",
   },
 
@@ -217,7 +217,7 @@ export const EXECUTOR_COPY = {
   loki: {
     buildChain:
       "Loki dispatches into the same runner queue as Control. A cloud or desktop runner claims the job, types into the agent terminal, and you work alongside it in the Terminal, on Loki Cloud or on the computer with Loki Desktop.",
-    watchCloud: "Cloud runner terminal",
+    watchCloud: "Loki Cloud terminal",
     watchThisComputer: "Computer terminal",
   },
 
@@ -261,22 +261,22 @@ export const EXECUTOR_COPY = {
   },
 
   terminal: {
-    cloudLabel: "Cloud runner",
-    cloudLabelLocalHost: "Cloud runner (this server)",
+    cloudLabel: "Loki Cloud",
+    cloudLabelLocalHost: "Loki Cloud (this server)",
     thisComputerLabel: "Computer",
     cloudHelp: "Choose a session to read its messages or use its terminal.",
     cloudLoading: "Looking for open sessions…",
     cloudEmpty: "Nothing is open in the cloud.",
     cloudEmptyHint:
-      "Start an agent below to open a cloud runner session. Choose its location with Runs on.",
+      "Start an agent below to open a session on Loki Cloud. Choose its location with Runs on.",
     cloudOfflineHint: "Cloud sessions are offline. Work you send waits until they are back.",
     // An account with its own private builder: its builder is off, which says
     // nothing about the fleet's runner (lib/cloud-builder-scope).
     cloudPrivateOfflineHint:
-      "This account's own cloud builder is not connected. It is separate from the cloud runner that builds Loki's own projects, so that one being up does not run work here. Work you send waits until this account's builder is back.",
+      "This account's own cloud builder is not connected. It is separate from the one that builds Loki's own projects, so that one being up does not run work here. Work you send waits until this account's builder is back.",
     // No Loki Cloud for this account at all (redesign PRD 6.5, sheet
     // `k-terminal-nocloud-*`): whose it is not, and the way that works today.
-    // It said "You can't see this cloud runner: it works for its owner's
+    // It said "You can't see this Loki Cloud: it works for its owner's
     // account", which named the refusal and no way on.
     cloudNotYoursHint:
       "Loki Cloud is not part of your account yet. Run this on your own computer: Loki Desktop connects it in two minutes, your AI tools sign in there with your own plans, and your files stay on it.",

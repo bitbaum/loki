@@ -153,7 +153,7 @@ const queuedRun: RunTrackInput = {
   stalled: false,
   lastProgressAt: null,
   needsYou: null,
-  builderLabel: "the cloud runner",
+  builderLabel: "Loki Cloud",
   evidence: null,
   fix: null,
   liveUrl: null,
