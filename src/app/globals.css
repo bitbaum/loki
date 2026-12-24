@@ -10328,6 +10328,8 @@
     }
     .ui-listrow:hover .ui-listrow-menu,
     .ui-listrow:focus-within .ui-listrow-menu,
+    /* A question waiting for its answer ("End it?") stays. */
+    .ui-listrow-menu:has(.ui-btn-danger),
     .ui-listrow-menu:has([aria-expanded="true"]) {
       @apply opacity-100;
     }
