@@ -107,6 +107,7 @@ export async function executeInject(
   try {
     const remoteDefaultChannel = runtimeAvailable ? undefined : "cloud";
     const decision = await resolveQueuedExecution(userId, {
+      start: true,
       requestedChannel: payload.channel,
       defaultChannel: remoteDefaultChannel,
       offlineFallback: payload.offlineFallback?.channel ?? null,
