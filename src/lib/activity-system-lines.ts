@@ -3,8 +3,8 @@
  * watchdog resuming or pausing a PRD build, and a machine stopping a session
  * whose box froze or held too much memory. Each names the machine by its own
  * name. A cleanup a person confirmed on Compute is here too, with the space it
- * freed. Moving work between machines has its kind (`machine_move`); nothing
- * records it yet, so none is listed.
+ * freed, and work that went on elsewhere: on another machine, or with another AI
+ * tool when the first ran out (R13).
  */
 import {
   stoppedLaneShort,
@@ -14,12 +14,15 @@ import {
 } from "@/lib/agent-execution/box-watch";
 
 import { cleanupWords, type CleanupRecord } from "@/lib/machines/cleanup-record";
+import { plainText } from "@/lib/plain-words";
+import { projectTitle } from "@/lib/project-display";
+import { baseProjectKey } from "@/lib/run-tab";
 
 export type SystemLineKind =
   | "watchdog"
   | "machine_stop"
   | "machine_warn"
-  /** Reserved: written when work is moved between machines (R12). */
+  /** Work went on with another tool or on another machine (R13). */
   | "machine_move"
   /** A machine was cleaned up (R12, R74, 7.4). */
   | "machine_cleanup"
@@ -39,8 +42,41 @@ export type LaunchFacts = {
   endedAt: Date | null;
   ok: boolean;
   cancelled: boolean;
+  /** Why it could not start, in words; null when only the machine's own text is known. */
   error: string | null;
 };
+
+/** Work handed on: to the next AI tool, or to the cloud. */
+export type MoveFacts = {
+  id: string;
+  tab: string;
+  at: Date;
+  /** The tool that goes on with it, by name. */
+  tool: string;
+  /** The tool that had it, when it is another one. */
+  fromTool: string | null;
+  /** The machine it left, by name; null when it was not recorded. */
+  from: string | null;
+  /** The machine it goes on on, by name. */
+  to: string | null;
+};
+
+const projectOf = (tab: string) => projectTitle({ name: baseProjectKey(tab) });
+
+function moveLine(m: MoveFacts): SystemLine {
+  const project = projectOf(m.tab);
+  const where = m.from && m.to && m.from !== m.to;
+  return {
+    id: `move:${m.id}`,
+    kind: "machine_move",
+    at: m.at.toISOString(),
+    text: where
+      ? `${project}: moved from ${m.from} to ${m.to}; ${m.tool} goes on with it.`
+      : `${project}: ${m.tool} goes on with it${m.to ? ` on ${m.to}` : ""}${m.fromTool ? `, after ${m.fromTool}` : ""}.`,
+    href: `/terminal?tab=${encodeURIComponent(m.tab)}`,
+    tone: "neutral",
+  };
+}
 
 function launchLines(l: LaunchFacts): SystemLine[] {
   const base = {
@@ -66,7 +102,7 @@ function launchLines(l: LaunchFacts): SystemLine[] {
         : l.ok
           ? { text: `“${l.title}” started.` }
           : {
-              text: `“${l.title}” could not start${l.error ? `: ${l.error}` : "."}`,
+              text: `“${l.title}” could not start${l.error ? `: ${l.error}` : ". Open it to see why."}`,
               tone: "warning" as const,
             }),
     });
@@ -94,19 +130,22 @@ export function systemLines(input: {
   }>;
   /** New session starts, newest first. */
   launches?: readonly LaunchFacts[];
+  /** Work handed on, newest first. */
+  moves?: readonly MoveFacts[];
   /** Only what happened at or after this time. */
   sinceMs: number;
 }): SystemLine[] {
-  const lines: SystemLine[] = (input.launches ?? [])
-    .flatMap(launchLines)
-    .filter((line) => Date.parse(line.at) >= input.sinceMs);
+  const lines: SystemLine[] = [
+    ...(input.launches ?? []).flatMap(launchLines),
+    ...(input.moves ?? []).map(moveLine),
+  ].filter((line) => Date.parse(line.at) >= input.sinceMs);
   for (const event of input.watchdog) {
     if (!event.text || event.at.getTime() < input.sinceMs) continue;
     lines.push({
       id: `watchdog:${event.id}`,
       kind: "watchdog",
       at: event.at.toISOString(),
-      text: event.text,
+      text: plainText(event.text),
       href: "/inbox",
       tone: event.action === "paused" ? "warning" : "neutral",
     });
@@ -119,7 +158,7 @@ export function systemLines(input: {
         id: `stop:${machine.name ?? "machine"}:${stop.tab}:${stop.at}`,
         kind: "machine_stop",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop)} (${stop.tab}). Its work is kept; Resume opens it in the same folder.`,
+        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop)} (${projectOf(stop.tab)}). Its work is kept; Resume opens it in the same folder.`,
         href: `/terminal?tab=${encodeURIComponent(stop.tab)}`,
         tone: "warning",
       });
@@ -142,7 +181,7 @@ export function systemLines(input: {
         id: `warn:${machine.name ?? "machine"}:${warn.tab}:${warn.at}`,
         kind: "machine_warn",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${warnedLaneSentence(warn)} (${warn.tab}).`,
+        text: `${machine.name ?? "A machine"}: ${warnedLaneSentence(warn).replace(/[.]$/, "")} (${projectOf(warn.tab)}).`,
         href: `/terminal?tab=${encodeURIComponent(warn.tab)}`,
         tone: "warning",
       });

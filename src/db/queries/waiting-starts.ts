@@ -3,12 +3,13 @@
  * why each waits and its place in line (R134-15). A session being brought
  * back says so until it is open, wherever it is shown.
  */
-import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pendingCommands } from "@/db/schema";
 import { LAUNCH_CANCELLED } from "@/db/queries/pending-commands";
-import type { LaunchFacts } from "@/lib/activity-system-lines";
+import type { LaunchFacts, MoveFacts } from "@/lib/activity-system-lines";
 import { builderSlotWaitLine, executionLineFor, waitingStartLine } from "@/lib/execution-status";
+import { providerLabel } from "@/lib/agent-labels";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
 import { sessionTitleFor } from "@/lib/session-model";
@@ -115,9 +116,11 @@ export async function listLaunches(userId: string, since: Date): Promise<LaunchF
   return rows.flatMap((r) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = text(p.tab);
-    // The home terminal opens by itself; it is not a start somebody made.
-    if (!tab || p.home === true) return [];
     const result = r.result as { ok?: unknown; error?: unknown } | null;
+    // The home terminal opens by itself; it is not a start somebody made. Work
+    // handed on has a line of its own (listMoves), unless it could not start.
+    if (!tab || p.home === true) return [];
+    if (text(p.takeOverFrom) && result?.ok !== false) return [];
     const error = text(result?.error);
     const heldAt = Date.parse(text(p.heldSince) ?? "");
     const reason = p.heldLane ?? p.heldReason ?? null;
@@ -132,7 +135,73 @@ export async function listLaunches(userId: string, since: Date): Promise<LaunchF
         endedAt: r.executedAt,
         ok: result?.ok !== false,
         cancelled: Boolean(error?.startsWith(LAUNCH_CANCELLED)),
-        error: error && (executionLineFor(error) ?? error),
+        // The machine's own text is paths and codes: the session shows it.
+        error: executionLineFor(error),
+      },
+    ];
+  });
+}
+
+/** What the Terminal and Home call the move to the cloud (lib/continue-in-cloud-run). */
+const CONTINUED_IN_CLOUD = "Continue in the cloud";
+
+/**
+ * Work that went on elsewhere since a time, for Activity (R13): another AI tool
+ * took over when the first ran out (`takeOverFrom`), or a person moved it to the
+ * cloud. Only what a machine took and did not refuse.
+ *
+ * `machineName` gives a channel its name. A take-over does not record the machine
+ * it left, so `from` is known only for a move to the cloud.
+ */
+export async function listMoves(
+  userId: string,
+  since: Date,
+  machineName: (channel: string) => string | null,
+): Promise<MoveFacts[]> {
+  const rows = await db
+    .select({
+      id: pendingCommands.id,
+      executedAt: pendingCommands.executedAt,
+      payload: pendingCommands.payload,
+      result: pendingCommands.result,
+    })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        gt(pendingCommands.createdAt, since),
+        isNotNull(pendingCommands.executedAt),
+        or(
+          and(
+            eq(pendingCommands.type, "launch_agent"),
+            sql`${pendingCommands.payload}->>'takeOverFrom' is not null`,
+          ),
+          and(
+            eq(pendingCommands.type, "dispatch"),
+            sql`${pendingCommands.payload}->>'promptLabel' = ${CONTINUED_IN_CLOUD}`,
+          ),
+        ),
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(40);
+  return rows.flatMap((r) => {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    const tab = text(p.tab);
+    const agent = text(p.agent);
+    const result = r.result as { ok?: unknown } | null;
+    if (!tab || !agent || !r.executedAt || result?.ok === false) return [];
+    const fromTool = text(p.takeOverFrom);
+    const channel = text(p.channel);
+    return [
+      {
+        id: r.id,
+        tab,
+        at: r.executedAt,
+        tool: providerLabel(agent),
+        fromTool: fromTool ? providerLabel(fromTool) : null,
+        from: fromTool ? null : machineName("local"),
+        to: channel ? machineName(channel) : null,
       },
     ];
   });

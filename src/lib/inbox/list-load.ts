@@ -15,6 +15,7 @@ import { loadNeedsYouAlerts } from "@/lib/needs-you-server";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
+import { plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
 import { isTestFixtureText } from "@/lib/test-fixture";
@@ -37,6 +38,9 @@ const DAY = 24 * 3_600_000;
 const title = (name: string) => projectTitle({ name });
 /** A line is short; the whole of it is in the panel. */
 const LINE_MAX = 160;
+/** Text an agent or Loki wrote, without paths and ids (lib/plain-words). What a
+ *  visitor wrote, and what is being approved, is shown as it is. */
+const plain = (text: string) => plainText(text) || text;
 const short = (text: string) =>
   text.length > LINE_MAX ? `${text.slice(0, LINE_MAX - 1).trimEnd()}…` : text;
 /**
@@ -142,7 +146,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `fix:${row.id}`,
       group: "suggested-fixes",
       who: title(row.projectName),
-      text: short(row.suggestion),
+      text: short(plain(row.suggestion)),
       ...(row.suggestion.length > LINE_MAX ? { detail: row.suggestion } : {}),
       at: row.createdAt.toISOString(),
       action: "Approve fix",
@@ -176,7 +180,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `project:${p.id}`,
       group: "projects",
       who: p.name,
-      text: p.reason || "Needs a look.",
+      text: p.reason ? plain(p.reason) : "Needs a look.",
       ...(p.fullReason && p.fullReason !== p.reason ? { detail: p.fullReason } : {}),
       at: p.since ?? new Date(now).toISOString(),
       action: "Open",
@@ -191,8 +195,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `alert:${a.id}`,
       group: "alerts",
       who: a.projectKey ? title(baseProjectKey(a.projectKey)) : "Loki",
-      text: a.title,
-      ...(a.description ? { detail: a.description.split(/\n\s*\n/)[0]!.trim() } : {}),
+      text: plain(a.title),
+      ...(a.description ? { detail: plain(a.description.split(/\n\s*\n/)[0]!.trim()) } : {}),
       at: a.at ?? new Date(now).toISOString(),
       action: "Open",
       // One that only points back here opens its project, or what happened.
@@ -219,7 +223,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: `message:${m.id}`,
       group: "alerts",
       who: title(baseProjectKey(m.from)),
-      text: short(m.re || m.body),
+      text: short(plain(m.re || m.body)),
       ...(m.re || m.body.length > LINE_MAX ? { detail: m.body } : {}),
       at: new Date(Number.isFinite(sent) ? sent : now).toISOString(),
       action: "Read",

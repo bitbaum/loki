@@ -156,9 +156,65 @@ assert.deepEqual(
   );
   assert.equal(
     lines[3]!.text,
-    "Loki Cloud: Stopped by Loki: it had stopped answering (loki~3e3e35b2). Its work is kept; Resume opens it in the same folder.",
+    "Loki Cloud: Stopped by Loki: it had stopped answering (Loki). Its work is kept; Resume opens it in the same folder.",
   );
   assert.equal(lines[3]!.href, "/terminal?tab=loki~3e3e35b2");
   assert.ok(!lines.some((l) => l.text === "long ago"), "outside the window is not listed");
+}
+
+// Work that went on elsewhere, and a cleanup (R13).
+{
+  const at = new Date(now - 60_000);
+  const move = { id: "m", tab: "corner-shop~1a2b3c4d", at, tool: "Codex" };
+  const lines = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    moves: [
+      { ...move, fromTool: null, from: "my-laptop", to: "Loki Cloud" },
+      { ...move, id: "n", fromTool: "Claude", from: null, to: "Loki Cloud" },
+      { ...move, id: "old", at: new Date(now - 7_200_000), fromTool: null, from: null, to: null },
+    ],
+  });
+  assert.equal(lines.length, 2, "outside the window is not listed");
+  assert.ok(lines.every((l) => l.kind === "machine_move"));
+  assert.match(lines[0]!.text, /: moved from my-laptop to Loki Cloud; Codex goes on with it\.$/);
+  assert.match(lines[1]!.text, /: Codex goes on with it on Loki Cloud, after Claude\.$/);
+  for (const l of lines) assert.doesNotMatch(l.text, /~|1a2b3c4d/);
+
+  const [cleaned] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [
+      {
+        name: "my-laptop",
+        stopped: [],
+        lastCleanup: { at: at.toISOString(), removed: 3, left: 0, freedBytes: 5e9 },
+      },
+    ],
+  });
+  assert.equal(cleaned!.kind, "machine_cleanup");
+  assert.match(cleaned!.text, /^my-laptop: /);
+  // A refusal nobody has words for sends the person to the session.
+  const [refused] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    launches: [
+      {
+        id: "x",
+        tab: "loki",
+        title: "Loki",
+        askedAt: at,
+        heldAt: null,
+        heldLine: null,
+        endedAt: at,
+        ok: false,
+        cancelled: false,
+        error: null,
+      },
+    ],
+  });
+  assert.equal(refused!.text, "“Loki” could not start. Open it to see why.");
 }
 console.log("activity-lines: ok");

@@ -1,4 +1,5 @@
 import type { ActivityEvent } from "@/lib/activity-events";
+import { plainText } from "@/lib/plain-words";
 import { taskTitle } from "@/lib/task-title";
 import { classifyExecutionFailure } from "@/lib/execution-status";
 import type { ProjectNames } from "./activity-shared";
@@ -58,26 +59,15 @@ export function isCapacityFailure(event: Pick<ActivityEvent, "error">): boolean 
 const ROUTING_NOTE = /^[A-Z][A-Z ,'’/-]{4,}(?:\([^)]*\)|[^\n])*?[.:!](?=\s|$)\s*/;
 
 /**
- * One line a person can read, out of text an agent or a dispatcher wrote: its
- * first sentence, with the parts that mean nothing on a phone taken out —
- * links and session ids, commit hashes, setting names (CRON_SECRET), file
- * paths and leading routing notes. Rows read like a log otherwise (2026-11-12).
+ * The first sentence of what an agent or a dispatcher wrote, without its routing
+ * note and without what means nothing on a phone (lib/plain-words).
  */
 export function plainLine(text: string, max = 140): string {
-  let line = text
+  const body = text
     .replace(/https?:\/\/[^\s)]*[^\s).,;:!?]/g, "")
-    .replace(/\bsession_[A-Za-z0-9]+\b/g, "")
     .replace(ROUTING_NOTE, "")
     .trim();
-  line = (line.split(/(?<=[.!?])\s/)[0] ?? line)
-    .replace(/\b(?:commit:?\s*)?(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gi, "")
-    .replace(/\b(?:(?:the|a|an) )?[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g, "a setting")
-    .replace(/(?:~|\.)?(?:\/[\w.@-]+){2,}\/?/g, "")
-    .replace(/\(\s*\)/g, "")
-    .replace(/\s+([,.;:!?…])/g, "$1")
-    .replace(/[\s:;,·—–-]+$/g, (end) => (end.includes(".") ? "." : ""))
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  const line = plainText(body.split(/(?<=[.!?])\s/)[0] ?? body);
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
