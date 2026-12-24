@@ -23,6 +23,7 @@ import { getCommandById } from "@/db/queries/pending-commands";
 import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { getSiteForProject, setSiteState } from "@/db/queries/sites";
+import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { deprovisionGithubRepo, repoSlug, setGithubRepoVisibility } from "@/lib/github-provision";
 import { requestRetireSite } from "@/lib/hosted-runner/provision";
@@ -103,6 +104,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const repoAction = dataOrResp.repo ?? defaultRepoAction(mode);
   const confirm = dataOrResp.confirm === true;
   const slug = siteSlugFor(project, userProject?.liveUrl ?? null);
+
+  // Whatever the slug says, the server's sites are the operator's: the name and
+  // the address it is read from are free text the account wrote itself.
+  if (!(await isFleetInfrastructureAllowed(userId))) {
+    return NextResponse.json(
+      { error: "This project has no website on Loki Cloud to take down." },
+      { status: 403 },
+    );
+  }
 
   // The box half: queued, because a teardown stops services and reloads Caddy
   // and takes longer than a request should be held open.

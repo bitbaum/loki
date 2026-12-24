@@ -1,4 +1,3 @@
-import { isOperatorUser } from "@/lib/auth/operator";
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { isBareConfirmation, offeredCommand } from "@/lib/loki/confirmation";
 import { holdBuildLine } from "@/lib/loki/build-line";
@@ -23,12 +22,7 @@ import { conversationDispatchPrompt } from "@/lib/loki/dispatch-context";
 import { type NextRequest, NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { readIdParam, readJsonBody, z, isUniqueViolation } from "@/lib/api/route-helpers";
-import {
-  countActiveProjects,
-  createUserProject,
-  getUserProjects,
-} from "@/db/queries/user-projects";
-import { getUserById } from "@/db/queries/users";
+import { createUserProject, getUserProjects } from "@/db/queries/user-projects";
 import {
   getConversationWithMessages,
   addMessage,
@@ -97,7 +91,7 @@ import {
   screenshotDispatchIntentId,
   screenshotDispatchPrompt,
 } from "@/lib/loki/screenshot-dispatch";
-import { getProjectLimit } from "@/lib/plan";
+import { projectRefusal } from "@/lib/project-room";
 import {
   parseStickyNoteRequest,
   formatStickyAddReply,
@@ -426,16 +420,12 @@ const createProjectTurn: TurnHandler = async (ctx) => {
 /** The plan's project cap, refused in the thread rather than as a 4xx nobody
  *  sees. The operator is exempt. */
 async function projectLimitReply(ctx: TurnContext): Promise<ConversationMessage | null> {
-  const user = await getUserById(ctx.userId);
-  if (!user || isOperatorUser(user)) return null;
-  const limit = getProjectLimit(user.plan);
-  if (!Number.isFinite(limit)) return null;
-  const current = await countActiveProjects(ctx.userId);
-  if (current < limit) return null;
+  const full = await projectRefusal(ctx.userId);
+  if (!full) return null;
   return addMessage(ctx.conversationId, {
     role: "assistant",
     kind: "chat",
-    content: `Project limit reached (${limit} on ${user.plan} plan). Upgrade to add more.`,
+    content: full,
     meta: { source: "create-project-limit" },
   });
 }

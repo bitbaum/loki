@@ -17,6 +17,7 @@ import { sites, userProjects } from "@/db/schema";
 import { createSite } from "@/db/queries/sites";
 import { createUserProject } from "@/db/queries/user-projects";
 import { readAppsConf } from "@/lib/register/apps-conf";
+import { projectRefusal } from "@/lib/project-room";
 import { checkSiteSlug } from "@/lib/sites/address";
 import { skeletonSpec } from "@/lib/sites/skeleton";
 import { previewUrl } from "@/lib/sites/kinds";
@@ -39,6 +40,9 @@ export async function createDataSite(
   const [taken] = await db.select({ id: sites.id }).from(sites).where(eq(sites.slug, slug.slug));
   if (taken)
     return { ok: false, status: 409, error: `"${slug.slug}" already belongs to another site` };
+
+  const full = opts.existingProjectId ? null : await projectRefusal(userId);
+  if (full) return { ok: false, status: 403, error: full };
 
   const project = opts.existingProjectId
     ? await db.query.userProjects.findFirst({

@@ -9,6 +9,7 @@ import {
 import { createUserProject, getUserProject } from "@/db/queries/user-projects";
 import { getOrangeCatLinksForProject, linkOrangeCatEntity } from "@/db/queries/orangecat-links";
 import { getSessionUserId } from "@/lib/session";
+import { projectRefusal } from "@/lib/project-room";
 import { getOrangeCatLink } from "@/lib/integrations/orangecat-identity";
 import {
   describeClient,
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  // Before the handoff is used up, so it still works once there is room.
+  const full = body.projectId ? null : await projectRefusal(userId);
+  if (full) return NextResponse.json({ error: full, limitReached: true }, { status: 403 });
 
   const tokenHash = createHash("sha256").update(body.token).digest("hex");
   const [reservation] = await db

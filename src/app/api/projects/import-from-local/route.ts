@@ -11,7 +11,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getBearerUserId } from "@/lib/runner-auth";
-import { upsertLocalUserProject } from "@/db/queries/user-projects";
+import { projectRoom } from "@/lib/project-room";
+import { getUserProjects, upsertLocalUserProject } from "@/db/queries/user-projects";
 import { SOURCE_LOKI_UI } from "@/lib/constants";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
 
@@ -50,7 +51,17 @@ export async function POST(req: NextRequest) {
   const created: { id: string; name: string; path: string }[] = [];
   const skipped: { name: string; reason: string }[] = [];
 
+  // Importing a folder again only refreshes the project it already is, so only
+  // names this account does not have yet count against its room.
+  const room = await projectRoom(userId);
+  const have = new Set((await getUserProjects(userId)).map((p) => p.name));
+  let added = 0;
   for (const folder of parsed.data.folders) {
+    const isNew = !have.has(folder.name);
+    if (isNew && added >= room.left) {
+      skipped.push({ name: folder.name, reason: room.refusal });
+      continue;
+    }
     try {
       const project = await upsertLocalUserProject({
         userId,
@@ -64,6 +75,8 @@ export async function POST(req: NextRequest) {
       if (project.entityProjectId)
         scheduleProjectProfileReindexByEntityId(userId, project.entityProjectId);
       created.push({ id: project.id, name: project.name, path: folder.path });
+      if (isNew) added++;
+      have.add(folder.name);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       skipped.push({
