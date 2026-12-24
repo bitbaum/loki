@@ -3,7 +3,13 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { userPreferences } from "@/db/schema";
-import { embedText, embedTexts, toVectorLiteral, embeddingsEnabled } from "@/lib/rag/embeddings";
+import {
+  EMBED_BATCH,
+  embedText,
+  embedTexts,
+  toVectorLiteral,
+  embeddingsEnabled,
+} from "@/lib/rag/embeddings";
 import { guardSinkRow } from "@/lib/secret-redact";
 
 /**
@@ -76,6 +82,40 @@ export function partitionByStoredChunk(
 }
 
 /**
+ * Vectors already stored, for any account, for exactly these texts, by md5.
+ *
+ * Only `thought` chunks: those are Loki's own published essays, the same text
+ * in every account's index. Everything else is a person's own data and is
+ * never looked up outside their account.
+ */
+async function storedEssayVectors(items: KnowledgeItem[]): Promise<Map<string, string>> {
+  const hashes = [
+    ...new Set(items.filter((i) => i.sourceType === "thought").map((i) => md5(i.chunk))),
+  ];
+  if (hashes.length === 0) return new Map();
+  const rows = (await db.execute(sql`
+    SELECT DISTINCT ON (md5(chunk)) md5(chunk) AS chunk_md5, embedding::text AS embedding
+    FROM knowledge_embeddings
+    WHERE source_type = 'thought'
+      AND md5(chunk) = ANY(${sql`ARRAY[${sql.join(
+        hashes.map((h) => sql`${h}`),
+        sql`, `,
+      )}]::text[]`})
+    ORDER BY md5(chunk)
+  `)) as unknown as Array<{ chunk_md5: string; embedding: string }>;
+  return new Map(rows.map((r) => [r.chunk_md5, r.embedding]));
+}
+
+async function writeChunk(userId: string, it: KnowledgeItem, vector: string): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO knowledge_embeddings (user_id, source_type, source_id, chunk, embedding, metadata, updated_at)
+    VALUES (${userId}, ${it.sourceType}, ${it.sourceId}, ${it.chunk}, ${vector}::vector, ${JSON.stringify(it.metadata ?? {})}::jsonb, now())
+    ON CONFLICT (user_id, source_type, source_id)
+    DO UPDATE SET chunk = EXCLUDED.chunk, embedding = EXCLUDED.embedding, metadata = EXCLUDED.metadata, updated_at = now()
+  `);
+}
+
+/**
  * Embed + upsert a batch of chunks for one user. Returns how many landed.
  *
  * Only new or changed chunks are embedded. The nightly reindex used to re-embed
@@ -83,6 +123,12 @@ export function partitionByStoredChunk(
  * 2026-11-09 that outgrew loki-reindex's 15-minute limit with no error at all:
  * eight users done, the rest cut off by the timeout. An unchanged chunk now
  * only gets its metadata refreshed.
+ *
+ * An essay another account already has indexed is copied, not embedded again,
+ * and each embedded page is written before the next one is asked for. Before
+ * 2026-12-24 a new account meant ~630 essay chunks through the embed server
+ * with nothing written until the last one, so a run cut off by the time limit
+ * kept nothing and the next night started from zero.
  */
 export async function upsertKnowledgeBatch(
   userId: string,
@@ -116,18 +162,36 @@ export async function upsertKnowledgeBatch(
     `);
     n++;
   }
-  const vecs = changed.length ? await embedTexts(changed.map((i) => i.chunk)) : [];
-  for (let i = 0; i < changed.length; i++) {
-    const vec = vecs[i];
-    if (!vec) continue;
-    const it = changed[i];
-    await db.execute(sql`
-      INSERT INTO knowledge_embeddings (user_id, source_type, source_id, chunk, embedding, metadata, updated_at)
-      VALUES (${userId}, ${it.sourceType}, ${it.sourceId}, ${it.chunk}, ${toVectorLiteral(vec)}::vector, ${JSON.stringify(it.metadata ?? {})}::jsonb, now())
-      ON CONFLICT (user_id, source_type, source_id)
-      DO UPDATE SET chunk = EXCLUDED.chunk, embedding = EXCLUDED.embedding, metadata = EXCLUDED.metadata, updated_at = now()
-    `);
+  const known = await storedEssayVectors(changed);
+  const toEmbed: KnowledgeItem[] = [];
+  for (const it of changed) {
+    const vector = it.sourceType === "thought" ? known.get(md5(it.chunk)) : undefined;
+    if (!vector) {
+      toEmbed.push(it);
+      continue;
+    }
+    await writeChunk(userId, it, vector);
     n++;
+  }
+  const started = Date.now();
+  let embedded = 0;
+  for (let i = 0; i < toEmbed.length; i += EMBED_BATCH) {
+    const page = toEmbed.slice(i, i + EMBED_BATCH);
+    const vecs = await embedTexts(page.map((p) => p.chunk));
+    for (const [j, it] of page.entries()) {
+      const vec = vecs[j];
+      if (!vec) continue;
+      await writeChunk(userId, it, toVectorLiteral(vec));
+      embedded++;
+    }
+  }
+  n += embedded;
+  // Says where a slow reindex spends its time; a single live write stays quiet.
+  if (changed.length > EMBED_BATCH) {
+    console.log(
+      `[knowledge] ${changed.length} new or changed: ${changed.length - toEmbed.length} copied, ` +
+        `${embedded}/${toEmbed.length} embedded in ${Math.round((Date.now() - started) / 1000)}s`,
+    );
   }
   return n;
 }
