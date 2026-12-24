@@ -11134,23 +11134,22 @@
   line-height: inherit;
 }
 /* The row under an answer is chatkit's (Copy · Listen · Share · Try again ·
-   Bad answer). In Loki's turn it stays out of the way until the turn is
-   hovered or focused; on a touch screen it shows after a long press on the
-   answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
+   Bad answer). Under the newest answer it always shows. Under an older one it
+   stays out of the way until the turn is hovered or focused; on a touch screen
+   it shows after a long press on the answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
    full 44px target. The player that replaces it while an answer is read
    keeps its words. */
 @media (hover: hover) {
-  .ui-loki-turn .ck-turn-actions:not(.ck-player) {
+  .ui-loki-turn:has(~ .ui-loki-turn) .ck-turn-actions:not(.ck-player) {
     opacity: 0;
     transition: opacity 0.15s;
   }
-  .ui-loki-turn:hover .ck-turn-actions,
-  .ui-loki-turn:focus-within .ck-turn-actions {
+  .ui-loki-turn:has(~ .ui-loki-turn):is(:hover, :focus-within) .ck-turn-actions:not(.ck-player) {
     opacity: 1;
   }
 }
 @media (hover: none) {
-  .ui-loki-turn:not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
+  .ui-loki-turn:has(~ .ui-loki-turn):not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
     display: none;
   }
 }
