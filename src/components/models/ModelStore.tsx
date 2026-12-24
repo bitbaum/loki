@@ -17,6 +17,7 @@ import {
 } from "@/lib/models/store-filters";
 import { OWN_MODEL_SETTINGS_PATH, ownModelAddPath } from "@/lib/own-model-path";
 import { ownModelRequest } from "@/lib/own-model-client";
+import { modelLabel } from "@/lib/claude-transcript";
 import { AutoRouting } from "./AutoRouting";
 import { LocalModels } from "./LocalModels";
 import { ModelTable, type UseState } from "./ModelTable";
@@ -43,7 +44,7 @@ function keyModelName(
   const hit = models.find(
     (m) => m.id === key.model || (m.vendor === key.vendor && m.model === key.model),
   );
-  return hit?.name ?? key.model;
+  return hit?.name ?? modelLabel(key.model);
 }
 
 export function ModelStore({ initial }: { initial: ModelStoreData }) {

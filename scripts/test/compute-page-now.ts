@@ -91,6 +91,23 @@ const github = (live: boolean, ciRead: boolean) =>
 assert.equal(github(true, true), "No AI tool is working. 1 check runs on GitHub.");
 assert.doesNotMatch(github(false, false), /Nothing is running anywhere/);
 
+// The builder's own count and the page's say one thing (24 Dec 2026: "Nothing
+// is running anywhere" beside a job told "2 of 2 working").
+const placed = (placesTaken: number | null, startsWaiting: number) =>
+  computePageNow({
+    machines: [{ id: "cloud", name: "Loki Cloud", online: true, sessions: [], placesTaken }],
+    ciJobs: [],
+    ciRead: true,
+    capacity,
+    startsWaiting,
+  }).runningLine;
+assert.equal(
+  placed(2, 2),
+  "No AI tool is working now, but 2 sessions on Loki Cloud still hold places there. 2 jobs wait to start.",
+);
+assert.equal(placed(0, 1), "Nothing is running anywhere. 1 job waits to start.");
+assert.equal(placed(null, 0), "Nothing is running anywhere.");
+
 const grouped = groupSessions([
   {
     tab: "a",

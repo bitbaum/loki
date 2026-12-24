@@ -13,7 +13,9 @@ import { coldStartWorkspaceDir } from "@/lib/execution-access";
 import { ORCHESTRATION_ADAPTER_IDS, ORCH_STATE, type AdapterId } from "@/lib/orchestration";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { sessionEndedBody } from "@/lib/session-ended";
+import { taskNotResumeWords } from "@/lib/session-end";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
+import { projectTitle } from "@/lib/project-display";
 import type { LaneSteerPlan } from "@/lib/session-steer";
 import type { AgentImage } from "@/lib/agent-attachments";
 import type { UserProject } from "@/db/schema";
@@ -76,7 +78,11 @@ export async function resumeLane(
     (await sessionModelFor(userId, { adapter, asked: input.askedModel ?? input.model, channel }))
       .model ?? undefined;
   const sessionTitle = sessionTitleFor({ title: input.title, request: input.label });
-  const promptLabel = input.label.slice(0, 40);
+  // Loki wrote the message, not the person: Activity says what was resumed.
+  const byLoki = taskNotResumeWords(input.label) !== input.label.trim();
+  const promptLabel = byLoki
+    ? `Resume ${sessionTitle ?? projectTitle(project)}`.slice(0, 80)
+    : input.label.slice(0, 40);
   const projectId = project.entityProjectId ?? null;
   const run = await createOrchestrationRun({
     userId,
@@ -91,6 +97,9 @@ export async function resumeLane(
       projectKey: project.name,
       projectPath: dir,
       sessionTab: tab,
+      // Where it runs: without it an ended session of a person's own computer
+      // was listed as the cloud builder's, with the cloud builder's folder.
+      oneOffChannel: channel,
       ...(plan.resumeOf ? { resumeOf: plan.resumeOf } : {}),
       ...(model ? { model } : {}),
       ...(sessionTitle ? { sessionTitle } : {}),
@@ -110,7 +119,7 @@ export async function resumeLane(
     intent: "custom",
     customPrompt: input.label,
     resolvedPrompt: input.prompt,
-    sender: input.prdBuild ? "loki" : "person",
+    sender: input.prdBuild || byLoki ? "loki" : "person",
     how: "sent",
     runId: run.id,
   }).catch((err) => console.error("[lane-resume] db write failed:", err));

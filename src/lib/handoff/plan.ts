@@ -29,14 +29,22 @@ export type HandoffPlan =
   | { kind: "ask"; target: HandoffTarget; why: string }
   | { kind: "none"; why: string };
 
-export function planHandoff(input: {
+export type HandoffFrom = {
   fromTool: string;
   fromMachine: HandoffMachine["id"];
   machines: readonly HandoffMachine[];
   /** The person's order of AI tools, best first. */
   order: readonly string[];
-  policy: SwitchPolicy;
-}): HandoffPlan {
+};
+
+/**
+ * Everything that could go on with the work, best first: the machine it is on
+ * before any other, a tool of last resort after every other. `sameTool` adds
+ * the tool it ran on, on another machine.
+ */
+export function handoffOptions(
+  input: HandoffFrom & { sameTool?: boolean },
+): { last: boolean; target: HandoffTarget }[] {
   const rank = (tool: string) => {
     const at = input.order.indexOf(tool);
     return at < 0 ? input.order.length : at;
@@ -45,26 +53,35 @@ export function planHandoff(input: {
   const here = [...input.machines].sort(
     (a, b) => Number(b.id === input.fromMachine) - Number(a.id === input.fromMachine),
   );
-  const options = here
-    .filter((m) => m.online)
-    .flatMap((m) =>
-      m.tools
-        .filter((t) => t.startable && t.id !== input.fromTool)
-        .sort((a, b) => Number(last(a)) - Number(last(b)) || rank(a.id) - rank(b.id))
-        .map((t) => ({
-          last: last(t),
-          target: {
-            tool: t.id,
-            toolName: t.label,
-            machine: m.id,
-            machineName: m.name,
-            moves: m.id !== input.fromMachine,
-          },
-        })),
-    )
-    // A tool of last resort here comes after any other tool elsewhere.
-    .sort((a, b) => Number(a.last) - Number(b.last));
+  return (
+    here
+      .filter((m) => m.online)
+      .flatMap((m) =>
+        m.tools
+          .filter(
+            (t) =>
+              t.startable &&
+              (t.id !== input.fromTool || (input.sameTool === true && m.id !== input.fromMachine)),
+          )
+          .sort((a, b) => Number(last(a)) - Number(last(b)) || rank(a.id) - rank(b.id))
+          .map((t) => ({
+            last: last(t),
+            target: {
+              tool: t.id,
+              toolName: t.label,
+              machine: m.id,
+              machineName: m.name,
+              moves: m.id !== input.fromMachine,
+            },
+          })),
+      )
+      // A tool of last resort here comes after any other tool elsewhere.
+      .sort((a, b) => Number(a.last) - Number(b.last))
+  );
+}
 
+export function planHandoff(input: HandoffFrom & { policy: SwitchPolicy }): HandoffPlan {
+  const options = handoffOptions(input);
   const automatic = options.find(
     ({ last, target }) =>
       !last &&
@@ -91,6 +108,8 @@ export function handoffContext(input: {
   itemIds: readonly string[];
   moves: boolean;
   fromMachineName: string;
+  /** The branch it was on, when known. */
+  branch?: string | null;
 }): string {
   const request = input.request?.trim();
   return [
@@ -99,7 +118,11 @@ export function handoffContext(input: {
       ? `The request this work came from:\n${request.length > 6000 ? `${request.slice(0, 6000)}…` : request}`
       : "",
     input.moves
-      ? `The work was on ${input.fromMachineName}. Only what was pushed is here: find its branch first with git fetch, and say what is missing.`
+      ? `The work was on ${input.fromMachineName}${input.branch ? `, on the branch ${input.branch}` : ""}. Only what was pushed is here: ${
+          input.branch
+            ? `run git fetch origin ${input.branch} and go on from it when it is there`
+            : "find its branch first with git fetch"
+        }, and say what is missing.`
       : "",
   ]
     .filter(Boolean)

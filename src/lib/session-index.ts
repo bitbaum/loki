@@ -128,6 +128,8 @@ export type SessionRecord = {
    * held too much memory (lib/agent-execution/box-watch): why, and when.
    */
   stopped?: SessionStopped | null;
+  /** Its machine has not answered since (ISO): the session may still be open there. */
+  unreachableSince?: string | null;
   /** Why the session ended, for any reason, when the runner recorded it. */
   ended?: SessionEnd | null;
   /** On a live session: its last warning about memory, and when (R72). The
@@ -376,7 +378,12 @@ export function buildSessionIndex(input: {
       }
       const existing = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
       if (existing) {
+        // Another machine wrote a later end of the same session.
+        if (existing.ended && Date.parse(existing.ended.at) > Date.parse(end.at)) continue;
         existing.ended = end;
+        // It ran where its end was written down, whatever its run says.
+        existing.machine = snap.channel;
+        existing.id = sessionIdOf(snap.channel, existing.tab ?? end.tab);
         // Where it ran is what the runner saw; a run row holds the project's
         // main checkout, and a resume sent there opens another conversation.
         existing.folder = end.folder ?? existing.folder;
@@ -415,6 +422,49 @@ export function buildSessionIndex(input: {
         keptOpen: null,
         ended: end,
         stopped: stoppedByWatchdog(end),
+      });
+    }
+  }
+
+  // Open when its machine was last heard from. A laptop that was shut, or a
+  // builder that is down, took its sessions out of the list, or listed them
+  // as ended for a reason nobody recorded.
+  for (const snap of input.snapshots) {
+    const seen = snap.observedAt;
+    if (!seen || freshMachines.has(snap.channel)) continue;
+    if (now - seen.getTime() > RESUMABLE_FOR_MS) continue;
+    for (const tab of snap.openTabs ?? []) {
+      if (isPersonTab(tab) || liveKeys.has(lower(tab))) continue;
+      const row = out.find((r) => r.tab && lower(r.tab) === lower(tab));
+      if (row) {
+        if (row.machine === snap.channel && !row.ended) row.unreachableSince = iso(seen);
+        continue;
+      }
+      const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
+      out.push({
+        id: sessionIdOf(snap.channel, tab),
+        tab,
+        projectKey: baseProjectKey(tab),
+        machine: snap.channel,
+        folder: pane?.cwd ?? null,
+        provider: pane?.agentCli ?? null,
+        origin: "loki_pty",
+        liveness: "ended_resumable",
+        state: "idle",
+        waitingReason: null,
+        title: pane?.label ?? null,
+        model: pane?.model ?? null,
+        effort: pane?.effort ?? null,
+        branch: pane?.branch ?? null,
+        runId: null,
+        sessionId: pane?.sessionId ?? null,
+        lastActivityAt: pane?.lastOutputAt ?? iso(seen),
+        lastOutputAt: null,
+        children: null,
+        heavyLockSince: null,
+        heavyLockWaitSince: null,
+        keptOpen: null,
+        unreachableSince: iso(seen),
       });
     }
   }
@@ -512,31 +562,36 @@ export function buildSessionIndex(input: {
 
 /**
  * A row whose folder was never stored takes the worktree of the same tab,
- * or of another session of the same project. Nothing is invented: if no
+ * or of another session of the same project, on the same machine: a folder
+ * of one computer is no folder on another. Nothing is invented: if no
  * sibling recorded a folder, the row stays empty and the list says so.
  */
 export function fillMissingFolders(
   rows: readonly SessionRecord[],
-  projectFolders: Readonly<Record<string, string>> = {},
+  /** By machine, then by project in lower case (lib/project-folders). */
+  projectFolders: Readonly<Record<string, Readonly<Record<string, string>>>> = {},
 ): SessionRecord[] {
   const byTab = new Map<string, string>();
   const byProject = new Map<string, string>();
-  for (const [key, folder] of Object.entries(projectFolders)) {
-    if (folder) byProject.set(lower(key), folder);
+  const at = (machine: string, key: string) => `${machine}\n${lower(key)}`;
+  for (const [machine, folders] of Object.entries(projectFolders)) {
+    for (const [key, folder] of Object.entries(folders)) {
+      if (folder) byProject.set(at(machine, key), folder);
+    }
   }
   for (const row of rows) {
     if (!row.folder || !row.folder.includes("/")) continue;
-    if (row.tab) byTab.set(lower(row.tab), row.folder);
-    if (row.projectKey) byProject.set(lower(row.projectKey), row.folder);
+    if (row.tab) byTab.set(at(row.machine, row.tab), row.folder);
+    if (row.projectKey) byProject.set(at(row.machine, row.projectKey), row.folder);
     const base = row.folder.split("/").filter(Boolean).pop();
-    if (base) byProject.set(lower(base), row.folder);
+    if (base) byProject.set(at(row.machine, base), row.folder);
   }
   const realPath = (folder: string | null | undefined) => Boolean(folder && folder.includes("/"));
   return rows.map((row) => {
     if (realPath(row.folder)) return row;
     const folder =
-      (row.tab ? byTab.get(lower(row.tab)) : undefined) ??
-      (row.projectKey ? byProject.get(lower(row.projectKey)) : undefined) ??
+      (row.tab ? byTab.get(at(row.machine, row.tab)) : undefined) ??
+      (row.projectKey ? byProject.get(at(row.machine, row.projectKey)) : undefined) ??
       null;
     return folder ? { ...row, folder } : row;
   });

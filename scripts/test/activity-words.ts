@@ -1,6 +1,14 @@
 // Activity says why a run failed in a person's words (activity-words).
 import assert from "node:assert/strict";
 import { eventLine, plainFailure, plainLine } from "../../src/components/activity/activity-words";
+import { explainRunFailure } from "../../src/lib/feedback/failure-reason";
+import {
+  RUN_LOST_SENTENCE,
+  RUN_NEVER_STARTED_SENTENCE,
+  RUN_WENT_QUIET_SENTENCE,
+  runTooLongSentence,
+  timeLimitReason,
+} from "../../src/lib/run-progress";
 import type { ActivityEvent } from "../../src/lib/activity-events";
 
 const said = (error: string | null, outcome = "failed") =>
@@ -32,7 +40,7 @@ assert.equal(
   said(
     "8 agent sessions are already open on the cloud builder, which is as many as it runs at once.",
   ),
-  "Too many tasks were running at once. Run it again when one finishes.",
+  "No place came free for it. Run it again and it waits in line.",
 );
 assert.equal(
   said("Sandbox cwd does not exist: /home/g/dev/orangecat"),
@@ -58,6 +66,19 @@ assert.equal(said("ENOENT /var/x --flag"), "It failed — open it to see why.");
 for (const line of [said("x (pty) + injected, but Loki could not verify generation.")]) {
   assert.ok(!/pty|inject/i.test(line));
 }
+// A time limit says what happened in its own words, never "ran out of time"
+// for work that only waited or went quiet.
+for (const line of [
+  RUN_NEVER_STARTED_SENTENCE,
+  RUN_LOST_SENTENCE,
+  RUN_WENT_QUIET_SENTENCE,
+  runTooLongSentence(12),
+]) {
+  assert.equal(said(line), line);
+  assert.equal(explainRunFailure(line), line, "the feedback row says the same");
+  assert.equal(timeLimitReason(line), line);
+}
+assert.equal(timeLimitReason("usage limit reached"), null);
 // The builder's sentences still on the page on 2026-11-12.
 assert.equal(
   said("agent stopped: the agent process exited (code 129)"),
@@ -71,7 +92,7 @@ assert.equal(
   said(
     "8 agent sessions are already open on the cloud builder, which is as many as it runs at once.",
   ),
-  "Too many tasks were running at once. Run it again when one finishes.",
+  "No place came free for it. Run it again and it waits in line.",
 );
 assert.equal(
   said("Dispatch failed: no runner picked it up within 5 minutes"),

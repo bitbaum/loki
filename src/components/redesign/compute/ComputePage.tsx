@@ -303,6 +303,11 @@ export function ComputePage() {
                     schedule: { expr: j.schedule?.expr ?? "" },
                   }))}
                   onClose={() => setOpenId(null)}
+                  products={
+                    openMachine.id === "cloud"
+                      ? { swap: view.productSwap ?? [], limits: view.productLimits }
+                      : undefined
+                  }
                   onChange={refetch}
                 />
               ) : (
@@ -538,7 +543,9 @@ function withNow(data: MachinesResponse): MachinesResponse {
           name: m.name,
           online: m.online,
           sessions: m.sessionRows,
+          placesTaken: m.placesTaken,
         })),
+      startsWaiting: data.startsWaiting,
       ciJobs: data.ciJobs ?? [],
       ciRead: !data.ciError,
       capacity: data.capacity,

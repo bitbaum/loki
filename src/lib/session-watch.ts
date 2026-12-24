@@ -36,8 +36,13 @@ export const sessionWatchName = (tab: string) => sanitizeRunKey(tab);
 /**
  * The watcher. Plain bash and /proc, no `ps` (the sealed image need not have
  * one). Arguments: the launch shell's pid, the record file, the interval,
- * and the session's work folder.
+ * the session's work folder, and the pid of the helper Loki started just
+ * before it on the same launch line (the memory guard, lib/command-guard).
  *
+ * - That helper is a shell that lives as long as the session. Counted as a
+ *   command it made every sealed session read as at work for six hours: an
+ *   idle one held a working place and its run never ended.
+
  * - A command is a shell (bash, sh, dash, zsh) that the launch shell started,
  *   directly or through anything it started (the agent, or the daemon a
  *   background session runs under), or one whose working folder is the
@@ -49,7 +54,7 @@ export const sessionWatchName = (tab: string) => sanitizeRunKey(tab);
  *
  * No single quote may appear in it: the launch line passes it in one pair.
  */
-export const SESSION_WATCH_SCRIPT = `top=$1; f=$2; every=\${3:-${SESSION_WATCH_EVERY_S}}; dir=$4
+export const SESSION_WATCH_SCRIPT = `top=$1; f=$2; every=\${3:-${SESSION_WATCH_EVERY_S}}; dir=$4; own=$5
 [ -r /proc/self/stat ] || exit 0
 mkdir -p "\${f%/*}" 2>/dev/null
 since=0
@@ -62,11 +67,12 @@ while sleep "$every"; do
     read -r l < "$s" 2>/dev/null || continue
     p=\${l%% *}; c=\${l#*(}; c=\${c%)*}; r=\${l##*) }; set -- $r
     par[$p]=$2
-    case "$c" in bash|sh|dash|zsh) [ "$p" != "$$" ] && [ "$p" != "$top" ] && shells="$shells $p";; esac
+    case "$c" in bash|sh|dash|zsh) [ "$p" != "$$" ] && [ "$p" != "$top" ] && [ "$p" != "$own" ] && shells="$shells $p";; esac
   done
   n=0
   for p in $shells; do
     q=\${par[$p]}; hit=0; hops=0
+    [ -n "$own" ] && [ "$q" = "$own" ] && continue
     while [ -n "$q" ] && [ "$q" != 0 ] && [ "$hops" -lt 64 ]; do
       [ "$q" = "$top" ] && { hit=1; break; }
       q=\${par[$q]}; hops=$((hops+1))
@@ -93,14 +99,16 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
  * and the terminal then never reports the session's end (measured: the PTY
  * stayed open after the agent exited). Its three standard streams go to
  * /dev/null for the same reason. The braces swallow the "[1] 4711" a shell
- * with job control prints for a background job.
+ * with job control prints for a background job. `$!` is the background job
+ * started before this one, which on a launch line can only be Loki's own
+ * helper; it is empty when there is none.
  */
 export function sessionWatchPrefix(
   recordFile: string,
   everySeconds = SESSION_WATCH_EVERY_S,
   workDir = "",
 ) {
-  return `{ bash -c ${quote(SESSION_WATCH_SCRIPT)} _ "$$" ${quote(recordFile)} ${everySeconds} ${quote(workDir)} </dev/null >/dev/null 2>&1 & disown; } 2>/dev/null; `;
+  return `{ bash -c ${quote(SESSION_WATCH_SCRIPT)} _ "$$" ${quote(recordFile)} ${everySeconds} ${quote(workDir)} "$!" </dev/null >/dev/null 2>&1 & disown; } 2>/dev/null; `;
 }
 
 export type SessionCommands = {

@@ -53,6 +53,12 @@ export function useSessionTranscript(
           sessionId?: string | null;
         } | null;
         if (closed) return;
+        // Not listed yet: the runner reports a session a moment after it
+        // opens. That is "opening", not a session that stopped answering.
+        if (res.status === 404) {
+          setOther((s) => (s.items.length > 0 ? s : { ...s, connected: true, received: false }));
+          return;
+        }
         setOther({
           items: asChatItems(body?.items ?? []),
           connected: res.ok,

@@ -6,7 +6,7 @@ import type { StatusTone, BuilderChannel } from "@/lib/constants/statuses";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import { AGENT_LABELS } from "@/lib/agent-labels";
 import { BUILDER_UPDATING_LABEL, BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
-import { RUN_IDLE_RELEASE_MINUTES } from "@/lib/run-progress";
+import { RUN_IDLE_RELEASE_MINUTES, RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
 
 export type DispatchStatusInput = {
   ok?: boolean;
@@ -211,7 +211,7 @@ export function dispatchAssistantContent(projectKey: string, input: DispatchStat
     // builder is unknown, a contradiction after naming one ("Queued for this
     // computer — … starts when a builder is online (cloud or this computer)").
     return on
-      ? `Queued **${projectKey}** for ${on} — it starts as soon as ${on} is online. Nothing is lost while it waits.`
+      ? `Queued **${projectKey}** for ${on} — it starts as soon as ${on} is online, and waits up to ${RUN_WAIT_MAX_HOURS} hours for that.`
       : `Queued **${projectKey}** — ${EXECUTOR_COPY.queuedWhenOfflineLong}`;
   }
   void label;

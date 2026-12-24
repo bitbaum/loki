@@ -174,6 +174,7 @@ const READABLE = new Set(["codex", "claude"]);
 export function limitLines(
   tool: { id: string; label: string; limits?: ToolLimits | null },
   now: number,
+  timeZone?: string,
 ): string[] {
   const { limits } = tool;
   if (!limits) {
@@ -187,7 +188,7 @@ export function limitLines(
     const name = limitName(null, w.minutes);
     const label = name.charAt(0).toUpperCase() + name.slice(1);
     if (Date.parse(w.resetsAt) <= now) return `${label}: started again since the last reading`;
-    return `${label}: ${Math.round(w.used * 100)}% used, starts again ${formatReset(w.resetsAt)}`;
+    return `${label}: ${Math.round(w.used * 100)}% used, starts again ${formatReset(w.resetsAt, timeZone)}`;
   });
   const plan = [
     limits.plan ? `Plan: ${limits.plan.charAt(0).toUpperCase()}${limits.plan.slice(1)}` : "",
@@ -197,6 +198,6 @@ export function limitLines(
   return [
     ...windows,
     ...(plan.length ? [plan.join(" · ")] : []),
-    `Read ${formatReset(limits.readAt)} from ${limits.source}${old ? ". It may have changed since." : ""}`,
+    `Read ${formatReset(limits.readAt, timeZone)} from ${limits.source}${old ? ". It may have changed since." : ""}`,
   ];
 }

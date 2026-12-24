@@ -3,11 +3,13 @@
  * decided by lib/handoff/plan, and either started or filed as an approval.
  * Each session and limit is acted on once.
  */
+import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { promptHistory } from "@/db/schema/prompt-history";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { insertAlert, listRecentAlertsOfType } from "@/db/queries/alerts";
+import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
@@ -18,15 +20,21 @@ import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { providerLabel } from "@/config/quota-alternatives";
 import { ACTION_TYPE } from "@/lib/constants/statuses";
-import { coldStartWorkspaceDir, isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import {
+  coldStartWorkspaceDir,
+  isFleetInfrastructureAllowed,
+  projectChannelLock,
+} from "@/lib/execution-access";
 import { isPersonTab } from "@/lib/home-terminal";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { resolveLaunchPermission } from "@/lib/permission-level";
 import { itemIdsIn } from "@/lib/prd/sessions";
 import { preferredProviderOrder, parseProviderOrder } from "@/lib/provider-switch";
 import { pushToUser } from "@/lib/push-fanout";
-import { baseProjectKey } from "@/lib/run-tab";
-import type { SessionEnd } from "@/lib/session-end";
+import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
+import { findSession } from "@/lib/session-index-load";
+import { taskNotResumeWords, type SessionEnd } from "@/lib/session-end";
+import { spokenSessionName } from "@/lib/session-list-display";
 import { formatReset } from "@/lib/tool-state-label";
 import {
   handoffContext,
@@ -84,20 +92,33 @@ async function requestOf(userId: string, tab: string): Promise<string | null> {
     .where(and(eq(promptHistory.userId, userId), eq(promptHistory.runId, run.id)))
     .orderBy(desc(promptHistory.dispatchedAt))
     .limit(1);
-  return row?.text?.trim() || null;
+  // A resume is Loki's own message: what counts is the task it quotes.
+  return taskNotResumeWords(row?.text);
+}
+
+/** The project's folder on that machine, or null when it cannot be there. */
+export function projectDirOn(
+  channel: "cloud" | "local",
+  project: { name: string; dirPath?: string | null; gitUrl?: string | null },
+): string | null {
+  const lock = projectChannelLock(project);
+  if (lock && lock !== channel) return null;
+  if (channel === "local" || lock === "cloud") return project.dirPath ?? null;
+  return coldStartWorkspaceDir(project.name, project.gitUrl);
 }
 
 /** Start the next tool on the work. The runner refuses when it works again. */
 export async function startHandoff(
   userId: string,
   handoff: HandoffPayload,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; tab: string; commandId: string } | { ok: false; error: string }> {
   const { tab, toTool, fromTool, fromChannel, toChannel } = handoff;
-  const [{ machines, snapshots }, projects, isOwner, request] = await Promise.all([
+  const [{ machines, snapshots }, projects, isOwner, request, session] = await Promise.all([
     loadLaunchMachines(userId),
     getUserProjects(userId),
     isFleetInfrastructureAllowed(userId).catch(() => false),
     requestOf(userId, tab).catch(() => null),
+    findSession(userId, tab).catch(() => null),
   ]);
   const target = machines.find((m) => m.id === toChannel);
   const tool = target?.tools.find((t) => t.id === toTool);
@@ -108,30 +129,48 @@ export async function startHandoff(
     };
   }
   const project = projects.find((p) => p.name.toLowerCase() === baseProjectKey(tab).toLowerCase());
-  const dir = project
-    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
-    : null;
-  if (!project || !dir) return { ok: false, error: `Loki does not know the folder of ${tab}.` };
+  const dir = project ? projectDirOn(toChannel, project) : null;
+  if (!project || !dir)
+    return {
+      ok: false,
+      error: `${target.name} does not have the folder of ${spokenSessionName(tab)}.`,
+    };
   const moves = fromChannel !== toChannel;
   const from = snapshots.find((s) => s.channel === fromChannel);
-  const branch = from?.panes?.find((p) => p.tab === tab)?.branch;
+  const branch = from?.panes?.find((p) => p.tab === tab)?.branch ?? session?.branch;
+  // Another session has this name on the other machine: this one gets its own.
+  const taken = snapshots
+    .find((s) => s.channel === toChannel)
+    ?.openTabs?.some((t) => t.toLowerCase() === tab.toLowerCase());
+  const nextTab = moves && taken ? deriveRunTab(project.name, randomUUID()) : tab;
+  // Its own copy of the project, should the machine no longer know the session.
+  const kept = !moves && session?.folder?.includes("/.loki/worktrees/") ? session.folder : null;
   const permission = resolveLaunchPermission({ tool: toTool, asked: undefined, isOwner });
-  await enqueueLaunchAgentCommand(userId, {
-    tab,
+  const commandId = await enqueueLaunchAgentCommand(userId, {
+    tab: nextTab,
     channel: toChannel,
     dir,
     agent: toTool,
-    takeOverFrom: fromTool,
-    ...(moves && branch ? { baseBranch: branch } : {}),
+    ...(nextTab === tab ? { takeOverFrom: fromTool } : {}),
+    ...(kept ? { worktreeDir: kept } : {}),
+    ...(session?.title ? { name: session.title } : {}),
     ...(permission ? { permission } : {}),
     initialPrompt: handoffContext({
-      request,
+      request: request ?? session?.title ?? null,
       itemIds: itemIdsIn(request, null),
       moves,
       fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
+      branch,
     }),
   });
-  return { ok: true };
+  if (moves)
+    await recordMachineMove(userId, {
+      tab: nextTab,
+      title: spokenSessionName(tab, session?.title),
+      from: fromChannel,
+      to: toChannel,
+    });
+  return { ok: true, tab: nextTab, commandId };
 }
 
 export async function handOffStoppedWork(input: {
@@ -165,6 +204,11 @@ export async function handOffStoppedWork(input: {
   for (const s of due) {
     const reset = resetOf(s.tool);
     const from = providerLabel(s.tool);
+    const name = spokenSessionName(
+      s.tab,
+      input.ends.find((e) => e.tab.toLowerCase() === s.tab.toLowerCase())?.task ??
+        input.panes.find((p) => p.tab.toLowerCase() === s.tab.toLowerCase())?.label,
+    );
     const back = formatReset(reset, getActiveTimezone(prefs));
     const plan = planHandoff({
       fromTool: s.tool,
@@ -198,7 +242,7 @@ export async function handOffStoppedWork(input: {
 
     if (plan.kind === "none") {
       await say(
-        `${s.tab} waits: ${from} ran out`,
+        `${name} waits: ${from} ran out`,
         `${ranOut} ${plan.why} Connect another AI tool under Compute, or resume it then.`,
         true,
       );
@@ -218,16 +262,16 @@ export async function handOffStoppedWork(input: {
       : `${target.toolName} goes on with it in the same folder, with the request and the progress so far.`;
     if (plan.kind === "automatic") {
       // Remembered first: a crash in between must not start it twice.
-      await say(`${s.tab} goes on with ${target.toolName}`, `${ranOut} ${what}`, true);
+      await say(`${name} goes on with ${target.toolName}`, `${ranOut} ${what}`, true);
       const sent = await startHandoff(userId, payload);
-      if (!sent.ok) await say(`${s.tab} was not handed on`, `${ranOut} ${sent.error}`, true);
+      if (!sent.ok) await say(`${name} was not handed on`, `${ranOut} ${sent.error}`, true);
       continue;
     }
     await enqueueAction(
       userId,
       {
         type: ACTION_TYPE.OTHER,
-        title: `Let ${target.toolName} go on with ${s.tab}`,
+        title: `Let ${target.toolName} go on with ${name}`,
         description: `${ranOut} ${what} It uses your ${target.toolName} plan; ${from} is not started again.`,
         reasoning: plan.why,
         payload,
@@ -236,7 +280,7 @@ export async function handOffStoppedWork(input: {
       { origin: "loki" },
     );
     await say(
-      `Let ${target.toolName} go on with ${s.tab}?`,
+      `Let ${target.toolName} go on with ${name}?`,
       `${ranOut} It waits for your yes.`,
       false,
     );

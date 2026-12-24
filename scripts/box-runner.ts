@@ -31,10 +31,17 @@ import { loadToken } from "../desktop/src/main/token-store";
 import { APP_URL } from "@/config/brand";
 import { startWatcher } from "../home/watcher";
 import { homedir } from "os";
-import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
+import {
+  enableTabMemory,
+  noteWorkingTabs,
+  restoreTabs,
+  tabsBeforeRestart,
+  WORK_LOOK_MS,
+} from "../desktop/src/main/tab-memory";
 import {
   closeIdleSessions,
   isPtyBacked,
+  isPtyBusy,
   launchAgentPty,
   listPtyTabs,
   noteSessionEnd,
@@ -47,7 +54,7 @@ import { startCommandAllowances } from "../desktop/src/main/command-allowance";
 import { startOomWatch } from "../desktop/src/main/oom-watch";
 import { startToolUpdates } from "../desktop/src/main/tool-updates";
 import { probeProviderInventory } from "@/lib/agents/provider-inventory";
-import { startSessionHeal } from "../desktop/src/main/session-heal";
+import { goOnAfterRestart, startSessionHeal } from "../desktop/src/main/session-heal";
 import { isPersonTab } from "@/lib/home-terminal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
@@ -177,6 +184,9 @@ function main(): void {
     }
   }
   startOomWatch();
+  // Read before anything reopens: a session that opens is written down anew.
+  const { tabs: openBefore, seenAt } = tabsBeforeRestart();
+  setInterval(() => noteWorkingTabs(isPtyBusy), WORK_LOOK_MS).unref();
   void restoreTabs({
     isLive: isPtyBacked,
     // Codex finds its own newest conversation in the folder (resumeLatest).
@@ -204,8 +214,15 @@ function main(): void {
         : null;
     },
     log,
-  }).then((restored) => {
-    if (restored.length > 0) void pushNow();
+  }).then(async (restored) => {
+    if (restored.length === 0) return;
+    void pushNow();
+    const back = new Set(restored.map((t) => t.toLowerCase()));
+    await goOnAfterRestart(
+      openBefore.filter((t) => back.has(t.tab.toLowerCase())),
+      seenAt,
+    );
+    void pushNow();
   });
 
   let shuttingDown = false;

@@ -4066,22 +4066,12 @@
       min-height: 2.75rem;
     }
   }
-  /* Every session, opened from its chip: a dot, two lines, one action. */
+  /* Every session, opened from its chip; its rows are the sidebar's. */
   .ui-term-sessions {
     @apply left-0 right-auto max-h-[70dvh] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto py-2;
   }
   .ui-term-sessions-head {
     @apply px-3 pb-1 pt-2 text-xs font-medium text-text-tertiary;
-  }
-  .ui-term-session-row {
-    @apply grid items-center gap-x-3 px-3 py-1.5;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .ui-term-session-title {
-    @apply line-clamp-2 w-full whitespace-normal text-start text-sm text-text-primary;
-  }
-  .ui-term-session-meta {
-    @apply block text-xs text-text-secondary;
   }
   /* A session's memory: the words, and a bar no wider than they are. */
   .ui-session-memory {
@@ -4089,9 +4079,6 @@
   }
   .ui-session-memory-words {
     @apply truncate text-xs text-text-secondary;
-  }
-  .ui-term-session-resume {
-    @apply inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm;
   }
   .ui-term-split {
     @apply flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-2;
@@ -4207,9 +4194,6 @@
       @apply line-clamp-1 whitespace-nowrap;
     }
   }
-  .ui-term-sidebar-meta {
-    @apply block truncate text-xs text-text-tertiary;
-  }
   .ui-term-sidebar-meta-wrap {
     @apply block text-xs text-text-secondary;
   }
@@ -4227,17 +4211,8 @@
     @apply relative block min-w-0;
   }
   .ui-term-title-tip-panel {
-    @apply mt-1 block max-w-full rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-sm text-text-primary;
+    @apply absolute left-0 top-full z-20 mt-1 block w-max max-w-full whitespace-normal rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-start text-sm text-text-primary;
     box-shadow: var(--shadow-panel-strong);
-  }
-  .ui-term-earlier-board {
-    @apply mt-4 flex flex-col gap-1;
-  }
-  .ui-term-earlier-board-row {
-    @apply flex items-start gap-3 rounded-lg px-2 py-2;
-  }
-  .ui-term-earlier-board-title {
-    @apply block w-full truncate text-start text-sm text-text-primary;
   }
   /* One row: the name gives way, the switches do not. They used to wrap to a
      second row that the header's fixed height cut off. */
@@ -4504,11 +4479,6 @@
      is a finger high (found by the audit of the running app, 11 Dec). */
   .ui-biz-source-link {
     @apply inline-flex min-h-11 items-center underline underline-offset-2;
-  }
-  /* A session's folder in the terminal's list: its last two parts, which
-     say which project and which worktree. */
-  .ui-term-session-folder {
-    @apply block truncate font-mono text-xs text-text-muted;
   }
   /* A machine's card: every AI tool session it reports, one per line. */
   .ui-machine-census {
@@ -10118,10 +10088,14 @@
   .ui-loki-build-rotate {
     @apply inline-flex h-11 w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary;
   }
-  /* Sessions with nothing open (TerminalSurface): one line, then a Resume
-     row per project, on the page rather than in a box. */
-  .ui-term-nothing-open {
-    @apply mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col items-center justify-center overflow-y-auto px-4 text-center;
+  /* No session on screen (TerminalNothingOpen): the box, then what is open
+     and what can be resumed. Centred while it fits (auto margins, so a tall
+     list starts at its top and is never cut), and it scrolls when it does not. */
+  .ui-term-start {
+    @apply flex h-full min-h-0 w-full flex-col overflow-y-auto;
+  }
+  .ui-term-start-body {
+    @apply m-auto flex w-full max-w-2xl flex-col gap-5 px-1 py-4 md:px-4;
   }
   /* − / + / Fit at the end of the "Text size" row in the session's ⋮ sheet. */
   .ui-sheet-step {

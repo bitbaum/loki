@@ -4,11 +4,13 @@
  * is connected, and the dispatch that continues the work on the cloud builder.
  */
 import { randomUUID } from "node:crypto";
+import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { ensureUserProjectEntityLinks } from "@/db/queries/user-projects";
 import { enqueueDispatchCommand, enqueueInjectCommand } from "@/db/queries/pending-commands";
 import { coldStartWorkspaceDir, getExecutionAccess } from "@/lib/execution-access";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
+import { spokenSessionName } from "@/lib/session-list-display";
 import { lastScreen, lastTranscript } from "@/lib/sse-bus";
 import {
   cloudContinuePrompt,
@@ -83,6 +85,12 @@ export async function continueInCloud(
     promptLabel: "Continue in the cloud",
     projectKey: project!.name,
     name: `${project!.name} (continued)`,
+  });
+  await recordMachineMove(userId, {
+    tab: cloudTab,
+    title: spokenSessionName(input.tab),
+    from: "local",
+    to: "cloud",
   });
   return { ok: true, cloudTab, branch, handoffAsked };
 }

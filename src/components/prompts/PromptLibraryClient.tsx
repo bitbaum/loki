@@ -16,7 +16,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { List, ListRow, ListSearch } from "@/components/ui/list-row";
 import { RowActions } from "@/components/ui/row-actions";
 import { NAV } from "@/config/navigation";
-import { PROMPT_SEARCH_SPEC, savedPromptAsTemplate, searchPrompts } from "@/lib/prompt-search";
+import { withoutOwnCopies } from "@/lib/prompt-duplicates";
+import {
+  PROMPT_SEARCH_SPEC,
+  SAVED_PROMPT_SEARCH_SPEC,
+  savedPromptAsTemplate,
+  searchPrompts,
+} from "@/lib/prompt-search";
 import { RunModal } from "./RunModal";
 import { ScheduleModal } from "./ScheduleModal";
 import { PromptForm } from "./PromptForm";
@@ -62,9 +68,14 @@ export function PromptLibraryClient({
   const [formNotice, setFormNotice] = useState<string | null>(null);
 
   const query = search.trim();
+  // Your copy of one of Loki's prompts is its row; the original is in its menu.
+  const library = withoutOwnCopies(templates, userPrompts);
   const libraryMatches = query
-    ? searchPrompts(templates, PROMPT_SEARCH_SPEC, (t) => t.template, query).map((h) => h.item)
-    : templates;
+    ? searchPrompts(library, PROMPT_SEARCH_SPEC, (t) => t.template, query).map((h) => h.item)
+    : library;
+  const ownMatch =
+    query !== "" &&
+    searchPrompts(userPrompts, SAVED_PROMPT_SEARCH_SPEC, (p) => p.body, query).length > 0;
   const savedTarget = (p: UserPromptCard): Target => ({
     template: savedPromptAsTemplate(p),
     pinnedProjectId: p.projectId,
@@ -101,6 +112,8 @@ export function PromptLibraryClient({
       <UserPromptsSection
         prompts={userPrompts}
         query={search}
+        library={templates}
+        onRunLibrary={(t) => setRunning({ template: t })}
         onRun={(p) => setRunning(savedTarget(p))}
         onSchedule={(p) => setScheduling(savedTarget(p))}
         onEdit={(p) => {
@@ -116,7 +129,7 @@ export function PromptLibraryClient({
               {libraryMatches.map(libraryRow)}
             </List>
           </Section>
-        ) : (
+        ) : ownMatch ? null : (
           <EmptyState
             icon={Search}
             title={`No prompt matches “${query}”`}
@@ -130,7 +143,7 @@ export function PromptLibraryClient({
         )
       ) : (
         PROMPT_GROUPS.map((group) => {
-          const inGroup = templates.filter((t) => groupForCategory(t.category) === group);
+          const inGroup = library.filter((t) => groupForCategory(t.category) === group);
           if (inGroup.length === 0) return null;
           return (
             <Section key={group} title={GROUP_META[group].label}>

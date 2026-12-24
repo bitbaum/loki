@@ -6,6 +6,7 @@ import { usePoll } from "@/hooks/use-poll";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
+import { sessionRowWords } from "@/lib/session-row";
 import type { SessionStatus } from "@/lib/terminal-session-status";
 import { buildStripTabs, openSessionNames, type TabSession } from "./terminal-strip-tabs";
 import { useTabAliases } from "./use-terminal-tab-actions";
@@ -52,6 +53,16 @@ export function sessionOfTab(
   );
 }
 
+/** The AI tool Loki started in an open tab; null while nothing names it. */
+export function startedToolOf(
+  sessions: readonly SessionIndexRow[],
+  tab: string | null,
+  source: TerminalSource,
+): string | null {
+  const s = sessionOfTab(sessions, tab, source === "machine" ? "local" : source);
+  return s?.liveness === "live_pty" ? s.provider : null;
+}
+
 /** Each machine's open sessions by their name, from the tab in lower case. */
 export type OpenNames = Partial<Record<TerminalSource, Readonly<Record<string, string>>>>;
 
@@ -68,6 +79,7 @@ function tabSessionsOn(
         state: s.state,
         folder: s.folder,
         branch: s.branch,
+        ...(s.liveness === "live_pty" ? { line: sessionRowWords(s).meta } : {}),
       };
     }
   }

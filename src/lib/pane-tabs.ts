@@ -17,6 +17,40 @@ export function tabByFolder(
   return out;
 }
 
+type ToolProcess = { agentId: string; cwd: string; pid: number };
+
+/**
+ * The AI tools in one tab, in the order they are reported (R102). The first
+ * one IS the session: its name, model and effort are read from it. That is the
+ * tool Loki started there, never a second tool's process that happens to run
+ * in the same folder (a tool started by a test, or by the session itself) and
+ * sorts before it. When its own process cannot be seen (sealed, or just
+ * starting) it is still first, with no process id. The rest keep a stable
+ * order, so an index does not change between two reports.
+ */
+export function orderTabTools<T extends ToolProcess>(
+  found: readonly T[],
+  started: { agentId: string; cwd: string } | null,
+): Array<T | ToolProcess> {
+  const sorted = [...found].sort((a, b) => (a.agentId + a.cwd).localeCompare(b.agentId + b.cwd));
+  if (!started) return sorted;
+  const own =
+    sorted.find((p) => p.agentId === started.agentId && p.cwd === started.cwd) ??
+    sorted.find((p) => p.agentId === started.agentId);
+  if (!own) return [{ ...started, pid: 0 }, ...sorted];
+  return [own, ...sorted.filter((p) => p !== own)];
+}
+
+/** Does the host see this tool in this folder? Another tool there is not it. */
+export function toolSeenIn(
+  found: readonly ToolProcess[],
+  tool: { agentId: string; cwd: string },
+): boolean {
+  return found.some(
+    (p) => p.agentId === tool.agentId && (p.cwd === tool.cwd || p.cwd.startsWith(`${tool.cwd}/`)),
+  );
+}
+
 /**
  * Open sessions no process was found for (sealed, just starting, or sharing a
  * folder), with the AI tool Loki started in them. Without these the session

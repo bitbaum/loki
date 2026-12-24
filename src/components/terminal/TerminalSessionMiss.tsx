@@ -12,8 +12,11 @@ import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-watch";
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import { unreachableLine } from "@/lib/session-list-display";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
-import { folderTail, resumeSession } from "./TerminalSessionList";
+import { CarryOnButton } from "./CarryOnSheet";
+import { resumeSession } from "./resume-session";
+import { folderTail } from "./session-names";
 import { baseProjectKey } from "@/lib/run-tab";
 import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";
@@ -55,6 +58,7 @@ export function TerminalSessionMiss({
     stopped?: StoppedWhy | null;
     /** How it ended, when the runner wrote that down (a crash too). */
     ended?: SessionEnd | null;
+    unreachableSince?: string | null;
     branch?: string | null;
     /** "a1b2c3d fix: …", read from its folder. */
     lastCommit?: string | null;
@@ -81,12 +85,14 @@ export function TerminalSessionMiss({
   }
   const match = sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase());
   const stopped = match?.stopped ?? null;
-  // What Loki did itself says more than the end it caused.
-  const reason = stopped
-    ? stoppedLaneSentence(stopped)
-    : match?.ended
-      ? sessionEndReason(match.ended, undefined, timeZone)
-      : null;
+  // The record of its end says when, and whether the files were copied.
+  const reason = match?.ended
+    ? sessionEndReason(match.ended, undefined, timeZone)
+    : stopped
+      ? stoppedLaneSentence(stopped)
+      : match?.unreachableSince
+        ? unreachableLine(match.unreachableSince, undefined, timeZone)
+        : null;
   const place: [string, string][] = match?.folder
     ? [
         ["Worktree", folderTail(match.folder)],
@@ -183,6 +189,7 @@ export function TerminalSessionMiss({
           Ask Loki to start it
         </Link>
       )}
+      {laneResume && match?.tab ? <CarryOnButton tab={match.tab} name={name} /> : null}
       {resumeNote && <p className="text-xs text-text-secondary">{resumeNote}</p>}
       {others}
     </div>

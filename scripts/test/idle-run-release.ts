@@ -86,16 +86,12 @@ assert.match(
   /sql`NOT \$\{runIdleSql\("orchestration_runs"\)\}`/,
   "busy agrees with the gate: an idle run does not make its project busy",
 );
-assert.match(
-  runs,
-  /OR \$\{idle\} OR \$\{effectiveStart\} < NOW\(\) - make_interval\(hours/,
-  "no shelter for idle",
-);
+assert.match(runs, /OR \$\{idle\} OR \$\{pastCeiling\}/, "no shelter for idle");
 assert.match(runs, /payload->>'blocked'\) IS NULL/, "a run asking a person keeps its lane");
 assert.match(runs, /payload->>'lastProgressAt'\) IS NOT NULL/, "unknown is not idle");
 
 const progress = read("src/app/api/control/runs/[id]/progress/route.ts");
-assert.match(progress, /isWorkingBeat\(\{ outputBytes, blocked, busy \}\)/);
+assert.match(progress, /isWorkingBeat\(\{ outputBytes, blocked, busy, quietMs \}\)/);
 assert.match(progress, /\[branch, upstream\],\s*working,\s*lastLogAt,\s*\)/);
 
 const inject = read("src/lib/inject-core.ts");

@@ -39,3 +39,35 @@ export function collapseDuplicates<T extends Named>(
   });
   return { visible, copies };
 }
+
+/** One prompt by the name a person reads: case and spaces do not make another. */
+export const promptNameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * One entry per prompt (R145). "Next Best Step" saved four times with other
+ * words each time was four rows of one name. The newest stands for it and
+ * carries the earlier ones, so nothing saved is out of reach. Someone else's
+ * shared prompt of the same name is its own entry. The list arrives newest
+ * first.
+ */
+export function promptsByName<T extends Named & { own?: boolean }>(
+  prompts: readonly T[],
+): { prompt: T; earlier: T[] }[] {
+  const out = new Map<string, { prompt: T; earlier: T[] }>();
+  for (const p of collapseDuplicates([...prompts]).visible) {
+    const key = p.own === false ? `theirs\u0000${dupeKey(p)}` : promptNameKey(p.name);
+    const entry = out.get(key);
+    if (entry) entry.earlier.push(p);
+    else out.set(key, { prompt: p, earlier: [] });
+  }
+  return [...out.values()];
+}
+
+/** Loki's prompts without the ones the person keeps a copy of under that name. */
+export function withoutOwnCopies<T extends { name: string }>(
+  library: readonly T[],
+  own: readonly { name: string; own?: boolean }[],
+): T[] {
+  const mine = new Set(own.filter((p) => p.own !== false).map((p) => promptNameKey(p.name)));
+  return library.filter((t) => !mine.has(promptNameKey(t.name)));
+}

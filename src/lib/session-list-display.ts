@@ -17,8 +17,12 @@ import {
   SESSION_DISPLAY_TZ,
   sessionEndAction,
   sessionEndReason,
+  taskNotResumeWords,
   type SessionEnd,
 } from "@/lib/session-end";
+import { projectTitle } from "@/lib/project-display";
+
+import { baseProjectKey } from "@/lib/run-tab";
 
 export { earlierDayLabel, earlierWhen, SESSION_DISPLAY_TZ } from "@/lib/session-end";
 
@@ -239,6 +243,21 @@ export function sessionTask(project: string, rawTitle: string | null | undefined
     : human;
 }
 
+/** "Heidi · drills and verb forms", or just the project when nobody has said
+ *  what the session is for: its name in a sentence, a notice or a push. */
+export function sessionDisplayTitleOrProject(
+  project: string,
+  rawTitle: string | null | undefined,
+): string {
+  const task = sessionTask(project, taskNotResumeWords(rawTitle));
+  return task ? `${project} · ${task}` : project;
+}
+
+/** The same from a session's tab, whose key ("loki~1a2b3c4d") no person reads. */
+export function spokenSessionName(tab: string, rawTitle?: string | null): string {
+  return sessionDisplayTitleOrProject(projectTitle({ name: tab }), rawTitle);
+}
+
 /** "Heidi · drills and verb forms" — project, then the short human title.
  *  With no task, its branch says which one it is; with neither, its day does:
  *  a bare project name on two rows tells nobody them apart (R125). */
@@ -261,8 +280,20 @@ export type EarlierSessionFacts = {
   resuming?: { line: string } | null;
   ended?: SessionEnd | null;
   stopped?: (StoppedWhy & { at: string }) | null;
+  /** Its machine has not answered since. */
+  unreachableSince?: string | null;
   lastActivityAt?: string | null;
 };
+
+/** What there is to say of a session on a machine that does not answer. */
+export function unreachableLine(
+  since: string,
+  now?: number,
+  timeZone = SESSION_DISPLAY_TZ,
+): string {
+  const at = earlierWhen(since, now, timeZone);
+  return `Its computer has not answered${at ? ` since ${at}` : ""}. The session may still be open there.`;
+}
 
 /**
  * The line under an Earlier title: when it ended and why.
@@ -292,6 +323,9 @@ export function earlierSessionStatus(
       action: "Resume",
     };
   }
+  if (s.unreachableSince) {
+    return { reason: unreachableLine(s.unreachableSince, now, timeZone), action: "Resume" };
+  }
   const at = earlierWhen(s.lastActivityAt, now, timeZone);
   return {
     reason: at ? `${SESSION_END_REASON_UNKNOWN} · last activity ${at}` : SESSION_END_REASON_UNKNOWN,
@@ -307,7 +341,8 @@ export function earlierDistinguisher(folder: string | null | undefined): string 
   if (!folder) return null;
   const parts = folder.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : parts.join("/");
+  if (parts.length > 2) return `…/${parts.slice(-2).join("/")}`;
+  return `${folder.startsWith("/") ? "/" : ""}${parts.join("/")}`;
 }
 
 /** Every Earlier row gets a folder line, or the honest "folder unknown". */
@@ -332,4 +367,55 @@ export function earlierNewestFirst<
     const ta = Date.parse(a.ended?.at ?? a.lastActivityAt ?? "") || 0;
     return tb - ta || a.id.localeCompare(b.id);
   });
+}
+
+/** How long an unexpected end stays above the closed "Earlier" list. */
+const ATTENTION_MS = 48 * 60 * 60 * 1000;
+const ATTENTION_MAX = 3;
+
+type EarlierRow = {
+  id: string;
+  tab: string | null;
+  projectKey: string;
+  liveness: string;
+  lastActivityAt?: string | null;
+  ended?: SessionEnd | null;
+  stopped?: { at: string } | null;
+  resuming?: unknown;
+};
+
+/** The ended sessions that can be resumed, newest first; one project's when named. */
+export function earlierForProject<T extends EarlierRow>(
+  rows: readonly T[],
+  project: string | null | undefined,
+): T[] {
+  const wanted = project ? baseProjectKey(project).toLowerCase() : null;
+  return earlierNewestFirst(
+    rows.filter(
+      (s) =>
+        Boolean(s.tab) &&
+        s.liveness === "ended_resumable" &&
+        (!wanted || baseProjectKey(s.projectKey || s.tab || "").toLowerCase() === wanted),
+    ),
+  );
+}
+
+/**
+ * "Earlier" is closed until it is asked for, so what a person must not miss
+ * stays above it: a session that ended by surprise in the last two days, and
+ * one that is being brought back.
+ */
+export function earlierParts<T extends EarlierRow>(
+  earlier: readonly T[],
+  now = Date.now(),
+): { attention: T[]; rest: T[] } {
+  const attention = earlier
+    .filter((s) => {
+      if (s.resuming) return true;
+      if (!s.ended?.unexpected && !s.stopped) return false;
+      const at = Date.parse(s.ended?.at ?? s.stopped?.at ?? "");
+      return Number.isFinite(at) && now - at < ATTENTION_MS;
+    })
+    .slice(0, ATTENTION_MAX);
+  return { attention, rest: earlier.filter((s) => !attention.includes(s)) };
 }

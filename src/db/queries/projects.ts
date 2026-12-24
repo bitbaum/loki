@@ -35,7 +35,8 @@ import { attrValuesFromMeta, fetchAttributesWithMetaByEntityIds, getOrgPeerIds }
 import { findProjectEntityByName } from "./project-merge";
 import { z } from "zod";
 import { AUTO_INJECT_MODE_VALUES, type AutoInjectMode } from "@/config/beacon";
-import { deriveBuildStatus } from "@/lib/project-build-status";
+import { deriveBuildStatus, runWaits } from "@/lib/project-build-status";
+import { listWaitingStarts } from "@/db/queries/queue-wait";
 import type { ProjectRunNow } from "@/lib/project-list-line";
 import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -472,9 +473,10 @@ export async function getProjectsRunNow(
   working: Record<string, WorkingSession>;
 }> {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000);
-  const [runs, states] = await Promise.all([
+  const [runs, states, starts] = await Promise.all([
     db
       .select({
+        id: orchestrationRuns.id,
         projectId: orchestrationRuns.projectId,
         adapter: orchestrationRuns.adapter,
         startedAt: orchestrationRuns.startedAt,
@@ -508,7 +510,9 @@ export async function getProjectsRunNow(
           eq(projectStates.agentRunning, true),
         ),
       ),
+    listWaitingStarts(userId).catch(() => []),
   ]);
+  const waits = runWaits(starts);
   const ids = new Set<string>();
   for (const r of runs) if (r.projectId) ids.add(r.projectId);
   for (const s of states) if (s.projectId) ids.add(s.projectId);
@@ -518,6 +522,7 @@ export async function getProjectsRunNow(
       state: states.find((s) => s.projectId === id) ?? null,
       runs: runs.filter((r) => r.projectId === id).map((r) => ({ ...r, summary: null })),
       commits: null,
+      waits,
       nowMs,
     });
     if (status.kind !== "idle") out[id] = status.kind;

@@ -40,6 +40,7 @@ const STATE_LABEL: Record<TerminalLiveState, string> = {
 export function TerminalMobileHeader({
   title,
   agent,
+  runsOn = null,
   state,
   status = null,
   activityLabel,
@@ -56,6 +57,8 @@ export function TerminalMobileHeader({
    *  project with its task on the line under it. */
   title: string;
   agent?: string | null;
+  /** "Codex · gpt-5.2 · medium", when the session index knows it. */
+  runsOn?: string | null;
   state: TerminalLiveState;
   /** What the session is doing, once the connection to it is live. */
   status?: SessionStatus | null;
@@ -94,7 +97,8 @@ export function TerminalMobileHeader({
       : state === "stalled"
         ? "Reconnecting…"
         : (activityLabel ?? capital(dotWords));
-  const subtitle = state === "idle" ? "" : [line, task ?? agent].filter(Boolean).join(" · ");
+  const subtitle =
+    state === "idle" ? "" : [line, runsOn ?? agent, task].filter(Boolean).join(" · ");
   return (
     <div className="ui-term-mhead">
       <div className="ui-term-mhead-row">

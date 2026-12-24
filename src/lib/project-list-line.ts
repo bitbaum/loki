@@ -67,7 +67,7 @@ export function projectListLine(
   }
 
   if (runNow === "building") return { text: buildingNowLine(working), tone: "positive" };
-  if (runNow === "queued") return { text: "Starting", tone: "positive" };
+  if (runNow === "queued") return { text: "Waiting to start", tone: "positive" };
   if (runNow === "needs_you") return { text: "Needs you: the agent is waiting", tone: "warning" };
   if (runNow === "stalled") return { text: "Didn't start — try again", tone: "warning" };
 

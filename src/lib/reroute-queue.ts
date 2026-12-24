@@ -1,3 +1,4 @@
+import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { ensureUserProjectEntityLinks } from "@/db/queries/user-projects";
 import { listUnclaimedForChannel, retargetUnclaimedCommand } from "@/db/queries/pending-commands";
 import type { DispatchPayload, InjectPayload } from "@/db/schema/pending-commands";
@@ -14,6 +15,7 @@ import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { projectTitle } from "@/lib/project-display";
+import { sessionDisplayTitleOrProject } from "@/lib/session-list-display";
 import { projectChannelLock } from "@/lib/execution-access";
 import type { MoveStartPayload } from "@/lib/runs/move-start";
 
@@ -104,10 +106,26 @@ export async function rerouteQueuedToCloud(
       type: "dispatch",
       payload: next as unknown as Record<string, unknown>,
     });
-    if (moved) rerouted++;
-    else skipped.push({ projectKey: key, reason: "the command changed while Loki was moving it" });
+    if (moved) {
+      rerouted++;
+      await recordMachineMove(userId, {
+        tab: payload.tab,
+        title: moveTitle(project, payload),
+        from: "local",
+        to: "cloud",
+      });
+    } else
+      skipped.push({ projectKey: key, reason: "the command changed while Loki was moving it" });
   }
   return { ok: true, rerouted, skipped };
+}
+
+/** What the moved work is called: its session's name, else what was asked. */
+function moveTitle(
+  project: { name: string; title?: string | null },
+  p: { name?: string | null; promptLabel?: string | null },
+): string {
+  return sessionDisplayTitleOrProject(projectTitle(project), p.name ?? p.promptLabel);
 }
 
 type HeldRow = { heldSince?: string; heldLane?: unknown; heldReason?: string; offeredAt?: string };
@@ -194,5 +212,12 @@ export async function moveHeldStart(
       reroutedAt: new Date().toISOString(),
     },
   });
-  return moved ? { ok: true } : { ok: false, error: "It started while Loki was moving it." };
+  if (!moved) return { ok: false, error: "It started while Loki was moving it." };
+  await recordMachineMove(userId, {
+    tab: p.tab,
+    title: moveTitle(project, p),
+    from: "cloud",
+    to: "local",
+  });
+  return { ok: true };
 }
