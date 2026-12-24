@@ -7,16 +7,16 @@ shaped the way they are.
 
 ## 1. What exists, checked in the code
 
-| Piece | Where | State |
-|---|---|---|
-| Runner: long poll, wake stream, heartbeat with machine facts | `desktop/`, `bridge/`, `src/app/api/control/commands` | Live |
-| Machine status from the heartbeat | `src/lib/status/model.ts`, `read.ts` | Live |
-| Placement rule: drop, tier, rank, say why | `src/lib/compute/placement.ts` | Pure rule, tested |
-| What a job needs | `src/config/job-needs.ts` | Proposals, not measured |
-| Sharing modes, prices, subscription sharing | `src/lib/compute/{sharing,pricing,subscription-sharing}.ts` | Pure rules, tested, off |
-| Rented servers listed from the account's Hetzner key | `src/lib/machines/hetzner.ts` | Live, read-only |
-| Placement advice over the real machines | `src/lib/compute/advice.ts`, `GET /api/machines` | Phase 0, advice only |
-| Analyzer: where shipping time went, worst first | `src/lib/analyzer/`, `GET /api/compute/analysis`, Compute → Speed, `scripts/ci/analyze-shipping.ts` | Live for GitHub; reads only |
+| Piece                                                        | Where                                                                                               | State                       |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------- |
+| Runner: long poll, wake stream, heartbeat with machine facts | `desktop/`, `bridge/`, `src/app/api/control/commands`                                               | Live                        |
+| Machine status from the heartbeat                            | `src/lib/status/model.ts`, `read.ts`                                                                | Live                        |
+| Placement rule: drop, tier, rank, say why                    | `src/lib/compute/placement.ts`                                                                      | Pure rule, tested           |
+| What a job needs                                             | `src/config/job-needs.ts`                                                                           | Proposals, not measured     |
+| Sharing modes, prices, subscription sharing                  | `src/lib/compute/{sharing,pricing,subscription-sharing}.ts`                                         | Pure rules, tested, off     |
+| Rented servers listed from the account's Hetzner key         | `src/lib/machines/hetzner.ts`                                                                       | Live, read-only             |
+| Placement advice over the real machines                      | `src/lib/compute/advice.ts`, `GET /api/machines`                                                    | Phase 0, advice only        |
+| Analyzer: where shipping time went, worst first              | `src/lib/analyzer/`, `GET /api/compute/analysis`, Compute → Speed, `scripts/ci/analyze-shipping.ts` | Live for GitHub; reads only |
 
 ## 2. The constraint everything else waits on
 
@@ -66,11 +66,11 @@ built first.**
 
 ### Three permissions, kept apart
 
-| Permission | Own machine | Loki Cloud | Rented | Shared by someone you named | Hosted runner | A stranger |
-|---|---|---|---|---|---|---|
-| See the work | yes | yes | yes | only `open` | only that repository's | only `open` |
-| Run the work | yes | yes | yes | yes, sandboxed | yes | yes, sandboxed |
-| Certify the result | yes | yes | yes | no | for that repository's checks | no |
+| Permission         | Own machine | Loki Cloud | Rented | Shared by someone you named | Hosted runner                | A stranger     |
+| ------------------ | ----------- | ---------- | ------ | --------------------------- | ---------------------------- | -------------- |
+| See the work       | yes         | yes        | yes    | only `open`                 | only that repository's       | only `open`    |
+| Run the work       | yes         | yes        | yes    | yes, sandboxed              | yes                          | yes, sandboxed |
+| Certify the result | yes         | yes        | yes    | no                          | for that repository's checks | no             |
 
 A machine that may not certify can still be useful: it can search for a failure
 and return a reproducible example, which a certifying machine confirms cheaply.
@@ -82,9 +82,9 @@ The owner's rule (15 December 2026): "I don't want to know about it. I just
 know that I will get the best deal for wherever it's being done." So the model
 above is for Loki, not for the person. The person gets:
 
-- **One setting, three answers.** *Automatic* (the default: Loki picks the
-  cheapest place that is allowed and fast enough), *Only my own machines*, and
-  *Ask me first when it would cost money*. Everything else is an exception the
+- **One setting, three answers.** _Automatic_ (the default: Loki picks the
+  cheapest place that is allowed and fast enough), _Only my own machines_, and
+  _Ask me first when it would cost money_. Everything else is an exception the
   person opens on purpose.
 - **One sentence per job.** "Built on your laptop, free." "Checked on GitHub's
   machines, free." "Ran on Anna's PC, CHF 0.04." The reason is one tap away and
@@ -92,10 +92,10 @@ above is for Loki, not for the person. The person gets:
 - **One number for money:** spent this month against the cap they set. Zero is
   the default cap, and at zero nothing that costs money can start.
 - **Four kinds of thing, named in plain words,** in this order on the page:
-  *AI* (the tools and models you are signed in to, and how much of each
-  allowance is left), *Your machines*, *Rented and free machines* (servers you
-  rent, and the free machines a code host gives your project), *Other people's
-  machines* (shared with you, or offered for a price).
+  _AI_ (the tools and models you are signed in to, and how much of each
+  allowance is left), _Your machines_, _Rented and free machines_ (servers you
+  rent, and the free machines a code host gives your project), _Other people's
+  machines_ (shared with you, or offered for a price).
 - **Lending is one switch** on a machine you own: off, people I name, anyone.
   The safe defaults are already chosen: never your files, never while you are
   using it, stop at once when you say.
@@ -159,6 +159,7 @@ the Compute page shows where each kind of job would go and why. Nothing is
 routed. Purpose: watch the rule be wrong on real data before it may decide.
 
 **Phase 1: machine identity.**
+
 - The runner mints `machineId` and sends it with every heartbeat, command poll
   and stream connect. A runner that sends none is `legacy:<channel>`.
 - `runtime_snapshots` gains `machine_id`; the key becomes `(user_id, machine_id)`.
@@ -180,12 +181,13 @@ sentence. A person can pin a kind to a machine. Done when: a week of decisions
 on real machines shows no job sent to a machine that then refused it.
 
 **Phase 3: sources that are not your computer.**
-- *Hosted runners.* A source that takes jobs for one repository's checks. Loki
+
+- _Hosted runners._ A source that takes jobs for one repository's checks. Loki
   reads its usage, counts it against the vendor's allowance, and treats it as a
   constraint, not as general compute: a vendor's terms forbid using a CI runner
   for work unrelated to the repository, and the November restriction is what
   that costs.
-- *Rented servers.* Create and destroy through the account's own vendor key,
+- _Rented servers._ Create and destroy through the account's own vendor key,
   under a monthly cap the person sets, with an explicit yes for each new server
   until they say otherwise. Off by default. Loki never rents on its own account
   for a person.
@@ -199,6 +201,7 @@ Windows; no network by default with a short allow-list enforced outside the
 guest; hard limits on processor, memory, disk and time; a fresh disk per job.
 Only `open` data is sent. The owner sees every job, can stop any at once, and
 the machine yields when its owner uses it.
+
 - Done when the escape list fails on real hardware: read a host file, reach the
   local network, survive the job, exceed a limit, read another job's data. Each
   is an automated test that must be refused.

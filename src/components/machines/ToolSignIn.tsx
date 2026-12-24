@@ -86,7 +86,7 @@ export function ToolSignInSteps({
           )}
           {signIn.link.url && (
             <a
-              className="ui-btn-primary min-h-9 px-3"
+              className="ui-btn-primary min-h-11 px-3"
               href={signIn.link.url}
               target="_blank"
               rel="noreferrer"

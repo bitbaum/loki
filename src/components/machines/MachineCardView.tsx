@@ -520,7 +520,7 @@ export function ToolRow({
         {offersSignIn && !signIn.link && (
           <button
             type="button"
-            className="ui-btn-secondary min-h-9 px-3 text-xs"
+            className="ui-btn-secondary min-h-11 px-3 text-xs"
             onClick={signIn.start}
             disabled={signIn.busy}
             aria-label={`${t.signIn} ${t.label}`}
@@ -531,7 +531,7 @@ export function ToolRow({
         {t.switchable && (
           <button
             type="button"
-            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            className="ui-btn-ghost min-h-11 px-2 text-xs"
             onClick={flip}
             disabled={busy}
             aria-label={`${t.on ? C.tools.turnOff : C.tools.turnOn} ${t.label}`}
@@ -542,7 +542,7 @@ export function ToolRow({
         {needsTerminal && (
           <Link
             href={terminalHref}
-            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            className="ui-btn-ghost min-h-11 px-2 text-xs"
             aria-label={`${C.tools.openTerminal}: ${t.label}`}
           >
             {C.tools.openTerminal}
