@@ -17,6 +17,7 @@ export type QueueWaitCode =
   | "lanes_full"
   | "swap_high"
   | "mem_low"
+  | "disk_low"
   | "heavy_lock"
   | "offline"
   /** The project's earlier run is still open. */
@@ -37,6 +38,7 @@ const HOLD_CODE: Record<LaneHold["reason"], QueueWaitCode> = {
   "live-full": "lanes_full",
   "low-memory": "mem_low",
   "swap-full": "swap_high",
+  "low-disk": "disk_low",
   stuck: "closing",
   "census-failed": "not_picked_up",
 };

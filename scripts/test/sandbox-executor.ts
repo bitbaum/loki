@@ -133,7 +133,7 @@ async function main() {
     },
     "fc-sealed",
   );
-  check("without a kept folder, /tmp is the container's", !sealed.join(" ").includes("dst=/tmp"));
+  check("without a kept folder, /tmp is the container's", !/dst=\/tmp( |$)/.test(sealed.join(" ")));
   const kept = buildDockerRunArgs(
     { id: "user:repo", cwd, command: "bash" },
     { ...config, runtime: "podman" },

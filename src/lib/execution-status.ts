@@ -23,6 +23,7 @@ export const LANE_HOLD_REASONS = [
   "live-full",
   "low-memory",
   "swap-full",
+  "low-disk",
   "stuck",
 ] as const;
 export type LaneHold = {
@@ -193,6 +194,8 @@ export function builderSlotWaitLine(reason: unknown): string {
         return `Waiting for the builder to free up memory (${hold.detail}).`;
       case "swap-full":
         return `Waiting for memory pressure on the builder to ease (${hold.detail}).`;
+      case "low-disk":
+        return `Waiting for the builder to have room on its disk (${hold.detail}).`;
       case "stuck":
         return "Waiting for another session to finish closing.";
       case "census-failed":
@@ -207,6 +210,7 @@ export function builderSlotWaitLine(reason: unknown): string {
     if (reason.includes("(low-memory:")) return "Waiting for the builder to free up memory.";
     if (reason.includes("(swap-full:"))
       return "Waiting for memory pressure on the builder to ease.";
+    if (reason.includes("(low-disk:")) return "Waiting for the builder to have room on its disk.";
     if (reason.includes("(stuck:")) return "Waiting for another session to finish closing.";
     if (reason.includes("(census-failed:"))
       return "Waiting for the builder to check for a free place.";

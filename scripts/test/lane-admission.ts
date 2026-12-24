@@ -318,6 +318,28 @@ check("containers nobody holds a session for never fill the working places", () 
   });
 });
 
+check("nothing starts on a disk that is nearly full, and it says so", () => {
+  const at = (freeGb: number, totalGb = 200) =>
+    admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: busySessions,
+      memory: roomy,
+      disk: { freeBytes: freeGb * GiB, totalBytes: totalGb * GiB },
+      now: NOW,
+      limits,
+    });
+  assert.equal(at(22).admit, true, "85% used is a warning, not a stop");
+  const full = at(4);
+  assert.equal(!full.admit && full.reason, "low-disk");
+  assert.equal(
+    builderSlotWaitLine(!full.admit ? full : null),
+    "Waiting for the builder to have room on its disk (4.0 GB free).",
+  );
+  assert.equal(at(9).admit, false, "95% used, whatever that is in gigabytes");
+  assert.equal(at(60, 0).admit, true, "a total of nothing is no reading");
+});
+
 check("the structured hold preserves the reason and presents plain words", () => {
   const v = admitLane({
     lanes: ["a", "b"].map((tab) => ({ ...lane(`fc-ws-${tab}`, "running"), tab })),

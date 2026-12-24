@@ -12,6 +12,8 @@ const HOLD_CODES: Record<LaneHold["reason"], AdmitReason> = {
   // The container runtime did not answer: the machine cannot take a session,
   // and nothing is known about how full it is.
   "census-failed": "offline",
+  // It takes nothing until there is room, and v1 has no word for a full disk.
+  "low-disk": "offline",
 };
 
 /**

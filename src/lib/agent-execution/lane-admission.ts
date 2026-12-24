@@ -191,12 +191,26 @@ export function largestHolder(
   return top;
 }
 
+export type DiskReading = { totalBytes: number; freeBytes: number };
+
+/** Too full to start anything: a checkout and its packages would fill it, and
+ *  a full disk stops every session on the machine, not only the new one. */
+export function diskIsFull(disk: DiskReading): boolean {
+  const { badFreeBytes, badUsed } = MACHINE_THRESHOLDS.disk;
+  return (
+    disk.totalBytes > 0 &&
+    (disk.freeBytes < badFreeBytes || 1 - disk.freeBytes / disk.totalBytes >= badUsed)
+  );
+}
+
 export type AdmissionInput = {
   lanes: LaneContainer[] | null;
   /** trackStopping's map: when each stopping lane was first seen stopping. */
   stoppingSince: ReadonlyMap<string, number>;
   session: { lastOutputAt: (tab: string) => number | null; kept: (tab: string) => boolean };
   memory: MemoryReading | null;
+  /** The disk the work folders are on; null or absent when it was not read. */
+  disk?: DiskReading | null;
   now: number;
   limits?: { workingMax: number; liveMax: number };
   memoryLimits?: ReturnType<typeof laneMemoryLimits>;
@@ -242,6 +256,13 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
       admit: false,
       reason: "low-memory",
       detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free, and running work is waiting for it`,
+    };
+  }
+  if (input.disk && diskIsFull(input.disk)) {
+    return {
+      admit: false,
+      reason: "low-disk",
+      detail: `${(input.disk.freeBytes / 1024 ** 3).toFixed(1)} GB free`,
     };
   }
   const stuck = input.lanes.filter((l) => {
