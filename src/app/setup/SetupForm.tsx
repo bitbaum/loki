@@ -46,7 +46,7 @@ export function SetupForm() {
         redirect: false,
       });
       if (!signInRes?.ok) {
-        setError("Account created — sign in with your password.");
+        setError("Account created. Sign in with your password.");
         router.push(ROUTES.SIGN_IN);
         return;
       }

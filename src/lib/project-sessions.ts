@@ -11,7 +11,7 @@ import { machineNameFor, type MachineNames } from "@/lib/machine-name";
 import type { SessionActivity } from "@/lib/session-activity";
 import type { SessionRecord } from "@/lib/session-index";
 import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
-import { SESSION_DISPLAY_TZ } from "@/lib/session-end";
+import { SESSION_DISPLAY_TZ, type SessionEnd, type SessionEndWhy } from "@/lib/session-end";
 import { humanSessionTitle, untitledSessionTitle } from "@/lib/session-list-display";
 import { sessionStateWord } from "@/lib/session-row";
 
@@ -41,12 +41,34 @@ export type ProjectSessionRow = {
   where: string;
   /** "now", "12 min ago", "Wed 21:45"; empty where the state says it. */
   when: string;
-  /** Why Loki stopped it itself, when it did. */
-  stopped: string | null;
+  /** Why it is over, in a few words, when that was recorded. */
+  why: string | null;
   live: boolean;
   /** Where it opens in the Terminal; null when it cannot be opened. */
   href: string | null;
+  /** How many sessions this row stands for (foldRepeats). */
+  times: number;
 };
+
+/** Why a session is over, short enough for a row; the Terminal has the whole sentence. */
+const END_SHORT: Record<SessionEndWhy, string | null> = {
+  "over-memory": "used too much memory",
+  "not-answering": "stopped answering",
+  "builder-at-limit": "its machine ran out of memory",
+  reaper: "its container was gone",
+  idle: "nobody used it for hours",
+  crash: "stopped unexpectedly",
+  quota: "the AI tool ran out of usage",
+  exit: null,
+  "runner-restart": "the builder restarted",
+  "app-closed": "Loki Desktop was closed",
+  closed: null,
+};
+
+function endShort(end: Pick<SessionEnd, "why" | "outOfMemory"> | null | undefined): string | null {
+  if (!end) return null;
+  return end.outOfMemory ? "ran out of memory" : END_SHORT[end.why];
+}
 
 /** Quiet for less than this is between two answers, not idle. */
 const IDLE_FROM_MS = 90_000;
@@ -92,6 +114,7 @@ type SessionInput = Pick<
   | "liveness"
   | "lastActivityAt"
   | "stopped"
+  | "ended"
   | "waitingReason"
 > & { openUrl?: string | null; activity?: SessionActivity | null };
 
@@ -128,9 +151,10 @@ function toRow(
       .filter(Boolean)
       .join(" · "),
     when: idle ? "" : whenWords(s.lastActivityAt, input.now, live, timeZone),
-    stopped: s.stopped ? stoppedLaneShort(s.stopped) : null,
+    why: live ? null : s.stopped ? stoppedLaneShort(s.stopped) : endShort(s.ended),
     live,
     href: s.openUrl ?? null,
+    times: 1,
   };
 }
 
@@ -163,6 +187,24 @@ export function projectSessionRows(input: {
         a.id.localeCompare(b.id),
     )
     .map((s) => toRow(s, { ...input, now }));
+}
+
+/**
+ * The same task that ended the same way again is one row with a count, the
+ * newest first: nine tries of one check are one fact, not nine lines.
+ */
+export function foldRepeats(rows: readonly ProjectSessionRow[]): ProjectSessionRow[] {
+  const out: ProjectSessionRow[] = [];
+  const at = new Map<string, number>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.name, row.state, row.why]);
+    const i = at.get(key);
+    if (i === undefined) {
+      at.set(key, out.length);
+      out.push(row);
+    } else out[i] = { ...out[i]!, times: out[i]!.times + row.times };
+  }
+  return out;
 }
 
 /** "1 working", "2 asking you", or null: the count beside the tab's name. */

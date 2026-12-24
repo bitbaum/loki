@@ -33,7 +33,7 @@ export const BUILD_PATHS: readonly BuildPath[] = [
   {
     id: "partner",
     title: "Build it with a builder",
-    body: "Independent engineers the studio approves. They watch over a project built with Loki and move it forward, at their own price — you stay the owner.",
+    body: "Independent engineers the studio approves. They watch over a project built with Loki and move it forward, at their own price. You stay the owner.",
     cta: "Find a builder",
     href: "https://bitbaum.orangecat.ch/builders/",
   },

@@ -51,7 +51,7 @@ export function StandingApprovals({
       if (!res.ok) throw new Error(await res.text());
     } catch {
       setEnabled(previous);
-      setError("Could not save that — nothing changed.");
+      setError("Could not save that. Nothing changed.");
     } finally {
       setSaving(null);
     }

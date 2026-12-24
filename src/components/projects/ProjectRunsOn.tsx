@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants/statuses";
 import { modelLabel } from "@/lib/claude-transcript";
 import type { KnownMachine } from "@/lib/machines/identity";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 const C = EXECUTOR_COPY.builder;
 
@@ -166,9 +167,7 @@ export function ProjectRunsOn({
       aria-labelledby="project-runs-on-title"
       data-runs-on
     >
-      <h2 id="project-runs-on-title" className="ui-project-section-title">
-        {C.whereTitle}
-      </h2>
+      <SectionHeading id="project-runs-on-title" title={C.whereTitle} />
       <div className="mt-4 space-y-4">
         <div className={row}>
           <span className="ui-kicker shrink-0">{C.runsOn}</span>

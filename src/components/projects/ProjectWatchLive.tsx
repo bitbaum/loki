@@ -190,8 +190,8 @@ export function ProjectWatchLive({
           />
           <p className="min-w-0 flex-1 text-xs text-text-secondary">
             {autopilotOn
-              ? "Autopilot is on — when this is done it picks the next step by itself."
-              : "Autopilot is paused — it finishes this, then waits for you."}
+              ? "Autopilot is on: when this is done it picks the next step by itself."
+              : "Autopilot is paused. It finishes this, then waits for you."}
           </p>
         </div>
       )}
@@ -201,7 +201,7 @@ export function ProjectWatchLive({
           href={`${withTerminalView(terminalHref, "terminal")}&explain=1`}
           className="ui-chat-link"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Look closer — the agent&apos;s
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Look closer: the agent&apos;s
           screen, explained
         </Link>
       )}

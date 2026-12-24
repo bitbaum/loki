@@ -10,7 +10,7 @@ export const metadata = {
 /** The sections, for the list beside the text. */
 const CONTENTS = [
   { id: "turn-it-on-for-a-project", label: "Turn it on for a project" },
-  { id: "install-it-two-ways", label: "Install it — two ways" },
+  { id: "install-it-two-ways", label: "Install it: two ways" },
   { id: "placement", label: "Where the button sits" },
   { id: "what-visitors-get", label: "What visitors get" },
   { id: "change-it-without-redeploying", label: "Change it without redeploying" },
@@ -49,14 +49,14 @@ export default function FeedbackWidgetDocsPage() {
       </section>
 
       <section id="install-it-two-ways">
-        <h2>2. Install it — two ways</h2>
+        <h2>2. Install it: two ways</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Copy snippet</strong> — paste the line into your site&apos;s main template,
+            <strong>Copy snippet</strong>: paste the line into your site&apos;s main template,
             before <code>&lt;/body&gt;</code>. It works with any framework.
           </li>
           <li>
-            <strong>Install via agent</strong> — for projects with a repository, an agent adds the
+            <strong>Install via agent</strong>: for projects with a repository, an agent adds the
             line to your code, checks the page still loads, and ships it the way your project ships
             changes. It will not add a second copy if one is already there.{" "}
             <strong>Remove via agent</strong> takes it out again.
@@ -68,26 +68,26 @@ export default function FeedbackWidgetDocsPage() {
         <h2>3. Where the button sits</h2>
         <p>
           Nothing to set up in the usual case. The button looks for a free corner each time the page
-          loads, scrolls or changes, and stays off anything a visitor could click — your links,
+          loads, scrolls or changes, and stays off anything a visitor could click: your links,
           buttons, form fields, chat bubbles and bottom bars. If every corner is taken, it becomes a
           slim tab on the side edge until a corner clears, so it is never missing.
         </p>
         <p>For the cases it cannot see, mark your page:</p>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <code>data-fc-avoid</code> on any element — the button never covers it.
+            <code>data-fc-avoid</code> on any element. The button never covers it.
           </li>
           <li>
             <code>data-fc-place=&quot;left&quot;</code> or <code>&quot;right&quot;</code> on{" "}
-            <code>&lt;html&gt;</code> or on part of a page — keep the button on that side.
+            <code>&lt;html&gt;</code> or on part of a page, to keep the button on that side.
           </li>
           <li>
-            <code>data-fc-place=&quot;tab&quot;</code> — show the slim edge tab instead of the
-            corner button while that part of the page is showing, for pages whose corners are busy
-            (a terminal, a chat composer).
+            <code>data-fc-place=&quot;tab&quot;</code>: show the slim edge tab instead of the corner
+            button while that part of the page is showing, for pages whose corners are busy (a
+            terminal, a chat composer).
           </li>
           <li>
-            <code>data-fc-place=&quot;hidden&quot;</code> — no button while that part of the page is
+            <code>data-fc-place=&quot;hidden&quot;</code>: no button while that part of the page is
             showing, for example on a checkout. Give people another way in there:{" "}
             <code>Loki.report()</code> from your own link opens the panel.
           </li>
@@ -101,9 +101,9 @@ export default function FeedbackWidgetDocsPage() {
       <section id="what-visitors-get">
         <h2>4. What visitors get</h2>
         <p>
-          A small button on every page. Opening it, the visitor picks what they mean —{" "}
+          A small button on every page. Opening it, the visitor picks what they mean:{" "}
           <em>Element</em> (they click the exact thing that is wrong, and the widget notes which
-          one), <em>This page</em>, or <em>Whole site</em> — writes what should be better, can add a
+          one), <em>This page</em>, or <em>Whole site</em>: writes what should be better, can add a
           picture (it is shrunk in their browser, so a phone photo never uploads megabytes), and can
           leave a name or email. The widget is sealed off from your page, so your styles and its
           styles cannot interfere.
@@ -113,18 +113,18 @@ export default function FeedbackWidgetDocsPage() {
           report (shown as <em>×N</em>), so you still see how many people hit it.
         </p>
         <p>
-          Visitors can <strong>speak instead of typing</strong> — useful on a phone. What they say
+          Visitors can <strong>speak instead of typing</strong>: useful on a phone. What they say
           appears as text they can edit, and they still press Send.
         </p>
         <p>
           <strong>One conversation with Loki.</strong> Most people you build a site for are not web
           professionals and cannot tell a mistake from a convention. In the panel they simply talk
-          to Loki — about the page, the whole site, or an element they point at — and get an honest
+          to Loki (about the page, the whole site, or an element they point at) and get an honest
           second opinion that may well be &ldquo;leave it&rdquo;. Every change Loki suggests, and
           their own message as written, has <em>Send to builder</em>, which becomes an ordinary
           report; the receipt and a tracking link land in the same conversation, which survives
-          their page loads. Loki reads an outline of the page — headings, words, links, buttons —
-          not a picture of it, and says so. Answers are charged to your AI budget.{" "}
+          their page loads. Loki reads an outline of the page (headings, words, links, buttons) not
+          a picture of it, and says so. Answers are charged to your AI budget.{" "}
           <code>data-fc-modes=&quot;report&quot;</code> on the script line turns the answers off.
         </p>
         <p>
@@ -152,8 +152,8 @@ export default function FeedbackWidgetDocsPage() {
         </p>
         <p className="ui-public-callout">
           <strong>The microphone needs your site&apos;s permission.</strong> If your site sends a{" "}
-          <code>Permissions-Policy</code> header with <code>microphone=()</code> — which several
-          security presets do by default — browsers block the microphone everywhere on your site and
+          <code>Permissions-Policy</code> header with <code>microphone=()</code>, which several
+          security presets do by default, browsers block the microphone everywhere on your site and
           never ask. The widget notices and does not show the button, rather than one that can only
           fail. To allow it, send <code>Permissions-Policy: microphone=(self)</code>. Everything
           else works either way.
@@ -170,7 +170,7 @@ export default function FeedbackWidgetDocsPage() {
         <ul className="list-disc pl-6 space-y-2">
           <li>
             The setup card only says the widget is running on your site once that call has actually
-            arrived from it — not just because the line is in your code.
+            arrived from it, not just because the line is in your code.
           </li>
           <li>
             <strong>Pause / Resume</strong> hides or shows the widget on your site within about 30
@@ -195,20 +195,20 @@ export default function FeedbackWidgetDocsPage() {
         </p>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Implement</strong> — one report becomes one agent run, on whichever runner the
+            <strong>Implement</strong>: one report becomes one agent run, on whichever runner the
             project runs on. You do not pick a terminal.
           </li>
           <li>
-            <strong>Implement all as one</strong> (two or more new reports) — one agent run that
+            <strong>Implement all as one</strong> (two or more new reports): one agent run that
             covers the whole pile, when you want a single fix now.
           </li>
           <li>
-            <strong>Synthesize</strong> (three or more new reports) — an agent groups them into a
-            few clear briefs, filed back into the same inbox, which you then implement. Nothing does
+            <strong>Synthesize</strong> (three or more new reports). An agent groups them into a few
+            clear briefs, filed back into the same inbox, which you then implement. Nothing does
             this on a schedule; it runs when you press it.
           </li>
           <li>
-            <strong>AI review</strong> — an agent opens a page of your site in a browser, at desktop
+            <strong>AI review</strong>: an agent opens a page of your site in a browser, at desktop
             and phone size, and files what it finds into the same inbox.
           </li>
         </ul>
@@ -218,7 +218,7 @@ export default function FeedbackWidgetDocsPage() {
         <h2>7. Your own notes start the work</h2>
         <p>
           When you open your site from the project in Loki, the widget knows it is you. A note you
-          leave that way starts an agent on it straight away, with no second click — say what to
+          leave that way starts an agent on it straight away, with no second click. Say what to
           change and it gets built. To keep a leaked link from running up costs, this is capped at
           40 a day per project; past that, notes wait in Loki for you to start them.
         </p>
@@ -246,15 +246,15 @@ export default function FeedbackWidgetDocsPage() {
           screenshot.
         </p>
         <p>
-          If it is not quite right, say so on the walkthrough&apos;s last card — typed or spoken —
-          and the fix starts again with your words. <strong>Show me</strong> first redraws the live
-          page the way you described it, on your screen only, so you can see an idea before anything
-          is built; <strong>Build this</strong> sends it, Undo puts the page back.
+          If it is not quite right, say so on the walkthrough&apos;s last card (typed or spoken) and
+          the fix starts again with your words. <strong>Show me</strong> first redraws the live page
+          the way you described it, on your screen only, so you can see an idea before anything is
+          built; <strong>Build this</strong> sends it, Undo puts the page back.
         </p>
         <p>
-          Marking a report resolved is your call — a finished run is not proof the problem went
-          away. When you do, any visitor who left an email gets a short note that their feedback
-          shipped. People who hear back report again; that is the point.
+          Marking a report resolved is your call. A finished run is not proof the problem went away.
+          When you do, any visitor who left an email gets a short note that their feedback shipped.
+          People who hear back report again; that is the point.
         </p>
       </section>
 
@@ -268,7 +268,7 @@ export default function FeedbackWidgetDocsPage() {
           <li>Pause, rotate and disable take effect on your site without a deploy.</li>
           <li>
             Visitor text reaches an agent only after you click. Only your own notes, left while
-            signed in as the owner, start work by themselves — at most 40 a day per project.
+            signed in as the owner, start work by themselves: at most 40 a day per project.
           </li>
         </ul>
       </section>
@@ -277,8 +277,8 @@ export default function FeedbackWidgetDocsPage() {
         Deeper read:{" "}
         <Link href="/thoughts/the-visitor-is-part-of-the-fleet-now" className="ui-public-link">
           The Visitor Is Part of the Fleet Now
-        </Link>{" "}
-        — the full tour with screenshots.
+        </Link>
+        : the full tour with screenshots.
       </p>
     </PublicPage>
   );

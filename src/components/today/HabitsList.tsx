@@ -23,7 +23,7 @@ export function HabitsList({ initialHabits }: { initialHabits: HabitWithStatus[]
       router.refresh();
     } catch {
       setHabits((prev) => prev.map((h) => (h.id === id ? { ...h, doneToday: currentDone } : h)));
-      setToggleError("Failed to save — try again");
+      setToggleError("Failed to save. Try again.");
       setTimeout(() => setToggleError(null), 3000);
     }
   };

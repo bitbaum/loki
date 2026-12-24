@@ -33,7 +33,7 @@ export function useProjectDispatch(projectId: string) {
       setState({ phase: "done", mode: body.mode });
       return true;
     } catch {
-      setState({ phase: "error", message: "Dispatch failed — network error" });
+      setState({ phase: "error", message: "Dispatch failed. Check your connection." });
       return false;
     }
   };

@@ -234,7 +234,7 @@ export async function runKickoffPlan(
     return finish("queued-offline");
   }
   if (dispatched.warning === "runner-offline") {
-    mark("dispatch", "done", "Saved — it starts as soon as a builder is free.");
+    mark("dispatch", "done", "Saved. It starts as soon as a builder is free.");
     return finish("queued-offline");
   }
   mark(

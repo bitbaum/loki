@@ -158,7 +158,7 @@ export function WidgetPlacementControl({
         )}
       </div>
       <p className="text-micro text-text-muted">
-        Takes effect on the live site within about a minute — no code change on their end.
+        Takes effect on the live site within about a minute. No code change on their end.
       </p>
     </div>
   );

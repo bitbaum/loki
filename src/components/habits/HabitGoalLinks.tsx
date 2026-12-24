@@ -39,11 +39,11 @@ export function HabitGoalLinks({
         router.refresh();
       } else {
         setPicking(true);
-        flashError("Failed to link — try again");
+        flashError("Failed to link. Try again.");
       }
     } catch {
       setPicking(true);
-      flashError("Network error — try again");
+      flashError("Network error. Try again.");
     } finally {
       setSaving(null);
     }
@@ -57,10 +57,10 @@ export function HabitGoalLinks({
         setItems((prev) => prev.filter((g) => g.id !== goalId));
         router.refresh();
       } else {
-        flashError("Failed to unlink — try again");
+        flashError("Failed to unlink. Try again.");
       }
     } catch {
-      flashError("Network error — try again");
+      flashError("Network error. Try again.");
     } finally {
       setSaving(null);
     }

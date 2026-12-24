@@ -203,7 +203,6 @@ export function PeopleList({
   return (
     <PageLayout
       title="People"
-      subtitle="Your private address book. Other people have their own."
       kind="split"
       action={<NewPersonButton trigger="page-action" onCreated={reload} />}
     >

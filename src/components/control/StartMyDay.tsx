@@ -15,12 +15,12 @@ import type { FleetKickResult } from "@/lib/fleet-kick";
 const ENDPOINT = "/api/control/start-my-day";
 const SURFACE = "loki.start-my-day";
 const REASONS: Record<string, string> = {
-  paused: "Paused — open the project to resume",
-  no_path: "Not connected to its code yet — open the project to connect it",
+  paused: "Paused. Open the project to resume.",
+  no_path: "Not connected to its code yet. Open the project to connect it.",
   pending_command: "Already queued",
   busy: "Already working",
-  concurrency_cap: "All work slots are in use — try again when one finishes",
-  blocked: "Needs you — open the Inbox",
+  concurrency_cap: "All work slots are in use. Try again when one finishes.",
+  blocked: "Needs you. Open the Inbox.",
 };
 
 /** Start work on several projects at once, on the Projects page.
@@ -365,7 +365,7 @@ export function StartMyDay() {
             .map((d) => (
               <p key={d.projectKey} className="text-xs text-text-secondary">
                 {d.projectKey}:{" "}
-                {REASONS[d.reason ?? ""] ?? "Could not start — open the project to see why"}
+                {REASONS[d.reason ?? ""] ?? "Could not start. Open the project to see why."}
               </p>
             ))}
           <Link href={NAV.activity.href} className="ui-link-muted inline-flex ui-tap text-sm">

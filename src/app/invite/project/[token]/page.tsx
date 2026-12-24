@@ -158,7 +158,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
           {/* The manual. Same words the project shows after joining. */}
           <section aria-labelledby="invite-how">
             <h2 id="invite-how" className="ui-auth-inset-label">
-              {builder ? "How you change it — no approvals, no code" : "How you ask for a change"}
+              {builder ? "How you change it: no approvals, no code" : "How you ask for a change"}
             </h2>
             <ol className="ui-auth-list">
               {guide.steps.map((step) => (
@@ -173,7 +173,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
               <p className="ui-auth-note">
                 {view.invitedEmail
                   ? `This invitation is for ${view.invitedEmail}. Sign in with that OrangeCat account, or create it on the way.`
-                  : "You need an OrangeCat account — the one login for everything here. If you have none, you create it in a minute and come straight back."}
+                  : "You need an OrangeCat account, the one login for everything here. If you have none, you create it in a minute and come straight back."}
               </p>
               <AuthSubmitButton
                 label="Sign in with OrangeCat"

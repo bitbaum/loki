@@ -56,7 +56,7 @@ export function ProjectProvision({
     return (
       <p className="text-xs text-status-positive inline-flex items-center gap-1.5">
         <GitBranch className="h-3.5 w-3.5" />
-        The code has a place now — this project is in Control, ready to dispatch.
+        The code has a place now. This project is in Control, ready to dispatch.
       </p>
     );
   }
@@ -78,7 +78,7 @@ export function ProjectProvision({
           // see it: this button is on /projects/[id] and the audit visits
           // /projects only.
           className="ui-btn-chip ui-tap gap-1.5 px-3 text-xs"
-          title="Make a place for the code with a starter in it, and make this project dispatchable from Home — no account anywhere else needed."
+          title="Make a place for the code with a starter in it, and make this project dispatchable from Home. No account anywhere else needed."
         >
           <Rocket className="h-3.5 w-3.5 text-accent-text" />
           Make a place for the code
@@ -87,7 +87,7 @@ export function ProjectProvision({
         <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-raised p-3">
           <p className="text-xs text-text-secondary">
             Loki keeps the code for you, seeded with a starter, so an agent can start building. It
-            stays yours — take it to your own GitHub any time from Project settings.
+            stays yours: take it to your own GitHub any time from Project settings.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <select

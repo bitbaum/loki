@@ -2,28 +2,29 @@ import { WIDGET_THEME, WIDGET_THEMES } from "./widget-theme.generated";
 
 // JS mirrors of globals.css design tokens for contexts that cannot read CSS
 // vars (satori OG images, email HTML, Next metadata themeColor, xterm).
-// If you change a value here, change the token in src/app/globals.css and
-// vice versa — grep the token name. The zinc/gray groups are Tailwind-scale
+// The look itself is in src/app/globals.css: change a colour there first, then
+// the one here that names it. The zinc/gray groups are Tailwind-scale
 // greys used only on these framework surfaces (they have no globals.css
 // counterpart). Every hex value in this file appears exactly once; consumers
 // import the constant instead of re-declaring the literal.
 
 export const PALETTE = {
   light: {
-    /** --surface-page (light) ≈ oklch(0.97 0 0) — browser-chrome themeColor */
-    surfacePage: "#f7f7f7",
+    /** --surface-page (light) = oklch(0.965 0 0): the browser bar beside a light page */
+    surfacePage: "#f3f3f3",
     /** --status-negative (light) ≈ oklch(0.50 0.18 25) — digest-email alert stat */
     statusNegative: "#b32228",
     /** --status-positive (light) ≈ oklch(0.44 0.16 145) — digest-email shipped stat */
     statusPositive: "#006700",
   },
   dark: {
-    /** --surface-page (dark) ≈ oklch(0.07 0 0), and exactly --surface-terminal —
-     *  OG canvas, themeColor, xterm background */
+    /** Exactly --surface-terminal, and next to --surface-page (dark): share pictures,
+     *  the browser bar, the terminal's ground */
     surfacePage: "#0a0a0a",
-    /** --text-primary (dark) ≈ oklch(0.92 0 0) — OG text, brand-mark default stroke */
+    /** The brand mark's own off-white (also in public/icon.svg) and the words on share pictures;
+     *  a little softer than --text-primary (dark), which is for text on a screen. */
     textPrimary: "#ededed",
-    /** ≈ --text-tertiary (dark) — digest-email muted text */
+    /** Quiet words in an e-mail, which has a white ground: not --text-tertiary (dark). */
     textTertiary: "#666666",
   },
   /** Tailwind zinc-scale mirrors — OG-card greys and xterm. Email chrome

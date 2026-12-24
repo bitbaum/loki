@@ -32,23 +32,35 @@ export function ProgressBar({
   minPercent = 0,
   tone = "accent",
   className,
-  indicatorClassName,
+  label,
 }: {
   value: number;
   minPercent?: number;
   tone?: ProgressTone;
   className?: string;
-  indicatorClassName?: string;
+  /** What it measures ("Disk used"): with it the bar is a meter to a screen reader too. */
+  label?: string;
 }) {
   const bounded = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
   const width = bounded === 0 ? 0 : Math.max(bounded, minPercent);
 
   return (
-    <div className={cn("overflow-hidden rounded-full bg-surface-overlay", className)}>
-      <div
-        className={cn("h-full rounded-full transition-all", TONE_CLASS[tone], indicatorClassName)}
+    <span
+      className={cn("block overflow-hidden rounded-full bg-surface-overlay", className)}
+      {...(label
+        ? {
+            role: "meter",
+            "aria-label": label,
+            "aria-valuemin": 0,
+            "aria-valuemax": 100,
+            "aria-valuenow": Math.round(bounded),
+          }
+        : { "aria-hidden": true })}
+    >
+      <span
+        className={cn("block h-full rounded-full transition-all", TONE_CLASS[tone])}
         style={{ width: `${width}%` }}
       />
-    </div>
+    </span>
   );
 }

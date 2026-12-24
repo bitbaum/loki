@@ -73,7 +73,7 @@ export function GoalEditor({
             </>
           ) : (
             <span className="text-text-muted">
-              Not set — the fleet stops on the agent&apos;s own say-so.
+              Not set. The fleet stops on the agent&apos;s own say-so.
             </span>
           )}
         </dd>
@@ -84,7 +84,7 @@ export function GoalEditor({
   return (
     <div className="space-y-2">
       <dt className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-        <Target className="h-3 w-3" /> Definition of done — one turn&apos;s bar, checkable from the
+        <Target className="h-3 w-3" /> Definition of done: one turn&apos;s bar, checkable from the
         handoff alone
       </dt>
       <DictationField

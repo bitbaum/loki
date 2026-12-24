@@ -53,6 +53,15 @@ export type MorningBriefInput = {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** "Disk 97% full, 6.7 GB free · read 08:55. Clean up." → the fact, and what follows it. */
+function factAndRest(care: string): [string, string | null] {
+  const text = care.replace(/[.\s]+$/, "");
+  const cut = / · |[.;:] | — /.exec(text);
+  if (!cut) return [text, null];
+  const rest = text.slice(cut.index + cut[0].length);
+  return [text.slice(0, cut.index), `${rest.charAt(0).toUpperCase()}${rest.slice(1)}.`];
+}
+
 export function morningBrief(input: MorningBriefInput): BriefLine[] {
   const lines: BriefLine[] = [];
 
@@ -120,11 +129,12 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
 
     const trouble = s.machines.find((m) => m.care.length > 0);
     if (trouble) {
+      const [fact, rest] = factAndRest(trouble.care[0]!.text);
       lines.push({
         id: "machines",
         label: "Compute",
-        text: `${trouble.name ?? "A machine"}: ${trouble.care[0]!.text.replace(/[.\s]+$/, "")}.`,
-        aside: null,
+        text: `${trouble.name ?? "A machine"}: ${fact}.`,
+        aside: rest,
         href: "/compute",
         where: "Compute",
         tone: trouble.care[0]!.level === "bad" ? "bad" : "quiet",

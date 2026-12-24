@@ -157,9 +157,10 @@ export async function listProjectPrds(
 type ListedPlan = PrdFileRef & { branch: string };
 
 /**
- * The plan to show: the one asked for; else the one a session is building,
- * else the one changed last (R48). The first by name used to open, whichever
- * plan was in work.
+ * The plan to show: the one asked for; else the project's main plan, the one
+ * with the most items. A small side plan opened before it whenever it was the
+ * one changed last. Of two equal ones: the one a session is building, else the
+ * one changed last (R48).
  */
 async function choosePlan(
   repoPath: string,
@@ -170,17 +171,26 @@ async function choosePlan(
 ): Promise<PrdText | ListedPlan | null> {
   const all: Array<PrdText | ListedPlan> = [...kept, ...listed];
   if (want.slug) return all.find((p) => p.slug === want.slug) ?? null;
-  const built = all.find((p) => want.building?.includes(p.slug));
-  if (built || all.length < 2) return built ?? all[0] ?? null;
+  if (all.length < 2) return all[0] ?? null;
+  const sizes = await Promise.all(
+    all.map(async (p) => {
+      const text = "text" in p ? p.text : await readPrdFile(repoPath, p.branch, p.path, fetcher);
+      return text ? parsePrd(text).items.length : 0;
+    }),
+  );
+  const largest = Math.max(...sizes);
+  const main = all.filter((_, i) => sizes[i] === largest);
+  const built = main.find((p) => want.building?.includes(p.slug));
+  if (built || main.length < 2) return built ?? main[0]!;
   const times = await Promise.all(
-    all.map((p) =>
+    main.map((p) =>
       "text" in p
         ? (p.changedAt ?? null)
         : readPathChangedAt(repoPath, p.branch, p.path.replace(/\/[^/]+$/, ""), fetcher),
     ),
   );
   const at = (i: number) => (times[i] ? Date.parse(times[i]!) || 0 : 0);
-  return all[all.map((_, i) => i).sort((a, b) => at(b) - at(a))[0]!]!;
+  return main[main.map((_, i) => i).sort((a, b) => at(b) - at(a))[0]!]!;
 }
 
 /** The plan's text with what is kept beside it. */
@@ -309,7 +319,7 @@ export async function loadPrdPage(input: {
   gitUrl: string | null | undefined;
   /** Which PRD, when the project has several. Default: choosePlan. */
   slug?: string;
-  /** Plans a session is building now: one of them is shown when none is named. */
+  /** Plans a session is building now: of two equally large ones, one of these is shown. */
   building?: readonly string[];
   /** Sessions started for an item, from the run records. */
   sessions?: PrdSession[];

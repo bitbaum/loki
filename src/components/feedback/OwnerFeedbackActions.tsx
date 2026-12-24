@@ -57,7 +57,7 @@ export function OwnerFeedbackActions({
           onClick={() => void implement()}
           disabled={busy}
           className="ui-btn-save gap-1.5"
-          title="Ask the agent to fix this now — the same as Implement in your inbox"
+          title="Ask the agent to fix this now, the same as Implement in your inbox"
         >
           {busy ? <Loader2 className="ui-spinner-xs" /> : <Rocket className="h-3 w-3" />}
           Implement

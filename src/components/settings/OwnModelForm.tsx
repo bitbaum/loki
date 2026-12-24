@@ -245,7 +245,7 @@ export function OwnModelForm({
           <div>
             <p className="ui-micro-label mb-2">2 · Your endpoint</p>
             <p className="mb-2 text-xs text-text-secondary">
-              An OpenAI-compatible server on a public https address — Ollama or LM Studio on your
+              An OpenAI-compatible server on a public https address: Ollama or LM Studio on your
               laptop behind a tunnel, vLLM on a box, a company gateway.{" "}
               <Link
                 href={MODEL_STORE_LOCAL_PATH}
@@ -384,7 +384,7 @@ export function OwnModelForm({
                   {info.label}&apos;s billing page{" "}
                   <ExternalLink className="inline h-3 w-3" aria-hidden="true" />
                 </a>
-                . You can save the key now — Loki uses it the moment {info.label} does. A few francs
+                . You can save the key now. Loki uses it the moment {info.label} does. A few francs
                 with a spending limit is enough to see how a model thinks.
               </p>
             )}
@@ -405,7 +405,7 @@ export function OwnModelForm({
               {probe.models.map((m) => (
                 <option key={m} value={m}>
                   {m}
-                  {m === probe.suggested ? " — suggested" : ""}
+                  {m === probe.suggested ? ": suggested" : ""}
                 </option>
               ))}
             </select>
@@ -420,7 +420,7 @@ export function OwnModelForm({
           )}
           {probe.state === "unfunded" && (
             <p className="mt-1 text-xs text-text-muted">
-              {info.label} would not list models for an unfunded key, so type the one you want — for
+              {info.label} would not list models for an unfunded key, so type the one you want, for
               example <span className="font-mono">{info.modelExample}</span>.
             </p>
           )}
@@ -428,7 +428,7 @@ export function OwnModelForm({
             <p className="mt-1 text-xs text-text-muted">
               {probe.suggestedWhy ??
                 "Chosen for you: the newest model in the strongest tier your key can use."}{" "}
-              Your key reaches all {probe.models.length} — pick another any time.
+              Your key reaches all {probe.models.length}: pick another any time.
             </p>
           )}
         </div>
@@ -461,7 +461,7 @@ export function OwnModelForm({
         <p className="text-xs text-text-muted">
           {custom
             ? "Loki's server connects to your endpoint over https only, never to a private address, and sends your key (if any) nowhere else. Your laptop has to be on and the tunnel up for Loki to use it."
-            : "Your key is encrypted before it's stored and is only used for your own Loki chats. It is never shown again — only its last four characters. Remove it here any time."}
+            : "Your key is encrypted before it's stored and is only used for your own Loki chats. It is never shown again, only its last four characters. Remove it here any time."}
         </p>
       )}
 

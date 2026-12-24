@@ -124,7 +124,7 @@ export async function guardPrivateZoneApi(userId: string): Promise<NextResponse 
   if (!(await isPrivateZoneConfigured(userId))) return null;
   if (await isPrivateZoneUnlocked(userId)) return null;
   return NextResponse.json(
-    { error: "Private zone locked — enter your PIN first.", code: "private_zone_locked" },
+    { error: "Private zone locked. Enter your PIN first.", code: "private_zone_locked" },
     { status: 403 },
   );
 }

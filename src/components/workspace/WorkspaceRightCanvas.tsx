@@ -821,7 +821,7 @@ function SideChatPane() {
       <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
         {turns.length === 0 && (
           <p className="text-xs text-text-tertiary">
-            Side chat — ask quick questions without cluttering your main thread.
+            Side chat. Ask quick questions without cluttering your main thread.
           </p>
         )}
         {turns.map((t, i) => (

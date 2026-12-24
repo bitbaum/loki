@@ -79,11 +79,11 @@ export function EventSheet({
         url: draft.url.trim() || null,
       });
       const json = (await res.json()) as { ok?: boolean; event?: EventRow; error?: string };
-      if (!res.ok || !json.event) throw new Error(json.error ?? "Could not save — try again");
+      if (!res.ok || !json.event) throw new Error(json.error ?? "Could not save. Try again.");
       onChanged(json.event);
       setEditing(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save — try again");
+      setError(e instanceof Error ? e.message : "Could not save. Try again.");
     } finally {
       setBusy(false);
     }
@@ -94,11 +94,11 @@ export function EventSheet({
     setError(null);
     try {
       const res = await patchJson(`/api/events/${event.id}`, { status: EVENT_STATUS.ARCHIVED });
-      if (!res.ok) await throwApiError(res, "Could not archive — try again");
+      if (!res.ok) await throwApiError(res, "Could not archive. Try again.");
       onArchived(event.id);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not archive — try again");
+      setError(e instanceof Error ? e.message : "Could not archive. Try again.");
     } finally {
       setBusy(false);
     }
@@ -204,7 +204,7 @@ export function EventSheet({
             <DeleteButton
               onDelete={async () => {
                 const res = await deleteJson(`/api/events/${event.id}`);
-                if (!res.ok) await throwApiError(res, "Could not delete — try again");
+                if (!res.ok) await throwApiError(res, "Could not delete. Try again.");
                 onDeleted(event.id);
                 onClose();
               }}

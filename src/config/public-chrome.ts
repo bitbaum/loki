@@ -53,8 +53,8 @@ const link = (id: PublicLinkId, href: string, extra: Partial<PublicLink> = {}): 
 export const PUBLIC_HEADER: readonly PublicLink[] = [
   link("why", "/why"),
   link("pricing", "/pricing"),
-  link("thoughts", "/thoughts"),
   link("docs", "/docs"),
+  link("thoughts", "/thoughts"),
   link("download", "/download"),
 ];
 

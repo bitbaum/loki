@@ -153,7 +153,7 @@ export function computeProjectHealth(input: ProjectHealthInput): ProjectHealth {
       pass: hasAnswer(attrs["mission"]),
       detail: hasAnswer(attrs["mission"])
         ? truncate(attrs["mission"])
-        : "State the mission in Context — agents build toward it.",
+        : "State the mission in Context, agents build toward it.",
       rule: "Passes when Context → Mission is filled in.",
       fix: {
         kind: "attr",
@@ -243,8 +243,8 @@ export function computeProjectHealth(input: ProjectHealthInput): ProjectHealth {
             // a pathological note cannot push the actions off the screen.
             truncate(note, EVIDENCE_MAX)
           : hasAnswer(note)
-            ? "Not counted. This note is expired, imported, or a retired claim — it does not cost the point. Clear it, or rewrite it here if it is still true."
-            : `Nothing flagged — this point is lost if one is recorded.`,
+            ? "Not counted. This note is expired, imported, or a retired claim. It does not cost the point. Clear it, or rewrite it here if it is still true."
+            : `Nothing flagged. This point is lost if one is recorded.`,
         rule: signal.clearRule,
         fix: { kind: "clear" as const, attr: signal.key },
       };
@@ -275,13 +275,13 @@ export function computeProjectHealth(input: ProjectHealthInput): ProjectHealth {
       // of 10 of 19 projects on 2026-08-04: 26 partial / 3 success in a week.
       pass: isCheckableDoneBar(attrs["definition_of_done"]),
       detail: !hasAnswer(attrs["definition_of_done"])
-        ? "Define when a change counts as done — agents verify against it."
+        ? "Define when a change counts as done: agents verify against it."
         : isCheckableDoneBar(attrs["definition_of_done"])
           ? truncate(attrs["definition_of_done"])
-          : `Not checkable from a handoff — name a command (verify, test, lint, build, deploy) instead of describing the finished product. Currently: ${truncate(attrs["definition_of_done"])}`,
+          : `Not checkable from a handoff: name a command (verify, test, lint, build, deploy) instead of describing the finished product. Currently: ${truncate(attrs["definition_of_done"])}`,
       // The one check with a rule you could not guess from its label, so it
       // states its own keyword list rather than making the field look broken.
-      rule: `Passes when the bar names something an agent can run and report — it must contain one of: ${CHECKABLE_DONE_KEYWORDS.join(", ")}.`,
+      rule: `Passes when the bar names something an agent can run and report. It must contain one of: ${CHECKABLE_DONE_KEYWORDS.join(", ")}.`,
       fix: {
         kind: "attr",
         attr: "definition_of_done",
@@ -313,5 +313,5 @@ export function describeProjectHealth(health: ProjectHealth): string {
   const missing = health.checks.filter((c) => !c.pass).map((c) => c.label);
   return missing.length === 0
     ? `${health.score}/${health.max}`
-    : `${health.score}/${health.max} — missing: ${missing.join(", ")}`;
+    : `${health.score}/${health.max}: missing: ${missing.join(", ")}`;
 }

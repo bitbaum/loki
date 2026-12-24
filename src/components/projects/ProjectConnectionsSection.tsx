@@ -5,6 +5,7 @@ import { OwnDomainButton } from "./OwnDomainButton";
 import { RegisterSiteButton } from "./RegisterSiteButton";
 import type { siteAddresses } from "@/lib/site-domain";
 import { plainWords } from "@/lib/project-display";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /** The repository's owner/name, which is what a person recognises it by. */
 function repoName(url: string): string {
@@ -31,9 +32,7 @@ export function ProjectConnectionsSection({
 }) {
   return (
     <section className="ui-project-detail-block" aria-labelledby="project-website-title">
-      <h2 id="project-website-title" className="ui-project-section-title">
-        Website and code
-      </h2>
+      <SectionHeading id="project-website-title" title="Website and code" />
       <SettingRows>
         <SettingRow
           title="Website address"

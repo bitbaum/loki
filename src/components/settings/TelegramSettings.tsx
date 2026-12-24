@@ -49,7 +49,7 @@ export function TelegramSettings({ operator }: { operator: boolean }) {
       return;
     }
     window.open(data.url, "_blank", "noopener");
-    setNote("Telegram opened. Press Start there — this page updates by itself.");
+    setNote("Telegram opened. Press Start there. This page updates by itself.");
     // Watch for the link for two minutes: the person comes back to a page that
     // already says "Connected", with nothing to refresh.
     let tries = 0;

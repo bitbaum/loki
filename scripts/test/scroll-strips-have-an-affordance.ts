@@ -87,8 +87,8 @@ check("every silent scroll strip in src/ carries the fade", () => {
 });
 
 check("the ui-* strip classes carry it too", () => {
-  // `.ui-stat-row` hides the scrollbar inside globals.css, so its className
-  // reads innocent — the rule has to follow the CSS as well as the JSX.
+  // A strip may hide its scrollbar inside globals.css, so its className
+  // reads innocent: the rule has to follow the CSS as well as the JSX.
   //
   // Only className ATTRIBUTES count. A first cut matched the bare class name
   // anywhere in the file and duly reported the file that had just been fixed,

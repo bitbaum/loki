@@ -19,6 +19,7 @@ import { ProjectTabs } from "./ProjectTabs";
 import { PrdTab } from "@/components/prd/PrdTab";
 import { PRD_COPY } from "@/config/prd-copy";
 import { Fold } from "@/components/ui/fold";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
@@ -225,7 +226,7 @@ export function ProjectWorkspaceView({
             href={workbenchHref(project.id)}
             icon={LayoutGrid}
             title="Workbench"
-            secondary="Say what to change and watch it happen, with the site beside — on one screen or two"
+            secondary="Say what to change and watch it happen beside the site"
             chevron
             className="max-md:hidden"
           />
@@ -312,10 +313,11 @@ export function ProjectWorkspaceView({
               count: healthSignals.length,
               urgent: healthSignals.length > 0,
               content: (
-                // Two columns on a computer (sheet v5-project-overview): what
+                // A main column and a narrow one beside it on a computer: what
                 // is happening, the story and the goals; beside them the ways
-                // in and what changed. One column in reading order on a phone.
-                <div className="ui-pcols">
+                // in and the latest changes. Detail is folded. One column in
+                // reading order on a phone.
+                <div className="ui-pcols ui-pcols-wide">
                   <div className="ui-pcol">
                     <div className="ui-pcol-part">
                       <ProjectNeedsFixing
@@ -411,7 +413,7 @@ export function ProjectWorkspaceView({
                       it on the Overview (PRD 9C.3), under its own heading, and
                       #context still opens it. */}
                     <div id="context" className="ui-ptab-part order-3">
-                      <h2 className="ui-ptab-heading">Story</h2>
+                      <SectionHeading title="Story" />
                       <ProjectIdentitySettings
                         projectId={project.id}
                         userProjectId={userProject?.id ?? null}
@@ -430,7 +432,7 @@ export function ProjectWorkspaceView({
                         readonly={dossier.readonly}
                         mayPropose={dossier.viewerRole === "editor"}
                       />
-                      <div className="mt-7">
+                      <div className="mt-3">
                         <ProjectBuiltFrom
                           userProjectId={userProject?.id ?? null}
                           hasRepo={Boolean(userProject?.gitUrl)}
@@ -459,7 +461,6 @@ export function ProjectWorkspaceView({
                         <Fold
                           title="Flags"
                           note={healthSignals.length ? String(healthSignals.length) : "None raised"}
-                          open={healthSignals.length > 0}
                         >
                           <ProjectFlags
                             projectId={project.id}
@@ -471,7 +472,7 @@ export function ProjectWorkspaceView({
                       </div>
                     </div>
                     <div id="plan" className="ui-ptab-part order-4">
-                      <h2 className="ui-ptab-heading">Goals</h2>
+                      <SectionHeading title="Goals" />
                       <ProjectPlanSection
                         projectId={project.id}
                         projectName={project.name}
@@ -486,7 +487,7 @@ export function ProjectWorkspaceView({
                     {/* What was built, when, by which AI tool (PRD 9C.3): from
                       commits, runs and reports, never typed. */}
                     <div id="changelog" className="ui-ptab-part order-5">
-                      <h2 className="ui-ptab-heading">Changelog</h2>
+                      <SectionHeading title="Changelog" />
                       <ProjectChangelog
                         dossier={dossier}
                         runHref={
@@ -537,11 +538,11 @@ export function ProjectWorkspaceView({
                   </div>
                   <div className="ui-pcol">
                     <div id="asked" className="ui-ptab-part">
-                      <h2 className="ui-ptab-heading">What was asked</h2>
+                      <SectionHeading title="What was asked" />
                       <PromptHistory projectId={project.id} />
                     </div>
                     <div id="activity" className="ui-ptab-part">
-                      <h2 className="ui-ptab-heading">What happened</h2>
+                      <SectionHeading title="What happened" />
                       <ProjectWhatHappened
                         dossier={dossier}
                         projectId={project.id}
@@ -597,7 +598,7 @@ export function ProjectWorkspaceView({
                         <div className="ui-pcol">
                           {/* What is public, and to whom (it sat in Settings). */}
                           <div className="ui-ptab-part">
-                            <h2 className="ui-ptab-heading">What is public</h2>
+                            <SectionHeading title="What is public" />
                             <ProjectPublishingSettings
                               projectId={project.id}
                               userProject={userProject}

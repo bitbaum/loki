@@ -40,7 +40,7 @@ export function CheckinPersonRow({ person }: { person: CheckinPerson }) {
         setState("reminded");
       }
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -54,7 +54,7 @@ export function CheckinPersonRow({ person }: { person: CheckinPerson }) {
       await handleReject(person.actionId);
       setState("skipped");
     } catch {
-      setError("Failed — try again");
+      setError("Failed. Try again.");
     } finally {
       setBusy(false);
     }

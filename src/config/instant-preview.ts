@@ -32,12 +32,12 @@ export const INSTANT_PREVIEW_COPY = {
   nowLabel: "Now",
   afterLabel: "With the change",
   slider: "Slide to compare now and with the change",
-  note: "A preview in Loki’s browser only — your site is untouched.",
-  busy: "Lots of people are trying this right now. Try again in a few minutes — or build it below.",
-  limited: "That is a lot of previews in an hour. Try again later — or build it below.",
+  note: "A preview in Loki’s browser only. Your site is untouched.",
+  busy: "Lots of people are trying this right now. Try again in a few minutes, or build it below.",
+  limited: "That is a lot of previews in an hour. Try again later, or build it below.",
   noPicture:
     "Loki could not open your site in its browser just now, so there is no picture. You can still build it below.",
   noChange:
-    "Loki could not draw that change on the page itself — it needs a real build. Build it below.",
+    "Loki could not draw that change on the page itself. It needs a real build. Build it below.",
   failed: "Something went wrong drawing the preview. Try again, or build it below.",
 } as const;

@@ -139,7 +139,7 @@ export function TerminalComposer({
 
   const inject = async (prompt: string, attachments: Attachment[]): Promise<boolean> => {
     if (!tab) {
-      setError("Open a session first — inject writes into the attached PTY.");
+      setError("Open a session first. This writes into the open session.");
       return false;
     }
     const command = onKey && attachments.length === 0 ? commandIn(prompt, agent) : null;
@@ -172,7 +172,7 @@ export function TerminalComposer({
       // The runner saw someone typing in this exact session and refused to
       // interleave — nothing ran, though HTTP succeeded.
       if (data.blocked) {
-        setError(`Not sent — someone is typing in “${tab}” right now. Try again in a moment.`);
+        setError(`Not sent. Someone is typing in “${tab}” right now. Try again in a moment.`);
         return false;
       }
       const ack: InjectAck = {
@@ -206,7 +206,7 @@ export function TerminalComposer({
   const placeholder = asking
     ? `Ask Loki about ${project ?? label}…`
     : tab
-      ? (injectPlaceholder ?? `Describe a task for ${tab} — “/” for the prompt library`)
+      ? (injectPlaceholder ?? `Describe a task for ${tab}: “/” for the prompt library`)
       : "Open a session to inject";
   const shownError = error ?? (asking ? (session?.error ?? null) : null);
 
@@ -248,7 +248,7 @@ export function TerminalComposer({
       <div className="ui-loki-composer-status" role="status">
         <span className={dispatchToneDotClass("positive")} />
         <span className="min-w-0 flex-1 truncate">
-          Typed {typedCommand} into the terminal — it is the agent&apos;s own command, so it went in
+          Typed {typedCommand} into the terminal. It is the agent&apos;s own command, so it went in
           as typed.
         </span>
       </div>
@@ -256,7 +256,7 @@ export function TerminalComposer({
       <div className="ui-loki-composer-status" role="status">
         <span className={dispatchToneDotClass(liveDispatch?.tone ?? "neutral")} />
         <span className="min-w-0 flex-1 truncate">
-          {liveDispatch?.label ?? "Sent — checking status…"}
+          {liveDispatch?.label ?? "Sent, checking status…"}
           {liveDispatch?.detail ? ` — ${liveDispatch.detail}` : ""}
           {ptyLive === undefined
             ? ""
@@ -312,7 +312,7 @@ export function TerminalComposer({
         sending={sending}
         onStop={asking ? session?.stop : undefined}
         sendBlockedReason={
-          !asking && !tab ? "Open a session first — inject writes into the attached PTY." : null
+          !asking && !tab ? "Open a session first. This writes into the open session." : null
         }
         attachmentOnlyText={asking ? undefined : SCREENSHOT_ONLY}
         modelPicker={asking}

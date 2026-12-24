@@ -105,7 +105,9 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   assert.equal(lines[0]!.text, "Loki finished 5 runs: 4 done, 1 failed.");
   assert.equal(lines[1]!.text, "Botsmann: 6 runs ran out of time.");
   assert.equal(lines[1]!.aside, "Start there; 11 more below.");
-  assert.match(lines[3]!.text, /^g-latitudee7470: Disk 97% full, 6\.7 GB free · read 08:5\d/);
+  // The fact by itself; when it was read and what to do follow it, quieter.
+  assert.equal(lines[3]!.text, "g-latitudee7470: Disk 97% full, 6.7 GB free.");
+  assert.match(lines[3]!.aside ?? "", /^Read 08:5\d/);
   assert.equal(lines[3]!.tone, "bad");
   // Each line opens the place where you act.
   assert.deepEqual(

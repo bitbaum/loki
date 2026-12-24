@@ -49,7 +49,7 @@ function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
   // stops asking when it is left.
   const [ref, open] = useShown<HTMLDivElement>();
   // The plan asked for: the address, else the one last read here, else none,
-  // and the server shows the one in work (R48). Null: not looked up yet.
+  // and the server shows the project's main plan (R48). Null: not looked up yet.
   const [slug, setSlug] = useState<string | null>(inAddress || null);
   // The plan the page really shows.
   const [shown, setShown] = useState<string | null>(null);

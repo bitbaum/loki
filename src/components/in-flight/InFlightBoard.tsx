@@ -655,7 +655,7 @@ function explain(i: FlightItem): string {
     case "green":
       return "All checks passed. Merging it is the only step left before it can go live.";
     case "no_checks":
-      return "This repository runs no automatic checks, so nothing stands in the way — and nothing tested it either.";
+      return "This repository runs no automatic checks, so nothing stands in the way, and nothing tested it either.";
     case "behind_live":
       return i.detail ?? "Main has changes the site does not serve yet.";
   }
@@ -679,7 +679,7 @@ async function dispatch(
       ok: true,
       message:
         body.mode === "queued"
-          ? "Queued — it starts when a builder is free."
+          ? "Queued. It starts when a builder is free."
           : "An agent is on it. Its result shows up in the Inbox.",
     };
   } catch (e) {

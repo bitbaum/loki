@@ -149,7 +149,7 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
   const agentUsed = live?.agentUsed ?? false;
   const caption = youDrive
     ? agentUsed
-      ? "You have control — the agent is paused"
+      ? "You have control. The agent is paused."
       : "Tap the page, then type: your keys go to the page."
     : last
       ? `${last.by === "bot" ? live?.bot : "You"}: ${last.caption}`
@@ -190,7 +190,7 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
             placeholder={
               live
                 ? live.url.startsWith("chrome-error:")
-                  ? "That page did not open — type another address"
+                  ? "That page did not open. Type another address."
                   : live.url.replace(/^https?:\/\//, "")
                 : "Type an address, like example.com"
             }

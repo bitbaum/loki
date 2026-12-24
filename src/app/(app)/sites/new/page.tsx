@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { PageLayout } from "@/components/ui/page-layout";
 import { StartSite } from "@/components/sites/StartSite";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { getProjectCore } from "@/db/queries/projects";
@@ -8,8 +9,11 @@ import { sitesLokiWroteFor } from "@/db/queries/site-builds";
 import { isOperatorId } from "@/lib/auth/operator";
 import { requirePageUserId } from "@/lib/session";
 import { FIRST_SITE, FIRST_SITE_COPY } from "@/config/first-site";
+import { NAV } from "@/config/navigation";
 
 export const metadata = { title: FIRST_SITE_COPY.title };
+
+const BACK = { href: NAV.projects.href, label: NAV.projects.label };
 
 /** Say what the site is for; Loki writes it while you watch (lib/sites/first-site.ts). */
 export default async function NewSitePage({
@@ -32,9 +36,8 @@ export default async function NewSitePage({
       const sitePath = `/sites/${mine[0].siteId}`;
       if (!project) redirect(sitePath);
       return (
-        <div className="app-page space-y-4">
-          <h1 className="ui-birth-title">Your free website is already in use</h1>
-          <p className="text-text-secondary">
+        <PageLayout title="Your free website is already in use" back={BACK}>
+          <p className="max-w-prose text-text-secondary">
             The brief for {project.name} is saved in its project. You can keep editing the website
             you already started.
           </p>
@@ -46,17 +49,17 @@ export default async function NewSitePage({
               Open {project.name}
             </Link>
           </div>
-        </div>
+        </PageLayout>
       );
     }
   }
   return (
-    <div className="app-page">
+    <PageLayout title={FIRST_SITE_COPY.title} subtitle={FIRST_SITE_COPY.lead} back={BACK}>
       <StartSite
         fromProject={catalogProject ? project?.id : undefined}
         initialWords={(words ?? project?.description ?? "").slice(0, FIRST_SITE.wordsMax)}
         initialName={(name ?? project?.name ?? "").slice(0, 80)}
       />
-    </div>
+    </PageLayout>
   );
 }

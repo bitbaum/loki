@@ -145,7 +145,7 @@ export function DecisionCard({
             <dt className="ui-fb-decision-fact-label">Downsides</dt>
             <dd className="ui-fb-decision-fact-none">
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              None — no downsides, no extra cost
+              None: no downsides, no extra cost
             </dd>
           </>
         ) : (
@@ -235,9 +235,7 @@ export function DecisionCard({
             disabled={busy}
             className="ui-btn-save"
             title={
-              rec.runs
-                ? "Starts one agent run on your runner"
-                : "Free — and one step brings it back"
+              rec.runs ? "Starts one agent run on your runner" : "Free, and one step brings it back"
             }
           >
             {busy && <Loader2 className="ui-spinner-xs" />}
@@ -324,6 +322,6 @@ function TradeoffValue({ value }: { value: string }) {
  * success over a failure (2026-10-21). The run's own status takes over.
  */
 export function takenWords(rec: Pick<Recommendation, "kind" | "label" | "runs">): string {
-  if (rec.runs) return "Queued — watch it under Under way";
-  return `Done — ${rec.label.toLowerCase()}`;
+  if (rec.runs) return "Queued. Watch it under Under way.";
+  return `Done: ${rec.label.toLowerCase()}`;
 }

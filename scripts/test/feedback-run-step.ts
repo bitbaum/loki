@@ -144,7 +144,7 @@ console.log("feedback-run-step: ok");
 // ── Waiting its turn is not a broken builder ───────────────────────────────
 // Loki runs one agent per project: while a run is open, the queue withholds
 // the next command for that project. On 2026-09-17 a dispatch held that way
-// was reported as "Retry — or Open Terminal for why it never started" on the
+// was reported as "Retry, or Open Terminal for why it never started" on the
 // row, while the panel beneath it said "confirm Loki Desktop is polling" —
 // both wrong, contradicting each other, about a queue and a runner that were
 // working exactly as designed.

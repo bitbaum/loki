@@ -280,7 +280,7 @@ export function NoScreenMode({
   }, [voice.say]);
 
   const media = useMediaSession({
-    title: "Loki — no-screen mode",
+    title: "Loki: no-screen mode",
     phase: PHASE_LABEL[voice.phase],
     onToggle: () => {
       sound.resume();

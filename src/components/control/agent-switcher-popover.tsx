@@ -31,7 +31,7 @@ export function AgentSwitcherPopover({
   onSwitch,
   onClose,
   title = "Switch agent",
-  hint = "Quits the current CLI and launches the new one — no /quit in terminal.",
+  hint = "Quits the current CLI and launches the new one. No /quit in terminal.",
 }: {
   agents: AgentEntry[];
   activeAgentId: string;

@@ -117,7 +117,7 @@ export function BusinessPlanSection({
       if (!res.ok) {
         setQueueError(
           res.status === 409
-            ? "Queue changed elsewhere — try again"
+            ? "Queue changed elsewhere. Try again."
             : "That was not added. Try again.",
         );
         return;
@@ -167,7 +167,7 @@ export function BusinessPlanSection({
               {generating
                 ? "Thinking…"
                 : plan
-                  ? "Iterate plan — fold in what happened"
+                  ? "Iterate plan: fold in what happened"
                   : "Generate business plan"}
             </button>
           )}
@@ -177,7 +177,7 @@ export function BusinessPlanSection({
 
           {actions.length > 0 && (
             <div className="space-y-1.5">
-              <p className="ui-kicker">Next business actions — queue them for the agent</p>
+              <p className="ui-kicker">Next business actions: queue them for the agent</p>
               {actions.map((action) => (
                 <div
                   key={action.title}
@@ -197,7 +197,7 @@ export function BusinessPlanSection({
                       onClick={() => queueAction(action)}
                       disabled={queuedTitles.has(action.title)}
                       className="ui-btn-chip ui-tap shrink-0 gap-1 px-2 text-xs"
-                      title="Add to this project's prompt queue — the autopilot executes it"
+                      title="Add to this project's prompt queue. The autopilot executes it."
                     >
                       {queuedTitles.has(action.title) ? (
                         <>

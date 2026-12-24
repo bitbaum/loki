@@ -266,7 +266,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
           error?: string;
         } & Record<string, unknown>;
         if (!res.ok || !body.ok || !body.text) {
-          setAskError(body.error ?? "Loki did not answer — try again.");
+          setAskError(body.error ?? "Loki did not answer. Try again.");
         } else {
           if (includeContext && projectKey) sentContextRef.current = projectKey;
           setTurns((prev) => [
@@ -292,7 +292,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
           ]);
         }
       } catch {
-        setAskError("Loki is unreachable — network error.");
+        setAskError("Loki is unreachable. Check your connection.");
       } finally {
         setAsking(false);
       }
@@ -419,7 +419,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                   ))}
                 {context && !canAct && (
                   <p className="text-xs text-text-muted">
-                    Team project — ask about it below; actions are owner-only.
+                    Team project. Ask about it below; actions are owner-only.
                   </p>
                 )}
                 {canAct &&
@@ -427,7 +427,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                   !context.nextStep &&
                   context.timeoutStreak < 2 && (
                     <p className="text-xs text-text-muted">
-                      No open callouts — ask anything about this project below.
+                      No open callouts. Ask anything about this project below.
                     </p>
                   )}
               </div>

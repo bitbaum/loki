@@ -40,7 +40,7 @@ export function MessageReachCard({
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs text-text-muted">Matched contact — nothing was sent.</p>
+        <p className="text-xs text-text-muted">Matched contact. Nothing was sent.</p>
         <Link
           href={profileHref}
           className="inline-flex min-h-11 items-center text-sm font-medium text-text-primary underline-offset-2 hover:underline"

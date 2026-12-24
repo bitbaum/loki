@@ -93,7 +93,7 @@ export function usePlainShell(
     const t = setTimeout(() => {
       setPending(null);
       setError(
-        "The runner did not open a shell. It may be updating or have shells switched off — try again in a minute.",
+        "The runner did not open a shell. It may be updating or have shells switched off. Try again in a minute.",
       );
     }, OPEN_WAIT_MS);
     return () => clearTimeout(t);
@@ -112,7 +112,7 @@ export function usePlainShell(
         const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !body.ok) return body.error ?? "That did not work. Try again.";
       } catch {
-        return "Network error — try again.";
+        return "Network error. Try again.";
       }
       refetch();
       // Unlocking from the "open" sheet carries on to opening; unlocking a

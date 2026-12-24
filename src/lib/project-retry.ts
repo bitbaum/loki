@@ -72,7 +72,7 @@ export async function retryProjectRun(
     return {
       ok: false,
       status: 409,
-      error: "The original request was not recorded — start it again from the project.",
+      error: "The original request was not recorded. Start it again from the project.",
     };
   }
 

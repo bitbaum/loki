@@ -104,7 +104,7 @@ check("a claimed launch that never opens the tab says the tool failed to start",
     elapsedMs: LAUNCH_START_MS,
     status: {
       status: "working",
-      label: "Agent picked up — working",
+      label: "Agent picked up, working",
       detail: "running your prompt now",
       tone: "positive",
       terminal: false,

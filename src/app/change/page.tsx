@@ -10,7 +10,7 @@ import { WebsiteChangeBrief } from "@/components/public/WebsiteChangeBrief";
 export const metadata: Metadata = {
   title: "Start from a website",
   description:
-    "Name your website and get a free consultation first: what is costing you visitors, what is already right, and what to fix. Then Loki's agents build the new version you choose — you review it before anything goes live.",
+    "Name your website and get a free consultation first: what is costing you visitors, what is already right, and what to fix. Then Loki's agents build the new version you choose. You review it before anything goes live.",
 };
 
 /**

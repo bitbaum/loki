@@ -32,7 +32,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
         const body = (await res.json().catch(() => ({}))) as { error?: string; blocked?: boolean };
         if (!res.ok) throw new Error(body.error ?? "That was not sent. Try again.");
         if (body.blocked)
-          throw new Error("Someone is typing in that session — try again in a moment.");
+          throw new Error("Someone is typing in that session. Try again in a moment.");
         setText("");
         setState("sent");
       })
@@ -61,7 +61,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
           placeholder={
             waiting
               ? "Add something before it starts"
-              : "Tell it something — “make the header green”"
+              : "Tell it something: “make the header green”"
           }
           aria-label={waiting ? "Add to the task before it starts" : "Tell the agent something"}
           className="ui-watch-steer-input"
@@ -81,7 +81,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
       </form>
       {state === "sent" && (
         <p className="text-xs text-text-secondary">
-          {waiting ? "Added — it starts with this." : "Sent — it reads it at its next step."}
+          {waiting ? "Added. It starts with this." : "Sent. It reads it at its next step."}
         </p>
       )}
       {error && (

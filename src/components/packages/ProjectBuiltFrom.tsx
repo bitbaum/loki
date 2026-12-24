@@ -8,6 +8,7 @@ import { OpenUpdateLine } from "./OpenUpdateLine";
 import { PackageStatusTag } from "./PackageStatusTag";
 import { PackageUpdateSettingControl } from "./PackageUpdateSettingControl";
 import { PackagesRefresh } from "./PackagesRefresh";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /**
  * "Built from": the fleet packages this project's repository depends on, at
@@ -59,9 +60,7 @@ export async function ProjectBuiltFrom({
     <section className="ui-project-section" aria-labelledby="project-built-from-title">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="project-built-from-title" className="ui-project-section-title">
-            Built from
-          </h2>
+          <SectionHeading id="project-built-from-title" title="Built from" />
           <p className="text-xs text-text-tertiary">
             Shared fleet packages in its repository
             {scan ? ` · read ${timeAgo(scan.scannedAt.getTime())}` : ""}

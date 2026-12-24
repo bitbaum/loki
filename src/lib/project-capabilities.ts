@@ -108,7 +108,7 @@ export function roleGuide(
   // edit HTML on a computer with the desktop app (walk as Manu).
   const steps = [
     `Write it on this project's page in Loki, or open ${site} and tap Feedback in the corner.`,
-    "Say what should change — type it or speak it. On the site you can also point at the spot.",
+    "Say what should change: type it or speak it. On the site you can also point at the spot.",
   ];
   // The same promise for every seat: whoever asks pays, in their own builder,
   // and a seat is not the owner's engine. Until 2026-10-20 a Builder was told
@@ -160,5 +160,5 @@ export function sharedProjectLine(
   const owner = p.ownerName?.trim() || "its owner";
   const label = ROLE_LABELS[p.role].label;
   const site = p.liveUrl ? ` or with Feedback on ${p.liveUrl}` : "";
-  return `${p.name} — shared by ${owner}, you are its ${label}. To change it: write it at ${askUrl}${site}. ${owner} decides.`;
+  return `${p.name}: shared by ${owner}, you are its ${label}. To change it: write it at ${askUrl}${site}. ${owner} decides.`;
 }

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Avatar } from "@/components/shared/Avatar";
-import { APP_DOMAIN } from "@/config/brand";
 import { ProfileSettings } from "./ProfileSettings";
 import { AccountSettings, type AccountSecurity } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -67,7 +66,7 @@ export function YouSettings({
           />
           <ListRow
             title="Username"
-            secondary={`Your public page, ${APP_DOMAIN}/u/…`}
+            secondary="The address of your page. Private until you make it public"
             trailing={user.username || "Not set"}
             onClick={() => toggle("username")}
             label="Edit username"

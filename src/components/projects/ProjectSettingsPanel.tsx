@@ -5,6 +5,7 @@ import { ProjectCodeCustody } from "./ProjectCodeCustody";
 import { ProjectProvision } from "./ProjectProvision";
 import { ProjectTeardown } from "./ProjectTeardown";
 import { SiteRetirePanel } from "./SiteRetirePanel";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 export function ProjectSettingsPanel({
   projectId,
@@ -39,9 +40,7 @@ export function ProjectSettingsPanel({
 
   return (
     <section className="ui-project-detail-block" aria-labelledby="project-advanced-title">
-      <h2 id="project-advanced-title" className="ui-project-section-title">
-        Advanced
-      </h2>
+      <SectionHeading id="project-advanced-title" title="Advanced" />
       <div className="mt-4 space-y-5">
         {!hasRepo && !isFolderSite && (
           <ProjectProvision projectId={projectId} onReload={() => router.refresh()} />

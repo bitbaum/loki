@@ -30,7 +30,7 @@ export const FIRST_SITE = {
 } as const;
 
 export const FIRST_SITE_COPY = {
-  title: "Your first website, built by Loki",
+  title: "New website",
   lead: "Say what it is for. Loki writes it while you watch, and you can change anything by saying so.",
   free: "Your first site is free.",
   wordsLabel: "What is it, and who is it for?",
@@ -137,9 +137,9 @@ export const FIRST_SITE_COPY = {
   limitSites:
     "This account already has its free site. Open it to keep changing it, or make it its own project.",
   limitDay:
-    "Loki has built a lot of sites today. Try again tomorrow — your words are kept on this page.",
+    "Loki has built a lot of sites today. Try again tomorrow. Your words are kept on this page.",
   limitAccountDay:
-    "You have asked Loki for a lot of building today. It goes on tomorrow — your words are kept on this page.",
+    "You have asked Loki for a lot of building today. It goes on tomorrow. Your words are kept on this page.",
   noModel: "No AI answered just now. Nothing is lost: press again in a minute.",
   stale: "The server restarted during this build. Press again to finish it.",
   demo: "The demo cannot build sites.",

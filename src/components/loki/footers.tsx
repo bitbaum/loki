@@ -393,7 +393,7 @@ export function NeedsProjectPicker({
           onClick={() => onAnswerAnyway(pendingText)}
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Just answer — don’t run anything
+          Just answer, don’t run anything
         </button>
       )}
     </div>
@@ -453,7 +453,7 @@ export function RunOnProjectOffer({
       >
         <TerminalSquare className="h-3.5 w-3.5" aria-hidden="true" />
         {unknown
-          ? `No project called “${unknown}” — run this on another…`
+          ? `No project called “${unknown}”. Run this on another…`
           : "Run this on a project…"}
       </button>
       {open && <NeedsProjectPicker meta={{ ...meta, needsProject: true }} onPick={onPick} />}

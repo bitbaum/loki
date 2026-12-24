@@ -46,13 +46,13 @@ export function NewEventButton({
       const res = await postJson("/api/events", body);
       const data = (await res.json()) as { event?: EventRow; error?: string };
       if (!res.ok || !data.event) {
-        setError(data.error ?? "Could not save — try again");
+        setError(data.error ?? "Could not save. Try again.");
         return false;
       }
       onCreated(data.event);
       return true;
     } catch {
-      setError("Could not reach Loki — try again");
+      setError("Could not reach Loki. Try again.");
       return false;
     } finally {
       setSaving(false);

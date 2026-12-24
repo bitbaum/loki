@@ -55,7 +55,7 @@ export function useCommandComposer(deps: {
         setPending(null);
         onDispatched();
       } catch {
-        setNote("Dispatch failed — check the runner is connected.");
+        setNote("Dispatch failed. Check the runner is connected.");
       } finally {
         setBusy(false);
       }

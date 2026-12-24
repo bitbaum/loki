@@ -1,16 +1,12 @@
 import { PageShell, type PageShellKind } from "./page-shell";
 
-/**
- * Compatibility wrapper. New pages use PageShell. Existing pages keep
- * importing PageLayout; the phone-column max-width is no longer applied.
- */
+/** A signed-in page: PageShell, under the name most pages import. */
 export function PageLayout({
   title,
   subtitle,
   right,
   action,
   back,
-  maxWidth,
   kind,
   pushed,
   children,
@@ -20,7 +16,6 @@ export function PageLayout({
   right?: React.ReactNode;
   action?: React.ReactNode;
   back?: { href: string; label: string };
-  maxWidth?: string;
   kind?: PageShellKind;
   pushed?: boolean;
   children: React.ReactNode;
@@ -34,7 +29,6 @@ export function PageLayout({
       back={back}
       kind={kind}
       pushed={pushed}
-      maxWidth={maxWidth}
     >
       {children}
     </PageShell>

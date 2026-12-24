@@ -70,11 +70,7 @@ export function RobotsList({
   const bookEmpty = total === 0 && !query;
 
   return (
-    <PageLayout
-      title="Robots"
-      maxWidth="max-w-2xl"
-      action={<NewRobotButton trigger="page-action" onCreated={reload} />}
-    >
+    <PageLayout title="Robots" action={<NewRobotButton trigger="page-action" onCreated={reload} />}>
       {fetchError && (
         <div className="ui-callout-negative items-center justify-between text-status-negative">
           <span>Could not load your robots.</span>

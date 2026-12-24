@@ -44,17 +44,17 @@ export const DIGEST_CADENCE_COPY: Record<
   },
   daily: {
     label: "Daily",
-    description: "What ran, what broke, what moved — last 24 hours.",
+    description: "What ran, what broke, what moved: last 24 hours.",
     windowLabel: "the last 24 hours",
   },
   weekly: {
     label: "Weekly",
-    description: "What ran, what broke, what moved — last 7 days.",
+    description: "What ran, what broke, what moved: last 7 days.",
     windowLabel: "the last 7 days",
   },
   monthly: {
     label: "Monthly",
-    description: "What ran, what broke, what moved — last 30 days.",
+    description: "What ran, what broke, what moved: last 30 days.",
     windowLabel: "the last 30 days",
   },
 };
@@ -135,7 +135,7 @@ export const COMMS_COPY = {
   verifyBanner: "Verify your email for account recovery (optional).",
   /** The phone line: the same promise in the width a phone has. */
   verifyBannerShort: "Verify your email (optional).",
-  verifySent: "Verification link sent — check your inbox.",
+  verifySent: "Verification link sent. Check your inbox.",
   digestSettingsTitle: "Activity digest emails",
   digestSettingsBody: "What ran, what broke, what moved. This is the mail Loki sends.",
   /** The "notifications on this phone" card (Settings → Notifications). */
@@ -183,6 +183,6 @@ export const COMMS_COPY = {
     downBody: (detail: string) =>
       `The gateway is up, but Telegram says ${detail}. Pictures and messages you send the chat bot are not read or acted on. On Loki Cloud: bash ~/dev/loki/scripts/hetzner/doctor-messaging.sh 24 shows the bot's webhook and the gateway's Telegram errors.`,
     downTelegram: (detail: string) =>
-      `📭 Loki: what you send this chat is not reaching me — ${detail}. Nothing sent here since is being read or booked.`,
+      `📭 Loki: what you send this chat is not reaching me: ${detail}. Nothing sent here since is being read or booked.`,
   },
 } as const;

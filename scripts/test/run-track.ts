@@ -106,7 +106,7 @@ check("a pull request seen on GitHub while the run is live is a done stage with 
   const pr = t.stages.find((s) => s.id === "pr")!;
   assert.equal(pr.href, PR);
   assert.equal(pr.note, "14px", "the headline, without the tool prefix");
-  assert.match(t.summary, /The change is ready — the agent is finishing up/);
+  assert.match(t.summary, /The change is ready. The agent is finishing up/);
   assert.equal(t.settled, false);
 });
 
@@ -422,7 +422,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
     "attention",
     "a red check needs eyes",
   );
-  assert.match(red.summary, /A test failed on the pull request — Claude Code usually fixes it/);
+  assert.match(red.summary, /A test failed on the pull request: Claude Code usually fixes it/);
 
   const green = buildRunTrack({
     ...live,
@@ -430,7 +430,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
     phase: "done",
     repo: { ...live.repo!, pr: { ...live.repo!.pr!, checks: "passed" } },
   });
-  assert.match(green.stages.find((s) => s.id === "merged")!.label, /Tested — merging/);
+  assert.match(green.stages.find((s) => s.id === "merged")!.label, /Tested, merging now/);
   assert.equal(green.settled, false, "merging is still movement");
 
   const branchOnly: RunTrackInput = { ...live, repo: { ...live.repo!, pr: null } };
@@ -441,7 +441,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
   );
   assert.match(
     buildRunTrack(branchOnly).summary,
-    /Pushed to a branch — a pull request usually follows/,
+    /Pushed to a branch. A pull request usually follows/,
   );
 });
 
@@ -487,16 +487,13 @@ check("past the follow window nothing waits forever: no stage is 'now', the trac
     "a stage nobody follows does not say it is looking",
   );
   assert.equal(t.settled, true, "the page stops asking");
-  assert.match(t.summary, /^Claude Code finished — this ran more than two days ago/);
+  assert.match(t.summary, /^Claude Code finished: this ran more than two days ago/);
 
   const prOpen = buildRunTrack({ ...old, fix: ledger(FIX_SHIP_STATE.PR_OPEN, { prUrl: PR }) });
   assert.equal(prOpen.stages.find((s) => s.id === "pr")!.state, "done", "what is on record stays");
   assert.equal(prOpen.stages.find((s) => s.id === "merged")!.state, "next");
   assert.equal(prOpen.stages.find((s) => s.id === "merged")!.label, "Merge not on record");
-  assert.match(
-    prOpen.summary,
-    /^The change was ready for checks — this ran more than two days ago/,
-  );
+  assert.match(prOpen.summary, /^The change was ready for checks: this ran more than two days ago/);
   assert.equal(prOpen.settled, true);
 
   const live = buildRunTrack({ ...old, fix: ledger(FIX_SHIP_STATE.DEPLOYED, { prUrl: PR }) });

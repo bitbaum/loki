@@ -79,7 +79,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
     case FEEDBACK_WORK_PHASE.QUEUED: {
       if (work.detail?.startsWith("Behind "))
         return {
-          headline: `Waiting its turn — ${work.detail[0].toLowerCase()}${work.detail.slice(1)}.`,
+          headline: `Waiting its turn: ${work.detail[0].toLowerCase()}${work.detail.slice(1)}.`,
           next: "Nothing to do; it starts by itself.",
           tone: "machine",
         };
@@ -117,7 +117,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
       if (work.rerouteTo === "cloud")
         return {
           headline: "Stuck: this computer is offline, so the work has nowhere to run.",
-          next: "Run it in the cloud — it starts now and nothing is lost.",
+          next: "Run it in the cloud. It starts now and nothing is lost.",
           tone: "you",
         };
       if (/sign in/i.test(work.label))
@@ -149,13 +149,13 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
       const state = work.ship?.state;
       if (state === FIX_SHIP_STATE.PR_CLOSED)
         return {
-          headline: "The change was closed without merging — nothing reached the site.",
+          headline: "The change was closed without merging. Nothing reached the site.",
           next: "Try again with a note, or mark it done if it was withdrawn on purpose.",
           tone: "you",
         };
       if (state === FIX_SHIP_STATE.DEPLOY_FAILED)
         return {
-          headline: "Merged, but the deploy failed — the site still shows the old version.",
+          headline: "Merged, but the deploy failed. The site still shows the old version.",
           next: "Try again, or look at the deploy to see what broke.",
           tone: "you",
         };
@@ -176,11 +176,11 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
       const fix = work.ship ?? null;
       const partial = /partial success/i.test(work.detail ?? "");
       const look = partial
-        ? "Look closely — the agent reported only partial success — then say whether it worked."
+        ? "Look closely (the agent reported only partial success) then say whether it worked."
         : "Look at it, then say whether it worked.";
       if (!fix)
         return {
-          headline: "The agent finished — finding where its change is…",
+          headline: "The agent finished, finding where its change is…",
           next: null,
           tone: "machine",
         };
@@ -248,7 +248,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
     case FEEDBACK_WORK_PHASE.DONE: {
       const when = input.resolvedAt ? ` ${compactRelativeDate(input.resolvedAt)}` : "";
       return input.hadRun
-        ? { headline: `Fixed — you confirmed it${when}.`, next: null, tone: "done" }
+        ? { headline: `Fixed, you confirmed it${when}.`, next: null, tone: "done" }
         : { headline: `Marked done${when}, without a run.`, next: null, tone: "done" };
     }
 
@@ -273,6 +273,6 @@ function elapsedWords(sinceIso: string, now: number): string {
  */
 export const LENS_MEANING = {
   needsYou: "Each of these waits for one decision from you. The first line says which.",
-  underWay: "Agents and deploys at work. Nothing for you to do — watch any of them live.",
+  underWay: "Agents and deploys at work. Nothing for you to do. Watch any of them live.",
   done: "Fixed and confirmed by you. See the walkthrough on the site, or share it.",
 } as const;

@@ -96,7 +96,7 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
       if (decision === "reject") setDeclined(true);
       else setResult(body.result ?? { executed: false, deferred: true });
     } catch {
-      setError("Network error — try again.");
+      setError("Network error. Try again.");
     } finally {
       setBusy(null);
     }
@@ -121,7 +121,7 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
       setPinFor(null);
       setPin("");
     } catch {
-      setError("Network error — try again.");
+      setError("Network error. Try again.");
       setBusy(null);
       return;
     }

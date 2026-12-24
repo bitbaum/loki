@@ -22,9 +22,7 @@ export function WorkingNowButton() {
   const count = working.length;
   if (!count) return null;
   const only = count === 1 ? working[0] : undefined;
-  const label = only
-    ? "1 agent working now — watch it"
-    : `${count} agents working now — watch them`;
+  const label = only ? "1 agent working now. Watch it." : `${count} agents working now, watch them`;
   return (
     // From a tablet up. On a phone the bar is the page's name and at most
     // three controls, as in a phone app; the Terminal tab is one thumb away.
