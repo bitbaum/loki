@@ -12,7 +12,9 @@
 set -euo pipefail
 export LC_ALL=C
 
-BACKUPS="${BACKUPS:-/opt/backups/pg}"
+# The nightly job moved to /var/backups/pg on 2026-12-06; install-backups.sh still
+# makes the other one. The newest copy in either is the one that counts.
+BACKUPS="${BACKUPS:-/var/backups/pg /opt/backups/pg}"
 MAX_AGE_HOURS="${MAX_AGE_HOURS:-30}"
 PG_DATA="${PG_DATA:-/var/lib/postgresql}"
 # Nothing but this script makes a database with this prefix, and it drops only
@@ -22,7 +24,8 @@ SCRATCH="loki_restore_test_$(date +%Y%m%d%H%M%S)_$$"
 as_pg() { sudo -u postgres "$@" < /dev/null; }
 
 # loki-<date>-<time>.dump: the digit keeps other databases' names out.
-dump="$(find "$BACKUPS" -maxdepth 1 -type f -name 'loki-[0-9]*.dump' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)"
+# shellcheck disable=SC2086 # two folders, on purpose
+dump="$({ find $BACKUPS -type f -name 'loki[-_.][0-9]*.dump' -printf '%T@ %p\n' 2> /dev/null || true; } | sort -rn | head -n 1 | cut -d' ' -f2-)"
 [ -n "$dump" ] || { echo "FAIL: there is no backup of Loki"; exit 1; }
 age_hours=$(( ($(date +%s) - $(stat -c %Y "$dump")) / 3600 ))
 echo "newest backup: ${age_hours} h old"
