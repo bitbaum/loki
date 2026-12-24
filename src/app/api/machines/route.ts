@@ -61,6 +61,7 @@ import { toolUseLine } from "@/lib/machines/tool-use";
 import { failedWords } from "@/lib/ci-failed-tests";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
 import { memoryGauge, type MemoryGauge } from "@/lib/session-memory";
+import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCapacity(userId: string): Promise<CapacitySummary> {
@@ -473,6 +474,36 @@ function staleCheck(
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
  * Every account sees only its own: its computers, its Hetzner key's servers.
  */
+/** Each session on a machine: what it is, its AI tool, its state, its memory. */
+function sessionRowsOf(
+  named: readonly SessionStatus[],
+  panes: readonly PaneRecord[],
+  clock: (at: number) => string,
+): MachineSession[] {
+  return groupSessions(
+    named.map((s) => ({
+      tab: s.tab,
+      name: sessionDisplayName(s.tab, s.label),
+      aiTool: s.aiTool,
+      model: s.model,
+      state: s.state,
+      line: sessionLine(s, s.since ? clock(Date.parse(s.since)) : null),
+    })),
+  ).map((s) => ({
+    tab: s.tab,
+    name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
+    aiTool: s.aiTool,
+    model: s.model,
+    state: s.state as SessionStatus["state"],
+    line: s.line,
+    count: s.count,
+    memory:
+      s.count === 1
+        ? memoryGauge(panes.find((p) => p.tab === s.tab && p.paneIndex === 0)?.memory)
+        : null,
+  }));
+}
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -635,28 +666,7 @@ export async function GET() {
       healCheck: seesReadings ? info?.healCheck : undefined,
       unnamedSessions: sessions.unnamed,
       placesTaken: seesReadings ? (info?.capacity?.lanes.working ?? null) : null,
-      sessionRows: groupSessions(
-        sessions.named.map((s) => ({
-          tab: s.tab,
-          name: sessionDisplayName(s.tab, s.label),
-          aiTool: s.aiTool,
-          model: s.model,
-          state: s.state,
-          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
-        })),
-      ).map((s) => ({
-        tab: s.tab,
-        name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
-        aiTool: s.aiTool,
-        model: s.model,
-        state: s.state as SessionStatus["state"],
-        line: s.line,
-        count: s.count,
-        memory:
-          s.count === 1
-            ? memoryGauge(snap?.panes?.find((p) => p.tab === s.tab && p.paneIndex === 0)?.memory)
-            : null,
-      })),
+      sessionRows: sessionRowsOf(sessions.named, snap?.panes ?? [], ownerClock),
       ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
       ...(seesReadings && info?.containers
         ? {
