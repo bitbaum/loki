@@ -67,6 +67,7 @@ function project(name: string): { clone: string; mainSha: string; remote: string
 async function main() {
   const { ensureWorktreeWorkspace, laneBaseRef, primaryCheckoutOf } =
     await import("@/lib/agent-execution/worktree-workspace");
+  const { fetchBaseBranch } = await import("@/lib/agent-execution/base-branch-fetch");
   const { ensureBoxWorkspace } = await import("@/lib/agent-execution/box-workspace");
 
   // The shared session's run: its own branch, with a commit not on main.
@@ -155,6 +156,27 @@ async function main() {
       assert(git(p.clone, ["rev-parse", "HEAD"]) !== before, "a plain launch no longer pulls");
     },
   );
+
+  await check("a chosen branch is fetched into a copy that only holds main (R137.10)", async () => {
+    const p = project("limited");
+    fs.rmSync(p.clone, { recursive: true, force: true });
+    execFileSync("git", ["clone", "-q", "--depth", "50", `file://${p.remote}`, p.clone]);
+    configure(p.clone);
+    git(p.seed, ["checkout", "-q", "-b", "feature/bell"]);
+    fs.writeFileSync(path.join(p.seed, "app.ts"), "export const v = 9 // on the branch\n");
+    git(p.seed, ["commit", "-qam", "bell"]);
+    git(p.seed, ["push", "-q", p.remote, "feature/bell"]);
+
+    await fetchBaseBranch(p.clone, "feature/bell", null);
+    const wt = ensureWorktreeWorkspace("limited", p.clone, "cccc3333-run", "feature/bell");
+    assert(wt !== p.clone, "it fell back to the project's own folder");
+    assert(fs.readFileSync(path.join(wt, "app.ts"), "utf8").includes("v = 9"), "another branch");
+
+    // No such branch, or no network: nothing thrown, nothing moved.
+    const before = git(p.clone, ["rev-parse", "HEAD"]);
+    await fetchBaseBranch(p.clone, "no/such-branch", null);
+    assert(git(p.clone, ["rev-parse", "HEAD"]) === before, "the checkout moved");
+  });
 
   await check("a lane reopened after a restart is traced back to its checkout", () => {
     const wt = ensureWorktreeWorkspace("orangecat~ef607eb7", clone, "ef607eb7-run");

@@ -56,8 +56,50 @@ export const RUN_PROGRESS_MIN_BYTES = 512;
  */
 export const RUN_IDLE_RELEASE_MINUTES = 30;
 
+/**
+ * How long work may wait before anything has started it: for a free place, for
+ * its turn, or for a computer that is off. Waiting is not running, so none of
+ * it counts against a run's time. The reaper, the project's line, a hold for a
+ * place and the words a person reads all take the limit from here.
+ */
+export const RUN_WAIT_MAX_HOURS = 24;
+
+/** What a run that waited all that time says. Nothing was done, so it can go again. */
+export const RUN_NEVER_STARTED_SENTENCE = `It waited ${RUN_WAIT_MAX_HOURS} hours and nothing could start it, so Loki stopped waiting. No work was done. Run it again to put it back in line.`;
+
+/** A run nobody has heard from: no sign of life, and no word on how it ended. */
+export const RUN_LOST_SENTENCE =
+  "Loki heard nothing from this session for an hour, so it closed the run. Run it again to go on.";
+
+/** A run at the ceiling on how long one may work (MAX_RUN_HOURS). */
+export const runTooLongSentence = (hours: number) =>
+  `It worked for ${hours} hours, the longest one run may take, so Loki closed it. Run it again to go on.`;
+
 /** What a run closed for going quiet says (the reaper's note). */
 export const RUN_WENT_QUIET_SENTENCE = `The session went quiet: no work printed for ${RUN_IDLE_RELEASE_MINUTES} minutes, so this run was closed and the next task in line could start.`;
+
+/**
+ * The reason in the reaper's own words when a run ended by a time limit, or
+ * null for any other failure. Those sentences are written for a person, so a
+ * surface shows them as they are instead of guessing "ran out of time".
+ */
+export function timeLimitReason(error: string | null | undefined): string | null {
+  const text = error?.trim() ?? "";
+  const ours =
+    text === RUN_NEVER_STARTED_SENTENCE ||
+    text === RUN_LOST_SENTENCE ||
+    text === RUN_WENT_QUIET_SENTENCE ||
+    /^It worked for \d+ hours, the longest one run may take/.test(text);
+  return ours ? text : null;
+}
+
+/**
+ * How long a command may run without the session printing anything and still
+ * count as work. A long verify is quiet for the better part of an hour; a
+ * server somebody left on is quiet for ever, and must not keep a working
+ * place (lib/agent-execution/lane-admission) or a run open.
+ */
+export const QUIET_COMMAND_MAX_MS = 60 * 60_000;
 
 /**
  * Whether a beat is work (lastProgressAt moves) or only a sign of life.
@@ -66,13 +108,19 @@ export const RUN_WENT_QUIET_SENTENCE = `The session went quiet: no work printed 
  * nothing: it is waiting its turn for a typecheck or a test run, or running
  * one whose output goes to a file. Its run read as "gone quiet" after half an
  * hour and was closed, and the close took the session with it (2026-12-05).
+ * A command of its own is work only up to QUIET_COMMAND_MAX_MS of silence.
  */
 export function isWorkingBeat(beat: {
   outputBytes: number;
   blocked: string | null;
   busy?: string | null;
+  /** How long the session has printed nothing; unknown is not silence. */
+  quietMs?: number | null;
 }): boolean {
-  return Boolean(beat.busy) || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
+  const atWork =
+    Boolean(beat.busy) &&
+    !(beat.busy === RUN_BUSY.COMMAND && (beat.quietMs ?? 0) >= QUIET_COMMAND_MAX_MS);
+  return atWork || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
 }
 
 /**

@@ -19,7 +19,7 @@ const warned = (why: "near-cap" | "will-stop", min: number) => ({
   at: ago(min),
 });
 const [stop] = stopNotices([warned("will-stop", 0)], now);
-assert.match(stop!.title, /^loki is about to be stopped for memory$/);
+assert.match(stop!.title, /^Loki is about to be stopped for memory$/);
 assert.match(stop!.line, /7\.4 GB, over the 7\.0 GB.*about a minute.*files are kept/);
 assert.equal(stopNotices([warned("near-cap", 0), warned("will-stop", 9)], now).length, 0);
 
@@ -36,7 +36,8 @@ const session = {
   activity: { stalled: true, lastActivityAt: now - 6 * 60_000 },
 };
 const quiet = stallNotice(session, now)!;
-assert.match(quiet.line, /"Finish the redesign": nothing has happened for 6 minutes/);
+assert.equal(quiet.title, "Loki · Finish the redesign has gone quiet");
+assert.match(quiet.line, /^Nothing has happened for 6 minutes/);
 assert.equal(
   stallNotice(session, now + 60_000)!.episode,
   quiet.episode,

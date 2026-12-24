@@ -129,6 +129,18 @@ export function ComputeMachineCard({
               <span className="ui-mrow-session-tool">
                 {session.aiTool ?? "AI tool not reported"}
               </span>
+              {session.memory && (
+                <span
+                  className={cn("shrink-0", session.memory.tone !== "ok" && "text-status-warning")}
+                >
+                  {session.memory.tone === "ok"
+                    ? "Memory"
+                    : session.memory.tone === "warn"
+                      ? "Near its limit:"
+                      : "Over its limit:"}{" "}
+                  {session.memory.words}
+                </span>
+              )}
               <span className="ui-mrow-session-state">{session.line}</span>
             </span>
           </Link>

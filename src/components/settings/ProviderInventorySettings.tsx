@@ -13,6 +13,7 @@ import {
   providerTechnicalDetail,
   runnerName,
 } from "@/lib/agents/provider-words";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import type { ProviderRunnerView } from "@/app/api/control/providers/route";
 
 /**
@@ -50,6 +51,7 @@ export function ProviderInventorySettings() {
 }
 
 function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
+  const timeZone = useSessionTimeZone();
   const [showAll, setShowAll] = useState(false);
   const name = runnerName(r.channel);
   const checked = formatDistanceToNow(new Date(r.observedAt), { addSuffix: true });
@@ -98,7 +100,7 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
             <ListRow
               key={p.id}
               title={p.label}
-              secondary={providerPlainLine(p, r.channel)}
+              secondary={providerPlainLine(p, r.channel, timeZone)}
               // Amber only where something stopped working; "not set up" is
               // a fact, not a fault.
               status={p.quota || (p.probe && !p.probe.ok) ? "warning" : undefined}

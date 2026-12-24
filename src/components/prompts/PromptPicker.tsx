@@ -16,7 +16,7 @@ import {
 } from "@/config/prompt-library";
 import { ScrollAffordance } from "@/components/ui/scroll-affordance";
 import { cn } from "@/lib/utils";
-import { collapseDuplicates } from "@/lib/prompt-duplicates";
+import { promptsByName, withoutOwnCopies } from "@/lib/prompt-duplicates";
 import {
   PROMPT_ENTRY_SEARCH_SPEC,
   savedPromptAsTemplate,
@@ -38,7 +38,7 @@ function loadSaved(): Promise<SavedPrompt[]> {
   if (savedCache && Date.now() - savedCache.at < SAVED_TTL_MS) return savedCache.rows;
   const rows = fetch("/api/prompts")
     .then((r) => (r.ok ? r.json() : { prompts: [] }))
-    .then((d: { prompts?: SavedPrompt[] }) => collapseDuplicates(d.prompts ?? []).visible)
+    .then((d: { prompts?: SavedPrompt[] }) => promptsByName(d.prompts ?? []).map((e) => e.prompt))
     .catch(() => {
       savedCache = null;
       return [] as SavedPrompt[];
@@ -96,10 +96,13 @@ export function PromptPicker({
       own: true,
       uses: p.runCount,
     }));
-    const library = (
-      projectScopedOnly ? PROMPT_TEMPLATES.filter((t) => t.scope === "project") : PROMPT_TEMPLATES
-    ).map((template) => ({ template, own: false, uses: 0 }));
-    return [...own, ...library];
+    const library = projectScopedOnly
+      ? PROMPT_TEMPLATES.filter((t) => t.scope === "project")
+      : PROMPT_TEMPLATES;
+    return [
+      ...own,
+      ...withoutOwnCopies(library, saved).map((template) => ({ template, own: false, uses: 0 })),
+    ];
   }, [saved, projectScopedOnly]);
 
   const groups = useMemo(

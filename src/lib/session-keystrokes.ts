@@ -62,6 +62,19 @@ export function typeCommand(
 }
 
 /**
+ * Pasted lines for an AI tool, as one block (R38). xterm marks a paste for a
+ * tool that asked for it, but only when it saw the tool ask: joining a session
+ * that already runs, it did not, and three pasted lines went in as three
+ * messages. One event with a line break among its characters is a paste; a
+ * keyboard sends Enter alone. An AI tool reads the marks; a plain shell may
+ * not, so the caller never uses this there.
+ */
+export function pasteAsBlock(data: string): string {
+  if (data.length < 2 || data.startsWith(ESC) || !/[\r\n]/.test(data)) return data;
+  return `${PASTE_START}${data}${PASTE_END}`;
+}
+
+/**
  * Keys typed in the terminal, one write each.
  *
  * The terminal view sends keys one request at a time, and whatever was typed

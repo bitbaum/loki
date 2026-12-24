@@ -9,6 +9,7 @@
 import type { AgentEvent, AgentLifecycle } from "@/lib/agent-execution/types";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import { postJson } from "@/lib/api/fetch";
+import { writeId } from "@/lib/write-once";
 import { stripTerminalReports } from "@/lib/terminal-reports";
 import {
   TERMINAL_STREAM_FIRST_FRAME_MS,
@@ -106,8 +107,9 @@ const post = async (url: string, body: unknown): Promise<void> => {
     response = await postJson(url, body);
   } catch {
     // "no response": usually a connection the browser reused after the server
-    // closed it, so nothing was delivered. Once more on a fresh connection;
-    // if that fails too, say so in words instead of the browser's "Failed to fetch".
+    // closed it. Once more on a fresh connection. Keys carry an id, so a first
+    // try that did arrive is not typed again (lib/write-once). If that fails
+    // too, say so in words instead of the browser's "Failed to fetch".
     try {
       response = await postJson(url, body);
     } catch {
@@ -155,7 +157,7 @@ export function workspaceTransport(id: string): TerminalTransport {
         },
       );
     },
-    sendKey: (data) => post(base, { action: "input", data }),
+    sendKey: (data) => post(base, { action: "input", data, id: writeId() }),
     sendResize: (cols, rows) => void post(base, { action: "resize", cols, rows }).catch(() => {}),
   };
 }
@@ -262,6 +264,7 @@ export function runnerTransport(
           kind: "key",
           tab,
           data: keys,
+          id: writeId(),
           ...(ch ? { channel: ch } : {}),
         }),
       );

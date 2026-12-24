@@ -217,6 +217,14 @@ async function main(): Promise<void> {
     assert(!fs.existsSync(worktreePath(TAB, "run-4")), "clean worktree should be pruned");
   });
 
+  check("pruneWorktrees spares a clean one another open session works in", () => {
+    ensureWorktreeWorkspace(TAB, primary, "run-5"); // clean
+    const dir = worktreePath(TAB, "run-5");
+    assert(pruneWorktrees(TAB, primary, [path.join(dir, "src")]) === 0, "in use: stays");
+    assert(fs.existsSync(dir), "the other session's folder survives");
+    assert(pruneWorktrees(TAB, primary, [`${dir}0`]) === 1, "a similar name is not that folder");
+  });
+
   check("removeWorktreeIfClean on a nonexistent worktree reports absent", () => {
     assert(removeWorktreeIfClean(TAB, primary, "never-existed") === "absent", "should be absent");
   });

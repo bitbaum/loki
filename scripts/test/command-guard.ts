@@ -92,7 +92,7 @@ const warned = (why: "command-stopped" | "command-near-limit") => ({
   at: new Date(now).toISOString(),
 });
 const [notice] = stopNotices([warned("command-stopped")], now);
-assert.equal(notice!.title, "loki: next build was stopped for memory");
+assert.equal(notice!.title, "Loki: next build was stopped for memory");
 assert.match(notice!.line, /The session is still open/);
 assert.match(
   stopNotices([warned("command-near-limit")], now)[0]!.title,

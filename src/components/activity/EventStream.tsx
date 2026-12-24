@@ -24,7 +24,7 @@ import {
   titleFor,
   type ProjectNames,
 } from "./activity-shared";
-import { eventLine, isCapacityFailure, plainFailure, plainLine, watchHref } from "./activity-words";
+import { eventLine, plainFailure, plainLine, watchHref } from "./activity-words";
 import { DEFAULT_MACHINE_NAMES } from "@/lib/machine-name";
 import { ActivityTable, type ActivityLine } from "./ActivityTable";
 
@@ -128,7 +128,7 @@ export function EventStream({
       done: event.done ? plainLine(event.done, 400) || null : null,
       next: event.next ? plainLine(event.next, 400) || null : null,
       took: event.durationLabel,
-      retry: failed && !isCapacityFailure(event) ? event : null,
+      retry: failed ? event : null,
     };
   };
 

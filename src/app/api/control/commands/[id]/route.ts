@@ -3,8 +3,8 @@ import {
   getCommandById,
   holdCommandForSlot,
   markCommandExecuted,
-  slotQueuePosition,
 } from "@/db/queries/pending-commands";
+import { placeInLine } from "@/db/queries/queue-wait";
 import { executionLineFor, builderSlotWaitLine, parseLaneHold } from "@/lib/execution-status";
 import { isSessionEndedError } from "@/lib/session-steer";
 import { SESSION_ENDED_CODE } from "@/lib/session-ended";
@@ -90,7 +90,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       ? {
           code: "builder-full" as const,
           line: builderSlotWaitLine(lane ?? payload?.heldReason),
-          position: await slotQueuePosition(userId, id).catch(() => null),
+          position: await placeInLine(userId, id).catch(() => null),
           holder,
         }
       : !command.executedAt && heldFor === "next-idle"

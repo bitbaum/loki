@@ -148,6 +148,7 @@ export function ProjectWorkspaceView({
     state: dossier.state,
     runs: dossier.runs,
     commits: dossier.commits,
+    waits: dossier.waits,
     nowMs: dossier.builtAtMs,
   });
 
@@ -611,6 +612,8 @@ export function ProjectWorkspaceView({
                               userProjectId={userProject.id}
                               builderPref={userProject.builderPref}
                               machinePref={userProject.machinePref}
+                              agentPref={userProject.agentPref}
+                              modelPref={userProject.modelPref}
                             />
                           )}
                         </div>

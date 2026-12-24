@@ -155,9 +155,7 @@ export function ProjectProfile({
 
   const persistAgentPref = (agentId: AgentId | null) => {
     if (project.id) {
-      patchJson(`/api/user-projects/${project.id}`, { agentPref: agentId ?? undefined }).catch(
-        () => {},
-      );
+      patchJson(`/api/user-projects/${project.id}`, { agentPref: agentId }).catch(() => {});
     }
     onSetAgent(agentId);
   };
@@ -166,18 +164,14 @@ export function ProjectProfile({
   const persistBuilderPref = (channel: BuilderPref | null) => {
     setLocalBuilder(channel);
     if (project.id) {
-      patchJson(`/api/user-projects/${project.id}`, { builderPref: channel ?? undefined }).catch(
-        () => {},
-      );
+      patchJson(`/api/user-projects/${project.id}`, { builderPref: channel }).catch(() => {});
     }
   };
 
   const persistModelPref = (model: string | null) => {
     setLocalModel(model);
     if (project.id) {
-      patchJson(`/api/user-projects/${project.id}`, { modelPref: model ?? undefined }).catch(
-        () => {},
-      );
+      patchJson(`/api/user-projects/${project.id}`, { modelPref: model }).catch(() => {});
     }
   };
 

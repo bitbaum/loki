@@ -1,5 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import { ScreenPane } from "@/components/screen/ScreenPane";
+import { isHomeTab } from "@/lib/home-terminal";
+import { isShellTab } from "@/lib/shell-session";
 import { ClaudeChatView } from "./ClaudeChatView";
 import { TerminalView } from "./TerminalView";
 import type { sessionLayout } from "./session-layout";
@@ -86,6 +88,7 @@ export function TerminalSessionPane({
             // a soft keyboard fights a terminal canvas): pressing the screen gives
             // it the keyboard. Off, pressing it puts the cursor in the session box.
             interactive={rawTab || liveKeys}
+            aiTool={!isShellTab(activeTab) && (isHomeTab(activeTab) || Boolean(headerAgent))}
             // The keyboard stays out of the live terminal until a click into it,
             // or until the person opened or started this session on purpose.
             autoFocus={focusTerminal}

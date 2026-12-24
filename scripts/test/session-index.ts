@@ -14,6 +14,7 @@ import {
   workingSessionCount,
   type IndexRun,
 } from "../../src/lib/session-index";
+import { resumeAfterStopPrompt } from "../../src/lib/agent-execution/box-watch";
 import { planLaneSteer, SESSION_WAITING_CODE } from "../../src/lib/session-steer";
 import { chooseSessionModel, claudeModelsOf, sessionTitleFor } from "../../src/lib/session-model";
 import {
@@ -132,8 +133,12 @@ check("one row per session: live PTYs, ended lanes, hook sessions; never a shell
       "cloud:Heidi~aaaaaaaa",
       "cloud:Heidi~b1d5bd70",
       "hook:s-laptop",
+      // Open when its computer was last heard from: listed, and said so.
+      "local:old",
     ].sort(),
   );
+  assert.equal(byId("local:old").liveness, "ended_resumable");
+  assert.ok(byId("local:old").unreachableSince);
 });
 
 check("the project tab keeps the name given at launch, not an older run's title", () => {
@@ -204,7 +209,11 @@ check("a Cursor lane Loki stopped stays resumable, so Earlier still lists it", (
 check("what asks the person comes first; filters and pages have no cap", () => {
   assert.equal(rows[0]!.id, "cloud:Heidi~8ff7d94e");
   assert.equal(filterSessionIndex(rows, { live: true }).length, 2);
-  assert.equal(filterSessionIndex(rows, { machine: "local" }).length, 1);
+  assert.equal(
+    filterSessionIndex(rows, { machine: "local" }).length,
+    2,
+    "one of them on the computer that went quiet",
+  );
   assert.equal(filterSessionIndex(rows, { project: "heidi" }).length, 4);
   const many = Array.from({ length: 130 }, (_, i) => ({ ...rows[0]!, id: `cloud:t${i}` }));
   const first = pageSessionIndex(many, null);
@@ -261,7 +270,7 @@ check(
   },
 );
 
-check("the model is chosen at spawn: asked, then the project's, then the owner's strongest", () => {
+check("the model is chosen at spawn: asked, then the project's, then the newest Opus", () => {
   const cli = ["sonnet", "opus", "fable"];
   assert.deepEqual(
     chooseSessionModel({ adapter: "claude", asked: "sonnet", isOwner: true, cliModels: cli }),
@@ -273,8 +282,13 @@ check("the model is chosen at spawn: asked, then the project's, then the owner's
     "project",
   );
   const owner = chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: cli });
-  assert.equal(owner.source, "owner-strongest");
-  assert.equal(owner.model, "fable", "the strongest the CLI offers, not a hard-coded default");
+  assert.equal(owner.source, "owner-default");
+  assert.equal(owner.model, "opus", "the newest Opus, though the CLI offers another family too");
+  assert.equal(
+    chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: ["sonnet", "haiku"] }).model,
+    "sonnet",
+    "a CLI without Opus gives the best it has",
+  );
   assert.deepEqual(chooseSessionModel({ adapter: "claude", isOwner: false, cliModels: cli }), {
     model: undefined,
     source: "cli-default",
@@ -310,6 +324,13 @@ check("a session is called by its title or its request, never its tab id", () =>
   const long = 'Every substrata PR is red on one test: "no committed dataset in the fixture"';
   assert.equal(sessionTitleFor({ request: long }), long);
   assert.equal(sessionTitleFor({}), undefined);
+  // Resumed: Loki's own words never become the name.
+  const resume = resumeAfterStopPrompt("over-memory", "/home/u/loki");
+  assert.equal(sessionTitleFor({ request: resume }), undefined);
+  assert.equal(
+    sessionTitleFor({ title: "Fix the login page", request: resume }),
+    "Fix the login page",
+  );
 });
 
 check("a full builder parks its longest-idle session; nobody is asked to close one", () => {
@@ -488,7 +509,7 @@ check("a bare folder name is replaced by the project's real path", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -505,7 +526,7 @@ check("a known project folder is used even when the stored path was empty", () =
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -522,7 +543,7 @@ check("a row with no folder takes the project's own folder", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });

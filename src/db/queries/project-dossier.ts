@@ -25,7 +25,8 @@ import { db } from "@/db";
 import { entities, userProjects } from "@/db/schema";
 import { and, eq, ilike } from "drizzle-orm";
 import { getProjectStateForProject } from "./project-states";
-import { projectStateKeys } from "@/lib/project-build-status";
+import { projectStateKeys, runWaits, type RunWait } from "@/lib/project-build-status";
+import { listWaitingStarts } from "./queue-wait";
 import { getProjectActivity, type ProjectActivityEvent } from "./activity";
 import {
   getProjectOrchestrationRuns,
@@ -77,6 +78,8 @@ export type ProjectDossier = {
   state: Awaited<ReturnType<typeof getProjectStateForProject>> | null;
   activity: ProjectActivityEvent[];
   runs: ProjectRunRow[];
+  /** Why its runs that have not started wait, by run id. */
+  waits?: Record<string, RunWait>;
   outcomes: RecentOutcome[];
   /** The runtime row (devLog lives on detail; this adds gitUrl/dirPath/OC link). */
   userProject: UserProject | null;
@@ -130,11 +133,12 @@ export async function getProjectDossier(
       : (await getUserById(ownerId).catch(() => null))?.name?.trim() || null;
   const projectKey = detail.project.name;
 
-  const [activity, runs, outcomes, userProject] = await Promise.all([
+  const [activity, runs, outcomes, userProject, starts] = await Promise.all([
     getProjectActivity(ownerId, projectKey, { days: 90, limit: 60 }).catch(() => []),
     getProjectOrchestrationRuns(ownerId, projectId, 25).catch(() => []),
     getRecentOutcomes(ownerId, projectKey, { limit: 10 }).catch(() => []),
     getUserProjectByEntityId(ownerId, projectId).catch(() => null),
+    listWaitingStarts(ownerId).catch(() => []),
   ]);
   // After userProject: the runner keys its row by the checkout directory, and
   // only the catalog row knows what that is.
@@ -176,6 +180,7 @@ export async function getProjectDossier(
     state,
     activity,
     runs,
+    waits: runWaits(starts),
     outcomes,
     userProject,
     dataSite,

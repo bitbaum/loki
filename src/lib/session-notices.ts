@@ -8,7 +8,8 @@ import { isStopNotice, warnedLaneSentence, type WarnedLane } from "@/lib/agent-e
 import { stallAfterMs } from "@/lib/session-activity";
 import { healCheckWords, type HealCheck } from "@/lib/heal-check";
 import type { StalledSession } from "@/lib/session-stall";
-import { baseProjectKey } from "@/lib/run-tab";
+import { projectTitle } from "@/lib/project-display";
+import { spokenSessionName } from "@/lib/session-list-display";
 
 /** A stop comes a minute after its notice; later the notice says nothing. */
 const NOTICE_FRESH_MS = 3 * 60_000;
@@ -40,7 +41,7 @@ export function healCheckNotice(check: HealCheck | null | undefined, now: number
 }
 
 function memoryTitle(w: WarnedLane): string | null {
-  const project = baseProjectKey(w.tab);
+  const project = projectTitle({ name: w.tab });
   const command = w.command ?? "a command";
   if (w.why === "command-stopped") return `${project}: ${command} was stopped for memory`;
   if (w.why === "command-near-limit") return `${project}: ${command} may be stopped for memory`;
@@ -93,7 +94,7 @@ export function stallNotice(
       ? { stall: { tab: session.tab, channel: session.machine } }
       : {}),
     episode: `stall:${new Date(quietSince).toISOString()}`,
-    title: `${session.projectKey} has gone quiet`,
-    line: `${session.title ? `"${session.title}": ` : ""}nothing has happened for ${minutes} minutes, though the work is not finished.`,
+    title: `${spokenSessionName(session.projectKey, session.title)} has gone quiet`,
+    line: `Nothing has happened for ${minutes} minutes, though the work is not finished.`,
   };
 }

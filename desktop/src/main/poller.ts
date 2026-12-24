@@ -90,7 +90,8 @@ export const NEXT_IDLE_MARK = 'next-idle'
  *  it as the 409 `session-ended` (lib/session-ended SESSION_ENDED_CODE). */
 const SESSION_ENDED_MARK = 'session-ended'
 import { dispatchLaunchDir, laneLaunchDir } from './lane-workspace'
-import { isDerivedRunTab, runLaneOfTab, WORKTREE_GONE } from '@/lib/run-tab'
+import { baseProjectKey, isDerivedRunTab, runLaneOfTab, WORKTREE_GONE } from '@/lib/run-tab'
+import { PROJECT_DEFAULT_BASE } from '@/lib/project-default-base'
 import { materializeImages } from '@/lib/agent-attachments-fs'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
@@ -141,6 +142,20 @@ async function builderCheckoutDir(
   })
 }
 
+/** The same folder, with the branch a new worktree is cut from fetched into
+ *  it first: a worktree starts from the branch as it is on GitHub now. */
+async function withBaseBranch(
+  projectKey: string,
+  primaryDir: string,
+  baseBranch: string | undefined,
+): Promise<string> {
+  const { fetchBaseBranch } = await import('@/lib/agent-execution/base-branch-fetch')
+  const source =
+    process.env.LOKI_BOX_PREPARE === 'true' ? await fetchWorkspaceSource(baseProjectKey(projectKey)) : null
+  await fetchBaseBranch(primaryDir, baseBranch, source?.token ?? null)
+  return primaryDir
+}
+
 /**
  * Where a live session of `tab` runs. After a builder restart the bookkeeping
  * above is empty but the session was reopened in its own folder
@@ -159,6 +174,15 @@ function sessionInFolder(dir: string, notTab: string): string | null {
     (t) => t.toLowerCase() !== notTab.toLowerCase() && ptyDirForTab(t) === dir && ptyAgentForTab(t),
   )
   return other ?? null
+}
+
+/** Remove a tab's clean worktrees, never one another open session works in. */
+function sweepWorktrees(tab: string, primaryDir: string): void {
+  const others = listPtyTabs().filter((t) => t.toLowerCase() !== tab.toLowerCase())
+  const inUse = others.flatMap((t) =>
+    [worktreeByTab.get(t)?.launchDir, ptyDirForTab(t)].filter((d): d is string => Boolean(d)),
+  )
+  pruneWorktrees(tab, primaryDir, inUse)
 }
 
 const COMMAND_DEDUP_DIR = path.join(os.tmpdir())
@@ -516,7 +540,7 @@ async function ackCommand(
   body: AckPayload,
 ): Promise<void> {
   try {
-    console.log(`[poller] acking ${command.type} command ${command.id}: ${body.ok ? 'ok' : 'error'}${body.warning ? ` (${body.warning})` : ''}`)
+    console.log(`[poller] acking ${command.type} command ${command.id}: ${body.ok ? 'ok' : body.laneHold ? 'waiting' : 'error'}${body.warning ? ` (${body.warning})` : ''}`)
     await fetch(`${base}/api/control/commands/${command.id}`, {
       method: 'PATCH',
       headers: {
@@ -657,7 +681,7 @@ async function handleCommand(
         // never touched — an agent's unfinished work outlives its session).
         const wt = worktreeByTab.get(tab)
         if (wt) {
-          try { pruneWorktrees(tab, wt.primaryDir) } catch { /* best-effort */ }
+          try { sweepWorktrees(tab, wt.primaryDir) } catch { /* best-effort */ }
           worktreeByTab.delete(tab)
         }
         ok = true
@@ -729,9 +753,10 @@ async function handleCommand(
         }
         const lane = kept ? { kind: 'plain' as const, dir: kept } : await laneLaunchDir(tab, dir, {
           // Only ever called for a lane tab.
-          baseDir: (project, requested) => builderCheckoutDir(project, requested, { forLane: true }),
+          baseDir: async (project, requested) =>
+            withBaseBranch(project, await builderCheckoutDir(project, requested, { forLane: true }), baseBranch),
           worktree: (laneTab, primaryDir, runKey, chosenBase) => {
-            pruneWorktrees(laneTab, primaryDir)
+            sweepWorktrees(laneTab, primaryDir)
             return ensureWorktreeWorkspace(laneTab, primaryDir, runKey, chosenBase)
           },
         }, baseBranch)
@@ -748,8 +773,14 @@ async function handleCommand(
         if (kept) worktreeByTab.set(tab, { primaryDir: dir, launchDir: kept })
         else if (lane.kind === 'plain' && baseBranch?.trim()) {
           const runKey = `${tab}-${Date.now().toString(36)}`
-          pruneWorktrees(tab, launchDir)
+          sweepWorktrees(tab, launchDir)
+          await withBaseBranch(tab, launchDir, baseBranch)
           const cut = ensureWorktreeWorkspace(tab, launchDir, runKey, baseBranch.trim())
+          // Never another branch than the one that was chosen, without a word.
+          if (cut === launchDir && baseBranch.trim() !== PROJECT_DEFAULT_BASE) {
+            error = `The branch “${baseBranch.trim()}” was not found on GitHub or on this computer, so nothing was started. Choose another base branch.`
+            break
+          }
           if (cut !== launchDir) {
             worktreeByTab.set(tab, { primaryDir: launchDir, launchDir: cut })
             launchDir = cut
@@ -850,8 +881,11 @@ async function handleCommand(
             break
           }
           const placed = await dispatchLaunchDir(tab, dir, resume ? (resumeOf ?? runId) : runId, {
-            baseDir: (project, requested) =>
-              builderCheckoutDir(project, requested, { forLane: isDerivedRunTab(tab) }),
+            baseDir: async (project, requested) => {
+              const base = await builderCheckoutDir(project, requested, { forLane: isDerivedRunTab(tab) })
+              // Only a new worktree starts from a branch; a resume has its own.
+              return !resume && (baseBranch || isDerivedRunTab(tab)) ? withBaseBranch(project, base, baseBranch) : base
+            },
             worktree: (laneTab, base, runKey) => {
               // Resume in place: the SAME worktree on the same branch, never a
               // fresh one (and never the sweep, which removes a clean one).
@@ -863,7 +897,7 @@ async function handleCommand(
                   base
                 )
               }
-              pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
+              sweepWorktrees(laneTab, base) // sweep clean leftovers before adding one
               return ensureWorktreeWorkspace(laneTab, base, runKey, baseBranch)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
@@ -1300,6 +1334,9 @@ async function handleCommand(
   if (ok) {
     console.log(`[poller] handled ${command.type} command ${command.id}`)
     updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+  } else if (laneHold || /^(?:builder-full|next-idle)\b/.test(error ?? '')) {
+    // Held is not refused: the queue offers it again (R140.4).
+    console.log(`[poller] waiting ${command.type} command ${command.id}: ${laneHold?.detail ?? error ?? ''}`)
   } else {
     console.warn(`[poller] rejected ${command.type} command ${command.id}: ${error ?? 'unknown error'}`)
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })

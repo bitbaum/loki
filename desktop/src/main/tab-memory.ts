@@ -16,9 +16,10 @@
  * Codex by `codex resume --last`); the
  * other agents come back as a fresh session in the same folder.
  *
- * Off unless the box-runner turns it on: a laptop's Loki Desktop closing is a
- * person closing an app, and reopening their agents behind their back would
- * be a surprise, not a fix.
+ * Loki Desktop keeps the same list but reopens nothing: closing it is a
+ * person closing an app, and starting their agents behind their back would be
+ * a surprise, not a fix. What was open is listed under Earlier with the
+ * reason, and one press resumes it (takeLostTabs).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -40,6 +41,8 @@ export type RememberedTab = {
   name?: string;
   /** What it may do without asking: a restart must not change it. */
   permission?: "ask" | "auto" | "full";
+  /** In the middle of its work when last looked at: a restart asks it to go on. */
+  working?: boolean;
 };
 
 /** How long an exit must stand before it counts as the session ending. A
@@ -106,6 +109,64 @@ export function updateRememberedTab(
   const tabs = rememberedTabs();
   if (!tabs.some((t) => t.tab.toLowerCase() === key)) return;
   save(tabs.map((t) => (t.tab.toLowerCase() === key ? { ...t, ...patch } : t)));
+}
+
+/** How often the runner looks which sessions are at work. */
+export const WORK_LOOK_MS = 10_000;
+const WORK_LOOKS = 3;
+const looks = new Map<string, boolean[]>();
+
+/**
+ * Write down which sessions are in the middle of their work, called every few
+ * seconds. Two of the last three looks: a screen that only redrew once is not
+ * at work, and one quiet moment does not end a turn. Written only on a change;
+ * otherwise the file's time says when the sessions were last seen.
+ */
+export function noteWorkingTabs(isBusy: (tab: string) => boolean): void {
+  if (!file) return;
+  let changed = false;
+  const tabs = rememberedTabs();
+  const next = tabs.map((t) => {
+    const key = t.tab.toLowerCase();
+    const seen = [...(looks.get(key) ?? []), isBusy(t.tab)].slice(-WORK_LOOKS);
+    looks.set(key, seen);
+    const working = seen.filter(Boolean).length >= 2;
+    if (working === (t.working === true)) return t;
+    changed = true;
+    return { ...t, working };
+  });
+  for (const key of looks.keys()) {
+    if (!tabs.some((t) => t.tab.toLowerCase() === key)) looks.delete(key);
+  }
+  if (changed) return save(next);
+  if (!tabs.length) return;
+  try {
+    const now = new Date();
+    fs.utimesSync(file, now, now);
+  } catch {
+    /* the time stays that of the last change */
+  }
+}
+
+/** The sessions the last run of this process had open, and when it last saw them. */
+export function tabsBeforeRestart(): { tabs: RememberedTab[]; seenAt: number } {
+  const tabs = restorableTabs(rememberedTabs());
+  let seenAt = Date.now();
+  if (file && tabs.length) {
+    try {
+      seenAt = Math.min(seenAt, fs.statSync(file).mtimeMs);
+    } catch {
+      /* now, then */
+    }
+  }
+  return { tabs, seenAt };
+}
+
+/** The same, crossed off: Loki Desktop lists them as ended and reopens none. */
+export function takeLostTabs(): { tabs: RememberedTab[]; seenAt: number } {
+  const lost = tabsBeforeRestart();
+  if (rememberedTabs().length) save([]);
+  return lost;
 }
 
 /** A session ended for real. With `gen`, only if no newer one has opened. */

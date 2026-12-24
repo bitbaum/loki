@@ -11,6 +11,9 @@ export type PageMachine = {
   name: string;
   online: boolean;
   sessions: readonly GroupableSession[];
+  /** Working places taken there, as the builder itself counts them when it
+   *  decides whether a new start may begin. */
+  placesTaken?: number | null;
 };
 
 export type PageCiJob = {
@@ -44,6 +47,8 @@ export function computePageNow(input: {
   ciRead: boolean;
   capacity: CapacitySummary | null;
   outsideCount?: number;
+  /** Jobs asked for that no computer has started yet. */
+  startsWaiting?: number;
 }): ComputePageNow {
   const working: Array<{ name: string; machine: string; tool: string | null }> = [];
   const waitingMap = new Map<string, WaitingGroup>();
@@ -96,6 +101,20 @@ export function computePageNow(input: {
   } else {
     runningLine = "Nothing is running anywhere.";
   }
+
+  // The builder counts a session as holding a place for a while after it last
+  // worked. "Nothing is running" beside a job told "2 of 2 working" was both
+  // counts, each without the other.
+  if (working.length === 0) {
+    const holder = input.machines.find((m) => m.online && (m.placesTaken ?? 0) > 0);
+    if (holder) {
+      const n = holder.placesTaken!;
+      runningLine = `No AI tool is working now, but ${n} ${n === 1 ? "session" : "sessions"} on ${holder.name} still ${n === 1 ? "holds a place" : "hold places"} there.${ciLive > 0 ? ` ${ciLive} ${ciLive === 1 ? "check runs" : "checks run"} on GitHub.` : ""}`;
+    }
+  }
+  const starts = input.startsWaiting ?? 0;
+  if (starts > 0)
+    runningLine = `${runningLine} ${starts} ${starts === 1 ? "job waits" : "jobs wait"} to start.`;
 
   const cap = input.capacity;
   const worksLine = cap

@@ -14,10 +14,10 @@ async function main() {
   const stage = await openStage({
     label: "r133",
     entry: `import { LiveProducts } from './src/components/machines/LiveProducts';
-      import { TerminalEarlierBoard } from './src/components/terminal/TerminalEarlierBoard';
+      import { EarlierSessions } from './src/components/terminal/EarlierSessions';
       window.stage = {
         swap: () => <div className="app-page"><LiveProducts swap={[{ unit: "substrata-app", swapMb: 120, source: "x" }]} limits={[]} /></div>,
-        earlier: (props) => <div className="app-page"><TerminalEarlierBoard sessions={props.sessions} onResumed={()=>{}} /></div>,
+        earlier: (props) => <div className="app-page"><EarlierSessions sessions={props.sessions} onResumed={()=>{}} /></div>,
       };`,
   });
   if (!stage) {
@@ -75,6 +75,8 @@ async function main() {
       return route.fulfill({ status: 403, body: "{}" });
     });
     await stage.mount(page, "earlier", { sessions });
+    // Closed until it is asked for; this end is older than two days.
+    await page.getByRole("button", { name: /^Earlier · 1$/ }).click();
     const earlier = await page.locator("body").innerText();
     assert.match(earlier, /dev\/substrata/);
     assert.doesNotMatch(earlier, /folder unknown/);

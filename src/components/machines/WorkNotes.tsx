@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { usePoll } from "@/hooks/use-poll";
 import { postJson } from "@/lib/api/fetch";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { formatViewerDateTime } from "@/lib/dates";
 import type { WorkPage, WorkNote } from "@/lib/work-handoff";
 
 const api = "/api/agents/handoffs";
@@ -16,6 +18,7 @@ export function WorkNotes({
   title?: string;
   select?: (text: string) => void;
 }) {
+  const timeZone = useSessionTimeZone();
   const [pages, setPages] = useState<string[]>([]);
   const [waiting, setWaiting] = useState(false);
   const [message, setMessage] = useState("");
@@ -139,7 +142,7 @@ export function WorkNotes({
         <article className="ui-card-shell p-4 break-words" key={x.id}>
           <p className="text-text-secondary">
             {x.project} {x.item} · {x.kind} ·{" "}
-            <time dateTime={x.at}>{new Date(x.at).toLocaleString()}</time>
+            <time dateTime={x.at}>{formatViewerDateTime(x.at, timeZone)}</time>
           </p>
           <strong>
             {x.speaker} → {x.target}

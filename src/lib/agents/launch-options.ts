@@ -2,6 +2,7 @@
  * What New session needs, built from machine reports. Pure: the route loads
  * the rows; this file never talks to the database.
  */
+import { formatViewerDateTime } from "@/lib/dates";
 import { sanitizeRunKey } from "@/lib/run-branches";
 import type { KeptWorktree } from "@/lib/machine-info";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
@@ -96,14 +97,9 @@ function onlineOf(observedAt: Date | string | null | undefined, now: number): bo
   return now - Date.parse(stamp) < RUNNER_OFFLINE_THRESHOLD_MS;
 }
 
-function lastSeenLabel(stamp: string | null, online: boolean): string | null {
+function lastSeenLabel(stamp: string | null, online: boolean, timeZone?: string): string | null {
   if (online || !stamp) return online ? null : "never seen";
-  return `last seen ${new Date(stamp).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
+  return `last seen ${formatViewerDateTime(stamp, timeZone)}`;
 }
 
 function memoryLabel(available: number | null, total: number | null): string | null {
@@ -122,6 +118,8 @@ export function buildLaunchMachine(input: {
   allowed: boolean;
   turnedOn: readonly string[];
   now?: number;
+  /** The person's own zone, for the times it says. */
+  timeZone?: string;
 }): LaunchMachineView {
   const now = input.now ?? Date.now();
   const stamp = iso(input.snapshot?.observedAt ?? null);
@@ -140,6 +138,7 @@ export function buildLaunchMachine(input: {
     turnedOn: input.turnedOn,
     machineOnline: online,
     liveTools,
+    timeZone: input.timeZone,
   });
   const sessions = online ? [...(input.snapshot?.openTabs ?? [])] : [];
   const memAvailableMb =
@@ -158,14 +157,14 @@ export function buildLaunchMachine(input: {
   if (input.id === "cloud" && !input.allowed) {
     disabledReason = "The cloud is for invited accounts during the beta.";
   } else if (!online) {
-    disabledReason = lastSeenLabel(stamp, false);
+    disabledReason = lastSeenLabel(stamp, false, input.timeZone);
   }
   return {
     id: input.id,
     name,
     online,
     lastSeen: stamp,
-    lastSeenLabel: lastSeenLabel(stamp, online),
+    lastSeenLabel: lastSeenLabel(stamp, online, input.timeZone),
     memAvailableMb,
     memTotalMb,
     memoryLabel: memoryLabel(memAvailableMb, memTotalMb),

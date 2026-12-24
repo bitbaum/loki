@@ -149,7 +149,6 @@ async function main() {
   const stage = await openStage({
     label: "session-never-vanishes",
     entry: `import { TerminalSidebar } from './src/components/terminal/TerminalSidebar';
-      import { TerminalEarlierBoard } from './src/components/terminal/TerminalEarlierBoard';
       import { TerminalSessionList } from './src/components/terminal/TerminalSessionList';
       window.stage = {
         sidebar: (props) => (
@@ -195,7 +194,14 @@ async function main() {
 
   const phone = await stage.page({ width: 390, height: 844, theme: "dark" });
   await stage.mount(phone, "phone", props);
-  await phone.getByRole("button", { name: /to resume/ }).click();
+  await phone.getByRole("button", { name: "Sessions", exact: true }).click();
+  // What ended by surprise is in view; the rest is one press away.
+  await phone
+    .getByText(/PR 1884/)
+    .first()
+    .waitFor();
+  assert.doesNotMatch(await phone.locator("body").innerText(), /Bitbaum · Box operation/);
+  await phone.getByRole("button", { name: /^Earlier · 6$/ }).click();
   const phoneText = await phone.locator("body").innerText();
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.match(phoneText, /Bitbaum · Box operation for the studio/);
@@ -228,6 +234,7 @@ async function main() {
 
   const wide = await stage.page({ width: 1920, height: 1080, theme: "dark" });
   await stage.mount(wide, "wide", props);
+  await wide.getByRole("button", { name: /^Earlier · 6$/ }).click();
   const wideText = await wide.locator("body").innerText();
   assert.match(wideText, /Earlier/);
   assert.match(wideText, /Substrata · Continue draft PR substrata#431/);
@@ -294,7 +301,7 @@ async function main() {
   const small = await stage.page({ width: 390, height: 844, theme: "dark" });
   await stage.mount(small, "phone", openProps);
   await small.getByRole("button", { name: /1 open/ }).click();
-  assert.equal((await small.locator(".ui-term-session-title").innerText()).trim(), "Loki 3");
+  assert.equal((await small.locator(".ui-term-sidebar-title").innerText()).trim(), "Loki 3");
   if (walk) await small.screenshot({ path: path.join(walk, "open-names-390.png") });
   await small.close();
 
