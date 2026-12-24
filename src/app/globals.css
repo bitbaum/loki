@@ -685,7 +685,9 @@
      name and at most three controls (search, Loki, the page's one action)
      beside the account, the way a phone app's is. */
   @media (max-width: 47.99rem) {
-    .ui-topbar-wide-only {
+    /* Two classes: .ui-topbar-btn sets its own display further down this
+       file, and with one class each the later rule won (seen live, 24 Dec). */
+    .ui-topbar-btn.ui-topbar-wide-only {
       display: none;
     }
   }
