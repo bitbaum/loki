@@ -325,6 +325,7 @@ export function chooseForItem(input: RouterInput): RouterDecision {
     );
 
   if (ranked.length === 0) {
+    const nearly = input.candidates.some((c) => exclusion(c, input) === KEPT_WORDS);
     const resets = input.candidates
       .filter((c) => ["out of quota", KEPT_WORDS].includes(exclusion(c, input) ?? ""))
       .map((c) => c.quota?.resetsAt ?? null)
@@ -335,7 +336,7 @@ export function chooseForItem(input: RouterInput): RouterDecision {
       chosen: null,
       reason:
         earliestReset !== null
-          ? `Paused: every allowed AI tool is out or nearly out · earliest reset ${new Date(earliestReset).toISOString().slice(0, 16)}Z`
+          ? `Paused: every allowed AI tool is out${nearly ? " or nearly out" : ""} · earliest reset ${new Date(earliestReset).toISOString().slice(0, 16)}Z`
           : "Paused: no allowed AI tool can take this item, and none reports a reset time",
       considered,
       earliestReset,
