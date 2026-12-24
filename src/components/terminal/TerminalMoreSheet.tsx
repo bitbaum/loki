@@ -62,7 +62,6 @@ export function TerminalMoreSheet({
       className="ui-sheet"
       labelledBy="more-sheet-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <h2 id="more-sheet-title" className="sr-only">
           More

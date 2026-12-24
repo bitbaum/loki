@@ -31,6 +31,8 @@ const everyPage = spawnSync("npx", ["tsx", "scripts/shots/page-shots.ts"], {
   env: { ...process.env, OUT: path.join(OUT, "pages"), START_APP: "3100" },
 });
 if (everyPage.status !== 0) process.exitCode = 1;
+// Named pages only: the chrome's own pictures were not asked for.
+if (process.env.ROUTES) process.exit();
 
 const facts = {};
 

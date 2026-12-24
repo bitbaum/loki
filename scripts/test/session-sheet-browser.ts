@@ -73,6 +73,8 @@ async function main() {
   try {
     // A phone: touch and a coarse pointer, so nothing grabs a real keyboard.
     const page = await browser.newPage({
+      // A sheet is measured where it rests, not while it slides in.
+      reducedMotion: "reduce",
       viewport: { width: 390, height: 780 },
       isMobile: true,
       hasTouch: true,

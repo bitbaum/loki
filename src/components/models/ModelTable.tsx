@@ -12,7 +12,7 @@ import { contextLabel, indexLabel, money, releasedLabel } from "./format";
  * made on, every way to run it through Loki, and the one button that does
  * a saved preference on a key you hold, or "Add key" when you don't.
  *
- * Under 768px the same markup reads as cards (globals.css turns each row
+ * Under 1024px the same markup reads as cards (globals.css turns each row
  * into a block with its cells labelled), so a phone never scrolls sideways.
  */
 const REGION: Record<string, string> = { US: "US", EU: "EU", CN: "China" };

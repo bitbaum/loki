@@ -70,7 +70,14 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   // same live dot. The account menu holds the one on/off switch.
   const nav = read("src/components/shell/MobileNav.tsx");
   const menu = read("src/components/shell/AccountMenu.tsx");
-  ok(!/<nav[^>]*data-fc-place="hidden"/.test(nav), "phone nav does not hide the widget launcher");
+  ok(
+    nav.includes('<span className="md:hidden" data-fc-place="hidden" />'),
+    "on a phone the widget floats no button; the More sheet's Help row reports a problem",
+  );
+  ok(
+    /ui-topbar-wide-only/.test(read("src/components/shell/FeedbackLauncher.tsx")),
+    "the feedback spiral stands in the top bar from a computer's width up",
+  );
   ok(
     !/<nav[^>]*data-fc-place="tab"/.test(nav),
     "phone nav is only tabs; the launcher lives in the top bar",

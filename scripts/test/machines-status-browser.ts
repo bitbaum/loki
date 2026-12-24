@@ -18,6 +18,8 @@ import {
   swapLine,
   sessionLine,
 } from "../../src/lib/status/model";
+import { computePageNow } from "../../src/lib/compute/page-now";
+import { workNow } from "../../src/lib/status/work-now";
 import { sessionDisplayName } from "../../src/lib/machines/session-display-name";
 
 void Laptop;
@@ -221,6 +223,7 @@ const cloudCard = {
   software: null,
 };
 const machines = {
+  now: computePageNow({ work: workNow(null), ciJobs: [], ciRead: true, capacity: null }),
   role: "operator",
   loki: cloudCard,
   computer: card,
@@ -547,7 +550,7 @@ async function main() {
       await page.getByText("Not reported").first().waitFor();
       assert.equal(await page.locator(".ui-machine-care").count(), 0);
 
-      if (view.width >= 768) {
+      if (view.width >= 1024) {
         await stage.mount(page, "foot", {});
         await page.locator(".ui-sidebar-machine").first().waitFor();
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();

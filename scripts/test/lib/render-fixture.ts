@@ -150,7 +150,7 @@ export async function openStage(input: {
       const page = await browser.newPage({
         viewport: { width: view.width, height: view.height },
         isMobile: view.width < 768,
-        hasTouch: view.width < 768,
+        hasTouch: view.width < 1024,
         colorScheme: view.theme,
       });
       const errors: string[] = [];

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Loader2, MessagesSquare, X } from "lucide-react";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { useFetch } from "@/hooks/use-fetch";
 import { postJson } from "@/lib/api/fetch";
 import type { FeedbackRead } from "@/lib/feedback/read-report";
@@ -115,7 +116,7 @@ export function FeedbackInbox() {
   // reports link to one report this way. The parameter was written by those
   // links and read by nothing, so they opened the list and not the report.
   const [openId, setOpenId] = useState<string | null>(() => searchParams.get("focus"));
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery(WIDE_QUERY);
   const [confirmAll, setConfirmAll] = useState(false);
   /** Which takeable decisions "Do all" will take. Null until the sheet opens. */
   const [pickedAll, setPickedAll] = useState<Set<string> | null>(null);

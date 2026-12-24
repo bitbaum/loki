@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { PageHead, PageTitle } from "./page-title";
 import { PageAction } from "./page-action";
-import { PageBack } from "./page-back";
+import { ScreenBack } from "./page-back";
 import { PushedDetail } from "./pushed-detail";
 import { SectionTabs } from "./section-tabs";
 
@@ -41,7 +41,7 @@ export function PageShell({
     <div className={cn("app-page ui-page-shell space-y-6 md:space-y-8", `ui-page-shell-${kind}`)}>
       {detail ? <PushedDetail active /> : null}
       <PageHead title={title} onlyTitle={!back && !subtitle && !right}>
-        {back && <PageBack href={back.href} label={back.label} />}
+        {back && <ScreenBack href={back.href} label={back.label} />}
         <div className="ui-page-header">
           <div className="min-w-0">
             <PageTitle title={title} />

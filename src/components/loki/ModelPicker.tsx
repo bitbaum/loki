@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Gauge, KeyRound, Lock, Sparkles, X } from "lucide-react";
+import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { Modal } from "@/components/ui/modal";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getJson } from "@/lib/api/fetch";
@@ -70,7 +71,7 @@ export function ModelPicker({
   const [reload, setReload] = useState(0);
   const headingId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const phone = useMediaQuery("(max-width: 767px)");
+  const phone = useMediaQuery(NARROW_QUERY);
 
   // Refresh when opened: availability can change while this chat stays mounted.
   // Both requests share only the close guard; one finishing cannot cancel the other.
@@ -378,7 +379,6 @@ export function ModelPicker({
           className="ui-sheet"
           labelledBy={headingId}
         >
-          <div className="ui-sheet-grip" aria-hidden />
           <div className="ui-loki-model-sheet-head">
             <button
               type="button"

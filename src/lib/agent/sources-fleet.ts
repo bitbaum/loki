@@ -21,7 +21,9 @@
 import { makeFact, type Fact } from "@bitbaum/ai-kit/grounding";
 import { listUserFeedback } from "@/db/queries/site-feedback";
 import { listRecentRuns, countRunsByStateSince } from "@/db/queries/orchestration-runs";
-import { getOpenAgentTurns } from "@/db/queries/agent-sessions";
+import { readStatusOnce } from "@/lib/status/read";
+import { workLine } from "@/lib/status/work-line";
+import { workName, workNow } from "@/lib/status/work-now";
 import { getActiveAlerts } from "@/db/queries/alerts";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { builderStatusLine } from "@/lib/builder-way-forward";
@@ -34,7 +36,8 @@ import { inlineUntrusted } from "@/lib/feedback/untrusted";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { ORCH_STATE, type OrchestrationState } from "@/lib/orchestration/contract";
 import { DAY_MS } from "@/lib/constants/time";
-import { dateLabel, timeLabel, agoLabel, excerpt } from "@/lib/agent/fact-utils";
+import { dateLabel, agoLabel, excerpt } from "@/lib/agent/fact-utils";
+import { clockLabel, timeLabel } from "@/lib/agent/when-labels";
 
 const SUGGESTION_MAX = 320;
 const RUN_TEXT_MAX = 200;
@@ -123,20 +126,29 @@ export async function runFacts(
   );
 }
 
-/** Agents working RIGHT NOW, by their own report (Claude Code hooks). */
+/**
+ * What works, waits or went quiet now: the same reading and the same words as
+ * every page (lib/status/work-now). A folder, an id or a table's name is never
+ * handed over: what the model is given, it repeats.
+ */
 export async function sessionFacts(userId: string): Promise<Fact[]> {
-  const rows = await getOpenAgentTurns(userId).catch(() => []);
-  return rows.map((s) =>
+  const status = await readStatusOnce(userId).catch(() => null);
+  if (!status) return [];
+  const { working, waiting, silent, queued } = workNow(status);
+  return [...waiting, ...silent, ...working, ...queued].slice(0, 20).map((e) =>
     makeFact({
       kind: "agent_session",
-      subject: `${s.projectKey} · ${s.agent} working`,
-      source: "agent_sessions table (agent-reported, open turn)",
+      subject: `${workName(e)}: ${e.line}`,
+      source: "live reading of your computers and sessions",
       values: {
-        project: s.projectKey,
-        agent: s.agent,
-        started: timeLabel(s.startedAt),
-        age: agoLabel(s.startedAt),
-        directory: s.cwd,
+        project: e.project,
+        doing: e.title,
+        state: e.line,
+        ai_tool: e.aiTool,
+        model: e.model,
+        computer: e.machine,
+        since: timeLabel(e.since),
+        age: agoLabel(e.since),
       },
     }),
   );
@@ -172,12 +184,12 @@ export async function alertFacts(userId: string, limit: number): Promise<Fact[]>
  * makes "what needs me?" answerable on a single call with no tools.
  */
 export async function fleetStatusFacts(userId: string): Promise<Fact[]> {
-  const [access, runs24h, waiting, sessions, alerts, approvals, feedbackNew, budget, shared] =
+  const [access, runs24h, waiting, status, alerts, approvals, feedbackNew, budget, shared] =
     await Promise.all([
       getExecutionAccess(userId).catch(() => null),
       countRunsByStateSince(userId, DAY_MS).catch(() => null),
       listRecentRuns(userId, { states: [ORCH_STATE.WAITING], limit: 50 }).catch(() => null),
-      getOpenAgentTurns(userId).catch(() => null),
+      readStatusOnce(userId).catch(() => null),
       getActiveAlerts(userId).catch(() => null),
       getPendingActions(userId).catch(() => null),
       listUserFeedback(userId, 200)
@@ -209,7 +221,8 @@ export async function fleetStatusFacts(userId: string): Promise<Fact[]> {
         projects_shared_with_you: shared.length
           ? shared.map((p) => sharedProjectLine(p, `${APP_URL}${askPath(p.projectId)}`)).join(" | ")
           : "none",
-        agents_working_now: n(sessions),
+        working_now: status && workLine(status, clockLabel).sentence,
+        sessions_waiting_for_you: status && String(workNow(status).waiting.length),
         jobs_not_started_yet: n(waiting),
         oldest_job_not_started: oldestWaiting
           ? `${oldestWaiting.projectKey}, waiting since ${timeLabel(oldestWaiting.startedAt)} (${agoLabel(oldestWaiting.startedAt)})`

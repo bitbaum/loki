@@ -1,101 +1,108 @@
 /** The live picture of one account (R92), read now from its own records. */
-import { loadSessionIndex } from "@/lib/session-index-load";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
+import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
-import { fact, isLiveWork, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
+import { fact, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
+import { readWithin } from "@/lib/awareness/read-within";
 import { aiToolStatusOf } from "@/lib/status/model";
+import { readStatusOnce } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
+import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
 import { loadPrdPage } from "@/lib/prd/load";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { readLocalPrd } from "@/lib/prd/local-checkout";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { toolCapacityOf, toolStateLabel } from "@/lib/tool-state-label";
 
-export async function loadPicture(userId: string, now = new Date()): Promise<AwarenessPicture> {
-  const [projects, sessions, snapshots] = await Promise.all([
+type ProjectFacts = AwarenessPicture["projects"][number];
+type ProjectRow = Awaited<ReturnType<typeof getUserProjects>>[number];
+
+const unreadPlan = (key: string, why: string, readAt: string | null): ProjectFacts => ({
+  key,
+  unread: why,
+  done: fact<string[]>(null, "PRD page", readAt, why),
+  left: fact<string[]>(null, "PRD page", readAt, why),
+});
+
+async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts> {
+  if (!p.gitUrl) return unreadPlan(p.name, "it has no repository", null);
+  const now = new Date().toISOString();
+  const page = await loadPrdPage({
+    gitUrl: p.gitUrl,
+    keptFor: keptChangesOf(userId, p.gitUrl),
+  }).catch(() => null);
+  if (page?.state === "no-prd") return unreadPlan(p.name, "it has no PRD yet", now);
+  if (page?.state !== "ready") {
+    const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
+    const local = readLocalPrd(repo);
+    if (!local.ok) return unreadPlan(p.name, "its PRD could not be read just now", now);
+    return {
+      key: p.name,
+      done: fact<string[]>(
+        null,
+        "the project's checkout",
+        now,
+        "Merged work was not checked for this copy.",
+      ),
+      left: fact(local.left, "the project's checkout", now, ""),
+    };
+  }
+  const items = page.data.phases.flatMap((phase) => phase.items);
+  // Each item is in one of the two: built is done, though not yet proven
+  // live. It used to be counted in both.
+  const isDone = (status: string) =>
+    status === "live" || status === "verified" || status === "built";
+  const done = items.filter((item) => isDone(item.status)).map((item) => item.id);
+  const left = items.filter((item) => !isDone(item.status)).map((item) => item.id);
+  const next = items.find((item) => item.id === page.data.nextItemId);
+  return {
+    key: p.name,
+    href: p.entityProjectId ? `/projects/${p.entityProjectId}#prd` : null,
+    next: next ? { id: next.id, title: next.title } : null,
+    done: fact(done, "merged PRs and /api/health", page.data.readAt, ""),
+    left: fact(left, "PRD items not yet verified", page.data.readAt, ""),
+  };
+}
+
+/**
+ * How much of the plans to read. Each is a read of a repository, and an
+ * account can have forty: an answer somebody waits for reads the few they work
+ * on, for a short time, and says which it did not read. One that comes in
+ * late is there for the next question, with the time it was read.
+ */
+export type PictureReach = { projects: number; waitMs: number };
+const EVERYTHING: PictureReach = { projects: 100, waitMs: 20_000 };
+export const FOR_AN_ANSWER: PictureReach = { projects: 6, waitMs: 1_500 };
+
+export async function loadPicture(
+  userId: string,
+  reach: PictureReach = EVERYTHING,
+): Promise<AwarenessPicture> {
+  const now = new Date();
+  const [projects, last, status, snapshots] = await Promise.all([
     getUserProjects(userId).catch(() => []),
-    loadSessionIndex(userId).catch(() => []),
+    getProjectsLastDispatch(userId).catch((): Record<string, string> => ({})),
+    readStatusOnce(userId),
     getRuntimeSnapshots(userId).catch(() => []),
   ]);
-  const projectFacts = await Promise.all(
-    projects.map(async (p) => {
-      if (!p.gitUrl) {
-        return {
-          key: p.name,
-          done: fact<string[]>(null, "PRD page", null, "This project has no repository."),
-          left: fact<string[]>(null, "PRD page", null, "This project has no repository."),
-        };
-      }
-      const page = await loadPrdPage({
-        gitUrl: p.gitUrl,
-        keptFor: keptChangesOf(userId, p.gitUrl),
-      }).catch(() => null);
-      if (!page || page.state !== "ready") {
-        const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
-        const local = readLocalPrd(repo);
-        if (local.ok) {
-          return {
-            key: p.name,
-            done: fact<string[]>(
-              null,
-              local.path,
-              now.toISOString(),
-              "The PRD file was read from the project checkout. Merged work was not checked for this copy.",
-            ),
-            left: fact(local.left, local.path, now.toISOString(), ""),
-          };
-        }
-        const why =
-          page?.state === "no-prd"
-            ? "This project has no PRD in its repository."
-            : page?.state === "file-unreadable"
-              ? page.looked
-              : local.why;
-        return {
-          key: p.name,
-          done: fact<string[]>(null, "PRD page", now.toISOString(), why),
-          left: fact<string[]>(null, "PRD page", now.toISOString(), why),
-        };
-      }
-      const items = page.data.phases.flatMap((phase) => phase.items);
-      // Each item is in one of the two: built is done, though not yet proven
-      // live. It used to be counted in both.
-      const isDone = (status: string) =>
-        status === "live" || status === "verified" || status === "built";
-      const done = items.filter((item) => isDone(item.status)).map((item) => item.id);
-      const left = items.filter((item) => !isDone(item.status)).map((item) => item.id);
-      const next = items.find((item) => item.id === page.data.nextItemId);
-      return {
-        key: p.name,
-        href: p.entityProjectId ? `/projects/${p.entityProjectId}#prd` : null,
-        next: next ? { id: next.id, title: next.title } : null,
-        done: fact(done, "merged PRs and /api/health", page.data.readAt, ""),
-        left: fact(left, "PRD items not yet verified", page.data.readAt, ""),
-      };
-    }),
+  const at = (p: ProjectRow) => (p.entityProjectId ? (last[p.entityProjectId] ?? "") : "");
+  const shown = [...projects].sort((a, b) => at(b).localeCompare(at(a))).slice(0, reach.projects);
+  const facts = await Promise.all(
+    shown.map(
+      async (p) =>
+        (await readWithin(`${userId}:${p.name}`, reach.waitMs, () => projectFacts(userId, p))) ??
+        unreadPlan(p.name, "its PRD is still being read", null),
+    ),
   );
+  const names = machineNamesFrom(status.machines);
   return pictureOf({
     now,
-    projects: projectFacts,
-    // A start that still waits is told under `waiting`, not as a session.
-    // Ended sessions are not live work and never wait for an answer (R74).
-    sessions: sessions.filter(isLiveWork).map((s) => ({
-      id: s.id,
-      project: s.projectKey || "No project",
-      tool: s.provider,
-      model: s.model,
-      effort: s.effort ?? null,
-      machine: s.machine,
-      href: s.openUrl,
-      state: s.activity?.stalled ? "stalled" : s.state,
-      readAt: s.lastActivityAt ?? null,
-      title: s.title,
-      folder: s.folder,
-      outside: !s.tab,
-    })),
+    projects: facts,
+    work: workNow(status),
     tools: snapshots.flatMap((snap) =>
       (snap.providerInventory ?? []).map((tool) => {
-        const status = aiToolStatusOf({
+        const state = aiToolStatusOf({
           id: tool.id,
           label: tool.label,
           installed: tool.installed,
@@ -103,13 +110,13 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
           healthy: tool.healthy,
           disabled: tool.disabled,
           probe: tool.probe,
-        });
+        }).state;
         const quota = toolQuotaOf(tool, now.getTime());
         const capacity = toolCapacityOf({ remaining: quota.remaining, out: quota.out });
         return {
           id: tool.id,
-          machine: snap.channel,
-          state: toolStateLabel(capacity === "unknown" ? status.state : capacity),
+          machine: machineNameFor(names, snap.channel),
+          state: toolStateLabel(capacity === "unknown" ? state : capacity),
           remaining: quota.remaining,
           resetsAt: quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null,
           readAt: tool.limits?.readAt ?? tool.probe?.at ?? snap.observedAt?.toISOString?.() ?? null,
@@ -117,21 +124,5 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
         };
       }),
     ),
-    waiting: sessions
-      .filter(
-        (s) =>
-          (s.liveness === "live_pty" || s.liveness === "waiting_start") &&
-          (s.state === "queued" || s.state === "waiting" || s.activity?.stalled),
-      )
-      .map((s) => {
-        const name =
-          s.title?.trim() ||
-          (s.projectKey && !/^[0-9a-f-]{36}$/i.test(s.projectKey) ? s.projectKey : "A session");
-        return s.activity?.stalled
-          ? `${name}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
-          : s.state === "waiting"
-            ? `${name}: waiting for your answer`
-            : `${name}: queued`;
-      }),
   });
 }

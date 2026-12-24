@@ -125,7 +125,6 @@ export function TerminalSessionSheet({
       className="ui-sheet"
       labelledBy="session-sheet-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <h2 id="session-sheet-title" className="sr-only">
           Sessions

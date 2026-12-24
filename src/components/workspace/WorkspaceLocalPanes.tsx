@@ -116,7 +116,7 @@ export function DiffTabPane({ fix }: { fix?: FixTarget }) {
           aria-label="Select local repository"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-raised px-2 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
         >
           {repos.length === 0 && (
             <option value="">{loaded ? "No local repos found" : "Scanning…"}</option>
@@ -128,7 +128,7 @@ export function DiffTabPane({ fix }: { fix?: FixTarget }) {
           ))}
         </select>
         {result?.branch && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-text-secondary">
+          <span className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-raised px-2 py-1 text-text-secondary">
             <GitBranch className="h-3 w-3" aria-hidden="true" />
             {result.branch}
           </span>
@@ -160,7 +160,7 @@ export function DiffTabPane({ fix }: { fix?: FixTarget }) {
           <p className="text-text-tertiary">Working tree is clean on {result.branch}.</p>
         )}
         {result?.ok && result.statusLines.length > 0 && (
-          <div className="mb-3 rounded-lg border border-border-subtle bg-surface-elevated p-2 font-mono">
+          <div className="mb-3 rounded-lg border border-border-subtle bg-surface-raised p-2 font-mono">
             {result.statusLines.map((line, i) => (
               <div key={i} className="truncate text-text-secondary">
                 {line}
@@ -259,7 +259,7 @@ export function FilesTabPane() {
           aria-label="Select local repository"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-raised px-2 py-1 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
         >
           {repos.length === 0 && (
             <option value="">{loaded ? "No local repos found" : "Scanning…"}</option>
@@ -307,7 +307,7 @@ export function FilesTabPane() {
             <button
               type="button"
               onClick={() => void loadDir(selected, parentDir)}
-              className="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-text-secondary hover:bg-surface-hover"
+              className="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-text-secondary hover:bg-surface-overlay"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>.. ({dir})</span>
@@ -322,7 +322,7 @@ export function FilesTabPane() {
                   ? void loadDir(selected, entry.path)
                   : void openFile(entry.path)
               }
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-text-primary hover:bg-surface-hover"
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-text-primary hover:bg-surface-overlay"
             >
               {entry.kind === "dir" ? (
                 <Folder className="h-3.5 w-3.5 shrink-0 text-accent-primary" aria-hidden="true" />

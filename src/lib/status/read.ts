@@ -8,7 +8,11 @@
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { listRecentRuns, listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
-import { workingRunsOf } from "./open-runs";
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
+import { aiToolName } from "@/lib/prd-build/tool-name";
+import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
+import { modelLabel } from "@/lib/claude-transcript";
+import { openRunsOf } from "./open-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
 import { PROVIDER_SPENT_WINDOW_MS, spentProviders } from "@/lib/provider-switch";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -24,12 +28,13 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
   const operator = isOperatorId(userId);
-  const [snapshots, presence, runs, open, alerts] = await Promise.all([
+  const [snapshots, presence, runs, open, starts, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
     // A window of zero: the open runs and nothing else.
     listRunsForSessionIndex(userId, 0).catch(() => []),
+    listWaitingStarts(userId, now.getTime()).catch(() => []),
     // Platform's checks on the server reach Loki as the operator's alerts
     // (POST /api/notify/box). They are facts about Loki Cloud, and only the
     // operator's to see.
@@ -75,10 +80,44 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       Number(b.channel === "cloud") - Number(a.channel === "cloud") ||
       (a.name ?? "￿").localeCompare(b.name ?? "￿"),
   );
+  const names = machineNamesFrom(machines);
   return {
     machines,
     readAt: now.toISOString(),
-    workingRuns: workingRunsOf(open, now.getTime()),
+    openRuns: openRunsOf(open, now.getTime()),
+    queued: starts.map((s) => ({
+      id: s.id,
+      tab: s.tab,
+      channel: s.channel,
+      title: s.title,
+      aiTool: s.agent && aiToolName(s.agent),
+      model: s.model && modelLabel(s.model),
+      machine: s.channel && machineNameFor(names, s.channel),
+      runId: s.runId,
+      askedAt: s.askedAt,
+      line: s.line,
+    })),
     viewer: operator ? "owner" : "member",
   };
+}
+
+/** How long one reading answers everybody who asks at the same moment. */
+const SAME_MOMENT_MS = 2_000;
+const lately = new Map<string, { at: number; status: Promise<Status> }>();
+
+/**
+ * The status as read within the last two seconds. One answer of Ask Loki asks
+ * for it from several places at once; they must hear the same thing, and one
+ * reading is enough.
+ */
+export function readStatusOnce(userId: string): Promise<Status> {
+  const now = Date.now();
+  const kept = lately.get(userId);
+  if (kept && now - kept.at < SAME_MOMENT_MS) return kept.status;
+  for (const [id, entry] of lately) if (now - entry.at >= SAME_MOMENT_MS) lately.delete(id);
+  const status = readStatus(userId);
+  lately.set(userId, { at: now, status });
+  // A failed reading is not kept: the next one asks again.
+  status.catch(() => lately.delete(userId));
+  return status;
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChatScreen, type Thinking } from "@bitbaum/chatkit/react";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { getJson, postJson, throwApiError } from "@/lib/api/fetch";
 import { useLokiStream } from "@/hooks/use-loki-stream";
 import { useNewChat } from "@/hooks/use-new-chat";
@@ -43,6 +44,7 @@ import type {
   ModelChoice,
 } from "./types";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { localMessageImages } from "@/lib/loki/message-images";
 import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
 import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
@@ -500,6 +502,7 @@ export function LokiWorkspace({
 
     const landed = await stream.send(`/api/conversations/${convoId}/messages`, {
       text,
+      timeZone: deviceTimeZone(),
       selectedProjects: scopedProjects,
       ...(dispatchOnly ? { dispatchOnly: true } : {}),
       ...(chatOnly ? { chatOnly: true } : {}),
@@ -575,7 +578,7 @@ export function LokiWorkspace({
   useImmersiveChat(true);
   // The rail is `md:flex`: pinned or not, a phone never shows it (treating
   // "pinned" as "visible" hid the recent chats on every phone).
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery(WIDE_QUERY);
   // Which thread the menu opened "save to context" for (closes on a switch).
   const [saveFor, setSaveFor] = useState<string | null>(null);
   const activeThread = activeId ? conversations.find((c) => c.id === activeId) : undefined;
@@ -886,7 +889,7 @@ function LokiWorkspaceHeaderRow({
         <button
           type="button"
           onClick={onToggleRightCanvas}
-          className="me-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary lg:inline-flex"
+          className="me-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-raised px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-overlay hover:text-text-primary lg:inline-flex"
           title="Toggle Browser & Tools pane (Ctrl+Shift+B)"
         >
           {rightCanvasOpen ? "Hide pane" : "Browser & tabs"}

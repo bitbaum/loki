@@ -12,10 +12,13 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import { useFetch } from "@/hooks/use-fetch";
+import { useStatus } from "@/hooks/use-status";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { serverCount } from "@/lib/compute/server-count";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
+import type { Status } from "@/lib/status/model";
+import { workNow } from "@/lib/status/work-now";
 import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
@@ -48,8 +51,10 @@ export function ComputePage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
-  const raw = preview === "offline" && data ? forceOffline(data) : data;
-  const view = raw ? withNow(raw) : null;
+  const { status } = useStatus();
+  const offline = preview === "offline";
+  const raw = offline && data ? forceOffline(data) : data;
+  const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
   const openMachine = openId === "cloud" ? view?.loki : openId === "local" ? view?.computer : null;
 
   const addDialog = adding && (
@@ -321,11 +326,11 @@ export function ComputePage() {
                       <List aria-label="Waiting">
                         {view.now.waiting.map((w) => (
                           <ListRow
-                            key={w.href + w.name}
-                            href={w.href}
+                            key={`${w.name}|${w.why}`}
+                            href={w.href ?? undefined}
                             title={w.count > 1 ? `${w.name} · ${w.count}` : w.name}
                             secondary={w.why}
-                            chevron
+                            chevron={w.href !== null}
                           />
                         ))}
                       </List>
@@ -452,7 +457,12 @@ function CiRow({ job }: { job: MachinesResponse["ciJobs"][number] }) {
       href={`https://github.com/${job.repo}/actions/runs/${job.id}`}
       external
       title={`${job.repo.split("/")[1] ?? job.repo} · ${job.name}`}
-      secondary={[words, when, job.pr ? `PR #${job.pr}` : null, job.runner]
+      secondary={[
+        job.failed?.length ? `Failed: ${job.failed.join(", ")}` : words,
+        when,
+        job.pr ? `PR #${job.pr}${job.baseWarning ? ` ${job.baseWarning}` : ""}` : null,
+        job.runner,
+      ]
         .filter(Boolean)
         .join(" · ")}
     />
@@ -532,24 +542,33 @@ function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: str
   );
 }
 
-function withNow(data: MachinesResponse): MachinesResponse {
+/**
+ * What runs now, from the same shared reading as every other page
+ * (useStatus): this page's own answer is a few seconds older or newer, and
+ * two readings are how two pages disagreed.
+ */
+function withNow(data: MachinesResponse, status: Status | null): MachinesResponse {
+  if (!status) return data;
   return {
     ...data,
     now: computePageNow({
-      machines: [data.computer, data.loki]
-        .filter((m): m is NonNullable<typeof m> => Boolean(m))
-        .map((m) => ({
-          id: m.id,
-          name: m.name,
-          online: m.online,
-          sessions: m.sessionRows,
-          placesTaken: m.placesTaken,
-        })),
-      startsWaiting: data.startsWaiting,
+      work: workNow(status),
+      places: [data.computer, data.loki].flatMap((m) => (m ? [m] : [])),
       ciJobs: data.ciJobs ?? [],
       ciRead: !data.ciError,
       capacity: data.capacity,
     }),
+  };
+}
+
+/** The same, with the person's computer switched off (`?state=offline`). */
+function statusOffline(status: Status): Status {
+  return {
+    ...status,
+    openRuns: [],
+    machines: status.machines.map((m) =>
+      m.channel === "local" ? { ...m, on: false, takesWork: false, sessions: [] } : m,
+    ),
   };
 }
 

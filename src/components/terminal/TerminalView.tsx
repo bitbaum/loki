@@ -2,6 +2,7 @@
 
 import { useShownTerminal } from "./use-shown-terminal";
 import { isWorkLink } from "@/lib/terminal-links";
+import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { stripTerminalReports } from "@/lib/terminal-reports";
 import { keystrokeWrites, pasteAsBlock } from "@/lib/session-keystrokes";
@@ -47,10 +48,9 @@ import type { TerminalTransport } from "./terminal-transport";
  * comfortable and lying — and the A−/A+ stepper hands the trade back to the
  * operator, who can spend columns on legibility whenever they only need to read.
  */
-const MOBILE_QUERY = "(max-width: 767px)";
 
 function isNarrowViewport(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+  return typeof window !== "undefined" && window.matchMedia(NARROW_QUERY).matches;
 }
 
 const URL_RE = /https?:\/\/[^\s"'`<>\\)\]}]+/g;
