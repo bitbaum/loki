@@ -6150,9 +6150,6 @@
   .ui-auth-icon-faint {
     @apply h-3 w-3 shrink-0 text-text-muted;
   }
-  .ui-auth-status-meta {
-    @apply text-xs text-text-muted;
-  }
   .ui-auth-meta-inline {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-muted;
   }

@@ -9,7 +9,13 @@ import { normalizeUsername } from "@/lib/username";
 import { postJson, patchJson, throwApiError, getJson } from "@/lib/api/fetch";
 import { normalizeSiteUrl } from "@/lib/site-url";
 import { ROUTES } from "@/config/auth";
-import { clearFirstWords, firstWordsHref, readFirstWords } from "@/lib/first-words";
+import {
+  clearFirstWords,
+  firstSiteHref,
+  firstWordsHref,
+  readFirstWords,
+  saveFirstWords,
+} from "@/lib/first-words";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { APP_DOMAIN } from "@/config/brand";
 import {
@@ -24,10 +30,11 @@ import {
 } from "@/components/auth/AuthShell";
 import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ConnectMachineStep } from "@/components/onboarding/ConnectMachineStep";
+import { FirstWant } from "@/components/onboarding/FirstWant";
 import { RepoPicker } from "@/components/onboarding/RepoPicker";
 import type { GitHubRepo } from "@/app/api/github/repos/route";
 
-type OnboardingStep = "username" | "project" | "site" | "connect";
+type OnboardingStep = "username" | "want" | "project" | "site" | "connect";
 
 /** What the site step shows: the snippet, and the way onto the site. */
 type SiteSetup = {
@@ -48,7 +55,7 @@ type OnboardingBootstrap = {
 
 function stepIndex(step: OnboardingStep, withSite: boolean): number {
   if (step === "username") return 0;
-  if (step === "project") return 1;
+  if (step === "want" || step === "project") return 1;
   if (step === "site") return 2;
   return withSite ? 3 : 2;
 }
@@ -107,9 +114,7 @@ export default function OnboardingPage() {
         }
         if (data.complete && (data.projectCount ?? 0) === 0) {
           if (data.needsSessionRefresh) await updateRef.current();
-          // A sentence carried from the homepage becomes the project at the
-          // end (see saveUsername below): the form is not put in front of it.
-          setStep(data.isTeamInvitee || readFirstWords() ? "connect" : "project");
+          setStep(data.isTeamInvitee ? "connect" : "want");
           setIsTeamInvitee(data.isTeamInvitee ?? false);
           return;
         }
@@ -155,7 +160,8 @@ export default function OnboardingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function finishOnboarding() {
+  /** Finish, and go to `to`; without one, where what they did leads. */
+  async function finishOnboarding(to?: string) {
     setSaving(true);
     setError("");
     try {
@@ -165,13 +171,17 @@ export default function OnboardingPage() {
         throw new Error(body.error ?? "Failed to complete onboarding");
       }
       await update();
-      // Land on Control, not /today: the onboarding's whole arc is "connect a
-      // computer so agents can build", so the next step a new builder wants is
-      // the page that sends them work.
+      if (to) {
+        clearFirstWords();
+        router.push(to);
+        return;
+      }
+      // Nothing said and nothing added: Ask Loki, where they can say it, and
+      // not an Inbox that is still empty.
       // Someone who gave their website lands on that project instead: its
       // page has the live link with Loki on it, the widget's status, and
       // the first change waiting to be said.
-      // Someone who said what they want on the homepage lands on the
+      // Someone who said what they want lands on the
       // new-project form with that sentence already in it (lib/first-words).
       const words = readFirstWords();
       if (words && !site) {
@@ -179,7 +189,7 @@ export default function OnboardingPage() {
         router.push(firstWordsHref(words));
         return;
       }
-      router.push(site ? `/projects/${site.entityProjectId}` : "/inbox");
+      router.push(site ? `/projects/${site.entityProjectId}` : ROUTES.APP_HOME);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -199,10 +209,9 @@ export default function OnboardingPage() {
       const status = await getJson<OnboardingBootstrap>("/api/onboarding");
       const teamInvitee = status.isTeamInvitee ?? false;
       setIsTeamInvitee(teamInvitee);
-      // A sentence carried from the homepage becomes the project at the end,
-      // so the name / folder / GitHub form is not put in front of it. It is
-      // the same path as that form's own "Skip for now".
-      setStep(teamInvitee || readFirstWords() ? "connect" : "project");
+      // One question next, with a sentence from the homepage already in it.
+      // The name / folder / GitHub form is only for someone who has code.
+      setStep(teamInvitee ? "connect" : "want");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -326,7 +335,7 @@ export default function OnboardingPage() {
         <>
           <AuthHeading
             title="Choose your handle"
-            description={`Your public profile: ${APP_DOMAIN}/u/you`}
+            description="Your name on Loki. Keep this one or choose another."
           />
           <AuthCard>
             <AuthField label="Username" htmlFor="onboarding-username">
@@ -349,11 +358,29 @@ export default function OnboardingPage() {
             />
           </AuthCard>
         </>
+      ) : step === "want" ? (
+        <FirstWant
+          initial={readFirstWords() ?? ""}
+          saving={saving}
+          error={error}
+          onWebsite={(words) => finishOnboarding(firstSiteHref(words))}
+          onOther={(words) => {
+            // Nothing said: no more questions, straight to Ask Loki.
+            if (!words) return void finishOnboarding(ROUTES.APP_HOME);
+            // Kept for the end: finishing opens the new-project form with it.
+            saveFirstWords(words);
+            setStep("connect");
+          }}
+          onHaveCode={() => {
+            clearFirstWords();
+            setStep("project");
+          }}
+        />
       ) : step === "project" ? (
         <>
           <AuthHeading
-            title="Add your first project"
-            description="Something you want built or kept track of. Add more any time."
+            title="Add what you have"
+            description="Your code or your website. Add more any time."
           />
           <AuthCard>
             <RepoPicker onSelect={handleRepoSelect} />
@@ -526,11 +553,7 @@ export default function OnboardingPage() {
             }
           />
           <AuthCard>
-            <ConnectMachineStep
-              saving={saving}
-              onComplete={finishOnboarding}
-              onSkip={finishOnboarding}
-            />
+            <ConnectMachineStep saving={saving} onComplete={() => finishOnboarding()} />
             {error && <p className="ui-error mt-3">{error}</p>}
           </AuthCard>
         </>

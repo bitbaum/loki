@@ -29,7 +29,7 @@ export function OnboardingWelcome({
     <>
       <AuthHeading
         title={first ? `Welcome to ${APP_NAME}, ${first}` : `Welcome to ${APP_NAME}`}
-        description="Two quick things, then you can say what you want built."
+        description="Choose a name, then say what you want built."
       />
       <AuthCard>
         <AuthSubmitButton label="Let's start" onClick={onStart} />
