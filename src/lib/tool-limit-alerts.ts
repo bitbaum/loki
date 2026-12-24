@@ -66,7 +66,7 @@ export function toolLimitNotices(input: {
     if (!window?.minutes) return [];
     const long = window.minutes >= SHORT_FROM_MINUTES;
     // Only a share read just now: an old one is not what is left.
-    const fresh = quota.readAt !== null && now - quota.readAt <= LIMITS_FRESH_MS;
+    const fresh = now - quota.readAt <= LIMITS_FRESH_MS;
     const stage = fresh && !answered ? allowanceOf(1 - window.used) : "fine";
     if (stage !== "fine") {
       const share = `${Math.round((1 - window.used) * 100)}%`;
