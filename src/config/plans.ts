@@ -53,9 +53,15 @@ const projectLimitLabel = (plan: Plan): string =>
 const aiAllowanceLabel = (plan: Plan): string =>
   `About ${PLAN_LIMITS.aiAnswersMonthly[plan].toLocaleString("en-US")} Loki answers a month, with no daily wait`;
 
-/** Builds on Loki's engine are the bounded part; on your own they are not counted. */
+/**
+ * Builds on Loki's engine are the bounded part; on your own they are not
+ * counted. A plan's builds run on its AI time (lib/build-engine/allowance): a
+ * plan that can be given none promises no such build either.
+ */
 const buildsLabel = (plan: Plan): string =>
-  `${PLAN_LIMITS.buildsMonthly[plan]} builds a month on Loki's AI; no limit on your own sign-in or key`;
+  planEngineUsd(plan) > 0
+    ? `${PLAN_LIMITS.buildsMonthly[plan]} builds a month on Loki's AI; no limit on your own sign-in or key`
+    : "Builds without limit on your own sign-in or key";
 
 /**
  * The engine time a pass includes, said in dollars and in answers — the one
@@ -172,7 +178,8 @@ export function pricingBillingNote(open: boolean): string {
   const first =
     "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself.";
   const last =
-    "Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's AI within your plan's builds a month.";
+    "Your agents run with your own sign-ins and keys, which Loki never bills" +
+    (plansIncludeAiTime() ? ", or on Loki's AI within your plan's builds a month." : ".");
   return open
     ? `${first} ${last}`
     : `${first} Reserve a plan today and nothing is charged until checkout opens for your account. You hear from us the day it does. ${last}`;
@@ -242,6 +249,7 @@ export const PRICING_COMPARISON: { label: string; values: Record<Plan, string>; 
     },
     {
       label: "Builds on Loki's AI",
+      aiTime: true,
       values: perPlan((p) =>
         p === "free"
           ? `None; ${WELCOME_BUILDS} welcome builds on free models`
