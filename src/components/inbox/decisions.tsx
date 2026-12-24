@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AddToPlan } from "@/components/ideas/AddToPlan";
 import { Loader2 } from "lucide-react";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { decideRequest } from "@/components/build-requests/decide";
@@ -49,18 +50,35 @@ function Failed({ text }: { text: string | null }) {
   ) : null;
 }
 
+/** A report's first sentence, as the name of a plan item. */
+const firstWords = (text: string) => {
+  const first =
+    text
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(/(?<=[.!?])\s/)[0] ?? "";
+  return first.length > 120 ? `${first.slice(0, 119).trimEnd()}…` : first;
+};
+
 /** A visitor's report or a suggested fix. */
 export function ReportDecision({
   feedback,
+  words,
   href,
   onDone,
 }: {
   feedback: NonNullable<InboxItem["feedback"]>;
+  /** The report, as it was written. */
+  words: string;
   href: string;
   onDone: () => void;
 }) {
   const { busyId, error, notice, dispatchFix, archive } = useFeedbackActions(onDone);
   const [asked, setAsked] = useState<"yes" | "no" | null>(null);
+  // For later: the report goes into the plan, where the same wish twice is one
+  // item. The report itself still waits for its yes or no.
+  const [planning, setPlanning] = useState(false);
+  const [planned, setPlanned] = useState<string | null>(null);
   const busy = busyId !== null;
   return (
     <>
@@ -105,10 +123,34 @@ export function ReportDecision({
         >
           {busy && asked === "no" ? "Declining…" : "Decline"}
         </button>
+        {feedback.projectId && (
+          <button
+            type="button"
+            className="ui-btn-ghost min-h-11"
+            disabled={busy || planned !== null}
+            onClick={() => setPlanning(true)}
+          >
+            {planned ? `In the plan as ${planned}` : "Add to the plan"}
+          </button>
+        )}
         <Link href={href} className="ui-dpanel-more">
           Open in Feedback
         </Link>
       </div>
+      {planning && feedback.projectId && (
+        <AddToPlan
+          projectId={feedback.projectId}
+          title={firstWords(words)}
+          body={[words, feedback.page ? `Where: ${feedback.page}` : null, "Seen by a visitor."]
+            .filter(Boolean)
+            .join("\n\n")}
+          onClose={() => setPlanning(false)}
+          onAdded={(added) => {
+            setPlanned(added.item);
+            setPlanning(false);
+          }}
+        />
+      )}
     </>
   );
 }

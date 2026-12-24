@@ -151,7 +151,14 @@ function Decide({ row, onDone }: { row: InboxRow; onDone: () => void }) {
     );
   }
   if (row.feedback) {
-    return <ReportDecision feedback={row.feedback} href={row.href} onDone={onDone} />;
+    return (
+      <ReportDecision
+        feedback={row.feedback}
+        words={row.detail ?? row.text}
+        href={row.href}
+        onDone={onDone}
+      />
+    );
   }
   if (row.failed) {
     return <FailedRunsDecision failed={row.failed} href={row.href} onDone={onDone} />;

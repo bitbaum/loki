@@ -23,7 +23,7 @@ const items: InboxItem[] = [
     at,
     action: "Decide",
     href: "/inbox/reports?project=shop&focus=r1",
-    feedback: { id: "r1", hasPictures: true, page: "/contact" },
+    feedback: { id: "r1", hasPictures: true, page: "/contact", projectId: "p1" },
   },
   {
     id: "runs:shop",
@@ -80,6 +80,19 @@ async function main() {
       },
       "/api/feedback/r1/screenshot": { screenshots: [PIXEL] },
       "/api/feedback/r1/dispatch": { ok: true },
+      "/api/v1/projects/p1/prd": {
+        ok: true,
+        prd: {
+          state: "ready",
+          data: {
+            slug: "shop",
+            nextItemId: null,
+            phases: [{ key: "0", label: "Phase 0", items: [] }],
+          },
+        },
+      },
+      // Added, but the comparison could not be made: the person is told.
+      "/api/v1/projects/p1/prd/item": { ok: true, item: "R7", kept: true, compared: false },
       [`/api/v1/inbox/runs?run=${RUN}&intent=custom`]: { ok: true, task: "Fix the opening hours" },
       "/api/v1/inbox/runs": { ok: true, dismissed: 1 },
       "/api/inject": { ok: true, runId: "x" },

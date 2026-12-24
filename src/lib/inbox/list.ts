@@ -55,7 +55,13 @@ export type InboxItem = {
   /** Something broken or exposed: the dot says so (a hole, a dead site). */
   urgent?: boolean;
   /** A report or a suggested fix: approved or declined in the panel. */
-  feedback?: { id: string; hasPictures: boolean; page: string | null };
+  feedback?: {
+    id: string;
+    hasPictures: boolean;
+    page: string | null;
+    /** Its project, to make the report an item of the plan (R54). */
+    projectId?: string;
+  };
   /** Failed runs: started again or put away in the panel. */
   failed?: FailedWork;
   /** A build request: its words and pictures are read when the line opens. */

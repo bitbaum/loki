@@ -134,7 +134,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: report.createdAt,
       action: "Decide",
       href: feedbackHref(report.projectName, report.id),
-      feedback: { id: report.id, hasPictures: report.hasPictures, page: report.page },
+      feedback: {
+        id: report.id,
+        hasPictures: report.hasPictures,
+        page: report.page,
+        projectId: report.projectId,
+      },
     });
   }
 
@@ -155,7 +160,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: row.createdAt.toISOString(),
       action: "Approve fix",
       href: feedbackHref(row.projectName, row.id),
-      feedback: { id: row.id, hasPictures: row.hasScreenshots, page: row.page },
+      feedback: {
+        id: row.id,
+        hasPictures: row.hasScreenshots,
+        page: row.page,
+        projectId: row.projectId,
+      },
     });
   }
 
