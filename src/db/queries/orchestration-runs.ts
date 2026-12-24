@@ -1191,15 +1191,12 @@ export async function stampRunProgress(
   // Any beat says the runner is reporting on this run (lastBeatAt): that is
   // what lets "no work since delivery" be read as idle rather than unknown
   // (runIdleSql). Only a working beat moves lastProgressAt.
+  const seenBeat = sql`jsonb_set(COALESCE(payload, '{}'), '{lastBeatAt}', ${JSON.stringify(now)}::jsonb)`;
   // Once it works again its last question is answered: the same one asked
   // later is told again (claimRunQuestion).
-  const kept =
-    working && !blocked
-      ? sql`(COALESCE(payload, '{}'::jsonb) - 'questionTold'::text)`
-      : sql`COALESCE(payload, '{}')`;
-  const seenBeat = sql`jsonb_set(${kept}, '{lastBeatAt}', ${JSON.stringify(now)}::jsonb)`;
+  const answered = blocked ? sql`` : sql` - 'questionTold'::text`;
   const progressed = working
-    ? sql`jsonb_set(${seenBeat}, '{lastProgressAt}', ${JSON.stringify(now)}::jsonb)`
+    ? sql`(jsonb_set(${seenBeat}, '{lastProgressAt}', ${JSON.stringify(now)}::jsonb)${answered})`
     : seenBeat;
   const beat = sql`jsonb_set(jsonb_set(
         ${progressed},
