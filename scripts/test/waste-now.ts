@@ -86,6 +86,9 @@ assert.equal(fullMachine({ machine: busy, waiting: [], now }), null);
 assert.equal(fullMachine({ machine: { ...busy, load1: 5 }, waiting, now }), null);
 assert.equal(fullMachine({ machine: { ...busy, load1: null }, waiting, now }), null);
 assert.equal(fullMachine({ machine: busy, waiting: [{ id: "c", askedAt: ago(0.5) }], now }), null);
+const off = fullMachine({ machine: { ...busy, on: false, load1: null }, waiting, now })!;
+assert.equal(off.title, "atelier is off and 2 starts wait for it: 12 min so far.");
+assert.deepEqual(off.act, full.act);
 
 // R951: every one says how much so far, in one sentence, and has a press.
 for (const w of [...twice, ...again, full]) {
