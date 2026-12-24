@@ -15,7 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PRICING_PLANS, PRICING_INCLUDED, PRICING_BILLING_NOTE } from "@/config/plans";
+import { PRICING_PLANS, PRICING_INCLUDED, pricingBillingNote } from "@/config/plans";
 import { AGENT_IDS } from "@/lib/agent-registry";
 import { AGENT_LABELS } from "@/lib/agent-labels";
 
@@ -24,7 +24,8 @@ const source = readFileSync(new URL("../../src/config/plans.ts", import.meta.url
 // why they are gone); only the strings that reach the page are checked.
 const shipped = [
   ...PRICING_INCLUDED,
-  PRICING_BILLING_NOTE,
+  pricingBillingNote(true),
+  pricingBillingNote(false),
   ...PRICING_PLANS.flatMap((p) => [p.name, p.tagline, p.cta, ...p.highlights]),
 ].join("\n");
 
@@ -83,14 +84,15 @@ check("no paid tier is drawn louder while prices are unannounced", () => {
 
 check("while unpriced, the note says Loki is free", () => {
   if (PRICING_PLANS.every((p) => p.priceMonthly === null || p.priceMonthly === 0)) {
-    assert.match(PRICING_BILLING_NOTE, /free/i);
+    assert.match(pricingBillingNote(false), /free/i);
   }
 });
 
-check("once priced, the note says payments are not open and nothing is charged", () => {
+check("once priced, the note says nothing is charged until payments open, and only then", () => {
   if (PRICING_PLANS.some((p) => p.priceMonthly !== null && p.priceMonthly > 0)) {
-    assert.match(PRICING_BILLING_NOTE, /nothing is charged/i);
-    assert.match(PRICING_BILLING_NOTE, /reserve/i);
+    assert.match(pricingBillingNote(false), /nothing is charged/i);
+    assert.match(pricingBillingNote(false), /reserve/i);
+    assert.doesNotMatch(pricingBillingNote(true), /reserve/i);
   }
 });
 

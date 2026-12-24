@@ -11,13 +11,16 @@ import {
   PRICING_PLANS,
   PRICING_INCLUDED,
   PRICING_CURRENCY,
-  PRICING_BILLING_NOTE,
+  pricingBillingNote,
   PRICING_COMPARISON,
   PRICING_FAQ,
   PRICING_PROMISE,
+  plansIncludeAiTime,
+  saidToday,
   type PricingPlan,
 } from "@/config/plans";
 import { planEngineUsd } from "@/lib/plan";
+import { paymentsOpen } from "@/lib/oc-pay";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction } from "@/lib/public-story";
 
@@ -45,7 +48,9 @@ export default async function PricingPage() {
       return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start(plan.cta);
     }
     const checkout = await openPlanCheckout(plan);
-    if (checkout.kind === "pay") return { href: checkout.url, label: "Pay in Bitcoin" };
+    if (checkout.kind === "pay") {
+      return { href: planCheckoutPath(plan.key), label: `Get ${plan.name}` };
+    }
     if (checkout.kind === "reserve") {
       return { href: planCheckoutPath(plan.key), label: `Reserve ${plan.name}` };
     }
@@ -63,8 +68,18 @@ export default async function PricingPage() {
 
   return (
     <PublicPage
-      title={open ? "Start free. Pay when you need more." : "Free, or pay for more AI time."}
-      lede="Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what the plan includes."
+      title={
+        open
+          ? "Start free. Pay when you need more."
+          : plansIncludeAiTime()
+            ? "Free, or pay for more AI time."
+            : "Free, or pay for more room."
+      }
+      lede={
+        plansIncludeAiTime()
+          ? "Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what the plan includes."
+          : "Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds more projects, more answers and more builds every month."
+      }
     >
       <div data-wide>
         <div className="ui-price-grid">
@@ -100,7 +115,9 @@ export default async function PricingPage() {
                 <p className="mt-2 text-sm font-medium text-accent-text">
                   {planEngineUsd(plan.key) > 0
                     ? `Includes $${planEngineUsd(plan.key)} of AI time`
-                    : "Free models and your own keys"}
+                    : plan.key === "free"
+                      ? "Free models and your own keys"
+                      : "More room, more answers, more builds"}
                 </p>
 
                 <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>
@@ -132,7 +149,7 @@ export default async function PricingPage() {
         {/* What happens at the limit, said before anyone pays — the promise no
             lab's pricing page makes (read 2026-12-07). */}
         <p className="mt-6 text-base font-medium text-text-primary">{PRICING_PROMISE}</p>
-        <p className="mt-2 text-sm text-text-secondary">{PRICING_BILLING_NOTE}</p>
+        <p className="mt-2 text-sm text-text-secondary">{pricingBillingNote(paymentsOpen())}</p>
       </div>
 
       {later.length > 0 && (
@@ -175,7 +192,7 @@ export default async function PricingPage() {
               </tr>
             </thead>
             <tbody>
-              {PRICING_COMPARISON.map((row) => (
+              {PRICING_COMPARISON.filter(saidToday).map((row) => (
                 <tr key={row.label} className="border-b border-border-subtle">
                   <th scope="row" className="py-3 pr-4 font-medium text-text-primary">
                     {row.label}
@@ -220,7 +237,7 @@ export default async function PricingPage() {
           <li>
             <h3>Teams and organisations</h3>
             <p>
-              Passes for a whole team, shared AI time, and a pilot for your field.{" "}
+              Passes for a whole team, and a pilot for your field.{" "}
               <Link href="/support" className="ui-public-link">
                 Talk to us
               </Link>
@@ -232,7 +249,7 @@ export default async function PricingPage() {
       <section id="questions">
         <h2>Questions</h2>
         <div className="ui-pp-folds">
-          {PRICING_FAQ.map((item) => (
+          {PRICING_FAQ.filter(saidToday).map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>
               <div>

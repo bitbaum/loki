@@ -30,16 +30,13 @@ assert.match(open.summary, /Anyone can make an account/);
 // up" and "we take money" are never confused.
 const pay = {
   ORANGECAT_WEBHOOK_SECRET: SECRET,
-  ORANGECAT_PAY_URL_PERSONAL: "https://x",
-  ORANGECAT_PAY_URL_PRO: "https://x",
-  ORANGECAT_PAY_URL_TEAM: "https://x",
 };
 const closed = by(pay).bitcoin;
 assert.equal(closed.ready, true);
 assert.equal(closed.on, false);
 assert.match(closed.summary, /Ready to switch on/);
 assert.equal(by({ ...pay, LOKI_PAYMENTS_OPEN: "1" }).bitcoin.on, true);
-assert.equal(by({ ORANGECAT_WEBHOOK_SECRET: SECRET }).bitcoin.ready, false);
+assert.equal(by({}).bitcoin.ready, false);
 
 // An optional line never blocks.
 assert.equal(by({ GROQ_API_KEY: SECRET }).free.ready, true);

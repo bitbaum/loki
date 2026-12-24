@@ -11,6 +11,7 @@ import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { PLAN_DEFAULT_MODEL, PLAN_VENDOR_ID } from "@/config/model-vendors";
 import type { Plan } from "@/db/schema/users";
 import { planEngineUsd } from "@/lib/plan";
+import { MANAGEMENT_KEY_VAR } from "./key-var";
 
 /**
  * Loki's adapter over `@bitbaum/ai-kit/plan-keys`: a paid pass's engine time
@@ -25,7 +26,6 @@ import { planEngineUsd } from "@/lib/plan";
  * operator ticks "include frontier AI time" (api/system/plan-grant): it
  * brings no money in, so it is never the default.
  */
-export const MANAGEMENT_KEY_VAR = "OPENROUTER_MANAGEMENT_KEY";
 
 export function lokiPlanKeys(env: NodeJS.ProcessEnv = process.env): PlanKeyConfig {
   return { managementKey: env[MANAGEMENT_KEY_VAR], app: "loki" };

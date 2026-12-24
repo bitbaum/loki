@@ -141,6 +141,13 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/lib/prd-build/watch-run.ts",
   },
+  pass_unclaimed: {
+    label: "Someone paid for a plan and did not get it",
+    audience: "operator",
+    decision: true,
+    action: "Open People",
+    producer: "src/app/api/orangecat/entitlement/route.ts",
+  },
   pending_approvals: {
     label: "Actions are waiting for the operator",
     audience: "operator",

@@ -1,7 +1,7 @@
 /** R16, R16.2: the owner's switch and prices, what wins, and what may be saved. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BUILT_PRICE, PRICING_COMPARISON, PRICING_PLANS } from "../../src/config/plans";
+import { BUILT_PRICE, PRICING_COMPARISON, PRICING_PLANS, saidToday } from "../../src/config/plans";
 import { previewPlanChange, refusal } from "../../src/lib/admin/plan-change";
 import { lokiPlans, type LoadedBusinessModel } from "../../src/lib/admin/business-model";
 import { deckFigures } from "../../src/lib/admin/deck-figures";
@@ -10,6 +10,7 @@ import { signupsOpen } from "../../src/lib/auth/signup-gate";
 import { buildModel, checkModel, type ModelInputs } from "../../src/lib/business/model";
 import { holdOwnerSettings } from "../../src/lib/owner-settings/live";
 import { PLAN_LIMITS, planEngineUsd } from "../../src/lib/plan";
+import { aiTimeCannotBeGiven } from "../../src/lib/plan-engine/key-var";
 
 const OPEN = { LOKI_SIGNUPS_OPEN: "true" } as unknown as NodeJS.ProcessEnv;
 const SHUT = {} as NodeJS.ProcessEnv;
@@ -124,4 +125,14 @@ for (const route of ["switches", "plans"]) {
 }
 // Read before the first request.
 assert.match(readFileSync("src/instrumentation.ts", "utf8"), /await startOwnerSettings\(\)/);
+// On sale with no key to give the AI time: no plan promises any, on any page.
+holdOwnerSettings({ signups: true, plans: {}, noAiTime: true });
+assert.equal(planEngineUsd("personal"), 0);
+assert.ok(!PRICING_PLANS.some((p) => p.highlights.join(" ").includes("Sonnet")));
+assert.ok(!PRICING_COMPARISON.filter(saidToday).some((r) => r.aiTime));
+holdOwnerSettings(null);
+assert.ok(planEngineUsd("personal") > 0 && PRICING_COMPARISON.every(saidToday));
+assert.equal(aiTimeCannotBeGiven({ LOKI_PAYMENTS_OPEN: "1" } as never), true);
+assert.equal(aiTimeCannotBeGiven({} as never), false, "closed: the plan is described in full");
+
 console.log("owner-settings: ok");
