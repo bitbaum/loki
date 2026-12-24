@@ -256,6 +256,25 @@ async function main() {
       assert.deepEqual(stageErrors(change), [], `${view.name}: no errors on the page`);
       await change.close();
 
+      // A review needs no words: the passes are in the prompt.
+      const reviewed = await stage.page(view);
+      const reviews: string[] = [];
+      reviewed.on("request", (r) => {
+        if (r.url().endsWith("/api/control/tab-inject")) reviews.push(r.postData() ?? "");
+      });
+      await stage.mount(reviewed, "change", {
+        mode: { kind: "review", slug: "corner-shop", version: "1.2" },
+      });
+      await reviewed.getByText("It is read four times").waitFor();
+      await reviewed.getByRole("button", { name: "Start the review" }).click();
+      await reviewed.getByText("A session is making the change.").waitFor();
+      assert.match(
+        (JSON.parse(reviews[0]!) as { prompt: string }).prompt,
+        /^Review the PRD "corner-shop" \(now version 1\.2\)/,
+      );
+      assert.deepEqual(stageErrors(reviewed), []);
+      await reviewed.close();
+
       // The same with a chosen tool and model: a session of its own.
       const chosen = await stage.page(view);
       const injected: string[] = [];

@@ -6,11 +6,12 @@ import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import { PrdWords } from "./PrdWords";
-import { PRD_WORDS_MAX, changePrdPrompt, createPrdPrompt } from "@/lib/prd/create";
+import { PRD_WORDS_MAX, changePrdPrompt, createPrdPrompt, reviewPrdPrompt } from "@/lib/prd/create";
 
 export type PrdComposeMode =
   | { kind: "create"; project: string; freeFrom?: number }
-  | { kind: "change"; slug: string; version: string | null; section: string | null };
+  | { kind: "change"; slug: string; version: string | null; section: string | null }
+  | { kind: "review"; slug: string; version: string | null };
 
 /**
  * Create a PRD, or change one, from Loki (redesign PRD 9A.2; items R5.4,
@@ -53,7 +54,8 @@ export function PrdCompose({
     | { kind: "failed"; why: string }
   >({ kind: "idle" });
   const creating = mode.kind === "create";
-  const ready = words.trim().length > 0 && (!creating || title.trim().length > 0);
+  const reviewing = mode.kind === "review";
+  const ready = (reviewing || words.trim().length > 0) && (!creating || title.trim().length > 0);
 
   const send = async () => {
     setState({ kind: "sending" });
@@ -68,19 +70,28 @@ export function PrdCompose({
             batchBranch,
             freeFrom: mode.freeFrom,
           })
-        : changePrdPrompt({
-            slug: mode.slug,
-            version: mode.version,
-            section: mode.section,
-            words,
-            saidAt,
-            batchBranch,
-            keptPrivate,
-          });
+        : mode.kind === "review"
+          ? reviewPrdPrompt({
+              slug: mode.slug,
+              version: mode.version,
+              words,
+              saidAt,
+              batchBranch,
+              keptPrivate,
+            })
+          : changePrdPrompt({
+              slug: mode.slug,
+              version: mode.version,
+              section: mode.section,
+              words,
+              saidAt,
+              batchBranch,
+              keptPrivate,
+            });
     try {
       const name = creating
         ? `PRD: ${title.trim()}`.slice(0, 80)
-        : `PRD change: ${mode.slug}`.slice(0, 80);
+        : `PRD ${reviewing ? "review" : "change"}: ${mode.slug}`.slice(0, 80);
       // Auto goes into the project's own session; a chosen tool gets one of
       // its own, on that tool, model and machine.
       const res = tool
@@ -108,11 +119,11 @@ export function PrdCompose({
 
   return (
     <DetailSheet
-      title={creating ? copy.createTitle : copy.changeTitle}
+      title={creating ? copy.createTitle : reviewing ? copy.reviewTitle : copy.changeTitle}
       subtitle={
         creating
           ? copy.createFor(mode.project)
-          : mode.section
+          : mode.kind === "change" && mode.section
             ? copy.changeIn(mode.section)
             : undefined
       }
@@ -149,7 +160,7 @@ export function PrdCompose({
             />
           )}
           <PrdWords
-            label={creating ? copy.wordsLabel : copy.changeLabel}
+            label={creating ? copy.wordsLabel : reviewing ? copy.reviewLabel : copy.changeLabel}
             rows={6}
             value={words}
             maxLength={PRD_WORDS_MAX}
@@ -167,6 +178,7 @@ export function PrdCompose({
             disabled={state.kind === "sending"}
           />
           <p className="ui-prd-note">
+            {reviewing && `${copy.reviewMeans} `}
             {creating
               ? copy.createMeans(batchBranch)
               : keptPrivate
@@ -178,7 +190,13 @@ export function PrdCompose({
             className="ui-btn-primary min-h-11 self-start"
             disabled={!ready || state.kind === "sending"}
           >
-            {state.kind === "sending" ? copy.sending : creating ? copy.create : copy.change}
+            {state.kind === "sending"
+              ? copy.sending
+              : creating
+                ? copy.create
+                : reviewing
+                  ? copy.review
+                  : copy.change}
           </button>
           {state.kind === "failed" && (
             <p className="ui-prd-note text-status-negative" role="alert">

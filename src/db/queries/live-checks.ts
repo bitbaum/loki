@@ -3,7 +3,8 @@ import { db } from "@/db";
 import { liveChecks, orchestrationRuns } from "@/db/schema";
 import type { LiveCheck } from "@/lib/live-check/rules";
 
-const PICTURES_KEPT = 5;
+/** An item shows when it last worked, and how it looked the times before. */
+const PICTURES_KEPT = 10;
 
 /** A row without its pictures: they are read one at a time. */
 const LIGHT = {
