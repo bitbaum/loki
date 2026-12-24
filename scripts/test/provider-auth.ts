@@ -231,7 +231,17 @@ check("provider_login is a runner command; the runner leg is gated", () => {
     (FLEET_RUNNER_COMMAND_TYPES as readonly string[]).includes("provider_check"),
     "check fleet",
   );
-  assert(/LOKI_PROVIDER_LOGIN/.test(read("src/app/api/control/providers/login/route.ts")), "gate");
+  const login = read("src/app/api/control/providers/login/route.ts");
+  assert(/flagState\("LOKI_PROVIDER_LOGIN"\)\.on/.test(login), "the switch is the registry's");
+  // The switch opens nothing: who asks is checked before it is even read.
+  const at = (words: string) => {
+    const i = login.indexOf(words);
+    assert(i > 0, `${words} is gone`);
+    return i;
+  };
+  assert(at('{ error: "unauthorized" }') < at("isFleetInfrastructureAllowed(userId)"), "signed in");
+  assert(at("isFleetInfrastructureAllowed(userId)") < at('flagState("LOKI_PROVIDER'), "operator");
+  assert(at('flagState("LOKI_PROVIDER') < at("await enqueuePendingCommand("), "then the start");
   assert(
     /'claude', 'codex', 'gemini'/.test(read("desktop/src/main/command-validator.ts")),
     "validator",

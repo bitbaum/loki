@@ -12,7 +12,7 @@ import { ROUTES } from "@/config/auth";
 import {
   clearFirstWords,
   firstSiteHref,
-  firstWordsHref,
+  newProjectHref,
   readFirstWords,
   saveFirstWords,
 } from "@/lib/first-words";
@@ -189,7 +189,8 @@ export default function OnboardingPage() {
       const words = readFirstWords();
       if (words && !site) {
         clearFirstWords();
-        router.push(firstWordsHref(words));
+        // They chose "something else" over a website a step ago.
+        router.push(newProjectHref(words));
         return;
       }
       router.push(site ? `/projects/${site.entityProjectId}` : ROUTES.APP_HOME);

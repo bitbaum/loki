@@ -158,6 +158,12 @@ for (const full of sourceFiles(SRC)) {
       explainedLiterals.add(`${file}:${m[2]}`);
     }
 
+  // 6c. Read through the registry itself.
+  for (const m of all(new RegExp(`\\bflagState\\(\\s*(["'])(${NAME})\\1`, "g"), code)) {
+    reads.push({ name: m[2], file });
+    explainedLiterals.add(`${file}:${m[2]}`);
+  }
+
   // 7. The chat chain's derived names.
   if (/\bfreeChain\(\s*["'`]LOKI["'`]\s*\)/.test(code)) chainFiles.push(file);
 
@@ -254,7 +260,6 @@ assert.throws(() => flagState("LOKI_NOT_A_FLAG", {}), /not in the flag registry/
 const GUARDED = [
   "LOKI_PAYMENTS_OPEN",
   "LOKI_SIGNUPS_OPEN",
-  "LOKI_PROVIDER_LOGIN",
   "LOKI_COMPUTE_SALES_OPEN",
   "LOKI_MARKETPLACE_OPEN",
 ];
@@ -296,11 +301,13 @@ assert.equal(flagState("LOKI_PAYMENTS_OPEN", { LOKI_PAYMENTS_OPEN: "true" }).on,
 assert.equal(flagState("LOKI_SIGNUPS_OPEN", { LOKI_SIGNUPS_OPEN: "true" }).on, true);
 assert.equal(flagState("LOKI_SIGNUPS_OPEN", { LOKI_SIGNUPS_OPEN: "1" }).on, false);
 assert.equal(flagState("LOKI_SIGNUPS_OPEN", { LOKI_SIGNUPS_OPEN: "TRUE" }).on, false);
-assert.equal(flagState("LOKI_PROVIDER_LOGIN", { LOKI_PROVIDER_LOGIN: "on" }).on, true);
-assert.equal(flagState("LOKI_PROVIDER_LOGIN", { LOKI_PROVIDER_LOGIN: "1" }).on, false);
 
 // Switches that are on unless switched off.
 assert.equal(flagState("LOKI_TOOL_LOOP", {}).on, true);
+// Signing an AI tool in: the route checks who asks; the switch only stops it.
+assert.equal(flagState("LOKI_PROVIDER_LOGIN", {}).on, true);
+assert.equal(flagState("LOKI_PROVIDER_LOGIN", { LOKI_PROVIDER_LOGIN: "on" }).on, true);
+assert.equal(flagState("LOKI_PROVIDER_LOGIN", { LOKI_PROVIDER_LOGIN: " Off " }).on, false);
 assert.equal(flagState("LOKI_TOOL_LOOP", { LOKI_TOOL_LOOP: "0" }).on, false);
 assert.equal(flagState("LOKI_SHELL", { LOKI_SHELL: " OFF " }).on, false);
 assert.equal(flagState("LOKI_SHELL", {}).on, true);

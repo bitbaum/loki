@@ -27,7 +27,7 @@ import { entities, userProjects } from "@/db/schema";
 import { and, eq, ilike } from "drizzle-orm";
 import { getProjectStateForProject } from "./project-states";
 import { projectStateKeys, runWaits, type RunWait } from "@/lib/project-build-status";
-import { listWaitingStarts } from "./queue-wait";
+import { explainWaitingStarts } from "./queue-wait";
 import { getProjectActivity, type ProjectActivityEvent } from "./activity";
 import {
   getProjectOrchestrationRuns,
@@ -139,7 +139,7 @@ export async function getProjectDossier(
     getProjectOrchestrationRuns(ownerId, projectId, 25).catch(() => []),
     getRecentOutcomes(ownerId, projectKey, { limit: 10 }).catch(() => []),
     getUserProjectByEntityId(ownerId, projectId).catch(() => null),
-    listWaitingStarts(ownerId).catch(() => []),
+    explainWaitingStarts(ownerId).catch(() => []),
   ]);
   // After userProject: the runner keys its row by the checkout directory, and
   // only the catalog row knows what that is.

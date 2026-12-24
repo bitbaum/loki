@@ -61,8 +61,26 @@ export function firstSiteHref(text: string): string {
   return `/sites/new?words=${encodeURIComponent(text.trim().slice(0, MAX))}`;
 }
 
-/** Where a carried sentence lands: the new-project form, with the brief
- *  filled in. That form only prefills; nothing is created until its button. */
+/** A website, in the words people use for one (English, German, French, Italian). */
+const SITE_WORDS =
+  /\b(web ?sites?|web ?pages?|home ?pages?|landing ?pages?|sites?|web ?seiten?|site (?:web|internet)|sito(?: web)?)\b/i;
+/** Something Loki's own site writer does not make: software, or work on what exists. */
+const MORE_THAN_A_SITE =
+  /\b(apps?|applications?|software|saas|api|bots?|games?|dashboards?|plugins?|extensions?|log ?ins?|accounts?|database|repo(?:sitory)?|existing|redesign|my (?:current|old|own) (?:web ?)?site)\b|github\.com/i;
+
+/** They asked for a website and nothing more: Loki can write it on its own. */
+export function asksForWebsite(text: string): boolean {
+  return SITE_WORDS.test(text) && !MORE_THAN_A_SITE.test(text);
+}
+
+/** Where a sentence said before signing in lands: the page that writes a
+ *  website when it asks for one, else the new-project form. */
 export function firstWordsHref(text: string): string {
+  return asksForWebsite(text) ? firstSiteHref(text) : newProjectHref(text);
+}
+
+/** The new-project form, with the brief filled in. It only prefills; nothing
+ *  is created until its button. */
+export function newProjectHref(text: string): string {
   return `/control/new-from-scratch?brief=${encodeURIComponent(text.trim().slice(0, MAX))}`;
 }

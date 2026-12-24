@@ -154,8 +154,9 @@ async function describe(
   });
 }
 
-/** Every session and run this account asked for that is not open yet. */
-export async function listWaitingStarts(userId: string): Promise<WaitingStartInfo[]> {
+/** Every session and run asked for that is not open yet, with why it waits.
+ *  The plain list of them is waiting-starts.listWaitingStarts. */
+export async function explainWaitingStarts(userId: string): Promise<WaitingStartInfo[]> {
   const starts = await openStarts(userId);
   return starts.length > 0 ? describe(userId, starts, starts, new Set()) : [];
 }

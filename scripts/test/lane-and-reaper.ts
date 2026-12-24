@@ -912,7 +912,7 @@ async function main(): Promise<number> {
 
   // ── stopping, waiting and adding to a run that has not started ─────────────
   const { addToWaitingStart, closeRunStopped, dequeueRun } = await import("@/db/queries/stop-run");
-  const { listWaitingStarts, waitOfRun } = await import("@/db/queries/queue-wait");
+  const { explainWaitingStarts, waitOfRun } = await import("@/db/queries/queue-wait");
 
   await check("stopping a queued run takes it out of the queue for good", async () => {
     const user = await newUser("stop-queued");
@@ -967,7 +967,7 @@ async function main(): Promise<number> {
     assert(why.wait.position === 2, `place ${why.wait.position}, behind the person's`);
     assert(why.wait.late, "seven minutes is late");
     assert((await waitOfRun(user, person.runId))?.wait.position === 1, "the person's is next");
-    assert((await listWaitingStarts(user)).length === 2, "both are listed");
+    assert((await explainWaitingStarts(user)).length === 2, "both are listed");
   });
 
   await check("a message to a queued run goes in with it, until a computer has it", async () => {
