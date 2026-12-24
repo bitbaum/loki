@@ -16,6 +16,8 @@
  * can change it. None of them is a measurement.
  */
 
+import { KEPT_WORDS, allowanceOf } from "@/lib/agents/low-allowance";
+
 export type WorkClass = "design" | "hard" | "routine" | "mechanical" | "review" | "long-context";
 
 export type PaidBy = "subscription" | "own_key" | "loki_credit" | "free_pool";
@@ -213,7 +215,15 @@ function exclusion(c: Candidate, input: RouterInput): string | null {
   if ((c.paidBy === "own_key" || c.paidBy === "loki_credit") && !input.rules.paidUsageAllowed) {
     return "it bills, and the approval does not cover paid usage";
   }
-  if (readQuota(c.quota, input.now).state === "out") return "out of quota";
+  const quota = readQuota(c.quota, input.now);
+  if (quota.state === "out") return "out of quota";
+  // Work already running there may go on; nothing new begins (R905).
+  if (
+    quota.state === "known" &&
+    allowanceOf(quota.remaining) === "kept" &&
+    !(input.current && sameChoice(c, input.current))
+  )
+    return KEPT_WORDS;
   if (c.contextWindow !== null && input.contextTokens > c.contextWindow) {
     return "the context does not fit its window";
   }
@@ -316,7 +326,7 @@ export function chooseForItem(input: RouterInput): RouterDecision {
 
   if (ranked.length === 0) {
     const resets = input.candidates
-      .filter((c) => exclusion(c, input) === "out of quota")
+      .filter((c) => ["out of quota", KEPT_WORDS].includes(exclusion(c, input) ?? ""))
       .map((c) => c.quota?.resetsAt ?? null)
       .filter((at): at is number => at !== null && at > input.now);
     const earliestReset = resets.length > 0 ? Math.min(...resets) : null;
@@ -325,7 +335,7 @@ export function chooseForItem(input: RouterInput): RouterDecision {
       chosen: null,
       reason:
         earliestReset !== null
-          ? `Paused: every allowed AI tool is out · earliest reset ${new Date(earliestReset).toISOString().slice(0, 16)}Z`
+          ? `Paused: every allowed AI tool is out or nearly out · earliest reset ${new Date(earliestReset).toISOString().slice(0, 16)}Z`
           : "Paused: no allowed AI tool can take this item, and none reports a reset time",
       considered,
       earliestReset,

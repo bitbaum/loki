@@ -7,6 +7,7 @@
  */
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
+import { allowanceOf } from "@/lib/agents/low-allowance";
 import { byRoom } from "@/lib/agents/tool-order";
 import { HANDOFF_WAIT_MINUTES } from "@/lib/continue-in-cloud";
 import { fenceUntrusted } from "@/lib/feedback/untrusted";
@@ -54,7 +55,7 @@ export type HandoffFrom = {
  */
 export function handoffOptions(
   input: HandoffFrom & { sameTool?: boolean },
-): { last: boolean; target: HandoffTarget }[] {
+): { last: boolean; nearlyOut: boolean; target: HandoffTarget }[] {
   const rankOn = (tools: readonly LaunchToolView[]) => {
     const order =
       input.order ?? byRoom(AGENT_FALLBACK_ORDER, (id) => tools.find((t) => t.id === id));
@@ -81,6 +82,7 @@ export function handoffOptions(
           .sort((a, b) => Number(last(a)) - Number(last(b)) || rank(a.id) - rank(b.id))
           .map((t) => ({
             last: last(t),
+            nearlyOut: allowanceOf(t.left) === "kept",
             target: {
               tool: t.id,
               toolName: t.label,
@@ -91,16 +93,18 @@ export function handoffOptions(
             },
           }));
       })
-      // A tool of last resort here comes after any other tool elsewhere.
-      .sort((a, b) => Number(a.last) - Number(b.last))
+      // A tool of last resort here comes after any other tool elsewhere, and one
+      // that is about to run out itself after one that can go on.
+      .sort((a, b) => Number(a.last) - Number(b.last) || Number(a.nearlyOut) - Number(b.nearlyOut))
   );
 }
 
 export function planHandoff(input: HandoffFrom & { policy: SwitchPolicy }): HandoffPlan {
   const options = handoffOptions(input);
   const automatic = options.find(
-    ({ last, target }) =>
+    ({ last, nearlyOut, target }) =>
       !last &&
+      !nearlyOut &&
       maySwitchAutomatically(input.policy, { tool: target.tool, billed: target.billed }) &&
       // Another machine is a second switch, with its own answer.
       (!target.moves || maySwitchAutomatically(input.policy, { machine: target.machine })),
@@ -116,7 +120,9 @@ export function planHandoff(input: HandoffFrom & { policy: SwitchPolicy }): Hand
       ? `${first.target.toolName} is the only one left, and it is never switched to by itself.`
       : first.target.billed
         ? `${first.target.toolName} runs on a key there, so its maker charges for each use.`
-        : "Your switching policy asks before this change.",
+        : first.nearlyOut
+          ? `${first.target.toolName} is nearly out of its own limit.`
+          : "Your switching policy asks before this change.",
   };
 }
 

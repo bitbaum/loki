@@ -68,6 +68,22 @@ const second = planHandoff({
 });
 assert.ok(second.kind === "automatic" && second.target.tool === "cursor");
 
+// R905: a tool on the last of its own limit is no place to go on by itself.
+const claudeLow = { ...tool("claude"), left: 0.04 };
+const bothAuto = policy({ tools: { claude: "automatic", cursor: "automatic" } });
+const past = planHandoff({
+  ...base,
+  machines: [machine("cloud", [claudeLow, tool("cursor")])],
+  policy: bothAuto,
+});
+assert.ok(past.kind === "automatic" && past.target.tool === "cursor");
+const lowOnly = planHandoff({
+  ...base,
+  machines: [machine("cloud", [claudeLow])],
+  policy: bothAuto,
+});
+assert.ok(lowOnly.kind === "ask" && /nearly out/.test(lowOnly.why));
+
 const onlyGrok = planHandoff({
   ...base,
   machines: [machine("cloud", [tool("codex"), tool("claude", false), tool("grok")])],
