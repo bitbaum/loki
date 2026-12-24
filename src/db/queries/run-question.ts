@@ -25,7 +25,9 @@ export async function claimRunQuestion(
   const told = JSON.stringify({ questionTold: text });
   const payload = orchestrationRuns.payload;
   const lastQuestion = sql`${payload}->>'questionTold'`;
-  const another = text ? sql`(${lastQuestion} <> '' AND ${lastQuestion} <> ${text}::text)` : sql`false`;
+  const another = text
+    ? sql`(${lastQuestion} <> '' AND ${lastQuestion} <> ${text}::text)`
+    : sql`false`;
   const [row] = await db
     .update(orchestrationRuns)
     .set({ payload: sql`COALESCE(${payload}, '{}'::jsonb) || ${told}::jsonb` })
