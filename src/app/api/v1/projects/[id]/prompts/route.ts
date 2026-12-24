@@ -63,17 +63,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     getGithubToken(userId).catch(() => null),
   ]);
   const prompts = found.prompts.slice(0, PAGE);
-  const [checks, ships] = await Promise.all([
-    readCommitChecks(
-      token ? githubAsk(token) : null,
-      repo,
-      [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => c.sha),
-    ),
-    shipStatesOfRuns(
-      userId,
-      prompts.flatMap((p) => (p.runId ? [p.runId] : [])),
-    ).catch(() => new Map<string, string>()),
-  ]);
+  const checks = await readCommitChecks(
+    token ? githubAsk(token) : null,
+    repo,
+    [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => c.sha),
+  );
   const commitView = (c: WorkCommitRow): CommitView => ({
     sha: c.sha,
     subject: c.subject,
@@ -89,6 +83,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     items: p.items,
     sender: p.sender,
   }));
+  const ships = await shipStatesOfRuns(
+    userId,
+    prompts.flatMap((p) => (p.runId ? [p.runId] : [])),
+  ).catch(() => new Map<string, string>());
   const data: PromptTraceData = {
     prompts: prompts.map((p) => {
       const commits = p.commits.map(commitView);
