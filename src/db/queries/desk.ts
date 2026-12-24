@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { sessionDesk, viewingDevices, type ViewingDeviceRow } from "@/db/schema";
 import {
   DRAFT_MAX,
+  GO_KEPT_MS,
   WINDOWS_MAX,
   openWindows,
   type DeskGo,
@@ -58,7 +59,8 @@ export async function seeWindow(input: {
         before?.showing?.source === window.showing?.source;
       windows[windowId] = { ...window, since: before && same ? before.since : window.seenAt };
     }
-    const go = had?.go ?? null;
+    const sent = had?.go ?? null;
+    const go = sent && now.getTime() - Date.parse(sent.at) < GO_KEPT_MS ? sent : null;
     const named = go?.window && windows[go.window] ? go.window : null;
     const take = go && window?.visible && (named ? named === windowId : true) ? go : null;
     const seen = {

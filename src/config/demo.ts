@@ -109,6 +109,7 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   // A person's devices and unsent words: visitors of one shared account must
   // not see each other's, or open pages on each other's screens.
   ["/api/v1/desk", "tenancy"],
+  ["/api/v1/ideas", "tenancy"],
   // The operator's own lists (queued builds of other accounts): never a shared demo's.
   ["/api/admin", "tenancy"],
   // A data site's Publish puts a page on <slug>.orangecat.ch, the studio's
@@ -270,6 +271,7 @@ export const DEMO_WRITE_CARVEOUTS: readonly string[] = [
  */
 export const DEMO_DENIED_GET_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
   ["/api/v1/desk", "tenancy"],
+  ["/api/v1/ideas", "tenancy"],
   // Opening the stream queues screen_start for the computer.
   ["/api/screen", "dispatch"],
   ["/api/frontier", "spend"],

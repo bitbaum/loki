@@ -509,6 +509,7 @@ export function ProjectWorkspaceView({
                 <div className="ui-pcols">
                   <div className="ui-pcol">
                     <ProjectSessions
+                      buildHref={dossier.readonly ? null : `/projects/${project.id}/control`}
                       projectKeys={[project.name, userProject?.name].filter((key): key is string =>
                         Boolean(key),
                       )}

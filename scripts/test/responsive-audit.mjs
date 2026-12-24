@@ -171,6 +171,7 @@ const PAGES = [
   "/compute/ai",
   "/compute/speed",
   "/compute/desk",
+  "/inbox/ideas",
   "/thoughts",
   "/settings",
   "/models",

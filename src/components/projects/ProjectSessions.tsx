@@ -20,7 +20,14 @@ const DOT = {
  * when. A row opens the session in the Terminal. Read from the one session
  * index, so this tab, the Terminal and Machines say the same.
  */
-export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
+export function ProjectSessions({
+  projectKeys,
+  buildHref,
+}: {
+  projectKeys: string[];
+  /** The whole build on one screen (R55), when this person may open it. */
+  buildHref?: string | null;
+}) {
   const { sessions, loading } = useSessionIndex();
   const machineNames = useMachineNames();
   const rows = projectSessionRows({
@@ -29,6 +36,12 @@ export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
     aiToolNames: AI_TOOL_NAMES,
     machineNames,
   });
+
+  const build = buildHref ? (
+    <Link href={buildHref} className="ui-btn-secondary min-h-11 self-start">
+      See the whole build
+    </Link>
+  ) : null;
 
   if (loading) {
     return (
@@ -49,11 +62,13 @@ export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
         <Link href="/terminal" className="ui-btn-secondary min-h-11 self-start">
           Open the Terminal
         </Link>
+        {build}
       </div>
     );
   }
   return (
     <section className="ui-psess" aria-label="Sessions">
+      {build}
       <p className="text-sm text-text-secondary">
         Select a session to see it in the Terminal. Each name says what the session was for.
       </p>

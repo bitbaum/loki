@@ -53,6 +53,15 @@ export type NavItem = {
 // both consume the same source. Never duplicate an entry.
 
 export const NAV = {
+  ideas: {
+    id: "ideas",
+    label: en.nav.ideas,
+    description: en.navDescription.ideas,
+    href: "/inbox/ideas",
+    icon: Lightbulb,
+    active: true,
+    mobile: false,
+  },
   suggestions: {
     id: "suggestions",
     label: en.nav.suggestions,
@@ -477,6 +486,7 @@ export const PAGE_GROUPS: PageGroup[] = [
       { label: NAV.approvals.label, href: NAV.approvals.href },
       { label: en.pageTabs.reports, href: NAV.feedback.href },
       { label: NAV.suggestions.label, href: NAV.suggestions.href },
+      { label: NAV.ideas.label, href: NAV.ideas.href },
       { label: en.pageTabs.sent, href: NAV.myFeedback.href },
     ],
   },
