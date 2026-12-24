@@ -28,11 +28,11 @@ export function builtLine(p: { built: number; verified: number; total: number })
   return `${p.built} built, ${p.verified} verified of ${p.total}`;
 }
 
-/** "12 built, 3 verified of 40. Next: R9 Projects page" */
+/** "12 of 40 built. Next: R9 Projects page": short enough for a phone's row. */
 export function prdLine(prd: ProjectProgress["prd"]): string {
   if (prd === "none") return "No PRD yet. Write one and Loki builds from it.";
   if (prd === "unread") return "Its PRD could not be read just now.";
-  const done = builtLine({ ...prd, built: prd.done });
+  const done = `${prd.done} of ${prd.total} built`;
   if (prd.next) return `${done}. Next: ${prd.next}`;
   return done;
 }

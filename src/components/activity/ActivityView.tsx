@@ -6,7 +6,6 @@ import { systemLines } from "@/lib/activity-system-lines";
 import { readStatus } from "@/lib/status/read";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
-import { formatClockTime } from "./activity-shared";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -17,6 +16,7 @@ import { getActivitySnapshot, getProjectDigest, type DigestWindow } from "@/db/q
 import { getProjects } from "@/db/queries/projects";
 import { eventNeedsAttention, normalizeActivityFilter } from "@/lib/activity-events";
 import { activityHeadline, computeMomentum, summarizeActivity } from "@/lib/activity-summary";
+import { timeAgo } from "@/lib/dates";
 import { projectTitle } from "@/lib/project-display";
 import { ActivityScope } from "./ActivityScope";
 import { ActivityReport } from "./ActivityReport";
@@ -122,7 +122,7 @@ export async function ActivityView({
                 href={line.href}
                 status={line.tone === "warning" ? "negative" : undefined}
                 title={line.text}
-                trailing={formatClockTime(line.at)}
+                trailing={timeAgo(Date.parse(line.at))}
               />
             ))}
           </List>
