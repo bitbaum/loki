@@ -32,7 +32,7 @@ import {
 } from "@/lib/dispatch-card";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
 import { isBuilderChannel } from "@/lib/constants/statuses";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import { RunTrack } from "@/components/projects/RunTrack";
 import { RunLook } from "@/components/projects/RunLook";
 import { FollowUpRows } from "./FollowUps";
@@ -190,7 +190,7 @@ export function DispatchFooter({
         skipped?: { reason: string }[];
       };
       if (!res.ok) {
-        setMoveError(body.error ?? `Could not move it (HTTP ${res.status})`);
+        setMoveError(body.error ?? statusWords(res.status));
         setMoved("idle");
         return;
       }

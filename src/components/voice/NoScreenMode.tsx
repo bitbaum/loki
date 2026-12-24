@@ -15,7 +15,7 @@ import { useNoScreenSettings } from "@/hooks/use-no-screen-settings";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { useSessionTalk, type TalkTarget } from "@/hooks/use-session-talk";
 import { useStudioVoiceStatus } from "@/hooks/use-studio-voice-status";
-import { getJson, postJson } from "@/lib/api/fetch";
+import { getJson, postJson, statusWords } from "@/lib/api/fetch";
 import { parseVoiceCommand } from "@/lib/voice/commands";
 import { composeBriefing, diffSnapshots, type FleetSnapshot } from "@/lib/voice/briefing";
 import {
@@ -242,7 +242,7 @@ export function NoScreenMode({
       const res = await postJson("/api/voice/turn", { text, history: historyRef.current, mode });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+        throw new Error(data.error ?? statusWords(res.status));
       }
       const result = (await res.json()) as VoiceTurnResult;
       if (result.kind === "ask") {

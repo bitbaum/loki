@@ -1,5 +1,6 @@
 "use client";
 
+import { statusWords } from "@/lib/api/fetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, X, ExternalLink, Loader2 } from "lucide-react";
@@ -24,7 +25,7 @@ export function ProposalRow({ proposal }: { proposal: FrontierProposalRow }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(statusWords(res.status));
       router.refresh();
     } catch {
       setError("Failed — try again");

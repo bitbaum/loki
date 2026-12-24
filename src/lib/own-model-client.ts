@@ -1,3 +1,4 @@
+import { statusWords } from "@/lib/api/fetch";
 import type { VendorId } from "@/config/model-vendors";
 
 /**
@@ -32,6 +33,6 @@ export async function ownModelRequest<T>(url: string, method: string, body?: unk
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(data.error ?? statusWords(res.status));
   return data;
 }

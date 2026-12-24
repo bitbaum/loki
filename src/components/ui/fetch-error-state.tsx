@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-react";
 type Props = {
   message?: string;
   /**
-   * Underlying error string (e.g. "Timed out after 15s", "HTTP 500"). Rendered
+   * Underlying error string (e.g. "Timed out after 15s"). Rendered
    * as a smaller subline so the user can distinguish a timeout from a server
    * error from a network drop. Pass useFetch's `error` or `data?.error` here.
    */

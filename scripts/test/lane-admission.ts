@@ -329,7 +329,7 @@ check("the structured hold preserves the reason and presents plain words", () =>
   });
   assert.equal(v.admit, false);
   const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
-  assert.equal(text, "Waiting for a free place: 2 of 2 in use.");
+  assert.equal(text, "Waiting for a free place: 2 of 2 in use, by A and B.");
   // It says whose sessions have the places, and only the reader's own.
   const taken = {
     reason: "working-full" as const,
