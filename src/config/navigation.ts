@@ -531,7 +531,7 @@ export const UNLISTED_PAGE_TITLES: Record<string, string> = {
 // to your own settings, you reach them from your own avatar. Sign out and the
 // private-zone lock live in the menu component itself because they are
 // actions, not destinations.
-export const ACCOUNT_NAV_ITEMS: NavItem[] = [NAV.settings, NAV.download];
+export const ACCOUNT_NAV_ITEMS: NavItem[] = [NAV.settings];
 
 // ─── Marketing pages ─────────────────────────────────────────────────────────
 // Public surface. Not in the sidebar; kept here so the command palette can

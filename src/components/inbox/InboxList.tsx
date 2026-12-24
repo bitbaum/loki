@@ -8,6 +8,7 @@ import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { SessionAnswer } from "./SessionAnswer";
 import { StallAnswer } from "./StallAnswer";
+import { WhatHappened } from "./WhatHappened";
 import { DismissDecision, FailedRunsDecision, ReportDecision, RequestDecision } from "./decisions";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
@@ -244,6 +245,7 @@ export function InboxList() {
         />
         {unread}
         <SentByYou />
+        <WhatHappened />
       </section>
     );
   }
@@ -360,6 +362,7 @@ export function InboxList() {
         </div>
       )}
       <SentByYou />
+      <WhatHappened />
     </section>
   );
 

@@ -20,14 +20,6 @@ export function ComputeMachineCard({
   onOpen: () => void;
 }) {
   const Icon = machine.id === "cloud" ? Cloud : Laptop;
-  const working = machine.sessionRows.filter((s) => s.state === "working").length;
-  const state = !machine.online
-    ? machine.lastSeen
-      ? "Off"
-      : "Never connected"
-    : working
-      ? "Working"
-      : "Online";
   const diskWarn = (machine.diskUsed ?? 0) >= 0.8;
   const action = !machine.online
     ? { label: "Open", onClick: onOpen }
@@ -48,14 +40,21 @@ export function ComputeMachineCard({
         <span
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 text-sm",
-            machine.online ? "text-status-positive" : "text-text-secondary",
+            machine.takesWork ? "text-status-positive" : "text-text-secondary",
           )}
         >
           <span
-            className={cn("ui-dot", machine.online ? "ui-dot-positive" : "ui-dot-neutral")}
+            className={cn(
+              "ui-dot",
+              machine.takesWork
+                ? "ui-dot-positive"
+                : machine.online
+                  ? "ui-dot-warning"
+                  : "ui-dot-neutral",
+            )}
             aria-hidden="true"
           />
-          {state}
+          {machine.online ? machine.stateLine : machine.lastSeen ? "Off" : "Never connected"}
         </span>
       </button>
       <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row">

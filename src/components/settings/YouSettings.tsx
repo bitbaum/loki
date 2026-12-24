@@ -7,6 +7,7 @@ import { APP_DOMAIN } from "@/config/brand";
 import { ProfileSettings } from "./ProfileSettings";
 import { AccountSettings, type AccountSecurity } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { FeedbackButtonSetting } from "./FeedbackButtonSetting";
 
 type Open = "name" | "username" | "photo" | "signin" | null;
 
@@ -128,6 +129,7 @@ export function YouSettings({
       <section>
         <h3 className="ui-settings-part-title mb-2">Look</h3>
         <AppearanceSettings />
+        <FeedbackButtonSetting />
       </section>
     </div>
   );

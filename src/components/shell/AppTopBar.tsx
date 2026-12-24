@@ -6,15 +6,12 @@ import { MessageSquare, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { NotificationsPill } from "./NotificationsPill";
-import { InboxTopCount } from "@/components/inbox/InboxNavCount";
-import { WorkingNowButton } from "./WorkingNowButton";
 import { FeedbackLauncher } from "./FeedbackLauncher";
-import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPill";
 import { AccountMenu } from "@/components/shell/AccountMenu";
-import { TopbarPlanBadge } from "@/components/plan/PlanFacts";
 import { navItemForPath, pageGroupOf, UNLISTED_PAGE_TITLES } from "@/config/navigation";
 import { LOKI_OPEN_EVENT } from "@/lib/client-events";
 import { isProjectPagePath, isProjectWorkspacePath } from "@/lib/navigation";
+import { searchKeys } from "@/lib/search-keys";
 import { useT } from "@/components/i18n/Messages";
 import { navLabel } from "@/lib/i18n/nav";
 
@@ -37,7 +34,8 @@ import { navLabel } from "@/lib/i18n/nav";
  * Not here at any width: the Sessions drawer's icon. It opened a list of every
  * project's session — the Terminal page again, one click away in the rail —
  * and was the one icon in the bar whose meaning nobody could guess. The bar
- * is search · live state · bell · avatar (DD-19, DLE-13).
+ * is search · Ask Loki · bell · avatar (DD-19, DLE-13). Which machine works or
+ * is off is at the foot of the sidebar, and the plan is in the account menu.
  */
 export function AppTopBar({
   feedbackWidget = false,
@@ -48,8 +46,6 @@ export function AppTopBar({
   const { setOpen } = useCommandPalette();
   const pathname = usePathname();
   const t = useT();
-  const platformHint =
-    typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
   // The page's name: the label the sidebar and the More sheet use. Pages
   // outside the nav config (sign-in, /u/<username>) get none rather than a
@@ -95,7 +91,7 @@ export function AppTopBar({
       >
         <Search className="h-3.5 w-3.5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <span className="ui-app-topbar-search-label">{t("shell.searchWhat")}</span>
-        <kbd className="ui-palette-kbd ml-auto">{platformHint}</kbd>
+        <kbd className="ui-palette-kbd ml-auto">{searchKeys()}</kbd>
       </button>
       <div className="ui-app-topbar-right">
         <button
@@ -107,8 +103,6 @@ export function AppTopBar({
         >
           <Search className="h-5 w-5" aria-hidden="true" />
         </button>
-        <FleetRunnerStatusPill />
-        <WorkingNowButton />
         <FeedbackLauncher enabled={feedbackWidget} />
         {/* Loki beside the page you are on. The Loki page and the Terminal hold
             their own chat, and a project's page asks from its own header. */}
@@ -123,12 +117,9 @@ export function AppTopBar({
             <MessageSquare className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
-        {/* How many decisions wait: the Inbox's own count, one tap from it. */}
-        <InboxTopCount />
+        {/* How many decisions wait: the Inbox's own count, on the bell. */}
         <NotificationsPill />
         <TopbarActionSlot />
-        {/* Which plan, and one way up: from md up; on a phone it is in the account menu. */}
-        <TopbarPlanBadge />
         <AccountMenu />
       </div>
     </header>

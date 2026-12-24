@@ -47,11 +47,20 @@ function systemLine(n: number): string {
  * (lib/alerts/relevance) sits under "Earlier", which the bell does not count,
  * and one tap clears the lot.
  */
-export function NotificationPanel({ onClose, titleId }: { onClose: () => void; titleId?: string }) {
+export function NotificationPanel({
+  onClose,
+  titleId,
+  happenedOnly = false,
+}: {
+  onClose: () => void;
+  titleId?: string;
+  /** Opened from the Inbox itself, whose lines are not said again. */
+  happenedOnly?: boolean;
+}) {
   const t = useT();
   const { data, loading, error, refetch } = useFetch<{ alerts: BellRow[] }>("/api/alerts");
   // What needs you: the Inbox's own list, its first lines (sheets u-bell-*).
-  const { inbox, loading: reading, failed } = useInbox();
+  const { inbox, loading: reading, failed } = useInbox(!happenedOnly);
   const needs = inbox ? bellLines(inbox) : null;
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [clearing, setClearing] = useState(false);
@@ -87,9 +96,11 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
       <header className="ui-notification-header">
         <div className="min-w-0 flex-1">
           <h2 id={headingId} className="ui-notification-title">
-            {bellTitle(inbox && !failed ? inbox.total : null)}
+            {happenedOnly
+              ? t("bell.whatHappened")
+              : bellTitle(inbox && !failed ? inbox.total : null)}
           </h2>
-          <p className="ui-notification-sub">{BELL_COUNTS}</p>
+          {!happenedOnly && <p className="ui-notification-sub">{BELL_COUNTS}</p>}
         </div>
         <button
           type="button"
@@ -109,34 +120,41 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
           if (isLink(e.target)) onClose();
         }}
       >
-        {/* The Inbox's first lines, then the way to the rest. */}
-        {reading && !inbox && !failed && (
-          <p className="ui-notification-quiet">{t("bell.loading")}</p>
+        {!happenedOnly && (
+          <>
+            {/* The Inbox's first lines, then the way to the rest. */}
+            {reading && !inbox && !failed && (
+              <p className="ui-notification-quiet">{t("bell.loading")}</p>
+            )}
+            {failed && !inbox && <p className="ui-notification-quiet">{t("bell.inboxFailed")}</p>}
+            {needs && needs.lines.length > 0 && (
+              <List aria-label={t("bell.needsYou")}>
+                {needs.lines.map((line) => (
+                  <ListRow
+                    key={line.id}
+                    href={line.href}
+                    title={line.title}
+                    secondary={line.secondary}
+                    status={line.tone}
+                  />
+                ))}
+              </List>
+            )}
+            {needs && needs.lines.length === 0 && (
+              <p className="ui-notification-quiet">{t("bell.nothing")}</p>
+            )}
+            <Link href="/inbox" className="ui-btn-primary ui-notification-open">
+              {t("bell.openInbox", { more: needs?.more ?? 0 })}
+            </Link>
+          </>
         )}
-        {failed && !inbox && <p className="ui-notification-quiet">{t("bell.inboxFailed")}</p>}
-        {needs && needs.lines.length > 0 && (
-          <List aria-label={t("bell.needsYou")}>
-            {needs.lines.map((line) => (
-              <ListRow
-                key={line.id}
-                href={line.href}
-                title={line.title}
-                secondary={line.secondary}
-                status={line.tone}
-              />
-            ))}
-          </List>
-        )}
-        {needs && needs.lines.length === 0 && (
-          <p className="ui-notification-quiet">{t("bell.nothing")}</p>
-        )}
-        <Link href="/inbox" className="ui-btn-primary ui-notification-open">
-          {t("bell.openInbox", { more: needs?.more ?? 0 })}
-        </Link>
 
         {/* What happened: notices, uncounted. They were the bell's number. */}
-        {data && (current.length > 0 || earlier.length > 0 || onSystem > 0) && (
+        {!happenedOnly && data && (current.length > 0 || earlier.length > 0 || onSystem > 0) && (
           <SectionHeading title={t("bell.whatHappened")} />
+        )}
+        {happenedOnly && data && current.length + earlier.length + onSystem === 0 && (
+          <p className="ui-notification-quiet">{t("bell.nothingHappened")}</p>
         )}
         {loading && !data && <p className="ui-notification-quiet">{t("bell.loading")}</p>}
 

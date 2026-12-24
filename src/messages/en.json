@@ -177,6 +177,7 @@
     "nothing": "Nothing in the Inbox needs you.",
     "openInbox": "{more, plural, =0 {Open Inbox} other {Open Inbox · # more}}",
     "whatHappened": "What happened",
+    "nothingHappened": "Nothing new happened.",
     "failed": "Notifications did not load.",
     "tryAgain": "Try again",
     "earlier": "Earlier",

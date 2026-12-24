@@ -313,7 +313,34 @@ export function filterPaletteEntries(input: {
     icon: null,
     href: null,
   };
-  return [...matches, askRow];
+  return [...groupedByKind(matches), askRow];
+}
+
+const GROUP_LABEL: Record<PaletteEntry["kind"], string> = {
+  nav: "Pages",
+  project: "Projects",
+  session: "Sessions",
+  machine: "Compute",
+  inbox: "Inbox",
+  "agent-prompt": "Prompts",
+  "prompt-template": "Prompts",
+  "run-command": "Ask Loki",
+  "pick-project": "Projects",
+};
+
+/** What kind of thing a row is, as the heading over its group says it. */
+export const paletteGroup = (row: PaletteRow): string => GROUP_LABEL[row.kind];
+
+/** The same kind together, the kind of the best match first and best first
+ *  inside each: the first row, which Enter opens, stays the best match. */
+function groupedByKind(rows: PaletteRow[]): PaletteRow[] {
+  const groups = new Map<string, PaletteRow[]>();
+  for (const row of rows) {
+    const group = groups.get(paletteGroup(row));
+    if (group) group.push(row);
+    else groups.set(paletteGroup(row), [row]);
+  }
+  return [...groups.values()].flat();
 }
 
 /**

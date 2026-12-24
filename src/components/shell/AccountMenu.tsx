@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BarChart3, Eye, EyeOff, LifeBuoy, Lock, Settings } from "lucide-react";
+import { BarChart3, LifeBuoy, Lock, Settings } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { AccountMenu as SharedAccountMenu, type AccountGroup } from "@bitbaum/accountkit";
-import { ACCOUNT_NAV_ITEMS, avatarMenu } from "@/config/navigation";
+import { avatarMenu } from "@/config/navigation";
 import { useStatus } from "@/hooks/use-status";
 import { ROUTES } from "@/config/auth";
 import { usePrivateZone } from "@/hooks/use-private-zone";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { HelpPanel } from "@/components/shell/HelpPanel";
-import { useFeedbackButton } from "@/hooks/use-feedback-button";
 import { openFeedback } from "@/lib/open-feedback";
 import { useRouter } from "next/navigation";
 import { MenuPlanBadge } from "@/components/plan/PlanFacts";
@@ -21,7 +20,7 @@ import { MenuPlanBadge } from "@/components/plan/PlanFacts";
  *
  * The menu itself is @bitbaum/accountkit, the one account menu every product
  * shares. This file only adapts Loki to it: who is signed in (NextAuth), the
- * places that belong under "you" (ACCOUNT_NAV_ITEMS), the private-zone lock,
+ * places that belong under "you" (avatarMenu), the private-zone lock,
  * and the Appearance switch. Behaviour — 44px target, Escape from anywhere,
  * arrow keys, a photo with a fallback, a sign-out that says when it FAILED —
  * lives in the package and is fixed there, for every product at once.
@@ -42,7 +41,6 @@ export function AccountMenu() {
   const { data: session } = useSession();
   const { configured, unlocked, lock } = usePrivateZone();
   const user = session?.user;
-  const feedbackButton = useFeedbackButton();
   const router = useRouter();
 
   const { status } = useStatus();
@@ -126,42 +124,6 @@ export function AccountMenu() {
               },
             ]
           : []),
-        // Loki Desktop: here until Machines has its "Add a machine" (R12).
-        ...ACCOUNT_NAV_ITEMS.filter((item) => item.id !== "settings").map((item) => {
-          const Icon = item.icon;
-          return {
-            id: item.id,
-            label: item.label,
-            href: item.href,
-            icon: <Icon className="h-4 w-4" aria-hidden="true" />,
-          };
-        }),
-      ],
-    },
-    {
-      id: "help",
-      items: [
-        // The one place to switch the floating feedback button off and on
-        // again, named for what it does. Only offered while there is a widget
-        // to switch; the widget's own menu flips the same stored choice.
-        ...(feedbackButton.hidden === null
-          ? []
-          : [
-              {
-                id: "feedback-button",
-                // Named by what it looks like: nobody could point at "the
-                // feedback button" — it is the spiral in the top bar.
-                label: feedbackButton.hidden
-                  ? "Show the spiral (feedback) in the top bar"
-                  : "Hide the spiral (feedback) from the top bar",
-                icon: feedbackButton.hidden ? (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ),
-                onSelect: () => feedbackButton.setHidden(!feedbackButton.hidden),
-              },
-            ]),
       ],
     },
   ];
