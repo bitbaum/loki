@@ -189,6 +189,45 @@ $redirect {
 VHOST
 }
 
+# ---------------------------------------------------- does a domain point here
+# Shared by attach-domain.sh (a site in the register) and attach-preview-host.sh
+# (a site that is a folder), so both refuse a domain by the same rule.
+
+# resolve <type> <host> — addresses, one per line. FAKE_DNS ("host TYPE addr"
+# lines) stands in for the resolver in tests. getent follows CNAMEs, which is
+# what we want: www → <slug>.orangecat.ch → this box counts as pointing here.
+resolve() {
+  if [ -n "${FAKE_DNS+x}" ]; then
+    awk -v h="$2" -v t="$1" '$1 == h && $2 == t { print $3 }' <<<"$FAKE_DNS"
+    return 0
+  fi
+  local db=ahostsv4; [ "$1" = AAAA ] && db=ahostsv6
+  getent "$db" "$2" 2>/dev/null | awk '{print $1}' | sort -u
+}
+# points_here <host> — every A record is this box and no AAAA points elsewhere.
+points_here() {
+  local a aaaa
+  a=$(resolve A "$1"); aaaa=$(resolve AAAA "$1" | grep -v '^::ffff:' || true)
+  [ -n "$a" ] || return 1
+  [ -z "$(grep -vx "$HETZNER_IP" <<<"$a")" ] || return 1
+  if [ -n "$aaaa" ]; then
+    [ -n "${BOX_IPV6:-}" ] && [ -z "$(grep -vx "$BOX_IPV6" <<<"$aaaa")" ] || return 2
+  fi
+  return 0
+}
+
+# wait_for_site <host> — a certificate is issued on the first request after the
+# reload; give it a minute. Any HTTP answer below 500 is the site.
+wait_for_site() {
+  local code=""
+  for _ in $(seq 1 12); do
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$1/" 2>/dev/null || true)
+    [[ "$code" =~ ^[1-4][0-9][0-9]$ ]] && { echo "  answering (HTTP $code)"; return 0; }
+    sleep 5
+  done
+  return 1
+}
+
 # preview_vhost <label> <host> <port> — the apps.d file that makes a prospect
 # preview the whole of its own address: <label>.orangecat.ch serves Loki's
 # /p/<label>/ as if it were the site's root, behind the same access code.

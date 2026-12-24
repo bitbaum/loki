@@ -89,29 +89,6 @@ for h in "${current[@]}"; do
   is_base_host "$h" "$BASE" && base_hosts="${base_hosts:+$base_hosts,}$h"
 done
 
-# resolve <type> <host> — addresses, one per line. FAKE_DNS ("host TYPE addr"
-# lines) stands in for the resolver in tests. getent follows CNAMEs, which is
-# what we want: www → <slug>.orangecat.ch → this box counts as pointing here.
-resolve() {
-  if [ -n "${FAKE_DNS+x}" ]; then
-    awk -v h="$2" -v t="$1" '$1 == h && $2 == t { print $3 }' <<<"$FAKE_DNS"
-    return 0
-  fi
-  local db=ahostsv4; [ "$1" = AAAA ] && db=ahostsv6
-  getent "$db" "$2" 2>/dev/null | awk '{print $1}' | sort -u
-}
-# points_here <host> — every A record is this box and no AAAA points elsewhere.
-points_here() {
-  local a aaaa
-  a=$(resolve A "$1"); aaaa=$(resolve AAAA "$1" | grep -v '^::ffff:' || true)
-  [ -n "$a" ] || return 1
-  [ -z "$(grep -vx "$HETZNER_IP" <<<"$a")" ] || return 1
-  if [ -n "$aaaa" ]; then
-    [ -n "${BOX_IPV6:-}" ] && [ -z "$(grep -vx "$BOX_IPV6" <<<"$aaaa")" ] || return 2
-  fi
-  return 0
-}
-
 if [ "$DETACH" = 1 ]; then
   [ -n "$base_hosts" ] || {
     echo "✗ '$SLUG' has no $BASE address to fall back to — detaching would take it off the air." >&2
@@ -182,19 +159,12 @@ fi
 echo "→ box (Caddy vhost)"
 bash "$HERE/sync-infra.sh" "$SLUG"
 
-# The certificate is issued on the first request after the reload; give it a
-# minute before calling it a failure. Any HTTP answer below 500 is the site.
 echo "→ https://$CANONICAL"
-for _ in $(seq 1 12); do
-  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$CANONICAL/" 2>/dev/null || true)
-  if [[ "$code" =~ ^[1-4][0-9][0-9]$ ]]; then
-    say "answering (HTTP $code)"
-    echo "LIVE_URL=https://$CANONICAL"
-    exit 0
-  fi
-  sleep 5
-done
-echo "⚠ https://$CANONICAL is not answering yet (last: ${code:-no response}). The register and Caddy are updated;" >&2
+if wait_for_site "$CANONICAL"; then
+  echo "LIVE_URL=https://$CANONICAL"
+  exit 0
+fi
+echo "⚠ https://$CANONICAL is not answering yet. The register and Caddy are updated;" >&2
 echo "  the certificate may still be in flight. Check again in a few minutes." >&2
 echo "LIVE_URL=https://$CANONICAL"
 exit 4
