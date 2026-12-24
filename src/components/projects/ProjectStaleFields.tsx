@@ -29,9 +29,45 @@ export function ProjectStaleFields({
   const [draft, setDraft] = useState("");
   const [walking, setWalking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The field just removed, so taking it out by mistake costs nothing. */
+  const [removed, setRemoved] = useState<StaleField | null>(null);
 
   const open = fields.filter((f) => !done.has(f.key));
-  if (fields.length === 0) return null;
+  if (fields.length === 0 && !removed) return null;
+
+  const undo = async () => {
+    if (!removed) return;
+    setBusy(removed.key);
+    setError(null);
+    try {
+      const res = await setAttr(base, removed.key, removed.value);
+      if (!res.ok) throw new Error("not saved");
+      setRemoved(null);
+      router.refresh();
+    } catch {
+      setError(`${removed.label} was not put back. Try again.`);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const undoLine = removed && (
+    <p className="ui-stale-clear" role="status">
+      {removed.label} was removed.
+      <button
+        type="button"
+        className="ui-btn-ghost min-h-11"
+        disabled={busy === removed.key}
+        onClick={() => void undo()}
+      >
+        Undo
+      </button>
+    </p>
+  );
+  const problem = error && (
+    <p className="text-sm text-status-warning" role="alert">
+      {error}
+    </p>
+  );
   if (open.length === 0) {
     return (
       <section className="ui-stale" aria-label="Profile fields reviewed">
@@ -39,6 +75,8 @@ export function ProjectStaleFields({
           <Check className="h-4 w-4 text-status-positive" aria-hidden="true" />
           Every field is reviewed. Nothing is marked as possibly stale.
         </p>
+        {undoLine}
+        {problem}
       </section>
     );
   }
@@ -56,6 +94,7 @@ export function ProjectStaleFields({
       if (!res.ok) throw new Error("not saved");
       setDone((prev) => new Set(prev).add(field.key));
       setEditing(null);
+      setRemoved(what === "remove" ? field : null);
       router.refresh();
     } catch {
       setError(`${field.label} was not saved. Try again.`);
@@ -84,11 +123,8 @@ export function ProjectStaleFields({
         These have not been changed or confirmed for a month. An AI tool is told so, and trusts them
         less. Say which are still true.
       </p>
-      {error && (
-        <p className="text-sm text-status-warning" role="alert">
-          {error}
-        </p>
-      )}
+      {undoLine}
+      {problem}
       <ul className="ui-stale-list">
         {shown.map((field) => (
           <li key={field.key} className="ui-stale-item">

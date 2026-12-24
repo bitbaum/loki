@@ -123,6 +123,17 @@ check("a long value is passed whole rather than clipped mid-sentence", () => {
   );
 });
 
+check("each says when it was changed, and an undated one says that", () => {
+  const now = Date.parse("2026-12-24T03:20:00Z");
+  const lines = operatorAddedContextLines(
+    { supplier: "Anna", tone: "Plain" },
+    { supplier: { changedAt: "2026-12-20T08:00:00Z", reviewedAt: null } },
+    now,
+  );
+  assert(lines.includes("- Supplier: Anna (changed 20 Dec 2026, 09:00)"), JSON.stringify(lines));
+  assert(lines.includes("- Tone: Plain (not dated; may be stale)"), JSON.stringify(lines));
+});
+
 check("output order is stable, so an unchanged profile yields an unchanged prompt", () => {
   const a = operatorAddedContextLines({ zebra: "1", alpha: "2", middle: "3" });
   const b = operatorAddedContextLines({ middle: "3", zebra: "1", alpha: "2" });

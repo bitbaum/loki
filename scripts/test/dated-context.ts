@@ -9,6 +9,7 @@ import {
   lastConfirmedAt,
   mayBeStale,
 } from "../../src/lib/context-packet/dated";
+import { cutAtLine } from "../../src/lib/context-packet/cut";
 
 const now = Date.parse("2026-12-10T22:40:00Z");
 const june = "2026-06-27T12:02:00Z";
@@ -47,4 +48,10 @@ assert.equal(mayBeStale({ changedAt: at(STALE_AFTER_DAYS), reviewedAt: null }, n
 assert.equal(mayBeStale({ changedAt: at(STALE_AFTER_DAYS + 1), reviewedAt: null }, now), true);
 // The owner sets the limit.
 assert.equal(mayBeStale({ changedAt: at(10), reviewedAt: null }, now, 7), true);
+
+// Cut to a budget at a line's end, and said; within the budget nothing changes.
+assert.equal(cutAtLine("one\ntwo", 9), "one\ntwo");
+const cut = cutAtLine(Array.from({ length: 40 }, (_, i) => `- line ${i} is whole`).join("\n"), 200);
+assert.ok(cut.length <= 200);
+assert.match(cut, /is whole\n\(More project context was left out/);
 console.log("dated-context: ok");
