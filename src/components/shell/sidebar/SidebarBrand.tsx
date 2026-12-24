@@ -16,7 +16,7 @@ export function SidebarBrand({
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
-    <div className="ui-sidebar-section border-b border-border-subtle">
+    <div className="ui-sidebar-section">
       <div
         className={
           // The folded rail is 80px: mark and control side by side ran past

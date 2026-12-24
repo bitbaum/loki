@@ -547,7 +547,7 @@ async function main() {
       await page.getByText("Not reported").first().waitFor();
       assert.equal(await page.locator(".ui-machine-care").count(), 0);
 
-      if (view.width >= 768) {
+      if (view.width >= 1024) {
         await stage.mount(page, "foot", {});
         await page.locator(".ui-sidebar-machine").first().waitFor();
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();

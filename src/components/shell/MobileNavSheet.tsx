@@ -16,6 +16,7 @@ import {
 import { signOut, useSession } from "next-auth/react";
 import { PRIVATE_NAV_ITEMS, moreSheet, type NavItem } from "@/config/navigation";
 import { ROUTES } from "@/config/auth";
+import { SheetGrip } from "@/components/ui/sheet-grip";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { isCurrentPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,16 @@ const MENU_ICON: Record<string, LucideIcon> = {
   look: Moon,
   help: LifeBuoy,
 };
+
+/** Rows that answer the same question share a ground: where work runs, the
+ *  owner's own places, then the app itself. */
+const ROW_GROUP: Record<string, number> = { compute: 0, activity: 0, business: 1, private: 1 };
+
+function groupRows<T extends { id: string }>(rows: readonly T[]): T[][] {
+  return [0, 1, 2]
+    .map((group) => rows.filter((row) => (ROW_GROUP[row.id] ?? 2) === group))
+    .filter((group) => group.length > 0);
+}
 
 export function MobileNavSheet({
   pathname,
@@ -123,6 +134,7 @@ export function MobileNavSheet({
         aria-label={t("shell.more")}
         data-fc-place="hidden"
       >
+        <SheetGrip sheet={sheetRef} onClose={onClose} />
         {/* Who is signed in, first: a person knows whose menu they opened
             before they act (PRD 4.2, reason 1). */}
         <div className="ui-mobile-nav-sheet-header">
@@ -145,117 +157,123 @@ export function MobileNavSheet({
         </div>
 
         <div className="ui-mobile-nav-sheet-scroll">
-          <div className="space-y-1 px-3 pb-2">
-            {rows.map((entry) => {
-              const Icon = MENU_ICON[entry.id] ?? Settings;
-              const icon = (
-                <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-              );
-              if (entry.id === "look") {
-                return (
-                  <div key={entry.id} className="ui-mobile-nav-row">
-                    {icon}
-                    <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
-                    <ThemeToggle variant="cycle" showLabel />
-                  </div>
+          {groupRows(rows).map((group) => (
+            <div key={group[0]!.id} className="ui-mobile-nav-group">
+              {group.map((entry) => {
+                const Icon = MENU_ICON[entry.id] ?? Settings;
+                const icon = (
+                  <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
                 );
-              }
-              if (entry.id === "help" && onHelp) {
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="ui-mobile-nav-row w-full"
-                    onClick={() => {
-                      onClose();
-                      onHelp();
-                    }}
+                if (entry.id === "look") {
+                  return (
+                    <div key={entry.id} className="ui-mobile-nav-row">
+                      {icon}
+                      <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
+                      <ThemeToggle variant="cycle" showLabel />
+                    </div>
+                  );
+                }
+                if (entry.id === "help" && onHelp) {
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="ui-mobile-nav-row w-full"
+                      onClick={() => {
+                        onClose();
+                        onHelp();
+                      }}
+                    >
+                      {icon}
+                      <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
+                    </button>
+                  );
+                }
+                const href = entry.href ?? "#";
+                const current = isCurrentPath(pathname, href);
+                const row = (
+                  <Link
+                    href={href}
+                    onClick={onClose}
+                    className={cn("ui-mobile-nav-row", current && "ui-mobile-nav-row-active")}
+                    aria-current={current ? "page" : undefined}
                   >
                     {icon}
                     <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
-                  </button>
-                );
-              }
-              const href = entry.href ?? "#";
-              const current = isCurrentPath(pathname, href);
-              const row = (
-                <Link
-                  href={href}
-                  onClick={onClose}
-                  className={cn("ui-mobile-nav-row", current && "ui-mobile-nav-row-active")}
-                  aria-current={current ? "page" : undefined}
-                >
-                  {icon}
-                  <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
-                  {entry.id === "compute" && needCare > 0 && (
-                    <span className="ui-mobile-nav-note">
-                      {t("shell.needCare", { count: needCare })}
-                    </span>
-                  )}
-                  {entry.id === "private" && (
-                    <span className="ui-mobile-nav-note">
-                      {privateLocked
-                        ? t("shell.privateLocked")
-                        : configured
-                          ? t("shell.privateOpen")
-                          : t("shell.privateSetPin")}
-                    </span>
-                  )}
-                  {entry.id === "business" && (
-                    <span className="ui-mobile-nav-note">{t("shell.ownerOnly")}</span>
-                  )}
-                </Link>
-              );
-              if (entry.id === "compute") {
-                return (
-                  <div key={entry.id}>
-                    {row}
-                    {/* The same lines as the sidebar's foot on a computer:
-                        each machine by its own name, from the one status model. */}
-                    {(status?.machines.length ?? 0) > 0 && (
-                      <ul className="ui-mobile-nav-machines">
-                        {status!.machines.map((m) => (
-                          <li key={m.channel}>
-                            <span
-                              className={cn("ui-dot", m.on ? "ui-dot-positive" : "ui-dot-neutral")}
-                              aria-hidden="true"
-                            />
-                            <span className="min-w-0 truncate">
-                              {m.name ?? t("shell.computerWithNoName")} · {machineMenuLine(m)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                    {entry.id === "compute" && needCare > 0 && (
+                      <span className="ui-mobile-nav-note">
+                        {t("shell.needCare", { count: needCare })}
+                      </span>
                     )}
-                  </div>
+                    {entry.id === "private" && (
+                      <span className="ui-mobile-nav-note">
+                        {privateLocked
+                          ? t("shell.privateLocked")
+                          : configured
+                            ? t("shell.privateOpen")
+                            : t("shell.privateSetPin")}
+                      </span>
+                    )}
+                    {entry.id === "business" && (
+                      <span className="ui-mobile-nav-note">{t("shell.ownerOnly")}</span>
+                    )}
+                  </Link>
                 );
-              }
-              if (entry.id === "private" && configured && unlocked) {
-                // Open: the places behind the PIN, under the row that names them.
-                return (
-                  <div key={entry.id}>
-                    {row}
-                    <div className="space-y-1 pl-8">
-                      {PRIVATE_NAV_ITEMS.map((item) => (
-                        <MobileNavRow
-                          key={item.id}
-                          item={item}
-                          pathname={pathname}
-                          onNavigate={onClose}
-                        />
-                      ))}
+                if (entry.id === "compute") {
+                  return (
+                    <div key={entry.id}>
+                      {row}
+                      {/* The same lines as the sidebar's foot on a computer:
+                        each machine by its own name, from the one status model. */}
+                      {(status?.machines.length ?? 0) > 0 && (
+                        <ul className="ui-mobile-nav-machines">
+                          {status!.machines.map((m) => (
+                            <li key={m.channel}>
+                              <span
+                                className={cn(
+                                  "ui-dot",
+                                  m.on ? "ui-dot-positive" : "ui-dot-neutral",
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 truncate">
+                                {m.name ?? t("shell.computerWithNoName")} · {machineMenuLine(m)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  </div>
-                );
-              }
-              return <div key={entry.id}>{row}</div>;
-            })}
-          </div>
+                  );
+                }
+                if (entry.id === "private" && configured && unlocked) {
+                  // Open: the places behind the PIN, under the row that names them.
+                  return (
+                    <div key={entry.id}>
+                      {row}
+                      <div className="ps-8">
+                        {PRIVATE_NAV_ITEMS.map((item) => (
+                          <MobileNavRow
+                            key={item.id}
+                            item={item}
+                            pathname={pathname}
+                            onNavigate={onClose}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+                return <div key={entry.id}>{row}</div>;
+              })}
+            </div>
+          ))}
 
-          <div className="px-3 pb-2">
+          {/* Last and apart, so it is not tapped by accident. */}
+          <div className="ui-mobile-nav-group">
             <button
               type="button"
-              className="ui-mobile-nav-row ui-mobile-nav-row-apart w-full"
+              className="ui-mobile-nav-row w-full"
               onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
             >
               <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />

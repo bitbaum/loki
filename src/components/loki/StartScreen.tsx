@@ -68,7 +68,7 @@ export function StartScreen({
   onBrowseAll: () => void;
   /** A "Build next" suggestion was tapped: send it, scoped to its project. */
   onBuild: (prompt: string, project: string | null) => void;
-  /** The rail is pinned. From 768px up it is on screen, listing these very
+  /** The rail is pinned. From 1024px up it is on screen, listing these very
    *  threads, so "Recent" is hidden there. */
   railPinned: boolean;
 }) {

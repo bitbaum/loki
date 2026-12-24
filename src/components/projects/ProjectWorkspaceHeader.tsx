@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, MessageSquare, Pencil } from "lucide-react";
+import { MessageSquare, Pencil } from "lucide-react";
 import { PageAction, PageActionButton } from "@/components/ui/page-action";
+import { ScreenBack } from "@/components/ui/page-back";
 import { patchJson } from "@/lib/api/fetch";
 import { rememberFleetProject } from "@/lib/fleet-context";
 import { trackUsage } from "@/lib/usage/track";
@@ -63,10 +63,7 @@ export function ProjectWorkspaceHeader({
   return (
     <header className="ui-project-header">
       <PushedDetail active />
-      <Link href="/projects" className="ui-page-back">
-        <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        Projects
-      </Link>
+      <ScreenBack href="/projects" label="Projects" />
       <div className="ui-project-title-row">
         <div className="min-w-0 flex-1">
           {readonly ? (
