@@ -167,6 +167,7 @@ const PAGES = [
   "/prompts",
   "/activity",
   "/compute/health",
+  "/compute/machines/cloud",
   "/compute/more",
   "/compute/ai",
   "/compute/speed",

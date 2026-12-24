@@ -49,7 +49,8 @@ const names = {
   botsmann: { title: "Botsmann", id: "p3" },
   heidi: { title: "Heidi", id: "p4" },
 };
-const props = { events, filter: "all", digestWindow: "day", projectKey: null, names };
+const machines = { cloud: "Loki Cloud", local: "g-latitudee7470" };
+const props = { events, filter: "all", digestWindow: "day", projectKey: null, names, machines };
 const WALK_DIR = process.env.WALK_DIR;
 
 /** Phone draws list rows; a computer draws the table. Read whichever is on screen. */

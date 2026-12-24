@@ -107,7 +107,7 @@ export type RunSource = {
     lastStep?: unknown;
     blocked?: unknown;
     /** The machine that took the run, recorded at its acknowledgement. */
-    ranOn?: { channel?: unknown; hostname?: unknown } | null;
+    ranOn?: { channel?: unknown; hostname?: unknown; computer?: unknown } | null;
     oneOffChannel?: unknown;
   } | null;
   startedAt: Date;

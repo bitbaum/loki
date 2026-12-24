@@ -100,14 +100,17 @@ export async function forgetMachine(userId: string, machineId: string): Promise<
           isNull(machineShares.revokedAt),
         ),
       );
-    await tx.delete(runtimeSnapshots).where(
-      and(
-        eq(runtimeSnapshots.userId, userId),
-        eq(runtimeSnapshots.channel, row.channel),
-        // A report with no id in it came from the runner that sends none.
-        sql`coalesce(${runtimeSnapshots.machine}->'capacity'->>'machine_id', ${legacyMachineId(row.channel)}) = ${machineId}`,
-      ),
-    );
+    // A report with no id in it came from the runner that sends none.
+    const unsaid = legacyMachineId(row.channel);
+    await tx
+      .delete(runtimeSnapshots)
+      .where(
+        and(
+          eq(runtimeSnapshots.userId, userId),
+          eq(runtimeSnapshots.channel, row.channel === "cloud" ? "cloud" : "local"),
+          sql`coalesce(${runtimeSnapshots.machine}->'capacity'->>'machine_id', ${unsaid}) = ${machineId}`,
+        ),
+      );
     return true;
   });
 }
