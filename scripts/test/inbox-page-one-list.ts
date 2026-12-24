@@ -17,7 +17,7 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 // 1. The page.
 const page = read("src/app/(app)/inbox/page.tsx");
-const drawn = [...page.matchAll(/<([A-Z]\w+)/g)].map((m) => m[1]);
+const drawn = [...page.matchAll(/(?<!\w)<([A-Z]\w+)/g)].map((m) => m[1]);
 assert.deepEqual(
   drawn.sort(),
   ["InboxList", "MorningBrief", "PageLayout", "PullToRefresh"],

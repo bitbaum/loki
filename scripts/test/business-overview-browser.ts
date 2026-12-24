@@ -21,7 +21,12 @@ const WALK_DIR = process.env.WALK_DIR;
     path.join(__dirname, "../../src/app/(app)/admin/[[...screen]]/page.tsx"),
     "utf8",
   );
-  const gate = page.indexOf("if (!isOperatorUser(viewer)) notFound();");
+  const gate = page.indexOf("if (!lokiBusiness.mayOpen(viewer)) notFound();");
+  assert.match(
+    readFileSync(path.join(__dirname, "../../src/lib/admin/adapter.ts"), "utf8"),
+    /mayOpen: \(viewer\) => isOperatorUser\(viewer\)/,
+    "and that gate is the operator check",
+  );
   assert.ok(gate > 0, "the page refuses anyone who is not the operator");
   for (const read of ["loadAdminMetrics(", "waitlistCounts(", "<RevenueCard", "<PlansCard"]) {
     assert.ok(page.indexOf(read) > gate, `${read} comes after the gate`);

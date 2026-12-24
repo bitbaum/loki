@@ -8,7 +8,6 @@ import { ComputeMeter } from "./ComputeMeter";
 import { MissingAiTools } from "./MissingAiTools";
 import { WhereFrom } from "@/components/ui/where-from";
 import { healCheckWords } from "@/lib/heal-check";
-import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -27,20 +26,14 @@ export function ComputeMachineCard({
 }) {
   const [all, setAll] = useState(false);
   const Icon = machine.id === "cloud" ? Cloud : machine.server ? Server : Laptop;
-  const working = machine.sessionsUnread
-    ? (machine.placesTaken ?? 0) > 0
-    : machine.sessionRows.some((s) => s.state === "working");
   // Reporting with its connection down takes no work: never a green light.
   const waits = machine.online && !machine.takesWork;
-  const state = !machine.online
-    ? machine.lastSeen
+  // Off says since when: "Off" alone reads the same after a minute and a month.
+  const state = machine.online
+    ? machine.stateLine
+    : machine.lastSeen
       ? `Off · ${timeAgo(Date.parse(machine.lastSeen))}`
-      : "Never connected"
-    : waits
-      ? MACHINE_NOT_CONNECTED
-      : working
-        ? "Working"
-        : "Online";
+      : "Never connected";
   const rows = all ? machine.sessionRows : machine.sessionRows.slice(0, SESSIONS_SHOWN);
   const diskWarn = (machine.diskUsed ?? 0) >= 0.8;
   const action = !machine.online
@@ -72,7 +65,7 @@ export function ComputeMachineCard({
             )}
             aria-hidden="true"
           />
-          {machine.online ? machine.stateLine : machine.lastSeen ? "Off" : "Never connected"}
+          {state}
         </span>
       </button>
       <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row">

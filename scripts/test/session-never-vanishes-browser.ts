@@ -209,7 +209,7 @@ async function main() {
   assert.match(phoneText, /Loki · Untitled session/);
   assert.match(phoneText, /Loki · Make Loki the place/);
   assert.doesNotMatch(phoneText, /fc\/32ce015b/);
-  assert.match(phoneText, /folder unknown/);
+  assert.doesNotMatch(phoneText, /folder unknown/);
   assert.match(phoneText, /today \d{2}:\d{2}|yesterday \d{2}:\d{2}/);
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.doesNotMatch(phoneText, /Substrata · Continue draft PR substrata#431 \(branch/);

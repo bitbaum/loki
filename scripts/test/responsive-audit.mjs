@@ -221,6 +221,7 @@ const PUBLIC_PAGES = [
   "/waitlist",
   "/waitlist/confirm",
   "/waitlist/leave",
+  "/unsubscribe",
   // Where an invite link's address bar lands; with no invite cookie it is the
   // "open your link again" card (Skif DLE-24 S8).
   "/invite",
@@ -316,6 +317,7 @@ export const NOT_MEASURED = {
     "needs a live invitation in the httpOnly invite cookie (the OAuth-mismatch confirm step)",
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
+  "/invite/machine/[token]": "needs a live invitation to a computer, and sharing switched on",
   "/reset-password/[token]": "needs a live password-reset token",
   "/verify-email/[token]": "needs a live email-verification token",
   "/share/project/[token]": "needs a share token minted for one project",

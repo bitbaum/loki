@@ -78,9 +78,14 @@ async function main() {
     // Closed until it is asked for; this end is older than two days.
     await page.getByRole("button", { name: /^Earlier · 1$/ }).click();
     const earlier = await page.locator("body").innerText();
-    assert.match(earlier, /dev\/substrata/);
+    assert.doesNotMatch(earlier, /dev\/substrata/);
     assert.doesNotMatch(earlier, /folder unknown/);
     await page.getByRole("button", { name: /Untitled session/ }).click();
+    // The folder is what the press on the title shows.
+    await page
+      .getByText(/dev\/substrata/)
+      .first()
+      .waitFor();
     assert.equal(injected, false, "a title click must not send a prompt");
     await page.screenshot({ path: `${walk}/earlier-${view.name}.png`, fullPage: true });
     await page.close();

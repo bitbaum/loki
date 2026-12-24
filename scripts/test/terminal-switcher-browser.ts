@@ -121,12 +121,12 @@ async function main() {
         /Open now .*The checkout Claude · model unknown · Asking you It stopped to ask you something\./,
       );
       assert.ok(await list.getByRole("img", { name: "g-laptop" }).first().isVisible());
-      // Ended ones are one press away, with the folder that tells them apart.
+      // Ended ones are one press away; the folder waits behind the title (session-row.ts).
       await list.getByRole("button", { name: "Earlier · 1" }).click();
       const earlier = list.getByRole("region", { name: "Earlier sessions" });
       assert.match(
         (await earlier.innerText()).replace(/\s+/g, " "),
-        /Receipts by mail.* Claude · …\/corner-shop\/22222222 .* Resume/,
+        /Receipts by mail.* Claude .* Resume/,
       );
       // Started outside Loki: closed, listed as reported, nothing to press.
       const outside = list.locator("details");

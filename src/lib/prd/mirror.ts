@@ -252,7 +252,7 @@ export function landings(commits: readonly BranchCommit[]): Map<string, BranchCo
   const bySha = new Map(commits.map((c) => [c.sha, c]));
   const line: BranchCommit[] = [];
   const onLine = new Set<string>();
-  let at = commits[0];
+  let at: BranchCommit | undefined = commits[0];
   while (at && !onLine.has(at.sha)) {
     line.push(at);
     onLine.add(at.sha);

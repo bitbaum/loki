@@ -61,8 +61,10 @@ assert.match(
   read("src/app/api/user-projects/[id]/route.ts"),
   /z\.enum\(BUILDER_PREFS\)\.nullable\(\)/,
 );
-for (const file of ["control/ProjectProfile.tsx", "projects/ProjectRunsOn.tsx"])
-  assert.doesNotMatch(read(`src/components/${file}`), /Pref: (?:stored|\w+) \?\? undefined/);
+assert.doesNotMatch(
+  read("src/components/projects/ProjectRunsOn.tsx"),
+  /Pref: (?:stored|\w+) \?\? undefined/,
+);
 
 // The project's Settings tab shows and sets the model.
 assert.match(workspace, /modelPref=\{userProject\.modelPref\}/);
