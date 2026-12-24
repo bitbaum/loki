@@ -1,7 +1,13 @@
 /** R16, R16.2: the owner's switch and prices, what wins, and what may be saved. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BUILT_PRICE, PRICING_COMPARISON, PRICING_PLANS, saidToday } from "../../src/config/plans";
+import {
+  BUILT_PRICE,
+  PRICING_COMPARISON,
+  PRICING_PLANS,
+  pricingBillingNote,
+  saidToday,
+} from "../../src/config/plans";
 import { previewPlanChange, refusal } from "../../src/lib/admin/plan-change";
 import { lokiPlans, type LoadedBusinessModel } from "../../src/lib/admin/business-model";
 import { deckFigures } from "../../src/lib/admin/deck-figures";
@@ -129,6 +135,10 @@ assert.match(readFileSync("src/instrumentation.ts", "utf8"), /await startOwnerSe
 holdOwnerSettings({ signups: true, plans: {}, noAiTime: true });
 assert.equal(planEngineUsd("personal"), 0);
 assert.ok(!PRICING_PLANS.some((p) => p.highlights.join(" ").includes("Sonnet")));
+// A plan's builds run on that time: without it, none is promised (24 Dec 2026).
+assert.ok(!PRICING_PLANS.some((p) => /on Loki's AI/.test(p.highlights.join(" "))));
+assert.ok(!PRICING_COMPARISON.filter(saidToday).some((r) => /Builds on Loki/.test(r.label)));
+assert.doesNotMatch(pricingBillingNote(true), /Loki's AI/);
 assert.ok(!PRICING_COMPARISON.filter(saidToday).some((r) => r.aiTime));
 holdOwnerSettings(null);
 assert.ok(planEngineUsd("personal") > 0 && PRICING_COMPARISON.every(saidToday));

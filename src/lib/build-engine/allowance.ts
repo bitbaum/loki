@@ -98,7 +98,7 @@ export function buildAllowance(input: BuildAllowanceInput): BuildAllowance {
       return `${WELCOME_BUILDS_RULE} No free model can take a build right now. ${OWN_WAY}.`;
     if (subscriber)
       return `Your plan's ${included} builds on Loki's AI are used up this month. ${OWN_WAY} until it resets.`;
-    return `Your welcome builds are used up. ${OWN_WAY}, or choose a plan with builds on Loki's AI.`;
+    return `Your welcome builds are used up. ${OWN_WAY}.`;
   };
   return { engine: null, welcomeLeft, planLeft, reason: reason() };
 }

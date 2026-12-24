@@ -88,5 +88,5 @@ function lokiMeans(view: View): string {
   const free = `${welcome} welcome build${welcome === 1 ? "" : "s"} left, on free models only`;
   return view.planBuildsMonthly > 0
     ? `${view.planLeft ?? view.planBuildsMonthly} of ${view.planBuildsMonthly} builds left this month, within your plan's AI time; ${free}. Reaches your runner within a minute.`
-    : `${free}; a paid plan adds a monthly number on Loki's AI. Reaches your runner within a minute.`;
+    : `${free}. Reaches your runner within a minute.`;
 }

@@ -21,7 +21,7 @@ import {
   WELCOME_BUILDS,
   WELCOME_BUILDS_RULE,
 } from "@/config/welcome-changes";
-import { PLAN_LIMITS } from "@/lib/plan";
+import { PLAN_LIMITS, planEngineUsd } from "@/lib/plan";
 import { getUserById } from "@/db/queries/users";
 
 export const runtime = "nodejs";
@@ -47,7 +47,8 @@ async function view(userId: string) {
     choice: user?.buildEngine ?? "own",
     lokiAvailable,
     welcomeBuilds: WELCOME_BUILDS,
-    planBuildsMonthly: PLAN_LIMITS.buildsMonthly[plan],
+    // A plan's builds run on its AI time: none to give, none to count.
+    planBuildsMonthly: planEngineUsd(plan) > 0 ? PLAN_LIMITS.buildsMonthly[plan] : 0,
     welcomeLeft: resolved.allowance?.welcomeLeft ?? null,
     planLeft: resolved.allowance?.planLeft ?? null,
     exhausted: resolved.ok ? null : resolved.message,

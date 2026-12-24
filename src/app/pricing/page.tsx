@@ -78,7 +78,7 @@ export default async function PricingPage() {
       lede={
         plansIncludeAiTime()
           ? "Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what the plan includes."
-          : "Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds more projects, more answers and more builds every month."
+          : "Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds more projects and more answers every month."
       }
     >
       <div data-wide>
@@ -117,7 +117,7 @@ export default async function PricingPage() {
                     ? `Includes $${planEngineUsd(plan.key)} of AI time`
                     : plan.key === "free"
                       ? "Free models and your own keys"
-                      : "More room, more answers, more builds"}
+                      : "More projects, more answers"}
                 </p>
 
                 <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>
