@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import type { MachineCard } from "@/app/api/machines/route";
 import { CleanupPanel } from "@/components/machines/CleanupPanel";
+import { LiveProducts } from "@/components/machines/LiveProducts";
 import { WhereFrom } from "@/components/ui/where-from";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
@@ -13,11 +14,14 @@ type Tab = "tools" | "health" | "scheduled";
 export function ComputeOpen({
   machine,
   jobs,
+  products,
   onClose,
   onChange,
 }: {
   machine: MachineCard;
   jobs: Array<{ id: string; name: string; enabled: boolean; schedule: { expr: string } }>;
+  /** The live products on this server, for the account it belongs to. */
+  products?: Pick<ComponentProps<typeof LiveProducts>, "swap" | "limits">;
   onClose: () => void;
   onChange: () => void;
 }) {
@@ -151,6 +155,7 @@ export function ComputeOpen({
               Free disk
             </button>
           )}
+          {products && <LiveProducts {...products} readAt={machine.lastSeen} />}
           {cleaning && (
             <CleanupPanel
               machineId={machine.id}

@@ -1,6 +1,7 @@
 "use client";
 
 import { PageLayout } from "@/components/ui/page-layout";
+import { LiveProducts } from "@/components/machines/LiveProducts";
 import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
@@ -73,6 +74,11 @@ export function ComputeHealthPage() {
               </p>
             </section>
           ))}
+          <LiveProducts
+            swap={data.productSwap ?? []}
+            limits={data.productLimits}
+            readAt={data.loki?.lastSeen ?? null}
+          />
         </div>
       </div>
     </PageLayout>

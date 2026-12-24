@@ -11,7 +11,7 @@ import { formatViewerDate } from "../../src/lib/dates";
 assert.equal(formatViewerDate("2026-10-29T10:00:00Z"), "29 Oct 2026");
 
 const LOOSE =
-  /toLocale(?:Date|Time)String\(\s*(?:\)|undefined|\[\]|"en-US")|toLocaleString\(\s*(?:undefined|\[\])/;
+  /toLocale(?:Date|Time)String\(\s*(?:\)|undefined|\[\]|"en-US")|toLocaleString\(\s*(?:undefined|\[\])|new Date\([^)]*\)\.toLocaleString\(\s*\)/;
 const found: string[] = [];
 const walk = (dir: string) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

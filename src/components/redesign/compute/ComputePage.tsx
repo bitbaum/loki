@@ -303,6 +303,11 @@ export function ComputePage() {
                     schedule: { expr: j.schedule?.expr ?? "" },
                   }))}
                   onClose={() => setOpenId(null)}
+                  products={
+                    openMachine.id === "cloud"
+                      ? { swap: view.productSwap ?? [], limits: view.productLimits }
+                      : undefined
+                  }
                   onChange={refetch}
                 />
               ) : (
