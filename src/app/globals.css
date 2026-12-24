@@ -4043,6 +4043,9 @@
     @apply grid w-full items-center gap-x-2.5 rounded-lg px-2 py-1.5;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+  .ui-term-sidebar-under {
+    grid-column: 2 / -1;
+  }
   .ui-term-sidebar-earlier-actions {
     @apply flex shrink-0 items-center gap-2;
   }

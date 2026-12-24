@@ -136,7 +136,8 @@ export function ComputePage() {
   return (
     <PageLayout
       title={C.title}
-      subtitle={empty ? "The computers your work runs on." : view.now.runningLine}
+      // What runs is the first line of "Right now", not said twice.
+      subtitle={empty ? "The computers your work runs on." : undefined}
       action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
     >
       {empty ? (
@@ -165,15 +166,6 @@ export function ComputePage() {
       ) : (
         <>
           <Answers data={view} />
-          <p className="ui-mnext" role="status">
-            <span className="min-w-0 flex-1">
-              <strong>Need more power?</strong> Rent a server or GPU, ask for Loki Cloud room, or
-              offer a machine you already have.
-            </span>
-            <Link href="/compute/more" className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm">
-              Get more power
-            </Link>
-          </p>
           {offlineComputer && (
             <p className="ui-mnext" role="status">
               <span className="min-w-0 flex-1">
@@ -286,6 +278,19 @@ export function ComputePage() {
               </section>
 
               <SharedWithMe />
+
+              <p className="ui-mnext">
+                <span className="min-w-0 flex-1">
+                  <strong>Need more power?</strong> Rent a server or GPU, ask for Loki Cloud room,
+                  or offer a machine you already have.
+                </span>
+                <Link
+                  href="/compute/more"
+                  className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm"
+                >
+                  Get more power
+                </Link>
+              </p>
 
               <GpuSection view={view} onOpen={setOpenGpu} />
 

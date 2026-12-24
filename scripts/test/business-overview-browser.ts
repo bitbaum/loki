@@ -28,7 +28,12 @@ const WALK_DIR = process.env.WALK_DIR;
     "and that gate is the operator check",
   );
   assert.ok(gate > 0, "the page refuses anyone who is not the operator");
-  for (const read of ["loadAdminMetrics(", "waitlistCounts(", "<RevenueCard", "<PlansCard"]) {
+  for (const read of [
+    "lokiBusiness.finance(",
+    "lokiBusiness.waitlist(",
+    "<RevenueCard",
+    "<PlansCard",
+  ]) {
     assert.ok(page.indexOf(read) > gate, `${read} comes after the gate`);
   }
   assert.doesNotMatch(page, /process\.env\.[A-Z_]+\s*\}/, "no value of the environment is drawn");

@@ -87,6 +87,16 @@ type ProjectWorkspaceViewProps = {
   handoffs?: SessionHandoffEntry[];
 };
 
+/**
+ * How many of the newest finished runs in a row ran out of time. Two or more
+ * is a pattern worth a one-click diagnosis, not something to find by scrolling.
+ */
+function timeoutStreakOf(runs: ProjectWorkspaceViewProps["dossier"]["runs"]): number {
+  const finished = runs.filter((run) => run.finishedAt);
+  const other = finished.findIndex((run) => run.outcome !== "timeout");
+  return other === -1 ? finished.length : other;
+}
+
 export function ProjectWorkspaceView({
   dossier,
   shareAction,
@@ -127,14 +137,7 @@ export function ProjectWorkspaceView({
     attrs,
     attrMeta: detail.attrMeta,
   });
-  // ≥2 consecutive most-recent finished runs timing out is a pattern worth a
-  // one-click diagnosis, not something the user should discover by scrolling.
-  const finishedRuns = dossier.runs.filter((run) => run.finishedAt);
-  let timeoutStreak = 0;
-  for (const run of finishedRuns) {
-    if (run.outcome !== "timeout") break;
-    timeoutStreak += 1;
-  }
+  const timeoutStreak = timeoutStreakOf(dossier.runs);
   const latestDevLogEntry = [...(detail.devLog ?? [])].reverse()[0] ?? null;
   const nextStep = answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
   const primaryOrangeCatLink =
