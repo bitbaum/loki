@@ -39,7 +39,7 @@ assert(
 const overview = src.slice(src.indexOf('id: "now"'), src.indexOf('id: "prd"'));
 assert(/<div id="context"/.test(overview), "the story is on the Overview, at #context");
 assert(
-  /<h2 className="ui-ptab-heading">Story<\/h2>/.test(overview),
+  /<SectionHeading title="Story" \/>/.test(overview),
   'it is under the heading "Story", not engineer-speak',
 );
 assert(/ProjectContextEditor/.test(overview), "the fields that brief the AI tool are there");

@@ -370,6 +370,12 @@ export const PRD_COPY = {
       "This PRD is kept privately, so nothing of it goes into the repository. A session in this project writes the new text and gives it to you as its answer; you put it in the file.",
     changeSentPrivate: "A session is writing the change. Its answer is in the session.",
     another: "New PRD",
+    reviewButton: "Have it reviewed",
+    reviewTitle: "Have the PRD reviewed",
+    reviewLabel: "What to look at above all, if anything",
+    reviewMeans:
+      "It is read four times: is it true, what is missing, is the order right, and can each item be proven. Choose another AI tool than the one that wrote it.",
+    review: "Start the review",
     create: "Start writing it",
     change: "Start the change",
     sending: "Starting…",

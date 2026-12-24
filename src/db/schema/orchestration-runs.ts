@@ -53,6 +53,10 @@ export type PrdBuildMark = {
    * paused. The watchdog leaves a paused build alone (lib/prd-build/owner-pause).
    */
   pausedByOwnerAt?: number | null;
+  /** Since when its session asks its owner something, epoch ms; null when it does not. */
+  askedAt?: number | null;
+  /** When the owner was reminded of that question, epoch ms: once for each. */
+  askedAgainAt?: number | null;
 };
 
 export type OrchestrationRunPayload = {

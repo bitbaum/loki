@@ -23,26 +23,76 @@ import type { SiteReviewEvent } from "@/db/schema/site-reviews";
 
 type Review = ReturnType<typeof publicReview>;
 type Feed = { review: Review; events: SiteReviewEvent[] };
+
+/** Where a finding was seen, as a path on the site: it may name the whole address. */
+const pagePath = (location: string) => location.trim().replace(/^https?:\/\/[^/\s]+/, "");
+
+/** What an ended review offers: the same walk again on the pages a fix was
+ *  asked for, which shows whether it helped (R11), or a new one. */
+function EndedActions({
+  findings,
+  pending,
+  onAgain,
+  onNew,
+}: {
+  findings: readonly SiteReviewEvent[];
+  pending: string | null;
+  onAgain: (pages: string[]) => void;
+  onNew: () => void;
+}) {
+  const pages = [
+    ...new Set(
+      findings
+        .filter((e) => e.fixRequestedAt || e.runId)
+        .flatMap((e) => /^\/[^\s·]*/.exec(pagePath(e.finding?.location ?? "")) ?? []),
+    ),
+  ];
+  return (
+    <>
+      {pages.length > 0 && (
+        <button
+          className="ui-btn-primary min-h-11"
+          disabled={!!pending}
+          onClick={() => onAgain(pages)}
+        >
+          {pending === "start" ? "Starting…" : "Look again after the fix"}
+        </button>
+      )}
+      <button className="ui-btn-secondary min-h-11" onClick={onNew}>
+        New review
+      </button>
+    </>
+  );
+}
+
 export function InspectionWorkspace({
   projectId,
   projectName,
   initialReview,
   hasWebsite,
   hasCode,
+  startPage = null,
 }: {
   projectId: string;
   projectName: string;
   initialReview: Review | null;
   hasWebsite: boolean;
   hasCode: boolean;
+  /** The page to begin with: the one a person came from with the widget. */
+  startPage?: string | null;
 }) {
   const now = useLocalNow();
   const threadRef = useRef<HTMLDivElement>(null);
   const followThread = useRef(true);
   const [reviewId, setReviewId] = useState(initialReview?.id ?? null);
-  const [choosing, setChoosing] = useState(!initialReview);
-  const [mode, setMode] = useState<ReviewMode>(hasWebsite ? (hasCode ? "full" : "visual") : "code");
-  const [paths, setPaths] = useState("");
+  const [choosing, setChoosing] = useState(
+    !initialReview || (startPage !== null && !reviewIsActive(initialReview.status)),
+  );
+  const [mode, setMode] = useState<ReviewMode>(
+    // Someone who came from a page wants that page walked, not the code read.
+    hasWebsite ? (hasCode && !startPage ? "full" : "visual") : "code",
+  );
+  const [paths, setPaths] = useState(startPage ?? "");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // While the person drives, the picture answers each input: poll faster.
@@ -119,17 +169,20 @@ export function InspectionWorkspace({
       setPending(null);
     }
   };
-  const start = async () => {
-    trackUsage({ surface: "projects.review", action: "tap", target: `start:${mode}` });
+  const start = async (again?: { mode: ReviewMode; pages: string[] }) => {
+    const chosen = again?.mode ?? mode;
+    trackUsage({ surface: "projects.review", action: "tap", target: `start:${chosen}` });
     setPending("start");
     setError(null);
     try {
       const response = await postJson(`/api/projects/${projectId}/reviews`, {
-        mode,
-        paths: paths
-          .split(/\n/)
-          .map((s) => s.trim())
-          .filter(Boolean),
+        mode: chosen,
+        paths:
+          again?.pages ??
+          paths
+            .split(/\n/)
+            .map((s) => s.trim())
+            .filter(Boolean),
       });
       if (!response.ok) await throwApiError(response, "Could not start the review.");
       const result: { review: Review } = await response.json();
@@ -214,7 +267,7 @@ export function InspectionWorkspace({
               );
             })}
           </fieldset>
-          <details className="mt-5">
+          <details className="mt-5" open={startPage !== null || undefined}>
             <summary className="min-h-11 cursor-pointer py-2 text-sm text-text-secondary">
               Include specific pages
             </summary>
@@ -245,7 +298,7 @@ export function InspectionWorkspace({
                     ? !hasWebsite || !hasCode
                     : !hasWebsite)
               }
-              onClick={start}
+              onClick={() => void start()}
             >
               {pending === "start" ? "Starting…" : "Start review"}
             </button>
@@ -331,9 +384,12 @@ export function InspectionWorkspace({
                     </button>
                   </>
                 ) : (
-                  <button className="ui-btn-secondary min-h-11" onClick={() => setChoosing(true)}>
-                    New review
-                  </button>
+                  <EndedActions
+                    findings={findings}
+                    pending={pending}
+                    onAgain={(pages) => void start({ mode: review.mode, pages })}
+                    onNew={() => setChoosing(true)}
+                  />
                 )}
               </div>
               {currentComment && (
@@ -463,7 +519,7 @@ export function InspectionWorkspace({
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-text-secondary">
                 Requesting a fix ends the inspection so the engineer can work. Your findings and
-                discussion stay here; start a new review when the fix is ready.
+                discussion stay here; look again when the fix is live.
               </p>
               {!findings.length && (
                 <p className="mt-3 text-base text-text-secondary">

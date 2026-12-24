@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getProjectCore } from "@/db/queries/projects";
 import { latestSiteReview, reviewEvents } from "@/db/queries/site-reviews";
+import { getUserPreferences } from "@/db/queries/user-preferences";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { effectiveTimeZone, isTimeZone } from "@/lib/agent/now-line";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { projectSiteView } from "@/lib/project-site";
 import { getSessionUserId } from "@/lib/session";
@@ -15,10 +17,13 @@ import { getSessionUserId } from "@/lib/session";
  * that owns the project. Any other project answers 404, the same as one that
  * does not exist.
  *
+ * `?tz=` is the reader's own zone, for when the last walk was; without it, or
+ * with one this server does not know, their saved zone.
+ *
  * Response: `{ ok: true, site: ProjectSiteView }` (src/lib/project-site.ts).
  * Read-only.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
   const idOrResp = await readIdParam(params);
@@ -32,8 +37,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     latestSiteReview(userId, idOrResp),
   ]);
   const events = review ? await reviewEvents(userId, review.id) : [];
+  const asked = req.nextUrl.searchParams.get("tz");
+  const timeZone = isTimeZone(asked)
+    ? asked
+    : effectiveTimeZone(await getUserPreferences(userId).catch(() => null));
   return jsonOk({
     site: projectSiteView({
+      timeZone,
       liveUrl: registered?.liveUrl ?? null,
       review: review
         ? {

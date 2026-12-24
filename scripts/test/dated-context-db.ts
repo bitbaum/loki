@@ -102,6 +102,12 @@ async function main() {
     /may be stale/,
   );
 
+  // The dates are on the clock of the person it is for (R21.1).
+  const { upsertUserPreferences } = await import("@/db/queries/user-preferences");
+  await upsertUserPreferences(owner, { homeTimezone: "America/New_York" });
+  assert.match(await packet(), /changed 27 Jun 2026, 08:02/);
+  await upsertUserPreferences(owner, { homeTimezone: null });
+
   // Not somebody else's to review.
   assert.equal(await markEntityAttributeReviewed(world.accounts.member, project, "stack"), null);
   console.log("dated-context-db: ok (dates on every line, June marked, Still true keeps the text)");

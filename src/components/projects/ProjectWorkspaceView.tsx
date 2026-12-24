@@ -1,6 +1,7 @@
 import { ProjectChecksPlace } from "./ProjectChecksPlace";
 import { ProjectRunsOn } from "./ProjectRunsOn";
 import { ProjectWhatHappened } from "./ProjectWhatHappened";
+import { ProjectSlowdowns } from "./ProjectSlowdowns";
 import { PromptHistory } from "./WorkTrace";
 import { ProjectChangelog } from "./ProjectChangelog";
 import { ProjectSite } from "./ProjectSite";
@@ -453,7 +454,8 @@ export function ProjectWorkspaceView({
                               (redesign PRD R21.1). Empty when none is. */}
                           <ProjectStaleFields
                             projectId={project.id}
-                            fields={staleFields(detail.attrMeta)}
+                            fields={staleFields(detail.attrMeta, dossier.builtAtMs)}
+                            now={dossier.builtAtMs}
                           />
                         </div>
                       )}
@@ -541,6 +543,9 @@ export function ProjectWorkspaceView({
                       <SectionHeading title="What was asked" />
                       <PromptHistory projectId={project.id} />
                     </div>
+                    {!dossier.readonly && userProject?.gitUrl && (
+                      <ProjectSlowdowns userProjectId={userProject.id} />
+                    )}
                     <div id="activity" className="ui-ptab-part">
                       <SectionHeading title="What happened" />
                       <ProjectWhatHappened

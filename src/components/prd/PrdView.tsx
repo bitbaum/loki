@@ -20,6 +20,7 @@ import { PrdAsk } from "./PrdAsk";
 import { PrdAtAGlance } from "./PrdAtAGlance";
 import { PrdHandover } from "./PrdHandover";
 import { PrdVisuals } from "./PrdVisuals";
+import { ItemProof } from "@/components/control-view/ItemProof";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
 import { PrdPauseAll, PrdSessionControls } from "./PrdSessionControls";
@@ -263,6 +264,10 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
   );
 }
 
+/** Merged at least: from then on it can be seen on the live site. */
+const hasShipped = (item: PrdPageItem) =>
+  item.status === "built" || item.status === "verified" || item.status === "live";
+
 function ItemSheet({
   item,
   at,
@@ -323,6 +328,9 @@ function ItemSheet({
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {screenOf && start && onChanged && (hasShipped(item) || item.brokenLive) && (
+          <ItemProof key={item.id} {...screenOf} item={item} onChecked={onChanged} />
+        )}
         {screenOf && (
           <ItemTrace
             projectId={screenOf.projectId}

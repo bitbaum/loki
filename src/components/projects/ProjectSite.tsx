@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
 import type { ProjectSiteView } from "@/lib/project-site";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { cn } from "@/lib/utils";
 
 const PAGE_DOT = {
@@ -19,8 +21,9 @@ const PAGE_DOT = {
  * what gets fixed.
  */
 export function ProjectSite({ projectId }: { projectId: string }) {
+  const [timeZone] = useState(deviceTimeZone);
   const { data, error, loading, refetch } = useFetch<{ site: ProjectSiteView }>(
-    `/api/v1/projects/${projectId}/site`,
+    `/api/v1/projects/${projectId}/site${timeZone ? `?tz=${encodeURIComponent(timeZone)}` : ""}`,
   );
   const site = data?.site;
 

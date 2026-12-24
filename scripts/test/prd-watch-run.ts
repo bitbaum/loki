@@ -3,6 +3,7 @@
 // The decision underneath is scripts/test/prd-watchdog.ts.
 import assert from "node:assert/strict";
 import {
+  ASK_AGAIN_MS,
   markAfterResume,
   planPrdWatch,
   type PrdRunFacts,
@@ -62,6 +63,7 @@ if (due.kind === "resume") {
 const after = markAfterResume(planned.mark, gone + 5 * MIN);
 assert.deepEqual(after.resumes, [gone + 5 * MIN]);
 assert.equal(after.nextAt, null);
+assert.equal(after.askedAt, null);
 
 // It came back and works: a leftover plan is cleared.
 assert.deepEqual(
@@ -90,8 +92,29 @@ assert.equal(
     machineOn: true,
     now: T0 + 90 * MIN,
   }).kind,
-  "none",
+  "asks",
 );
+// It is noted when first seen, said once more after an hour, and then not again.
+{
+  const at = T0 + 90 * MIN;
+  const look = (mark: Partial<PrdRunFacts["mark"]>, now: number) =>
+    planPrdWatch({
+      run: run({ mark: { ...run().mark, ...mark } }),
+      session: { ...live, waiting: true },
+      machineOn: true,
+      now,
+    });
+  const first = look({}, at);
+  assert.equal(first.kind === "asks" && first.first, true);
+  assert.equal(look({ askedAt: at }, at + ASK_AGAIN_MS - MIN).kind, "none");
+  const again = look({ askedAt: at }, at + ASK_AGAIN_MS);
+  assert.equal(again.kind === "asks" && again.first, false);
+  assert.match(again.kind === "asks" ? again.text : "", /R12 still waits for your answer/);
+  assert.equal(
+    look({ askedAt: at, askedAgainAt: at + ASK_AGAIN_MS }, at + 30 * 60 * MIN).kind,
+    "none",
+  );
+}
 
 // Three tries used inside six hours: pause, tell the owner once, look again later.
 const spent = run({ mark: { ...run().mark, resumes: [gone, gone + 10 * MIN, gone + 30 * MIN] } });

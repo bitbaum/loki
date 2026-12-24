@@ -417,6 +417,7 @@
     "/api/telegram/link handler",
     "/api/telegram/webhook handler",
     "/api/terminal/context handler",
+    "/api/terminal/going-on handler",
     "/api/terminal/home handler",
     "/api/terminal/launch-options handler",
     "/api/terminal/next-steps handler",

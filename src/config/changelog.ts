@@ -34,7 +34,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-12-24T07:00:00Z",
     highlights: [
       "A conversation started outside Loki can now be read in Loki, by its own id.",
-      "A new session shows in the Terminal within seconds, not minutes.",
+      "A new session shows in the Terminal within seconds, not minutes. So does a session that waits for your answer, and you are told when nobody answers it.",
       "Nothing new starts on a disk that is nearly full, and the wait says that is why.",
       "A session that stays open only for unsaved work can put that work on a branch and close, in one press.",
       "A session closes by itself once its change is live. What it did stays under Earlier.",

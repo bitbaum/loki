@@ -89,8 +89,10 @@ function pagesOf(coverage: SiteReviewFacts["coverage"]): ProjectSiteView["pages"
 export function projectSiteView(input: {
   liveUrl: string | null;
   review: SiteReviewFacts | null;
+  /** The reader's zone, for when the last walk was. */
+  timeZone: string;
 }): ProjectSiteView {
-  const { review } = input;
+  const { review, timeZone } = input;
   const address = hostOf(input.liveUrl);
   const walking = review?.status === "running" || review?.status === "queued";
   const pages = review ? pagesOf(review.coverage) : [];
@@ -112,8 +114,8 @@ export function projectSiteView(input: {
       : review.status === "paused"
         ? `A walk is paused. ${pages.length} ${pages.length === 1 ? "page" : "pages"} so far, ${found}.`
         : review.status === "failed"
-          ? `The last walk failed on ${dateWords(review.updatedAt)}. ${pages.length === 1 ? "1 page was" : `${pages.length} pages were`} opened, ${found}.`
-          : `Last walk: ${dateWords(review.updatedAt)}. ${pages.length} ${pages.length === 1 ? "page" : "pages"} opened, ${found}.`;
+          ? `The last walk failed on ${dateWords(review.updatedAt, timeZone)}. ${pages.length === 1 ? "1 page was" : `${pages.length} pages were`} opened, ${found}.`
+          : `Last walk: ${dateWords(review.updatedAt, timeZone)}. ${pages.length} ${pages.length === 1 ? "page" : "pages"} opened, ${found}.`;
   return {
     address,
     url: input.liveUrl,

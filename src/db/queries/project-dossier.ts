@@ -44,6 +44,9 @@ import type { ProjectShare } from "@/db/schema/project-shares";
 import type { ProjectRole } from "@/db/schema/project-memberships";
 import { getProjectAccess } from "./project-access";
 import { getUserById } from "./users";
+import { getUserPreferences } from "./user-preferences";
+import { DEFAULT_TIMEZONE } from "@/lib/constants";
+import { effectiveTimeZone } from "@/lib/agent/now-line";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { renderOperatingPrinciples } from "@/config/operating-principles";
 import { getGithubToken } from "@/lib/github-token";
@@ -95,6 +98,9 @@ export type ProjectDossier = {
   /** Wall-clock at build time — the ONE `now` the render uses to age handoffs
    *  and run outcomes, so components stay pure (no Date.now() in render). */
   builtAtMs: number;
+  /** The viewer's saved time zone: the clock every date in the packet is on.
+   *  Absent: the product's own. */
+  timeZone?: string;
 };
 
 export type SharedProjectDossier = {
@@ -134,12 +140,13 @@ export async function getProjectDossier(
       : (await getUserById(ownerId).catch(() => null))?.name?.trim() || null;
   const projectKey = detail.project.name;
 
-  const [activity, runs, outcomes, userProject, starts] = await Promise.all([
+  const [activity, runs, outcomes, userProject, starts, prefs] = await Promise.all([
     getProjectActivity(ownerId, projectKey, { days: 90, limit: 60 }).catch(() => []),
     getProjectOrchestrationRuns(ownerId, projectId, 25).catch(() => []),
     getRecentOutcomes(ownerId, projectKey, { limit: 10 }).catch(() => []),
     getUserProjectByEntityId(ownerId, projectId).catch(() => null),
     explainWaitingStarts(ownerId).catch(() => []),
+    getUserPreferences(viewerUserId).catch(() => null),
   ]);
   // After userProject: the runner keys its row by the checkout directory, and
   // only the catalog row knows what that is.
@@ -189,6 +196,7 @@ export async function getProjectDossier(
     orangecatFunding,
     commits,
     builtAtMs: Date.now(),
+    timeZone: effectiveTimeZone(prefs),
   };
 }
 
@@ -272,6 +280,7 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
   // Each attr-backed row carries its dates (redesign PRD R21.1): when it was
   // changed, when it was reviewed, and "may be stale" when neither is recent.
   const now = Date.now();
+  const timeZone = dossier.timeZone ?? DEFAULT_TIMEZONE;
   const dates = new Map<string, Dated>();
   const profile: Array<[string, string | undefined | null]> = [];
   for (const field of PROJECT_FIELDS) {
@@ -298,7 +307,7 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
     for (const [label, value] of filledProfile) {
       const dated = dates.get(label);
       // Health is computed now, and operator notes carry no date of their own.
-      lines.push(dated ? datedLine(label, value, dated, now) : `- ${label}: ${value}`);
+      lines.push(dated ? datedLine(label, value, dated, now, timeZone) : `- ${label}: ${value}`);
     }
   }
 
@@ -310,7 +319,7 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
       { changedAt: meta.updatedAt, reviewedAt: meta.reviewedAt ?? null },
     ]),
   );
-  lines.push(...operatorAddedContextLines(attrs, fieldDates, now));
+  lines.push(...operatorAddedContextLines(attrs, fieldDates, now, timeZone));
 
   if (state) {
     lines.push("## Runtime");

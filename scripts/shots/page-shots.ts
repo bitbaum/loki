@@ -17,6 +17,8 @@
  * A11Y=off               leaves out the accessibility scan (axe-core, WCAG 2 A
  *                        and AA), which runs on every page and lands in
  *                        report.json as `a11y` (redesign PRD R18.5).
+ * VITALS=off             leaves out the speed of the main screens on a phone
+ *                        profile (vitals.ts), written to vitals.md.
  *
  * For each page: <name>-<width>.png (first screen), <name>-<width>-full.png,
  * <name>-<width>.txt (the words on it) and a row in report.json with sideways
@@ -34,6 +36,7 @@ import { createActionLinkToken } from "@/lib/actions/action-link";
 import { createFeedbackClaimToken } from "@/lib/feedback/claim-token";
 import { createFeedbackLinkToken } from "@/lib/feedback/decision-link";
 import { privateZoneCookiePair } from "@/lib/private-zone-token";
+import { measureVitals } from "./vitals";
 
 const START_PORT = process.env.START_APP;
 const BASE = (
@@ -49,6 +52,7 @@ const WIDTHS = (process.env.WIDTHS || "390,1920").split(",").map(Number);
 const ENGINES = { chromium, firefox, webkit };
 const ENGINE = (process.env.ENGINE || "chromium") as keyof typeof ENGINES;
 const A11Y = process.env.A11Y !== "off";
+const VITALS = process.env.VITALS !== "off";
 const WORKERS = Number(process.env.SHOTS_PARALLEL ?? 4);
 
 type As = "owner" | "unlocked" | "visitor";
@@ -488,6 +492,9 @@ async function photograph() {
     }
   };
   await Promise.all(Array.from({ length: WORKERS }, work));
+  // Only Chromium can slow itself to a phone, and only a full run is measured.
+  if (VITALS && ENGINE === "chromium" && !only?.length)
+    await measureVitals({ browser, base: BASE, out: OUT, owner });
   await browser.close();
 
   report.sort((a, b) => a.name.localeCompare(b.name) || a.width - b.width);

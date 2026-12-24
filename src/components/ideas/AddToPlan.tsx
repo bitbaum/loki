@@ -5,6 +5,7 @@ import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { DetailSheet } from "@/components/ui/detail-sheet";
+import { PRD_CHANGE_COPY } from "@/config/prd-copy";
 import { getJson, postJson } from "@/lib/api/fetch";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { PrdLoadResult } from "@/lib/prd/load";
@@ -37,6 +38,8 @@ export function AddToPlan({
   const [body, setBody] = useState(firstBody.slice(0, ITEM_COMMENT_MAX));
   const [match, setMatch] = useState<FindingMatch | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Added, but nothing compared it with the plan: said before it closes. */
+  const [uncompared, setUncompared] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,13 +77,31 @@ export function AddToPlan({
     const said = (await res?.json().catch(() => null)) as {
       item?: string;
       match?: FindingMatch;
+      compared?: boolean;
       error?: string;
     } | null;
     setBusy(false);
     if (res?.ok && said?.match) return setMatch(said.match);
+    if (res?.ok && said?.item && said.compared === false) return setUncompared(said.item);
     if (res?.ok && said?.item) return onAdded({ projectId, slug: plan.slug, item: said.item });
     setError(said?.error ?? "It was not added. Check your connection and try again.");
   };
+
+  if (uncompared && typeof plan !== "string") {
+    const done = () => onAdded({ projectId, slug: plan.slug, item: uncompared });
+    return (
+      <DetailSheet title="Add to the plan" onClose={done}>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm" role="status">
+            {PRD_CHANGE_COPY.notCompared}
+          </p>
+          <button type="button" className="ui-btn-secondary min-h-11 self-start" onClick={done}>
+            {PRD_CHANGE_COPY.ok}
+          </button>
+        </div>
+      </DetailSheet>
+    );
+  }
 
   return (
     <DetailSheet title="Add to the plan" onClose={onClose}>
