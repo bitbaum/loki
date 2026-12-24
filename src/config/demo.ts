@@ -302,7 +302,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "v1", // The versioned API (redesign PRD 2.6.1). Today one read: a project's PRD with its build evidence, for a project the caller is on; it reads the public source mirror and writes nothing. Classify each new /api/v1 route here or under a denied prefix when it is added.
   "left-behind", // Read-only: old unfinished work on the caller's own projects.
   "awareness", // Read-only: the caller's own projects, sessions and quota picture.
-  "machines", // The caller's own machines, engines and sessions; it may name or forget its own.
+  "machines", // The caller's own machines, engines and sessions; it may name or forget its own, and write down servers it rents elsewhere.
   "alerts",
   "unsubscribe", // Turns one kind of mail off for the account a signed link names; sends nothing.
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.

@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { computePageNow } from "../../src/lib/compute/page-now";
 import { workNow } from "../../src/lib/status/work-now";
+import { hetznerView } from "../../src/lib/machines/own-servers";
 import { openStage, smallTapTargets, stageErrors } from "./lib/render-fixture";
 
 const WALK_DIR = process.env.WALK_DIR;
@@ -59,15 +60,21 @@ type Servers =
   | { connected: false }
   | { connected: true; ok: true; list: unknown[] }
   | { connected: true; ok: false; error: string };
-const rented = {
-  id: 7,
-  name: "shop-1",
-  place: "Nuremberg, Germany",
-  size: "2 cores · 4 GB",
-  price: "€4.50 a month",
-  state: "running",
-  usedByLoki: false,
-};
+const rented = hetznerView(
+  {
+    id: 7,
+    name: "shop-1",
+    place: "Nuremberg, Germany",
+    cores: 2,
+    memoryGb: 4,
+    diskGb: 40,
+    state: "running",
+    monthlyEur: 4.5,
+    ipv4: null,
+  },
+  [],
+  { usedByLoki: false, machineKey: null },
+);
 const machines = {
   role: "client",
   loki,

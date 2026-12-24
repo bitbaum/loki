@@ -255,6 +255,8 @@
     "/api/machines/guest-work/runner/[id] handler",
     "/api/machines/hetzner handler",
     "/api/machines/limits handler",
+    "/api/machines/servers handler",
+    "/api/machines/servers/[key] handler",
     "/api/machines/shares handler",
     "/api/machines/shares/[id] handler",
     "/api/mcp handler",

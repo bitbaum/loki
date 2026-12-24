@@ -10757,6 +10757,7 @@
   }
 
   a[href].ui-alert-row-link,
+  a[href].ui-mtile-link,
   a[href].ui-listrow-hit,
   button.ui-listrow-hit {
     min-height: 0;

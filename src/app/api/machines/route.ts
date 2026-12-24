@@ -40,7 +40,7 @@ import { accountOffWords, parkedWords } from "@/lib/agents/turned-off";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
-import { serverPrice, serverSize } from "@/lib/machines/providers";
+import { hetznerView, typedServers, type ServerView } from "@/lib/machines/own-servers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
 import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
@@ -55,6 +55,7 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
+import { listOwnServers } from "@/db/queries/own-servers";
 import type { MachineRow } from "@/db/schema";
 import { knownMachines, mainMachine, type KnownMachine } from "@/lib/machines/identity";
 import { aboutMachine, aboutUnlisted, type MachineAbout } from "@/lib/machines/about";
@@ -296,17 +297,6 @@ export type MachineSession = {
 
 export type QueueItem = { what: string; since: string };
 
-export type MachineServer = {
-  id: string | number;
-  name: string;
-  place: string;
-  size: string;
-  price: string | null;
-  state: "running" | "off" | "busy";
-  /** Loki runs on this server (its name is a connected machine's). */
-  usedByLoki: boolean;
-};
-
 export type MachinesResponse = {
   /** When this answer was put together, and GitHub and the host were asked. */
   readAt: string;
@@ -318,8 +308,10 @@ export type MachinesResponse = {
   computer: MachineCard | null;
   servers:
     | { connected: false }
-    | { connected: true; ok: true; list: MachineServer[] }
+    | { connected: true; ok: true; list: ServerView[] }
     | { connected: true; ok: false; error: string };
+  /** Servers at other companies, as this person typed them in. */
+  typedServers: ServerView[];
   toolsOn: string[];
   /** The shared work line, from the same status model Inbox and Activity read. */
   building: string;
@@ -641,7 +633,10 @@ export async function GET() {
 
   // Two of a person's computers are two machines: the one that spoke last has
   // the full card, and every other has its own from its own report (R914).
-  const allRows = await listMachines(userId).catch(() => []);
+  const [allRows, serverRows] = await Promise.all([
+    listMachines(userId).catch(() => []),
+    listOwnServers(userId).catch(() => []),
+  ]);
   const rows = allRows.filter((m) => m.channel === "local");
   const ownMachines = knownMachines(rows, Date.now());
   const about = (id: string | undefined, kind: "cloud" | "local") => {
@@ -785,15 +780,14 @@ export async function GET() {
       ? {
           connected: true,
           ok: true,
-          list: list.servers.map((s) => ({
-            id: s.id,
-            name: s.name,
-            place: s.place,
-            size: serverSize(s),
-            price: serverPrice(s),
-            state: s.state,
-            usedByLoki: hostnames.has(s.name.toLowerCase()),
-          })),
+          list: list.servers.map((s) =>
+            hetznerView(s, serverRows, {
+              usedByLoki:
+                hostnames.has(s.name.toLowerCase()) ||
+                allRows.some((r) => r.name?.toLowerCase() === s.name.toLowerCase()),
+              machineKey: null,
+            }),
+          ),
         }
       : { connected: true, ok: false, error: MACHINES_COPY.servers.errors[list.reason] };
   }
@@ -801,8 +795,7 @@ export async function GET() {
   const cloudHost = snapshots.find((s) => s.channel === "cloud")?.machine?.hostname?.toLowerCase();
   const cloudPlace =
     servers.connected && servers.ok
-      ? (servers.list.find((s) => s.usedByLoki || s.name.toLowerCase() === cloudHost)?.place ??
-        null)
+      ? (servers.list.find((s) => (s.ownName ?? s.name).toLowerCase() === cloudHost)?.place ?? null)
       : process.env.LOKI_CLOUD_PLACE?.trim() || null;
 
   const main = card("local", { name: mainRow?.name });
@@ -834,6 +827,14 @@ export async function GET() {
       ];
     });
   const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
+  // A rented server Loki works on is that machine, when its card is shown here.
+  const cardOn = (host: string): string | null => {
+    if (loki && host === cloudHost) return loki.about.key;
+    const id = rows.find((r) => r.name?.toLowerCase() === host)?.machineId;
+    return [...shown, ...others].find((c) => c.about.key === id)?.about.key ?? null;
+  };
+  if (servers.connected && servers.ok)
+    for (const s of servers.list) s.machineKey = cardOn((s.ownName ?? s.name).toLowerCase());
   // A computer that is off is not the one to act on now.
   const cared = [...shown, ...others.filter((c) => c.online)];
   const top = topSuggestions(
@@ -877,6 +878,7 @@ export async function GET() {
     loki,
     computer,
     servers,
+    typedServers: typedServers(serverRows),
     toolsOn,
     building: pageNow.runningLine,
     cloudPlace,

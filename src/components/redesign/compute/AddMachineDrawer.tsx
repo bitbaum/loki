@@ -11,6 +11,7 @@ import { APP_DOMAIN, APP_URL } from "@/config/brand";
 import { PairByCode } from "@/components/compute/machine/PairByCode";
 import { CopyLine } from "@/components/ui/copy-line";
 import { ConnectHetzner } from "@/components/machines/HetznerAccount";
+import { AddServer } from "@/components/compute/machine/ServerForm";
 
 /**
  * Add a computer: three steps, and it stays open until the new computer shows
@@ -109,11 +110,7 @@ export function AddMachineDrawer({
           <p className="font-medium text-text-primary">Connect a server you rent</p>
           <p className="text-sm text-text-secondary">{C.add.server.why}</p>
           <p className="mt-1 text-sm text-text-secondary">
-            To let Loki work on one,{" "}
-            <Link href="/settings#agent" className="underline underline-offset-2" onClick={onClose}>
-              make an agent token
-            </Link>{" "}
-            and run its command on the server.
+            This only lists them. To let Loki work on one, use the code above.
           </p>
           {servers?.connected && servers.ok ? (
             <p className="mt-3 text-sm text-text-primary">
@@ -128,6 +125,12 @@ export function AddMachineDrawer({
               }}
             />
           )}
+          <AddServer
+            onSaved={() => {
+              onServersChange();
+              onClose();
+            }}
+          />
         </div>
       </div>
 

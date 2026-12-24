@@ -5,7 +5,6 @@
  */
 import assert from "node:assert/strict";
 import { capacitySummary, type CapacityExtras } from "@/lib/compute/capacity";
-import { serverCount } from "@/lib/compute/server-count";
 import { ollamaModels, sanitizeSoftware } from "@/lib/machines/software";
 import type { LaunchMachineView } from "@/lib/agents/launch-options";
 import type { LaunchToolState, LaunchToolView } from "@/lib/agents/launch-tool-state";
@@ -104,11 +103,6 @@ assert.match(
   capacitySummary({ machines: [machine("cloud", "x", [], false)], extras: [] }).next,
   /No machine is online/,
 );
-
-const list = [{ usedByLoki: true }, { usedByLoki: false }];
-assert.equal(serverCount({ loki: {}, servers: { connected: true, ok: true, list } }), 2);
-assert.equal(serverCount({ loki: null, servers: { connected: true, ok: true, list } }), 2);
-assert.equal(serverCount({ loki: {}, servers: { connected: false } }), 1);
 
 const names = ollamaModels("NAME ID SIZE\nqwen3:8b  abc 5 GB\nllama3.2:latest def 2 GB\n");
 assert.deepEqual(names, ["qwen3:8b", "llama3.2:latest"]);

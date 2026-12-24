@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { describeMachine, forgetMachine, listMachines } from "@/db/queries/machines";
+import { listOwnServers } from "@/db/queries/own-servers";
+import { serverNameTaken } from "@/lib/machines/own-servers";
 import { MACHINES_COPY } from "@/config/machines";
 import {
   MACHINE_NAME_MAX,
@@ -41,7 +43,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const typed = body.name?.trim();
   const name = typed ? cleanMachineName(typed) : null;
   if (typed && !name) return jsonError(C.nameNotUsable, 400);
-  if (name && nameTaken(rows, row.machineId, name)) return jsonError(C.nameTaken(name), 409);
+  if (
+    name &&
+    (nameTaken(rows, row.machineId, name) ||
+      serverNameTaken(await listOwnServers(userId), "", name))
+  )
+    return jsonError(C.nameTaken(name), 409);
   const change = {
     ...(body.name === undefined ? {} : { displayName: name }),
     ...(body.note === undefined ? {} : { note: body.note?.trim() || null }),
