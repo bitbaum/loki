@@ -189,7 +189,7 @@ export function buildGoingOn(input: {
           {
             label: "Folder",
             value: `${inFolder} sessions work in the same folder`,
-            note: "They can overwrite each other's files.",
+            note: "They can overwrite each other's files. A session started from Loki gets a folder of its own; end the ones that are done.",
           },
         ]
       : []),
