@@ -190,8 +190,7 @@ export const MACHINES_COPY = {
   sharing: {
     ownDevices:
       "Your own phone, tablet and other computers need no invitation. Sign in to Loki there with this same account.",
-    notYet:
-      "Nobody else's work runs on this computer yet, whatever you choose here. Loki first has to seal it off from your files.",
+    people: "People",
     noId: "Update Loki Desktop on this computer to share it.",
     nobody: "Shared with nobody.",
     email: "Their email (optional)",
@@ -202,12 +201,13 @@ export const MACHINES_COPY = {
     failed: "That did not work. Try again.",
     unread: "Who you share with could not be read.",
     waiting: "Not accepted yet",
-    active: "Can see this computer",
+    active: "Can run work here",
+    activeUntil: (when: string) => `Can run work here until ${when}`,
     howLabel: "How they may use it",
     modes: {
       ask: { label: "Ask me", means: "You are asked before each job." },
-      idle: { label: "When idle", means: "Only while you are not using the computer." },
-      trusted: { label: "Trusted", means: "Their jobs start without asking, never beside yours." },
+      idle: { label: "When idle", means: "Jobs start only while you are not using the computer." },
+      trusted: { label: "Trusted", means: "Their jobs start without asking, one at a time." },
     },
     stop: "Stop sharing",
     withYou: "Shared with you",
@@ -215,11 +215,11 @@ export const MACHINES_COPY = {
     leaveWhy: "After that you no longer see it here. Its owner can invite you again.",
     from: (owner: string, online: boolean) => `From ${owner} · ${online ? "On" : "Off"}`,
     guestGets: [
-      "You see its name and whether it is on.",
-      "You never see its files, its projects or its sessions.",
-      "Your work does not run on it yet. Its owner decides how it may, once Loki can seal it off.",
-      "Its owner sees your name. Either of you can end it at any time.",
+      "You can run commands on it, sealed off from everything of its owner. They decide whether each one waits for a yes.",
+      "You see its name and whether it is on, never its files, its projects or its sessions.",
+      "Its owner sees your name, your commands and their output. Either of you can end it at any time.",
     ],
+    until: (when: string) => `It is shared with you until ${when}.`,
     linkNotValid: "This invitation link is not valid.",
     notAccepted: "The invitation could not be accepted.",
   },

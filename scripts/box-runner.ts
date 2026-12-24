@@ -26,6 +26,7 @@ import {
 } from "../desktop/src/main/poller";
 import { startHealCheck } from "../desktop/src/main/heal-check";
 import { startPromptReporter } from "../desktop/src/main/prompt-reporter";
+import { startGuestWork, stopGuestWork } from "../desktop/src/main/guest-work";
 import { pushNow, startPusher, stopPusher } from "../desktop/src/main/pusher";
 import { loadToken } from "../desktop/src/main/token-store";
 import { APP_URL } from "@/config/brand";
@@ -161,6 +162,8 @@ function main(): void {
   startPoller();
   startPusher();
   startPromptReporter();
+  // A server somebody added is theirs to share; Loki Cloud never is.
+  if (AS_SERVER) startGuestWork();
   log("poller + pusher started; presence via bridge SSE");
 
   // Reopen the sessions that were open when this process last stopped — a
@@ -259,6 +262,7 @@ function main(): void {
     } catch {
       /* best-effort */
     }
+    stopGuestWork();
     try {
       watcher.close();
     } catch {

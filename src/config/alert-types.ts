@@ -280,6 +280,21 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/lib/alerts/session-ended.ts",
   },
+  guest_job_waiting: {
+    label: "A guest's job on your computer waits for your yes",
+    audience: "operator",
+    decision: true,
+    action: "Answer",
+    producer: "src/lib/guest-work/tell.ts",
+  },
+  guest_job_finished: {
+    label: "Your job on somebody's computer finished",
+    audience: "operator",
+    decision: false,
+    action: "See the job",
+    freshForDays: 2,
+    producer: "src/lib/guest-work/tell.ts",
+  },
   ai_tool_limit: {
     label: "An AI tool ran out of its limit, or will before it starts again",
     audience: "operator",

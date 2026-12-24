@@ -25,7 +25,7 @@ import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
 import { WatchedServer } from "@/components/compute/machine/WatchedServer";
 import { machineHref } from "@/components/compute/machine/look";
-import { SharedWithMe } from "./MachineSharing";
+import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
 import { loadPriceList } from "@/lib/compute/price-list";
@@ -61,9 +61,16 @@ export function ComputePage() {
 
   const gpu = view && openGpu ? gpuCardsFor(view).find((card) => card.id === openGpu) : undefined;
 
-  // "Offer your machine" on More power leads here: sharing is on its own page.
+  // "Offer your machine" on More power leads here, and so does the notice that
+  // someone's work ran (?guests= names the computer): sharing is on its page.
   const router = useRouter();
-  const shareKey = params.get("share") ? view?.computer?.about.key : undefined;
+  const guestsAt = params.get("guests");
+  const shared = guestsAt
+    ? [view?.computer, ...others].find((m) => m?.computer === guestsAt)
+    : params.get("share")
+      ? view?.computer
+      : null;
+  const shareKey = shared?.about.key;
   useEffect(() => {
     if (shareKey) router.replace(`${machineHref(shareKey)}#sharing`);
   }, [shareKey, router]);
@@ -153,7 +160,7 @@ export function ComputePage() {
           >
             Add your own computer to work with your files and your own AI tool subscriptions.
           </EmptyState>
-          <SharedWithMe />
+          <SharedWithMe openShare={params.get("shared")} />
         </>
       ) : (
         <>
@@ -231,7 +238,7 @@ export function ComputePage() {
                 )}
               </section>
 
-              <SharedWithMe />
+              <SharedWithMe openShare={params.get("shared")} />
 
               <p className="ui-mnext">
                 <span className="min-w-0 flex-1">

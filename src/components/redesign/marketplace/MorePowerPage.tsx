@@ -448,8 +448,8 @@ function OfferTab({
         <article className="ui-mrow flex flex-col gap-3 p-4">
           <p className="font-medium text-text-primary">Share a computer with someone you invite</p>
           <p className="text-sm text-text-secondary">
-            You send them a link, choose how they may use it, and can end it at any time. They see
-            its name and whether it is on. Nobody else’s work runs on it yet.
+            You send them a link, choose how they may use it, and can end it at any time. Their work
+            runs sealed off from your files and your home network.
           </p>
           <p className="text-sm text-text-tertiary">Free · no money involved</p>
           <Link href="/compute?share=1" className="ui-btn-secondary min-h-11 self-start">

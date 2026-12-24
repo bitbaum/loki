@@ -1,12 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { MachineProjects } from "@/components/redesign/compute/MachineProjects";
-import { MachineSharing } from "@/components/redesign/compute/MachineSharing";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageActionButton } from "@/components/ui/page-action";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -20,6 +20,9 @@ import { MachineUpkeep } from "./MachineUpkeep";
 import { MachineRuns, MachineTools } from "./MachineWork";
 import { EditMachine } from "./NameMachine";
 import { RemoveMachine } from "./RemoveMachine";
+
+/** Its own chunk: most computers are shared with nobody. */
+const MachineSharing = dynamic(() => import("@/components/redesign/compute/MachineSharing"));
 
 const C = MACHINES_COPY.profile;
 const BACK = { href: "/compute", label: MACHINES_COPY.title };

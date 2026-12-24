@@ -25,6 +25,8 @@ export const machineShares = pgTable(
     guestUserId: uuid("guest_user_id").references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** When an accepted share stops by itself. Null: until somebody ends it. */
+    endsAt: timestamp("ends_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
