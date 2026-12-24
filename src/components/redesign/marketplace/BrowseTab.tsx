@@ -74,10 +74,9 @@ export function BrowseTab({
                 icon={Cpu}
                 title={l.title}
                 status={l.online ? "positive" : "neutral"}
-                secondary={[l.online ? "On now" : "Off now", l.line, l.owner]
+                secondary={[l.priceWords, l.online ? "On now" : "Off now", l.line, l.owner]
                   .filter(Boolean)
                   .join(" · ")}
-                trailing={l.priceWords}
                 chevron
               />
             ))}

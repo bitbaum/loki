@@ -56,10 +56,10 @@ function tabOf(value: string | null, open: boolean): Tab {
 }
 
 const TABS_OPEN = [
-  { id: "browse", label: "Use one" },
-  { id: "offer", label: "Offer yours" },
-  { id: "cloud", label: "Loki Cloud" },
-  { id: "rent", label: "Rent elsewhere" },
+  { id: "browse", label: "Use" },
+  { id: "offer", label: "Offer" },
+  { id: "cloud", label: "Cloud" },
+  { id: "rent", label: "Rent" },
 ];
 const TABS_CLOSED = [
   { id: "rent", label: "Rent elsewhere", means: "You rent it yourself. Loki never pays." },

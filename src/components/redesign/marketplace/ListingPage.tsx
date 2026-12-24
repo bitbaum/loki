@@ -41,6 +41,7 @@ export function ListingPage({
   return (
     <PageLayout
       title={listing.title}
+      kind="focus"
       back={{ href: "/compute/more?tab=browse", label: "More power" }}
     >
       <div className="flex flex-col gap-1">

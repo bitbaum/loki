@@ -8,6 +8,22 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **Plans can be paid for.** {#plans-on-sale}
+  Choose a plan on the pricing page, connect OrangeCat, and pay a month in
+  Bitcoin. It never renews by itself. What each plan says is what it gives today.
+- **Use somebody's computer, or offer yours.** {#marketplace}
+  Compute has a marketplace. Ask for a computer, its owner says yes, and your
+  work runs there for the agreed time. Free, or at the owner's price, paid to
+  them on OrangeCat. Loki never holds the money.
+- **Share a computer without opening it up.** {#sealed-sharing}
+  Work of the people you invite runs in a sealed room: not your files, not your
+  home network, not your other programs. You see every command, and one press
+  stops it. For Linux computers with Loki Desktop 0.8.97.
+- **The first builds of a new account just start.** {#welcome-builds-start}
+  They run on free models through Loki, with nothing to set up.
+- **The browser in Loki has room for the page.** {#browser-room}
+  On a phone the page fills the screen and a finger scrolls it. On a computer,
+  Open shows it beside the terminal.
 - **Every computer has a name and a page of its own.** {#machine-profiles}
   Loki names a computer by what it is, "Dell Latitude 5420", or by the name
   you give it, and uses that name everywhere. Its page says how it is doing,

@@ -110,10 +110,11 @@ export async function openStage(input: {
             path: a.path,
             namespace: "fixture",
           }));
+          // A test puts the address's query in window.stageQuery.
           b.onLoad({ filter: /navigation$/, namespace: "fixture" }, () => ({
             loader: "js",
             contents:
-              "export const usePathname=()=>'/';export const useRouter=()=>({push(){},replace(){},refresh(){},back(){}});export const useSearchParams=()=>new URLSearchParams();",
+              "export const usePathname=()=>'/';export const useRouter=()=>({push(){},replace(){},refresh(){},back(){}});export const useSearchParams=()=>new URLSearchParams(window.stageQuery);",
           }));
           for (const [name, contents] of Object.entries(input.modules ?? {})) {
             const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`);
