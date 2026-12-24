@@ -44,6 +44,7 @@ export function prdItemPrompt(input: {
     item.stop ? `It stops for a decision: ${item.stop}` : null,
   ].filter((line): line is string => line !== null);
   const tail = [
+    `End every commit message with the line "PRD: ${input.slug} ${item.id}": it says which plan's ${item.id} this is.`,
     `Put ${item.id} in brackets at the start of every commit subject and of the pull request's title ("[${item.id}] …").`,
     `Save the item's evidence (walk pictures at 390 and 1280 where it has a screen, a short README) under docs/walks/${
       input.walkSet ?? "<the build's folder>"

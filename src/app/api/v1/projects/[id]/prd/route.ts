@@ -8,7 +8,9 @@ import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
-import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSection } from "@/lib/prd/load";
+import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSections } from "@/lib/prd/load";
+import { sectionIndex } from "@/lib/prd/sections";
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { buildReaderFor } from "@/lib/prd/build-evidence";
 import { projectStateKeys } from "@/lib/project-build-status";
@@ -50,41 +52,77 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (query.get("catalog") === "progress")
     return jsonOk({ plans: await loadPrdPlans({ gitUrl, build }) });
   if (query.get("catalog") === "1") return jsonOk({ slugs: await listProjectPrds(gitUrl) });
+  // `&version=<file>`: the same, of an earlier version kept beside the PRD.
+  const version = query.get("version") ?? undefined;
+  if (version !== undefined && !/^(?:versions\/)?[\w.-]{1,150}$/.test(version))
+    return jsonError("Invalid version", 400, { code: "invalid-version" });
   const wanted = query.get("section");
   if (wanted !== null) {
     const index = Number(wanted);
     if (!Number.isInteger(index) || index < 0 || index > 10_000)
       return jsonError("Invalid section", 400, { code: "invalid-section" });
-    const section = await loadPrdSection({ gitUrl, slug, index });
-    if (!section) return jsonError("Not found", 404, { code: "not-found" });
-    return jsonOk({ section: { title: section.title, text: section.text } });
+    const sections = await loadPrdSections({ gitUrl, slug, version });
+    const section = sections?.find((s) => s.index === index);
+    if (!sections || !section) return jsonError("Not found", 404, { code: "not-found" });
+    return jsonOk({
+      section: { title: section.title, text: section.text },
+      // An earlier version has its own sections.
+      ...(version ? { sections: sectionIndex(sections) } : {}),
+    });
   }
   // The sessions' own reports, read as the project's owner files them.
   const project = dossier.detail.project;
-  const sessionRows = await listProjectSessionStates(
-    dossier.userProject?.userId ?? userId,
-    project.id,
-    projectStateKeys({
-      name: project.name,
-      userProjectName: dossier.userProject?.name,
-      dirPath: dossier.userProject?.dirPath,
-      gitUrl,
-    }),
-  ).catch(() => []);
-  // Sessions started for an item from this page: the owner's open runs that
-  // carry the item (R5.2). Their slug is matched once the PRD is known, so
-  // every marked run is passed and the loader keeps the ones for this PRD.
   const ownerId = dossier.userProject?.userId ?? userId;
-  const marked = (await listOpenRuns(0).catch(() => [])).filter(
-    (run) => run.userId === ownerId && run.payload?.prdBuild,
+  const keys = projectStateKeys({
+    name: project.name,
+    userProjectName: dossier.userProject?.name,
+    dirPath: dossier.userProject?.dirPath,
+    gitUrl,
+  });
+  const [sessionRows, openRuns, presence, index] = await Promise.all([
+    listProjectSessionStates(ownerId, project.id, keys).catch(() => []),
+    listOpenRuns(0).catch(() => []),
+    getBuilderPresence(ownerId).catch(() => null),
+    loadSessionIndex(ownerId).catch(() => []),
+  ]);
+  // Sessions started for an item from this page (R5.2): the owner's open runs
+  // of THIS project that carry an item. The loader keeps those of the plan it
+  // shows; another project's R1 is not this one's (R48).
+  const marked = openRuns.filter(
+    (run) =>
+      run.userId === ownerId &&
+      run.payload?.prdBuild &&
+      (run.payload.projectId
+        ? run.payload.projectId === project.id
+        : keys.includes(run.payload.projectKey.trim().toLowerCase())),
   );
-  const presence = await getBuilderPresence(ownerId).catch(() => null);
+  const machineName = (channel: string) =>
+    channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER;
+  // The newest session of a tab comes first, and is the one that counts.
+  const sessionInfo = new Map(
+    [...index].reverse().flatMap((row) => {
+      if (!row.tab) return [];
+      const channel = row.machine === "cloud" || row.machine === "local" ? row.machine : null;
+      return [
+        [
+          row.tab.toLowerCase(),
+          {
+            title: row.title,
+            model: row.model,
+            machine: channel ? machineName(channel) : null,
+            channel,
+            runId: row.runId,
+          },
+        ] as const,
+      ];
+    }),
+  );
   const now = Date.now();
   const sessionsFor = (slug: string) =>
     sessionsFromRuns(marked, {
       slug,
       aiToolNames: AI_TOOL_NAMES,
-      machineName: (channel) => (channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER),
+      machineName,
       machineOnline: presence
         ? (channel) => (channel === "cloud" ? presence.cloud : presence.local)
         : undefined,
@@ -96,6 +134,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const prd = await loadPrdPage({
     gitUrl,
     slug,
+    building: slugs,
+    sessionInfo,
     build,
     keptFor: keptChangesOf(userId, gitUrl),
     sessionRows,

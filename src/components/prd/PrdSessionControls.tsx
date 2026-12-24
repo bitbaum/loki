@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
+import { PrdWords } from "./PrdWords";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import { noteDelivery } from "@/lib/message-delivery";
 import { GO_ON_NOTE, PAUSE_NOTE, PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/lib/prd/controls";
@@ -16,14 +17,19 @@ import { GO_ON_NOTE, PAUSE_NOTE, PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/li
  */
 export function PrdSessionControls({
   tab,
+  href,
   paused = false,
+  canPause = true,
 }: {
   tab: string;
+  /** The session's own terminal, on its machine. */
+  href: string;
+  /** Only a build Loki started can be paused: the pause is kept on its run. */
+  canPause?: boolean;
   /** Its owner has paused it: the control offered is "Go on". */
   paused?: boolean;
 }) {
   const copy = PRD_COPY.controls;
-  const noteId = useId();
   const [note, setNote] = useState("");
   const [state, setState] = useState<
     | { kind: "idle" }
@@ -82,20 +88,19 @@ export function PrdSessionControls({
   return (
     <div className="ui-prd-controls">
       <div className="flex flex-wrap gap-2">
-        <Link
-          href={`/terminal?tab=${encodeURIComponent(tab)}`}
-          className="ui-btn-secondary min-h-11"
-        >
+        <Link href={href} className="ui-btn-secondary min-h-11">
           {copy.watch}
         </Link>
-        <button
-          type="button"
-          className="ui-btn-secondary min-h-11"
-          disabled={busy}
-          onClick={() => void setPaused(!pausedNow)}
-        >
-          {pausedNow ? copy.goOn : copy.pause}
-        </button>
+        {canPause && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            disabled={busy}
+            onClick={() => void setPaused(!pausedNow)}
+          >
+            {pausedNow ? copy.goOn : copy.pause}
+          </button>
+        )}
         <button
           type="button"
           className="ui-btn-ghost min-h-11"
@@ -112,15 +117,12 @@ export function PrdSessionControls({
           if (note.trim()) void send(ownerNote(note), copy.noteSent);
         }}
       >
-        <label htmlFor={noteId} className="ui-prd-kicker">
-          {copy.noteLabel}
-        </label>
-        <textarea
-          id={noteId}
-          className="ui-input min-h-20"
+        <PrdWords
+          label={copy.noteLabel}
+          rows={2}
           value={note}
           maxLength={PRD_NOTE_MAX}
-          onChange={(e) => setNote(e.target.value)}
+          onValueChange={setNote}
           placeholder={copy.notePlaceholder}
         />
         <button
@@ -133,7 +135,7 @@ export function PrdSessionControls({
       </form>
       {sent && (
         <div className="ui-prd-note flex flex-wrap items-center gap-2" role="status">
-          <span>{sent.commandId ? delivery.words : "Sent."}</span>
+          <span>{sent.commandId ? delivery.words : copy.sent}</span>
           {!lost && <span>{sent.what}</span>}
           {lost && (
             <button
@@ -141,7 +143,7 @@ export function PrdSessionControls({
               className="ui-btn-secondary min-h-11"
               onClick={() => void send(sent.words, sent.what)}
             >
-              Send again
+              {copy.again}
             </button>
           )}
         </div>
@@ -149,6 +151,72 @@ export function PrdSessionControls({
       {state.kind === "failed" && (
         <p className="ui-prd-note text-status-negative" role="alert">
           {state.why}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Pause every session of this PRD's build, or say go on (R5.3). Recorded on
+ * the builds first, all at once, so nothing is resumed and nothing new starts;
+ * then each session is told.
+ */
+export function PrdPauseAll({
+  slug,
+  project,
+  paused,
+  onChanged,
+}: {
+  slug: string;
+  /** The project whose sessions build it. */
+  project: string;
+  paused: boolean;
+  onChanged?: () => void;
+}) {
+  const copy = PRD_COPY.controls;
+  const [state, setState] = useState<{ busy?: boolean; said?: string; failed?: string }>({});
+  const act = async () => {
+    setState({ busy: true });
+    try {
+      const res = await postJson("/api/control/prd-build", {
+        slug,
+        project,
+        action: paused ? "go-on" : "pause",
+      });
+      const body = (await res.json().catch(() => null)) as {
+        error?: string;
+        tabs?: string[];
+      } | null;
+      if (!res.ok) return setState({ failed: body?.error ?? copy.pauseFailed });
+      const prompt = paused ? GO_ON_NOTE : PAUSE_NOTE;
+      await Promise.all(
+        (body?.tabs ?? []).map((tab) => postJson("/api/control/tab-inject", { tab, prompt })),
+      );
+      setState({ said: paused ? copy.allGoOn : copy.allPaused });
+      onChanged?.();
+    } catch {
+      setState({ failed: copy.pauseFailed });
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="ui-btn-secondary min-h-11 self-start"
+        disabled={state.busy}
+        onClick={() => void act()}
+      >
+        {paused ? copy.goOnAll : copy.pauseAll}
+      </button>
+      {state.said && (
+        <p className="ui-prd-note" role="status">
+          {state.said}
+        </p>
+      )}
+      {state.failed && (
+        <p className="ui-prd-note text-status-negative" role="alert">
+          {state.failed}
         </p>
       )}
     </div>

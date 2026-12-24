@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { PRD_CHANGE_COPY as C } from "@/config/prd-copy";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -9,6 +9,7 @@ import { formatViewerDateTime } from "@/lib/dates";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { OwnChange } from "@/lib/prd/item-layer";
 import { ORDER_CHOICES, type QueueEntry } from "@/lib/prd/queue";
+import { PrdWords } from "./PrdWords";
 
 type Where = { projectId: string; slug: string };
 const urlOf = (projectId: string) => `/api/v1/projects/${projectId}/prd/item`;
@@ -173,7 +174,6 @@ export function AddItem({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const ids = useId();
   const [title, setTitle] = useState("");
   const [words, setWords] = useState("");
   const [check, setCheck] = useState("");
@@ -205,36 +205,21 @@ export function AddItem({
           if (ready && !match) void add();
         }}
       >
-        <label htmlFor={`${ids}-t`} className="flex flex-col gap-1">
-          <span className="ui-prd-kicker">{C.addName}</span>
-          <input
-            id={`${ids}-t`}
-            className="ui-input min-h-11"
-            value={title}
-            maxLength={160}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </label>
-        <label htmlFor={`${ids}-w`} className="flex flex-col gap-1">
-          <span className="ui-prd-kicker">{C.addWords}</span>
-          <textarea
-            id={`${ids}-w`}
-            className="ui-input min-h-24"
-            value={words}
-            maxLength={600}
-            onChange={(e) => setWords(e.target.value)}
-          />
-        </label>
-        <label htmlFor={`${ids}-c`} className="flex flex-col gap-1">
-          <span className="ui-prd-kicker">{C.addCheck}</span>
-          <textarea
-            id={`${ids}-c`}
-            className="ui-input min-h-16"
-            value={check}
-            maxLength={350}
-            onChange={(e) => setCheck(e.target.value)}
-          />
-        </label>
+        <PrdWords
+          label={C.addName}
+          multiline={false}
+          value={title}
+          maxLength={160}
+          onValueChange={setTitle}
+        />
+        <PrdWords label={C.addWords} value={words} maxLength={600} onValueChange={setWords} />
+        <PrdWords
+          label={C.addCheck}
+          rows={2}
+          value={check}
+          maxLength={350}
+          onValueChange={setCheck}
+        />
         <label className="flex flex-col gap-1">
           <span className="ui-prd-kicker">{C.addPhase}</span>
           <select

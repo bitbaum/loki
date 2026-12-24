@@ -3,14 +3,14 @@
 // evidence is read, statuses follow it, and what cannot be read is said.
 // Run: npx tsx scripts/test/prd-load.ts
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearPrdCache, listProjectPrds, loadPrdPage } from "@/lib/prd/load";
+import { clearPrdCache, listProjectPrds, loadPrdPage, loadPrdSections } from "@/lib/prd/load";
 import type { BuildReader } from "@/lib/prd/build-evidence";
 import type { CommitTests } from "@/lib/prompts/commit-checks";
 import { pickPrdFile, readBranchCommits } from "@/lib/prd/mirror";
-import { phaseLabel } from "@/lib/prd/page-data";
+import { phaseGroup } from "@/lib/prd/phases";
 
 const SAMPLE = readFileSync("scripts/test/fixtures/prd/sample-prd.md", "utf8");
 const API = "https://git.orangecat.ch/api/v1/repos/acme/shop";
@@ -76,10 +76,10 @@ async function main() {
   assert.equal(pickPrdFile(["SHOP-PRD.v1-0900.md", "SHOP-PRD.md", "README.md"]), "SHOP-PRD.md");
   assert.equal(pickPrdFile(["notes.md", "PRD.md", "A-PRD.md"]), "PRD.md");
   assert.equal(pickPrdFile(["README.md"]), null);
-  assert.equal(phaseLabel("0", "repair"), "Phase 0 · repair");
-  assert.equal(phaseLabel("before", undefined), "Before the build");
-  assert.equal(phaseLabel("after the release", undefined), "After the release");
-  assert.equal(phaseLabel("II", undefined), "Part II");
+  assert.equal(phaseGroup("0", "repair").label, "Phase 0 · repair");
+  assert.equal(phaseGroup("before").label, "Before the build");
+  assert.equal(phaseGroup("after the release").label, "After the release");
+  assert.equal(phaseGroup("II").label, "Part II");
 
   assert.deepEqual(await loadPrdPage({ gitUrl: null }), { state: "no-repository" });
 
@@ -289,8 +289,8 @@ async function main() {
     assert.deepEqual(onMain, { state: "no-prd", batchBranch: "main" });
   }
 
-  // A private folder wins over the repository, and evidence still comes from
-  // the repository.
+  // Two plans and none asked for: the one a session is building, else the one
+  // changed last (R48). Evidence comes from the repository for a private one too.
   clearPrdCache();
   {
     const root = mkdtempSync(join(tmpdir(), "prd-private-"));
@@ -299,6 +299,10 @@ async function main() {
       join(root, "shop", "secret-plan", "PLAN-PRD.md"),
       SAMPLE.replace("Corner shop", "Secret plan"),
     );
+    const late = new Date("2027-06-01T00:00:00Z");
+    utimesSync(join(root, "shop", "secret-plan", "PLAN-PRD.md"), late, late);
+    mkdirSync(join(root, "shop", "secret-plan", "versions"));
+    writeFileSync(join(root, "shop", "secret-plan", "versions", "PLAN-PRD.v1.md"), "## Old\nWas.");
     const priv = await loadPrdPage({
       gitUrl: "https://github.com/acme/shop",
       fetcher: mirror(base),
@@ -311,7 +315,33 @@ async function main() {
       assert.match(priv.data.title ?? "", /^Secret plan/);
       assert.equal(priv.data.file, "secret-plan/PLAN-PRD.md (private)");
       assert.equal(priv.data.phases[1].items[0].status, "verified");
+      assert.equal(priv.data.private, true);
+      assert.deepEqual(priv.data.versions, ["versions/PLAN-PRD.v1.md"]);
     }
+    const input = {
+      gitUrl: "https://github.com/acme/shop",
+      fetcher: mirror(base),
+      privateRoot: root,
+      now,
+    };
+    const inWork = await loadPrdPage({ ...input, building: ["corner-shop"] });
+    assert.equal(inWork.state === "ready" && inWork.data.slug, "corner-shop");
+    // An earlier version is read whole; only one the plan's folder lists.
+    const old = await loadPrdSections({
+      ...input,
+      slug: "secret-plan",
+      version: "versions/PLAN-PRD.v1.md",
+    });
+    assert.equal(old?.[0]?.title, "Old");
+    assert.equal(
+      await loadPrdSections({ ...input, slug: "secret-plan", version: "../../../etc/passwd" }),
+      null,
+    );
+    // A plan that is not there is said, with the ones that are; never another in its place.
+    const gone = await loadPrdPage({ ...input, slug: "renamed" });
+    assert.equal(gone.state, "plan-missing");
+    if (gone.state === "plan-missing")
+      assert.deepEqual([gone.slug, gone.plans], ["renamed", ["secret-plan", "corner-shop"]]);
   }
 
   // A `next` that lags behind main has no PRD; main does. The page reads the

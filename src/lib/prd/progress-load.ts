@@ -35,6 +35,7 @@ async function progressOf(
   const next = phases.flatMap((p) => p.items).find((i) => i.id === nextItemId);
   return {
     done: counts.built + counts.verified + counts.live,
+    verified: counts.verified + counts.live,
     total: counts.total,
     next: next ? `${next.id} ${next.title}` : null,
   };

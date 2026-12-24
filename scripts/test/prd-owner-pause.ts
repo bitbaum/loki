@@ -3,7 +3,12 @@
 // the build, and the watchdog leaves a paused build alone.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildRunInTab, markGoOn, markPausedByOwner } from "../../src/lib/prd-build/owner-pause";
+import {
+  buildRunInTab,
+  buildRunsOfPrd,
+  markGoOn,
+  markPausedByOwner,
+} from "../../src/lib/prd-build/owner-pause";
 import { planPrdWatch } from "../../src/lib/prd-build/watch-run";
 import { GO_ON_NOTE, PAUSE_NOTE } from "../../src/lib/prd/controls";
 import { PAUSED_BY_OWNER, sessionsFromRuns } from "../../src/lib/prd/sessions";
@@ -38,6 +43,16 @@ const runs = [
 assert.equal(buildRunInTab(runs, "loki~build")?.id, "c");
 assert.equal(buildRunInTab(runs, " Loki~Build ")?.id, "c");
 assert.equal(buildRunInTab(runs, "nothing"), null);
+// "Pause the whole build": every open build of that plan, in that project only.
+const several = [
+  ...runs,
+  { id: "d", payload: { prdBuild: { ...mark, tab: "Loki" } } },
+  { id: "e", payload: { prdBuild: { ...mark, slug: "another", tab: "Loki~3" } } },
+];
+assert.deepEqual(
+  buildRunsOfPrd(several, "loki-redesign", "loki").map((r) => r.id),
+  ["c", "d"],
+);
 
 // ── The watchdog: a build that went quiet 40 minutes ago ────────────────────
 const quiet = (m: typeof mark & { pausedByOwnerAt?: number | null }) =>
@@ -67,6 +82,7 @@ const [session] = sessionsFromRuns(
   [
     {
       adapter: "claude",
+      startedAt: new Date(now - 60 * MIN),
       payload: { prdBuild: paused, lastProgressAt: new Date(now - MIN).toISOString() },
     },
   ] as never,

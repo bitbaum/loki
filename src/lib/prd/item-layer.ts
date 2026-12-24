@@ -7,6 +7,7 @@
  * Pure: laying changes over items, the next free ID, and the words that ask a
  * session to write them into the file.
  */
+import { phaseGroup } from "./phases";
 import type { PrdItem } from "./parse";
 import { isOrderChoice, type OrderChoice } from "./queue";
 import { withItemChanges, type KeptItemChange } from "./revise-item";
@@ -38,6 +39,9 @@ export type OwnChange = {
 const listChanges = (kept: readonly KeptChange[]) =>
   kept.filter((c): c is KeptChange & { kind: ListChangeKind } => !isOrderChoice(c.kind));
 
+/** Shown under one heading, whatever each cell adds in brackets. */
+const samePhase = (a: string, b: string) => phaseGroup(a).key === phaseGroup(b).key;
+
 const oldestFirst = <T extends KeptChange>(kept: readonly T[]) =>
   [...kept].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
@@ -45,7 +49,7 @@ function put(items: PrdItem[], item: PrdItem, place: ItemPlace): PrdItem[] {
   const rest = items.filter((i) => i.id !== item.id);
   const moved = { ...item, phase: place.phase };
   const before = place.after === null ? -1 : rest.findIndex((i) => i.id === place.after);
-  const inPhase = rest.flatMap((i, n) => (i.phase === place.phase ? [n] : []));
+  const inPhase = rest.flatMap((i, n) => (samePhase(i.phase, place.phase) ? [n] : []));
   const at =
     before >= 0
       ? before + 1
@@ -103,7 +107,7 @@ export function placeAfterStep(
 ): ItemPlace | null {
   const item = items.find((i) => i.id === id);
   if (!item) return null;
-  const phase = items.filter((i) => i.phase === item.phase);
+  const phase = items.filter((i) => samePhase(i.phase, item.phase));
   const at = phase.findIndex((i) => i.id === id);
   if (dir === "down") {
     const next = phase[at + 1];

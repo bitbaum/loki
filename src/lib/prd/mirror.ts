@@ -76,7 +76,27 @@ export async function readBatchBranch(
   return next?.name ?? null;
 }
 
-export type PrdFileRef = { slug: string; file: string; path: string };
+export type PrdFileRef = {
+  slug: string;
+  file: string;
+  path: string;
+  /** Every file in its folder. */
+  beside: string[];
+};
+
+/** The files of a folder; empty when it is not there or did not answer. */
+export async function listFolder(
+  repoPath: string,
+  ref: string,
+  path: string,
+  fetcher: Fetcher = fetch,
+): Promise<string[]> {
+  const files = await getJson<ContentEntry[]>(
+    `${API}/${repoPath}/contents/${enc(path)}?ref=${encodeURIComponent(ref)}`,
+    fetcher,
+  );
+  return Array.isArray(files) ? files.filter((e) => e.type === "file").map((e) => e.name) : [];
+}
 
 /**
  * Which file in a PRD folder is the PRD: `PRD.md`, else the shortest name
@@ -103,13 +123,10 @@ export async function listPrds(
   if (!Array.isArray(folders)) return [];
   const found: PrdFileRef[] = [];
   for (const folder of folders.filter((e) => e.type === "dir")) {
-    const files = await getJson<ContentEntry[]>(
-      `${API}/${repoPath}/contents/docs/prd/${enc(folder.name)}?ref=${encodeURIComponent(ref)}`,
-      fetcher,
-    );
-    if (!Array.isArray(files)) continue;
-    const file = pickPrdFile(files.filter((e) => e.type === "file").map((e) => e.name));
-    if (file) found.push({ slug: folder.name, file, path: `docs/prd/${folder.name}/${file}` });
+    const beside = await listFolder(repoPath, ref, `docs/prd/${folder.name}`, fetcher);
+    const file = pickPrdFile(beside);
+    if (file)
+      found.push({ slug: folder.name, file, path: `docs/prd/${folder.name}/${file}`, beside });
   }
   return found;
 }
@@ -149,14 +166,39 @@ export type BranchCommit = {
 /**
  * The items a commit message names on its `PRD:` lines. A squash merge keeps
  * the line of every commit it holds. Only whole item IDs count: `R134-13.2` is
- * a finding under R134, not R134 itself.
+ * a finding under R134, not R134 itself. A line may name its plan first
+ * (`PRD: corner-shop R1`), kept as "corner-shop R1": two plans of one
+ * repository can both have an R1 (R48).
  */
 export function trailerItems(message: string): string[] {
   const ids = new Set<string>();
   for (const line of message.matchAll(/^[ \t]*(?:[*-][ \t]+)?PRD:[ \t]*(.+)$/gm)) {
-    for (const word of line[1]!.split(/[\s,;]+/)) if (isPrdItemId(word)) ids.add(word);
+    const words = line[1]!.split(/[\s,;]+/).filter(Boolean);
+    const plan =
+      words.length > 1 && !isPrdItemId(words[0]!) && /^[A-Za-z][\w.-]*$/.test(words[0]!)
+        ? `${words[0]} `
+        : "";
+    for (const word of words) if (isPrdItemId(word)) ids.add(`${plan}${word}`);
   }
   return [...ids];
+}
+
+/** Which plan is read, and the repository's other plans. */
+export type PlanScope = { slug: string; others: readonly string[] };
+
+/**
+ * The items of this plan a commit names, or null when it names another plan
+ * only: then nothing in it, its title included, is about this one.
+ */
+export function itemsForPlan(items: readonly string[] | undefined, scope?: PlanScope) {
+  const mine: string[] = [];
+  let elsewhere = false;
+  for (const named of items ?? []) {
+    const [plan, id] = named.includes(" ") ? named.split(" ") : [null, named];
+    if (plan && plan !== scope?.slug && scope?.others.includes(plan)) elsewhere = true;
+    else mine.push(id!);
+  }
+  return elsewhere && mine.length === 0 ? null : mine;
 }
 
 /** One page of a branch's commits, newest first. Null when the mirror did not answer. */
@@ -247,13 +289,16 @@ export function mergedFrom(
   commits: readonly BranchCommit[],
   base: string,
   linked: ReadonlySet<number> = new Set(),
+  scope?: PlanScope,
 ): PrdPullRequest[] {
   const merged: PrdPullRequest[] = [];
   const landed = landings(commits);
   for (const c of commits) {
     const number = pullNumberOf(c.title);
     const isLinked = number !== null && linked.has(number);
-    const items = c.items ?? [];
+    const mine = itemsForPlan(c.items, scope);
+    if (!isLinked && mine === null) continue;
+    const items = mine ?? [];
     if (!isLinked && itemIdsOf({ title: c.title, branch: "", carries: items }).length === 0)
       continue;
     const merge = landed.get(c.sha) ?? c;
@@ -325,7 +370,12 @@ export async function readOpenBranches(
   repoPath: string,
   batchBranch: string,
   fetcher: Fetcher = fetch,
-  options: { skip?: readonly string[]; mergedShas?: ReadonlySet<string>; now?: number } = {},
+  options: {
+    skip?: readonly string[];
+    mergedShas?: ReadonlySet<string>;
+    scope?: PlanScope;
+    now?: number;
+  } = {},
 ): Promise<PrdPullRequest[]> {
   const skip = new Set([batchBranch, ...(options.skip ?? [])]);
   const now = options.now ?? Date.now();
@@ -357,7 +407,8 @@ export async function readOpenBranches(
       const ids = new Set<string>();
       for (const c of commits ?? []) {
         if (options.mergedShas?.has(c.sha)) continue;
-        for (const id of [...bracketIds(c.title), ...(c.items ?? [])]) ids.add(id);
+        const mine = itemsForPlan(c.items, options.scope);
+        if (mine) for (const id of [...bracketIds(c.title), ...mine]) ids.add(id);
       }
       return { name, ids: [...ids] };
     }),
@@ -388,6 +439,7 @@ export async function readStatusLists(
   repoPath: string,
   ref: string,
   fetcher: Fetcher = fetch,
+  wanted: (set: string) => boolean = () => true,
 ): Promise<Array<{ set: string; text: string; suggestions: string | null }>> {
   const sets = await getJson<ContentEntry[]>(
     `${API}/${repoPath}/contents/docs/walks?ref=${encodeURIComponent(ref)}`,
@@ -395,7 +447,7 @@ export async function readStatusLists(
   );
   if (!Array.isArray(sets)) return [];
   const lists: Array<{ set: string; text: string; suggestions: string | null }> = [];
-  for (const dir of sets.filter((e) => e.type === "dir").slice(0, 4)) {
+  for (const dir of sets.filter((e) => e.type === "dir" && wanted(e.name)).slice(0, 4)) {
     const text = await getText(
       `${API}/${repoPath}/raw/${enc(`docs/walks/${dir.name}/README.md`)}?ref=${encodeURIComponent(ref)}`,
       fetcher,
@@ -411,8 +463,37 @@ export async function readStatusLists(
   return lists;
 }
 
+export type WalkSets = Record<string, Record<string, PrdWalk>>;
+
 /**
- * Walk folders by item ID: `docs/walks/<set>/<ID>/…`. One listing of `docs`
+ * The evidence folders of one plan: never one named after another plan, and
+ * otherwise those that hold an item of this plan (R48).
+ */
+export function setsOfPlan(walks: WalkSets, ids: ReadonlySet<string>, scope: PlanScope): string[] {
+  return Object.keys(walks).filter(
+    (set) =>
+      set === scope.slug ||
+      (!scope.others.includes(set) && Object.keys(walks[set]!).some((id) => ids.has(id))),
+  );
+}
+
+/** When the newest commit touched a path, ISO; null when it cannot be read. */
+export async function readPathChangedAt(
+  repoPath: string,
+  ref: string,
+  path: string,
+  fetcher: Fetcher = fetch,
+): Promise<string | null> {
+  const newest = await getJson<MirrorCommit[]>(
+    `${API}/${repoPath}/commits?sha=${encodeURIComponent(ref)}&path=${encodeURIComponent(path)}&limit=1&stat=false&verification=false&files=false`,
+    fetcher,
+  );
+  const at = Array.isArray(newest) ? newest[0] : undefined;
+  return at?.commit?.committer?.date ?? at?.created ?? null;
+}
+
+/**
+ * Walk folders by set, then item ID: `docs/walks/<set>/<ID>/…`. One listing of `docs`
  * finds the walks folder; one recursive read of that folder gives every file.
  * Returns null when the mirror could not be read (which is not "no walks").
  */
@@ -420,7 +501,7 @@ export async function readWalks(
   repoPath: string,
   ref: string,
   fetcher: Fetcher = fetch,
-): Promise<Record<string, PrdWalk> | null> {
+): Promise<WalkSets | null> {
   const docs = await getJson<ContentEntry[]>(
     `${API}/${repoPath}/contents/docs?ref=${encodeURIComponent(ref)}`,
     fetcher,
@@ -428,7 +509,7 @@ export async function readWalks(
   if (!Array.isArray(docs)) return null;
   const walksDir = docs.find((e) => e.type === "dir" && e.name === "walks");
   if (!walksDir) return {};
-  const walks: Record<string, PrdWalk> = {};
+  const walks: WalkSets = {};
   for (let page = 1; page <= 10; page++) {
     const tree = await getJson<{
       tree?: Array<{ path: string; type: string }>;
@@ -440,9 +521,9 @@ export async function readWalks(
     if (!tree?.tree) return page === 1 ? null : walks;
     for (const entry of tree.tree) {
       if (entry.type !== "blob") continue;
-      const [, id, ...rest] = entry.path.split("/");
-      if (!id || rest.length === 0) continue;
-      (walks[id] ??= { files: [] }).files.push(rest.join("/"));
+      const [set, id, ...rest] = entry.path.split("/");
+      if (!set || !id || rest.length === 0) continue;
+      ((walks[set] ??= {})[id] ??= { files: [] }).files.push(rest.join("/"));
     }
     if (!tree.truncated) break;
   }

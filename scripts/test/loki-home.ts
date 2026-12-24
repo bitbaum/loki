@@ -8,7 +8,7 @@ import { sessionsNow } from "../../src/lib/project-sessions";
 const planned: ProjectProgress = {
   id: "p1",
   name: "Bakery",
-  prd: { done: 3, total: 12, next: "R4 Opening hours" },
+  prd: { done: 3, verified: 1, total: 12, next: "R4 Opening hours" },
 };
 const none: ProjectProgress = { id: "p2", name: "Shop", prd: "none" };
 const unread: ProjectProgress = { id: "p3", name: "Cafe", prd: "unread" };
@@ -33,10 +33,10 @@ assert.deepEqual(order, [
 assert.equal(nextAction({ asking: null, decision: null, projects: null }), null);
 assert.equal(nextAction({ asking: null, decision: null, projects: [unread] }), null);
 
-assert.equal(prdLine(planned.prd), "3 of 12 PRD items done. Next: R4 Opening hours");
+assert.equal(prdLine(planned.prd), "3 built, 1 verified of 12. Next: R4 Opening hours");
 assert.match(prdLine("unread"), /could not be read/);
-assert.equal(prdPercent({ done: 3, total: 12, next: null }), 25);
-assert.equal(prdPercent({ done: 0, total: 0, next: null }), 0);
+assert.equal(prdPercent({ done: 3, verified: 0, total: 12, next: null }), 25);
+assert.equal(prdPercent({ done: 0, verified: 0, total: 0, next: null }), 0);
 
 // Only what is open and at work, asking, or stalled; asking and stalled first.
 const now = Date.parse("2026-12-22T12:00:00Z");

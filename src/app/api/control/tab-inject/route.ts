@@ -75,6 +75,8 @@ const Body = z.object({
       slug: z.string().trim().min(1).max(80),
       item: z.string().trim().min(1).max(20),
       step: z.string().trim().max(200).optional(),
+      /** The PRD's version the session is started from (R5.8). */
+      version: z.string().trim().max(20).optional(),
     })
     .optional(),
 });
@@ -207,7 +209,13 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { tab, prompt, attachments: rawAttachments, model: askedModel, title, prd } = dataOrResp;
   const prdBuild = prd
-    ? { slug: prd.slug, tab, item: prd.item, step: prd.step ?? null }
+    ? {
+        slug: prd.slug,
+        tab,
+        item: prd.item,
+        step: prd.step ?? null,
+        prdVersion: prd.version ?? null,
+      }
     : undefined;
   // A plain shell takes keys from a signed-in, unlocked person only
   // (tab-inject-raw); a prompt for one was queued here, answered 200, and then

@@ -122,6 +122,7 @@ async function main() {
                 id: "claude",
                 label: "Claude Code",
                 state: "out_of_limit",
+                reason: "Out of weekly limit.",
                 startable: false,
                 models: [],
               },
@@ -138,6 +139,7 @@ async function main() {
             slug: "shipping",
             title: "Shipping plan",
             version: "2",
+            built: 2,
             verified: 1,
             total: 4,
             inProgress: 1,
@@ -154,7 +156,7 @@ async function main() {
         ok: true,
         prd: {
           state: "file-unreadable",
-          looked: "the private PRD folder (/srv/prd) is gone or cannot be opened",
+          looked: "the private folder for PRDs is gone or cannot be opened",
         },
       },
     },
@@ -379,7 +381,9 @@ async function main() {
       // so a link opens the same one (R48).
       await page.getByRole("button", { name: /^Plan:/ }).click();
       await page
-        .getByRole("option", { name: /Shipping plan.*v2 · 1 of 4 verified · 1 in progress/ })
+        .getByRole("option", {
+          name: /Shipping plan.*v2 · 2 built, 1 verified of 4 · 1 in progress/,
+        })
         .click();
       await page.getByRole("heading", { name: "Shipping plan" }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get("prd"), "shipping");
@@ -395,7 +399,7 @@ async function main() {
       await stage.mount(page, "tab", { id: "gone" });
       await page.getByText("The PRD file could not be read").waitFor();
       const gone = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
-      assert.match(gone, /the private PRD folder \(\/srv\/prd\) is gone or cannot be opened/);
+      assert.match(gone, /the private folder for PRDs is gone or cannot be opened/);
       assert.match(gone, /That is not the same as having no PRD/);
       if (WALK_DIR)
         await page.screenshot({ path: path.join(WALK_DIR, `prd-unreadable-${view.name}.png`) });

@@ -176,7 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // A dropped item keeps its ID: it is never given to another.
     const gone = (prd.data.dropped ?? []).map((d) => ({ id: d.id, alsoKnownAs: [] }));
     const itemId = nextItemId([...items, ...gone], kept);
-    const last = items.filter((i) => i.phase === body.phase).at(-1);
+    const last = prd.data.phases.find((p) => p.key === body.phase)?.items.at(-1);
     await addPrdItemRevision({
       ...ctx.where,
       itemId,

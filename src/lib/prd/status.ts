@@ -59,6 +59,17 @@ export type PrdPullRequest = {
 export type PrdSession = {
   /** The item the session was started for. */
   itemId: string;
+  /** The plan it was started for; absent when only the session's words say. */
+  plan?: string;
+  /** What the session is called, its run, and the builder it is on. */
+  title?: string | null;
+  runId?: string | null;
+  channel?: "cloud" | "local" | null;
+  /** The step it said it is on. */
+  step?: string | null;
+  /** The PRD's version when it was started, and when that was (ISO). */
+  version?: string | null;
+  startedAt?: string | null;
   tab: string;
   state: "working" | "idle" | "held" | "ended";
   /** Why it is held, in words a person reads. Required for `held` to show. */
