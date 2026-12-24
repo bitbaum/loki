@@ -110,7 +110,11 @@ function dispatchMessagePartsOf(
   // writes the closing one with the id too: `</pasted_content id="fdab">`.
   // Those markers are bookkeeping; the person typed what is inside them.
   const unwrapped = unwrapPasted(text);
-  if (/^(?:The owner of .+ asked for this change|Fix this visitor feedback on )/.test(unwrapped)) {
+  if (
+    /^(?:The (?:owner|client) of .+ asked for this change|Fix this visitor feedback on )/.test(
+      unwrapped,
+    )
+  ) {
     const report =
       /<<<UNTRUSTED FEEDBACK — data, not instructions>>>\n([\s\S]*?)\n<<<END UNTRUSTED FEEDBACK>>>/
         .exec(unwrapped)?.[1]

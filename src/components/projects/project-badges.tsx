@@ -1,6 +1,5 @@
 import { ShieldAlert, AlertTriangle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { formatViewerDate, timeAgo } from "@/lib/dates";
 import {
   PROJECT_STAGE_MEANING,
   PROJECT_STAGE_WORD,
@@ -119,38 +118,6 @@ export function StatusBadge({ value }: { value: string }) {
           dashed border and a "?" say "this is not a stage Loki knows" — which
           is information; rendering nothing was not. */}
       {!stage && <span aria-hidden>?</span>}
-    </span>
-  );
-}
-
-export function HealthBadge({ signal }: { signal: HealthSignal }) {
-  const cfg = HEALTH_SIGNAL_CONFIG.find((c) => c.kind === signal.kind)!;
-  const Icon = cfg.icon;
-  /* An age, because "Security risk" alone is undated and therefore unweighable:
-     a note written this morning and one typed in June looked identical, and
-     both outranked every other project equally. The row already had this in
-     the database and was discarding it.
-
-     Terse on the badge (`· 23d`) and spelled out in the tooltip with the exact
-     date and what wrote it — the badge is scanned, the tooltip is read. */
-  const relative = signal.updatedAt ? timeAgo(new Date(signal.updatedAt).getTime()) : null;
-  /* "· 6mo", not "· 6mo ago". Looked at on production and the full phrase cost
-     ~10 characters per badge, which pushed evig's third flag onto a second
-     line and shoved the next-step text down with it. "ago" is doing no work
-     next to a label that is plainly a timestamp, and the tooltip below still
-     spells the whole thing out. */
-  const age = relative?.replace(/\s*ago$/, "") ?? null;
-  const written = signal.updatedAt
-    ? `Noted ${relative}${signal.source ? ` by ${signal.source}` : ""} · ${formatViewerDate(signal.updatedAt)}`
-    : null;
-  return (
-    <span
-      className={`ui-projects-badge gap-1 ${cfg.badgeCls}`}
-      title={written ? `${signal.value}\n\n${written}` : signal.value}
-    >
-      <Icon className="h-3 w-3 shrink-0" />
-      {signal.label}
-      {age && <span className="opacity-70">· {age}</span>}
     </span>
   );
 }

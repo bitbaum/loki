@@ -62,6 +62,7 @@ import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
 import { toolUseLine } from "@/lib/machines/tool-use";
 import { failedWords } from "@/lib/ci-failed-tests";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
+import { keepAndRefresh } from "@/lib/keep-and-refresh";
 import { memoryGauge, type MemoryGauge } from "@/lib/session-memory";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
@@ -81,7 +82,13 @@ async function readCapacity(userId: string): Promise<CapacitySummary> {
   });
 }
 
-async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: string | null }> {
+type CiRead = { jobs: CiJob[]; error: string | null };
+
+/** The page asks every 15 seconds, and each reading is up to 20 requests to
+ *  GitHub and a second of waiting: the last one is shown, and read again behind. */
+const keptCiJobs = keepAndRefresh<CiRead>({ freshMs: 60_000, keepMs: 5 * 60_000, max: 200 });
+
+async function readCiJobs(userId: string): Promise<CiRead> {
   const token = await getGithubToken(userId).catch(() => null);
   if (!token) return { jobs: [], error: "GitHub is not connected, so CI jobs cannot be read." };
   const projects = await getUserProjects(userId).catch(() => []);
@@ -807,20 +814,18 @@ export async function GET() {
     at: ownerClock,
   });
   const [ciRead, capacity, accountStatus] = await Promise.all([
-    readCiJobs(userId).catch(() => ({
-      jobs: [] as CiJob[],
-      error: "GitHub could not be read, so CI jobs are not shown.",
-    })),
+    keptCiJobs(userId, () => readCiJobs(userId)).catch(() => null),
     readCapacity(userId).catch(() => null),
     // The same reading every other page uses for what runs now.
     readStatus(userId, now),
   ]);
-  const ciJobs = ciRead.jobs;
+  const ciJobs = ciRead?.jobs ?? [];
+  const ciError = ciRead ? ciRead.error : "GitHub could not be read, so CI jobs are not shown.";
   const pageNow = computePageNow({
     work: workNow(accountStatus),
     places: [...shown, ...others],
     ciJobs,
-    ciRead: !ciRead.error,
+    ciRead: !ciError,
     capacity,
   });
   const body: MachinesResponse = {
@@ -843,7 +848,7 @@ export async function GET() {
     known: ownMachines,
     others,
     ciJobs,
-    ciError: ciRead.error,
+    ciError,
     capacity,
     now: pageNow,
     // The live products are the operator's: nobody else is told their names.

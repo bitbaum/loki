@@ -32,7 +32,7 @@ assert.deepEqual(order, [
 assert.equal(nextAction({ asking: null, decision: null, projects: null }), null);
 assert.equal(nextAction({ asking: null, decision: null, projects: [unread] }), null);
 
-assert.equal(prdLine(planned.prd), "3 built, 1 verified of 12. Next: R4 Opening hours");
+assert.equal(prdLine(planned.prd), "3 of 12 built. Next: R4 Opening hours");
 assert.match(prdLine("unread"), /could not be read/);
 assert.equal(prdPercent({ done: 3, verified: 0, total: 12, next: null }), 25);
 assert.equal(prdPercent({ done: 0, verified: 0, total: 0, next: null }), 0);

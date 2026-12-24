@@ -1,15 +1,6 @@
 import { z } from "zod";
 import { cronProblem, describeCron } from "@/lib/cron-words";
 
-/**
- * User-facing display name for scheduled cron jobs. Internally these remain
- * "cron jobs" (table cron_jobs, /api/crons) — the UI calls them "Scheduled Jobs"
- * so the word "Autopilot" belongs to ONE thing only: the auto-inject engine (the
- * fleet Build all/Pause all toggle). SSOT for every heading/label that names this
- * feature. Prose sentences use the lowercase noun "scheduled job(s)".
- */
-export const SCHEDULED_JOBS_LABEL = "Runs on a schedule";
-
 export const CreateCronBody = z.object({
   name: z.string().trim().min(1, "name is required"),
   // A line the scheduler cannot read is refused here, in words, rather than

@@ -7,7 +7,7 @@
  * Run: npx tsx scripts/test/task-title.ts
  */
 import assert from "node:assert/strict";
-import { intentTitle, taskTitle } from "@/lib/task-title";
+import { intentTitle, REPORT_LEAD, taskTitle } from "@/lib/task-title";
 import { latestRunStep } from "@/lib/run-step";
 import { UNTRUSTED_PREAMBLE, fenceUntrusted } from "@/lib/feedback/untrusted";
 import type { TranscriptItem } from "@/lib/claude-transcript";
@@ -109,3 +109,10 @@ eq(
 eq(taskTitle("Read the page and fix the title"), "Read the page and fix the title", "not a brief");
 
 console.log(`✓ task-title: ${n} checks passed`);
+for (const lead of [
+  "The owner of loki asked for this change while looking at their live site. Make it.",
+  "The owner of loki asked",
+  "The client of kivvi — the person the site is for — asked for this change. Make it.",
+])
+  eq(REPORT_LEAD.test(lead), true, `${lead}: an instruction, not a name`);
+eq(REPORT_LEAD.test("The owner of the shop asked about prices"), false, "a request stays a name");

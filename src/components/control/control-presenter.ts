@@ -159,18 +159,6 @@ export type ProjectDisplayState = {
  *  values are identical so the migration is purely nominal. */
 export type ControlPhase = ProjectStateKey;
 
-/** Status-dot color class per state. Sourced from the SSOT
- *  (`STATE_DEFINITIONS[k].dotClass`) so the dot, badge, tooltip, and counter
- *  cannot disagree — adding a state forces an explicit dot class in one
- *  place. The Record below is just a typed cache to keep call-site syntax
- *  stable for components that index it directly. */
-export const PHASE_DOT_CLASS: Record<ControlPhase, string> = Object.fromEntries(
-  (Object.keys(STATE_DEFINITIONS) as ProjectStateKey[]).map((k) => [
-    k,
-    STATE_DEFINITIONS[k].dotClass,
-  ]),
-) as Record<ProjectStateKey, string>;
-
 export type ProjectOperationsSnapshot = {
   project: ProjectState;
   phase: ControlPhase;
@@ -302,20 +290,6 @@ export function deriveRunnerPresence(input: {
     runnerSyncStale,
     runtimeSyncCtx: { syncStale: runnerSyncStale, lastSyncedAt: runnerLastPushedAt },
   };
-}
-
-/** Each project's latest outcome paired with how long ago its latest run
- *  finished, so a stale outage doesn't read as "currently stalled". */
-export function latestRunSignals(
-  projects: ProjectState[],
-  nowS: number,
-): Array<{ outcome: OrchestrationOutcome; ageMs: number | null }> {
-  return projects.flatMap((p) => {
-    const outcome = p.recentOutcomes?.[0];
-    if (!outcome) return [];
-    const finishedAt = p.latestOrchestrationRun?.finishedAt;
-    return [{ outcome, ageMs: finishedAt ? nowS * 1000 - Date.parse(finishedAt) : null }];
-  });
 }
 
 /** Recent runs that stopped part-way. One definition, so the "Building" detail

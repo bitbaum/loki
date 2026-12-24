@@ -17,6 +17,11 @@ import { PROMPT_TEMPLATES } from "@/config/prompt-library";
 
 const MAX = 72;
 
+/** What Loki tells the agent about a site's report. A name that starts so was
+ *  cut from the instruction before it reached the report itself. */
+export const REPORT_LEAD =
+  /^The (?:owner|client) of .{1,80}? (?:.{0,40}— )?(?:asked(?: for this change\b|…?$)|read this report\b)/;
+
 /** "next_best" → "Next best task" (the library's own name when it has one). */
 export function intentTitle(intent: string | null | undefined): string {
   const key = intent?.trim();

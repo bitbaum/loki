@@ -156,6 +156,7 @@ export async function POST(req: NextRequest) {
 
   if (!isRuntimeAvailable()) {
     const execution = await resolveQueuedExecution(userId, {
+      start: true,
       requestedChannel: channel ?? null,
       defaultChannel: "cloud",
     });

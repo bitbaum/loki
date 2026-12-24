@@ -5,15 +5,12 @@ import {
   rejectAction,
   getActionById,
   updateDraftPayload,
-  markActionExecuted,
 } from "@/db/queries/actions";
 import { setFeedbackStatus } from "@/db/queries/site-feedback";
 import { planTrim } from "@/lib/actions/advisor";
 import { RECOMMENDATION, type Recommendation } from "@/lib/actions/advice-rules";
 import { fulfillCommitment } from "@/db/queries/today";
 import { cancelSubscription } from "@/db/queries/money";
-import { createInteraction } from "@/db/queries/people";
-import { patchGoal } from "@/db/queries/goals";
 import { finalizeApproved } from "@/lib/actions/finalize-approved";
 import { recoverEventPayloadFor } from "@/lib/actions/calendar-event";
 import type { ExecuteActionResult } from "@/lib/actions/execute-action";
@@ -21,8 +18,7 @@ import { recordActionAuditEvent } from "@/db/queries/control-audit-events";
 import { requirePageUserId } from "@/lib/session";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { ROUTES } from "@/config/auth";
-import { GOAL_STATUS, FEEDBACK_STATUS } from "@/lib/constants/statuses";
-import { INTERACTION_DIRECTION } from "@/lib/constants/statuses";
+import { FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { revalidatePath } from "next/cache";
 
 export async function handleApprove(id: string): Promise<ExecuteActionResult> {
@@ -44,28 +40,6 @@ export async function handleApproveAll(ids: string[]): Promise<{ count: number }
     ),
   );
   return { count: approved.length };
-}
-
-/** Operator sent the WhatsApp/email themselves. Log it and close the draft. */
-export async function handleConfirmSent(id: string): Promise<{ ok: boolean; error?: string }> {
-  const userId = await requirePageUserId();
-  const action = await getActionById(userId, id);
-  if (!action) return { ok: false, error: "not-found" };
-  const [approved] = action.status === "draft" ? await approveAction(id, userId) : [action];
-  if (!approved) return { ok: false, error: "not-found" };
-  if (approved.entityId) {
-    await createInteraction(userId, {
-      entityId: approved.entityId,
-      channel: String(approved.payload?.channel ?? "other"),
-      direction: INTERACTION_DIRECTION.OUTBOUND,
-      summary: approved.title,
-    });
-  }
-  await recordActionAuditEvent(userId, approved, "approved");
-  const done = await markActionExecuted(id, userId);
-  if (!done) return { ok: false, error: "could-not-close" };
-  await recordActionAuditEvent(userId, approved, "executed", { meta: { sentByOperator: true } });
-  return { ok: true };
 }
 
 export async function handleReject(id: string) {
@@ -149,12 +123,4 @@ export async function handleCancelSubscription(id: string) {
   const userId = await requirePageUserId();
   await cancelSubscription(id, userId);
   revalidatePath("/money");
-}
-
-export async function handleAbandonGoal(id: string) {
-  const userId = await requirePageUserId();
-  if (await isPrivateZoneLocked(userId)) return; // UI should not call when locked; private page gated
-  await patchGoal(userId, id, { status: GOAL_STATUS.ABANDONED });
-  revalidatePath(ROUTES.APP_HOME);
-  revalidatePath("/goals");
 }

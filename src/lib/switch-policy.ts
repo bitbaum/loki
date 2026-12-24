@@ -11,6 +11,9 @@ export type SwitchPolicy = {
   tools: Record<string, SwitchMode>;
   machines: Record<string, SwitchMode>;
   models: Record<string, SwitchMode>;
+  /** Work goes only to the person's own computers (R928), unless they pick
+   *  Loki Cloud themselves, for a project or for one start. */
+  onlyMine?: true;
 };
 
 export const NEVER_AUTOMATIC = new Set(["grok", "grok-bot", "grokbot"]);
@@ -27,7 +30,12 @@ export function parseSwitchPolicy(raw: unknown): SwitchPolicy {
     }
     return out;
   };
-  return { tools: read(src.tools), machines: read(src.machines), models: read(src.models) };
+  return {
+    tools: read(src.tools),
+    machines: read(src.machines),
+    models: read(src.models),
+    ...(src.onlyMine === true ? { onlyMine: true as const } : {}),
+  };
 }
 
 export function policyFromFleetSettings(settings: unknown): SwitchPolicy {
@@ -79,6 +87,7 @@ export type SwitchTarget = {
  *  defaults to ask until the person chooses. */
 export function switchModeFor(policy: SwitchPolicy, target: SwitchTarget): SwitchMode {
   const tool = target.tool?.toLowerCase() ?? "";
+  if (policy.onlyMine && target.machine?.toLowerCase() === "cloud") return "ask";
   if (NEVER_AUTOMATIC.has(tool) || target.billed) return "ask";
   if (target.model && policy.models[target.model.toLowerCase()]) {
     return policy.models[target.model.toLowerCase()]!;

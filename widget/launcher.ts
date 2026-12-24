@@ -49,7 +49,7 @@ import {
   nearBandTop,
   yieldCorner,
 } from "./placement";
-import { createHostScanner, readPlaceDirective } from "./host-scan";
+import { createHostScanner, hostLauncherOnScreen, readPlaceDirective } from "./host-scan";
 
 /**
  * For the site's OWNER the launcher is the status of Loki on their site, not
@@ -700,9 +700,10 @@ export function createLauncher(opts: {
     // the host shows the same state (Loki.status), so watch mode must not
     // add its own bar on top of it.
     isShown: () =>
-      fab.isConnected &&
-      fab.style.display !== "none" &&
-      (hostDrawn || fab.style.visibility !== "hidden"),
+      hostLauncherOnScreen() ||
+      (fab.isConnected &&
+        fab.style.display !== "none" &&
+        (hostDrawn || fab.style.visibility !== "hidden")),
     shape: () => (tab ? "tab" : "button"),
   };
 }

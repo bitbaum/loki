@@ -7629,45 +7629,6 @@
   .ui-lang-default {
     @apply bg-white/10 text-white/50;
   }
-
-  /* ── End brand / category colors ─────────────────────────────────────────── */
-
-  /* Horizontal label+value row (e.g. "RAM — 4/16 GiB") above a progress bar */
-  .ui-label-row {
-    @apply mb-2 flex justify-between text-sm text-text-tertiary;
-  }
-  .ui-data-cell {
-    @apply rounded-xl bg-surface-raised p-3;
-  }
-
-  /* ── Composer attachments ─────────────────────────────────────────────────
-     A staged screenshot shows as a thumbnail, not a filename: every phone
-     screenshot is called IMG_<timestamp>.jpg, so the name cannot answer "is
-     that the right picture?" and the picture can. */
-  .ui-attach-strip {
-    @apply flex flex-wrap items-center gap-1.5 px-3 pb-2;
-  }
-  .ui-attach-item {
-    @apply relative shrink-0;
-  }
-  .ui-attach-thumb {
-    @apply h-12 w-12 rounded-lg border border-border-subtle object-cover;
-  }
-  .ui-attach-file {
-    @apply flex h-12 max-w-40 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-overlay px-2 text-xs text-text-secondary;
-  }
-  /* Sits on the corner of the thumbnail rather than beside it: a full-size
-     button beside a 48px tile is most of a 320px row. It is listed in THE
-     TOUCH FLOOR so a coarse pointer gets a real 44px hit area around the same
-     20px badge — being in that list is what makes that true, which is why the
-     first version of this comment, which asserted it without the listing, was
-     simply wrong. */
-  .ui-attach-remove {
-    @apply absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-default bg-surface-overlay text-text-secondary transition-colors hover:text-text-primary;
-  }
-  .ui-attach-note {
-    @apply text-left text-micro leading-snug text-status-warning;
-  }
   .ui-hero-counts {
     @apply text-text-secondary;
   }
@@ -7973,18 +7934,6 @@
   .ui-pin {
     @apply mx-auto w-full max-w-md rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
   }
-  .ui-mhealth {
-    @apply mt-2 first-of-type:mt-0;
-  }
-  .ui-mhealth-name {
-    @apply flex items-baseline justify-between gap-3 py-2 text-sm font-medium text-text-primary;
-  }
-  .ui-mhealth-name > span {
-    @apply text-xs font-normal text-text-tertiary;
-  }
-  .ui-mhealth-look {
-    @apply font-medium text-status-warning;
-  }
   /* "1 repository could not be read": a line that opens, not a box. */
   .ui-coverage-more > summary {
     @apply inline-flex min-h-11 cursor-pointer list-none items-center text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary;
@@ -8153,9 +8102,6 @@
   }
   /* Inside a card, the rows run to the card's edges: the card's padding is
      the frame, the dividers are the list. */
-  .ui-alert-card-list {
-    @apply -mx-4 -mb-4 border-t border-border-subtle sm:-mx-5 sm:-mb-5 md:-mx-6 md:-mb-6;
-  }
   .ui-alert-row {
     @apply relative px-4 py-3.5 transition-colors hover:bg-surface-overlay/40;
   }
@@ -8692,38 +8638,6 @@
   }
   .ui-menu-separator {
     @apply my-1 h-px bg-border-subtle;
-  }
-
-  /* ── Page refactor batch D: /system proposals ───────────────────────────
-     One line per proposal (title + score); the rationale, judges, sources and
-     the accept/dismiss gate open on tap. Seventeen expanded proposals were
-     over half of /system on a phone. */
-  .ui-proposal-lede {
-    @apply mb-3 text-xs leading-relaxed text-text-tertiary;
-  }
-  .ui-proposal-list {
-    @apply divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle;
-  }
-  .ui-proposal-row {
-    @apply bg-surface-base;
-  }
-  .ui-proposal-summary {
-    @apply flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-2.5 transition-colors hover:bg-surface-raised;
-    &::-webkit-details-marker {
-      display: none;
-    }
-  }
-  .ui-proposal-title {
-    @apply min-w-0 flex-1 text-sm font-medium leading-snug text-text-primary;
-  }
-  .ui-proposal-body {
-    @apply space-y-3 px-3 pb-4 pt-1;
-  }
-  .ui-proposal-judge {
-    @apply rounded border border-border-subtle px-1.5 py-0.5 font-mono text-micro text-text-secondary;
-  }
-  .ui-proposal-source {
-    @apply inline-flex items-center gap-1 font-mono text-micro text-text-muted hover:text-text-secondary;
   }
 
   /* ── Crew — assignments handed to humans ──────────────────────────────────
@@ -10414,6 +10328,8 @@
     }
     .ui-listrow:hover .ui-listrow-menu,
     .ui-listrow:focus-within .ui-listrow-menu,
+    /* A question waiting for its answer ("End it?") stays. */
+    .ui-listrow-menu:has(.ui-btn-danger),
     .ui-listrow-menu:has([aria-expanded="true"]) {
       @apply opacity-100;
     }
@@ -10625,7 +10541,6 @@
   .ui-icon-action,
   .ui-icon-action-danger,
   .ui-btn-icon,
-  .ui-attach-remove,
   .ui-btn-row-action,
   .ui-checkbox-hit,
   .ui-theme-cycle-btn,

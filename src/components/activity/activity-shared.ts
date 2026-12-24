@@ -1,7 +1,6 @@
 import { APP_LOCALE, DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { DigestWindow } from "@/db/queries/digests";
 import type { ActivityFilter } from "@/lib/activity-events";
-import type { StatusTone } from "@/lib/constants/statuses";
 import { projectTitle } from "@/lib/project-display";
 
 // Density used to be a page-wide compact/detailed switch. It is gone: each row
@@ -34,15 +33,6 @@ export const WINDOW_CHOICE_LABEL: Record<DigestWindow, string> = {
   day: "Last 24 hours",
   week: "Last 7 days",
   month: "Last 30 days",
-};
-
-// ─── Status → dot class (SSOT for the colored circles) ──────────────────────
-
-export const STATUS_DOT_CLASS: Record<StatusTone, string> = {
-  negative: "ui-dot-negative",
-  warning: "ui-dot-warning",
-  positive: "ui-dot-positive",
-  neutral: "bg-text-tertiary",
 };
 
 // ─── URL builder for in-page navigations ─────────────────────────────────────

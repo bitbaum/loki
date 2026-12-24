@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { deleteJson } from "@/lib/api/fetch";
 import { PRIVATE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
 import { UnlockForm } from "@/components/private/UnlockForm";
@@ -70,10 +69,4 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
       </div>
     </div>
   );
-}
-
-/** Call from sidebar lock button — clears httpOnly cookie and refreshes RSC tree. */
-export async function lockPrivateZone(router: { refresh: () => void }) {
-  await deleteJson("/api/auth/pin");
-  router.refresh();
 }

@@ -109,8 +109,6 @@ const DRAWN: Record<string, readonly [number, number]> = {
   "src/components/settings/LocationSettings.tsx": [1, 0],
   "src/components/shell/AskLokiButton.tsx": [0, 1],
   "src/components/shell/OrangeCatConnectBanner.tsx": [1, 0],
-  "src/components/system/JobDetail.tsx": [3, 0],
-  "src/components/system/ScheduledJobsCard.tsx": [1, 0],
   "src/components/today/ActionButtons.tsx": [1, 0],
   "src/components/today/FulfillCommitmentButton.tsx": [1, 0],
   "src/components/today/HabitRow.tsx": [2, 0],

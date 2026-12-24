@@ -134,14 +134,6 @@ export const WalkthroughSchema = z
   });
 export type Walkthrough = z.infer<typeof WalkthroughSchema>;
 
-export const STATUS_LABEL: Record<PathStatus, string> = {
-  live: "Works today",
-  built: "Built, proof missing",
-  building: "Being built",
-  "built-off": "Built, switched off",
-  proposal: "Not built",
-};
-
 /** How many paths a person can use today, for the one line at the top. */
 export function tally(w: Walkthrough): Record<PathStatus, number> {
   const t: Record<PathStatus, number> = {

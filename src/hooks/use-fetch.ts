@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getJson } from "@/lib/api/fetch";
+import { sharedGet } from "@/lib/api/shared-get";
 import { LOKI_REFRESH_EVENT } from "@/lib/client-events";
 
 /**
@@ -37,23 +37,25 @@ export function useFetch<T>(
     setLoading(true);
     setError(null);
 
-    const controller = effectiveTimeoutMs > 0 ? new AbortController() : null;
+    // Only a first read is shared: a refresh must see what was just written.
+    const { answer, leave } = sharedGet<T>(url, { alone: revision > 0 });
     const timeoutId =
-      effectiveTimeoutMs > 0 && controller
-        ? setTimeout(() => controller.abort(), effectiveTimeoutMs)
+      effectiveTimeoutMs > 0
+        ? setTimeout(() => {
+            if (cancelled) return;
+            cancelled = true;
+            setError(`Timed out after ${Math.round(effectiveTimeoutMs / 1000)}s`);
+            setLoading(false);
+            leave();
+          }, effectiveTimeoutMs)
         : null;
 
-    getJson<T>(url, controller ? { signal: controller.signal } : undefined)
+    answer
       .then((json) => {
         if (!cancelled) setData(json);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        if (err instanceof DOMException && err.name === "AbortError") {
-          setError(`Timed out after ${Math.round(effectiveTimeoutMs / 1000)}s`);
-        } else {
-          setError(err instanceof Error ? err.message : "Failed to load");
-        }
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
       })
       .finally(() => {
         if (timeoutId) clearTimeout(timeoutId);
@@ -63,7 +65,7 @@ export function useFetch<T>(
     return () => {
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
-      controller?.abort();
+      leave();
     };
   }, [url, revision, effectiveTimeoutMs]);
 
