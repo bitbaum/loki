@@ -184,6 +184,43 @@ check "other NODE_OPTIONS are kept" "--enable-source-maps --max-old-space-size=4
 printf '12:memory:/x\n11:cpu:/x\n' > "$work/proc-cgroup"
 check "no cgroup v2 line (an old kernel, a laptop) -> no flag, and it still starts" "" "$(opts_seen)"
 
+# --- 7. A message sent after a pause still arrives. ---
+# Caddy reuses a connection it has kept idle, so a real server is started with
+# the setting the template hands it, asked once, left alone for longer than
+# Node's own limit (5 s, plus a second of grace), and asked again on the SAME
+# connection. Without the setting the second one must be lost, or this proves
+# nothing.
+cat > "$stub/node" <<'STUB'
+#!/usr/bin/env bash
+echo "KEEP_SEEN=${KEEP_ALIVE_TIMEOUT-}"
+STUB
+chmod +x "$stub/node"
+keep_seen() { env -u KEEP_ALIVE_TIMEOUT PATH="$stub:$PATH" bash "$work/app/launch-test.sh" 2>&1 | sed -n 's/^KEEP_SEEN=//p'; }
+cat > "$work/pause.cjs" <<'JS'
+const http = require("http"), net = require("net");
+const ask = "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n";
+const server = http.createServer((_, res) => res.end("ok"));
+const keep = parseInt(process.argv[2], 10); // as Next's server.js reads it
+if (keep) server.keepAliveTimeout = keep;
+server.listen(0, "127.0.0.1", () => {
+  let answers = 0;
+  const c = net.connect(server.address().port, "127.0.0.1", () => c.write(ask));
+  c.on("error", () => {});
+  c.on("data", (d) => { answers += String(d).split("HTTP/1.1 200").length - 1; });
+  setTimeout(() => { if (!c.destroyed) c.write(ask); }, 8000);
+  setTimeout(() => { console.log(answers); process.exit(0); }, 8500);
+});
+JS
+keep="$(keep_seen)"
+check "waits longer than Caddy's 2 minutes" "yes" "$([ "${keep:-0}" -gt 120000 ] && echo yes || echo "no: '$keep'")"
+node "$work/pause.cjs" "" > "$work/pause-default" & default_pid=$!
+paused="$(node "$work/pause.cjs" "$keep")"; wait "$default_pid"
+check "a message after a pause is answered" "2" "$paused"
+check "negative control: with Node's own limit it is lost" "1" "$(cat "$work/pause-default")"
+printf 'KEEP_ALIVE_TIMEOUT=9000\n' > "$work/releases/r1/.env"
+check "an app's own .env wins" "9000" "$(keep_seen)"
+rm -f "$work/releases/r1/.env"
+
 if [ "$fails" -gt 0 ]; then
   echo "launch.sh.tmpl: $fails check(s) FAILED" >&2
   exit 1

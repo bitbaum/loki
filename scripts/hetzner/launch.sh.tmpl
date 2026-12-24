@@ -62,6 +62,13 @@ unset __usage_dir __app
 # the app ports are not reachable publicly (verified for :4004 and :4018).
 # Open an app port in ufw and this override becomes a public bind.
 export NODE_ENV=production PORT=__PORT__ HOSTNAME="${BIND_HOST:-127.0.0.1}"
+# An idle connection outlives Caddy's. Caddy keeps one to the app for 2 minutes
+# and reuses it; Node drops an idle one after 5 seconds. A request sent just as
+# Node hangs up is lost, and Caddy does not repeat a POST: the visitor gets an
+# empty 502. Seen twice on Heidi's chat (2026-12-24). So the app waits longer
+# than Caddy, and Caddy is always the one that closes. Next's standalone
+# server reads this name; milliseconds; an app's own .env wins.
+export KEEP_ALIVE_TIMEOUT="${KEEP_ALIVE_TIMEOUT:-130000}"
 # Node's heap limit follows the memory this unit is given. The unit has
 # MemoryHigh (sync-infra.sh: 768M), above which the kernel slows the process
 # down instead of stopping it. Node does not read that: it sizes its heap from
