@@ -208,9 +208,43 @@ export async function dismissAlert(id: string, userId: string) {
  *  said before, whatever the person did with it. */
 export async function listRecentAlertsOfType(userId: string, type: string, since: Date) {
   return db
-    .select({ id: alerts.id, dismissed: alerts.dismissed, metadata: alerts.metadata })
+    .select({
+      id: alerts.id,
+      dismissed: alerts.dismissed,
+      metadata: alerts.metadata,
+      dismissedAt: alerts.dismissedAt,
+    })
     .from(alerts)
     .where(and(eq(alerts.userId, userId), eq(alerts.type, type), gte(alerts.createdAt, since)));
+}
+
+/** The same alert with today's words: what it says has moved on. */
+export async function rewordAlert(
+  userId: string,
+  id: string,
+  next: Pick<NewAlert, "title" | "description" | "metadata">,
+): Promise<void> {
+  await db
+    .update(alerts)
+    .set(guardSinkRow("alerts", next))
+    .where(and(eq(alerts.id, id), eq(alerts.userId, userId), eq(alerts.dismissed, false)));
+}
+
+/** One open alert of this account, by its id and type. */
+export async function getOpenAlert(userId: string, id: string, type: string) {
+  const [row] = await db
+    .select()
+    .from(alerts)
+    .where(
+      and(
+        eq(alerts.id, id),
+        eq(alerts.userId, userId),
+        eq(alerts.type, type),
+        eq(alerts.dismissed, false),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
 
 export async function insertAlert(alert: NewAlert): Promise<void> {

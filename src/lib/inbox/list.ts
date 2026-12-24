@@ -61,6 +61,8 @@ export type InboxItem = {
   requestId?: string;
   /** Something that can only be put away, and what it is recorded as. */
   dismiss?: { kind: "alert" | "message"; id: string };
+  /** Work running for nothing: its alert, and the press that ends it (R951). */
+  waste?: { id: string; go: string; going: string };
   /**
    * What the line is about (lib/inbox/subject). A line about something an
    * earlier kind of line already covers is not listed.

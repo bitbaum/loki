@@ -88,7 +88,11 @@ export type PrdSession = {
 export type PrdWalk = {
   /** File names in the item's walk folder. */
   files: string[];
+  /** Addresses of the pictures of the built page, by width (R954). */
+  pictures?: BuiltPictures;
 };
+
+export type BuiltPictures = { phone: string[]; wide: string[] };
 
 export type PrdTestResult = {
   /** The commit the tests ran on. */
@@ -196,10 +200,28 @@ export function walkIsSaved(item: Pick<PrdItem, "mockups">, walk: PrdWalk | unde
   if (!walk || walk.files.length === 0) return false;
   if (item.mockups === null) return true;
   const images = walk.files.filter((f) => IMAGE.test(f));
-  return (
-    images.some((f) => /(^|[^0-9])390([^0-9]|$)/.test(f)) &&
-    images.some((f) => /(^|[^0-9])(?:1280|1920)([^0-9]|$)/.test(f))
-  );
+  return images.some((f) => PHONE.test(f)) && images.some((f) => WIDE.test(f));
+}
+
+const PHONE = /(^|[^0-9])390([^0-9]|$)/;
+const WIDE = /(^|[^0-9])(?:1280|1920)([^0-9]|$)/;
+/** Beside a drawing a few pictures are looked at; twenty are not. */
+const PICTURES = 3;
+
+/** The pictures in a walk folder, by width, the light ones first. */
+export function builtPictures(
+  files: readonly string[],
+  urlOf: (file: string) => string,
+): BuiltPictures {
+  const images = files
+    .filter((f) => IMAGE.test(f))
+    .sort((a, b) => Number(/dark/i.test(a)) - Number(/dark/i.test(b)) || a.localeCompare(b));
+  const of = (width: RegExp) =>
+    images
+      .filter((f) => width.test(f))
+      .slice(0, PICTURES)
+      .map(urlOf);
+  return { phone: of(PHONE), wide: of(WIDE) };
 }
 
 const TEST_GAP_LABEL: Record<PrdTestGap, string> = {

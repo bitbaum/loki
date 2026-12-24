@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { builtPictures } from "@/lib/prd/status";
 import { WalkthroughSchema, type Walkthrough } from "@/lib/walkthrough/model";
 import { drawItemPrompt, buildPathPrompt, WALK_PROMPT_MAX } from "@/lib/walkthrough/prompts";
 import { stateFromEvidence, withEvidence, type PlanItem } from "@/lib/walkthrough/state";
@@ -79,5 +80,35 @@ const draw = drawItemPrompt("compute-continuity", {
 });
 assert.ok(draw.includes('"item": "R950"') && draw.includes('no "status"'));
 assert.ok(draw.length <= WALK_PROMPT_MAX);
+
+// R955: this plan's own file types no state where an item is named; only a switch.
+const typed = JSON.parse(
+  fs.readFileSync("docs/prd/compute-continuity/WALKTHROUGH.json", "utf8"),
+) as { paths: Array<{ item?: string; status?: string }> };
+for (const x of typed.paths)
+  assert.ok(
+    !x.item || x.status === undefined || x.status === "built-off",
+    `${x.item} types a state`,
+  );
+// A file that says nothing disagrees with nothing.
+const silent = withEvidence({ ...base, paths: [p("silent", "proposal", "R2")] }, items);
+assert.deepEqual(silent.from["silent"], { from: "evidence", item: "R2", reason: "Live." });
+
+// R954: the built page's pictures, by width, light first, beside a built piece only.
+const url = (f: string) => `https://example.com/${f}`;
+const pictures = builtPictures(
+  ["README.md", "a-390-dark.png", "a-390-light.png", "a-1280-light.png", "a-13900.png"],
+  url,
+);
+assert.deepEqual(pictures, {
+  phone: [url("a-390-light.png"), url("a-390-dark.png")],
+  wide: [url("a-1280-light.png")],
+});
+const shown = (status: PlanItem["status"]) =>
+  withEvidence({ ...base, paths: [p("x", "proposal", "R2")] }, [{ ...items[1]!, status, pictures }])
+    .from["x"];
+const live = shown("live");
+assert.deepEqual(live?.from === "evidence" && live.pictures, pictures);
+assert.ok(!("pictures" in shown("not-started")!));
 
 console.log("walkthrough-state: ok");

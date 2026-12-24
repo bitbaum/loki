@@ -1,3 +1,4 @@
+import { ProjectChecksPlace } from "./ProjectChecksPlace";
 import { ProjectRunsOn } from "./ProjectRunsOn";
 import { ProjectWhatHappened } from "./ProjectWhatHappened";
 import { PromptHistory } from "./WorkTrace";
@@ -631,6 +632,9 @@ export function ProjectWorkspaceView({
                               agentPref={userProject.agentPref}
                               modelPref={userProject.modelPref}
                             />
+                          )}
+                          {userProject && links.repo && (
+                            <ProjectChecksPlace projectId={project.id} startIn={userProject.name} />
                           )}
                         </div>
                         <div className="ui-pcol">

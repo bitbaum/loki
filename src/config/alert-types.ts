@@ -305,6 +305,22 @@ export const ALERT_TYPES = {
     freshForDays: 7,
     producer: "src/app/api/compute/choose/route.ts",
   },
+  left_behind: {
+    label: "Work on your projects nobody has touched for 14 days",
+    audience: "operator",
+    decision: true,
+    action: "See the list",
+    freshForDays: 30,
+    producer: "src/app/api/crons/check-left-behind/route.ts",
+  },
+  waste_now: {
+    label: "Work that runs for nothing right now, with one press that ends it",
+    audience: "operator",
+    decision: true,
+    action: "Open the Inbox",
+    freshForDays: 1,
+    producer: "src/lib/waste/watch.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;

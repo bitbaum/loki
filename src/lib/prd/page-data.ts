@@ -22,12 +22,17 @@ import {
   countStatuses,
   statusOf,
   verifiedCount,
+  type BuiltPictures,
   type PrdCounts,
   type PrdEvidence,
   type PrdItemStatus,
 } from "./status";
 
-export type PrdPageItem = PrdItem & PrdItemStatus;
+export type PrdPageItem = PrdItem &
+  PrdItemStatus & {
+    /** Pictures of the built page, when its walk is saved (R954). */
+    pictures?: BuiltPictures;
+  };
 
 export type PrdPagePhase = {
   key: string;
@@ -46,6 +51,8 @@ export type PrdPageData = {
   versionWhen: string | null;
   /** When the file last changed, ISO; said when its version line has no time. */
   fileChangedAt?: string | null;
+  /** When the file last changed, ISO, always; null when it could not be read. */
+  changedAt?: string | null;
   /** Kept outside the repository: its text must never be committed there. */
   private?: boolean;
   /** What was merged after this version was written (R119). */
@@ -148,7 +155,8 @@ export function buildPrdPage(input: {
     // Two requirements that disagree wait for a decision, not for a session.
     const clash = read.status === "not-started" ? openContradiction(item.body) : null;
     const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;
-    return { ...item, ...status };
+    const pictures = evidence.walks[item.id]?.pictures;
+    return { ...item, ...status, ...(pictures ? { pictures } : {}) };
   });
 
   // The index lists items in the order they were written; the page reads in
@@ -172,6 +180,7 @@ export function buildPrdPage(input: {
     versionWhen: versionWhen(prd.versionDate),
     file: input.file,
     fileChangedAt: noTime || !prd.versionDate ? (input.fileChangedAt ?? null) : null,
+    changedAt: input.fileChangedAt ?? null,
     ...(input.private ? { private: true } : {}),
     shipped: input.published
       ? shippedSince(

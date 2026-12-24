@@ -3,7 +3,8 @@
  *
  * Work that nobody has touched for 14 days is listed, oldest first: a pushed
  * branch that is not merged (an open pull request or a draft is a branch on
- * the mirror), and a drawing the owner changed and never had built. Each has
+ * the mirror), a drawing the owner changed and never had built, and a plan
+ * with items nobody started, once for the whole plan. Each has
  * three presses: continue it, park it with a reason, or drop it. A thing
  * leaves the open list only by one of the three, or by being touched again.
  *
@@ -16,7 +17,8 @@
 export const LEFT_AFTER_DAYS = 14;
 const DAY_MS = 24 * 3_600_000;
 
-export type LeftKind = "branch" | "piece";
+export const LEFT_KINDS = ["branch", "piece", "plan"] as const;
+export type LeftKind = (typeof LEFT_KINDS)[number];
 export type LeftDecision = "parked" | "dropped";
 
 export type BranchTip = {
@@ -35,6 +37,15 @@ export type ChangedPiece = {
   at: string;
   /** How many changes the owner made. */
   changes: number;
+};
+
+/** A plan with items no branch, session or merge has touched. */
+export type UnstartedPlan = {
+  slug: string;
+  title: string;
+  /** ISO time its file last changed. */
+  at: string;
+  items: string[];
 };
 
 export type Decision = {
@@ -87,6 +98,7 @@ export function leftBehind(input: {
   /** First lines of recent commits on the default branch. */
   mergedTitles: readonly string[];
   pieces: readonly ChangedPiece[];
+  plans?: readonly UnstartedPlan[];
   decisions: readonly Decision[];
   itemIdsOf: (branch: BranchTip) => string[];
   now: Date;
@@ -128,6 +140,18 @@ export function leftBehind(input: {
       items: [],
       maybeMerged: false,
     });
+  // One line for a plan, not one for each of its items: nobody decides on forty lines.
+  for (const p of input.plans ?? [])
+    if (p.items.length > 0)
+      add({
+        kind: "plan",
+        ref: p.slug,
+        mark: p.at,
+        title: p.title,
+        at: p.at,
+        items: p.items,
+        maybeMerged: false,
+      });
   things.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return {
     open: things.filter((t) => t.state === "open"),

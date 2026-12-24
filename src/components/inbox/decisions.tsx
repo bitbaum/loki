@@ -320,6 +320,48 @@ export function RequestDecision({
   );
 }
 
+/** Work running for nothing: one press ends it, the other lets it run (R951). */
+export function WasteDecision({
+  waste,
+  onDone,
+}: {
+  waste: NonNullable<InboxItem["waste"]>;
+  onDone: () => void;
+}) {
+  const { busy, error, decide } = useDecision(onDone);
+  return (
+    <div className="ui-dpanel-actions">
+      <Failed text={error} />
+      <button
+        type="button"
+        className="ui-dpanel-yes"
+        disabled={busy !== null}
+        onClick={() =>
+          void decide("go", async () => {
+            const res = await postJson(`/api/alerts/${waste.id}/stop-waste`, {});
+            if (!res.ok) await throwApiError(res, "It is still running. Try again.");
+          })
+        }
+      >
+        {busy === "go" ? waste.going : waste.go}
+      </button>
+      <button
+        type="button"
+        className="ui-btn-ghost min-h-11"
+        disabled={busy !== null}
+        onClick={() =>
+          void decide("leave", async () => {
+            const res = await patchJson(`/api/alerts/${waste.id}/dismiss`, {});
+            if (!res.ok) throw new Error("It was not put away. Try again.");
+          })
+        }
+      >
+        {busy === "leave" ? "Putting it away…" : "Leave it"}
+      </button>
+    </div>
+  );
+}
+
 /** Something to read or open, then put away. */
 export function DismissDecision({
   dismiss,

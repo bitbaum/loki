@@ -7,6 +7,7 @@ import { ALERT_SEVERITY } from "@/lib/constants/statuses";
 import { splitAlertsByRelevance } from "@/lib/alerts/relevance";
 import { alertSubjects, noticeIsToldElsewhere } from "@/lib/inbox/subject";
 import { stalledSessionOf } from "@/lib/session-stall";
+import { pressWords, wasteIsNow, wasteMeta } from "@/lib/waste/model";
 import type { NeedsYouAlert, NeedsYouApprovals } from "@/lib/needs-you";
 
 /**
@@ -28,24 +29,30 @@ export async function loadNeedsYouAlerts(
   const open = await getActiveAlertsOfTypes(userId, DECISION_ALERT_TYPES);
   // Only what is still news (lib/alerts/relevance); an alert past its window is
   // in the bell's "Earlier".
-  return splitAlertsByRelevance(open, now)
-    .current.filter((a) => alertDecides(a.type, a.severity))
-    .filter((a) => !(a.type === "notice" && noticeIsToldElsewhere(a.metadata)))
-    .filter((a) => !locked || a.type === "session_ended_unexpectedly")
-    .map((a) => {
-      const project = a.metadata?.projectKey;
-      return {
-        id: a.id,
-        at: a.createdAt.toISOString(),
-        title: a.title,
-        description: a.description,
-        href: a.actionUrl,
-        urgent: a.severity === ALERT_SEVERITY.URGENT,
-        stall: stalledSessionOf(a.metadata) ?? undefined,
-        about: alertSubjects(a.type, a.metadata),
-        ...(typeof project === "string" && project ? { projectKey: project } : {}),
-      };
-    });
+  return (
+    splitAlertsByRelevance(open, now)
+      .current.filter((a) => alertDecides(a.type, a.severity))
+      .filter((a) => !(a.type === "notice" && noticeIsToldElsewhere(a.metadata)))
+      // Over, or nobody has looked for a while: nothing is left to stop.
+      .filter((a) => a.type !== "waste_now" || wasteIsNow(a.metadata, now))
+      .filter((a) => !locked || a.type === "session_ended_unexpectedly")
+      .map((a) => {
+        const project = a.metadata?.projectKey;
+        const waste = a.type === "waste_now" ? wasteMeta(a.metadata) : null;
+        return {
+          id: a.id,
+          at: a.createdAt.toISOString(),
+          title: a.title,
+          description: a.description,
+          href: a.actionUrl,
+          urgent: a.severity === ALERT_SEVERITY.URGENT,
+          stall: stalledSessionOf(a.metadata) ?? undefined,
+          about: alertSubjects(a.type, a.metadata),
+          ...(waste ? { press: pressWords(waste.act) } : {}),
+          ...(typeof project === "string" && project ? { projectKey: project } : {}),
+        };
+      })
+  );
 }
 
 /**

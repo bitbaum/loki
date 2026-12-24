@@ -11,11 +11,31 @@
  *
  * Pure: the caller reads the walkthrough and the PRD.
  */
-import type { PrdStatus } from "@/lib/prd/status";
+import type { PrdPageData } from "@/lib/prd/page-data";
+import type { BuiltPictures, PrdStatus } from "@/lib/prd/status";
 import type { PathStatus, WalkPath, Walkthrough } from "./model";
 
 /** What the page needs from a PRD item. */
-export type PlanItem = { id: string; title: string; status: PrdStatus; reason: string };
+export type PlanItem = {
+  id: string;
+  title: string;
+  status: PrdStatus;
+  reason: string;
+  /** Pictures of the built page, from the item's walk. */
+  pictures?: BuiltPictures;
+};
+
+export function planItemsOf(phases: PrdPageData["phases"]): PlanItem[] {
+  return phases.flatMap((phase) =>
+    phase.items.map(({ id, title, status, reason, pictures }) => ({
+      id,
+      title,
+      status,
+      reason,
+      pictures,
+    })),
+  );
+}
 
 /** Where a piece's state came from, for the one line under its name. */
 export type PieceFrom =
@@ -26,6 +46,8 @@ export type PieceFrom =
       reason: string;
       /** What the file says, when it says something else. */
       fileSays?: PathStatus;
+      /** The built page, to lay beside the drawing (R954). */
+      pictures?: BuiltPictures;
     }
   /** No item is named, the item is not in the PRD, or the PRD could not be read. */
   | { from: "file"; why: "no-item" | "item-not-in-prd" | "prd-unread" };
@@ -71,7 +93,9 @@ export function withEvidence(w: Walkthrough, items: readonly PlanItem[] | null):
       from: "evidence",
       item: item.id,
       reason: item.reason,
-      ...(status !== p.status ? { fileSays: p.status } : {}),
+      // "Not built" is also what a file that says nothing reads as: no disagreement.
+      ...(status !== p.status && p.status !== "proposal" ? { fileSays: p.status } : {}),
+      ...(item.pictures && status !== "proposal" ? { pictures: item.pictures } : {}),
     };
     return status === p.status ? p : { ...p, status };
   });

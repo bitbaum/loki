@@ -9,6 +9,7 @@ import { WALK_COPY as C } from "@/config/walkthrough";
 import { postJson } from "@/lib/api/fetch";
 import { IDEA_SLUG } from "@/lib/walkthrough/draft";
 import type { WalkthroughLoad } from "@/lib/walkthrough/load";
+import { measuredOn } from "@/lib/walkthrough/figures";
 import type { PathStatus, Screen, WalkPath } from "@/lib/walkthrough/model";
 import {
   STATUS_WORDS,
@@ -158,6 +159,9 @@ function Undrawn({
   );
 }
 
+/** Something stands that can be looked at beside its drawing. */
+const BUILT: ReadonlySet<PathStatus> = new Set(["live", "built", "built-off"]);
+
 function Piece({
   path,
   place,
@@ -200,6 +204,9 @@ function Piece({
   const url = `/api/v1/projects/${projectId}/walkthrough`;
   const showingWide = wide && !!path.desktop;
   const screen = showingWide ? path.desktop! : path.phone;
+  const measured = measuredOn(screen);
+  const pictures =
+    (from?.from === "evidence" ? from.pictures : undefined)?.[showingWide ? "wide" : "phone"] ?? [];
   const comparable = before && before.wide === showingWide ? before.screen : null;
   const changed = useMemo(
     () => (comparable && !showBefore ? changedPlaces(comparable, screen) : []),
@@ -539,6 +546,57 @@ function Piece({
               </details>
             )}
           </section>
+          {measured.length > 0 && (
+            <section className="flex flex-col gap-2" data-walk-numbers>
+              <h2 className="text-text-tertiary text-xs font-medium">{P.numbers.heading}</h2>
+              <ul className="flex flex-col gap-2 text-sm">
+                {measured.map(({ words, source }, i) => (
+                  <li key={i} className="flex flex-col">
+                    <span className="text-text-primary">{words}</span>
+                    <span className="text-text-secondary text-xs">
+                      {source.href ? (
+                        <a href={source.href} className="underline">
+                          {source.what}
+                        </a>
+                      ) : (
+                        source.what
+                      )}
+                      {" · "}
+                      {P.numbers.from(source.period, source.readAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {from?.from === "evidence" && BUILT.has(path.status) && (
+            <section className="flex flex-col gap-2" data-walk-built>
+              <h2 className="text-text-tertiary text-xs font-medium">{P.built.heading}</h2>
+              {pictures.length === 0 && (
+                <p className="text-text-secondary text-sm">{P.built.none}</p>
+              )}
+              <div className="flex flex-wrap items-start gap-3">
+                {pictures.map((src, i) => (
+                  <a
+                    key={src}
+                    href={src}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={P.built.open}
+                    className={showingWide ? "w-full" : "w-full max-w-80"}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a picture in the project's own repository */}
+                    <img
+                      src={src}
+                      alt={P.built.picture(path.title, i + 1)}
+                      loading="lazy"
+                      className="border-border w-full rounded-xl border"
+                    />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
           {path.ask && (
             <section
               className="bg-card border-foreground flex flex-col gap-2 rounded-xl border p-3"
