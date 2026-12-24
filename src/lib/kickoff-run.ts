@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useSyncExternalStore } from "react";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import type { KickoffStepId } from "@/lib/project-kickoff";
 import {
   initialKickoffRun,
@@ -270,7 +270,7 @@ export async function startKickoff(
       names,
     });
     const body = (await res.json().catch(() => ({}))) as { run?: KickoffRun; error?: string };
-    if (!res.ok || !body.run) throw new Error(body.error ?? `HTTP ${res.status}`);
+    if (!res.ok || !body.run) throw new Error(body.error ?? statusWords(res.status));
     set({ ...body.run, names: [...new Set([...names, ...body.run.names])] });
     watch(projectId, opts.onSettled);
   } catch (e) {

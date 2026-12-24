@@ -156,7 +156,7 @@ export type OrchestrationRunPayload = {
    *  each reason, the head commit it was said at (lib/feedback/fix-shipping
    *  prBlockerNews). Beside `fix`, not in it: the ledger is rebuilt on every
    *  refresh. Not `blocked`: that key is the runner's reason a session is quiet. */
-  prBlockerSaid?: Partial<Record<"conflict" | "checks_failed", string | null>>;
+  prBlockerSaid?: Partial<Record<"conflict" | "checks_failed" | "no_checks", string | null>>;
   /** Announce this run's outcome when it closes, on every configured channel
    *  (web push to the installed PWA, plus Telegram when a chat id is set).
    *

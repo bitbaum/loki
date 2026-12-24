@@ -1,5 +1,6 @@
 "use client";
 
+import { statusWords } from "@/lib/api/fetch";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -34,7 +35,7 @@ export function useSiteDeployment(projectId: string, checkOnMount = false) {
         if (controller.signal.aborted) return;
         if (!res.ok || !json.ok) {
           // A status we cannot read is not "still deploying". Say so and stop.
-          const error = typeof json?.error === "string" ? json.error : `HTTP ${res.status}`;
+          const error = typeof json?.error === "string" ? json.error : statusWords(res.status);
           setDeployment((current) => ({
             ...(current ?? {}),
             deploymentStatus: "failed",

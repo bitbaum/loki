@@ -194,7 +194,11 @@ export function SessionComposer({
     const res = await postJson(url, body);
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
-      setError(typeof data.error === "string" ? data.error : `Not sent (HTTP ${res.status}).`);
+      setError(
+        typeof data.error === "string"
+          ? data.error
+          : "That was not sent. Your words are still here; try again.",
+      );
       return null;
     }
     if (data.blocked) {
@@ -255,7 +259,12 @@ export function SessionComposer({
         delivery.sent(message);
         return true;
       }
-      const data = await post("/api/control/tab-inject", { tab, prompt: message, attachments });
+      const data = await post("/api/control/tab-inject", {
+        tab,
+        channel,
+        prompt: message,
+        attachments,
+      });
       if (!data) return false;
       setSent({
         kind: "queued",

@@ -79,6 +79,7 @@ type WatchPayload = {
   canCancel?: boolean;
   userProjectId?: string | null;
   tab?: string;
+  channel?: string | null;
   terminalHref?: string;
   autopilot?: { override: AutoInjectMode | null; inherited: AutoInjectMode };
 };
@@ -290,6 +291,7 @@ export function ProjectWatch({
             (working ? status.label : (p.track?.summary ?? waitingHeadline(status.label)))
           }
           tab={runLive && status.terminalReady ? (p.tab ?? null) : null}
+          channel={p.channel ?? null}
           terminalHref={runLive && status.terminalReady ? (p.terminalHref ?? null) : null}
           autopilot={p.autopilot ?? null}
           track={p.track ?? null}

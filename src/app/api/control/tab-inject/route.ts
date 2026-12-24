@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
+import { BUILDER_CHANNELS, type BuilderChannel } from "@/lib/constants/statuses";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import {
   enqueueInjectCommand,
@@ -19,6 +19,7 @@ import {
   executionAccessErrorBody,
   offlineFallbackChannel,
   projectChannelLock,
+  requestedDispatchChannel,
   resolveQueuedExecution,
 } from "@/lib/execution-access";
 import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
@@ -43,15 +44,22 @@ import { tabHasEnded } from "@/lib/runner-tabs";
 import { resumeLane, resumeProjectTab } from "@/lib/lane-resume";
 import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
-import { findSession, loadSessionIndex } from "@/lib/session-index-load";
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { planLaneSteer, type LaneSteerPlan } from "@/lib/session-steer";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { loadMachineNames } from "@/lib/machine-names-load";
+import { machineNameFor } from "@/lib/machine-name";
+import { machinesWithTab, sessionMachine, whichMachineBody } from "@/lib/session-machine";
+import { projectTitle } from "@/lib/project-display";
 
 const Body = z.object({
   prdAgent: z.enum(ORCHESTRATION_ADAPTER_IDS).optional(),
   /** The machine that AI tool was chosen on. */
   prdMachine: z.enum(BUILDER_CHANNELS).optional(),
   tab: z.string().trim().min(1).max(120),
+  /** The machine this session is on. Needed when the same name is open on two. */
+  channel: z.enum(BUILDER_CHANNELS).optional(),
   prompt: z.string().trim().min(1).max(4000),
   /** Screenshots and text files staged in the composer — see
    *  lib/composer-attachments for why an image becomes text before it ships. */
@@ -227,6 +235,52 @@ function refusedTab(tab: string): NextResponse | null {
   return null;
 }
 
+/**
+ * Which machine a message is for: named by the caller, or known, never a guess
+ * between two sessions of one name (lib/session-machine).
+ */
+async function placeMessage(
+  userId: string,
+  tab: string,
+  project: UserProject | undefined,
+  named: BuilderChannel | undefined,
+): Promise<
+  | NextResponse
+  | { askedChannel: BuilderChannel | undefined; openThere: boolean; movedBy: string | null }
+> {
+  const openOn = machinesWithTab(
+    tab,
+    await getRuntimeSnapshots(userId).catch(() => []),
+    Date.now(),
+  );
+  const place = sessionMachine({
+    asked: named,
+    chosen: project ? requestedDispatchChannel(project) : null,
+    open: openOn,
+  });
+  if (place.kind === "which") {
+    const title = projectTitle({ name: tab });
+    return NextResponse.json(
+      { ...whichMachineBody(title, place.channels, await loadMachineNames(userId)), tab },
+      { status: 409 },
+    );
+  }
+  // Files that exist on one machine only win over the caller, and the answer
+  // says so. A lane runs where it is open; a project's own tab keeps to the
+  // project's setting unless the caller named a machine.
+  const lock = named && !openOn.includes(named) ? projectChannelLock(project) : null;
+  const askedChannel =
+    lock ?? named ?? (!project && place.kind === "on" ? place.channel : undefined);
+  return {
+    askedChannel,
+    openThere: askedChannel !== undefined && openOn.includes(askedChannel),
+    movedBy:
+      lock && lock !== named
+        ? `Its files are on ${machineNameFor(await loadMachineNames(userId), lock)} only, so it runs there.`
+        : null,
+  };
+}
+
 export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -352,6 +406,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const place = await placeMessage(userId, tab, project, dataOrResp.channel);
+  if (place instanceof NextResponse) return place;
+  const { askedChannel, openThere, movedBy } = place;
+
   // No live owned PTY here (cloud host, or local runtime with no session for
   // this tab): queue the self-healing `dispatch` command (launch the agent if
   // none is running → inject → verify) rather than a bare `inject`, which can
@@ -374,6 +432,8 @@ export async function POST(req: NextRequest) {
         ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
         customPrompt: promptWithAttachments,
         ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
+        // It has no folder on a computer yet, so only an open session places it.
+        ...(openThere ? { builderChannel: askedChannel } : {}),
       },
       userId,
     );
@@ -396,20 +456,25 @@ export async function POST(req: NextRequest) {
       images: staged.images,
       askedModel,
       title: title ?? null,
+      channel: dataOrResp.channel,
     });
     if (resumed) return NextResponse.json(resumed.body, { status: resumed.status });
   }
   if (!project && isDerivedRunTab(tab)) {
     const rows = await loadSessionIndex(userId).catch(() => []);
-    const liveOnTab = rows.find(
-      (row) => row.tab?.toLowerCase() === tab.toLowerCase() && row.liveness === "live_pty",
+    // Open ones come first in the index, so the live session wins its name.
+    const onTab = rows.filter(
+      (row) =>
+        row.tab?.toLowerCase() === tab.toLowerCase() &&
+        (!askedChannel || row.machine === askedChannel),
     );
+    const liveOnTab = onTab.find((row) => row.liveness === "live_pty");
     // Resume names the ended run. Falling back to the tab would attach a
     // different live session that reused the name (R134, 15:48).
     const session =
       dataOrResp.session === "resume" && dataOrResp.runId
         ? (rows.find((row) => row.runId === dataOrResp.runId) ?? null)
-        : ((await findSession(userId, tab).catch(() => null)) ?? liveOnTab ?? null);
+        : (liveOnTab ?? onTab[0] ?? null);
     if (dataOrResp.session === "resume" && dataOrResp.runId && !session) {
       return NextResponse.json(
         { error: "That session is gone. Open it from Earlier if it is still listed." },
@@ -487,13 +552,17 @@ export async function POST(req: NextRequest) {
   // 07:19, and every project registered from it was still pinned to it).
   const execution = await resolveQueuedExecution(userId, {
     project,
-    offlineFallback: project ? offlineFallbackChannel(project) : null,
+    // A session that is open there is never sent elsewhere. A place to start
+    // is a wish: an account without the cloud builder still gets its own computer.
+    requestedChannel: openThere ? askedChannel : null,
+    ...(askedChannel ? { defaultChannel: askedChannel } : {}),
+    offlineFallback: project && !openThere ? offlineFallbackChannel(project) : null,
   });
   if (!execution.ok) {
     return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
   }
   const reroutedFrom = execution.reroutedFrom ?? null;
-  const rerouted = rerouteNotice(execution.channel ?? null, reroutedFrom);
+  const rerouted = rerouteNotice(execution.channel ?? null, reroutedFrom) ?? movedBy;
   // Record BEFORE enqueue so the command payload carries the runId — the
   // runner's ack (submitted/delivered/undelivered) and the queued-dispatch
   // ordering machinery both key on payload.runId.

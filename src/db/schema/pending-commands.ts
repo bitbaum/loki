@@ -106,6 +106,9 @@ export type TabPayload = {
    *  lock or holds uncommitted or unpushed work, and closes it later
    *  (lib/session-keep). */
   auto?: boolean;
+  /** With `close_tab`, a person's: first put what is not committed on a branch
+   *  (lib/agent-execution/save-work). If that fails the session stays open. */
+  saveWork?: boolean;
 };
 
 /** A plain shell (lib/shell-session.ts). The tab is minted by the server. */

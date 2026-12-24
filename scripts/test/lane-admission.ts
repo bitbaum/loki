@@ -21,7 +21,7 @@ import {
   trackStopping,
   type LaneContainer,
 } from "../../src/lib/agent-execution/lane-admission";
-import { builderSlotWaitLine, parseLaneHold } from "../../src/lib/execution-status";
+import { builderSlotWaitLine, parseLaneHold, withOwnPlaces } from "../../src/lib/execution-status";
 import { HOME_TAB } from "../../src/lib/home-terminal";
 import { QUIET_COMMAND_MAX_MS } from "../../src/lib/run-progress";
 
@@ -273,7 +273,12 @@ check("a quiet lane at a heavy step keeps its place; an idle one beside it does 
     now: NOW,
     limits,
   });
-  assert.deepEqual(verdict, { admit: false, reason: "working-full", detail: "2 of 2 working" });
+  assert.deepEqual(verdict, {
+    admit: false,
+    reason: "working-full",
+    detail: "2 of 2 in use",
+    holding: ["locked", "printing"],
+  });
 });
 
 check("a session kept open but silent for an hour frees its place for the queue", () => {
@@ -294,19 +299,45 @@ check("a session kept open but silent for an hour frees its place for the queue"
 
 check("containers nobody holds a session for never fill the working places", () => {
   const old = [lane("fc-ws-a", "running"), { ...lane("fc-ws-b", "running"), tab: "forgotten" }];
-  assert.deepEqual(laneOccupancy(old, unknownSessions, NOW), { running: 0, working: 0 });
+  const count = (lanes: Parameters<typeof laneOccupancy>[0]) => {
+    const { running, working } = laneOccupancy(lanes, unknownSessions, NOW);
+    return { running, working };
+  };
+  assert.deepEqual(count(old), { running: 0, working: 0 });
   // One that has just started is starting, and one with no date is only open.
   const young = { ...lane("fc-ws-c", "running"), startedAt: NOW - 30_000 };
   const undated = { ...lane("fc-ws-d", "running"), startedAt: null };
-  assert.deepEqual(laneOccupancy([young, undated], unknownSessions, NOW), {
+  assert.deepEqual(count([young, undated]), {
     running: 2,
     working: 1,
   });
   // One that does not answer is the watchdog's, and holds its place until then.
-  assert.deepEqual(laneOccupancy([lane("fc-ws-e", "unanswering")], unknownSessions, NOW), {
+  assert.deepEqual(count([lane("fc-ws-e", "unanswering")]), {
     running: 1,
     working: 1,
   });
+});
+
+check("nothing starts on a disk that is nearly full, and it says so", () => {
+  const at = (freeGb: number, totalGb = 200) =>
+    admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: busySessions,
+      memory: roomy,
+      disk: { freeBytes: freeGb * GiB, totalBytes: totalGb * GiB },
+      now: NOW,
+      limits,
+    });
+  assert.equal(at(22).admit, true, "85% used is a warning, not a stop");
+  const full = at(4);
+  assert.equal(!full.admit && full.reason, "low-disk");
+  assert.equal(
+    builderSlotWaitLine(!full.admit ? full : null),
+    "Waiting for the builder to have room on its disk (4.0 GB free).",
+  );
+  assert.equal(at(9).admit, false, "95% used, whatever that is in gigabytes");
+  assert.equal(at(60, 0).admit, true, "a total of nothing is no reading");
 });
 
 check("the structured hold preserves the reason and presents plain words", () => {
@@ -320,9 +351,22 @@ check("the structured hold preserves the reason and presents plain words", () =>
   });
   assert.equal(v.admit, false);
   const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
-  assert.equal(text, "Waiting for a free place: 2 of 2 working.");
+  assert.equal(text, "Waiting for a free place: 2 of 2 in use, by A and B.");
+  // It says whose sessions have the places, and only the reader's own.
+  const taken = {
+    reason: "working-full" as const,
+    detail: "2 of 2 in use",
+    holding: ["shop~a1b2c3d4", "blog"],
+  };
+  assert.equal(
+    builderSlotWaitLine(taken),
+    "Waiting for a free place: 2 of 2 in use, by Shop and Blog.",
+  );
+  assert.deepEqual(withOwnPlaces(taken, ["Blog"]).holding, ["blog"]);
+  assert.equal("holding" in withOwnPlaces(taken, []), false);
+  assert.equal(parseLaneHold({ ...taken, holding: [7, ""] })?.holding, undefined);
   const full = { reason: "live-full", detail: "3 of 3 running" };
-  assert.equal(builderSlotWaitLine(full), "Waiting for a free place: 3 of 3 running.");
+  assert.equal(builderSlotWaitLine(full), "Waiting for a free place: 3 of 3 in use.");
   const stuck = { reason: "stuck", detail: "container still stopping" };
   assert.equal(builderSlotWaitLine(stuck), "Waiting for another session to finish closing.");
   assert.match(builderSlotWaitLine({ reason: "swap-full", detail: "swap 75% used" }), /75%/);

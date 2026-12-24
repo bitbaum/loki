@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { FetchErrorState } from "@/components/ui/fetch-error-state";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import {
   type FlightItem,
   type InFlight,
@@ -55,7 +55,7 @@ export function InFlightBoard() {
     try {
       const res = await fetch(`/api/in-flight${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(body?.error ?? statusWords(res.status));
       setData(body as InFlight);
       setError(null);
       // A stale answer (served at once while the server re-reads) is followed

@@ -58,6 +58,37 @@ async function lastPromptFor(userId: string, runId: string): Promise<string | nu
   return text ? text : null;
 }
 
+/** What a retry sends again, and into which kind of session. Pure. */
+export function retryRequest(
+  run: {
+    adapter: string;
+    payload: {
+      oneOff?: boolean;
+      model?: string | null;
+      effort?: string | null;
+      error?: string | null;
+    } | null;
+  },
+  prompt: string,
+  agent: string,
+) {
+  return {
+    customPrompt: prompt,
+    adapter: resolveImplementAdapter(agent),
+    // A one-off is retried as a one-off: its own session closed with the failed
+    // run, so a new one opens. Without this the retry was an ordinary message:
+    // typed into the shared session, or queued for it.
+    ...(run.payload?.oneOff === true ? { session: "fresh" as const } : {}),
+    // The work itself failed, not the tool's limit: a stronger model or more
+    // effort answers it (R93), never the same attempt again.
+    ...(run.payload?.model &&
+    agent === run.adapter &&
+    !looksLikeAgentCapacityIssue(run.payload.error ?? "")
+      ? { failedOn: { model: run.payload.model, effort: run.payload.effort ?? null } }
+      : {}),
+  };
+}
+
 export async function retryProjectRun(
   userId: string,
   failedRunId: string,
@@ -148,18 +179,7 @@ export async function retryProjectRun(
       tab: project.name,
       projectId: run.projectId,
       allowHostedFallback: false,
-      customPrompt: prompt,
-      adapter: resolveImplementAdapter(agent),
-      // A one-off is retried as a one-off. Without this the retry was an
-      // ordinary message: typed into the shared session, or queued for it.
-      ...(run.payload?.oneOff === true ? { session: "fresh" as const } : {}),
-      // The work itself failed, not the tool's limit: a stronger model or more
-      // effort answers it (R93), never the same attempt again.
-      ...(run.payload?.model &&
-      agent === run.adapter &&
-      !looksLikeAgentCapacityIssue(run.payload.error ?? "")
-        ? { failedOn: { model: run.payload.model, effort: run.payload.effort ?? null } }
-        : {}),
+      ...retryRequest(run, prompt, agent),
     },
     userId,
   );

@@ -2,7 +2,8 @@ import { ORCHESTRATION_OUTCOME } from "@/db/schema/orchestration-runs";
 import type { OrchestrationRun } from "@/db/schema/orchestration-runs";
 import { runReportText } from "@/lib/orchestration/summary";
 import { APP_URL } from "@/config/brand";
-import { fleetSurfaceHref } from "@/lib/fleet-context";
+import { projectTitle } from "@/lib/project-display";
+import { baseProjectKey } from "@/lib/run-tab";
 
 /** Longest summary/error excerpt a close notification carries into chat. */
 const SUMMARY_MAX_CHARS = 600;
@@ -68,8 +69,8 @@ export function runCloseButtons(
   return [
     [
       {
-        text: `Open ${run.projectKey}`,
-        url: `${APP_URL}${fleetSurfaceHref("profile", run.projectKey)}`,
+        text: `Open ${projectTitle({ name: run.projectKey })}`,
+        url: `${APP_URL}/projects/go/${encodeURIComponent(baseProjectKey(run.projectKey))}`,
       },
     ],
   ];

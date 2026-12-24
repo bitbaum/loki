@@ -1,5 +1,6 @@
 "use client";
 
+import { statusWords } from "@/lib/api/fetch";
 import { NEXT_ROUND_STEP, toolStepWords } from "@/lib/loki/step-words";
 import { useCallback, useRef, useState } from "react";
 import { extractReplies } from "@bitbaum/chatkit";
@@ -132,7 +133,7 @@ export function useLokiStream({
 
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(data.error ?? `Message failed (HTTP ${res.status}).`);
+          throw new Error(data.error ?? `That was not sent. ${statusWords(res.status)}`);
         }
         if (!res.body) throw new Error("Message failed. Try again.");
 

@@ -31,11 +31,10 @@ import type {
 } from "@/components/desktop/types";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { DiffTabPane, FilesTabPane } from "./WorkspaceLocalPanes";
+import { SideChat } from "./SideChat";
 import type { FixTarget } from "@/lib/browser-fix";
 import { LOKI_SCREENS } from "@/config/screen-registry";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
-import { postJson } from "@/lib/api/fetch";
-import { deviceTimeZone } from "@/lib/device-time-zone";
 
 type WorkspaceTab =
   | { id: string; kind: "new-tab"; title: string }
@@ -471,7 +470,7 @@ export function WorkspaceRightCanvas({
 
       {activeTab?.kind === "files" && <FilesTabPane />}
 
-      {activeTab?.kind === "side-chat" && <SideChatPane />}
+      {activeTab?.kind === "side-chat" && <SideChat />}
     </div>
   );
 }
@@ -765,95 +764,6 @@ function NativeBrowserToolbar({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * Lightweight Side Chat inside the right pane (inspired by Claude Desktop's
- * side-chat and Codex's Side chat tile) — ask quick questions without
- * polluting your primary coding thread.
- */
-function SideChatPane() {
-  const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text || busy) return;
-    setDraft("");
-    setBusy(true);
-    const next = [...turns, { role: "user" as const, text }];
-    setTurns(next);
-    try {
-      const res = await postJson("/api/loki", {
-        message: text,
-        timeZone: deviceTimeZone(),
-        history: next.slice(-8).map((t) => ({ role: t.role, content: t.text })),
-        chatOnly: true,
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        answer?: string;
-        reply?: string;
-        text?: string;
-      };
-      setTurns((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          text: data.answer || data.reply || data.text || "No response received.",
-        },
-      ]);
-    } catch {
-      setTurns((prev) => [
-        ...prev,
-        { role: "assistant", text: "Could not reach Loki right now. Try again in a moment." },
-      ]);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
-        {turns.length === 0 && (
-          <p className="text-xs text-text-tertiary">
-            Side chat. Ask quick questions without cluttering your main thread.
-          </p>
-        )}
-        {turns.map((t, i) => (
-          <div
-            key={i}
-            className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
-              t.role === "user"
-                ? "ms-6 bg-accent-primary/15 text-text-primary"
-                : "me-4 bg-surface-raised text-text-secondary"
-            }`}
-          >
-            {t.text}
-          </div>
-        ))}
-        {busy && <p className="text-xs text-text-tertiary">Thinking…</p>}
-      </div>
-      <form onSubmit={send} className="flex gap-2 border-t border-border-subtle p-2.5">
-        <input
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Quick side question…"
-          className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={busy || !draft.trim()}
-          className="ui-btn-primary px-3 py-1.5 text-xs disabled:opacity-40"
-        >
-          Ask
-        </button>
-      </form>
     </div>
   );
 }

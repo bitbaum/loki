@@ -579,12 +579,11 @@ export const FLAGS = [
     name: "LOKI_PROVIDER_LOGIN",
     kind: "switch",
     owner: "AI tools",
-    default: "off",
+    default: "on",
     changes:
-      "Lets Compute start an AI tool's own sign-in on a machine (Loki Cloud or the person's computer); off answers that it is switched off and points at the terminal. Only the owner opens it for anyone but the owner.",
-    turnedOnBy: "owner",
-    guarded: true,
-    onWhen: { is: "on" },
+      "When set to off, Compute stops starting an AI tool's own sign-in on a machine and points at the terminal. On, a person signs in on a computer of their own; on Loki Cloud only the operator can.",
+    turnedOnBy: "operator",
+    onWhen: { isNot: "off", trim: true, lower: true },
   },
   {
     name: "LOKI_PROVIDER_PROBES",
@@ -732,6 +731,15 @@ export const FLAGS = [
     owner: "Sessions",
     default: "5",
     changes: "Minutes without activity before a working session is marked stalled.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_SESSION_TMP",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "off",
+    changes:
+      "keep makes a sealed session's temporary folder a volume of its own, so what is in it is still there when the session goes on after a stop; it is removed two weeks after it was made. Try it on one builder first: it changes how every sealed session starts.",
     turnedOnBy: "operator",
   },
   {

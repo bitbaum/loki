@@ -29,6 +29,7 @@ import {
   type WatchdogChoice,
 } from "./watchdog";
 import { choicesFromStatus, type WatchdogChoices } from "./choices";
+import { machineNameFor } from "@/lib/machine-name";
 
 export type PrdRunFacts = {
   runId: string;
@@ -189,6 +190,7 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
     await import("@/db/queries/orchestration-runs");
   const { emitRunEvent } = await import("@/db/queries/run-events");
   const { loadSessionIndex } = await import("@/lib/session-index-load");
+  const { loadMachineNames } = await import("@/lib/machine-names-load");
   const { readStatus } = await import("@/lib/status/read");
   const { getUserProjects } = await import("@/db/queries/user-projects");
   const { resumeLane } = await import("@/lib/lane-resume");
@@ -202,9 +204,10 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
   for (const r of runs) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
 
   for (const [userId, mine] of byUser) {
-    const [sessions, status] = await Promise.all([
+    const [sessions, status, names] = await Promise.all([
       loadSessionIndex(userId, now).catch(() => []),
       readStatus(userId, new Date(now)).catch(() => null),
+      loadMachineNames(userId),
     ]);
     for (const row of mine) {
       report.watched += 1;
@@ -224,7 +227,7 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
               : null,
             aiTool: session?.provider ?? row.adapter ?? "claude",
             model: session?.model ?? row.payload?.model ?? null,
-            machine: machine?.name ?? (channel === "cloud" ? "Loki Cloud" : "the computer"),
+            machine: machine?.name ?? machineNameFor(names, channel),
           },
           session: session
             ? {

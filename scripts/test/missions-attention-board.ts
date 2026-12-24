@@ -62,7 +62,7 @@ assert.deepEqual(
   }),
   {
     label: "Site check failed",
-    detail: "The latest site probe reported a failure.",
+    detail: "The site did not answer when Loki last looked.",
   },
 );
 assert.equal(

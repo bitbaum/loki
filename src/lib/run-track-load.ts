@@ -319,6 +319,7 @@ export async function loadRunTrack(
           prTitle: ownPr?.title ?? null,
           prNumber: ownPr?.number ?? null,
           mergedAt: ownPr?.mergedAt ?? null,
+          checked: fix.checked,
           deploy: fix.deploy
             ? {
                 name: fix.deploy.name,

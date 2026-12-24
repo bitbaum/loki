@@ -134,6 +134,8 @@ export type RunTrackInput = {
     prTitle: string | null;
     prNumber: number | null;
     mergedAt: string | null;
+    /** Whether a check judged it before the merge; absent when not read. */
+    checked?: "passed" | "failed" | "none";
     /** `served`: read from the site's own release receipt, not a deploy run. */
     deploy: { name: string; url: string | null; at: string | null; served?: boolean } | null;
     liveUrl: string | null;
@@ -508,13 +510,26 @@ function prStage(f: Facts): TrackStage {
   return stage("pr", "Pull request", "next");
 }
 
+const MERGED_TITLE = {
+  passed: "Tested and merged",
+  failed: "Merged with a failed check",
+  none: "Merged without a test",
+  unread: "Merged",
+} as const;
+
 function mergedStage(f: Facts): TrackStage {
   const fix = f.input.fix;
   if (f.ship && MERGED_STATES.has(f.ship))
-    return stage("merged", "Tested and merged", "done", {
+    return stage("merged", MERGED_TITLE[fix?.checked ?? "unread"], "done", {
+      note:
+        fix?.checked === "none"
+          ? "Nothing tested this change. Look at it on the site before you count it as done."
+          : fix?.checked === "failed"
+            ? "One of its checks had failed. Look at it on the site before you count it as done."
+            : null,
       at: fix?.mergedAt ?? null,
       facts: [
-        { text: "Every check on the pull request passed." },
+        ...(fix?.checked === "passed" ? [{ text: "Every check on the pull request passed." }] : []),
         { text: "Merged into the main branch.", at: fix?.mergedAt ?? null },
       ],
     });

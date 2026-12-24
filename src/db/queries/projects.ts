@@ -36,7 +36,7 @@ import { findProjectEntityByName } from "./project-merge";
 import { z } from "zod";
 import { AUTO_INJECT_MODE_VALUES, type AutoInjectMode } from "@/config/beacon";
 import { deriveBuildStatus, runWaits } from "@/lib/project-build-status";
-import { listWaitingStarts } from "@/db/queries/queue-wait";
+import { explainWaitingStarts } from "@/db/queries/queue-wait";
 import { placeInLine } from "@/lib/queue-wait";
 import type { ProjectRunNow } from "@/lib/project-list-line";
 import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
@@ -513,7 +513,7 @@ export async function getProjectsRunNow(
           eq(projectStates.agentRunning, true),
         ),
       ),
-    listWaitingStarts(userId).catch(() => []),
+    explainWaitingStarts(userId).catch(() => []),
   ]);
   const waits = runWaits(starts);
   const ids = new Set<string>();

@@ -16,6 +16,8 @@ import {
 } from "@/lib/integrations/orangecat-actor-status";
 import { composeNeedsYou } from "@/lib/needs-you";
 import { loadNeedsYouExtras } from "@/lib/needs-you-server";
+import { readStatusOnce } from "@/lib/status/read";
+import { workNow } from "@/lib/status/work-now";
 import { listOwnModels } from "@/db/queries/user-model-keys";
 
 /**
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, linked: false, projects: [] });
     }
 
-    const [own, org, states, feedback, links, models, extras] = await Promise.all([
+    const [own, org, states, feedback, links, models, extras, status] = await Promise.all([
       getUserProjects(user.id).catch(() => []),
       getOrgProjects(user.id).catch(() => []),
       getProjectStatesByUserId(user.id).catch(() => []),
@@ -55,8 +57,10 @@ export async function POST(req: NextRequest) {
       getOrangeCatLinksForUser(user.id).catch(() => []),
       listOwnModels(user.id).catch(() => []),
       loadNeedsYouExtras(user.id).catch(() => null),
+      readStatusOnce(user.id).catch(() => null),
     ]);
     const projects = mergeVisibleProjects(own, org);
+    const working = workNow(status).working.flatMap((e) => (e.projectKey ? [e.projectKey] : []));
     const outcomes = await getRecentOutcomesByProjectKeys(
       user.id,
       projects.map((p) => p.name),
@@ -66,7 +70,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       linked: true,
       generatedAt: new Date().toISOString(),
-      projects: shapeActorStatus({ projects, states, outcomes, feedback, links }),
+      projects: shapeActorStatus({ projects, working, states, outcomes, feedback, links }),
       // Approvals and the owner's alerts, one actionable line each, from the
       // same composition /today shows. Projects and feedback are NOT composed
       // here: they already cross per project above, so they would be said twice.

@@ -36,6 +36,8 @@ import { requireNotDemo } from "@/lib/demo-guard";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
 import { homeCommandRefusal } from "@/lib/home-terminal";
+import { withOwnPlaces, type LaneHold } from "@/lib/execution-status";
+import { getRuntimeSnapshots } from "./runtime-snapshots";
 import { withAttachmentBytes } from "@/lib/media/command-images";
 import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
@@ -1265,8 +1267,12 @@ export async function holdCommandForSlot(
   userId: string,
   reason: string,
   heldFor: "builder-full" | "next-idle" = "builder-full",
-  laneHold: import("@/lib/execution-status").LaneHold | null = null,
+  laneHold: LaneHold | null = null,
 ) {
+  const ownTabs = laneHold?.holding
+    ? (await getRuntimeSnapshots(userId).catch(() => [])).flatMap((s) => s.openTabs ?? [])
+    : [];
+  const kept = laneHold && withOwnPlaces(laneHold, ownTabs);
   const rows = await db
     .update(pendingCommands)
     .set({
@@ -1276,7 +1282,7 @@ export async function holdCommandForSlot(
           'notBefore', to_char((now() + interval '1 second' * ${SLOT_HOLD_SECONDS}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
           'heldReason', ${redactSecrets(reason)}::text,
-          'heldLane', ${JSON.stringify(laneHold && { ...laneHold, detail: redactSecrets(laneHold.detail) })}::jsonb,
+          'heldLane', ${JSON.stringify(kept && { ...kept, detail: redactSecrets(kept.detail) })}::jsonb,
           'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })
