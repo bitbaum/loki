@@ -203,6 +203,38 @@ assert.equal(failed[0]!.failed!.runIds.length, 4, "putting it away puts all of t
       href: "/compute",
     },
   ]);
+  // A full disk Loki can clean is freed from the line itself (R0.6): the list
+  // of what goes is made for that one computer, and only for who may clean it.
+  const GB = 1024 ** 3;
+  const full = {
+    channel: "local",
+    name: "studio-pc",
+    computer: "c0ffee00-1111",
+    lastSeen: "2026-12-10T08:55:00Z",
+    disk: { totalBytes: 233 * GB, freeBytes: 2.5 * GB },
+    care: [{ level: "bad" as const, text: "Disk 99% full", action: "clean" }],
+  };
+  const [line] = machineCareItems([full], "2026-12-10T09:00:00Z", () => true);
+  assert.equal(
+    line!.text,
+    "The disk is nearly full: 2.5 GB free of 233 GB. When it is full, the work on it stops.",
+  );
+  assert.equal(line!.action, "Free up space");
+  assert.deepEqual(line!.cleanup, { machine: "local", computer: "c0ffee00-1111" });
+  const [others] = machineCareItems([{ ...full, channel: "cloud" }], "", (m) => m === "local");
+  assert.equal(others!.cleanup, undefined, "a shared machine is its operator's to clean");
+  assert.equal(others!.action, "Open");
+  const [cut] = machineCareItems(
+    [
+      {
+        ...full,
+        care: [{ level: "bad" as const, text: "Not connected", action: null }, ...full.care],
+      },
+    ],
+    "",
+    () => true,
+  );
+  assert.equal(cut!.cleanup, undefined, "nothing sent to it would arrive");
   // It is listed last, under its own heading.
   const withMachine = composeInboxList({ items, now });
   assert.equal(withMachine.total, 1);

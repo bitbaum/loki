@@ -2,6 +2,7 @@ import { timeAgo } from "@/lib/dates";
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
 import type { StalledSession } from "@/lib/session-stall";
 import type { RunFollowUp } from "@/lib/runs/follow-up";
+import { bytesWords } from "@/lib/machines/cleanup-record";
 import { baseProjectKey } from "@/lib/run-tab";
 import { failureKey, sessionKey, workKey } from "./subject";
 
@@ -63,6 +64,9 @@ export type InboxItem = {
   dismiss?: { kind: "alert" | "message"; id: string };
   /** Work running for nothing: its alert, and the press that ends it (R951). */
   waste?: { id: string; go: string; going: string };
+  /** A machine with a full disk that Loki can clean: the panel looks at what
+   *  may go, shows the list with its size, and asks before anything goes (R0.6). */
+  cleanup?: { machine: "cloud" | "local"; computer?: string };
   /**
    * What the line is about (lib/inbox/subject). A line about something an
    * earlier kind of line already covers is not listed.
@@ -118,15 +122,36 @@ export function machineCareItems(
     channel: string;
     name: string | null;
     lastSeen: string | null;
-    care: ReadonlyArray<{ level: "bad" | "warn"; text: string }>;
+    care: ReadonlyArray<{ level: "bad" | "warn"; text: string; action?: string | null }>;
+    computer?: string;
+    disk?: { totalBytes: number; freeBytes: number } | null;
   }>,
   readAt: string,
+  /** Whether this person may clean that machine (lib/machines/cleanup-access). */
+  mayClean: (machine: "cloud" | "local") => boolean = () => false,
 ): InboxItem[] {
   const items: InboxItem[] = [];
   for (const machine of machines) {
     const worst = machine.care.find((c) => c.level === "bad");
     if (!worst) continue;
     const name = machine.name ?? (machine.channel === "cloud" ? "Loki Cloud" : "Computer");
+    const channel = machine.channel === "cloud" ? "cloud" : "local";
+    if (worst.action === "clean" && machine.disk && mayClean(channel)) {
+      const { freeBytes, totalBytes } = machine.disk;
+      items.push({
+        id: `machine:${machine.channel}`,
+        group: "machines",
+        who: name,
+        text: `The disk is nearly full: ${bytesWords(freeBytes)} free of ${bytesWords(totalBytes)}. When it is full, the work on it stops.`,
+        reason:
+          "Loki can take away copies from finished sessions whose work is saved on GitHub, and build files it can make again. You see the list and its size first.",
+        at: machine.lastSeen ?? readAt,
+        action: "Free up space",
+        href: "/compute",
+        cleanup: { machine: channel, ...(machine.computer ? { computer: machine.computer } : {}) },
+      });
+      continue;
+    }
     items.push({
       id: `machine:${machine.channel}`,
       group: "machines",

@@ -16,6 +16,7 @@ import {
   RequestDecision,
   WasteDecision,
 } from "./decisions";
+import { CleanupPanel } from "@/components/machines/CleanupPanel";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
@@ -157,6 +158,21 @@ function Decide({ row, onDone }: { row: InboxRow; onDone: () => void }) {
   }
   if (row.requestId) {
     return <RequestDecision requestId={row.requestId} href={row.href} onDone={onDone} />;
+  }
+  if (row.cleanup) {
+    return (
+      <div className="ui-dpanel-part">
+        <CleanupPanel
+          machineId={row.cleanup.machine}
+          computer={row.cleanup.computer}
+          last={null}
+          onDone={onDone}
+        />
+        <Link href={row.href} className="ui-dpanel-more self-start">
+          Open Compute
+        </Link>
+      </div>
+    );
   }
   if (row.waste) return <WasteDecision waste={row.waste} onDone={onDone} />;
   if (row.dismiss) {

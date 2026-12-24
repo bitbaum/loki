@@ -14,6 +14,7 @@ import { loadNeedsYouProjects } from "@/lib/needs-you-projects";
 import { loadNeedsYouAlerts } from "@/lib/needs-you-server";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
+import { mayCleanMachine } from "@/lib/machines/cleanup-access";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
@@ -238,7 +239,10 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
 
   // A machine that crossed a limit, from the one status model.
   const status = await read("machines", () => readStatus(userId, new Date(now)), null);
-  if (status) items.push(...machineCareItems(status.machines, status.readAt));
+  if (status) {
+    const mayClean = (machine: "cloud" | "local") => mayCleanMachine(userId, machine);
+    items.push(...machineCareItems(status.machines, status.readAt, mayClean));
+  }
 
   // A test item is never a decision, whichever group it came in (R45): the one
   // rule for all of them, so a new group cannot forget it.

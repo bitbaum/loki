@@ -29,6 +29,7 @@ import {
   type StoppedLane,
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
+import { isLegacyMachineId } from "@/lib/machines/identity";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
 import type { MachineSoftware } from "@/lib/machines/software";
@@ -66,6 +67,7 @@ export type StatusSnapshot = {
     software?: MachineSoftware | null;
     sessions?: SessionCensus | null;
     lastCleanup?: CleanupRecord | null;
+    capacity?: { machine_id: string } | null;
   } | null;
   powerSource: "ac" | "battery" | null;
   panes: Array<{
@@ -148,6 +150,9 @@ export function usageLine(usage: AiToolUsage): string {
 
 export type MachineStatus = {
   channel: string;
+  /** Which of the person's computers it is, for a command only it may take;
+   *  absent for Loki Cloud and for a runner that sends no id of its own. */
+  computer?: string;
   /** Its own name; null when the runner reported none. */
   name: string | null;
   on: boolean;
@@ -349,8 +354,12 @@ export function machineStatusOf(
   const swapTotal = measured(snapshot.machine?.swapTotalMb);
   const swapFree = measured(snapshot.machine?.swapFreeMb);
   const sessions = on ? sessionsOf(snapshot, input.now, names) : [];
+  const computer = snapshot.machine?.capacity?.machine_id;
   const status: Omit<MachineStatus, "care"> = {
     channel: snapshot.channel,
+    ...(snapshot.channel !== "cloud" && computer && !isLegacyMachineId(computer)
+      ? { computer }
+      : {}),
     name: snapshot.channel === "cloud" ? LOKI_CLOUD : hostname,
     on,
     takesWork: on && input.connected,
