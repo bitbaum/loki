@@ -27,12 +27,20 @@ export type NoPlaceRefusal = {
   };
 };
 
-export function noPlaceForCodeRefusal(name: string, projectId: string | null): NoPlaceRefusal {
+/** `gitUrl`: a repository that is connected, on a host Loki cannot clone from
+ *  by itself. "Has no code yet" would be untrue of it. */
+export function noPlaceForCodeRefusal(
+  name: string,
+  projectId: string | null,
+  gitUrl?: string | null,
+): NoPlaceRefusal {
   return {
     status: 422,
     body: {
       ok: false,
-      error: `${name} has no code yet, so there is nowhere for an agent to work. Start with a website preview, or connect a repository.`,
+      error: gitUrl
+        ? `The repository of ${name} is not on GitHub, so Loki cannot open it by itself. Connect a repository on GitHub, or start with a website preview.`
+        : `${name} has no code yet, so there is nowhere for an agent to work. Start with a website preview, or connect a repository.`,
       code: NO_PLACE_FOR_CODE,
       nextUrl: `${APP_URL}/projects${projectId ? `/${projectId}` : ""}`,
     },

@@ -22,6 +22,7 @@ import { refuseWithoutPlace } from "@/lib/no-place-check";
 import { isQueuedForLokiCode } from "@/lib/execution-status";
 import { tellOwnerQueuedForLoki } from "@/lib/kickoff/queued-for-loki";
 import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
+import type { OrangeCatRunOrigin } from "@/lib/integrations/orangecat-run-update";
 import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 import type { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
 import {

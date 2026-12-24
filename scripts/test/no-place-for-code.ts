@@ -30,6 +30,23 @@ async function main() {
   assert.match(refusal.body.nextUrl, /^https:\/\/[^/]+\/projects\/p-1$/);
   assert.match(noPlaceForCodeRefusal("Bakery", null).body.nextUrl, /\/projects$/);
 
+  // A repository is connected: "has no code yet" would be untrue.
+  const elsewhere = noPlaceForCodeRefusal("Bakery", "p-1", "https://example.com/x/shop");
+  assert.match(elsewhere.body.error, /^The repository of Bakery is not on GitHub/);
+  assert.doesNotMatch(elsewhere.body.error, /no code/);
+
+  process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
+  const { sessionLastSeen } = await import("../../src/lib/no-place-check");
+  const now = Date.now();
+  const seen = (minutes: number) => [
+    { openTabs: null, observedAt: new Date(now) },
+    { openTabs: ["Bakery"], observedAt: new Date(now - minutes * 60_000) },
+  ];
+  // A builder that restarts is quiet for some minutes; its session is still a place.
+  assert.equal(sessionLastSeen("bakery", seen(12), now), true);
+  assert.equal(sessionLastSeen("bakery", seen(60 * 24), now), false);
+  assert.equal(sessionLastSeen("garage", seen(1), now), false);
+
   assert.equal(noPlaceForCodeLine(0), null);
   assert.equal(noPlaceForCodeLine(1), "1 project has no place for code yet");
   assert.equal(noPlaceForCodeLine(4), "4 projects have no place for code yet");
@@ -48,7 +65,6 @@ async function main() {
   );
 
   // Through MCP: the sentence as it is, one full stop, and the link.
-  process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
   const { MCP_TOOLS } = await import("../../src/lib/mcp/tools");
   const answer = await MCP_TOOLS.loki_dispatch.run({ project: "Bakery", task: "add a menu" }, {
     userId: "u-1",
