@@ -133,7 +133,7 @@
     "@bitbaum/ai-kit": "^1.39.1",
     "@bitbaum/bip-kit": "^0.14.0",
     "@bitbaum/chartkit": "^0.10.2",
-    "@bitbaum/chatkit": "^0.55.0",
+    "@bitbaum/chatkit": "^0.56.0",
     "@bitbaum/limitkit": "^0.2.2",
     "@bitbaum/mail-kit": "^0.4.1",
     "@bitbaum/paykit": "^0.7.0",
