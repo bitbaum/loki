@@ -382,6 +382,7 @@
     "/api/sites/[siteId]/domains handler",
     "/api/sites/[siteId]/graduate handler",
     "/api/sites/[siteId]/publish handler",
+    "/api/sites/[siteId]/retry handler",
     "/api/sites/[siteId]/state handler",
     "/api/sites/[siteId]/versions handler",
     "/api/solon/events handler",

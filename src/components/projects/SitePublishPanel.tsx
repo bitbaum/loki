@@ -12,6 +12,7 @@
  * Nothing is rebuilt; the address shows the change on the next request.
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Eye, History, Loader2, RotateCcw, Upload } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
@@ -91,7 +92,12 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {(unpublished || site.publishedN === null) && site.previewN !== null && (
+        {site.unwritten && (
+          <Link href={`/sites/${site.id}`} className="ui-btn-primary min-h-11">
+            Open it to write it
+          </Link>
+        )}
+        {!site.unwritten && (unpublished || site.publishedN === null) && site.previewN !== null && (
           <button
             type="button"
             className="ui-btn-primary min-h-11 gap-1.5"
@@ -173,7 +179,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
                 </span>
                 {isPublic && <span className="ui-tag ui-tag-positive">Public</span>}
                 {isPreview && !isPublic && <span className="ui-tag ui-tag-neutral">Preview</span>}
-                {!isPublic && (
+                {!isPublic && !(site.unwritten && isPreview) && (
                   <button
                     type="button"
                     className="ui-btn-ghost min-h-11 text-sm"

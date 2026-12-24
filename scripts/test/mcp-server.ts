@@ -273,6 +273,7 @@ async function main() {
       steps: [{ label: "Choosing the pages and the look", state: "doing" }],
       error: null,
     },
+    canRetry: false,
     changesLeft: 12,
     missingContact: [],
   };
@@ -345,6 +346,10 @@ async function main() {
       calls.push(`start:${input.name}`);
       ownSites = [bar];
       return { ok: true, siteId: bar.id };
+    },
+    retrySite: async (_u, id) => {
+      calls.push(`retry:${id}`);
+      return { ok: true, siteId: id };
     },
     changeSite: async (_u, id, words) => {
       calls.push(`change:${id}:${words}`);
@@ -714,6 +719,26 @@ async function main() {
   check(
     "a second free site is refused, with the first one's link",
     again.isError === true && again.content[0].text.includes(bar.previewUrl),
+  );
+  check(
+    "a new site without words is refused, with what it needs",
+    (await call("loki_build_site", { name: "Flux Bar" })).isError === true,
+  );
+  ownSites = [
+    { ...bar, canRetry: true, build: { status: "failed", steps: [], error: "No AI answered." } },
+  ];
+  const stopped = await call("loki_sites", {});
+  check(
+    "a stopped site says so, and names the way to write it again",
+    stopped.content[0].text.includes("stopped before it was finished: No AI answered.") &&
+      stopped.content[0].text.includes("loki_build_site with only this site's id"),
+  );
+  const retried = await call("loki_build_site", { site: bar.id });
+  check(
+    "loki_build_site with only a site id writes that site again, and starts no new one",
+    !retried.isError &&
+      calls.includes(`retry:${bar.id}`) &&
+      !calls.some((c) => c.startsWith("start:")),
   );
   ownSites = [{ ...bar, build: { status: "done", steps: [], error: null } }];
   const ready = await call("loki_sites", {});

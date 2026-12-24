@@ -113,7 +113,7 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_session_read` | `loki.chat` | The end of one session's terminal output as plain text (what the agent answered after `loki_dispatch`). Waits up to about twenty seconds for the builder; refuses a plain shell. |
 | `loki_book` | `loki.act` | Propose a calendar event through the approval queue; reports `auto-approved` or `awaiting-approval` truthfully. |
 | `loki_browser_task` | `loki.act` | Return the `/fill` link for a known form (a recipe in `src/config/browser-tasks.ts`). The page fills it on the owner's device — the Loki extension in Firefox, or Loki Desktop on a computer — and stops at the final button. Never submits; the owner presses it. |
-| `loki_build_site` | `loki.act` | Write the owner a website from their words (`startFirstSite`, the limits of `src/config/first-site.ts`) and answer at once with its private preview. |
+| `loki_build_site` | `loki.act` | Write the owner a website from their words (`startFirstSite`, the limits of `src/config/first-site.ts`) and answer at once with its private preview. With only a `site` id: write a stopped site again from its stored words (`retryFirstSite`). |
 | `loki_sites` | `loki.chat` | The sites Loki wrote: being written or ready, preview, public address. Waits up to about twenty seconds for a running build. |
 | `loki_change_site` | `loki.act` | Change a site in plain words; shows in the preview only. |
 | `loki_site_contact` | `loki.act` | Put a phone number, email, address or opening hours on a site, as given; no model, uses no change. |

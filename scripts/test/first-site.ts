@@ -31,6 +31,8 @@ import {
 } from "../../src/lib/sites/generate";
 import {
   buildIsStale,
+  modelFailureLine,
+  retryableFirstBuild,
   runFirstSiteBuild,
   runSiteChange,
   type AskModel,
@@ -44,6 +46,8 @@ import {
   siteContactSchema,
   telHref,
 } from "../../src/lib/sites/contact";
+import { FIRST_SITE_COPY } from "../../src/config/first-site";
+import { siteBuildNotice } from "../../src/lib/sites/build-notice";
 import { checkSiteSpec } from "../../src/lib/sites/version";
 import { siteCard } from "../../src/lib/sites/render/card";
 import {
@@ -287,6 +291,48 @@ async function main() {
     assert.equal(mem.finished()?.status, "failed");
     assert.equal(mem.versions.length, 1);
     assert.ok(JSON.stringify(mem.versions[0].spec).includes("hello@flux-bar.ch"));
+  });
+
+  await test("a spent allowance is named as one, a limit for the minute is not", async () => {
+    const day = new Error(
+      "all 1 model link(s) failed: m → groq 429: Rate limit reached on tokens per day (TPD): Limit 200000",
+    );
+    const minute = new Error(
+      "groq 429: Rate limit reached on tokens per minute (TPM). See https://console.groq.com/settings/billing",
+    );
+    assert.equal(modelFailureLine(day), FIRST_SITE_COPY.spendLimit);
+    assert.equal(
+      modelFailureLine(new Error("x 402: payment required")),
+      FIRST_SITE_COPY.spendLimit,
+    );
+    assert.equal(modelFailureLine(minute), FIRST_SITE_COPY.noModel);
+    const mem = memorySink();
+    const spent: AskModel = async () => {
+      throw day;
+    };
+    await runFirstSiteBuild({ name: "Flux", words: WORDS }, { ask: spent, sink: mem.sink });
+    assert.equal(mem.finished()?.error, FIRST_SITE_COPY.spendLimit);
+    assert.equal(mem.steps().at(-1)?.label, FIRST_SITE_COPY.spendLimit, "the page says it too");
+  });
+
+  await test("only a site that was never written can be tried again", () => {
+    const b = (kind: string, status: string) => ({ kind, status });
+    const first = b("first", "failed");
+    assert.equal(retryableFirstBuild([first]), first);
+    assert.equal(retryableFirstBuild([b("change", "failed"), first]), first);
+    assert.equal(retryableFirstBuild([b("change", "done"), first]), null, "it would undo a change");
+    assert.equal(retryableFirstBuild([b("first", "running"), first]), null);
+    assert.equal(retryableFirstBuild([b("change", "failed"), b("first", "done")]), null);
+    assert.equal(retryableFirstBuild([]), null);
+  });
+
+  await test("a finished or stopped site is told with a link to it", () => {
+    const site = { id: "s-1", name: "Flux" };
+    const done = siteBuildNotice(site, { status: "done" });
+    assert.equal(done.title, "Flux is ready to look at");
+    const failed = siteBuildNotice(site, { status: "failed", error: FIRST_SITE_COPY.stale });
+    assert.equal(failed.body, FIRST_SITE_COPY.stale);
+    for (const n of [done, failed]) assert.match(n.buttons[0][0].url ?? "", /\/sites\/s-1$/);
   });
 
   await test("a change re-checks only the pages it touched", async () => {

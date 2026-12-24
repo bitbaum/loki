@@ -7,6 +7,7 @@
  * the content against sitekit (lib/sites/version.ts). A refusal says which
  * field was wrong; it is never "repaired" into something else.
  */
+import type { SiteSpec } from "@bitbaum/sitekit";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -23,6 +24,7 @@ import { readAppsConf, type HostedApp } from "@/lib/register/apps-conf";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { checkSiteSlug } from "@/lib/sites/address";
 import { publicSiteUrl } from "@/lib/sites/served";
+import { isUnwritten } from "@/lib/sites/skeleton";
 import {
   SITEKIT_VERSION,
   checkSiteSpec,
@@ -395,7 +397,10 @@ export async function removeSiteDomain(siteId: string, host: string): Promise<bo
 export async function getDataSiteSummary(projectId: string): Promise<DataSiteSummary | null> {
   const site = await getSiteForProject(projectId);
   if (!site) return null;
-  const versions = await listSiteVersions(site.id);
+  const [versions, latest] = await Promise.all([
+    listSiteVersions(site.id),
+    getSiteVersionBody(site.id),
+  ]);
   const nOf = (id: string | null) => versions.find((v) => v.id === id)?.n ?? null;
   return {
     id: site.id,
@@ -403,6 +408,7 @@ export async function getDataSiteSummary(projectId: string): Promise<DataSiteSum
     state: site.state,
     publishedN: nOf(site.publishedVersionId),
     previewN: nOf(site.previewVersionId),
+    unwritten: latest ? isUnwritten(latest.spec as SiteSpec) : false,
     versions: versions.map((v) => ({
       n: v.n,
       note: v.note,

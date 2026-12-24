@@ -8,6 +8,8 @@
  */
 import type { SiteSpec } from "@bitbaum/sitekit";
 
+const BEING_WRITTEN = "This site is being written.";
+
 export function skeletonSpec(title: string): SiteSpec {
   const name = title.trim() || "New site";
   return {
@@ -16,8 +18,18 @@ export function skeletonSpec(title: string): SiteSpec {
       {
         path: "",
         title: name,
-        sections: [{ kind: "hero", statement: name, lead: ["This site is being written."] }],
+        sections: [{ kind: "hero", statement: name, lead: [BEING_WRITTEN] }],
       },
     ],
   };
+}
+
+/**
+ * Does this version still say nothing but its name? Contact details can be put
+ * on it before it is written, so the sentence is what tells, not the shape.
+ */
+export function isUnwritten(spec: SiteSpec): boolean {
+  return spec.pages.some((p) =>
+    p.sections.some((s) => s.kind === "hero" && s.lead.includes(BEING_WRITTEN)),
+  );
 }
