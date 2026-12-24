@@ -248,6 +248,9 @@ export const DEMO_HANDLER_ENFORCED: ReadonlyArray<readonly [string, DemoDenialRe
   // spends a model turn. Matcher-excluded because a connector's first request
   // carries no token by design (see src/proxy.ts).
   ["/api/mcp", "dispatch", "src/app/api/mcp/route.ts"],
+  // The free AI behind a welcome build; matcher-excluded because a builder's
+  // agent calls it with a pass, not a session.
+  ["/api/free-build", "spend", "src/app/api/free-build/v1/messages/route.ts"],
   // Grants a paid plan by hand. /api/system is matcher-excluded for the
   // runner's GET, so the handler guards — and only the operator may call it.
   ["/api/system/plan-grant", "billing", "src/app/api/system/plan-grant/route.ts"],

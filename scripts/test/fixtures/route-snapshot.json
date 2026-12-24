@@ -203,6 +203,7 @@
     "/api/fleet/private/shot/[slug] handler",
     "/api/fleet/register handler",
     "/api/fleet/status handler",
+    "/api/free-build/v1/messages handler",
     "/api/frontier/proposals handler",
     "/api/frontier/proposals/[id] handler",
     "/api/github handler",

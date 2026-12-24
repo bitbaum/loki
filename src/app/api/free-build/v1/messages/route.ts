@@ -13,6 +13,7 @@ import {
   freeBuildModels,
 } from "@/lib/build-engine/free-engine";
 import { freeRequest, passHolder } from "@/lib/build-engine/free-gateway";
+import { denyDemoInHandler } from "@/lib/demo-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     req.headers.get("x-api-key");
   const userId = passHolder(token);
   if (!userId) return refuse(401, "authentication_error", "This pass is not valid.");
+  const demoDenied = await denyDemoInHandler(userId, "spend");
+  if (demoDenied) return demoDenied;
   const since = new Date(Date.now() - BUILD_WINDOW_MS);
   if ((await countRunsOnEngine(userId, RUN_ENGINE.FREE_WELCOME, since)) === 0)
     return refuse(403, "permission_error", "No welcome build is under way.");
