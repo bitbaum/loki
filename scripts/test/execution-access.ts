@@ -2,7 +2,9 @@
  * Inline tests for multitenant execution routing.
  * Run: npx tsx scripts/test/execution-access.ts
  */
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { parseSwitchPolicy, presetPolicy, switchModeFor } from "../../src/lib/switch-policy";
 import { EXECUTION_STATUS, describeExecutionStatus } from "@/lib/execution-status";
 import {
   decideQueuedExecution,
@@ -45,6 +47,26 @@ if (
 ) {
   throw new Error("founder cloud offline queue");
 }
+
+// "Only my machines" (R928): work waits for the person's own computer, whatever
+// the cloud could do, and goes there only when they asked for the cloud.
+const both = access({ cloudBuilderAllowed: true, cloud: true });
+const mineOnly = decideQueuedExecution(both, {
+  project: { gitUrl: "https://github.com/a/b" },
+  offlineFallback: "cloud",
+  start: true,
+  onlyMine: true,
+});
+assert.ok(mineOnly.ok && mineOnly.channel === "local" && !mineOnly.runnerConnected);
+const askedForCloud = decideQueuedExecution(both, { requestedChannel: "cloud", onlyMine: true });
+assert.ok(askedForCloud.ok && askedForCloud.channel === "cloud");
+const stop = decideQueuedExecution(both, { defaultChannel: "cloud", onlyMine: true });
+assert.ok(stop.ok && stop.channel === "cloud", "stopping something open is not a start");
+assert.equal(
+  switchModeFor({ ...presetPolicy("automatic", ["claude"]), onlyMine: true }, { machine: "cloud" }),
+  "ask",
+);
+assert.equal(parseSwitchPolicy({ onlyMine: true }).onlyMine, true);
 
 const tenantLocal = decideQueuedExecution(access({ cloudBuilderAllowed: false, local: true }), {
   defaultChannel: "cloud",

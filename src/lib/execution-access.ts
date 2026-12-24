@@ -91,13 +91,19 @@ export async function resolveQueuedExecution(
     defaultChannel?: RunnerChannel;
     project?: ProjectLocus;
     offlineFallback?: RunnerChannel | null;
+    start?: boolean;
   } = {},
 ): Promise<QueuedExecutionDecision> {
   const access = await getExecutionAccess(userId);
+  const { readSwitchPolicy } = await import("@/lib/machines/switch-policy-store");
+  const onlyMine = await readSwitchPolicy(userId).then(
+    (policy) => policy.onlyMine === true,
+    () => false,
+  );
   const named = options.project?.machinePref;
   if (named && !access.presence.local && (await machineIsOn(userId, named)))
-    return decideQueuedExecution(withNamedComputer(access), options);
-  return decideQueuedExecution(access, options);
+    return decideQueuedExecution(withNamedComputer(access), { ...options, onlyMine });
+  return decideQueuedExecution(access, { ...options, onlyMine });
 }
 
 /**
@@ -136,6 +142,11 @@ export function decideQueuedExecution(
      * operator can send it back; the stored preference itself is untouched.
      */
     offlineFallback?: RunnerChannel | null;
+    /** Something new begins: stopping or answering an open session does not. */
+    start?: boolean;
+    /** The person wants work on their own computers only: it waits for one
+     *  rather than go to Loki Cloud, unless the cloud is what was asked for. */
+    onlyMine?: boolean;
   } = {},
 ): QueuedExecutionDecision {
   const requested = options.requestedChannel ?? null;
@@ -169,6 +180,10 @@ export function decideQueuedExecution(
       access,
     };
   }
+
+  const mustBeCloud = requested === "cloud" || projectChannelLock(options.project) === "cloud";
+  if (options.onlyMine && options.start && !mustBeCloud)
+    return { ok: true, channel: "local", runnerConnected: access.presence.local, access };
 
   const chosen = requested ?? defaultChannel;
   const fallback = options.offlineFallback ?? null;

@@ -198,7 +198,7 @@ async function dispatchViaCloudQueue(
   // repo) can only execute where its directory exists; pin it to "local"
   // instead of letting the cloud builder invent an empty workspace.
   const registryMatch = await findRegistryProject(userId, request.projectKey);
-  const execution = await resolveQueuedExecution(userId, { project: registryMatch });
+  const execution = await resolveQueuedExecution(userId, { start: true, project: registryMatch });
   if (!execution.ok) {
     return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
   }

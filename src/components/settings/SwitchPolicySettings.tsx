@@ -54,6 +54,8 @@ export function SwitchPolicySettings() {
     setNote(res.ok ? "Saved." : "The switching policy could not be saved.");
   }
 
+  const keepMine = (next: SwitchPolicy): SwitchPolicy =>
+    policy.onlyMine ? { ...next, onlyMine: true } : next;
   const preset = presetOf(policy, TOOL_IDS);
   const modeOf = (kind: "tools" | "machines", id: string): SwitchMode => policy[kind][id] ?? "ask";
 
@@ -86,7 +88,28 @@ export function SwitchPolicySettings() {
         ]}
         value={preset}
         onChange={(id) => {
-          if (id !== "own") void save(presetPolicy(id as "ask" | "automatic", TOOL_IDS));
+          if (id !== "own") void save(keepMine(presetPolicy(id as "ask" | "automatic", TOOL_IDS)));
+        }}
+      />
+      <Segmented
+        label="Where new work may go"
+        options={[
+          {
+            id: "any",
+            label: "Anywhere",
+            means: "Your computers and Loki Cloud, whichever fits.",
+          },
+          {
+            id: "mine",
+            label: "Only my machines",
+            means:
+              "Work waits for one of your computers. It goes to Loki Cloud only when you pick that yourself.",
+          },
+        ]}
+        value={policy.onlyMine ? "mine" : "any"}
+        onChange={(id) => {
+          const { onlyMine: _was, ...rest } = policy;
+          void save(id === "mine" ? { ...rest, onlyMine: true } : rest);
         }}
       />
       {TOOLS.map(({ id: tool, label }) => {

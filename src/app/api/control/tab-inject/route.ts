@@ -549,6 +549,7 @@ export async function POST(req: NextRequest) {
     project,
     // A session that is open there is never sent elsewhere. A place to start
     // is a wish: an account without the cloud builder still gets its own computer.
+    start: !openThere,
     requestedChannel: openThere ? askedChannel : null,
     ...(askedChannel ? { defaultChannel: askedChannel } : {}),
     offlineFallback: project && !openThere ? offlineFallbackChannel(project) : null,
