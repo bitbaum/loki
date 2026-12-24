@@ -238,6 +238,9 @@ export type ControlData = {
     trackedProjectCount: number;
     controlProjectCount: number;
     linkedDirectoryCount: number;
+    /** "3 projects have no place for code yet": no folder and no repository, so
+     *  no agent can be sent there (lib/no-place-for-code). Null when none. */
+    noPlaceForCode: string | null;
   };
   projects: ProjectState[];
   prompts: import("@/lib/agent-config").PromptMeta[];

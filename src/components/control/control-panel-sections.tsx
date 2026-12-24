@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FolderGit2, Sparkles } from "lucide-react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { List, ListRow } from "@/components/ui/list-row";
 import { BrainConfigPanel } from "./control-panel-helpers";
 import { EmptyStateWelcome } from "./EmptyStateWelcome";
 import { GitHubRepoSuggestions } from "./GitHubRepoSuggestions";
@@ -61,6 +62,24 @@ function ProjectsNotLinked({ count }: { count: number }) {
         </Link>
       }
     />
+  );
+}
+
+/**
+ * Control lists the projects an agent can work in, so one with no folder and
+ * no repository was in no list here, and nothing said why it was missing.
+ */
+export function NoPlaceForCode({ line }: { line: string | null | undefined }) {
+  if (!line) return null;
+  return (
+    <List aria-label="Projects without code">
+      <ListRow
+        icon={FolderGit2}
+        title={line}
+        secondary="Open a project to start a website or connect a repository."
+        href="/projects"
+      />
+    </List>
   );
 }
 

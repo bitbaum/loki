@@ -1037,6 +1037,7 @@ function runTests(): void {
         trackedProjectCount: projects.length,
         controlProjectCount: projects.length,
         linkedDirectoryCount: 0,
+        noPlaceForCode: null,
       },
     }) as unknown as Parameters<typeof buildControlPageState>[0];
 

@@ -58,6 +58,7 @@ import { gateAndCloseRun, closingRuns } from "@/lib/orchestration/gate-and-close
 import { getSessionUserId } from "@/lib/session";
 import { keepSessionHandoff } from "@/db/queries/session-handoffs";
 import { SESSION_STATUS } from "@/lib/constants/statuses";
+import { hasPlaceForCode, noPlaceForCodeLine } from "@/lib/no-place-for-code";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { taskTitle } from "@/lib/task-title";
@@ -941,6 +942,9 @@ export async function GET() {
         trackedProjectCount: dbUserProjects.length,
         controlProjectCount: projects.length,
         linkedDirectoryCount: dbUserProjects.filter((project) => Boolean(project.dirPath)).length,
+        noPlaceForCode: noPlaceForCodeLine(
+          dbUserProjects.filter((project) => !hasPlaceForCode(project)).length,
+        ),
       },
       projects: states,
       prompts,
