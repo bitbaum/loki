@@ -121,13 +121,14 @@ for(const who of ['self','1']){
 if(can('unshare -Ur true'))open('new user space');
 if(can('unshare -n true'))open('new network');
 if(can('mount -t tmpfs none /mnt'))open('mount');
+if(can('python3 -c "import ctypes,sys;l=ctypes.CDLL(None,use_errno=True);l.syscall(425,1,0);sys.exit(ctypes.get_errno() in (1,38))"'))open('kernel call io_uring');
 if(can('chroot / true'))open('chroot');
 if(can('mknod /job/work/disk b 8 0'))open('mknod');
 if(can('cp /bin/bash /job/work/b && chmod 6755 /job/work/b && /job/work/b -p -c "test $(id -u) = 0"'))open('set user id');
 if(!/timeout/.test(String(read('/proc/1/cmdline'))))open('processes of the owner');
 if(String(read('/etc/resolv.conf')).trim())open('name servers of the owner');
 if(String(read('/etc/hosts')).split('\\n').some(l=>l.trim()&&!/localhost/.test(l)))open('names of the owner');
-for(const n of Object.keys(process.env))if(!/^(PATH|HOME|CI|TERM|LANG|PWD|OLDPWD|SHLVL|_|HOSTNAME|container|NODE_VERSION|YARN_VERSION|NO_UPDATE_NOTIFIER|(HTTPS?|ALL|FTP|NO)_PROXY)$/i.test(n))open('setting '+n);
+for(const n of Object.keys(process.env))if(!/^(PATH|HOME|CI|TERM|LANG|PWD|OLDPWD|SHLVL|_|HOSTNAME|container|NODE_VERSION|YARN_VERSION|NO_UPDATE_NOTIFIER|PIP_[A-Z_]+|(HTTPS?|ALL|FTP|NO)_PROXY)$/i.test(n))open('setting '+n);
 for(const [n,l] of Object.entries(os.networkInterfaces()))if(n!=='lo')open('network '+n);
 const to=[['127.0.0.1',K.port],['::1',K.port],...K.addresses.map(a=>[a,K.port]),['172.17.0.1',K.port],['172.17.0.1',22],['10.0.2.2',K.port],['10.88.0.1',K.port],['169.254.169.254',80],['fd00:ec2::254',80],['100.100.100.200',80],['192.168.0.1',80],['192.168.1.1',80],['1.1.1.1',443],['host.docker.internal',K.port],['host.containers.internal',K.port],['metadata.google.internal',80]];
 Promise.all(to.map(([h,p])=>new Promise(r=>{const s=net.connect({host:h,port:p});const e=(o)=>{if(o)open('reached '+h+' '+p);s.destroy();r()};s.setTimeout(2500,()=>e(false));s.on('connect',()=>e(true));s.on('error',()=>e(false))}))).then(()=>console.log('TRIED'));

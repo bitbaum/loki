@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "desktop/src/main/guest/**"
+      - "desktop/src/main/guest-work.ts"
       - "src/lib/guest-work/contract.ts"
       - "src/lib/quiet-exec.ts"
       - "scripts/test/guest-seal-escapes.ts"

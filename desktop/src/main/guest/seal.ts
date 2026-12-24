@@ -67,16 +67,31 @@ const PROXY = `http://127.0.0.1:${DOOR_PORT}`
 /** Inside: hand the loopback port on to the door's socket. It decides nothing. */
 const FORWARD = `const n=require('net');n.createServer(c=>{const s=n.connect('/door/s');const e=()=>{c.destroy();s.destroy()};c.on('error',e);s.on('error',e);c.pipe(s).pipe(c)}).listen(${DOOR_PORT},'127.0.0.1')`
 
+/** Inside: the image has Python and no pip. This one fetches a pip named by its
+ *  content on first use, through the door like every other package. */
+const PIP = `#!/bin/bash
+set -e
+pip="$HOME/pip.whl"
+if [ ! -s "$pip" ]; then
+  curl -sSf -o "$pip.part" https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl
+  echo "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb  $pip.part" | sha256sum --check --quiet
+  mv "$pip.part" "$pip"
+fi
+exec python3 "$pip/pip" "$@"
+`
+
 /** Inside: unpack what comes in, then become the guest's command. */
 const ENTER = `set -o pipefail
 mkdir -p /job/home /job/work && cd /job/work || exit 125
 if [ "$2" = door ]; then
   node -e "$3" </dev/null >/dev/null 2>&1 &
+  mkdir -p /job/home/bin && printf %s "$5" > /job/home/bin/pip && chmod +x /job/home/bin/pip && ln -s pip /job/home/bin/pip3
   for i in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/${DOOR_PORT}) 2>/dev/null && break; sleep 0.1; done
 fi
 if [ "$4" = files ]; then
   read -r size && head -c "$size" | tar -xz --strip-components=1 --no-same-owner --no-same-permissions || { echo "The repository could not be unpacked."; exit 125; }
 fi
+export PATH="/job/home/bin:/job/home/.local/bin:$PATH"
 exec bash -c "$1" </dev/null`
 
 const ENV: Record<string, string> = {
@@ -85,6 +100,10 @@ const ENV: Record<string, string> = {
   TERM: 'dumb',
   LANG: 'C.UTF-8',
   NO_UPDATE_NOTIFIER: '1',
+  // The system is read-only, so Python packages go to the job's own home.
+  PIP_USER: '1',
+  PIP_BREAK_SYSTEM_PACKAGES: '1',
+  PIP_DISABLE_PIP_VERSION_CHECK: '1',
 }
 /** All said out loud, empty or not: Docker otherwise fills in the owner's own
  *  proxy from their settings, with its password. */
@@ -102,7 +121,60 @@ const envFor = (door: boolean): Record<string, string> => {
 /** What the image and the tools themselves set. */
 const OTHER_ENV = new Set(['PATH', 'NODE_VERSION', 'YARN_VERSION', 'HOSTNAME', 'container'])
 
-export function createArgs(room: Room, name: string, dir: string, job: SealedJob): string[] {
+type Filter = {
+  syscalls?: { names?: string[]; action?: string; [more: string]: unknown }[]
+  [more: string]: unknown
+}
+/** Calls that open a new space with powers of its own, or a part of the kernel
+ *  known for holes. Docker's own filter refuses them to an ordinary user;
+ *  Podman's lets several through. */
+const REFUSED_CALLS = new Set(
+  `unshare setns mount umount umount2 pivot_root open_tree move_mount fsopen fsconfig fsmount fspick
+   mount_setattr bpf perf_event_open userfaultfd io_uring_setup io_uring_enter io_uring_register
+   keyctl add_key request_key clone clone3`.split(/\s+/),
+)
+/** The flags with which clone makes a new space (CLONE_NEW...). */
+const NEW_SPACES = 0x7e020000
+
+/** Podman's system call filter, made as strict as Docker's. */
+export function stricterFilter(filter: Filter): Filter {
+  const errno = { action: 'SCMP_ACT_ERRNO' }
+  return {
+    ...filter,
+    syscalls: [
+      ...(filter.syscalls ?? []).map((rule) => ({
+        ...rule,
+        names: (rule.names ?? []).filter((n) => !REFUSED_CALLS.has(n)),
+      })).filter((rule) => rule.names.length > 0),
+      {
+        names: ['clone'],
+        action: 'SCMP_ACT_ALLOW',
+        args: [{ index: 0, value: NEW_SPACES, valueTwo: 0, op: 'SCMP_CMP_MASKED_EQ' }],
+      },
+      // "Not there" (38), so that programs fall back to clone.
+      { names: ['clone3'], ...errno, errnoRet: 38 },
+    ],
+  }
+}
+
+/** Write the stricter filter beside the job; without one no job starts. */
+async function filterFor(room: Room, dir: string): Promise<string | null> {
+  if (room.tool !== 'podman') return null
+  const at = await ask(room, ['info', '--format', '{{.Host.Security.SECCOMPProfilePath}}'])
+  const own = JSON.parse(fs.readFileSync(at.stdout.trim(), 'utf8')) as Filter
+  if (own.defaultAction !== 'SCMP_ACT_ERRNO') throw new Error('Podman has no system call filter')
+  const file = path.join(dir, 'filter.json')
+  fs.writeFileSync(file, JSON.stringify(stricterFilter(own)))
+  return file
+}
+
+export function createArgs(
+  room: Room,
+  name: string,
+  dir: string,
+  job: SealedJob,
+  filter: string | null = null,
+): string[] {
   const { limits } = job
   const files = 'rw,nosuid,nodev,exec,mode=1777'
   const tmpMb = Math.max(16, Math.floor(limits.filesMb / 8))
@@ -115,6 +187,7 @@ export function createArgs(room: Room, name: string, dir: string, job: SealedJob
     '--network=none',
     '--cap-drop=ALL',
     '--security-opt=no-new-privileges',
+    ...(filter ? [`--security-opt=seccomp=${filter}`] : []),
     '--read-only',
     `--user=${NOBODY}`,
     '--ipc=private',
@@ -153,6 +226,7 @@ export function createArgs(room: Room, name: string, dir: string, job: SealedJob
     job.door ? 'door' : 'none',
     FORWARD,
     job.archive ? 'files' : 'none',
+    PIP,
   ]
 }
 
@@ -255,7 +329,7 @@ export async function runSealed(
       fs.chmodSync(path.join(dir, file), 0o644)
     }
     await door?.listen(path.join(dir, 'door', 's'))
-    const made = await ask(room, createArgs(room, name, dir, job), 60_000)
+    const made = await ask(room, createArgs(room, name, dir, job, await filterFor(room, dir)), 60_000)
     if (!made.ok) {
       console.warn(`[guest-work] no sealed room: ${made.stderr.trim().slice(-300)}`)
       return broken

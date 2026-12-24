@@ -64,7 +64,10 @@ export async function POST(req: NextRequest) {
       repo: repo ? repoAddress(repo) : null,
       ref,
     });
-    if (!made.ok) return jsonError(...WHY[made.why]);
+    if (!made.ok) {
+      const [words, status] = WHY[made.why];
+      return jsonError(words, status);
+    }
     if (made.job.state === "waiting") await tellOwnerWaiting(made.job.ownerUserId);
     return jsonOk({ job: guestJobView(made.job) });
   } catch (error) {
