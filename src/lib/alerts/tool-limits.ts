@@ -36,19 +36,22 @@ export async function alertToolLimits(input: {
   });
   await dismissAlertsById(input.userId, plan.close);
   for (const n of plan.raise) {
+    // While there is something left, the open sessions are where to use it.
+    const url = n.kind === "low" || n.kind === "kept" ? "/terminal" : "/compute/ai";
     await insertAlert({
       userId: input.userId,
       type: TYPE,
       severity: "warning",
       title: n.title,
       description: n.line,
-      actionUrl: "/compute/ai",
+      actionUrl: url,
       metadata: { episode: n.episode, machine: input.machine, tool: n.tool },
     });
+    if (n.quiet) continue;
     await pushToUser(input.userId, {
       title: n.title,
       body: n.line,
-      url: "/compute/ai",
+      url,
       tag: `tool-limit:${n.tool}`,
     });
   }

@@ -68,13 +68,17 @@ export function LaunchSkeleton() {
 
 export function MachineRow({
   machine,
+  blocked = null,
   selected,
   onSelect,
 }: {
   machine: LaunchMachineView;
+  /** Why the chosen project cannot start here. */
+  blocked?: string | null;
   selected: boolean;
   onSelect: () => void;
 }) {
+  const off = machine.disabledReason ?? blocked;
   const detail = [
     machine.online ? "Online" : "Offline",
     machine.memoryLabel,
@@ -90,21 +94,19 @@ export function MachineRow({
       role="option"
       data-launch-choice=""
       aria-selected={selected}
-      disabled={Boolean(machine.disabledReason)}
-      title={machine.disabledReason ?? undefined}
+      disabled={Boolean(off)}
+      title={off ?? undefined}
       className={
-        machine.disabledReason
-          ? "ui-launch-row-disabled"
-          : selected
-            ? "ui-launch-row-active"
-            : "ui-launch-row"
+        off ? "ui-launch-row-disabled" : selected ? "ui-launch-row-active" : "ui-launch-row"
       }
       onClick={onSelect}
     >
       <span className="ui-launch-row-title">{machine.name}</span>
       <span className="ui-launch-row-detail">{detail}</span>
-      {machine.disabledReason ? (
-        <span className="ui-launch-reason">{machine.disabledReason}</span>
+      {(off ?? machine.wait) ? (
+        <span className="ui-launch-reason">
+          {off ?? `${machine.wait} It starts by itself then.`}
+        </span>
       ) : null}
     </button>
   );

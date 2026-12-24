@@ -55,7 +55,7 @@ async function main(): Promise<number> {
   const { sql } = await import("drizzle-orm");
   const { cleanupStaleOrchestrationRuns, isProjectBusy, MAX_RUN_HOURS, STALE_RUN_MINUTES } =
     await import("@/db/queries/orchestration-runs");
-  const { claimNextPendingCommand, findQueueBlockers } =
+  const { claimNextPendingCommand, findQueueBlockers, holdCommandForSlot } =
     await import("@/db/queries/pending-commands");
   const { RUN_NEVER_STARTED_SENTENCE, runTooLongSentence } = await import("@/lib/run-progress");
   const { planParallelRun, MAX_PARALLEL_LANES_PER_PROJECT } =
@@ -562,6 +562,28 @@ async function main(): Promise<number> {
     });
     await claimNextPendingCommand([user], ["dispatch"], "local");
     assert((await runRow(a.runId)).finished_at === null, "closed at claim with no task waiting");
+  });
+
+  await check("a command one computer took and never answered is not done by another", async () => {
+    const user = await newUser("lease");
+    const { commandId } = await openRun({ user, key: "lease", createdAgo: 1, command: "waiting" });
+    const claim = (machine?: string) =>
+      claimNextPendingCommand([user], ["dispatch"], "local", undefined, machine);
+    assert((await claim("computer-a"))?.id === commandId, "the first computer did not get it");
+    assert((await claim("computer-b")) === null, "two computers have it at once");
+    // Its lease runs out with no answer.
+    await db.execute(
+      sql`UPDATE pending_commands SET claimed_at = now() - interval '10 minutes' WHERE id = ${commandId}::uuid`,
+    );
+    assert((await claim("computer-b")) === null, "the other computer does it a second time");
+    assert((await claim()) === null, "a computer with no name does it a second time");
+    assert((await claim("computer-a"))?.id === commandId, "the first one cannot finish it");
+    // It says it did not begin, for want of a place: then any computer may.
+    assert(await holdCommandForSlot(commandId, user, "full"), "not put back");
+    await db.execute(
+      sql`UPDATE pending_commands SET payload = payload - 'notBefore' WHERE id = ${commandId}::uuid`,
+    );
+    assert((await claim("computer-b"))?.id === commandId, "put back, and nobody else may take it");
   });
 
   await check("a run whose last work came at the runner's six-hour stop still holds", async () => {

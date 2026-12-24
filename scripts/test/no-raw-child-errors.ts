@@ -59,6 +59,16 @@ const ALLOWED: { file: string; fragment: string; why: string }[] = [
     why: "git's branch name and yes/no answers, parsed as values; failures go through redactedErrorText",
   },
   {
+    file: "src/lib/agent-execution/send-work.ts",
+    fragment: "return (await call).stdout.trim();",
+    why: "git's ids and the changes read for keys, never shown; failures go through commandFailure",
+  },
+  {
+    file: "src/lib/agent-execution/session-tmp.ts",
+    fragment: "oldSessionTmpVolumes(listed.stdout, now)",
+    why: "podman's volume names, parsed into the ones to remove; never shown",
+  },
+  {
     file: "desktop/src/main/salvage-ship.ts",
     fragment: ".stdout.trim()",
     why: "git/gh stdout parsed as values (branch, sha, PR url); failures go through commandFailure, which redacts",

@@ -38,9 +38,10 @@ const facts = (over: Partial<MachineFacts> = {}): MachineFacts => ({
 // A healthy machine gets no suggestion.
 assert.deepEqual(suggestionsFor(facts(), now), []);
 
-// Disk levels: warn at 85% or under 15 GB free, bad at 95% or under 5 GB.
+// Disk levels: warn at 80% or under 15 GB free, bad at 95% or under 5 GB.
 assert.equal(diskLevel(facts()).level, "ok");
-assert.equal(diskLevel(facts({ diskFreeBytes: 22 * GB })).level, "warn"); // 85.3%
+assert.equal(diskLevel(facts({ diskFreeBytes: 30 * GB })).level, "warn"); // 80%
+assert.equal(diskLevel(facts({ diskFreeBytes: 32 * GB })).level, "ok"); // 78.7%
 assert.equal(diskLevel(facts({ diskTotalBytes: 50 * GB, diskFreeBytes: 14 * GB })).level, "warn");
 assert.equal(diskLevel(facts({ diskFreeBytes: 7 * GB })).level, "bad"); // 95.3%
 assert.equal(diskLevel(facts({ diskTotalBytes: 40 * GB, diskFreeBytes: 4 * GB })).level, "bad");

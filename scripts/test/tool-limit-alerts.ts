@@ -33,9 +33,26 @@ const notices = (entry: ProviderInventoryEntry, turnedOn = ["codex"]) =>
     timeZone: "Europe/Zurich",
   });
 
-const [short] = notices(tool(0.98));
+const read = (used: number, minutes = 10_080, readAt = "2026-12-22T11:55:00.000Z") =>
+  tool(used, { limits: { ...tool(used, {}, minutes).limits!, readAt } });
+const [short] = notices(read(0.85));
 assert.equal(short?.kind, "short");
-assert.match(short!.line, /2% of its limit left until Sat/);
+assert.match(short!.line, /15% of its limit left until Sat/);
+
+// R905: at a tenth, and at the last twentieth, with the reset.
+const [low] = notices(read(0.9));
+assert.equal(low?.title, "Codex has 10% of its weekly limit left");
+assert.match(low!.line, /save what is open.*starts again Sat/);
+const [kept] = notices(read(0.95));
+assert.equal(kept?.title, "Codex is nearly out: 5% of its weekly limit is left");
+assert.match(kept!.line, /starts nothing new on it by itself/);
+assert.equal(notices(read(0.97)).length, 1, "straight to the last part: that one only");
+const [afternoon] = notices(read(0.96, 300));
+assert.deepEqual([afternoon!.kind, afternoon!.quiet], ["kept", true], "a few hours: no push");
+assert.equal(notices(tool(0.96))[0]?.kind, "short", "an hour old: not what is left now");
+const refused = { ok: false, at: "2026-12-22T11:59:00.000Z", detail: "429 too many requests" };
+for (const n of notices(tool(0, { limits: null, probe: refused } as never)))
+  assert.doesNotMatch(`${n.title} ${n.line}`, /%/, "no share is made up from a refusal");
 const [out] = notices(tool(1));
 assert.equal(out?.title, "Codex has run out of its limit");
 assert.match(out!.line, /It is back Sat.* 26 Dec.*23:20/);
@@ -43,7 +60,7 @@ assert.match(out!.line, /It is back Sat.* 26 Dec.*23:20/);
 assert.deepEqual(notices(tool(0.3)), [], "it lasts");
 assert.deepEqual(notices(tool(1), []), [], "turned off");
 assert.deepEqual(notices(tool(1, { installed: false })), [], "not there");
-assert.deepEqual(notices(tool(0.98, {}, 300)), [], "a five-hour limit running low is no news");
+assert.deepEqual(notices(read(0.85, 300)), [], "a five-hour limit running low is no news");
 const answered = { ok: true, at: "2026-12-22T11:30:00.000Z", detail: "ok" };
 assert.deepEqual(notices(tool(1, { probe: answered })), [], "it answered since");
 
@@ -72,4 +89,9 @@ assert.deepEqual(
   { raise: [], close: ["a"] },
   "it is back",
 );
+const step = (n: typeof low, before: ReturnType<typeof row>[]) =>
+  planToolLimitAlerts({ notices: [n!], machine: "cloud", before }).raise.length;
+assert.equal(step(kept, [row("a", low!.episode, "cloud")]), 1, "each step once");
+assert.equal(step(kept, [row("a", kept!.episode, "cloud", true)]), 0);
+assert.equal(step(low, [row("a", kept!.episode, "local")]), 0, "never backwards");
 console.log("tool-limit-alerts: ok");

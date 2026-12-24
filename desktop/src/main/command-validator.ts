@@ -23,6 +23,7 @@
 
 import { isShellCommandType, isShellTab } from '@/lib/shell-session'
 import { homeCommandRefusal } from '@/lib/home-terminal'
+import { isHandoffBranch } from '@/lib/handoff/branch'
 import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
@@ -61,6 +62,9 @@ export interface TabCommand {
     /** A person's: put its uncommitted work on a branch first, and leave it
      *  open when that fails (lib/agent-execution/save-work). */
     saveWork?: boolean
+    /** Its work goes on elsewhere: send all of it to this branch of the
+     *  project's repository first (lib/agent-execution/send-work). */
+    sendTo?: string
   }
 }
 
@@ -471,6 +475,7 @@ function validateTab(type: 'close_tab', payload: Record<string, unknown>): Valid
         tab,
         ...(payload.auto === true ? { auto: true } : {}),
         ...(payload.saveWork === true ? { saveWork: true } : {}),
+        ...(typeof payload.sendTo === 'string' && isHandoffBranch(payload.sendTo) ? { sendTo: payload.sendTo } : {}),
       },
     },
   }

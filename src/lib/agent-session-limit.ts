@@ -4,8 +4,9 @@
  * On 2026-11-11 the box had 27 agent CLIs open, each holding about 0.4 GB,
  * beside 21 live sites on 16 GB. Memory ran out and every site went down.
  * Nothing limited agent sessions; only plain shells had a cap
- * (SHELL_MAX_OPEN). The server refuses the next one in words, and the runner
- * refuses it again, since the server's count can be one heartbeat old.
+ * (SHELL_MAX_OPEN). The runner makes room by parking a quiet session, or holds
+ * the next start in line. The server refuses nothing here: its count can be
+ * one heartbeat old, and what it refused was queued nowhere.
  *
  * Only the cloud builder: a person's own computer is theirs to fill.
  */

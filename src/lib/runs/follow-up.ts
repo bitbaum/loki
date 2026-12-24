@@ -8,6 +8,7 @@
  * run, and a second attempt that fails is not sent a third time. Pure.
  */
 import { looksLikeAgentCapacityIssue, looksLikeAgentNoAnswer } from "@/lib/agent-resolution";
+import { allowanceOf } from "@/lib/agents/low-allowance";
 import { decideAutoReimplement } from "@/lib/feedback/auto-reimplement-policy";
 import { planHandoff, type HandoffMachine } from "@/lib/handoff/plan";
 import { maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
@@ -99,9 +100,12 @@ export function planFollowUp(input: {
     };
   }
   const spent = looksLikeAgentCapacityIssue(error);
-  const same = input.machines.some(
-    (m) => m.online && m.tools.some((t) => t.id === run.adapter && t.startable && !t.lastResort),
-  );
+  const again = input.machines
+    .filter((m) => m.online)
+    .flatMap((m) => m.tools.filter((t) => t.id === run.adapter && t.startable && !t.lastResort));
+  // On the last of its limit the next tool gets it (R905).
+  const nearlyOut = again.length > 0 && again.every((t) => allowanceOf(t.left) === "kept");
+  const same = again.length > 0 && !nearlyOut;
   if (same && !spent && !looksLikeAgentNoAnswer(error)) {
     const why = run.outcome === "timeout" ? "it ran out of time" : "it stopped partway";
     return {
@@ -119,7 +123,11 @@ export function planFollowUp(input: {
     order: input.order,
     policy,
   });
-  const why = spent ? `${name} ran out of its limit` : `${name} did not answer`;
+  const why = spent
+    ? `${name} ran out of its limit`
+    : nearlyOut
+      ? `${name} is nearly out of its limit`
+      : `${name} did not answer`;
   if (plan.kind === "none") return { kind: "stop", line: `${why}. ${plan.why}` };
   return {
     kind: plan.kind === "automatic" ? "start" : "ask",

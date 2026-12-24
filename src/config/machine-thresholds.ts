@@ -10,8 +10,10 @@ const GB = 1024 ** 3;
 
 export const MACHINE_THRESHOLDS = {
   disk: {
-    /** Warn at this share used, or under this much free. */
-    warnUsed: 0.85,
+    /** Warn at this share used, or under this much free. The server's own cleanup
+     *  starts at the same share; its phone alarm follows at 85% when that did
+     *  not help (scripts/hetzner/install-disk-gc.sh, install-host-alerts.sh). */
+    warnUsed: 0.8,
     warnFreeBytes: 15 * GB,
     /** Bad at this share used, or under this much free. No heavy step runs. */
     badUsed: 0.95,

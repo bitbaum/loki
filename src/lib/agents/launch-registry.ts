@@ -13,6 +13,7 @@ import {
   type ModelListHow,
   type ProviderSpec,
 } from "./provider-specs";
+import { byRoom, type ToolRoom } from "./tool-order";
 
 export type LaunchEffortChoice = { id: string; label: string; means: string };
 
@@ -84,14 +85,20 @@ export function extraReportedTools(
 }
 
 /**
- * The tool New session preselects. Grok is never chosen here, even when it is
- * the only ready tool: the person picks it.
+ * The tool New session preselects: the one asked for, else the one with the
+ * most of its limit left, and one that charges by the use only when nothing
+ * else is ready (tool-order, the rule a handoff follows too). Grok is never
+ * chosen here, even when it is the only ready tool: the person picks it.
  */
 export function pickLaunchTool(
-  tools: ReadonlyArray<{ id: string; ready: boolean; lastResort?: boolean }>,
+  tools: ReadonlyArray<{ id: string; startable: boolean } & ToolRoom>,
   preferred: string | null | undefined,
 ): string {
-  const ready = tools.filter((t) => t.ready && !t.lastResort);
+  const ready = tools.filter((t) => t.startable && !t.lastResort);
   if (preferred && ready.some((t) => t.id === preferred)) return preferred;
-  return ready[0]?.id ?? "";
+  const first = byRoom(
+    ready.map((t) => t.id),
+    (id) => ready.find((t) => t.id === id),
+  )[0];
+  return first ?? "";
 }

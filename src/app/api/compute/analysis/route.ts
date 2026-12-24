@@ -9,6 +9,10 @@ import { waitFindings } from "@/lib/analyzer/waits";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
+import { listMachines } from "@/db/queries/machines";
+import { isHeartbeatFresh } from "@/lib/builder-presence";
+import { adviseProject, type ProjectAdvice } from "@/lib/compute/adviser";
+import { loadPriceList } from "@/lib/compute/price-list";
 import { getApiActor } from "@/lib/session";
 
 /**
@@ -25,6 +29,8 @@ export type AnalysisResponse = {
   projects: Array<{ id: string; name: string; repo: string }>;
   selected: string | null;
   report: Report | null;
+  /** Where its checks should run, with what else there is (R926, R935). */
+  advice: ProjectAdvice | null;
   /** What Loki measured itself, said also when GitHub could not be read. */
   waits: Report["findings"];
   /** Why there is no report, in words a person can act on. */
@@ -68,12 +74,27 @@ export async function GET(req: Request) {
     selected: string | null = null,
     action: AnalysisResponse["action"] = null,
     waits: Report["findings"] = [],
-  ) => reply({ projects, selected, report: null, waits, reason, action });
+  ) => reply({ projects, selected, report: null, advice: null, waits, reason, action });
   if (projects.length === 0) return none("None of your projects has its code on GitHub yet.");
 
   const asked = new URL(req.url).searchParams.get("project");
   const project = projects.find((p) => p.id === asked) ?? (asked ? null : projects[0]!);
   if (!project) return reply({ error: "That project is not one of yours." }, 404);
+
+  const advise = async (report: Report): Promise<ProjectAdvice> => {
+    const computers = await listMachines(actor.userId).catch(() => []);
+    const prices = loadPriceList();
+    return adviseProject({
+      project,
+      report,
+      computers: computers.map((c) => ({
+        name: c.name ?? "Your computer",
+        online: isHeartbeatFresh(c.lastSeenAt),
+      })),
+      servers: prices.hetzner_cloud,
+      pricesReadAt: prices.read_at,
+    });
+  };
 
   const key = `${actor.userId}:${project.repo}`;
   const hit = kept.get(key);
@@ -82,6 +103,7 @@ export async function GET(req: Request) {
       projects,
       selected: project.id,
       report: hit.report,
+      advice: await advise(hit.report),
       waits: [],
       reason: null,
       action: null,
@@ -111,7 +133,15 @@ export async function GET(req: Request) {
     const { changes, isPrivate } = await readChanges(githubFetcher(token), project.repo, window);
     const report = analyze(changes, { repo: project.repo, isPrivate, ...window }, waits);
     kept.set(key, { at: Date.now(), report });
-    return reply({ projects, selected: project.id, report, waits: [], reason: null, action: null });
+    return reply({
+      projects,
+      selected: project.id,
+      report,
+      advice: await advise(report),
+      waits: [],
+      reason: null,
+      action: null,
+    });
   } catch (e) {
     if (!(e instanceof GithubReadError)) throw e;
     return none(

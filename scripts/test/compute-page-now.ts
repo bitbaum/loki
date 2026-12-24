@@ -19,7 +19,7 @@ const capacity: CapacitySummary = {
   works: [{ tool: "Claude Code", where: ["Loki Cloud"], left: 0.4 }],
   out: [{ tool: "Codex", where: "Loki Cloud", until: "Sat 26 Dec" }],
   off: ["Grok"],
-  next: "The next job goes to Claude Code on Loki Cloud and starts at once.",
+  next: "A new session goes to Claude Code on Loki Cloud and starts at once.",
   local: [],
   advice: [],
 };
