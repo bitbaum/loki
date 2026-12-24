@@ -76,11 +76,24 @@ async function main() {
     entry: `import{PrdTab}from'./src/components/prd/PrdTab';
             import{PrdCompose}from'./src/components/prd/PrdCompose';
             import{PrdView}from'./src/components/prd/PrdView';
-            window.stage={items:(p)=><PrdView data={p.data} projectId={p.project??"shop"} startIn="corner-shop" onChanged={()=>{document.body.dataset.reads=String(Number(document.body.dataset.reads??0)+1)}}/>,
+            import{ItemProof}from'./src/components/control-view/ItemProof';
+            window.stage={proof:(p)=><ItemProof projectId="shop" slug="corner-shop" item={p.item} onChecked={()=>{}}/>,items:(p)=><PrdView data={p.data} projectId={p.project??"shop"} startIn="corner-shop" onChanged={()=>{document.body.dataset.reads=String(Number(document.body.dataset.reads??0)+1)}}/>,
               tab:(p)=><PrdTab projectId={p.id} startIn={p.startIn}/>,
               change:(p)=><PrdCompose mode={p.mode} tab="corner-shop" batchBranch="next" onClose={()=>{}}/>};`,
     routes: {
       "/api/v1/projects/none/prd": { ok: true, prd: { state: "no-prd", batchBranch: "next" } },
+      "/api/v1/projects/shop/prd/live?slug=corner-shop": {
+        checks: [
+          {
+            ...{ id: "c1", item: "R1", ok: true, seenBy: "loki", commit: null },
+            ...{ notes: ["The till opened."], pictures: ["phone"], at: "2026-12-23T10:00:00Z" },
+          },
+          {
+            ...{ id: "c2", item: "R9", ok: false, seenBy: "person", commit: null },
+            ...{ notes: ["Of another item."], pictures: [], at: "2026-12-23T09:00:00Z" },
+          },
+        ],
+      },
       "/api/v1/projects/shop/prd/item": { ok: true, item: "R3", kept: true },
       "/api/v1/projects/known/prd/item": {
         ok: true,
@@ -255,6 +268,15 @@ async function main() {
       assert.ok(sentChange.prompt.includes("> Cash only until spring."));
       assert.deepEqual(stageErrors(change), [], `${view.name}: no errors on the page`);
       await change.close();
+
+      // An item's own proof (R135): its pictures and notes, nobody else's.
+      const proof = await stage.page(view);
+      await stage.mount(proof, "proof", { item: PRD.phases[0]!.items[0] });
+      await proof.getByText("The till opened.").waitFor();
+      assert.equal(await proof.getByRole("img", { name: "Open the till on a phone" }).count(), 1);
+      assert.equal(await proof.getByText("Of another item.").count(), 0);
+      assert.deepEqual(stageErrors(proof), []);
+      await proof.close();
 
       // A review needs no words: the passes are in the prompt.
       const reviewed = await stage.page(view);
