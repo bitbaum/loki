@@ -5,7 +5,7 @@ import { acceptMachineShare, getMachineShareByToken } from "@/db/queries/machine
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
 import { DemoBlockedError } from "@/lib/demo-guard";
-import { mayAcceptShare } from "@/lib/machines/shares";
+import { SHARING_NOT_OPEN, computerSharingOpen, mayAcceptShare } from "@/lib/machines/shares";
 import { maskEmail } from "@/lib/project-invites";
 
 type Params = { params: Promise<{ token: string }> };
@@ -21,6 +21,7 @@ async function person() {
 
 /** What this invitation is, and whether the signed-in person may take it. */
 export async function GET(_req: NextRequest, { params }: Params) {
+  if (!computerSharingOpen()) return jsonError(SHARING_NOT_OPEN, 403);
   const loaded = await getMachineShareByToken((await params).token);
   if (!loaded) return jsonError(NOT_VALID, 404);
   const me = await person();
@@ -39,6 +40,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 /** Accept it. It gives an existing, signed-in person a share and never makes
  *  an account. */
 export async function POST(_req: NextRequest, { params }: Params) {
+  if (!computerSharingOpen()) return jsonError(SHARING_NOT_OPEN, 403);
   const me = await person();
   if (!me) {
     if (!signupsOpen()) return signupsPausedResponse();

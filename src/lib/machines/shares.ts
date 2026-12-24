@@ -13,6 +13,16 @@ import type { SharingMode } from "@/lib/compute/sharing";
 import { maskEmail, normalizeInviteEmail } from "@/lib/project-invites";
 import { MACHINE_ONLINE_MS } from "./identity";
 
+/**
+ * Whether anyone can be invited to a computer. Off until a guest's work really
+ * runs sealed off there (R921): an invitation that gives nothing is a promise
+ * the product does not keep. What was shared can always be ended.
+ */
+export const computerSharingOpen = (env: Record<string, string | undefined> = process.env) =>
+  env.LOKI_COMPUTER_SHARING === "1";
+
+export const SHARING_NOT_OPEN = "Sharing a computer is not available yet.";
+
 /** The ways to share that cost nobody anything. */
 export const SHARE_MODES = ["ask", "idle", "trusted"] as const satisfies readonly SharingMode[];
 export type ShareMode = (typeof SHARE_MODES)[number];

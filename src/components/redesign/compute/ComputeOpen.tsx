@@ -48,7 +48,9 @@ export function ComputeOpen({
   onClose: () => void;
   onChange: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>(startAt);
+  const [tab, setTab] = useState<Tab>(
+    startAt === "share" && !machine.shareable ? "tools" : startAt,
+  );
   // The terminal lists the sessions of the computer that spoke last; another
   // one's would open on the wrong machine.
   const terminalHref = machine.sessionsUnread
@@ -65,7 +67,7 @@ export function ComputeOpen({
       <div className="flex flex-col gap-4">
         <Segmented
           label="What to see"
-          options={machine.id === "local" ? [...TABS, SHARE_TAB] : TABS}
+          options={machine.shareable ? [...TABS, SHARE_TAB] : TABS}
           value={tab}
           onChange={(id) => setTab(id as Tab)}
         />

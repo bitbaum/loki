@@ -1,3 +1,4 @@
+import { computerSharingOpen } from "@/lib/machines/shares";
 import { splitUnnamed } from "@/lib/machines/session-rows";
 import { groupSessions } from "@/lib/compute/session-groups";
 import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
@@ -191,6 +192,8 @@ export type MachineCard = {
   /** Its own id, so what is asked of it is answered by it and no other of the
    *  person's computers; absent for Loki Cloud and for an older runner. */
   computer?: string;
+  /** Others can be invited to it (lib/machines/shares computerSharingOpen). */
+  shareable?: boolean;
   /** A server the person added, not a computer they sit at. */
   server?: boolean;
   /** Its open sessions are not in this answer: only the computer that spoke
@@ -761,7 +764,10 @@ export async function GET() {
   const main = card("local");
   const mainRow = main ? mainMachine(ownMachines, main.name) : null;
   const loki = card("cloud");
-  const computer = main && mainRow && !mainRow.legacy ? { ...main, computer: mainRow.id } : main;
+  const computer =
+    main && mainRow && !mainRow.legacy
+      ? { ...main, computer: mainRow.id, shareable: computerSharingOpen() }
+      : main;
   const others = ownMachines
     .filter((m) => m.id !== mainRow?.id)
     .flatMap((m): MachineCard[] => {
@@ -774,7 +780,7 @@ export async function GET() {
           ...made,
           name: m.name ?? MACHINES_COPY.known.unnamed,
           kind: server ? MACHINES_COPY.known.server : made.kind,
-          ...(m.legacy ? {} : { computer: m.id }),
+          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
           server,
           sessionsUnread: true,
         },

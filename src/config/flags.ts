@@ -232,6 +232,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_COMPUTER_SHARING",
+    kind: "switch",
+    owner: "Machines",
+    default: "off",
+    changes:
+      "Lets a person invite others to a computer of their own. It stays off until a guest's work runs sealed off from the owner's files there.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1" },
+  },
+  {
     name: "LOKI_COMPUTE_SALES_OPEN",
     kind: "switch",
     owner: "Billing",

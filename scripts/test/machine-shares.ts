@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { build } from "esbuild";
 import {
+  computerSharingOpen,
   guestShare,
   mayAcceptShare,
   ownerShare,
@@ -155,6 +156,11 @@ async function main() {
     return { status: res.status, json: (await res.json()) as { link?: string } };
   };
   assert.equal((await share(null, { computer: "aaaaaaaa-1" })).status, 401);
+  // Off unless switched on: an invitation that gives nothing is not offered (R921).
+  assert.equal(computerSharingOpen({}), false);
+  delete process.env.LOKI_COMPUTER_SHARING;
+  assert.equal((await share("owner", { computer: "aaaaaaaa-1" })).status, 403);
+  process.env.LOKI_COMPUTER_SHARING = "1";
   assert.equal((await share("third", { computer: "aaaaaaaa-1" })).status, 404);
   assert.equal((await share("owner", { computer: "cccccccc-3" })).status, 404, "never Loki Cloud");
   assert.equal((await share("owner", { computer: "aaaaaaaa-1", mode: "paid" })).status, 400);

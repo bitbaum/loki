@@ -14,6 +14,8 @@ import { MACHINE_ID_RE } from "@/lib/machines/identity";
 import {
   SHARES_PER_MACHINE,
   SHARE_MODES,
+  SHARING_NOT_OPEN,
+  computerSharingOpen,
   guestShare,
   machineSharePath,
   ownerShare,
@@ -52,6 +54,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401);
+  if (!computerSharingOpen()) return jsonError(SHARING_NOT_OPEN, 403);
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   const machine = await getOwnMachine(userId, body.computer);
