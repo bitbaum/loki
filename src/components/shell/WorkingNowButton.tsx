@@ -24,7 +24,14 @@ export function WorkingNowButton() {
   // On the terminal the sessions are the page: the icon would point at itself.
   if (!now || pathname.startsWith(NAV.terminal.href)) return null;
   return (
-    <Link href={now.href} className="ui-topbar-btn" aria-label={now.label} title={now.label}>
+    // From a tablet up. On a phone the bar is the page's name and at most
+    // three controls, as in a phone app; the Terminal tab is one thumb away.
+    <Link
+      href={now.href}
+      className="ui-topbar-btn ui-topbar-wide-only"
+      aria-label={now.label}
+      title={now.label}
+    >
       <MonitorPlay className="h-5 w-5" aria-hidden="true" />
       {/* One working: a green dot. More: the count, in the same corner. */}
       {now.count === 1 ? (
