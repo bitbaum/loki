@@ -73,7 +73,7 @@ export async function prepareExport(
       ["clone", "-q", "--bare", "--no-local", "--single-branch", "--no-tags", dir, gitDir],
       env,
     );
-    const git = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
+    const git = (args: string[], extra: Record<string, string> = {}) =>
       run(["--git-dir", gitDir, ...args], { ...env, ...extra });
 
     const kept = await git(["log", "--format=%H", "-1", "HEAD", "--", ...LEFT_OUT]);
