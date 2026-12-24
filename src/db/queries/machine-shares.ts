@@ -1,6 +1,6 @@
-import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { guestJobs, machineShares, machines, users } from "@/db/schema";
+import { computeAsks, guestJobs, machineShares, machines, users } from "@/db/schema";
 import { requireNotDemo } from "@/lib/demo-guard";
 import {
   hashInviteToken,
@@ -53,12 +53,13 @@ export async function listSharesByOwner(ownerUserId: string) {
 }
 
 /** What is shared with an account. Of the computer only its name and when it
- *  was last heard from are read: nothing else can be passed on by mistake. */
+ *  was last heard from are read: nothing else can be passed on by mistake. One
+ *  found on the marketplace goes by its listing's title, never its own name. */
 export async function listSharesWithGuest(guestUserId: string) {
   const rows = await db
     .select({
       share: machineShares,
-      machineName: machines.name,
+      machineName: sql<string | null>`coalesce(${computeAsks.title}, ${machines.name})`,
       lastSeenAt: machines.lastSeenAt,
       guestsOnAt: machines.guestsOnAt,
       seal: machines.guestSeal,
@@ -73,6 +74,7 @@ export async function listSharesWithGuest(guestUserId: string) {
       ),
     )
     .innerJoin(users, eq(users.id, machineShares.ownerUserId))
+    .leftJoin(computeAsks, eq(computeAsks.shareId, machineShares.id))
     .where(and(eq(machineShares.guestUserId, guestUserId), activeShare()))
     .orderBy(desc(machineShares.acceptedAt))
     .limit(100);

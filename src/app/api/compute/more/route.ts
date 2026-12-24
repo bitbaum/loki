@@ -2,12 +2,18 @@ import { getApiUserId } from "@/lib/session";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { loadPriceList, serversLikeFalkensteinOrBigger } from "@/lib/compute/price-list";
 import {
+  cloudPriceWords,
   computeSalesAreOpen,
-  listingBlockedCopy,
   LOKI_CLOUD_OFFERS,
   marketplaceOpen,
 } from "@/lib/compute/marketplace-flags";
-import { listOffers, listPerks } from "@/db/queries/compute-marketplace";
+import {
+  listOffers,
+  listOwnCloudRequests,
+  listPerks,
+  readCloudPrices,
+} from "@/db/queries/compute-marketplace";
+import { loadMarket } from "@/lib/compute/market-view";
 import { computerSharingOpen } from "@/lib/machines/shares";
 import { perkAdvice } from "@/lib/compute/perks";
 
@@ -16,9 +22,14 @@ export async function GET() {
   if (!userId) return jsonError("Sign in to see more power.", 401);
 
   const prices = loadPriceList();
-  const [{ perks, emailOptIn }, offers] = await Promise.all([
+  const salesOpen = computeSalesAreOpen();
+  const open = marketplaceOpen();
+  const [{ perks, emailOptIn }, offers, market, cloudPrices, cloudAsks] = await Promise.all([
     listPerks(userId),
     listOffers(userId),
+    loadMarket(userId, open),
+    readCloudPrices(),
+    salesOpen ? listOwnCloudRequests(userId) : [],
   ]);
 
   return jsonOk({
@@ -31,16 +42,19 @@ export async function GET() {
       gpuServers: prices.hetzner_gex,
       gpusByHour: prices.lambda_1x,
     },
-    salesOpen: computeSalesAreOpen(),
-    marketplaceOpen: marketplaceOpen(),
+    salesOpen,
+    marketplaceOpen: open,
+    market,
     sharingOpen: computerSharingOpen(),
-    listingBlocked: listingBlockedCopy(),
     lokiCloud: LOKI_CLOUD_OFFERS.map((offer) => ({
       ...offer,
-      price: null as number | null,
-      priceLabel: "Price not set yet",
+      priceLabel: cloudPriceWords(cloudPrices.get(offer.id), salesOpen),
+      asked: cloudAsks
+        .filter((ask) => ask.kind === offer.id)
+        .slice(0, 1)
+        .map((ask) => ({ state: ask.state, answer: ask.answer, priceWords: ask.priceWords })),
     })),
-    offers,
+    offers: offers.filter((offer) => offer.kind !== "listing"),
     perks,
     emailOptIn,
     perkAdvice: perkAdvice(perks, null),

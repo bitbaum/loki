@@ -8,6 +8,7 @@ const PAGES_OUTSIDE_NAV = [
   "/releases",
   "/privacy",
   "/terms",
+  "/terms/marketplace",
   "/license",
   "/docs/quickstart",
   "/docs/feedback-widget",

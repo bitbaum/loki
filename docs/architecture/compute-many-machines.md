@@ -15,6 +15,7 @@ shaped the way they are.
 | Placement rule: drop, tier, rank, say why                    | `src/lib/compute/placement.ts`                                                                      | Pure rule, tested           |
 | What a job needs                                             | `src/config/job-needs.ts`                                                                           | Proposals, not measured     |
 | Sharing modes, prices, subscription sharing                  | `src/lib/compute/{sharing,pricing,subscription-sharing}.ts`                                         | Pure rules, tested, off     |
+| Marketplace: listings, requests, access                      | `src/lib/compute/market*.ts`, `src/db/queries/compute-{listings,asks}.ts`                           | Built, behind a switch      |
 | Rented servers listed from the account's Hetzner key         | `src/lib/machines/hetzner.ts`                                                                       | Live, read-only             |
 | Placement advice over the real machines                      | `src/lib/compute/advice.ts`, `GET /api/machines`                                                    | Phase 0, advice only        |
 | Analyzer: where shipping time went, worst first              | `src/lib/analyzer/`, `GET /api/compute/analysis`, Compute → Speed, `scripts/ci/analyze-shipping.ts` | Live for GitHub; reads only |
@@ -318,3 +319,48 @@ the owner names. The market for strangers (phase 6) needs a virtual machine.
 
 Only Linux is supported. A Mac or Windows computer reports that it cannot take
 guest work yet.
+
+## The marketplace (24 Dec 2026)
+
+`LOKI_MARKETPLACE_OPEN=1` opens it. Publishing and starting access also need
+`LOKI_COMPUTER_SHARING=1`, because the access is a `machine_shares` row made by
+`grantMachineShare`; the marketplace has no second kind of access. The rules
+are pure functions in `src/lib/compute/market.ts`.
+
+- **A listing** (`compute_listings`) is one of its owner's own computers, found
+  by id in `machines` on the server. What it says about the computer is what the
+  computer reported, copied again each time it is published. One listing per
+  computer. A computer silent for a week is not shown.
+- **Only a computer that proved its seal.** Publishing, being shown, saying yes
+  and starting access all need guest work switched on there and a passed test of
+  the seal (`machines.guest_seal`).
+- **What a guest gets** is guest work as described above, in "when idle" mode:
+  commands of up to 30 minutes, part of the memory, no graphics card. The
+  listing page says so next to what the computer reported.
+- **A request** (`compute_asks`) copies title, price and way to pay when it is
+  made. asked → accepted (priced) → active → ended; a free one goes from asked
+  to active. It can be declined or withdrawn until it is active. Every move is
+  one UPDATE that names the state it starts from, so a second press does
+  nothing. Making the share passes through "starting": one caller claims it,
+  and a claim whose caller died can be taken again after two minutes.
+- **Ending.** The share carries its own end date. A request whose time is up, or
+  whose share was ended on Compute, reads as ended without a job that runs.
+- **Money.** Loki holds, moves and promises none. A priced listing carries its
+  owner's page on orangecat.ch, no other host is accepted, and the owner says
+  when the payment arrived.
+- **Trust.** A confirmed email address, limits per account, an agreement to
+  the rules (`/terms/marketplace`) kept per side with its version and time in
+  `marketplace_consents`, reports, and the site owner's pause in
+  `/admin/marketplace`. Closing the switch stops new listings, requests and
+  access; declining, withdrawing and ending always work.
+- **What a stranger sees.** The owner's public name, the listing and the
+  reported facts. Never an address, a computer's id or its name; a guest's
+  Compute page names the computer by the listing's title.
+
+This is less than phases 5 and 6 above ask for: no metering, no reputation, no
+dispute path, and strangers get the same container as invited guests, not a
+virtual machine. Those stay open, and are the reason to weigh before switching on.
+
+`LOKI_COMPUTE_SALES_OPEN=1` is the other switch. It puts the Loki Cloud offers
+on sale: people ask, the site owner answers in `/admin/marketplace` and may set
+a price there, and until one is set the page says "Price on request".

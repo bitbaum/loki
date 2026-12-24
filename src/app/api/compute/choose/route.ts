@@ -1,49 +1,41 @@
 import { NextRequest } from "next/server";
-import { getApiUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
 import { jsonError, jsonOk, readJsonBody } from "@/lib/api/route-helpers";
 import { z } from "zod";
 import {
   chooseOutcome,
+  cloudPriceWords,
   computeSalesAreOpen,
   isLokiCloudOfferId,
   LOKI_CLOUD_OFFERS,
 } from "@/lib/compute/marketplace-flags";
-import { saveRequest } from "@/db/queries/compute-marketplace";
-import { insertAlert } from "@/db/queries/alerts";
-import { configuredOperatorUserId } from "@/lib/auth/operator";
+import { readCloudPrices, saveCloudRequest } from "@/db/queries/compute-marketplace";
+import { tellCloudWanted } from "@/lib/compute/market-notify";
 
 const Body = z.object({
   offerId: z.string().min(1).max(40),
+  note: z.string().trim().max(400).optional(),
 });
 
+/** Ask for room on Loki Cloud. The site owner answers in Business; nothing charges. */
 export async function POST(req: NextRequest) {
-  const userId = await getApiUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return jsonError("Sign in to ask for this.", 401);
   const body = await readJsonBody(req, Body);
   if (body instanceof Response) return body;
-  if (!isLokiCloudOfferId(body.offerId)) return jsonError("That option is not on this page.", 400);
+  const offer = LOKI_CLOUD_OFFERS.find((row) => row.id === body.offerId);
+  if (!offer || !isLokiCloudOfferId(body.offerId))
+    return jsonError("That option is not on this page.", 400);
 
-  const offer = LOKI_CLOUD_OFFERS.find((row) => row.id === body.offerId)!;
-  const outcome = chooseOutcome(computeSalesAreOpen(), null);
-  await saveRequest(userId, { kind: offer.id, note: offer.title });
-
-  const ownerId = configuredOperatorUserId() || userId;
-  try {
-    await insertAlert({
-      userId: ownerId,
-      type: "compute_wanted",
-      severity: "info",
-      title: "Someone wants this",
-      description: `${offer.title}. Nothing was charged.`,
-      actionUrl: "/compute/more?tab=cloud",
-    });
-  } catch {
-    // Inbox is best-effort: Choose still never charges.
-  }
-
-  return jsonOk({
-    charged: outcome.charge,
-    inbox: outcome.inbox,
-    message: outcome.reason,
+  const salesOpen = computeSalesAreOpen();
+  const price = salesOpen ? (await readCloudPrices()).get(offer.id) : null;
+  const saved = await saveCloudRequest(userId, {
+    offer: offer.id,
+    note: body.note || null,
+    priceWords: price ? cloudPriceWords(price, salesOpen) : null,
   });
+  if (!saved.again) await tellCloudWanted(offer.title);
+
+  const outcome = chooseOutcome(salesOpen, saved.again);
+  return jsonOk({ charged: outcome.charge, inbox: outcome.inbox, message: outcome.reason });
 }
