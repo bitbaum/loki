@@ -22,6 +22,7 @@ export function ProjectRow({
   newNotes = 0,
   runNow = null,
   working = null,
+  place = null,
   nowMs,
   secondary,
 }: {
@@ -33,6 +34,8 @@ export function ProjectRow({
   runNow?: ProjectRunNow | null;
   /** The AI tool and machine building it now, when it is building. */
   working?: WorkingSession | null;
+  /** "2nd in line", while it waits to start. */
+  place?: string | null;
   nowMs?: number;
   /** Say something else under the name (an archived copy says so). */
   secondary?: string;
@@ -43,6 +46,7 @@ export function ProjectRow({
     newNotes,
     runNow,
     working,
+    place,
   });
   return (
     <ListRow

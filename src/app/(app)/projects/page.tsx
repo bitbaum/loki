@@ -143,6 +143,7 @@ export default async function ProjectsPage({
             newNotesByProject={newNotesByProject}
             runNowByProject={now.runNow}
             workingByProject={now.working}
+            placeByProject={"place" in now ? now.place : undefined}
             planByProject={planByProject}
             goalsByProject={goalLines}
             emptyAction={chooser("button")}

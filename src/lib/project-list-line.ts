@@ -48,6 +48,7 @@ export function projectListLine(
     newNotes = 0,
     runNow = null,
     working = null,
+    place = null,
   }: {
     /** ISO of the newest agent run on this project; null = never. */
     lastRunAt?: string | null;
@@ -56,6 +57,8 @@ export function projectListLine(
     runNow?: ProjectRunNow | null;
     /** Who is building it now: its AI tool and machine, as far as recorded. */
     working?: WorkingSession | null;
+    /** Its place among the starts that wait, in words ("2nd in line"). */
+    place?: string | null;
   } = {},
 ): ProjectListLine {
   if (project.liveUrl && project.siteOk === false)
@@ -67,9 +70,10 @@ export function projectListLine(
   }
 
   if (runNow === "building") return { text: buildingNowLine(working), tone: "positive" };
-  if (runNow === "queued") return { text: "Waiting to start", tone: "positive" };
+  if (runNow === "queued")
+    return { text: place ? `Waiting to start · ${place}` : "Waiting to start", tone: null };
   if (runNow === "needs_you") return { text: "Needs you: the agent is waiting", tone: "warning" };
-  if (runNow === "stalled") return { text: "Didn't start — try again", tone: "warning" };
+  if (runNow === "stalled") return { text: "It did not start", tone: "warning" };
 
   if (newNotes > 0)
     return {
