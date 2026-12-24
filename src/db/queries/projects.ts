@@ -455,8 +455,8 @@ export async function getProjectsLastDispatch(userId: string): Promise<Record<st
 
 /**
  * What is running on each project right now, for the /projects list: entity
- * id → "building" / "queued" / "needs_you" / "stalled". Projects with nothing running are
- * absent.
+ * id → "building" / "queued" / "needs_you" / "stalled" (nobody took it) / "quiet"
+ * (taken, then silent). Projects with nothing running are absent.
  *
  * The same answer the project page gives (lib/project-build-status), from the
  * same two sources — the runner's last observation and the run ledger — so a
@@ -520,7 +520,8 @@ export async function getProjectsRunNow(
       commits: null,
       nowMs,
     });
-    if (status.kind !== "idle") out[id] = status.kind;
+    if (status.kind !== "idle")
+      out[id] = status.kind === "stalled" && status.delivered ? "quiet" : status.kind;
   }
   // Who is building, only where the row says "Building now": the open run's
   // AI tool, and the machine that took it when that was recorded.
