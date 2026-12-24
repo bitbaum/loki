@@ -85,6 +85,8 @@ export function blockedRepairLine(input: {
   prNumber: number;
 }): string {
   const { projectKey, blocked, prNumber } = input;
+  if (blocked.why === "no_checks")
+    return `In ${projectKey}, add a check that builds and tests pull request #${prNumber}, and push it to the same branch.`;
   return blocked.why === "conflict"
     ? `In ${projectKey}, update the branch of pull request #${prNumber} from main, fix the conflicts and push to the same branch.`
     : `In ${projectKey}, fix the failing checks on pull request #${prNumber} and push to the same branch.`;
@@ -106,6 +108,22 @@ export function chatRunBlockedMessage(input: {
   prNumber: number;
 }): { content: string; title: string; body: string } {
   const { projectKey, blocked, prUrl } = input;
+  if (blocked.why === "no_checks") {
+    return {
+      content: [
+        `🟡 **${projectKey}** — the pull request was not tested. Is it done?`,
+        "",
+        "No check ran on it, so nothing says that it works, and Loki does not count it as done.",
+        `The pull request: ${prUrl}`,
+        "",
+        "Look at the change and merge it yourself if it is right. To have the agent add a check first, send this here:",
+        "",
+        blockedRepairLine(input),
+      ].join("\n"),
+      title: `${projectKey} · nothing tested this change`,
+      body: "No check ran on the pull request. Look at it before it counts as done.",
+    };
+  }
   const conflict = blocked.why === "conflict";
   const named = blocked.checks.slice(0, BLOCKED_CHECKS_NAMED).join(", ");
   const more = blocked.checks.length - BLOCKED_CHECKS_NAMED;

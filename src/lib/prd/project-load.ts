@@ -9,7 +9,8 @@ import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import type { UserProject } from "@/db/schema";
-import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
+import { machineNameFor } from "@/lib/machine-name";
+import { loadMachineNames } from "@/lib/machine-names-load";
 import { projectStateKeys } from "@/lib/project-build-status";
 import { AI_TOOL_NAMES } from "@/lib/project-sessions";
 import { loadSessionIndex } from "@/lib/session-index-load";
@@ -36,11 +37,12 @@ export async function loadProjectPrd(input: {
     dirPath: userProject?.dirPath,
     gitUrl,
   });
-  const [sessionRows, openRuns, presence, index] = await Promise.all([
+  const [sessionRows, openRuns, presence, index, names] = await Promise.all([
     listProjectSessionStates(ownerId, project.id, keys).catch(() => []),
     listOpenRuns(0).catch(() => []),
     getBuilderPresence(ownerId).catch(() => null),
     loadSessionIndex(ownerId).catch(() => []),
+    loadMachineNames(ownerId),
   ]);
   // Sessions started for an item from this page (R5.2): the owner's open runs
   // of THIS project that carry an item. The loader keeps those of the plan it
@@ -53,8 +55,7 @@ export async function loadProjectPrd(input: {
         ? run.payload.projectId === project.id
         : keys.includes(run.payload.projectKey.trim().toLowerCase())),
   );
-  const machineName = (channel: string) =>
-    channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER;
+  const machineName = (channel: string) => machineNameFor(names, channel);
   // The newest session of a tab comes first, and is the one that counts.
   const sessionInfo = new Map(
     [...index].reverse().flatMap((row) => {

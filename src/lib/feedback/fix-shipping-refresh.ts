@@ -27,6 +27,7 @@ import {
   FIX_SHIP_STATE,
   isFailedCheckConclusion,
   prBlockerFor,
+  checkedBeforeMerge,
   fixNeedsRefresh,
   parsePrRef,
   resolveFixPrRef,
@@ -124,6 +125,7 @@ async function fetchPr(ref: PrRef, token: string): Promise<GithubPrDetail | null
     head?: { sha?: string; ref?: string };
     base?: { ref?: string };
     created_at?: string;
+    updated_at?: string;
     body?: string | null;
     node_id?: string;
   };
@@ -141,6 +143,7 @@ async function fetchPr(ref: PrRef, token: string): Promise<GithubPrDetail | null
     headSha: typeof raw.head?.sha === "string" ? raw.head.sha : null,
     headRef: typeof raw.head?.ref === "string" ? raw.head.ref : null,
     createdAt: typeof raw.created_at === "string" ? raw.created_at : null,
+    updatedAt: typeof raw.updated_at === "string" ? raw.updated_at : null,
     baseRef: typeof raw.base?.ref === "string" ? raw.base.ref : null,
     body: typeof raw.body === "string" ? raw.body : null,
     nodeId: typeof raw.node_id === "string" ? raw.node_id : null,
@@ -184,7 +187,12 @@ async function fetchMergeReadiness(
   ref: PrRef,
   headSha: string,
   token: string,
-): Promise<{ checkConclusions: (string | null)[]; failedChecks: string[] } | null> {
+): Promise<{
+  checkConclusions: (string | null)[];
+  failedChecks: string[];
+  /** How many there are; null when one of the two lists did not answer. */
+  seen: number | null;
+} | null> {
   // check-runs covers GitHub Actions; commit statuses cover older integrations
   // (a repo can use either, and "no checks at all" must stay distinguishable
   // from "checks that passed").
@@ -221,7 +229,11 @@ async function fetchMergeReadiness(
         failedChecks.push(st.context ?? "a status");
     }
   }
-  return { checkConclusions: conclusions, failedChecks };
+  return {
+    checkConclusions: conclusions,
+    failedChecks,
+    seen: runsRes?.ok && statusRes?.ok ? conclusions.length : null,
+  };
 }
 
 /** Squash-merge the PR. Returns GitHub's answer, never throws. */
@@ -473,6 +485,14 @@ export async function refreshFixShipping(input: FixRefreshInput): Promise<FixShi
             picked.token,
           );
           fix = await liveFromServedRelease(fix, ref, input.liveUrl, picked.token);
+          if (pr.merged_at && pr.headSha) {
+            // A merge says nothing about tests: a repository without any merges too.
+            const checked =
+              input.cached?.pr?.number === pr.number && input.cached.checked
+                ? input.cached.checked
+                : checkedBeforeMerge(await fetchMergeReadiness(ref, pr.headSha, picked.token));
+            if (checked) fix = { ...fix, checked };
+          }
           if (
             input.keepDraft &&
             fix.state === FIX_SHIP_STATE.PR_OPEN &&
@@ -531,6 +551,8 @@ export async function refreshFixShipping(input: FixRefreshInput): Promise<FixShi
               mergeable: pr.mergeable ?? null,
               failedChecks: readiness?.failedChecks ?? [],
               headSha: pr.headSha,
+              checksSeen: readiness?.seen ?? null,
+              quietMs: pr.updatedAt ? Date.now() - Date.parse(pr.updatedAt) : null,
             });
             if (blocked) fix = { ...fix, blocked };
           }

@@ -343,6 +343,26 @@ check("timings: took between dated stages, a clock on the current one, nothing f
   assert.ok(t.stages[1].facts.some((f) => f.text.includes("claimed the job")));
 });
 
+check("a merge that nothing tested never reads as tested", () => {
+  const merged = (checked?: "passed" | "failed" | "none") =>
+    buildRunTrack({
+      ...base,
+      run: { finishedAt: "2026-10-17T10:05:00Z", outcome: "success" },
+      phase: "needs_verify",
+      fix: ledger(FIX_SHIP_STATE.MERGED, {
+        prUrl: PR,
+        mergedAt: "2026-10-17T09:59:27Z",
+        ...(checked ? { checked } : {}),
+      }),
+    }).stages.find((s) => s.id === "merged")!;
+  assert.equal(merged("passed").label, "Tested and merged");
+  assert.equal(merged("none").label, "Merged without a test");
+  assert.match(merged("none").note ?? "", /before you count it as done/);
+  assert.equal(merged("failed").label, "Merged with a failed check");
+  assert.equal(merged().label, "Merged", "not read is not a claim");
+  assert.doesNotMatch(JSON.stringify(merged()), /Every check/);
+});
+
 check("timings after live: merged took from the PR, live from the merge", () => {
   const i: RunTrackInput = {
     ...base,
