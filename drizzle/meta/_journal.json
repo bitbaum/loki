@@ -1142,6 +1142,13 @@
       "when": 1798099200000,
       "tag": "0162_payment_records_outlive_the_account",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1798102800000,
+      "tag": "0163_mail_choices",
+      "breakpoints": true
     }
   ]
 }

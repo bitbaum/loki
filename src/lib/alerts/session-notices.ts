@@ -6,6 +6,7 @@ import {
 } from "@/db/queries/alerts";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import type { WarnedLane } from "@/lib/agent-execution/box-watch";
+import { mailSessionWaiting } from "@/lib/alerts/session-mail";
 import { pushToUser } from "@/lib/push-fanout";
 import { loadSessionIndex } from "@/lib/session-index-load";
 import {
@@ -47,7 +48,7 @@ async function tell(userId: string, notice: SessionNotice): Promise<void> {
     { renew: (prev) => (renewed = prev?.episode !== notice.episode) },
   );
   if (!created && !renewed) return;
-  await pushToUser(userId, {
+  const pushed = await pushToUser(userId, {
     title: notice.title,
     body: notice.line,
     url,
@@ -59,6 +60,8 @@ async function tell(userId: string, notice: SessionNotice): Promise<void> {
         }
       : {}),
   });
+  // No device took it: one mail, at most once a day whatever happens.
+  if (pushed.sent === 0) await mailSessionWaiting(userId, notice, url).catch(() => undefined);
 }
 
 const isStalledIn = (stall: StalledSession, s: { tab: string | null; machine: string }) =>

@@ -5,6 +5,31 @@ import { Check, Loader2 } from "lucide-react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { DIGEST_CADENCES, type DigestCadence } from "@/db/schema/notification-preferences";
 import { COMMS_COPY, DIGEST_CADENCE_COPY } from "@/config/comms";
+import { SettingRow, SettingRows } from "@/components/ui/setting-rows";
+import type { MailList, MailOff } from "@/config/mail-lists";
+
+/** The mails besides the digest that a person can stop. */
+const OTHER_MAILS: ReadonlyArray<{
+  id: Exclude<MailList, "digest">;
+  title: string;
+  note: string;
+}> = [
+  {
+    id: "decisions",
+    title: "A report waits for your yes",
+    note: "Only when Telegram and your devices did not get it.",
+  },
+  {
+    id: "sessions",
+    title: "A session needs you",
+    note: "Only when no device got it, and at most one a day.",
+  },
+  {
+    id: "passes",
+    title: "Your plan",
+    note: "A plan you reserved is open, or your pass ends. Receipts always come.",
+  },
+];
 
 export function NotificationSettings() {
   const [cadence, setCadence] = useState<DigestCadence>("none");
@@ -12,6 +37,8 @@ export function NotificationSettings() {
   const [saving, setSaving] = useState<DigestCadence | null>(null);
   const [lastSentAt, setLastSentAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mailOff, setMailOff] = useState<MailOff>({});
+  const [savingMail, setSavingMail] = useState<MailList | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,6 +48,7 @@ export function NotificationSettings() {
         if (cancelled) return;
         setCadence(d.emailDigestCadence ?? "none");
         setLastSentAt(d.lastDigestSentAt ?? null);
+        setMailOff(d.mailOff ?? {});
         setLoaded(true);
       })
       .catch(() => {
@@ -50,6 +78,29 @@ export function NotificationSettings() {
       setError(e instanceof Error ? e.message : "failed");
     } finally {
       setSaving(null);
+    }
+  }
+
+  async function setMail(id: Exclude<MailList, "digest">, on: boolean) {
+    setSavingMail(id);
+    setError(null);
+    try {
+      const res = await fetch("/api/notification-preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mail: { [id]: on } }),
+      });
+      if (!res.ok) throw new Error();
+      setMailOff((prev) => {
+        const next = { ...prev };
+        if (on) delete next[id];
+        else next[id] = true;
+        return next;
+      });
+    } catch {
+      setError("That was not saved. Try again.");
+    } finally {
+      setSavingMail(null);
     }
   }
 
@@ -107,6 +158,28 @@ export function NotificationSettings() {
       {!lastSentAt && cadence !== "none" && (
         <p className="mt-3 text-sm text-text-tertiary">The first one arrives within a day.</p>
       )}
+
+      <div className="mt-6">
+        <SectionHeading title="Other emails" />
+        <SettingRows>
+          {OTHER_MAILS.map((m) => {
+            const on = !mailOff[m.id];
+            return (
+              <SettingRow key={m.id} title={m.title} note={m.note}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={m.title}
+                  className={on ? "ui-switch ui-switch-on" : "ui-switch"}
+                  disabled={!loaded || savingMail !== null}
+                  onClick={() => void setMail(m.id, !on)}
+                />
+              </SettingRow>
+            );
+          })}
+        </SettingRows>
+      </div>
     </section>
   );
 }

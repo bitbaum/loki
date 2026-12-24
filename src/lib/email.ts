@@ -66,20 +66,24 @@ export async function sendEmail(
   subject: string,
   html: string,
   text: string,
-  options?: { idempotencyKey?: string },
+  options?: { idempotencyKey?: string; headers?: Record<string, string> },
 ): Promise<void> {
   if (!isMailConfigured()) {
     console.log("[email] mail not configured — skipping send");
     return;
   }
-  const res = await sendMail({ from: senderFrom(), to, subject, html, text }, options);
+  const { headers, ...send } = options ?? {};
+  const res = await sendMail(
+    { from: senderFrom(), to, subject, html, text, ...(headers ? { headers } : {}) },
+    send,
+  );
   logSend(to, subject, res.sent ? res.id : null, res.sent ? null : res.error);
   if (!res.sent) throw new Error(`Resend error: ${res.error}`);
 }
 
 // ─── Shared HTML shell ────────────────────────────────────────────────────────
 
-function emailShell(content: string): string {
+function emailShell(content: string, unsubscribeUrl?: string | null): string {
   const url = appUrl();
   const t = EMAIL_THEME;
   return `<!DOCTYPE html>
@@ -103,7 +107,11 @@ function emailShell(content: string): string {
       <table width="540" cellpadding="0" cellspacing="0" style="max-width:540px;width:100%;margin-top:20px;">
         <tr><td style="text-align:center;color:${t.muted};font-size:12px;line-height:1.6;">
           ${APP_NAME} &mdash; ${APP_TAGLINE}<br>
-          <a href="${url}" style="color:${t.muted};text-decoration:underline;">${url.replace(/^https?:\/\//, "")}</a>
+          <a href="${url}" style="color:${t.muted};text-decoration:underline;">${url.replace(/^https?:\/\//, "")}</a>${
+            unsubscribeUrl
+              ? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:${t.muted};text-decoration:underline;">Stop these emails</a>`
+              : ""
+          }
         </td></tr>
       </table>
     </td></tr>
@@ -123,6 +131,11 @@ function p(text: string): string {
 
 function small(text: string): string {
   return `<p style="margin:24px 0 0 0;font-size:12px;line-height:1.6;color:${EMAIL_THEME.muted};">${text}</p>`;
+}
+
+/** The same way out in the plain-text part. */
+function stopLine(unsubscribeUrl?: string | null): string {
+  return unsubscribeUrl ? `\n\nStop these emails: ${unsubscribeUrl}` : "";
 }
 
 // ─── Templates ───────────────────────────────────────────────────────────────
@@ -468,6 +481,7 @@ export function decisionMailTemplate(input: {
   subject: string;
   lines: string[];
   buttons: { label: string; url: string }[];
+  unsubscribeUrl?: string | null;
 }) {
   const subject = input.subject;
   const buttons = input.buttons
@@ -476,12 +490,15 @@ export function decisionMailTemplate(input: {
         `<a href="${escapeHtml(b.url)}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 16px;border-radius:8px;background:${i === 0 ? EMAIL_THEME.button : "transparent"};color:${i === 0 ? EMAIL_THEME.buttonInk : EMAIL_THEME.ink};border:1px solid ${EMAIL_THEME.ink};font-size:14px;font-weight:600;text-decoration:none;">${escapeHtmlWithBreaks(b.label)}</a>`,
     )
     .join("");
-  const html = emailShell(`
+  const html = emailShell(
+    `
     <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtmlWithBreaks(subject)}</h2>
     ${input.lines.map((l) => p(escapeHtmlWithBreaks(l))).join("")}
     <div style="margin:20px 0 0 0;">${buttons}</div>
-  `);
-  const text = `${input.lines.join("\n\n")}\n\n${input.buttons.map((b) => `${b.label}: ${b.url}`).join("\n")}`;
+  `,
+    input.unsubscribeUrl,
+  );
+  const text = `${input.lines.join("\n\n")}\n\n${input.buttons.map((b) => `${b.label}: ${b.url}`).join("\n")}${stopLine(input.unsubscribeUrl)}`;
   return { subject, html, text };
 }
 
@@ -571,6 +588,7 @@ export function digestEmailTemplate({
   windowLabel,
   activityUrl,
   stats,
+  unsubscribeUrl,
 }: {
   markdown: string;
   cadenceLabel: string; // "daily" | "weekly" | "monthly"
@@ -579,6 +597,7 @@ export function digestEmailTemplate({
   /** Headline counts. Omitted for callers that only have markdown — the email
    *  then degrades to its previous shape rather than inventing numbers. */
   stats?: { attention: number; shipped: number; running: number; agentLabel: string | null };
+  unsubscribeUrl?: string | null;
 }) {
   // A subject that changes with reality. Ordered worst-first, same as the page.
   const subjectFacts: string[] = [];
@@ -607,16 +626,19 @@ export function digestEmailTemplate({
       )
     : p(`What your fleet did in ${windowLabel}.`);
 
-  const html = emailShell(`
+  const html = emailShell(
+    `
     <h2 style="margin:0 0 4px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${cadenceLabel.charAt(0).toUpperCase() + cadenceLabel.slice(1)} report</h2>
     ${agentLine}
     ${statStrip}
     ${renderDigestMarkdown(markdown)}
     <div style="text-align:center;">${btn(activityUrl, "Open Activity →")}</div>
     ${small(`You're receiving this because you opted in to ${cadenceLabel} digests in your ${APP_NAME} notification preferences.`)}
-  `);
+  `,
+    unsubscribeUrl,
+  );
 
   const textStats = subjectFacts.length > 0 ? `${subjectFacts.join(" · ")}\n\n` : "";
-  const text = `${APP_NAME} ${cadenceLabel} report — ${windowLabel}.\n\n${textStats}${markdown}\n\nOpen Activity: ${activityUrl}`;
+  const text = `${APP_NAME} ${cadenceLabel} report — ${windowLabel}.\n\n${textStats}${markdown}\n\nOpen Activity: ${activityUrl}${stopLine(unsubscribeUrl)}`;
   return { subject, html, text };
 }

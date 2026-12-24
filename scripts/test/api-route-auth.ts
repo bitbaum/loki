@@ -145,6 +145,8 @@ const PUBLIC: Record<string, string> = {
   "health/builder":
     "liveness of the shared cloud builder — one boolean and one timestamp about a service the operator runs, so the box watchdog can alert on it flipping (2026-10-12: it was offline all night and only a signed-in chip knew)",
   newsletter: "public marketing signup — email address only",
+  unsubscribe:
+    "the link in a mail that stops that kind of mail: acts only for a signed token (lib/mail/unsubscribe.ts), and can only turn one kind off",
   waitlist:
     "the waitlist while sign-ups are closed — zod, honeypot, DB rate limit; never makes an account",
   "waitlist/confirm": "double opt-in: acts only for the holder of the emailed link (hashed secret)",

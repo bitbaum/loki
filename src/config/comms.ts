@@ -23,6 +23,12 @@ export const MAIL_KINDS = [
   "waitlist_confirm",
   "signup_invite",
   "email_change",
+  "decision",
+  "session_waiting",
+  "pass_open",
+  "pass_receipt",
+  "pass_ending",
+  "pass_ended",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -104,6 +110,18 @@ export function mailSubject(kind: MailKind, extra?: string): string {
       return `You're invited to ${APP_NAME}`;
     case "email_change":
       return `Someone asked to change your ${APP_NAME} email`;
+    case "decision":
+      return extra ?? "A report is waiting for your yes";
+    case "session_waiting":
+      return extra ?? "A session needs you";
+    case "pass_open":
+      return `The ${extra} plan you reserved is open`;
+    case "pass_receipt":
+      return `Your receipt for the ${extra} pass`;
+    case "pass_ending":
+      return `Your ${extra} pass ends soon`;
+    case "pass_ended":
+      return `Your ${extra} pass has ended`;
     case "build_request":
       // The subject is the status's own (config/build-requests).
       return (
