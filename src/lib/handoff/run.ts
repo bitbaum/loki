@@ -13,6 +13,7 @@ import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
+import { getProjectContext } from "@/db/queries/project-context";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { enqueueAction } from "@/lib/actions/enqueue-action";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
@@ -36,6 +37,7 @@ import { findSession } from "@/lib/session-index-load";
 import { taskNotResumeWords, type SessionEnd } from "@/lib/session-end";
 import { spokenSessionName } from "@/lib/session-list-display";
 import { formatReset } from "@/lib/tool-state-label";
+import { handoffPacket } from "./packet";
 import {
   handoffContext,
   handoffKey,
@@ -146,6 +148,21 @@ export async function startHandoff(
   // Its own copy of the project, should the machine no longer know the session.
   const kept = !moves && session?.folder?.includes("/.loki/worktrees/") ? session.folder : null;
   const permission = resolveLaunchPermission({ tool: toTool, asked: undefined, isOwner });
+  const work = {
+    request: request ?? session?.title ?? null,
+    itemIds: itemIdsIn(request, null),
+    moves,
+    fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
+    branch,
+  };
+  const initialPrompt =
+    process.env.LOKI_CONTEXT_PACKET === "1"
+      ? handoffPacket({
+          ...work,
+          profile: await getProjectContext(userId, project.name).catch(() => null),
+          now: Date.now(),
+        }).text
+      : handoffContext(work);
   const commandId = await enqueueLaunchAgentCommand(userId, {
     tab: nextTab,
     channel: toChannel,
@@ -155,13 +172,7 @@ export async function startHandoff(
     ...(kept ? { worktreeDir: kept } : {}),
     ...(session?.title ? { name: session.title } : {}),
     ...(permission ? { permission } : {}),
-    initialPrompt: handoffContext({
-      request: request ?? session?.title ?? null,
-      itemIds: itemIdsIn(request, null),
-      moves,
-      fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
-      branch,
-    }),
+    initialPrompt,
   });
   if (moves)
     await recordMachineMove(userId, {

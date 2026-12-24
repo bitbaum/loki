@@ -13,6 +13,7 @@ import {
   planHandoff,
   type HandoffMachine,
 } from "@/lib/handoff/plan";
+import { handoffPacket } from "@/lib/handoff/packet";
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 import { healBrief } from "@/lib/session-heal";
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
@@ -217,4 +218,31 @@ assert.match(
   ),
   /ran out of usage\. Claude Code went on with it today 19:58\./,
 );
+
+// ── R21: the prompt before the context packet, and with it ──────────────────
+{
+  const work = {
+    request: "Fix the bell",
+    itemIds: ["R74"],
+    moves: true,
+    fromMachineName: "Loki Cloud",
+    branch: "fc/1a2b",
+  };
+  const moved =
+    "The work was on Loki Cloud, on the branch fc/1a2b. Only what was pushed is here: run git fetch origin fc/1a2b and go on from it when it is there, and say what is missing.";
+  assert.equal(
+    handoffContext(work),
+    `PRD items: R74.\n\nThe request this work came from:\nFix the bell\n\n${moved}`,
+    "without the packet, the words are as they were",
+  );
+  const profile = "- Stack: Next.js (changed 27 Jun 2026, 14:02; may be stale)";
+  const packet = handoffPacket({ ...work, profile, now: 0 });
+  assert.equal(
+    packet.text,
+    `## The work you take over\nThe request this work came from:\nFix the bell\n\n${moved}\n\n## PRD items\nR74\n\n## The project\n${profile}`,
+  );
+  const tight = handoffPacket({ ...work, profile: "x".repeat(9000), now: 0, budget: 200 });
+  assert.deepEqual(tight.report.leftOut, ["profile"]);
+  assert.match(tight.text, /Fix the bell[\s\S]*Not included for size: project profile\./);
+}
 console.log("handoff: ok");

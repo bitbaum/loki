@@ -248,9 +248,8 @@ export const FLAGS = [
     owner: "Sessions",
     default: "off",
     changes:
-      "Planned (D36): gives a session a context packet when it starts, for Loki's own project first. No code reads it yet.",
+      "When an AI tool takes work over from another one, it also gets what Loki knows about the project, dated and within a size limit. Other starts are unchanged.",
     turnedOnBy: "operator",
-    plannedOnly: true,
     onWhen: { is: "1" },
   },
   {
