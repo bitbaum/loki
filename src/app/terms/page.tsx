@@ -10,6 +10,7 @@ const CONTENTS = [
   { id: "honest-framing", label: "Honest framing" },
   { id: "your-account", label: "Your account" },
   { id: "acceptable-use", label: "Acceptable use" },
+  { id: "marketplace", label: "Marketplace" },
   { id: "what-you-keep", label: "What you keep" },
   { id: "no-warranty", label: "No warranty" },
   { id: "security-disclosure", label: "Security disclosure" },
@@ -65,6 +66,17 @@ export default function TermsPage() {
             exploit them.
           </li>
         </ul>
+      </section>
+
+      <section id="marketplace">
+        <h2>Marketplace</h2>
+        <p>
+          Offering a computer to others, or using someone else&apos;s, has its own{" "}
+          <a href="/terms/marketplace" className="ui-public-link">
+            marketplace rules
+          </a>
+          .
+        </p>
       </section>
 
       <section id="what-you-keep">

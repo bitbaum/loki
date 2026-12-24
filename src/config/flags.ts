@@ -247,7 +247,7 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing) and lets More power show Loki Cloud as on sale. Choose never charges: it files an Inbox item for the owner. Free sharing and compute credit do not need it.",
+      "Puts the Loki Cloud offers on More power on sale: people ask, you answer in Business, and each offer shows the price you set there, or that the price is on request. Loki charges nothing. It also lets the price rules quote money (lib/compute/pricing). Listings by other people do not need it.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "1" },
@@ -446,7 +446,7 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Opens the marketplace, where other people buy and sell work that runs on the owner's machines. While it is off, listing a server or GPU saves a draft and nothing goes live.",
+      "Opens the marketplace: people offer their own computers, others ask to use them, free or for a price paid to the owner on OrangeCat. Loki never holds money. Publishing also needs LOKI_COMPUTER_SHARING, because access is a share of the computer. While this is off, a listing can be prepared as a draft and nothing goes live.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "1" },

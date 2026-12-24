@@ -1,10 +1,10 @@
-// Choose never charges. A listing never goes live while the marketplace flag is off.
+// The two switches, and what Choose answers: it never charges, open or closed.
 import assert from "node:assert/strict";
 import {
   chooseOutcome,
+  cloudPriceWords,
   computeSalesAreOpen,
-  listingBlockedCopy,
-  listingStateAfterSave,
+  LISTING_WHILE_CLOSED,
   marketplaceOpen,
 } from "../../src/lib/compute/marketplace-flags";
 
@@ -14,23 +14,18 @@ assert.equal(marketplaceOpen({ LOKI_MARKETPLACE_OPEN: "1" }), true);
 assert.equal(computeSalesAreOpen({}), false);
 assert.equal(computeSalesAreOpen({ LOKI_COMPUTE_SALES_OPEN: "1" }), true);
 
-const closed = chooseOutcome(false, null);
-assert.equal(closed.charge, false);
-assert.equal(closed.inbox, true);
-assert.match(closed.reason, /Nothing was charged/);
+for (const outcome of [chooseOutcome(false), chooseOutcome(true), chooseOutcome(true, true)]) {
+  assert.equal(outcome.charge, false, "Choose never charges");
+  assert.match(outcome.reason, /Nothing was charged/);
+}
+assert.match(chooseOutcome(false).reason, /Not on sale yet/);
+assert.match(chooseOutcome(true).reason, /A person answers/);
+assert.match(chooseOutcome(true, true).reason, /already asked/);
 
-const openNoPrice = chooseOutcome(true, null);
-assert.equal(openNoPrice.charge, false);
-assert.match(openNoPrice.reason, /Price not set yet/);
-
-const openPriced = chooseOutcome(true, 12);
-assert.equal(openPriced.charge, false, "Choose never charges");
-
-assert.equal(listingStateAfterSave(false, "live"), "draft");
-assert.equal(listingStateAfterSave(false, "paused"), "draft");
-assert.equal(listingStateAfterSave(true, "live"), "live");
-assert.match(listingBlockedCopy(), /payments/);
-assert.match(listingBlockedCopy(), /identity checks/);
-assert.match(listingBlockedCopy(), /payments, identity checks and terms exist/);
+const price = { unit: "month", rappen: 4950 } as const;
+assert.equal(cloudPriceWords(price, false), "Price not set yet", "closed reads as before");
+assert.equal(cloudPriceWords(null, true), "Price on request");
+assert.equal(cloudPriceWords(price, true), "CHF 49.50 a month");
+assert.match(LISTING_WHILE_CLOSED, /stays a draft/);
 
 console.log("compute-marketplace-flags: ok");

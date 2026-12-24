@@ -9,6 +9,12 @@ export function ownerChangeWords(change: { action: string; meta: unknown }): str
     return meta.to === "open"
       ? "Sign-ups were opened. They were paused."
       : "Sign-ups were paused. They were open.";
+  if (change.action === "listing" || change.action === "cloud_price") {
+    const { title } = change.meta as { title?: unknown };
+    return change.action === "listing"
+      ? `“${title}” was ${meta.to === "paused" ? "paused" : "allowed again"}.`
+      : `${title}: ${meta.to}. It was ${meta.from}.`;
+  }
   const from = (meta.from ?? {}) as Terms;
   const to = (meta.to ?? {}) as Terms;
   const name = PRICING_PLANS.find((p) => p.key === meta.plan)?.name ?? "A plan";

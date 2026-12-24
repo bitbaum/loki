@@ -1219,6 +1219,13 @@
       "when": 1798131602000,
       "tag": "0173_guest_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1798131603000,
+      "tag": "0174_marketplace",
+      "breakpoints": true
     }
   ]
 }

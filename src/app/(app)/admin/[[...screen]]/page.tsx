@@ -5,6 +5,7 @@ import { BusinessOverview } from "@/components/admin/BusinessOverview";
 import { OwnerChanges } from "@/components/admin/OwnerChanges";
 import { PlanEditor } from "@/components/admin/PlanEditor";
 import { ImproveButton } from "@/components/admin/ImproveButton";
+import { MarketplaceOffice } from "@/components/admin/MarketplaceOffice";
 import { latestImproveRun } from "@/db/queries/improve-runs";
 import { improveOn } from "@/lib/improve/brief";
 import { InviteFromWaitlist } from "@/components/admin/InviteFromWaitlist";
@@ -51,6 +52,12 @@ const OFFICE = defineBackOffice({
   screens: [
     numbersScreen(lokiBusiness.product),
     {
+      id: "marketplace",
+      title: "Marketplace",
+      lead: "Requests for Loki Cloud, its prices, and what people list.",
+      adminOnly: true,
+    },
+    {
       id: "presentations",
       title: "Presentations",
       lead: "Decks to show, with numbers read from their sources.",
@@ -65,10 +72,10 @@ const OFFICE = defineBackOffice({
  * Anyone else, an invited or a client account included, gets the same answer
  * as an address that does not exist.
  *
- * It reads, with six exceptions, each of which asks first: starting the run that
+ * It reads, with these exceptions, each a deliberate press: starting the run that
  * improves the app (while its switch is on), opening or pausing
- * sign-ups, inviting from the waitlist, a plan's price and AI time, granting a plan by hand (PlansCard)
- * and answering studio requests. Every figure says where it comes from, and what
+ * sign-ups, inviting from the waitlist, a plan's price and AI time, granting a plan by hand (PlansCard),
+ * answering studio requests, and the marketplace: answers, prices, paused listings. Every figure says where it comes from, and what
  * Loki does not record says so instead of showing a zero. A screen reads only
  * what it shows.
  */
@@ -103,6 +110,7 @@ const LEADS: Record<string, string> = {
   inbox: "Briefs and builder applications sent to the studio.",
   people: "Who can sign up, and everybody who has.",
   numbers: "Who signs up, who uses Loki and what for. Your own use is left out.",
+  marketplace: "Requests for Loki Cloud, its prices, and what people list.",
   health: "What each door needs on this server, and whether it is there.",
 };
 
@@ -142,7 +150,8 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
               so cost by person, by plan and by model is not shown.
             </li>
             <li>
-              <strong>Loki Cloud hours sold.</strong> Nothing is on sale, so nothing is counted.
+              <strong>Loki Cloud hours sold.</strong> Requests are answered by hand in Marketplace;
+              Loki charges nothing, so nothing is counted.
             </li>
           </ul>
         </section>
@@ -212,6 +221,18 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
             </>
           )}
         </section>
+      </>
+    );
+  },
+
+  marketplace: async (userId) => {
+    const changes = await listOwnerChanges(userId).catch(() => []);
+    return (
+      <>
+        <MarketplaceOffice />
+        <OwnerChanges
+          changes={changes.filter((c) => c.action === "listing" || c.action === "cloud_price")}
+        />
       </>
     );
   },
