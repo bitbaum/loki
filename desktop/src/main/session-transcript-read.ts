@@ -172,11 +172,24 @@ export async function transcriptFolderFor(tab: string, hintDir?: string): Promis
   return null
 }
 
+/** One Claude conversation by its id, whichever folder it was started in. */
+async function claudeLogById(sessionId: string, home: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{8,64}$/i.test(sessionId)) return null
+  const root = path.join(home, '.claude', 'projects')
+  for (const slug of await fs.readdir(root).catch(() => [] as string[])) {
+    const file = path.join(root, slug, `${sessionId}.jsonl`)
+    if (await fs.stat(file).then((s) => s.isFile(), () => false)) return file
+  }
+  return null
+}
+
 export async function readSessionTranscript(input: {
   tab: string
   last: number
   provider?: TranscriptProvider
   dir?: string
+  /** This very conversation, for a session started outside Loki (R29). */
+  sessionId?: string
   home?: string
 }): Promise<TranscriptReadResult> {
   const home = input.home ?? os.homedir()
@@ -185,15 +198,20 @@ export async function readSessionTranscript(input: {
     input.provider ?? (isTranscriptProvider(liveAgent) ? liveAgent : 'claude')
   const folder = await transcriptFolderFor(input.tab, input.dir)
   const empty: TranscriptReadResult = { kind: 'transcript', provider, sessionId: null, folder, items: [] }
-  if (!folder) return empty
+  const byId =
+    provider === 'claude' && input.sessionId ? await claudeLogById(input.sessionId, home) : null
+  if (!folder && !byId) return empty
   const file =
-    provider === 'codex'
+    byId ??
+    (!folder
+      ? null
+      : provider === 'codex'
       ? await codexLog(folder, home)
       : provider === 'gemini'
         ? await geminiLog(folder, home)
         : provider === 'cursor' || provider === 'grok'
           ? await folderPerSessionLog(provider, folder, home)
-        : ((await newestLog(folder))?.file ?? null)
+        : ((await newestLog(folder))?.file ?? null))
   if (!file) return empty
   const text = await tail(file)
   // Grok names the folder after the session, not the file.
