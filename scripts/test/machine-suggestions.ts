@@ -81,8 +81,8 @@ assert.equal(diskLevel(facts({ diskFreeBytes: null })).level, "not-reported");
     now,
   );
   assert.equal(s[0].action, "see-space");
-  assert.match(s[0].text, /Loki cannot clean this machine/);
-  assert.match(s[0].text, /see what is taking space/);
+  assert.match(s[0].text, /empty the trash and remove downloads/, "what the person can do");
+  assert.match(s[0].text, /up to date, Loki can make room/);
 }
 // A machine Loki can clean, with no cleanup plan yet, names leftover work.
 {

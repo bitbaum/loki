@@ -69,7 +69,7 @@ export type OrchestrationRunPayload = {
    * (redesign PRD 6.6: every Activity line names the machine). Absent on runs
    * from before this was recorded: shown as "not recorded", never guessed.
    */
-  ranOn?: { channel: string; hostname: string | null };
+  ranOn?: { channel: string; hostname: string | null; computer?: string };
   projectId?: string | null;
   projectKey: string;
   projectPath: string;

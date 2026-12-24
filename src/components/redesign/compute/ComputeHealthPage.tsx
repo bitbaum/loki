@@ -1,24 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { PageLayout } from "@/components/ui/page-layout";
 import { LiveProducts } from "@/components/machines/LiveProducts";
 import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useFetch } from "@/hooks/use-fetch";
-import type { CronJob } from "@/lib/crons-shared";
 import { timeAgo } from "@/lib/dates";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
-import { ComputeOpen, sessionsWords } from "./ComputeOpen";
+import { MACHINES_COPY } from "@/config/machines";
+import { machineHref } from "@/components/compute/machine/look";
 import { MachineCare } from "./MachineCare";
 
 /** Machine health in plain words, the same readings as Compute. */
 export function ComputeHealthPage() {
-  const [openId, setOpenId] = useState<string | null>(null);
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
-  const { data: cron } = useFetch<{ jobs?: CronJob[] }>("/api/crons");
   if (loading && !data) {
     return (
       <PageLayout title="Health" subtitle="Loading…">
@@ -45,13 +42,12 @@ export function ComputeHealthPage() {
   const machines = [data.computer, data.loki, ...(data.others ?? [])].filter(
     (m): m is MachineCard => Boolean(m),
   );
-  const opened = machines.find((m) => keyOf(m) === openId) ?? null;
   return (
     <PageLayout title="Health">
       <div className="ui-compute">
         <div className="ui-compute-main flex flex-col gap-4">
           {machines.map((m) => (
-            <section key={keyOf(m)} className="ui-mrow p-4" aria-label={m.name}>
+            <section key={m.about.key} className="ui-mrow p-4" aria-label={m.name}>
               <h2 className="font-medium text-text-primary">
                 {m.name}{" "}
                 <span className="text-sm font-normal text-text-secondary">
@@ -89,13 +85,12 @@ export function ComputeHealthPage() {
               <p className="mt-2 text-sm text-text-secondary">
                 AI tool sessions: {sessionsWords(m)}
               </p>
-              <button
-                type="button"
+              <Link
+                href={machineHref(m.about.key)}
                 className="ui-btn-secondary mt-3 min-h-11 self-start"
-                onClick={() => setOpenId(keyOf(m))}
               >
                 {m.care.length > 0 ? "See what to do" : "Open"}
-              </button>
+              </Link>
             </section>
           ))}
           <LiveProducts
@@ -105,26 +100,19 @@ export function ComputeHealthPage() {
           />
         </div>
       </div>
-      {opened && (
-        <ComputeOpen
-          key={openId}
-          machine={opened}
-          startAt="health"
-          jobs={(cron?.jobs ?? []).map((j) => ({
-            id: j.id,
-            name: j.name,
-            enabled: j.enabled,
-            schedule: { expr: j.schedule?.expr ?? "" },
-          }))}
-          onClose={() => setOpenId(null)}
-          onChange={refetch}
-        />
-      )}
     </PageLayout>
   );
 }
 
-const keyOf = (m: MachineCard) => m.computer ?? m.id;
+/** How many sessions are open there; for another computer, how many work. */
+function sessionsWords(m: MachineCard): string {
+  const unread = MACHINES_COPY.facts.readingMissing;
+  if (m.sessionsUnread) {
+    if (!m.online || m.placesTaken == null) return unread;
+    return m.placesTaken ? `${m.placesTaken} working` : "None working";
+  }
+  return m.sessionRows.length ? `${m.sessionRows.length} open` : "None running";
+}
 
 function HealthLine({
   label,

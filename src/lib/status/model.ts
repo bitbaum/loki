@@ -30,6 +30,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { isLegacyMachineId } from "@/lib/machines/identity";
+import type { MachineNames } from "@/lib/machine-name";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
 import type { MachineSoftware } from "@/lib/machines/software";
@@ -338,6 +339,8 @@ export function machineStatusOf(
     aiToolNames?: Readonly<Record<string, string>>;
     /** AI tools a recent run found out of quota: id → the run's words. */
     outOfQuota?: Readonly<Record<string, string>>;
+    /** What it is called (lib/machines/names); absent: its own host name. */
+    name?: string | null;
     /** What Platform's checks found on this machine; absent for a machine they do not watch. */
     platform?: PlatformFacts | null;
   },
@@ -360,7 +363,7 @@ export function machineStatusOf(
     ...(snapshot.channel !== "cloud" && computer && !isLegacyMachineId(computer)
       ? { computer }
       : {}),
-    name: snapshot.channel === "cloud" ? LOKI_CLOUD : hostname,
+    name: input.name ?? (snapshot.channel === "cloud" ? LOKI_CLOUD : hostname),
     on,
     takesWork: on && input.connected,
     lastSeen: iso(seen),
@@ -539,6 +542,9 @@ export type Status = {
    * reads the status. Absent from an answer that predates it: read as member.
    */
   viewer?: "owner" | "member";
+  /** Every machine's name by its id and host name, for what names one that is
+   *  not among `machines` (a second computer). Absent from an older answer. */
+  names?: MachineNames;
 };
 
 /** How many machines have something that needs care. */

@@ -45,6 +45,12 @@ const sources = {
     from: "Read from the machine's operating system when its Loki runner reports.",
     age: EVERY_REPORT,
   },
+  "machine-profile": {
+    label: "What it is",
+    means: "The model, the processor, the graphics and the system this machine is made of.",
+    from: "Loki Desktop reads it from the operating system. It never reads a serial number, an address or your user name.",
+    age: "Read each time Loki Desktop starts there, and kept while the machine is off.",
+  },
   "machine-seen": {
     label: "Connection and version",
     means:

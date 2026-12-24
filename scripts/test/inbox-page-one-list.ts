@@ -35,7 +35,7 @@ for (const [what, file, mounted] of [
   ["projects shared with you", "src/app/(app)/projects/page.tsx", "SharedProjectsCard"],
   ["starting several projects", "src/app/(app)/projects/page.tsx", "StartMyDay"],
   ["what happened while you were away", "src/components/inbox/MorningBrief.tsx", "AwayReturnCard"],
-  ["missing AI tools", "src/components/redesign/compute/ComputeMachineCard.tsx", "MissingAiTools"],
+  ["missing AI tools", "src/components/compute/machine/MachineWork.tsx", "MissingAiTools"],
 ] as const) {
   assert.match(read(file), new RegExp(`<${mounted}\\b`), `${what}: ${file}`);
 }

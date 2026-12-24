@@ -221,6 +221,7 @@ export async function POST(req: NextRequest) {
       bootedAtMs,
       channel,
       openTabs: openTabsNow,
+      computer: machineId,
     }).catch((err) => console.error("[runtime-state] runner-restart close failed:", err));
   }
 

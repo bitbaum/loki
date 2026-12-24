@@ -8,6 +8,14 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **Every computer has a name and a page of its own.** {#machine-profiles}
+  Loki names a computer by what it is, "Dell Latitude 5420", or by the name
+  you give it, and uses that name everywhere. Its page says how it is doing,
+  what runs on it, and what it is made of, also while it is off. Loki never
+  reads a serial number, an address or your user name.
+- **Compute starts with your machines.** {#compute-cards}
+  One card for each, with room left on disk and in memory. Add a computer
+  shows three steps and waits with you until the new one appears.
 - **Work that runs for nothing is said while it runs.** {#waste-now}
   The same check running twice, a check repeating one that passed on the same
   files, or a computer at full load with work behind it: one line in the Inbox

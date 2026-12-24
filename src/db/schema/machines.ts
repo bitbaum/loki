@@ -1,5 +1,6 @@
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import type { MachineInfo } from "@/lib/machine-info";
+import type { MachineProfile } from "@/lib/machines/profile";
 import { jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
@@ -18,7 +19,13 @@ export const machines = pgTable(
     /** Minted by the runner, or `legacy:<channel>` for a runner that sends none. */
     machineId: text("machine_id").notNull(),
     channel: text("channel").notNull(),
+    /** The name the machine gives itself (its host name), from each heartbeat. */
     name: text("name"),
+    /** The name and note the person gave it; no heartbeat ever writes them. */
+    displayName: text("display_name"),
+    note: text("note"),
+    /** What it is made of; kept when a later heartbeat does not say. */
+    profile: jsonb("profile").$type<MachineProfile>(),
     runnerVersion: text("runner_version"),
     /** The machine's own readings at its last heartbeat. */
     info: jsonb("info").$type<MachineInfo>(),

@@ -10,7 +10,8 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { listRecentRuns, listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { aiToolName } from "@/lib/prd-build/tool-name";
-import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
+import { machineNameFor, ranOnName } from "@/lib/machine-name";
+import { loadMachineNames } from "@/lib/machine-names-load";
 import { modelLabel } from "@/lib/claude-transcript";
 import { openRunsOf } from "./open-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -28,13 +29,14 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
   const operator = isOperatorId(userId);
-  const [snapshots, presence, runs, open, starts, alerts] = await Promise.all([
+  const [snapshots, presence, runs, open, starts, names, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
     // A window of zero: the open runs and nothing else.
     listRunsForSessionIndex(userId, 0).catch(() => []),
     listWaitingStarts(userId, now.getTime()).catch(() => []),
+    loadMachineNames(userId),
     // Platform's checks on the server reach Loki as the operator's alerts
     // (POST /api/notify/box). They are facts about Loki Cloud, and only the
     // operator's to see.
@@ -69,6 +71,11 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
     return machineStatusOf(snapshot, {
       connected: row.channel === "cloud" ? presence.cloud : presence.local,
       now,
+      name: ranOnName(names, {
+        channel: row.channel,
+        hostname: row.machine?.hostname,
+        computer: row.machine?.capacity?.machine_id,
+      }),
       aiToolNames: AI_TOOL_NAMES,
       outOfQuota,
       platform: row.channel === "cloud" ? platform : null,
@@ -80,11 +87,10 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       Number(b.channel === "cloud") - Number(a.channel === "cloud") ||
       (a.name ?? "￿").localeCompare(b.name ?? "￿"),
   );
-  const names = machineNamesFrom(machines);
   return {
     machines,
     readAt: now.toISOString(),
-    openRuns: openRunsOf(open, now.getTime()),
+    openRuns: openRunsOf(open, now.getTime(), names),
     queued: starts.map((s) => ({
       id: s.id,
       tab: s.tab,
@@ -97,6 +103,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       askedAt: s.askedAt,
       line: s.line,
     })),
+    names,
     viewer: operator ? "owner" : "member",
   };
 }

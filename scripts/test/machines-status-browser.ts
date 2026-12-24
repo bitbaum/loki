@@ -102,10 +102,39 @@ const cloud = machineStatusOf(
   { connected: false, now },
 );
 const clock = (iso: string) => new Date(iso).toISOString().slice(11, 16);
+const about = {
+  key: "legacy:local",
+  look: "laptop",
+  kind: "Laptop",
+  chosen: null as string | null,
+  note: null as string | null,
+  firstSeen: ago(90 * 86_400_000),
+  isNew: false,
+  groups: [
+    {
+      title: "What it is",
+      facts: [
+        { label: "Model", value: "Dell Latitude E7470" },
+        { label: "Its own name", value: "g-latitudee7470" },
+      ],
+    },
+    {
+      title: "Inside",
+      facts: [{ label: "Processor", value: "Intel Core i5-6300U · 2 cores, 4 threads" }],
+    },
+  ],
+  missing: null,
+  battery: "61%, not plugged in",
+  desktop: { version: "0.8.77", latest: "0.8.96", behind: true },
+  canName: true,
+  canRemove: true,
+};
 const card = {
   id: "local",
+  about,
+  stateLine: "Working on 1 session",
   name: laptop.name,
-  kind: "Computer · Loki Desktop",
+  kind: "Laptop",
   online: laptop.on,
   gpus: [],
   takesWork: laptop.takesWork,
@@ -184,6 +213,8 @@ const card = {
 };
 const cloudCard = {
   id: "cloud",
+  about: { ...about, key: "cloud", look: "cloud", kind: null, groups: [], canRemove: false },
+  stateLine: "On",
   name: "Loki Cloud",
   kind: "Server · Falkenstein, Germany",
   online: cloud.on,
@@ -226,6 +257,7 @@ const cloudCard = {
 const otherCard = {
   ...card,
   computer: "aaaaaaaa-1",
+  about: { ...about, key: "aaaaaaaa-1", isNew: false },
   name: "old-laptop",
   online: false,
   takesWork: false,
@@ -278,11 +310,13 @@ async function main() {
     entry: `import{MachineCardView}from'./src/components/machines/MachineCardView';
             import{SidebarMachines}from'./src/components/shell/sidebar/SidebarMachines';
             import{MachinesView}from'./src/components/machines/MachinesView';
+            import{MachineProfilePage}from'./src/components/compute/machine/MachineProfilePage';
             import{ComputeAiView}from'./src/components/machines/ComputeAiView';
             import{SpeedPanel}from'./src/components/machines/SpeedPanel';
             import{Laptop}from'lucide-react';
             window.stage={
               list:()=><MachinesView/>,
+              profile:(p)=><MachineProfilePage key={p.id} machineKey={p.id}/>,
               ai:()=><ComputeAiView subscriptions={[{id:"1",name:"Example plan",status:"active"}]}/>,
               speed:()=><SpeedPanel/>,
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
@@ -399,52 +433,26 @@ async function main() {
       }
       // ── The list (PRD 7.1) ────────────────────────────────────────────────
       await stage.mount(page, "list");
-      await page.locator(".ui-mrow").first().waitFor();
+      await page.locator(".ui-mtile").first().waitFor();
       const list = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
-      assert.match(list, /Loki · Redesign/);
-      // One quiet line for the most useful next step, named by machine.
-      assert.match(list, /g-latitudee7470: Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
-      // Another computer says when it was last heard, in words.
-      assert.match(list, /old-laptop Computer · Loki Desktop Off · 3d ago/);
-      // Groups in a fixed order, each with its count.
+      // The machines come first, each by its name with on or off, then what runs.
       assert.ok(list.indexOf("Computers 2") < list.indexOf("Servers 1"));
-      assert.match(list, /g-latitudee7470 Computer · Loki Desktop/);
-      assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
-      // Each session: what it is, its AI tool and its state; it opens in the Terminal.
-      assert.match(list, /Loki · Redesign .*Working/);
-      assert.match(list, /loki live-site change/);
-      assert.ok(
-        (list.match(/loki live-site change/g) ?? []).length >= 1,
-        `${view.name}: a Loki Cloud session title is shown`,
-      );
+      assert.ok(list.indexOf("Servers 1") < list.indexOf("Right now"));
+      const tile = page.getByRole("region", { name: "g-latitudee7470" });
+      const tileText = (await tile.innerText()).replace(/\s+/g, " ");
+      assert.match(tileText, /Working on 1 session/);
+      // The two numbers that matter, as measured; what it needs in a few words.
+      assert.match(tileText, /Disk 6\.7 GB free of 233 GB/);
+      assert.match(tileText, /Memory 13 GB free of 31 GB/);
+      assert.match(tileText, /Disk 97% full, 6\.7 GB free$/);
+      assert.doesNotMatch(tileText, /Swap|Claude/, "the rest is on its own page");
       assert.equal(
-        (
-          (await page.locator(".ui-mrow").filter({ hasText: "Loki Cloud" }).innerText()).match(
-            /loki live-site change/g,
-          ) ?? []
-        ).length,
-        1,
-        `${view.name}: a Loki Cloud session title is shown once on its card`,
+        await tile.getByRole("link").getAttribute("href"),
+        "/compute/machines/legacy%3Alocal",
       );
-      assert.doesNotMatch(
-        list,
-        /loki live-site change · loki live-site change/,
-        `${view.name}: the title is not doubled`,
-      );
-      assert.doesNotMatch(
-        list,
-        /sessions are working in/,
-        `${view.name}: waiting sessions are not called working`,
-      );
-      assert.match(list, /Waiting for your answer/);
-      const session = page.locator(".ui-mrow-session").first();
-      assert.match(
-        (await session.getAttribute("href")) ?? "",
-        /^\/terminal\?source=machine&tab=loki/,
-      );
-      // Disk, memory and swap as measured, with a meter; a reading not sent says so.
-      assert.match(list, /Disk 6\.7 GB free of 233 GB/);
-      assert.match(list, /Memory 13 GB free of 31 GB/);
+      // Another computer says when it was last heard, in words.
+      assert.match(list, /old-laptop Off · 3d ago/);
+      // A reading not sent says so, and is no empty bar.
       assert.match(list, /Disk Not reported/);
       assert.ok((await page.locator(".ui-mrow-bar-missing").count()) >= 1);
       assert.equal(
@@ -452,9 +460,19 @@ async function main() {
         "97",
       );
       assert.doesNotMatch(list, /Your computer|This computer|engine/i);
-      assert.deepEqual(
-        await smallTapTargets(page, ".ui-mrow-head, .ui-mrow-session, .ui-btn-primary"),
-        [],
+      // The whole card is the link: a tap on its middle opens the machine.
+      assert.ok(
+        await tile.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          el.scrollIntoView({ block: "center" });
+          const now = el.getBoundingClientRect();
+          return Boolean(
+            document
+              .elementFromPoint(now.x + box.width / 2, now.y + box.height / 2)
+              ?.closest(".ui-mtile-link"),
+          );
+        }),
+        `${view.name}: the middle of the card opens it`,
       );
       assert.ok(
         (await page.evaluate(
@@ -473,41 +491,11 @@ async function main() {
       // The one group named while empty: a quiet line, with no price on it.
       assert.match(list, /GPUs/);
       assert.match(list, /none yet|Could add a GPU/);
-      // Opening a machine shows its AI tools.
-      await page.locator(".ui-mrow-head").first().click();
-      await page.getByRole("button", { name: "Check AI tools now" }).waitFor();
-      const detail = (await page.getByRole("dialog").innerText()).replace(/\s+/g, " ");
-      assert.match(detail, /Claude Code/);
-      assert.match(detail, /Codex/);
-      assert.match(detail, /Paid by is how the tool is signed in/);
-      assert.equal(
-        await page
-          .getByRole("dialog")
-          .getByRole("link", { name: "Models and prices" })
-          .getAttribute("href"),
-        "/models",
-      );
-      if (walk12)
-        await page.screenshot({
-          path: path.join(walk12, `machine-open-${view.name}.png`),
-          fullPage: true,
-        });
-      await page.getByRole("button", { name: "Close" }).click();
-      // The other computer opens as itself; off, it offers no check that
-      // nothing would answer.
-      await page.locator(".ui-mrow-head").nth(1).click();
-      const other = page.getByRole("dialog", { name: "old-laptop" });
-      await other
-        .getByText("It is off, so nothing can be checked now.", { exact: false })
-        .waitFor();
-      assert.equal(await other.getByRole("button", { name: "Check AI tools now" }).count(), 0);
-      await page.getByRole("button", { name: "Close" }).click();
-
       // Where work would go now: the rule's own sentence, and a job that waits
       // says so in words (docs/architecture/compute-many-machines.md, phase 0).
       const placed = page.locator('[data-placement="coding-session"]');
       await placed.waitFor();
-      assert.match(await page.locator("body").innerText(), /Next job/);
+      assert.match(await page.locator("body").innerText(), /Next work goes to/);
       assert.ok((await page.locator("[data-placement]").count()) >= 1);
       assert.ok(
         await page.evaluate(
@@ -520,6 +508,63 @@ async function main() {
           path: path.join(WALK_DIR, "placement-" + view.name + ".png"),
           fullPage: true,
         });
+
+      // ── One machine's page ────────────────────────────────────────────────
+      await stage.mount(page, "profile", { id: "legacy:local" });
+      await page.getByRole("button", { name: "Check AI tools now" }).waitFor();
+      const profile = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
+      assert.match(profile, /Working on 1 session/);
+      assert.match(profile, /Swap 96% used/);
+      assert.match(profile, /Battery 61%, not plugged in/);
+      assert.match(profile, /Processor Intel Core i5-6300U · 2 cores, 4 threads/);
+      assert.match(profile, /Loki Desktop 0\.8\.77, 0\.8\.96 is out/);
+      assert.match(profile, /Loki · Redesign .*Working/);
+      assert.match(profile, /Codex/);
+      assert.match(profile, /Paid by is how the tool is signed in/);
+      assert.match(
+        (await page.locator(".ui-mrow-session").first().getAttribute("href")) ?? "",
+        /^\/terminal\?source=machine&tab=loki/,
+      );
+      assert.deepEqual(
+        await smallTapTargets(page, ".ui-mrow-session, .ui-btn-primary, .ui-btn-secondary"),
+        [],
+      );
+      const fits = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        );
+      assert.ok(await fits(), `${view.name}: the profile does not scroll sideways`);
+      if (walk12)
+        await page.screenshot({
+          path: path.join(walk12, `machine-profile-${view.name}.png`),
+          fullPage: true,
+        });
+      // Removing asks first, and says what goes and what stays.
+      const asked: string[] = [];
+      await page.route("**/api/machines/legacy%3Alocal", (route) => {
+        const req = route.request();
+        asked.push(`${req.method()} ${req.postData() ?? ""}`.trim());
+        return route.fulfill({ json: { ok: true } });
+      });
+      await page.getByRole("button", { name: "Remove this machine" }).click();
+      await page.getByText(/Nothing on the machine itself is deleted/).waitFor();
+      assert.deepEqual(asked, [], "nothing is removed by the first press");
+      await page.getByRole("button", { name: "Cancel" }).click();
+      // Its name is changed where it stands.
+      await page.getByRole("button", { name: "Rename" }).click();
+      await page.getByLabel(/^Name/).fill("Kitchen");
+      assert.ok(await fits(), `${view.name}: the name field does not scroll sideways`);
+      await page.getByRole("button", { name: "Save" }).click();
+      await page.getByRole("button", { name: "Rename" }).waitFor();
+      assert.deepEqual(asked, ['PATCH {"name":"Kitchen","note":null}']);
+      // Off, it keeps its page, and offers no check that nothing would answer.
+      await stage.mount(page, "profile", { id: "aaaaaaaa-1" });
+      await page.getByText("It is off. This is what it last said.").waitFor();
+      assert.equal(await page.getByRole("button", { name: "Check AI tools now" }).count(), 0);
+      assert.match(await page.locator("#app").innerText(), /Intel Core i5-6300U/);
+      // One that is gone says so.
+      await stage.mount(page, "profile", { id: "zzzzzzzz-9" });
+      await page.getByText("This machine is not on your account").waitFor();
 
       await stage.mount(page, "ai", {});
       await page.getByText("Example plan", { exact: false }).waitFor();

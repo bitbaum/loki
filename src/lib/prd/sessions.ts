@@ -14,6 +14,12 @@
  *
  * Pure: it is given rows and the PRD's item IDs.
  */
+import {
+  DEFAULT_MACHINE_NAMES,
+  ranOnName,
+  type MachineNames,
+  type RanOn,
+} from "@/lib/machine-name";
 import type { PrdSession } from "./status";
 
 /** The handoff columns of a `project_states` row this needs. */
@@ -229,7 +235,7 @@ export function sessionsFromRuns(
       lastProgressAt?: string | null;
       oneOffChannel?: string | null;
       /** The machine that took the run, recorded when its runner acknowledged it. */
-      ranOn?: { channel?: string | null; hostname?: string | null } | null;
+      ranOn?: RanOn | null;
     } | null;
   }>,
   input: {
@@ -237,6 +243,8 @@ export function sessionsFromRuns(
     /** AI tool and machine names, as a person reads them. */
     aiToolNames: Readonly<Record<string, string>>;
     machineName: (channel: string) => string;
+    /** Every machine by its id and host name, for one written down on the run. */
+    names?: MachineNames;
     /** Is that builder connected now? Absent when the caller did not look. */
     machineOnline?: (channel: string) => boolean;
     now: number;
@@ -282,9 +290,10 @@ export function sessionsFromRuns(
       machine:
         channel === null
           ? null
-          : channel !== "cloud" && ranOn?.hostname
-            ? ranOn.hostname
-            : input.machineName(channel),
+          : ((channel === "cloud"
+              ? null
+              : ranOnName(input.names ?? DEFAULT_MACHINE_NAMES, ranOn)) ??
+            input.machineName(channel)),
       lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
       claimedDone: false,
       ...(channel && input.machineOnline && !input.machineOnline(channel)

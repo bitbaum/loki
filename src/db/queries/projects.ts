@@ -41,7 +41,7 @@ import { placeInLine } from "@/lib/queue-wait";
 import type { ProjectRunNow } from "@/lib/project-list-line";
 import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
-import { LOKI_CLOUD } from "@/lib/status/model";
+import { loadMachineNames } from "@/lib/machine-names-load";
 
 export const RECENT_INTERACTION_LIMIT = 5;
 
@@ -546,7 +546,7 @@ export async function getProjectsRunNow(
   const started = runs.filter((r) => !waits[r.id]);
   const open = workingSessions(started, {
     aiTools: Object.fromEntries(PROVIDERS.map((p) => [p.id, p.label])),
-    cloud: LOKI_CLOUD,
+    machines: await loadMachineNames(userId),
   });
   const working: Record<string, WorkingSession> = {};
   for (const [id, session] of Object.entries(open))

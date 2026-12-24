@@ -162,7 +162,7 @@ export function suggestionsFor(
         level,
         text: f.canClean
           ? `${reading} · leftover session worktrees and regenerable caches are the first things to clear. Nothing is deleted until you say so.`
-          : `${reading} · Loki cannot clean this machine; see what is taking space`,
+          : `${reading} · empty the trash and remove downloads you no longer need. Once Loki Desktop on it is up to date, Loki can make room for you.`,
         action: f.canClean ? "clean" : "see-space",
       });
     }

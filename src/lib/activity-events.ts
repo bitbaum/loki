@@ -14,6 +14,7 @@
 
 import { getAdapterLabel, getIntentLabel } from "@/config/control-intents";
 import { promptDisplay, runStatus, type PromptDisplay } from "@/lib/activity-status";
+import { ranOnName, type MachineNames } from "@/lib/machine-name";
 import type { StatusTone } from "@/lib/constants/statuses";
 import { openRunSignalsFromPayload, openRunState } from "@/lib/open-run-state";
 
@@ -114,7 +115,7 @@ export type RunSource = {
 };
 
 /** Where a run ran: the channel, and the machine's own name when recorded. */
-export type ActivityMachine = { channel: string; hostname: string | null };
+export type ActivityMachine = { channel: string; hostname: string | null; computer?: string };
 
 function machineOf(payload: RunSource["payload"]): ActivityMachine | null {
   const ranOn = payload?.ranOn;
@@ -122,6 +123,7 @@ function machineOf(payload: RunSource["payload"]): ActivityMachine | null {
     return {
       channel: ranOn.channel,
       hostname: typeof ranOn.hostname === "string" && ranOn.hostname ? ranOn.hostname : null,
+      ...(typeof ranOn.computer === "string" ? { computer: ranOn.computer } : {}),
     };
   }
   return typeof payload?.oneOffChannel === "string"
@@ -516,13 +518,12 @@ export function collapseRepeats(
  */
 export function eventWhere(
   event: Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">,
-  names: { cloud: string; local: string },
+  names: MachineNames,
 ): string {
   if (event.isLocalChat) return event.agentLabel;
   // A missing machine is not filled in, and it is not repeated on every row.
   if (!event.machine) return event.agentLabel;
-  const machine =
-    event.machine.channel === "cloud" ? names.cloud : (event.machine.hostname ?? names.local);
+  const machine = ranOnName(names, event.machine) ?? names.local;
   return `${event.agentLabel} · ${machine}`;
 }
 
@@ -533,10 +534,10 @@ export function eventWhere(
  */
 export function eventMachineName(
   event: Pick<ActivityEvent, "machine" | "isLocalChat">,
-  names: { cloud: string; local: string },
+  names: MachineNames,
 ): string | null {
   if (event.isLocalChat || !event.machine) return null;
-  return event.machine.channel === "cloud" ? names.cloud : (event.machine.hostname ?? names.local);
+  return ranOnName(names, event.machine) ?? names.local;
 }
 
 /** The filter value that means "the machine was not recorded". */
@@ -558,7 +559,7 @@ type WhereOption = { value: string; label: string; count: number };
  */
 export function whereOptions(
   events: readonly Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">[],
-  names: { cloud: string; local: string },
+  names: MachineNames,
 ): { tools: WhereOption[]; machines: WhereOption[] } {
   const tools = new Map<string, number>();
   const machines = new Map<string, number>();
@@ -587,7 +588,7 @@ export function whereOptions(
 /** The events of one AI tool, one machine, or both. A value that names nothing shows nothing. */
 export function filterByWhere<
   T extends Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">,
->(events: readonly T[], where: ActivityWhere, names: { cloud: string; local: string }): T[] {
+>(events: readonly T[], where: ActivityWhere, names: MachineNames): T[] {
   if (!where.tool && !where.machine) return [...events];
   return events.filter((event) => {
     if (where.tool && event.agentLabel !== where.tool) return false;

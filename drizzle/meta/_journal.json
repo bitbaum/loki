@@ -1212,6 +1212,13 @@
       "when": 1798131601000,
       "tag": "0172_key_resting",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798131604000,
+      "tag": "0175_machine_profiles",
+      "breakpoints": true
     }
   ]
 }
