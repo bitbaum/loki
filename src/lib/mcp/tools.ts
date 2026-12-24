@@ -27,6 +27,7 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import { mayPeekTab } from "@/lib/peek-access";
 import { plainSessionText } from "@/lib/session-screen";
 import { isShellTab } from "@/lib/shell-session";
@@ -464,6 +465,13 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         return toolError(
           `${String(body.error ?? "Project not found")}. Call loki_projects for the names Loki knows.`,
         );
+      }
+      // Kept, and somebody starts it: an answer, not an error.
+      if (isQueuedForLokiCode(body.code)) {
+        return text(`${String(body.error)} Nothing is running yet.`, {
+          mode: "queued",
+          queuedForLoki: true,
+        });
       }
       if (status >= 400 || body.ok === false) {
         const said = String(body.error ?? `Dispatch failed (${status})`);

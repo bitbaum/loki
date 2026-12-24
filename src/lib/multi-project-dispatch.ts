@@ -19,6 +19,8 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 import { APP_URL } from "@/config/brand";
 import { injectPrompt } from "@/lib/inject-core";
 import { refuseWithoutPlace } from "@/lib/no-place-check";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
+import { tellOwnerQueuedForLoki } from "@/lib/kickoff/queued-for-loki";
 import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
 import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 import type { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
@@ -47,10 +49,21 @@ export type ProjectTaskOutcome = {
   waitingOn?: Record<string, unknown>;
   /** Another AI tool than the project's own took it, and why. */
   agentNotice?: string;
+  /** Kept, not running: the account has no builder, so a person at Loki starts
+   *  it. Not a failure, and there is no run to follow yet. */
+  queuedForLoki?: boolean;
 };
 
 export type MultiDispatchResult =
-  | { ok: true; status: 200; results: ProjectTaskOutcome[]; sent: number; failed: number }
+  | {
+      ok: true;
+      status: 200;
+      results: ProjectTaskOutcome[];
+      sent: number;
+      failed: number;
+      /** Kept for a person at Loki to start: neither sent nor failed. */
+      saved: number;
+    }
   | {
       ok: false;
       status: 400 | 404 | 409 | 422;
@@ -121,6 +134,15 @@ export function projectTaskOutcome(
   project: string,
   { status, body }: { status: number; body: Record<string, unknown> },
 ): ProjectTaskOutcome {
+  if (isQueuedForLokiCode(body.code)) {
+    return {
+      project,
+      ok: true,
+      mode: "queued",
+      message: str(body.error),
+      queuedForLoki: true,
+    };
+  }
   const ok = status < 300;
   const runId = str(body.runId);
   const agentNotice = str(body.agentNotice);
@@ -240,6 +262,8 @@ export async function dispatchToProjects(
             ...(input.builderChannel ? { builderChannel: input.builderChannel } : {}),
             ...(input.whenBusy ? { whenBusy: input.whenBusy } : {}),
             ...(input.session ? { session: input.session } : {}),
+            // One request, so the operator hears of it once, below.
+            forLoki: "save",
           },
           userId,
         );
@@ -254,6 +278,20 @@ export async function dispatchToProjects(
     }),
   );
 
-  const sent = results.filter((r) => r.ok).length;
-  return { ok: true, status: 200, results, sent, failed: results.length - sent };
+  const waiting = targets.filter((_, i) => results[i].queuedForLoki);
+  await tellOwnerQueuedForLoki(
+    userId,
+    waiting.map((p) => ({ id: p.entityProjectId, name: p.name })),
+  );
+
+  const failed = results.filter((r) => !r.ok).length;
+  const saved = waiting.length;
+  return {
+    ok: true,
+    status: 200,
+    results,
+    sent: results.length - failed - saved,
+    failed,
+    saved,
+  };
 }

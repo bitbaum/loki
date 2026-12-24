@@ -10,6 +10,8 @@ import { logDebug } from "@/db/queries/debug-logs";
 import { dismissActiveAlertsByType } from "@/db/queries/alerts";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { dispatchStep } from "@/lib/kickoff/steps";
+import { injectPrompt } from "@/lib/inject-core";
+import { listQueuedBuilds } from "@/db/queries/queued-builds";
 
 export type TakeOverResult =
   | { ok: true; alreadyOwner: boolean; started: boolean; error?: string }
@@ -22,8 +24,10 @@ export type TakeOverResult =
  * transferProjectOwnership (the call the studio's client hand-over uses), which
  * leaves the person on it with an editor seat — their co-developer role. The
  * operator is made a member first because that call hands a project to a
- * member. Then "Start build" re-sends the saved kickoff as the operator's OWN
- * work, which routes to the operator's normal sandboxed cloud lane.
+ * member. Then "Start build" sends what the person asked for, as the
+ * operator's OWN work, which routes to the operator's normal sandboxed cloud
+ * lane: the task they wrote when one was saved, the project's first build
+ * otherwise.
  * Owner-only, audited in debug_logs, idempotent: a project already the
  * operator's is not moved again, and starting twice is the usual "queued".
  */
@@ -37,6 +41,11 @@ export async function takeOverQueuedProject(
   // The operator has no access yet, so read the owner from the row itself.
   const mine = await getProjectAccess(operatorId, projectId);
   let alreadyOwner = mine?.role === "owner";
+  // Read before the project moves: afterwards the request belongs to an
+  // account that no longer owns it, and the list leaves it out.
+  const asked = alreadyOwner
+    ? null
+    : ((await listQueuedBuilds().catch(() => [])).find((b) => b.projectId === projectId) ?? null);
   if (!alreadyOwner) {
     const [row] = await db
       .select({ owner: userProjects.userId })
@@ -58,7 +67,17 @@ export async function takeOverQueuedProject(
     alreadyOwner = false;
   }
 
-  const started = await dispatchStep(operatorId, projectId, { kind: "kickoff" });
+  const started = asked?.prompt
+    ? await injectPrompt(
+        {
+          tab: asked.projectName,
+          projectId,
+          allowHostedFallback: false,
+          customPrompt: asked.prompt,
+        },
+        operatorId,
+      )
+    : await dispatchStep(operatorId, projectId, { kind: "kickoff" });
   await dismissActiveAlertsByType(operatorId, "queued_build").catch(() => 0);
   const ok = started.body.ok === true;
   return {

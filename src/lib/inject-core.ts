@@ -9,7 +9,11 @@
  *
  * This path is autopilot-critical — keep it behavior-preserving.
  */
-import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
+import {
+  classifyExecutionFailure,
+  EXECUTION_STATUS,
+  isQueuedForLoki,
+} from "@/lib/execution-status";
 import { profileJob } from "@/lib/autopilot-routing";
 import { routeForJob, type RoutedJob } from "@/lib/route-for-job";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
@@ -81,6 +85,7 @@ import { getOpenEscalationBlock } from "@/db/queries/run-escalations";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { findInjectProject } from "@/lib/inject-project";
 import { refuseWithoutPlace } from "@/lib/no-place-check";
+import { tellOwnerQueuedForLoki } from "@/lib/kickoff/queued-for-loki";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { isOperatorId } from "@/lib/auth/operator";
 import { DEMO_DENIAL_COPY } from "@/config/demo";
@@ -155,6 +160,15 @@ export type InjectParams = {
    * when it cannot have a lane of its own. Default: the shared session.
    */
   session?: DispatchSession;
+  /**
+   * What happens when this account has no builder and a person at Loki starts
+   * the work (execution-status "queued-for-loki"). The words are kept and the
+   * operator is told, by default whenever a person waits for the outcome
+   * (`notifyOnClose`). "save": kept only, for a caller that sends one request
+   * to several projects and tells the operator once. "leave": the caller does
+   * both itself.
+   */
+  forLoki?: "save-and-tell" | "save" | "leave";
 };
 
 export type InjectResult = { status: number; body: Record<string, unknown> };
@@ -609,6 +623,34 @@ function recordInjectFailure(
   };
 }
 
+/**
+ * "Saved" has to be true: a refused dispatch left only its run, and the words
+ * the person wrote were in no list anyone could start it from. False when
+ * they could not be kept.
+ */
+async function saveForLoki(userId: string, ctx: OutcomeContext): Promise<boolean> {
+  if (!ctx.runId) return false;
+  try {
+    await insertPromptHistory(userId, {
+      projectId: ctx.projectId,
+      projectKey: ctx.canonical,
+      projectPath: ctx.resolvedProjectPath,
+      adapter: ctx.eventAdapter,
+      intent: ctx.eventIntent ?? "custom",
+      customPrompt: ctx.displayPrompt ?? ctx.customPrompt ?? null,
+      runId: ctx.runId,
+      resolvedPrompt: ctx.displayPrompt ?? ctx.prompt,
+    });
+    return true;
+  } catch (err) {
+    console.error("[inject] saving a request for Loki failed:", err);
+    return false;
+  }
+}
+
+const NOT_SAVED_LINE =
+  "Loki could not save this, so nobody will start it. Send it again in a moment.";
+
 /** Everything a delivered dispatch leaves behind: prompt history, the direct-mode
  *  delivery stamp and runtime row, the lifecycle events, and the audit row. */
 function recordInjectSuccess(
@@ -856,6 +898,17 @@ async function executeAndReport(
   );
 
   if (!result.ok) {
+    const forLoki = isQueuedForLoki(result.error);
+    // A close or a stop has nothing to keep: there is no session to act on.
+    const saving = forLoki && !isLifecycle && params.forLoki !== "leave";
+    if (saving && !(await saveForLoki(userId, outcome))) {
+      if (runId)
+        await closeRunUndelivered(runId, userId, NOT_SAVED_LINE, {
+          notify: false,
+          ladder: false,
+        }).catch((err) => console.error("[inject] close unsaved run failed:", err));
+      return { status: 503, body: { ok: false, error: NOT_SAVED_LINE, code: "not-saved" } };
+    }
     // The run was opened as WAITING before delivery was tried. Left open, a
     // refused dispatch read as work in line forever: on the live site
     // (2026-10-15) an account with no builder piled up six "waiting" runs, and
@@ -866,9 +919,12 @@ async function executeAndReport(
         // "No free lane for a fresh session" is a choice the caller can
         // retry, not a sign the project is failing: four of them used to
         // reach the human rung and page the owner, with no agent ever run.
-        ladder: (result as { code?: string }).code !== "fresh-session-unavailable",
+        // Nor is work that waits for a person at Loki.
+        ladder: !forLoki && (result as { code?: string }).code !== "fresh-session-unavailable",
       }).catch((err) => console.error("[inject] close refused run failed:", err));
     }
+    if (saving && (params.forLoki ?? (params.notifyOnClose ? "save-and-tell" : "save")) !== "save")
+      await tellOwnerQueuedForLoki(userId, [{ id: projectId, name: canonical }]);
     return recordInjectFailure(userId, result, outcome);
   }
 

@@ -192,13 +192,13 @@ assert.match(
 
 const queuedCard = readFileSync("src/components/control/HomeQueued.tsx", "utf8");
 assert.ok(
-  !/Loki will start|Queued for Loki/.test(queuedCard),
+  !/Loki will start|A person at Loki|Queued for Loki/.test(queuedCard),
   "HomeQueued writes its own copy of the status's words",
 );
 
 const kickoff = readFileSync("src/components/projects/ProjectKickoff.tsx", "utf8");
 assert.ok(
-  !/Loki will start this for you/.test(kickoff),
+  !/Loki will start this for you|A person at Loki starts it/.test(kickoff),
   "ProjectKickoff has its own copy of the queued line again",
 );
 assert.match(kickoff, /EXECUTION_STATUS\["queued-for-loki"\]/);

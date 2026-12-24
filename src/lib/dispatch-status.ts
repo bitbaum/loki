@@ -5,6 +5,7 @@ import { EXECUTOR_COPY } from "@/config/executor-copy";
 import type { StatusTone, BuilderChannel } from "@/lib/constants/statuses";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import { AGENT_LABELS } from "@/lib/agent-labels";
+import { EXECUTION_STATUS } from "@/lib/execution-status";
 import { BUILDER_UPDATING_LABEL, BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
 import { RUN_IDLE_RELEASE_MINUTES } from "@/lib/run-progress";
 
@@ -547,6 +548,7 @@ export type MultiDispatchAttempt = {
   skipped?: boolean;
   reason?: string;
   mode?: string | null;
+  queuedForLoki?: boolean;
 };
 
 export type MultiDispatchView = {
@@ -574,7 +576,15 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
   if (total === 0) {
     return { label: "Nothing to dispatch", tone: "neutral", primaryProject: null };
   }
-  if (started.length === 0) {
+  const saved = attempts.filter((a) => a.queuedForLoki).length;
+  if (started.length === 0 && saved === total) {
+    return {
+      label: EXECUTION_STATUS["queued-for-loki"].label,
+      tone: "neutral",
+      primaryProject: null,
+    };
+  }
+  if (started.length === 0 && saved === 0) {
     return {
       label: `Dispatch failed — 0 of ${total} started`,
       tone: "negative",
@@ -582,8 +592,13 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
     };
   }
   if (started.length < total) {
+    const skipped = total - started.length - saved;
+    const rest = [
+      saved > 0 ? `${saved} saved for Loki` : null,
+      skipped > 0 ? `${skipped} skipped` : null,
+    ].filter(Boolean);
     return {
-      label: `Started ${started.length} of ${total} — ${total - started.length} skipped`,
+      label: `Started ${started.length} of ${total} — ${rest.join(", ")}`,
       tone: "warning",
       primaryProject,
     };

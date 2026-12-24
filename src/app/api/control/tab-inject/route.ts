@@ -22,6 +22,7 @@ import {
   resolveQueuedExecution,
 } from "@/lib/execution-access";
 import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import {
   DEFAULT_ADAPTER_ID,
   ORCHESTRATION_ADAPTER_IDS,
@@ -359,6 +360,7 @@ export async function POST(req: NextRequest) {
         ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
         customPrompt: promptWithAttachments,
         ...(staged.images.length > 0 ? { attachments: staged.images } : {}),
+        forLoki: "save-and-tell",
       },
       userId,
     );
@@ -475,6 +477,21 @@ export async function POST(req: NextRequest) {
     offlineFallback: project ? offlineFallbackChannel(project) : null,
   });
   if (!execution.ok) {
+    // No builder on this account: the inject core keeps the words and tells
+    // the operator, so "Saved" is true here too.
+    if (project && isQueuedForLokiCode(execution.code)) {
+      const { status, body } = await injectPrompt(
+        {
+          tab: project.name,
+          ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
+          customPrompt: prompt,
+          adapter,
+          forLoki: "save-and-tell",
+        },
+        userId,
+      );
+      return NextResponse.json(body, { status });
+    }
     return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
   }
   const reroutedFrom = execution.reroutedFrom ?? null;
