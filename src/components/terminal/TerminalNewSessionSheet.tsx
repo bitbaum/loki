@@ -24,7 +24,6 @@ export function TerminalNewSessionSheet({
       className="ui-sheet"
       labelledBy="new-session-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <TerminalLaunch
           {...launch}

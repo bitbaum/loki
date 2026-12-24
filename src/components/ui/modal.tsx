@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SheetGrip } from "./sheet-grip";
 import { useOverlayLock } from "@/hooks/use-overlay-lock";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
@@ -75,6 +76,7 @@ export function Modal({
           className,
         )}
       >
+        {position === "bottom-mobile" && !disableClose && <SheetGrip onClose={onClose} />}
         {children}
       </div>
     </div>

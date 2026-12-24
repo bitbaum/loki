@@ -77,7 +77,6 @@ export function ControlSettingsSheet({
       className="ui-sheet"
       labelledBy="control-settings-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         {/* The sheet had no title: it opened on "Autopilot / On" with nothing
             saying what this was (2026-11-12). */}

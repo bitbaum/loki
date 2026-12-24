@@ -130,7 +130,6 @@ export function HomeComposer({
           className="ui-sheet"
           labelledBy="home-project-title"
         >
-          <div className="ui-sheet-grip" aria-hidden="true" />
           <div className="ui-sheet-body">
             <h2 id="home-project-title" className="ui-sheet-label">
               Build in

@@ -60,7 +60,7 @@ export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
       type="button"
       data-fc-place="host"
       onClick={() => openFeedback(() => router.push("/support"))}
-      className="ui-topbar-btn"
+      className="ui-topbar-btn ui-topbar-wide-only"
       aria-label={label}
       title={label}
     >

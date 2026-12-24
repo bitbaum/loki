@@ -290,7 +290,6 @@ export function SessionInfo({
             className="ui-sheet"
             labelledBy="session-info-title"
           >
-            <div className="ui-sheet-grip" aria-hidden="true" />
             <div className="ui-sheet-body">
               <h2 id="session-info-title" className="sr-only">
                 This session

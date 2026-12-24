@@ -85,7 +85,6 @@ export function ShellPinSheet({ shell }: { shell: PlainShellControl }) {
       className="ui-sheet"
       labelledBy="shell-pin-title"
     >
-      <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <h2 id="shell-pin-title" className="ui-section-heading">
           Unlock the shell

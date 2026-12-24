@@ -11,7 +11,8 @@
  * START_APP=3100         seeds the showcase account and starts the built app on
  *                        that port, with a secret of its own for this run.
  * ROUTES=inbox,projects  photographs only the named pages.
- * THEME=dark|light       default dark, the owner's.
+ * WIDTHS=390,1440        the widths, default 390 and 1920.
+ * THEMES=dark,light      default dark, the owner's. Light pictures end in -light.
  *
  * For each page: <name>-<width>.png (first screen), <name>-<width>-full.png,
  * <name>-<width>.txt (the words on it) and a row in report.json with sideways
@@ -34,10 +35,12 @@ const BASE = (
   START_PORT ? `http://127.0.0.1:${START_PORT}` : (process.env.BASE ?? "http://127.0.0.1:3000")
 ).replace(/\/$/, "");
 const OUT = process.env.OUT ?? "shots";
-const THEME = process.env.THEME === "light" ? "light" : "dark";
+const THEMES = (process.env.THEMES || "dark")
+  .split(",")
+  .map((t): "light" | "dark" => (t.trim() === "light" ? "light" : "dark"));
 const EMAIL = "owner@loki.local";
 const PASSWORD = "showcase-owner";
-const WIDTHS = [390, 1920] as const;
+const WIDTHS = (process.env.WIDTHS || "390,1920").split(",").map(Number);
 const WORKERS = Number(process.env.SHOTS_PARALLEL ?? 4);
 
 type As = "owner" | "unlocked" | "visitor";
@@ -137,6 +140,14 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
       ["admin-deck", "/admin/presentations/investors"],
       ["new-site", "/sites/new"],
       ["unlock", "/unlock"],
+      ["compute-more", "/compute/more"],
+      ["project-watch", project && `/projects/${project}/watch`],
+      ["project-workbench", project && `/projects/${project}/workbench`],
+      ["project-walkthrough", project && `/projects/${project}/walkthrough`],
+      ["project-send-code", project && `/projects/${project}/send-code`],
+      ["onboarding", "/onboarding"],
+      ["setup", "/setup"],
+      ["sign-out", "/sign-out"],
     ];
     const privateArea: [string, string | undefined][] = [
       ["private", "/private"],
@@ -234,6 +245,7 @@ type Row = {
   name: string;
   route: string;
   width: number;
+  theme: "light" | "dark";
   landedOn?: string;
   sideways?: number;
   /** Words cut off at the right edge, with where they end. */
@@ -288,8 +300,11 @@ async function main() {
 
 async function photograph() {
   const { shots: all, ownerId } = await pages();
-  const only = process.env.ROUTES?.split(",").map((s) => s.trim());
-  const shots = only ? all.filter((s) => only.includes(s.name)) : all;
+  const only = process.env.ROUTES?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const shots = only?.length ? all.filter((s) => only.includes(s.name)) : all;
+  fs.writeFileSync(path.join(OUT, "order.json"), JSON.stringify(shots.map((s) => s.name)));
   const browser = await chromium.launch();
 
   const login = await browser.newContext();
@@ -318,21 +333,25 @@ async function photograph() {
     visitor: undefined,
   };
 
-  const jobs = shots.flatMap((shot) => WIDTHS.map((width) => ({ shot, width })));
+  const jobs = shots.flatMap((shot) =>
+    WIDTHS.flatMap((width) => THEMES.map((theme) => ({ shot, width, theme }))),
+  );
   const report: Row[] = [];
 
   const work = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { shot, width } = job;
+      const { shot, width, theme } = job;
+      // The phone's layout ends at 1024px (--breakpoint-md); a tablet is touched too.
       const phone = width < 768;
-      const file = path.join(OUT, `${shot.name}-${width}`);
-      const row: Row = { name: shot.name, route: shot.route.split("?token=")[0], width };
+      const touch = width < 1024;
+      const file = path.join(OUT, `${shot.name}-${width}${theme === "light" ? "-light" : ""}`);
+      const row: Row = { name: shot.name, theme, route: shot.route.split("?token=")[0], width };
       const context = await browser.newContext({
         storageState: state[shot.as],
         viewport: { width, height: phone ? 844 : 1080 },
         isMobile: phone,
-        hasTouch: phone,
-        colorScheme: THEME,
+        hasTouch: touch,
+        colorScheme: theme,
         locale: "en-CH",
         timezoneId: "Europe/Zurich",
       });
@@ -340,7 +359,7 @@ async function photograph() {
         try {
           localStorage.setItem("loki-theme", t);
         } catch {}
-      }, THEME);
+      }, theme);
       const page = await context.newPage();
       const changes = new Set<string>();
       const errors = new Set<string>();
@@ -414,7 +433,7 @@ async function photograph() {
         row.sideways = seen.sideways;
         row.cutOff = seen.cutOff;
         row.scrollers = seen.scrollers;
-        if (phone) row.smallTargets = seen.small;
+        if (touch) row.smallTargets = seen.small;
         row.raw = RAW.flatMap(([kind, re]) =>
           [...new Set(seen.text.match(re) ?? [])].slice(0, 5).map((v) => `${kind}: ${v}`),
         );
@@ -446,7 +465,7 @@ async function photograph() {
       r.errors?.length && `errors: ${r.errors.join(", ")}`,
     ].filter(Boolean);
     console.log(
-      `${r.name} ${r.width} → ${r.landedOn ?? "?"}${notes.length ? `\n    ${notes.join("\n    ")}` : ""}`,
+      `${r.name} ${r.width} ${r.theme} → ${r.landedOn ?? "?"}${notes.length ? `\n    ${notes.join("\n    ")}` : ""}`,
     );
   }
   const failed = report.filter((r) => r.failed);

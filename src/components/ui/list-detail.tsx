@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { cn } from "@/lib/utils";
 import { PageBack } from "./page-back";
 import { PushedDetail } from "./pushed-detail";
@@ -36,7 +37,7 @@ export function ListDetail({
     if (!detailOpen || !onBackRef.current) return;
     // Beside the list nothing was left behind, so Back must leave the page. An
     // entry pushed there swallowed the first press of Back on every computer.
-    if (!window.matchMedia("(max-width: 47.99rem)").matches) return;
+    if (!window.matchMedia(NARROW_QUERY).matches) return;
     window.history.pushState({ lokiListDetail: true }, "");
     const onPop = () => onBackRef.current?.();
     window.addEventListener("popstate", onPop);

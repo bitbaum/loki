@@ -183,7 +183,7 @@ async function main() {
       );
       // The decision panel: beside the list from 1024 px, and a full-screen
       // detail with Back on a phone.
-      if (view.width < 768) await first.click();
+      if (view.width < 1024) await first.click();
       const panel = page.getByTestId("decision-panel");
       await panel.waitFor();
       const panelText = (await panel.innerText()).replace(/\s+/g, " ");
@@ -203,7 +203,7 @@ async function main() {
           path: path.join(WALK_DIR, `inbox-panel-${view.name}.png`),
         });
       }
-      if (view.width >= 768) {
+      if (view.width >= 1024) {
         await panel.getByRole("button", { name: "Close" }).click();
       } else {
         await page.getByRole("button", { name: "Inbox" }).click();

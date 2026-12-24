@@ -3,12 +3,11 @@
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { AskLokiButton } from "./AskLokiButton";
 import { AppTopBar } from "./AppTopBar";
-import { AppFooter } from "./AppFooter";
 import { RefreshOnFocus } from "@/components/shared/RefreshOnFocus";
 import { FleetRunnerAutoMint } from "@/components/desktop/FleetRunnerAutoMint";
 import { UpdateBanner } from "@/components/desktop/UpdateBanner";
@@ -21,11 +20,7 @@ import {
   useCommandPaletteHotkey,
   useCommandPaletteState,
 } from "@/hooks/use-command-palette";
-import {
-  SIDEBAR_COLLAPSE_COOKIE,
-  SIDEBAR_COLLAPSE_STORAGE_KEY,
-  SIDEBAR_COLLAPSED_BY_DEFAULT,
-} from "@/config/shell";
+import { SIDEBAR_COLLAPSE_COOKIE, SIDEBAR_COLLAPSED_BY_DEFAULT } from "@/config/shell";
 import { OwnSitePass } from "./OwnSitePass";
 import { SessionExpiredPrompt } from "./SessionExpiredPrompt";
 import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
@@ -77,30 +72,11 @@ export function AppShell({
   const [paletteSeen, setPaletteSeen] = useState(false);
   if (paletteApi.open && !paletteSeen) setPaletteSeen(true);
 
-  // A choice made before the cookie existed lives in localStorage only. Read
-  // it once: the page moves this one time for that person, the cookie is
-  // written below, and every later load is drawn right by the server.
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY);
-      if (stored !== null && (stored === "true") !== initialSidebarCollapsed) {
-        setSidebarCollapsed(stored === "true"); // eslint-disable-line react-hooks/set-state-in-effect
-      }
-    } catch {
-      /* ignore */
-    }
-    // Only on mount: the prop is the server's reading of this same choice.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSE_STORAGE_KEY, String(sidebarCollapsed));
-      document.cookie = `${SIDEBAR_COLLAPSE_COOKIE}=${sidebarCollapsed}; path=/; max-age=31536000; samesite=lax`;
-    } catch {
-      /* ignore */
-    }
-  }, [sidebarCollapsed]);
+  const toggleSidebar = () => {
+    const folded = !sidebarCollapsed;
+    setSidebarCollapsed(folded);
+    document.cookie = `${SIDEBAR_COLLAPSE_COOKIE}=${folded}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   return (
     <CommandPaletteProvider value={paletteApi}>
@@ -116,9 +92,7 @@ export function AppShell({
             <Sidebar
               collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
               onToggleCollapsed={() =>
-                onWorkspace
-                  ? setWorkspaceMenuOpen((open) => !open)
-                  : setSidebarCollapsed((current) => !current)
+                onWorkspace ? setWorkspaceMenuOpen((open) => !open) : toggleSidebar()
               }
             />
             <div className="app-main-column">
@@ -131,7 +105,6 @@ export function AppShell({
               <main id="content" tabIndex={-1} className="app-main">
                 {children}
               </main>
-              <AppFooter />
             </div>
             <MobileNav />
             <AskLokiButton viewerId={viewerId} />

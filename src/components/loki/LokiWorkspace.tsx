@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChatScreen, type Thinking } from "@bitbaum/chatkit/react";
+import { WIDE_QUERY } from "@/hooks/use-is-narrow";
 import { getJson, postJson, throwApiError } from "@/lib/api/fetch";
 import { useLokiStream } from "@/hooks/use-loki-stream";
 import { useNewChat } from "@/hooks/use-new-chat";
@@ -577,7 +578,7 @@ export function LokiWorkspace({
   useImmersiveChat(true);
   // The rail is `md:flex`: pinned or not, a phone never shows it (treating
   // "pinned" as "visible" hid the recent chats on every phone).
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery(WIDE_QUERY);
   // Which thread the menu opened "save to context" for (closes on a switch).
   const [saveFor, setSaveFor] = useState<string | null>(null);
   const activeThread = activeId ? conversations.find((c) => c.id === activeId) : undefined;

@@ -112,6 +112,16 @@
       Design honesty is a design principle, not a content one.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* THE ONE WIDTH where Loki changes from the phone's layout to the computer's:
+   1024px. `md:` is that switch in every component, and the hand-written queries
+   in this file spell the same line (max-width: 63.98rem / min-width: 64rem), as
+   does src/hooks/use-is-narrow.ts for script. Below it: one column, the tab bar,
+   the large title. From it: the sidebar. Not exactly 64rem because `lg` is: two
+   equal breakpoints have no order, and `lg:` must win over `md:`. */
+@theme {
+  --breakpoint-md: 63.99rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -188,16 +198,19 @@
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.5); /* 12px: fields, rows, small tiles */
+  --radius-2xl: calc(var(--radius) * 2.25); /* 18px: a group, a card */
+  --radius-3xl: calc(var(--radius) * 2.75);
+  --radius-4xl: calc(var(--radius) * 3.25);
   --radius-modal: calc(var(--radius) * 4); /* modal sheets: 2rem at default scale */
-  --radius-pill: calc(var(--radius) * 3.5); /* floating nav pill: 1.75rem at default scale */
+  --radius-pill: calc(var(--radius) * 4); /* the tab bar: half its height, so its ends are round */
   --text-micro: var(--text-micro);
   --text-compact: var(--text-compact);
   --text-meta: var(--text-meta);
   --text-section: var(--text-section);
+  --text-headline: var(--text-headline);
+  --text-page-title: var(--text-page-title);
+  --text-app-title: var(--text-app-title);
   --text-bar-title: var(--text-bar-title);
   --tracking-display: var(--tracking-display);
   --tracking-label: var(--tracking-label);
@@ -221,28 +234,28 @@
 
 /* ─── Light mode ──────────────────────────────────────────────────────────── */
 :root {
-  --background: oklch(0.98 0 0);
+  --background: oklch(0.965 0 0);
   /* The studio's chevron floor (bitbaum.orangecat.ch): bone on ink, the same
      pair in both themes, because a floor does not change with the lights. */
   --lodge-bone: oklch(0.92 0.02 90);
   --lodge-ink: oklch(0.07 0 0);
-  --foreground: oklch(0.1 0 0);
+  --foreground: oklch(0.13 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.1 0 0);
+  --card-foreground: oklch(0.13 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.1 0 0);
-  --primary: oklch(0.1 0 0);
+  --popover-foreground: oklch(0.13 0 0);
+  --primary: oklch(0.13 0 0);
   --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.96 0 0);
-  --secondary-foreground: oklch(0.1 0 0);
-  --muted: oklch(0.96 0 0);
+  --secondary: oklch(0.95 0 0);
+  --secondary-foreground: oklch(0.13 0 0);
+  --muted: oklch(0.955 0 0);
   --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.96 0 0);
-  --accent-foreground: oklch(0.1 0 0);
+  --accent: oklch(0.95 0 0);
+  --accent-foreground: oklch(0.13 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.87 0 0);
-  --input: oklch(0.87 0 0);
-  --ring: oklch(0.1 0 0 / 55%);
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 14%);
+  --ring: oklch(0.13 0 0 / 55%);
   --chart-1: oklch(0.7 0 0);
   --chart-2: oklch(0.55 0 0);
   --chart-3: oklch(0.43 0 0);
@@ -270,17 +283,19 @@
   --text-compact: 0.8rem; /* 12.8px — small button/control text between xs and sm */
   /* The phone type scale of the design reset (docs/development/design-reset-2026-10.md). */
   --text-meta: 0.8125rem; /* 13px — a list row's trailing fact (time, count) */
-  --text-section: 0.9375rem; /* 15px — a sentence-case section heading */
+  --text-headline: 1.0625rem; /* 17px — the one line of a card, a sheet's or a panel's name */
+  --text-section: 1.25rem; /* 20px — a section's name on a page */
+  --text-page-title: 1.75rem; /* 28px — a page's own title */
   --text-bar-title: 1.0625rem; /* 17px — the page's name in the phone top bar */
-  --text-app-title: 1.375rem; /* 22px — the screen's name on a phone, as a phone app writes it */
+  --text-app-title: 1.75rem; /* 28px — the screen's name on a phone: the large title */
   --modal-max-height: 85vh; /* standard tall-modal cap */
   --page-min-height: 60vh; /* error / empty / placeholder page min */
   --tracking-display: -0.03em;
   --tracking-label: 0.1em;
   --tracking-caps: 0.16em;
   --tracking-pin: 0.4em; /* wide digit spacing for PIN entry fields */
-  --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.04);
-  --shadow-panel-strong: 0 2px 6px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-panel: 0 0 #0000;
+  --shadow-panel-strong: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.14);
   /* Theme-invariant tokens — same value in light and dark (inherited by .dark) */
   --scrim: rgb(0 0 0 / 0.45); /* overlay backdrop behind modals/drawers/sheets */
   --toggle-knob: oklch(
@@ -305,10 +320,6 @@
   );
   --app-topbar-height: 3.25rem;
   --app-viewport-height: calc(100svh - var(--app-topbar-height) - var(--mobile-chrome-bottom));
-  /* Room under the last row so the floating Loki button (and, on a phone,
-     a widget launcher that comes back when the top bar is hidden) does not
-     cover list or status text. Button is 3.5rem, 1.75rem from the edge. */
-  --fab-clearance: 6rem;
   --public-nav-height: 76px;
   --public-backdrop-primary-width: 900px;
   --public-backdrop-primary-height: 700px;
@@ -328,35 +339,38 @@
   --public-title-min: 34px;
   --public-title-preferred: 9vw;
   --public-title-max: 108px;
-  --sidebar: oklch(0.97 0 0);
-  --sidebar-foreground: oklch(0.1 0 0);
-  --sidebar-primary: oklch(0.1 0 0);
+  --sidebar: oklch(0.945 0 0);
+  --sidebar-foreground: oklch(0.13 0 0);
+  --sidebar-primary: oklch(0.13 0 0);
   --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.93 0 0);
-  --sidebar-accent-foreground: oklch(0.1 0 0);
-  --sidebar-border: oklch(0.87 0 0);
+  --sidebar-accent: oklch(0.905 0 0);
+  --sidebar-accent-foreground: oklch(0.13 0 0);
+  --sidebar-border: oklch(0 0 0 / 7%);
   --sidebar-ring: oklch(0.5 0 0);
   /* Semantic tokens — light */
-  --text-primary: oklch(0.1 0 0);
+  --text-primary: oklch(0.13 0 0);
   --text-secondary: oklch(0.4 0 0);
-  --text-tertiary: oklch(0.5 0 0);
-  --text-muted: oklch(0.52 0 0);
+  --text-tertiary: oklch(0.49 0 0);
+  --text-muted: oklch(0.51 0 0);
   --text-inverted: oklch(0.98 0 0);
-  --surface-page: oklch(0.97 0 0);
+  --surface-page: oklch(0.965 0 0);
   --surface-base: oklch(1 0 0);
-  --surface-raised: oklch(0.96 0 0);
-  --surface-overlay: oklch(0.94 0 0);
+  --surface-raised: oklch(0.955 0 0);
+  --surface-overlay: oklch(0.925 0 0);
   --surface-modal: oklch(1 0 0);
-  --surface-drawer: oklch(0.98 0 0);
+  --surface-drawer: oklch(0.965 0 0);
+  /* What a group of rows is drawn on. One step above what it lies on: the page
+     here, a sheet's own ground inside a sheet (.ui-mobile-nav-sheet, .ui-sheet). */
+  --surface-group: var(--surface-base);
   --surface-public: oklch(0.04 0 0);
-  --border-subtle: oklch(0.9 0 0 / 90%);
-  --border-default: oklch(0.82 0 0 / 95%);
+  --border-subtle: oklch(0 0 0 / 8%);
+  --border-default: oklch(0 0 0 / 14%);
   --border-strong: oklch(0.6 0 0);
   --border-interactive: oklch(0.3 0 0);
-  --accent-primary: oklch(0.1 0 0);
-  --accent-hover: oklch(0.2 0 0);
-  --accent-muted: oklch(0.1 0 0 / 8%);
-  --accent-text: oklch(0.1 0 0);
+  --accent-primary: oklch(0.13 0 0);
+  --accent-hover: oklch(0.24 0 0);
+  --accent-muted: oklch(0.13 0 0 / 8%);
+  --accent-text: oklch(0.13 0 0);
   /* Ink on the accent. Loki has no warm accent: the orange it carried on the
      public call to action (#ff5c00) was the last colour here that was not a
      status, and it meant nothing on a product that is not about Bitcoin
@@ -430,83 +444,77 @@
 
 /* ─── Dark mode ───────────────────────────────────────────────────────────── */
 .dark {
-  /* Pure achromatic blacks — no blue tint */
+  /* Achromatic: no blue, no warmth. The ground is black, as a phone's is, and
+     every step above it is a step the eye can see. They used to sit 0.03 apart
+     (#010101, #030303, #070707, #0d0d0d), so a card, a row and the page were one
+     colour and only outlines told them apart, which is why every page read as
+     flat lines on black (24 Dec 2026). */
   --background: oklch(0.07 0 0);
-  --foreground: oklch(0.92 0 0);
-  --card: oklch(0.11 0 0);
-  --card-foreground: oklch(0.92 0 0);
-  --popover: oklch(0.11 0 0);
-  --popover-foreground: oklch(0.92 0 0);
-  --primary: oklch(0.92 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.175 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.215 0 0);
+  --popover-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.96 0 0);
   --primary-foreground: oklch(0.07 0 0);
-  --secondary: oklch(0.14 0 0);
-  --secondary-foreground: oklch(0.92 0 0);
-  --muted: oklch(0.13 0 0);
-  --muted-foreground: oklch(0.55 0 0);
-  --accent: oklch(0.14 0 0);
-  --accent-foreground: oklch(0.92 0 0);
+  --secondary: oklch(0.215 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.19 0 0);
+  --muted-foreground: oklch(0.66 0 0);
+  --accent: oklch(0.215 0 0);
+  --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.65 0.2 22);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.92 0 0 / 55%);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.96 0 0 / 55%);
   --chart-1: oklch(0.8 0 0);
   --chart-2: oklch(0.6 0 0);
   --chart-3: oklch(0.45 0 0);
   --chart-4: oklch(0.32 0 0);
   --chart-5: oklch(0.22 0 0);
-  --sidebar: oklch(0.08 0 0);
-  --sidebar-foreground: oklch(0.92 0 0);
-  --sidebar-primary: oklch(0.92 0 0);
+  --sidebar: oklch(0.12 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-primary: oklch(0.96 0 0);
   --sidebar-primary-foreground: oklch(0.07 0 0);
-  --sidebar-accent: oklch(0.13 0 0);
-  --sidebar-accent-foreground: oklch(0.92 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-accent: oklch(0.215 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0 0);
+  --sidebar-border: oklch(1 0 0 / 6%);
   --sidebar-ring: oklch(0.92 0 0 / 30%);
   /* Semantic tokens — dark
      ─────────────────────────────────────────────────────────────────────────
-     Every step clears WCAG AA (4.5:1) against the DARKEST surface the app
-     paints on — surface-overlay at 0.16 — not merely against the page. A ramp
+     Every step clears WCAG AA (4.5:1) against the LIGHTEST surface the app
+     paints on — surface-overlay at 0.26 — not merely against the page. A ramp
      tuned to the page background silently fails on every card and drawer
-     stacked above it, which is exactly what happened here.
+     stacked above it, which is exactly what happened here once: tertiary
+     rendered at 2.95:1 on the app's own navigation.
 
-     Measured before this: tertiary rendered #5d5d5d = 2.95–3.17:1 and muted
-     #717171 = 3.98–4.28:1. Between them they coloured the project tab strip
-     (Profile / Chat / Terminal), the command-palette search, the footer,
-     Settings, Sign out, Refresh and Prompt library — the app's navigation,
-     not its decoration.
-
-     The steps stay ~0.07 apart so the hierarchy still reads; the whole ramp
-     simply moves up into the range a near-black surface leaves usable. On the
-     worst surface: secondary 8.0:1, muted 6.0:1, tertiary 4.9:1. */
-  --text-primary: oklch(0.92 0 0);
-  --text-secondary: oklch(0.72 0 0);
+     On that worst surface: secondary 7.9:1, tertiary 5.8:1, muted 5.0:1. */
+  --text-primary: oklch(0.96 0 0);
+  --text-secondary: oklch(0.78 0 0);
   /* tertiary before muted — the ramp descends primary → secondary → tertiary
      → muted, and these two were the wrong way round in DARK only. The block
      was written in the order primary/secondary/muted/tertiary with values
      descending in THAT order (0.92, 0.72, 0.65, 0.59), so `muted` rendered
      BRIGHTER than `tertiary`: the two quietest tiers in the system inverted,
-     on the theme that is the default. Light had it right all along
-     (0.1 → 0.4 → 0.58 → 0.72). The two values are swapped, not retuned, so
-     no new colour enters the system and the contrast range is unchanged.
-     scripts/test/token-drift.ts now fails if either theme's ramp stops
-     descending. */
-  --text-tertiary: oklch(0.65 0 0);
-  --text-muted: oklch(0.59 0 0);
+     on the theme that is the default. scripts/test/token-drift.ts fails if
+     either theme's ramp stops descending. */
+  --text-tertiary: oklch(0.7 0 0);
+  --text-muted: oklch(0.66 0 0);
   --text-inverted: oklch(0.07 0 0);
   --surface-page: oklch(0.07 0 0);
-  --surface-base: oklch(0.1 0 0);
-  --surface-raised: oklch(0.13 0 0);
-  --surface-overlay: oklch(0.16 0 0);
-  --surface-modal: oklch(0.1 0 0);
-  --surface-drawer: oklch(0.09 0 0);
-  --border-subtle: oklch(1 0 0 / 8%);
+  --surface-base: oklch(0.175 0 0);
+  --surface-raised: oklch(0.215 0 0);
+  --surface-overlay: oklch(0.26 0 0);
+  --surface-modal: oklch(0.19 0 0);
+  --surface-drawer: oklch(0.15 0 0);
+  --border-subtle: oklch(1 0 0 / 7%);
   --border-default: oklch(1 0 0 / 13%);
-  --border-strong: oklch(1 0 0 / 24%);
+  --border-strong: oklch(1 0 0 / 26%);
   --border-interactive: oklch(1 0 0 / 55%);
-  --accent-primary: oklch(0.92 0 0);
+  --accent-primary: oklch(0.96 0 0);
   --accent-hover: oklch(1 0 0);
   --accent-muted: oklch(1 0 0 / 8%);
-  --accent-text: oklch(0.75 0 0);
+  --accent-text: oklch(0.82 0 0);
   /* Status — dark */
   --status-positive: oklch(0.72 0.14 145);
   --status-positive-subtle: oklch(0.72 0.14 145 / 12%);
@@ -514,9 +522,9 @@
   --status-warning-subtle: oklch(0.78 0.12 68 / 12%);
   --status-negative: oklch(0.68 0.16 25);
   --status-negative-subtle: oklch(0.68 0.16 25 / 12%);
-  --status-neutral: oklch(0.42 0 0);
-  --shadow-panel: 0 1px 0 oklch(1 0 0 / 4%), 0 0 0 1px oklch(1 0 0 / 6%);
-  --shadow-panel-strong: 0 2px 0 oklch(1 0 0 / 4%), 0 0 0 1px oklch(1 0 0 / 8%);
+  --status-neutral: oklch(0.52 0 0);
+  --shadow-panel: 0 0 #0000;
+  --shadow-panel-strong: 0 0 0 1px oklch(1 0 0 / 8%), 0 16px 40px oklch(0 0 0 / 65%);
   /* Marketing backdrop overrides — dark theme flips the grid + glow to white. */
   --public-grid-stroke: rgba(255, 255, 255, 0.06);
   --public-glow-primary: rgba(255, 255, 255, 0.14);
@@ -602,36 +610,36 @@
     @apply min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto;
     padding-bottom: 1rem;
   }
-  /* On a phone the column stops ABOVE the floating tab bar, so nothing ever
-     scrolls under it: the scroll area used to run to the bottom edge with
-     padding at its end, which kept the LAST row clear but let every other
-     row slide under the bar and peek out through the gap beneath it (Home's
-     footer, 2026-10-21). */
-  @media (max-width: 47.99rem) {
-    .app-main-column {
+  /* On a phone the page runs to the bottom edge and passes under the glass tab
+     bar, as a phone app's does. Two things keep that clean: the scroll area ends
+     one bar's height after the last row, so the last row can always be scrolled
+     clear of it, and the page fades out behind the bar (::after), so no half
+     row ever shows in the gap beneath it (Home's footer did, 2026-10-21).
+     A full-height pane (Terminal, a chat) does not scroll under the bar: it ends
+     above it, and its own box is the last thing on the screen. */
+  @media (max-width: 63.98rem) {
+    .app-main {
+      padding-bottom: calc(var(--mobile-chrome-bottom) + 1rem);
+    }
+    .app-main:has(.app-viewport-pane) {
       padding-bottom: var(--mobile-chrome-bottom);
     }
-    /* The scroll container itself clears the tab bar, so the last row of
-       Projects and Compute is not covered or clipped. List pages also keep
-       room for a floating launcher; a full-height pane already fills the
-       column and must not lose that height. */
-    .app-main {
-      padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    .app-main-column {
+      @apply relative;
     }
-    .app-main:not(:has(.app-viewport-pane)) {
-      padding-bottom: calc(
-        var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--fab-clearance)
+    .app-main-column::after {
+      content: "";
+      @apply pointer-events-none absolute inset-x-0 bottom-0 z-30;
+      height: calc(var(--mobile-chrome-bottom) + 1.25rem);
+      background: linear-gradient(
+        to top,
+        var(--surface-page) 0%,
+        oklch(from var(--surface-page) l c h / 0.86) 45%,
+        oklch(from var(--surface-page) l c h / 0) 100%
       );
     }
-  }
-  @media (min-width: 48rem) {
-    .app-main {
-      padding-bottom: var(--fab-clearance);
-    }
-    /* A full-height pane (Terminal, Loki chat) already fills the column.
-       Extra FAB padding would push the composer over the replies. */
-    .app-main:has(.app-viewport-pane) {
-      padding-bottom: 0;
+    .app-main-column:has(.app-viewport-pane)::after {
+      content: none;
     }
   }
   /* Full-height panes derive their size from the remaining shell space. This
@@ -647,26 +655,19 @@
     @apply py-3 sm:py-5 md:py-8;
   }
 
-  /* App top bar — slim, sticky, hosts Cmd-K + global status pills. On a phone:
-     the page's name on the left, then round 40px icons with no borders, then
-     the page's one primary action, then the avatar (the reference apps'
-     shape: Claude, ChatGPT, Grok). */
+  /* App top bar. On a phone: the screen's name as a large title on the left,
+     then search, the page's one action, and the avatar — nothing else. It sits
+     below the phone's own status bar when Loki is installed. */
   .ui-app-topbar {
-    min-height: var(--app-topbar-height);
-    @apply sticky top-0 z-30 flex items-center gap-1 px-2 py-1 sm:px-5 sm:py-2.5 md:gap-3;
-    background: oklch(from var(--surface-page) l c h / 0.85);
-    backdrop-filter: blur(8px);
-    /* No hard border — soft inset shadow only, mirroring the sidebar treatment. */
-    box-shadow: inset 0 -1px 0 oklch(1 0 0 / 0.04);
+    min-height: calc(var(--app-topbar-height) + env(safe-area-inset-top, 0px));
+    padding-top: calc(0.25rem + env(safe-area-inset-top, 0px));
+    @apply sticky top-0 z-30 flex items-center gap-1 bg-surface-page px-2 pb-1 md:gap-3 md:px-6;
   }
   .ui-app-topbar-search {
-    @apply flex w-full max-w-md items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm text-text-tertiary transition-colors;
-    background: oklch(from var(--surface-base) l c h / 0.5);
-    box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.04);
+    @apply flex min-h-10 w-full max-w-md items-center gap-2.5 rounded-full bg-surface-base px-4 text-left text-sm text-text-tertiary transition-colors;
   }
   .ui-app-topbar-search:hover {
-    @apply text-text-secondary;
-    background: oklch(from var(--surface-base) l c h / 0.8);
+    @apply bg-surface-raised text-text-secondary;
   }
   .ui-app-topbar-search-label {
     @apply truncate;
@@ -674,17 +675,47 @@
   .ui-app-topbar-right {
     @apply ml-auto flex shrink-0 items-center gap-1 md:gap-3;
   }
-  /* The page's name, phones only (the sidebar names it from md up). Left-
-     aligned, 17px, never two lines. */
+  /* The screen's name, phones only (the sidebar names it from md up): a large
+     title on the left. As the page scrolls it settles to the size of a bar's
+     title and the bar gains its hairline, the way a phone app's does. Drawn by
+     the scroll itself (a scroll timeline): no script, and where a browser has
+     none the title simply stays large. */
   .ui-app-topbar-title {
     font-size: var(--text-app-title);
-    letter-spacing: -0.01em;
-    @apply min-w-0 flex-1 truncate pl-2 font-bold leading-snug text-text-primary;
+    letter-spacing: -0.028em;
+    transform-origin: left center;
+    @apply min-w-0 flex-1 truncate pl-2 font-bold leading-tight text-text-primary;
+  }
+  @supports (animation-timeline: --app-main) and (timeline-scope: --app-main) {
+    @media (max-width: 63.98rem) {
+      .app-main-column {
+        timeline-scope: --app-main;
+      }
+      .app-main {
+        scroll-timeline: --app-main block;
+      }
+      .ui-app-topbar {
+        animation: ui-topbar-settle linear both;
+        animation-timeline: --app-main;
+        animation-range: 0 3.5rem;
+      }
+    }
+    @media (max-width: 63.98rem) and (prefers-reduced-motion: no-preference) {
+      .ui-app-topbar-title {
+        animation: ui-topbar-title-settle linear both;
+        animation-timeline: --app-main;
+        animation-range: 0 3.5rem;
+      }
+    }
+  }
+  /* Back, at the bar's left end on a phone (ScreenBack). */
+  .ui-topbar-back {
+    @apply inline-flex min-h-11 max-w-40 items-center gap-0.5 rounded-full pe-3 text-base font-medium text-text-primary;
   }
   /* A top-bar control a phone does without: the bar there is the screen's
      name and at most three controls (search, Loki, the page's one action)
      beside the account, the way a phone app's is. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     /* Two classes: .ui-topbar-btn sets its own display further down this
        file, and with one class each the later rule won (seen live, 24 Dec). */
     .ui-topbar-btn.ui-topbar-wide-only {
@@ -730,29 +761,14 @@
     @apply flex shrink-0 items-center empty:hidden md:hidden;
   }
 
-  /* App footer — desktop only, micro strip */
-  .ui-app-footer {
-    @apply hidden md:flex items-center gap-4 px-5 py-2 text-text-tertiary;
-    font-size: var(--text-micro);
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
-  }
-  .ui-app-footer-cell {
-    @apply inline-flex items-center gap-1.5 transition-colors hover:text-text-secondary;
-  }
-  .ui-app-footer-dot {
-    @apply inline-block h-1.5 w-1.5 rounded-full;
-    background: var(--accent-primary);
-  }
   .app-page {
     width: min(100%, var(--shell-max));
-    @apply mx-auto px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8;
+    @apply mx-auto px-4 pb-5 pt-3 md:px-8 md:pb-10 md:pt-6;
   }
-  @media (max-width: 47.99rem) {
-    .ui-page-shell {
-      padding-bottom: calc(var(--mobile-chrome-bottom) + 0.75rem);
-    }
-    body.fc-detail-push .ui-page-shell {
-      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  /* A tablet keeps the phone's one column, at a width a line can be read. */
+  @media (min-width: 48rem) and (max-width: 63.98rem) {
+    .app-page:not(.app-viewport-pane) {
+      max-width: 46rem;
     }
   }
   .ui-page-shell-split,
@@ -818,7 +834,7 @@
   .ui-list-detail-empty {
     @apply text-sm text-text-tertiary;
   }
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     .ui-list-detail-open .ui-list-detail-list {
       display: none;
     }
@@ -890,13 +906,20 @@
   .ui-atable-where {
     @apply text-text-tertiary;
   }
+  /* The tab bar: a pane of glass over the page, a thumb's reach from the edge. */
   .ui-mobile-nav {
     bottom: calc(var(--mobile-nav-offset) + var(--mobile-safe-bottom));
     height: var(--mobile-nav-height);
-    @apply fixed inset-x-3 z-40 flex md:hidden rounded-pill border border-border-default bg-surface-base/92 px-1.5 py-1 backdrop-blur-md shadow-panel-strong;
+    background: oklch(from var(--surface-raised) l c h / 0.8);
+    backdrop-filter: blur(24px) saturate(1.6);
+    @apply fixed inset-x-2 z-40 mx-auto flex max-w-lg rounded-pill border border-border-subtle p-0.5 shadow-panel-strong md:hidden;
   }
   .ui-mobile-nav-item {
-    @apply relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-micro font-medium transition-colors min-h-11;
+    @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-colors;
+  }
+  .ui-mobile-nav-item > svg {
+    @apply h-6 w-6;
+    stroke-width: 1.75;
   }
   /* "12 need you" in the top bar, from a tablet's width up. */
   .ui-topbar-need {
@@ -905,29 +928,69 @@
   .ui-topbar-need-n {
     @apply font-semibold tabular-nums text-status-warning;
   }
-  /* The Inbox's count at the corner of its tab. */
+  /* The Inbox's count: on the icon's shoulder, never over the icon. */
   .ui-tab-count {
-    @apply absolute right-1/4 top-1 min-w-4 rounded-full bg-accent-primary px-1 text-center text-micro font-semibold leading-4 text-surface-page;
+    inset-inline-start: calc(50% + 0.375rem);
+    box-shadow: 0 0 0 2px var(--surface-raised);
+    @apply absolute top-0.5 min-w-4.5 rounded-full bg-accent-primary px-1 text-center text-micro font-semibold leading-4.5 tabular-nums text-text-inverted;
+  }
+  /* What is being built, held above the bar (WorkStrip). */
+  .ui-work-strip {
+    bottom: calc(100% + 0.5rem);
+    @apply absolute inset-x-0 flex h-14 items-center gap-3 rounded-2xl border border-border-subtle bg-surface-raised px-4 text-text-primary shadow-panel-strong active:bg-surface-overlay;
+  }
+  .ui-work-strip-name {
+    @apply block truncate text-sm font-semibold leading-tight;
+  }
+  .ui-work-strip-where {
+    @apply mt-0.5 block truncate text-xs leading-tight text-text-secondary;
+  }
+  /* Everything that clears the tab bar clears the strip too. */
+  @media (max-width: 63.98rem) {
+    .app-shell-frame:has(.ui-work-strip) {
+      --mobile-chrome-bottom: calc(
+        var(--mobile-nav-offset) + var(--mobile-nav-height) + var(--mobile-safe-bottom) + 4rem
+      );
+    }
   }
   .ui-mobile-nav-item-active {
     @apply bg-accent-muted text-text-primary;
   }
-  .ui-mobile-nav-item-idle {
-    @apply text-text-muted hover:text-text-secondary;
+  .ui-mobile-nav-item-active > svg {
+    stroke-width: 2.25;
   }
+  .ui-mobile-nav-item-idle {
+    @apply text-text-secondary hover:text-text-primary;
+  }
+  /* A sheet is its own ground: a step off the page, its groups a step above it. */
   .ui-mobile-nav-sheet {
-    padding-bottom: max(0.5rem, var(--mobile-safe-bottom));
-    @apply fixed bottom-0 inset-x-0 z-50 flex max-h-[min(88svh,calc(100svh-var(--mobile-chrome-bottom)))] flex-col rounded-t-2xl border-t border-border-default bg-surface-base shadow-panel-strong md:hidden;
+    --surface-group: var(--surface-base);
+    padding-bottom: max(1rem, var(--mobile-safe-bottom));
+    max-height: min(92svh, 100svh - 3rem);
+    animation: ui-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    @apply fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-xl flex-col rounded-t-3xl bg-surface-drawer shadow-panel-strong md:hidden;
+  }
+  .dark .ui-mobile-nav-sheet {
+    --surface-group: var(--surface-raised);
   }
   .ui-mobile-nav-sheet-header {
-    @apply flex shrink-0 items-center justify-between px-4 pb-1 pt-2;
+    @apply flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-2;
   }
   .ui-mobile-nav-sheet-title {
-    font-size: var(--text-bar-title);
-    @apply font-semibold text-text-primary;
+    font-size: var(--text-section);
+    letter-spacing: -0.018em;
+    @apply font-bold leading-tight text-text-primary;
   }
   .ui-mobile-nav-sheet-scroll {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain py-2;
+    @apply min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-2;
+  }
+  /* Rows that belong together, on one ground, a hairline between them. */
+  .ui-mobile-nav-group {
+    background: var(--surface-group);
+    @apply overflow-clip rounded-2xl;
+  }
+  .ui-mobile-nav-group > * + * {
+    box-shadow: inset 0 1px 0 var(--border-subtle);
   }
   /* The section's question, shown only in the Menu sheet. The sidebar keeps
      it as a tooltip instead: the sheet is a surface you open to ask "where
@@ -935,7 +998,7 @@
      on screen, where the same line would be permanent noise. */
   /* One place per row: an icon and its name — no description to cut off. */
   .ui-mobile-nav-row {
-    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-start text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
+    @apply flex min-h-13 items-center gap-3.5 px-4 py-2.5 text-start text-base font-medium text-text-primary transition-colors active:bg-surface-overlay;
   }
   /* A row's name wraps and is never cut: a name about 40% longer in another
      language ("Help and report a problem" in German) must still be read whole
@@ -949,14 +1012,10 @@
   }
   /* Under Machines: one line per machine, its name and its state. */
   .ui-mobile-nav-machines {
-    @apply flex flex-col gap-1 pb-2 pl-11 pr-3 text-xs text-text-secondary;
+    @apply flex flex-col gap-1.5 pb-3 pe-4 ps-12.5 text-sm text-text-secondary;
   }
   .ui-mobile-nav-machines > li {
     @apply flex min-w-0 items-center gap-2;
-  }
-  /* Sign out: last and apart, so it is not tapped by accident. */
-  .ui-mobile-nav-row-apart {
-    @apply mt-3 rounded-none border-t border-border-subtle pt-3 text-text-secondary;
   }
   .ui-mobile-nav-row-active {
     @apply bg-accent-muted text-text-primary;
@@ -968,10 +1027,10 @@
   }
   /* The sidebar's foot: one line per machine, its name and its state. */
   .ui-sidebar-machines {
-    @apply mx-3 mb-3 flex flex-col border-t border-border-subtle pt-2;
+    @apply mx-3 mb-3 flex flex-col pt-2;
   }
   .ui-sidebar-machine {
-    @apply flex min-h-9 items-center gap-2 rounded-md px-2 text-xs text-text-secondary hover:bg-surface-raised hover:text-text-primary;
+    @apply flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-xs text-text-secondary transition-colors hover:bg-sidebar-accent hover:text-text-primary;
   }
   /* Folded, a dot alone said nothing: its name stays, small, under it. */
   .ui-sidebar-machine-folded {
@@ -987,24 +1046,23 @@
     height: 100svh;
     overflow-x: hidden;
     scrollbar-width: none;
-    @apply bg-sidebar/92 backdrop-blur-md;
-    /* Soft right separation via inset shadow — no hard 1px border (the x.ai look). */
-    box-shadow: inset -1px 0 0 oklch(1 0 0 / 0.04);
+    /* Its own tone, so it needs no line to say where the page starts. */
+    @apply shrink-0 bg-sidebar;
     transition:
       width 200ms ease,
       background-color 250ms ease;
   }
   .ui-sidebar-section {
-    @apply px-3 py-4;
+    @apply px-3 pb-2 pt-4;
   }
   .ui-sidebar-nav-item {
-    min-height: 3.5rem;
+    @apply min-h-10;
   }
   /* The folded rail: icon over its name, like the phone's bottom bar. */
   /* Two classes: .ui-nav-item, later in this file, would put its 12px of
      side padding back and cut "Projects" to "Proje…". */
   .ui-nav-item.ui-sidebar-rail-item {
-    @apply flex-col justify-center gap-1 px-0.5 py-2;
+    @apply min-h-14 flex-col justify-center gap-1 px-0.5 py-2;
   }
   .ui-sidebar-rail-label {
     @apply w-full truncate text-center text-micro font-medium leading-tight;
@@ -2494,12 +2552,12 @@
   }
   /* A phone shows the sentence, that it is online, and the site. The second
      request needs room it does not have. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     .ui-hero-pic-later {
       display: none;
     }
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 64rem) {
     .ui-hero-pic-window {
       @apply gap-5 p-5;
       grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
@@ -2519,7 +2577,7 @@
       transform-origin: left center;
     }
   }
-  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
     .ui-hero-pic-hours {
       animation: ui-hero-pic-bigger 18s ease-in-out infinite both;
     }
@@ -4031,7 +4089,7 @@
   /* On a computer the session never collapses to a strip: in a short window
      the page scrolls before the terminal loses its lines. (A phone's session
      is sized by its keyboard and dock instead.) */
-  @media (min-width: 48rem) {
+  @media (min-width: 64rem) {
     .ui-term-page {
       overflow-y: auto;
     }
@@ -4605,7 +4663,7 @@
   /* On a phone a wide table hid its last columns (all-in, break-even, the
      source) behind a sideways scroll nothing pointed to. There each row is a
      block: its name, then every figure on a line of its own with its label. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     .ui-fin-scroll {
       @apply overflow-x-visible;
     }
@@ -4739,7 +4797,7 @@
     content: attr(data-label) ": ";
     @apply text-text-tertiary md:hidden;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 64rem) {
     .ui-biz-people-head,
     .ui-biz-people-row {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
@@ -4829,7 +4887,7 @@
     grid-column: 2;
     @apply text-xs text-text-tertiary;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 64rem) {
     .ui-pchange-row {
       grid-template-columns: 3.5rem minmax(0, 1fr) auto;
     }
@@ -4867,7 +4925,7 @@
       ". state state state"
       ". where where where";
   }
-  @media (min-width: 768px) {
+  @media (min-width: 64rem) {
     .ui-psess-row {
       grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem auto;
       grid-template-areas: "dot name state where when chev";
@@ -4956,7 +5014,7 @@
     @apply grid min-h-11 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-base;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 64rem) {
     .ui-brief-line {
       grid-template-columns: 7.5rem minmax(0, 1fr) auto;
     }
@@ -5044,7 +5102,7 @@
   }
   /* A tablet keeps two lines a row, so the words are not squeezed; from
      1280px a decision is one line: who, what, how long ago, what to do. */
-  @media (min-width: 48rem) {
+  @media (min-width: 64rem) {
     .ui-dlist-row {
       @apply px-3 py-2;
       grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -5088,7 +5146,7 @@
     @apply flex flex-col gap-5;
     min-height: calc(100dvh - 7rem);
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 64rem) {
     .ui-dpanel {
       @apply sticky top-4 overflow-y-auto rounded-xl border border-border-subtle bg-surface-base p-5;
       min-height: 24rem;
@@ -5648,7 +5706,7 @@
      next steps above it left the terminal one line tall (owner,
      2026-10-19: "it's impossible to use"). The bar and the switch step
      aside until the keyboard goes, and the steps become one sideways row. */
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     body.fc-keyboard-open:has(.ui-term-dock) .ui-app-topbar,
     body.fc-keyboard-open .ui-term-mhead .ui-term-views {
       display: none;
@@ -5684,7 +5742,7 @@
   /* "What's going on?" is the header's ⋮ on a phone; in the conversation view
      it is not repeated over the box (the terminal view keeps it, as its
      screen does not explain itself). */
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     .ui-claude-chat li:has(> .ui-term-suggest-why) {
       display: none;
     }
@@ -5702,7 +5760,7 @@
   }
   /* A phone shows the first two steps: three full sentences took a third of
      the screen above the box. The first is the recommended one. */
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     .ui-term-suggests > li:nth-child(n + 4) {
       display: none;
     }
@@ -5773,8 +5831,12 @@
     @apply flex flex-col overflow-hidden;
     max-height: var(--modal-max-height);
   }
+  .ui-sheet-pull {
+    touch-action: none;
+    @apply flex h-7 shrink-0 cursor-grab items-start justify-center;
+  }
   .ui-sheet-grip {
-    @apply mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong;
+    @apply mx-auto mt-2 h-1.25 w-9 shrink-0 rounded-full bg-border-strong;
   }
   .ui-sheet-body {
     @apply flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4;
@@ -5821,7 +5883,7 @@
     @apply flex flex-col gap-1.5;
   }
   .ui-segmented {
-    @apply grid grid-flow-col auto-cols-fr gap-0.5 rounded-xl border border-border-subtle bg-surface-raised p-1;
+    @apply grid grid-flow-col auto-cols-fr gap-0.5 rounded-2xl bg-surface-raised p-1;
   }
   .ui-segmented-cols-2 {
     @apply grid-flow-row grid-cols-2;
@@ -5839,13 +5901,20 @@
   }
   .ui-segment,
   .ui-segment-active {
-    @apply flex min-h-11 min-w-0 items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-sm font-medium leading-tight transition-colors [overflow-wrap:anywhere];
+    @apply flex min-h-11 min-w-0 items-center justify-center rounded-xl px-1.5 py-1.5 text-center text-sm font-medium leading-tight transition-colors [overflow-wrap:anywhere];
   }
   .ui-segment {
     @apply text-text-secondary hover:text-text-primary active:bg-surface-overlay disabled:cursor-not-allowed disabled:opacity-40;
   }
+  /* The chosen cell is the lightest thing in the track, in both themes. */
   .ui-segment-active {
-    @apply bg-surface-overlay text-text-primary ring-1 ring-border-default;
+    @apply bg-surface-base text-text-primary;
+    box-shadow:
+      0 0 0 1px var(--border-subtle),
+      0 1px 3px oklch(0 0 0 / 12%);
+  }
+  .dark .ui-segment-active {
+    @apply bg-surface-overlay;
   }
   .ui-sheet-value {
     @apply text-sm text-text-primary;
@@ -5873,7 +5942,7 @@
     @apply mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-4 overflow-y-auto pt-2 md:pt-6;
   }
   .ui-term-miss-title {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply font-semibold text-text-primary;
   }
   .ui-term-miss-body {
@@ -5927,7 +5996,7 @@
   }
   /* An open conversation owns the phone (useImmersiveChat): the page's own
      ThreadHeader replaces the app top bar and the bottom tabs. md+ untouched. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     body.fc-chat-immersive .ui-mobile-nav,
     body.fc-chat-immersive .ui-app-topbar {
       display: none;
@@ -5936,13 +6005,23 @@
     body.fc-detail-push .ui-mobile-nav {
       display: none;
     }
-    body.fc-detail-push .app-main,
-    body.fc-detail-push .app-main-column {
+    body.fc-detail-push .app-main {
       padding-bottom: max(1rem, env(safe-area-inset-bottom));
     }
-    body.fc-chat-immersive .app-main,
-    body.fc-chat-immersive .app-main-column {
+    body.fc-chat-immersive .app-main {
       padding-bottom: 0;
+    }
+    /* No bar, so nothing for the page to fade out behind. */
+    body:is(
+        .fc-detail-push,
+        .fc-chat-immersive,
+        .fc-keyboard-open,
+        .fc-overlay-open,
+        .fc-terminal-fullscreen,
+        .fc-workbench-focus
+      )
+      .app-main-column::after {
+      content: none;
     }
     body.fc-chat-immersive .ui-loki-page {
       @apply px-3 pt-0 pb-0;
@@ -6453,7 +6532,7 @@
     @apply sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-x-visible;
   }
   .ui-stat-card {
-    @apply flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-surface-base px-3 py-2;
+    @apply flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full bg-surface-base px-3.5 py-2;
     @apply sm:block sm:shrink sm:whitespace-normal sm:rounded-2xl sm:p-5 md:p-6;
     box-shadow: var(--shadow-panel);
   }
@@ -6481,23 +6560,27 @@
   /* Back-to-parent affordance above a flow page's title. -ml-2 so the label
      optically aligns with the title while the tap area still extends left. */
   .ui-page-back {
-    @apply -ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-text-tertiary transition-colors hover:text-text-primary;
+    @apply -ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-page-title {
-    @apply text-xl sm:text-2xl font-semibold text-text-primary;
+    font-size: var(--text-page-title);
+    letter-spacing: -0.028em;
+    @apply font-bold leading-tight text-text-primary;
   }
   .ui-page-subtitle {
-    @apply mt-1.5 max-w-2xl text-sm text-text-tertiary;
+    @apply mt-1.5 max-w-2xl text-base text-text-secondary md:text-sm;
   }
 
-  /* Panels */
+  /* Panels. A group is a step of tone, not an outline: the border is there only
+     to be coloured by a state (a chosen card, a warning), so nothing moves when
+     it is. */
   .ui-panel {
-    @apply rounded-xl border border-border-subtle bg-surface-base;
+    @apply rounded-2xl border border-transparent bg-surface-base;
     box-shadow: var(--shadow-panel);
   }
   /* Compact list item row — no shadow, tighter padding */
   .ui-list-row {
-    @apply rounded-xl border border-border-subtle bg-surface-base px-3 py-2 text-sm;
+    @apply rounded-xl bg-surface-base px-3.5 py-2.5 text-sm;
   }
   .ui-panel-interactive {
     @apply transition-colors hover:bg-surface-raised;
@@ -6511,12 +6594,10 @@
   .ui-palette-panel {
     @apply mt-[12vh] flex w-[min(640px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl bg-surface-overlay;
     box-shadow: var(--shadow-panel-strong);
-    /* Soft edge instead of a hard border — matches the x.ai restraint. */
-    outline: 1px solid oklch(1 0 0 / 0.06);
   }
   .ui-palette-input-row {
     @apply flex items-center gap-2.5 px-4 py-3;
-    box-shadow: inset 0 -1px 0 oklch(1 0 0 / 0.04);
+    box-shadow: inset 0 -1px 0 var(--border-subtle);
   }
   /* text-base on a phone: Safari zooms the viewport for any focused field
      under 16px, and this one autofocuses the moment the palette opens. */
@@ -6540,14 +6621,13 @@
     @apply px-3 py-6 text-center text-sm text-text-tertiary;
   }
   .ui-palette-row {
-    @apply flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors;
+    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors;
   }
   .ui-palette-row-active {
-    background: oklch(1 0 0 / 0.05);
+    @apply bg-accent-muted;
   }
   .ui-palette-row-icon {
-    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-tertiary;
-    background: oklch(1 0 0 / 0.04);
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-muted text-text-secondary;
   }
   .ui-palette-row-meta {
     @apply inline-flex items-center gap-1 text-text-tertiary;
@@ -6564,27 +6644,32 @@
     @apply flex items-center gap-4 px-4 py-2 text-text-tertiary;
     font-family: var(--font-mono);
     font-size: var(--text-micro);
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
+    box-shadow: inset 0 1px 0 var(--border-subtle);
   }
   .ui-palette-voice-error {
     @apply px-4 py-2 text-xs text-status-negative;
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
+    box-shadow: inset 0 1px 0 var(--border-subtle);
   }
 
   /* Neutral status line in the palette (composer resolving / picking a project).
      Distinct from -voice-error so non-errors don't render in negative red. */
   .ui-palette-status {
     @apply px-4 py-2 text-xs text-text-tertiary;
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
+    box-shadow: inset 0 1px 0 var(--border-subtle);
   }
 
   .ui-card-shell {
-    @apply rounded-2xl border border-border-subtle bg-surface-base;
+    @apply rounded-2xl border border-transparent bg-surface-base;
     box-shadow: var(--shadow-panel);
   }
   .ui-card-shell-raised {
-    @apply rounded-2xl border border-border-subtle bg-surface-raised;
+    @apply rounded-2xl border border-transparent bg-surface-raised;
     box-shadow: var(--shadow-panel);
+  }
+  /* A group inside a group is one step up, so it is still a group. */
+  :is(.ui-card-shell, .ui-panel, .ui-settings-section, .ui-modal-panel)
+    :is(.ui-card-shell, .ui-panel, .ui-list-row) {
+    @apply bg-surface-raised;
   }
   /* A card that is a choice (the studio's request list): the chosen one is
      raised and outlined, so the detail below it has a visible owner. */
@@ -6604,7 +6689,7 @@
     @apply flex flex-wrap items-center gap-1.5;
   }
   .ui-icon-action {
-    @apply inline-flex items-center justify-center rounded-xl p-2 text-text-muted transition-colors hover:bg-surface-overlay hover:text-text-primary;
+    @apply inline-flex items-center justify-center rounded-full p-2 text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
   }
   /* Destructive variant — for the inline "Close tab" action, set apart from the
      safe peek/focus/expand actions so it never reads as just another gray icon. */
@@ -6612,17 +6697,17 @@
     @apply inline-flex items-center justify-center rounded-xl p-2 text-text-muted transition-colors hover:bg-status-negative/10 hover:text-status-negative;
   }
   .ui-chip-action-compact {
-    @apply inline-flex items-center rounded-xl border border-border-subtle bg-surface-overlay px-3 py-1.5 text-xs text-text-secondary transition-colors hover:border-border-default hover:text-text-primary disabled:opacity-40;
+    @apply inline-flex items-center rounded-full bg-surface-overlay px-3.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40;
   }
   .ui-chip-truncate-label {
     @apply inline-flex max-w-[18rem] items-center truncate rounded-xl border border-border-subtle bg-surface-overlay px-3 py-1.5 text-left text-xs text-text-tertiary transition-colors hover:border-border-default hover:text-text-secondary disabled:opacity-40;
   }
   /* Pill action button — Today page quick-action chips (Log, Capture, Plan day, etc.) */
   .ui-btn-pill {
-    @apply flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-raised px-3 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-overlay;
+    @apply flex items-center gap-1.5 rounded-full bg-surface-raised px-3.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-overlay;
   }
   .ui-btn-pill-muted {
-    @apply flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-raised px-3 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+    @apply flex shrink-0 items-center gap-1.5 rounded-full bg-surface-raised px-3.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
   }
   .ui-btn-pill-positive {
     @apply flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-raised px-3 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-overlay hover:text-status-positive hover:border-status-positive/30;
@@ -6654,20 +6739,20 @@
   /* Callout banners — status-tinted inline notices used for warnings, errors, successes,
      and brand accent. Same geometry across variants, only tint changes. */
   .ui-callout-positive {
-    @apply flex items-start gap-3 rounded-xl border border-status-positive/20 bg-status-positive-subtle px-4 py-3 text-sm;
+    @apply flex items-start gap-3 rounded-2xl border border-transparent bg-status-positive-subtle px-4 py-3 text-sm;
   }
   .ui-callout-warning {
-    @apply flex items-start gap-3 rounded-xl border border-status-warning/20 bg-status-warning-subtle px-4 py-3 text-sm;
+    @apply flex items-start gap-3 rounded-2xl border border-transparent bg-status-warning-subtle px-4 py-3 text-sm;
   }
   .ui-callout-negative {
-    @apply flex items-start gap-3 rounded-xl border border-status-negative/30 bg-status-negative-subtle px-4 py-3 text-sm;
+    @apply flex items-start gap-3 rounded-2xl border border-transparent bg-status-negative-subtle px-4 py-3 text-sm;
   }
   .ui-callout-accent {
-    @apply flex items-start gap-3 rounded-xl border border-accent-primary/20 bg-accent-muted px-4 py-3 text-sm;
+    @apply flex items-start gap-3 rounded-2xl border border-transparent bg-accent-muted px-4 py-3 text-sm;
   }
   /* Neutral: information that is not a warning. Amber is kept for a real one. */
   .ui-callout {
-    @apply flex items-start gap-3 rounded-xl border border-border-subtle bg-surface-raised px-4 py-3 text-sm;
+    @apply flex items-start gap-3 rounded-2xl border border-transparent bg-surface-raised px-4 py-3 text-sm;
   }
 
   /* Clickable row inside a list — subtle hover, no shadow. */
@@ -6676,7 +6761,7 @@
   }
 
   .ui-settings-section {
-    @apply space-y-5 rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
+    @apply space-y-5 rounded-2xl border border-transparent bg-surface-base p-4 sm:p-6;
     box-shadow: var(--shadow-panel);
   }
   /* ── One header for every settings card ────────────────────────────────
@@ -6695,7 +6780,8 @@
     @apply flex items-start justify-between gap-4;
   }
   .ui-settings-title {
-    @apply min-w-0 text-base font-semibold leading-9 text-text-primary;
+    font-size: var(--text-headline);
+    @apply min-w-0 font-semibold leading-9 text-text-primary;
   }
   .ui-settings-lede {
     @apply mt-1 text-sm leading-relaxed text-text-secondary;
@@ -6733,7 +6819,7 @@
      on a phone and sits side-by-side from sm, so the two answers never end up
      squeezed onto one cramped line. */
   .ui-listing-invite {
-    @apply flex flex-col gap-4 rounded-2xl border border-border-interactive bg-surface-base p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5;
+    @apply flex flex-col gap-4 rounded-2xl bg-surface-base p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5;
   }
   .ui-listing-invite-body {
     @apply flex min-w-0 items-start gap-3;
@@ -6758,10 +6844,10 @@
      with no measurable ceiling gets no bar at all rather than an empty one
      that would read as "nothing left". */
   .ui-quota-summary {
-    @apply flex items-start gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 py-2.5 text-sm text-text-primary;
+    @apply flex items-start gap-2 rounded-xl bg-surface-raised px-3.5 py-2.5 text-sm text-text-primary;
   }
   .ui-quota-row {
-    @apply space-y-1.5 rounded-xl border border-border-subtle bg-surface-base px-3 py-2.5;
+    @apply space-y-1.5 rounded-xl border border-transparent bg-surface-raised px-3.5 py-2.5;
   }
   /* Low and spent are told apart by hue AND by the word in the row head, so the
      state survives for a reader who cannot separate the two colours. */
@@ -6785,7 +6871,7 @@
     font-variant-numeric: tabular-nums;
   }
   .ui-quota-track {
-    @apply h-1 w-full overflow-hidden rounded-full bg-surface-raised;
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay;
   }
   .ui-quota-fill {
     @apply block h-full rounded-full bg-accent-primary;
@@ -6801,7 +6887,7 @@
     @apply text-xs text-text-muted;
   }
   .ui-settings-subpanel {
-    @apply space-y-3 rounded-2xl border border-border-subtle bg-surface-raised p-4;
+    @apply space-y-3 rounded-2xl border border-transparent bg-surface-raised p-4;
     box-shadow: var(--shadow-panel);
   }
   /* ── The person's own AI budget, in Settings → AI ───────────────────────
@@ -6810,7 +6896,7 @@
      used, because that is the one quantity that only moves one way through
      a day. Low and spent are told apart by hue AND by the words in the head. */
   .ui-budget-source {
-    @apply space-y-2.5 rounded-xl border border-border-subtle bg-surface-raised px-4 py-3;
+    @apply space-y-2.5 rounded-xl border border-transparent bg-surface-raised px-4 py-3;
   }
   .ui-budget-source-low {
     @apply border-status-warning/40 bg-status-warning/5;
@@ -6850,7 +6936,7 @@
     @apply bg-surface-overlay;
   }
   .ui-list-item {
-    @apply flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-raised px-4 py-3;
+    @apply flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3;
   }
   /* The part of a result a search matched (searchkit's <Highlight> renders a
      bare <mark>). Weight and a quiet wash, not the browser's yellow: a row
@@ -6885,15 +6971,15 @@
 
   /* Navigation */
   .ui-nav-item {
-    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text-tertiary transition-colors;
+    @apply flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition-colors;
   }
   .ui-nav-item:hover {
-    @apply bg-surface-raised text-text-secondary;
+    @apply bg-sidebar-accent/60 text-text-primary;
   }
-  .ui-nav-item-active {
-    /* Subtle bg shift + left-edge accent — x.ai-style restraint, no full border. */
-    @apply bg-surface-raised text-text-primary;
-    box-shadow: inset 2px 0 0 var(--accent-primary);
+  /* Where you are: the row's own ground. No bar, no outline. */
+  .ui-nav-item-active,
+  .ui-nav-item-active:hover {
+    @apply bg-sidebar-accent text-text-primary;
   }
 
   /* AI form assist — the "describe it / change it" bar above any form.
@@ -6930,11 +7016,10 @@
      every inline edit starts by scaling the page up and leaving it scrolled
      sideways. The 14px desktop density is kept from `sm` up. */
   .ui-input {
-    @apply w-full rounded-lg border border-border-default bg-surface-base px-3 py-2.5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted sm:text-sm;
+    @apply w-full rounded-xl border border-border-default bg-surface-raised px-3.5 py-2.5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted md:text-sm;
   }
   .ui-input:focus {
-    @apply border-border-strong;
-    box-shadow: 0 0 0 2px oklch(1 0 0 / 6%);
+    @apply border-border-interactive;
   }
   /* A secret that is NOT a password: an API key typed here is masked like
      one, but the field is type="text", so the browser's password manager
@@ -6945,7 +7030,7 @@
     -webkit-text-security: disc;
   }
   .ui-input-compact {
-    @apply rounded-xl border border-border-default bg-surface-overlay px-3 py-2 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted sm:text-sm;
+    @apply rounded-xl border border-border-default bg-surface-raised px-3.5 py-2 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted md:text-sm;
   }
   .ui-input-compact:focus {
     @apply border-accent-primary;
@@ -6979,18 +7064,20 @@
        orange until 2026-10-19, so ~120 buttons in 85 files shouted at once and
        a screen held three orange slabs (owner: "a lot of things that make
        people freak out"). The public site followed on 2026-11-11: Loki has no
-       orange anywhere; colour means status. Disabled is NEUTRAL (muted surface), not faded. */
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent-primary px-4 py-2 text-sm font-medium text-text-inverted transition-colors hover:bg-accent-hover active:opacity-90 disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
+       orange anywhere; colour means status. Disabled is NEUTRAL (muted surface), not faded.
+       Every button is a pill and there are three weights: filled (this), tinted
+       (secondary) and plain (ghost). A row holds at most one filled one. */
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent-primary px-5 py-2.5 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover active:opacity-90 disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
   }
   .ui-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border-default px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-surface-overlay px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay/70 active:opacity-90 disabled:opacity-40;
   }
   .ui-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-secondary disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40;
   }
   /* Small overlay button — card action chips (e.g. PersonCard quick-log) */
   .ui-btn-chip {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border-default bg-surface-overlay px-3 py-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-surface-overlay px-4 py-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40;
   }
   /* Inline-edit cancel/close — paired next to ui-btn-confirm-icon in
      edit rows; lifted to 44px tall on mobile so both buttons in the
@@ -7004,7 +7091,7 @@
   }
   /* Icon-only square button */
   .ui-btn-icon {
-    @apply inline-flex items-center justify-center rounded-lg p-1.5 text-text-tertiary transition-colors hover:bg-surface-overlay hover:text-text-primary disabled:opacity-40;
+    @apply inline-flex items-center justify-center rounded-full p-2 text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary disabled:opacity-40;
   }
   /* Top-bar icon button (sessions, theme, notifications, command palette).
      Was an inline `h-9 w-9` string repeated across the shell — a Layer-4
@@ -7070,7 +7157,7 @@
   }
   /* Compact xs outlined action button — tight rows (subscription actions, inline toolbars) */
   .ui-btn-xs {
-    @apply inline-flex items-center gap-1 rounded border border-border-subtle px-2 py-1 text-xs text-text-muted transition-colors hover:bg-surface-raised hover:text-text-secondary disabled:opacity-40;
+    @apply inline-flex items-center gap-1 rounded-full bg-surface-overlay/60 px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary disabled:opacity-40;
   }
   /* A SIZE modifier must not repaint a VARIANT.
      `.ui-btn-xs` carries `text-text-muted`, and it is defined 59 lines after
@@ -7087,7 +7174,10 @@
      wherever the two are composed. `ui-btn-xs` keeps owning size and the
      muted treatment for its 19 standalone uses, which are unchanged. */
   .ui-btn-xs.ui-btn-primary {
-    @apply text-on-accent hover:text-on-accent;
+    @apply bg-accent-primary text-on-accent hover:bg-accent-hover hover:text-on-accent;
+  }
+  .ui-btn-xs.ui-btn-secondary {
+    @apply bg-surface-overlay text-text-primary;
   }
   /* Accent icon button — caller adds padding (p-1 or p-1.5) */
   .ui-btn-icon-accent {
@@ -7095,7 +7185,7 @@
   }
   /* Inline-edit save button */
   .ui-btn-save {
-    @apply flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-medium text-text-inverted transition-colors;
+    @apply flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold text-text-inverted transition-colors;
     background-color: color-mix(in oklch, var(--accent-primary) 80%, transparent);
   }
   .ui-btn-save:hover {
@@ -7128,12 +7218,12 @@
   }
   /* Full-width accent submit button (modal forms) */
   .ui-btn-submit {
-    @apply flex w-full items-center justify-center gap-2 rounded-lg bg-accent-primary px-4 py-3 text-sm font-medium text-text-inverted transition-colors hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
+    @apply flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent-primary px-5 py-3 text-base font-semibold text-text-inverted transition-colors hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
   }
   /* Large card-level CTA buttons (control panel intent / action rows) */
   /* Compact ready-banner action buttons (py-2.5 vs py-3 for lg) */
   .ui-btn-ready-primary {
-    @apply inline-flex items-center rounded-lg bg-accent-primary px-3 py-2 text-sm font-medium text-text-inverted transition-colors hover:bg-accent-hover;
+    @apply inline-flex items-center rounded-full bg-accent-primary px-4 py-2 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover;
   }
   /* "Next best" — the single dispatch-immediately CTA on Control, and on a
      phone the one thing this whole screen is FOR. It used to be a 10%-opacity
@@ -7149,13 +7239,13 @@
     /* Sized to its label, not to the panel: a full-width band was the loudest
        thing on the page and the least like a control. Monochrome like every
        in-app primary (see .ui-btn-primary). */
-    @apply inline-flex w-auto items-center justify-center rounded-lg bg-accent-primary px-5 py-2.5 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
+    @apply inline-flex w-auto items-center justify-center rounded-full bg-accent-primary px-5 py-2.5 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-muted disabled:cursor-not-allowed;
   }
   .ui-btn-ready-action {
-    @apply inline-flex items-center rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-surface-raised;
+    @apply inline-flex items-center rounded-full bg-surface-overlay px-4 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-surface-raised;
   }
   .ui-btn-ready-more {
-    @apply inline-flex items-center rounded-md border border-border-subtle bg-surface-overlay px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-50;
+    @apply inline-flex items-center rounded-full bg-surface-overlay px-4 py-2 text-sm text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-50;
   }
   /* ── The missing size axis ────────────────────────────────────────────────
      Why the button set above sprawled: it had variants but no sizes, so every
@@ -7192,10 +7282,10 @@
 
   /* Filter/tab toggle pill */
   .ui-chip-filter {
-    @apply shrink-0 rounded-xl border border-border-subtle bg-surface-overlay px-4 py-3 text-sm font-medium text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
+    @apply shrink-0 rounded-full bg-surface-base px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-chip-filter-active {
-    @apply shrink-0 rounded-xl border border-accent-primary/30 bg-accent-muted px-4 py-3 text-sm font-medium text-text-primary transition-colors;
+    @apply shrink-0 rounded-full bg-accent-primary px-4 py-2 text-sm font-medium text-text-inverted transition-colors;
   }
   /* The Plan page (R952). A drawing scrolls inside its own frame so the box
      to change it is always on screen under it: the frame is the screen's
@@ -7257,19 +7347,19 @@
   /* Rounded-pill toggle — agent/health/category selector chips. Compact by
      default; THE TOUCH FLOOR gives it a 44px target on coarse pointers. */
   .ui-chip-toggle {
-    @apply inline-flex items-center rounded-full border border-border-subtle px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:border-border-default hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center rounded-full border border-transparent bg-surface-base px-3.5 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40;
   }
   .ui-chip-toggle-active {
-    @apply inline-flex items-center rounded-full border border-accent-primary/30 bg-accent-muted px-3 py-1.5 text-sm font-medium text-text-primary transition-colors;
+    @apply inline-flex items-center rounded-full border border-transparent bg-accent-primary px-3.5 py-1.5 text-sm font-medium text-text-inverted transition-colors;
   }
   /* Compact variant — tighter padding + text-xs for dense pickers like
      the per-project LLM model selector (sonnet/haiku/opus). Same
      mobile-tap-target trick keeps it usable on touch. */
   .ui-chip-toggle-compact {
-    @apply inline-flex items-center rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-tertiary transition-colors hover:text-text-secondary;
+    @apply inline-flex items-center rounded-full bg-surface-raised px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-chip-toggle-compact-active {
-    @apply inline-flex items-center rounded-full border border-accent-primary bg-accent-muted px-2.5 py-1 text-xs text-text-primary transition-colors;
+    @apply inline-flex items-center rounded-full bg-accent-primary px-3 py-1 text-xs font-medium text-text-inverted transition-colors;
   }
   /* Dashed-border "add" placeholder chip — click-to-add inline affordance */
   .ui-add-chip {
@@ -7279,7 +7369,7 @@
   }
   /* Small meta badge pill (scope, schedule indicator, etc.) */
   .ui-badge {
-    @apply inline-flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface-overlay px-2.5 py-1 text-xs font-medium text-text-tertiary;
+    @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-overlay px-2.5 py-1 text-xs font-medium text-text-secondary;
   }
 
   /* Executor honesty chips — Control / Loki / Terminal dispatch affordances */
@@ -7786,7 +7876,7 @@
      clearance above is empty space: the panel floated ~90px above the edge
      as a card. On a phone a bottom panel is a SHEET — full width, on the
      bottom edge, square at the bottom, clear of the home indicator. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     body.fc-overlay-open .ui-modal-panel-mobile-bottom {
       width: calc(100% + 2rem);
       max-width: none;
@@ -7796,9 +7886,10 @@
       border-bottom-width: 0;
       padding-bottom: var(--mobile-safe-bottom);
       max-height: calc(100svh - 3rem);
+      animation: ui-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
     }
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 64rem) {
     .ui-modal-panel-mobile-clearance,
     .ui-modal-panel-mobile-bottom {
       margin-bottom: 0;
@@ -7859,7 +7950,7 @@
     @apply mb-2 flex justify-between text-sm text-text-tertiary;
   }
   .ui-data-cell {
-    @apply rounded-md border border-border-subtle bg-surface-base p-2.5;
+    @apply rounded-xl bg-surface-raised p-3;
   }
 
   /* Card section divider — content block within a card, beneath a border */
@@ -8795,7 +8886,9 @@
     @apply space-y-6;
   }
   .ui-project-title {
-    @apply break-words text-2xl font-semibold leading-tight tracking-tight text-text-primary sm:text-3xl;
+    font-size: var(--text-page-title);
+    letter-spacing: -0.028em;
+    @apply break-words font-bold leading-tight text-text-primary;
   }
   .ui-project-header {
     @apply min-w-0 space-y-3;
@@ -8806,14 +8899,14 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  /* Every label stays whole. On a wide screen the row wraps. On a phone it is
-     one line that slides sideways under the thumb and fades at the edges, as
-     a phone app's tabs do: two wrapped rows read as a web page (owner,
-     24 Dec 2026). */
+  /* The places of one page, as pills. Every label stays whole. On a wide screen
+     the row wraps. On a phone it is one line that slides sideways under the
+     thumb and fades at the edges, as a phone app's tabs do: two wrapped rows
+     read as a web page (owner, 24 Dec 2026). */
   .ui-project-tabs {
-    @apply flex flex-wrap gap-x-5 gap-y-0 border-b border-border-subtle;
+    @apply flex flex-wrap gap-1.5;
   }
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     .ui-project-tabs {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -8834,11 +8927,27 @@
       display: none;
     }
   }
+  /* 44px for the finger, a 36px pill for the eye. */
   .ui-project-tab {
-    @apply relative inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+    @apply relative isolate inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
-  .ui-project-tab-active {
-    @apply border-text-primary text-text-primary;
+  .ui-project-tab::before {
+    content: "";
+    @apply absolute inset-x-0 inset-y-1 -z-10 rounded-full bg-surface-base transition-colors;
+  }
+  .ui-project-tab:hover::before {
+    @apply bg-surface-raised;
+  }
+  .ui-project-tab-active,
+  .ui-project-tab-active:hover {
+    @apply text-text-inverted;
+  }
+  .ui-project-tab-active::before,
+  .ui-project-tab-active:hover::before {
+    @apply bg-accent-primary;
+  }
+  .ui-project-tab-active .ui-project-tab-count {
+    @apply text-text-inverted;
   }
   .ui-project-tab-count {
     @apply text-xs tabular-nums text-text-tertiary;
@@ -8851,6 +8960,7 @@
   }
   .ui-project-section-title {
     font-size: var(--text-section);
+    letter-spacing: -0.018em;
     @apply font-semibold leading-snug text-text-primary;
   }
   /* A small label inside a section ("Saved changes", "Past work"). */
@@ -8923,7 +9033,7 @@
      so a dialog a control opens keeps its own buttons. */
   :is(.ui-setting-actions, .ui-setting-actions > span, .ui-setting-actions > div)
     > :is(.ui-btn-ghost, .ui-btn-secondary, .ui-btn-icon, .ui-btn-text-cancel) {
-    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-border-default bg-surface-base px-3.5 py-0 text-sm font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-raised disabled:opacity-40;
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-surface-overlay px-4 py-0 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay/70 disabled:opacity-40;
   }
   .ui-setting-actions > span {
     @apply inline-flex flex-wrap items-center gap-2;
@@ -9271,7 +9381,7 @@
     @apply rounded-none border-0 bg-transparent p-0 shadow-none;
   }
   .ui-home-page .ui-away-title {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply font-semibold;
   }
   /* Habits and commitments: rows between hairlines, inside their section. */
@@ -9350,7 +9460,7 @@
     margin-top: 0.25rem;
   }
   .ui-approvals-subhead {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply mb-1 mt-6 font-semibold text-text-primary;
   }
 
@@ -9591,7 +9701,7 @@
   .ui-settings-pane .ui-settings-section > h2,
   .ui-settings-pane .ui-settings-section > div > h2,
   .ui-settings-pane .ui-settings-section h2.ui-kicker {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply font-semibold normal-case tracking-normal text-text-primary;
   }
   /* A choice in Settings: one row each, a check on the chosen one. */
@@ -9858,7 +9968,7 @@
   .ui-term-key-close {
     @apply text-text-primary;
   }
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     .ui-term-jump {
       @apply right-16;
     }
@@ -10955,35 +11065,71 @@
      Components: src/components/ui/{list-row,section-heading,empty-state,
      choice-menu,page-action}.tsx. */
 
-  /* SectionHeading — sentence case, 15px semibold, 8px above its content.
-     The 24px above it is the page stack's gap (PageLayout), not a margin, so
-     it holds wherever the section sits. */
+  /* SectionHeading — sentence case, 20px, 10px above its content. The room
+     above it is the page stack's gap (PageLayout), not a margin, so it holds
+     wherever the section sits. */
   .ui-section-head {
-    @apply mb-2 flex items-center justify-between gap-3;
+    @apply mb-2.5 flex items-center justify-between gap-3 px-1;
   }
   .ui-section-heading {
     font-size: var(--text-section);
+    letter-spacing: -0.018em;
     @apply min-w-0 truncate font-semibold leading-snug text-text-primary;
+  }
+  /* Inside a card, a panel or a dialog a section is a part, not a place. */
+  :is(.ui-card-shell, .ui-panel, .ui-modal-panel, .ui-settings-section) .ui-section-heading {
+    font-size: var(--text-headline);
+    letter-spacing: -0.01em;
   }
   /* "See all": a text link, 44px tall for a finger without growing the row. */
   .ui-section-link {
     @apply -my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-sm text-text-secondary transition-colors hover:text-text-primary;
   }
 
-  /* List + ListRow — a collection is rows: leading icon or avatar, a title,
-     ONE secondary line, at most one trailing fact. The list bleeds 12px past
-     the text column so a pressed row's highlight has room around its words. */
+  /* List + ListRow — a collection is rows on one ground: leading icon or
+     avatar, a title, ONE secondary line, at most one trailing fact, a hairline
+     between them. The ground is what makes ten rows read as one thing, the way
+     a phone's own lists do. */
   .ui-list {
-    @apply -mx-3 flex list-none flex-col p-0;
+    background: var(--surface-group);
+    @apply flex list-none flex-col overflow-clip rounded-2xl p-0;
+  }
+  /* A list that already lies on a ground of its own (a card, a dialog, a menu,
+     the rail of a two-pane page) draws no second one. */
+  :is(
+      .ui-card-shell,
+      .ui-card-shell-raised,
+      .ui-panel,
+      .ui-settings-section,
+      .ui-modal-panel,
+      .ui-choice-popover
+    )
+    .ui-list {
+    @apply -mx-3 overflow-visible rounded-none bg-transparent;
   }
   @media (min-width: 80rem) {
     .ui-list-columns {
-      @apply grid gap-x-10;
+      @apply grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* The second column starts beside the first row, not under it. */
+    .ui-list-columns > .ui-listrow:nth-child(2) > .ui-listrow-main {
+      box-shadow: none;
     }
   }
   .ui-listrow {
-    @apply relative flex min-h-14 items-center gap-3 rounded-xl px-3;
+    @apply relative flex min-h-15 items-center gap-3 px-4;
+  }
+  :is(
+      .ui-card-shell,
+      .ui-card-shell-raised,
+      .ui-panel,
+      .ui-settings-section,
+      .ui-modal-panel,
+      .ui-choice-popover
+    )
+    .ui-listrow {
+    @apply rounded-xl px-3;
   }
   .ui-listrow-interactive {
     @apply transition-colors hover:bg-surface-raised active:bg-surface-raised;
@@ -11011,7 +11157,7 @@
   }
   /* An initial or a photo in a circle — people, projects, anything with a name. */
   .ui-listrow-avatar {
-    @apply overflow-hidden rounded-full bg-surface-raised text-sm font-medium;
+    @apply overflow-hidden rounded-full bg-surface-overlay text-sm font-semibold;
   }
   /* Everything right of the leading slot. The hairline between rows is drawn
      here, so it starts at the text column rather than at the screen edge. */
@@ -11025,10 +11171,10 @@
     @apply flex min-w-0 flex-1 flex-col;
   }
   .ui-listrow-title {
-    @apply truncate text-base font-medium text-text-primary;
+    @apply truncate text-base font-medium leading-snug text-text-primary;
   }
   .ui-listrow-secondary {
-    @apply mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-text-secondary;
+    @apply mt-0.5 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-text-secondary;
   }
   .ui-listrow-secondary-text {
     @apply min-w-0 truncate;
@@ -11077,7 +11223,7 @@
     @apply pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary;
   }
   .ui-list-search-input {
-    @apply h-11 w-full rounded-full bg-surface-raised pl-10 pr-4 text-base text-text-primary outline-none transition-shadow placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-border-strong;
+    @apply h-11 w-full rounded-full bg-surface-base pe-4 ps-10 text-base text-text-primary outline-none transition-shadow placeholder:text-text-tertiary focus-visible:ring-2 focus-visible:ring-border-strong;
   }
 
   /* ChoiceMenu — "Sort: Priority ▾": one button that opens the choices as a
@@ -11090,22 +11236,22 @@
   }
   /* `bare`: only the value, as a section switcher ("Overview ▾"). */
   .ui-choice-trigger-bare {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply text-text-primary;
   }
   .ui-choice-popover {
-    @apply absolute top-full z-50 mt-1 min-w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-border-default bg-surface-overlay p-1;
+    @apply absolute top-full z-50 mt-1 min-w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-overlay p-1.5;
     box-shadow: var(--shadow-panel-strong);
   }
   .ui-choice-sheet-title {
-    font-size: var(--text-section);
+    font-size: var(--text-headline);
     @apply px-3 pb-1 pt-1 font-semibold text-text-primary;
   }
   .ui-choice-long {
     @apply max-h-72 overflow-y-auto;
   }
   .ui-choice-option {
-    @apply flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base text-text-primary transition-colors hover:bg-surface-raised md:min-h-10 md:text-sm;
+    @apply flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-base text-text-primary transition-colors hover:bg-surface-raised md:min-h-10 md:text-sm;
   }
   .ui-choice-option-hint {
     @apply block text-sm text-text-tertiary md:text-xs;
@@ -11121,7 +11267,7 @@
   /* On a phone: a 44px box for the finger with the 40px circle drawn inside
      it (the fill is clipped to the content box), the way .ui-topbar-btn does
      it. It was a 40px box, beside two 44px ones. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 63.98rem) {
     .ui-page-action {
       @apply h-11 w-11 p-0.5;
       background-clip: content-box;
@@ -11129,6 +11275,36 @@
     .ui-page-action-label {
       @apply sr-only;
     }
+  }
+}
+
+/* ─── The phone frame's motion (outside @layer to avoid Tailwind 4 keyframe issue) ── */
+/* A sheet comes up from the edge it belongs to and stops without a bounce. */
+@keyframes ui-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+/* The bar's ground and hairline as the page moves under it. */
+@keyframes ui-topbar-settle {
+  to {
+    background: oklch(from var(--surface-page) l c h / 0.82);
+    backdrop-filter: blur(20px) saturate(1.5);
+    box-shadow: inset 0 -1px 0 var(--border-subtle);
+  }
+}
+@keyframes ui-topbar-title-settle {
+  to {
+    transform: scale(0.64);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-mobile-nav-sheet,
+  body.fc-overlay-open .ui-modal-panel-mobile-bottom {
+    animation: none;
   }
 }
 
@@ -11271,7 +11447,6 @@
   .ui-auth-footer-link,
   .ui-auth-muted-link,
   .ui-public-primary-action,
-  .ui-app-footer-cell,
   .ui-loki-suggest-chip,
   .ui-control-live-select,
   .ui-btn-nextbest,
@@ -11616,7 +11791,7 @@
 }
 /* An open thread on a phone owns the screen (useImmersiveChat): ChatScreen
    keeps its own gutter and safe areas, so the page adds none. */
-@media (max-width: 47.99rem) {
+@media (max-width: 63.98rem) {
   body.fc-chat-immersive .ui-loki-page {
     padding: 0;
   }
@@ -11843,8 +12018,7 @@
 @layer utilities {
   body.fc-workbench-focus .ui-sidebar,
   body.fc-workbench-focus .ui-app-topbar,
-  body.fc-workbench-focus .ui-mobile-nav,
-  body.fc-workbench-focus .ui-app-footer {
+  body.fc-workbench-focus .ui-mobile-nav {
     display: none;
   }
   body.fc-workbench-focus .app-main,
@@ -12302,7 +12476,7 @@
     color: var(--text-tertiary);
     font-size: var(--text-sm);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 63.98rem) {
     .ui-memory-workspace {
       gap: 1.5rem;
     }
