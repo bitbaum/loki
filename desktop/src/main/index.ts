@@ -135,7 +135,7 @@ function detectInstallFormat(): InstallFormat {
   if (process.platform === 'win32') return 'exe'
   if (process.platform === 'linux') {
     if (process.env.APPIMAGE) return 'appimage'
-    if (process.execPath.startsWith('/opt/Loki Desktop') || process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
+    if (process.execPath.startsWith('/opt/Loki Desktop') || process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/loki-desktop') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
     return 'unknown'
   }
   return 'unknown'
@@ -1051,9 +1051,11 @@ function terminateStaleRunnerInstances(): void {
     // No --no-sandbox in the pattern: the launcher only adds it as a fallback,
     // so a sandboxed instance would be missed. No shell either, so the pattern
     // cannot match the shell that runs it. Child processes are skipped below.
+    // Both names: the program is `loki-desktop-bin` since 0.8.93, and an
+    // instance still running from before the update carries the earlier one.
     let out = ''
     try {
-      out = execFileSync('pgrep', ['-u', String(process.getuid?.() ?? process.pid), '-f', 'fleet-runner-bin'], { encoding: 'utf8' })
+      out = execFileSync('pgrep', ['-u', String(process.getuid?.() ?? process.pid), '-f', 'loki-desktop-bin|fleet-runner-bin'], { encoding: 'utf8' })
     } catch { /* exit 1 = no match */ }
     for (const line of out.trim().split('\n')) {
       const pid = Number.parseInt(line.trim(), 10)

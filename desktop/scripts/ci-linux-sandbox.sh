@@ -3,7 +3,7 @@
 # CI driver for test-linux-sandbox.sh: proves a packaged AppImage on both
 # kinds of Linux host by flipping Ubuntu's AppArmor userns restriction.
 #
-#   desktop/scripts/ci-linux-sandbox.sh <Fleet-Runner-*.AppImage>
+#   desktop/scripts/ci-linux-sandbox.sh <Loki-Desktop-*.AppImage>
 #
 #   restriction 0  user namespaces allowed  -> must run SANDBOXED
 #   restriction 1  user namespaces blocked  -> must still start, with the

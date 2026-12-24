@@ -1,4 +1,4 @@
-# Fleet Runner on Linux: package the AppImage and prove, on the packaged
+# Loki Desktop on Linux: package the AppImage and prove, on the packaged
 # build, that it runs with the Chromium sandbox on.
 #
 # Until fleet-runner v0.8.62 every Linux launch passed --no-sandbox (baked in
@@ -70,4 +70,4 @@ jobs:
         run: npx electron-vite build && npx electron-builder --linux AppImage --publish=never
 
       - name: Packaged app runs sandboxed (and falls back where it must)
-        run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Fleet-Runner-linux-x86_64.AppImage
+        run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Loki-Desktop-linux-x86_64.AppImage

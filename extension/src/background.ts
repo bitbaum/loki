@@ -3,7 +3,7 @@
  * with a task attached, and hands that task to the filler running in the tab.
  *
  * The task is resolved HERE, from the recipe config bundled into the
- * extension, never taken as steps from the page — the same gate Fleet Runner
+ * extension, never taken as steps from the page — the same gate Loki Desktop
  * uses (config/browser-tasks.ts). A task belongs to one tab; it is forgotten
  * when the form is ready or the tab closes, so a later visit to the same page
  * is never filled again by surprise.

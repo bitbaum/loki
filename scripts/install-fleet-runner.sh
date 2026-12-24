@@ -72,7 +72,7 @@ INSTALLED_SELF="$BIN_DIR/fleet-runner-update"
 SERVICE="fleet-runner.service"
 UPDATE_SERVICE="fleet-runner-update.service"
 UPDATE_TIMER="fleet-runner-update.timer"
-ASSET="Fleet-Runner-linux-x86_64.AppImage"
+ASSET="Loki-Desktop-linux-x86_64.AppImage"
 # Versions to keep on disk besides the running one — one is enough to roll back
 # by hand (`ln -sfnT fleet-runner-<old> ~/Applications/FleetRunner`).
 KEEP_OLD=1

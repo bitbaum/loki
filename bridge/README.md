@@ -11,7 +11,7 @@ over Server-Sent Events. The piece that lets v0.6 replace polling with push.
                                          │  this service     │
    Browser ─────── /sse?token=ck_* ──────┤  (bridge/)        │
                                          │                   │
-   Fleet Runner ── /sse?token=ck_* ──────┤   one HTTP+SSE    │
+   Loki Desktop ── /sse?token=ck_* ──────┤   one HTTP+SSE    │
                                          │   server, one     │
                                          │   pg LISTEN       │
                                          │                   │

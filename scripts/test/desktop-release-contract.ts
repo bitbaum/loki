@@ -74,7 +74,7 @@ async function main() {
     files.delete(artifacts.win.primary);
     await assert.rejects(
       run(process.execPath, [command, "live", "all", released, origin]),
-      /Fleet-Runner-win-x64.exe returned 404/,
+      /Loki-Desktop-win-x64.exe returned 404/,
     );
     files.set(artifacts.win.primary, artifacts.win.primary);
     files.set(

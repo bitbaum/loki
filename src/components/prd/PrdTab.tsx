@@ -84,7 +84,15 @@ function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
           />
         </div>
       )}
-      <PrdPanel key={`${projectId}:${slug}`} projectId={projectId} startIn={startIn} slug={slug} />
+      {/* The plan the picker names is the plan that is read. With none chosen
+          the server picked its own first, which was not the picker's: the menu
+          ticked one plan over the other's page (seen 24 Dec 2026). */}
+      <PrdPanel
+        key={`${projectId}:${shown}`}
+        projectId={projectId}
+        startIn={startIn}
+        slug={shown}
+      />
     </>
   );
 }

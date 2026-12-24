@@ -45,10 +45,10 @@ and `docs/development/cloud-local-workflows.md`. `docs/desktop-app.md` and
 
 ```bash
 # Point the desktop at the hosted production app (default)
-LOKI_WEB_URL=https://loki.orangecat.ch ./Fleet-Runner-*.AppImage
+LOKI_WEB_URL=https://loki.orangecat.ch ./Loki-Desktop-*.AppImage
 
 # Or against a local dev server
-LOKI_WEB_URL=http://localhost:3000 ./Fleet-Runner-*.AppImage
+LOKI_WEB_URL=http://localhost:3000 ./Loki-Desktop-*.AppImage
 ```
 
 ## Get the runnable app
@@ -67,8 +67,8 @@ npm run dist:linux    # or dist:mac / dist:win on those platforms
 Then run:
 
 ```bash
-chmod +x dist/Fleet-Runner-*.AppImage
-./dist/Fleet-Runner-*.AppImage
+chmod +x dist/Loki-Desktop-*.AppImage
+./dist/Loki-Desktop-*.AppImage
 ```
 
 (Or install the .deb / .dmg / .exe.)
@@ -109,11 +109,11 @@ git push --follow-tags
 
 The workflow takes ~10 minutes. Once it's green, the binaries are at:
 
-- `https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-linux-x86_64.AppImage`
-- `https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-linux-amd64.deb`
-- `https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-mac-x64.dmg`
-- `https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-mac-arm64.dmg`
-- `https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-win-x64.exe`
+- `https://github.com/bitbaum/loki-releases/releases/latest/download/Loki-Desktop-linux-x86_64.AppImage`
+- `https://github.com/bitbaum/loki-releases/releases/latest/download/Loki-Desktop-linux-amd64.deb`
+- `https://github.com/bitbaum/loki-releases/releases/latest/download/Loki-Desktop-mac-x64.dmg`
+- `https://github.com/bitbaum/loki-releases/releases/latest/download/Loki-Desktop-mac-arm64.dmg`
+- `https://github.com/bitbaum/loki-releases/releases/latest/download/Loki-Desktop-win-x64.exe`
 
 To test the workflow without minting a real release, dispatch it manually from
 the Actions tab with `dry_run: true` — it builds on all three runners but
@@ -128,5 +128,5 @@ skips the publish step.
   Electron; it is the default builder.
 
 See the root
-`content/thoughts/the-local-fleet-runner-and-remote-control-plane-architecture.md`
+`content/thoughts/loki-desktop-and-the-remote-control-plane-architecture.md`
 for the strategic "why".

@@ -8,6 +8,18 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **It is Loki Desktop, everywhere.** {#loki-desktop-name}
+  The app's earlier name is gone from the pages, the release notes and the
+  essays. From 0.8.93 the installer files are `Loki-Desktop-…` and the program
+  is `loki-desktop`. Old download links and installed copies keep working and
+  update as before.
+- **A site behind an access code is not "down".** {#locked-site-is-up}
+  Projects marked every private preview "Site is down" because it answered by
+  asking for its code. Such a site is up, and is no longer listed as a problem.
+- **The PRD page shows the plan its menu names.** {#prd-plan-picker}
+  With several plans and none chosen, the menu ticked one plan over the page
+  of another.
+
 - **Work built earlier counts on the plan.** {#prd-linked-evidence}
   A PRD item that was built inside another change showed "No linked
   evidence". Write the pull request under the item (`**Linked evidence:**
@@ -255,7 +267,7 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   files it for the studio to build as a private preview behind its own code;
   nothing is invented, and what is missing is shown as "coming soon" and asked.
   Starting a new project leads newcomers there instead of a refusal.
-- **Fleet Runner is now Loki Desktop.** {#loki-desktop-name}
+- **Loki Desktop is now Loki Desktop.** {#loki-desktop-name}
   The desktop app that runs sessions on your computer has its new name
   everywhere you read it; version 0.8.75 carries everything since 0.8.71.
 
@@ -449,7 +461,7 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 ## 2026-11-01 — Loki first, four words
 
 - **Loki's chat is the screen that opens.** {#loki-first} Signing in, and
-  Fleet Runner starting with your computer, land on Loki — say what you
+  Loki Desktop starting with your computer, land on Loki — say what you
   want before you read anything. It was Today.
 - **Three words at the top of the sidebar.** {#four-words} Loki, Home,
   Projects — the same three as the phone's bottom bar. Everything else is
@@ -489,7 +501,7 @@ One project on one screen, one box.
   screen. A popped-out robot is a window that is the robot alone (no
   sidebar, no top bar); the window it left shows the site, and takes the
   robot back when that window closes.
-- **Fleet Runner places the windows.** {#workbench-desktop} Inside the
+- **Loki Desktop places the windows.** {#workbench-desktop} Inside the
   desktop app the workbench asks the app, which reads the real display
   list: the other display whole, or this one tiled with the app on the
   left and the new window on the right, and a window already open is
@@ -651,7 +663,7 @@ look on a phone.
   on Loki's cloud is the next step on the roadmap.
 - **A new account's first build runs on its own computer.** A project with no
   stored builder used to ask for the cloud and be refused as "private" even
-  with Fleet Runner connected; it now runs on the computer you connected, and
+  with Loki Desktop connected; it now runs on the computer you connected, and
   a new project's folder is no longer written under the cloud builder's root
   for an account the cloud does not serve.
 - **"Hosted runner" is offered only where it exists.** It serves one account;
@@ -866,16 +878,16 @@ look on a phone.
 - **Work sent to the cloud starts again.** Since 22:25 UTC on 2026-10-11 the
   cloud builder stopped itself a few seconds after every start — 220 times —
   so every cloud dispatch waited in the queue. The form-filling window added
-  to Fleet Runner that evening belongs to the desktop app, and the cloud
+  to Loki Desktop that evening belongs to the desktop app, and the cloud
   builder, which runs the same code without a screen, tried to load it at
   start-up. It now loads only when a form arrives, which only happens on a
   computer. A new check fails the build if anything the cloud builder loads
-  ever needs the desktop app again. Fleet Runner 0.8.42.
+  ever needs the desktop app again. Loki Desktop 0.8.42.
 
 ## 2026-10-12 — Loki from another computer: nothing to install
 
 - **No download for an account that has the cloud builder.** Opened on a
-  second computer, Loki said Fleet Runner was not connected “on this computer”
+  second computer, Loki said Loki Desktop was not connected “on this computer”
   and offered one fix: download the desktop app. “This computer” is the one
   machine where your account’s desktop app runs, so from any other device
   that offer was a trap — and the account’s cloud builder was online the
@@ -1792,7 +1804,7 @@ look on a phone.
 - **Where a project runs is a setting you choose,** not a guess. Cloud is the
   default, "This computer" is a per-project choice, and when your computer is
   offline its work waits in a visible queue instead of going elsewhere (#615).
-- **Fleet Runner runs every agent itself,** in terminals it owns; the old
+- **Loki Desktop runs every agent itself,** in terminals it owns; the old
   terminal multiplexer it used to drive is gone (#624, #630).
 
 ## 2026-09-02
@@ -1867,7 +1879,7 @@ look on a phone.
 
 ### Changed
 
-- **Fleet Runner 0.8.12.** The pane-id join runs on the operator's own machine,
+- **Loki Desktop 0.8.12.** The pane-id join runs on the operator's own machine,
   so local tabs get the same naming the cloud builder already had. A web deploy
   cannot update a desktop app — this needed a release.
 - **Thoughts: "You Cannot Direct What You Cannot Name."** Why an unnamed tab is
@@ -2341,7 +2353,7 @@ look on a phone.
   removed from `scripts/hetzner/apps.conf`; dropped orphaned `swiss_longevity_hub`
   Postgres database on the box. Prod fleet: **18** projects.
 - **`bitbaum` runtime linked.** `user_projects` row now points at `/home/g/dev/bitbaum`
-  for Fleet Runner dispatch.
+  for Loki Desktop dispatch.
 
 ## 2026-06-27 (k)
 
@@ -2368,7 +2380,7 @@ look on a phone.
 
 - **Cloud dispatch context.** Phone/Loki/beacon `/api/inject` paths now assemble the
   full prompt (operating principles, project profile, goals, intent template, fleet
-  RAG) before queueing for Fleet Runner — same SSOT as Control → orchestration/run.
+  RAG) before queueing for Loki Desktop — same SSOT as Control → orchestration/run.
 - **AI profile persistence.** Brief/enrich now saves `architecture`, `conventions`,
   and `definition_of_done` (were extracted but dropped on write).
 
@@ -2498,7 +2510,7 @@ look on a phone.
   fastembed server on the box (BAAI/bge-small-en-v1.5, 384-dim, no cloud key); daily
   reindex. Engine under cross-project reference; first real fix for the
   "memory is the weakest strut" gap. Docs: `docs/architecture/fleet-knowledge-rag.md`.
-- **Hosted runner via Hermes.** When the local Fleet Runner is offline, a work dispatch
+- **Hosted runner via Hermes.** When the local Loki Desktop is offline, a work dispatch
   is auto-routed to a hosted runner that orchestrates Nous Research's **Hermes** (Nous
   Portal, `qwen3-coder-next`) in a sandbox, makes the change, and **opens a PR** — instead
   of the command waiting forever. systemd timer + dedicated runner deployment on the box.

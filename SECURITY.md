@@ -1,7 +1,7 @@
 # Security Policy
 
 Loki is a hybrid system: the hosted app stores account, project, and product
-state; a builder (the eligible cloud builder, or the Fleet Runner on the user's
+state; a builder (the eligible cloud builder, or Loki Desktop on the user's
 machine) executes terminal, git, and agent work. Security work should preserve
 that boundary.
 

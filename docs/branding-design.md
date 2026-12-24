@@ -140,7 +140,7 @@ Keep the crown on the fleet.
 
 **Approach (per instructions + concurrency awareness):** 
 - Used todo_write for structured plan.
-- Immediately executed via tools: git status/diff, zellij dump-layout + /tmp/claude-pane-* inspection, ~/.claude/sessions/Cockpit.md + project memory reads to detect other agent's focus (desktop Fleet Runner polish + "impeccable" web control feedback per their session; they have pushed runner commits; current uncommitted in this pane are the branding/design ones).
+- Immediately executed via tools: git status/diff, zellij dump-layout + /tmp/claude-pane-* inspection, ~/.claude/sessions/Cockpit.md + project memory reads to detect other agent's focus (desktop Loki Desktop polish + "impeccable" web control feedback per their session; they have pushed runner commits; current uncommitted in this pane are the branding/design ones).
 - Deep review: Multiple passes reading globals.css (full control section + hero), ControlPanel (structure, delegation to presenter/hooks), ControlFleetStatus, ProjectCard (factoring), AttentionBar, BrandMark, control-presenter snippets, public surfaces, metrics.
 - Audits run repeatedly: `pnpm run check:design`, CLAUDE grep for violations, brand SSOT greps, literal name scans.
 - Prioritized: High-impact (command "alive" feel, visual hierarchy for attention/ready/working), low-conflict (mostly globals.css + docs + small token-based esthetics in already-modified control files; avoided large logic changes in ControlPanel where other agent might target "feedback impeccable").
@@ -236,7 +236,7 @@ See also earlier evaluations in this doc for FleetJockey (role-name mismatch), F
 - Scalability: "My fleetclown of robots" sounds like a joke product or actual clown car of useless agents. Would require complete rewrite of every piece of marketing copy, investor thesis, hero ("Run your fleet" becomes comedy), and philosophy.
 - Ownable: Domain available is the *only* positive. But the name itself creates massive trademark risk (clown IP, memes) and makes social handles toxic.
 - Visual fit: BrandMark is a clean control-window/dashboard SVG. Pairing with "Clown" would look absurd next to the serious dark UI, ui-control-hero, etc.
-- Rebrand cost: Highest possible — every file, every user, every external reference (README, CLAUDE.md, legal, desktop "Fleet Runner", marketing-content.ts, etc.) would need scrubbing. The "crown" etymology and control-window mark would have to be abandoned.
+- Rebrand cost: Highest possible — every file, every user, every external reference (README, CLAUDE.md, legal, desktop "Loki Desktop", marketing-content.ts, etc.) would need scrubbing. The "crown" etymology and control-window mark would have to be abandoned.
 
 **Verdict:** Hard reject. This is the single worst suggestion in the entire evaluation history. It doesn't just fail the criteria — it inverts them. The domain availability does not come close to compensating for the permanent damage to credibility, tone, and positioning. If the goal is a memorable .com, Loki + acquiring loki.com (or creative variant) remains far superior. "Clown" variants belong in the rejected meme bucket with MuppetMaster, only worse because it actively mocks the "serious builders" audience.
 

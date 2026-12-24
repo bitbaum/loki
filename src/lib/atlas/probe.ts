@@ -268,7 +268,10 @@ export async function probeSite(url: string, deps: PublicFetchDeps = {}): Promis
     ...base,
     finalUrl,
     statusCode: response.status,
-    ok: response.status < 400,
+    // 401 is a site that answered and asked for its access code: every private
+    // preview does. It is up. Calling it down put three working sites at the
+    // top of Projects in red (24 Dec 2026).
+    ok: response.status < 400 || response.status === 401,
     responseMs: Date.now() - started,
   };
 

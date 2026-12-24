@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fleet Runner Linux launcher. desktop/scripts/afterPack.cjs installs this
+# Loki Desktop Linux launcher. desktop/scripts/afterPack.cjs installs this
 # under the executable's name and moves the real Electron binary to
 # "@EXEC@-bin"; "@EXEC@" is replaced at pack time.
 #
@@ -76,7 +76,7 @@ if [ -z "$reason" ]; then
 fi
 
 cat >&2 <<EOF
-Fleet Runner: starting WITHOUT the Chromium sandbox, because $reason.
+Loki Desktop: starting WITHOUT the Chromium sandbox, because $reason.
   Pages it opens then run with no OS-level isolation. To turn the sandbox back on:
   - allow unprivileged user namespaces (Ubuntu 24.04+: an AppArmor profile
     granting 'userns' to this binary, or

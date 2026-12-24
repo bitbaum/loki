@@ -62,7 +62,7 @@ export interface Subscription {
   lastSentId: number;
   /** Heartbeat interval handle so we can clear it on disconnect. */
   heartbeat: NodeJS.Timeout;
-  /** True when the connection identified itself as a Fleet Runner
+  /** True when the connection identified itself as a Loki Desktop
    *  (`client=runner`). Only runners receive fast-lane frames. */
   isRunner: boolean;
   /** The runner's builder channel (`channel=cloud|local`, default local). */

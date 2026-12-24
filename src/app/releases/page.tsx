@@ -27,7 +27,7 @@ function minorOf(version: string): string {
 
 function ReleaseEntry({ release, isLatest }: { release: FleetRunnerRelease; isLatest: boolean }) {
   return (
-    <li id={release.tag}>
+    <li id={`v${release.version}`}>
       <time dateTime={release.date}>{longDate(release.date)}</time>
       <h3>
         Loki Desktop {release.version}

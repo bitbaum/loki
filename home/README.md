@@ -1,9 +1,9 @@
-# `home/` — local Bridge + pure runtime pieces (embedded in Fleet Runner)
+# `home/` — local Bridge + pure runtime pieces (embedded in Loki Desktop)
 
 These pure pieces tail one append-only JSONL event log on the user's machine.
 The standalone Brain (`server.ts`) that once served state over HTTP on :3001
 was retired in `a3f470d`, and the worker (`worker.ts`) that typed prompts into
-a zellij tab was deleted on 2026-09-11 with Fleet Runner 0.8.19 — the runner
+a zellij tab was deleted on 2026-09-11 with Loki Desktop 0.8.19 — the runner
 now spawns every agent in a PTY it owns (node-pty) and writes prompts there
 directly. State projection (`state.ts`) is still computed from the same log;
 it's consumed in-process. What runs locally:
@@ -12,7 +12,7 @@ it's consumed in-process. What runs locally:
 ~/.${APP_SLUG}/events.jsonl     ←  every event ever, version-stamped, one per line
 
   ┌─────────────┐                     ┌────────────────────────┐
-  │  watcher.ts │                     │  Fleet Runner (desktop/)│
+  │  watcher.ts │                     │  Loki Desktop (desktop/)│
   │   (Bridge)  │                     │  owns the agent PTYs    │
   ├─────────────┤                     ├────────────────────────┤
   │ session.md  │                     │ claims pending_commands │
@@ -23,15 +23,15 @@ it's consumed in-process. What runs locally:
   └─────────────┘                     └────────────────────────┘
 
    state.ts folds the log into per-project state, consumed in-process
-   by Fleet Runner (formerly served by server.ts on :3001).
+   by Loki Desktop (formerly served by server.ts on :3001).
 ```
 
 ## Run
 
-> **The executor is Fleet Runner.** In production every dispatch goes
+> **The executor is Loki Desktop.** In production every dispatch goes
 > cloud `/api/inject` → `pickDispatchChannel` (locus lock → "Runs on" →
 > cloud floor) → `pending_command` → the chosen runner (box runner or desktop
-> Fleet Runner) claims it and writes into a PTY it owns. Nothing in `home/`
+> Loki Desktop) claims it and writes into a PTY it owns. Nothing in `home/`
 > executes anything; the pieces below stay individually runnable only for
 > iterating on one of them in isolation.
 
@@ -57,7 +57,7 @@ cat <<EOT >> ~/.$SLUG/events.jsonl
 {"v":1,"id":"$(uuidgen)","ts":"$(date -Iseconds)","kind":"worker.started","project":"Demo","adapter":"claude","intent":"next_best"}
 EOT
 
-# Anything tailing the log (Fleet Runner's in-process projection, or
+# Anything tailing the log (Loki Desktop's in-process projection, or
 # `npx tsx home/state.ts` over a copy) folds the event into Demo's state.
 ```
 
@@ -79,7 +79,7 @@ in `home/decide.ts` and runs upstream of any dispatch event.
 
 ## Idempotency
 
-The log is the only durable thing. Fleet Runner replays it on boot to rebuild
+The log is the only durable thing. Loki Desktop replays it on boot to rebuild
 per-project state; processing the same event twice is safe by construction
 (`applyEvent` is pure and events carry stable ids).
 
@@ -111,7 +111,7 @@ no-framework convention. Each suite prints its own `N/M passed` footer;
 cases are added — the 11 / 130 figure above is the 2026-09-11 count, not a
 contract.
 
-The HTTP serving that `server.ts` used to do is gone; Fleet Runner's own
+The HTTP serving that `server.ts` used to do is gone; Loki Desktop's own
 runtime (`desktop/`) owns execution and is tested there.
 
 ## What's not here

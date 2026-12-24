@@ -79,6 +79,6 @@ The gain is not that the strip is prettier. It is that a glance now carries info
 
 One caveat, stated plainly because the alternative is a claim that quietly is not true for the person reading it.
 
-Loki's cloud builder picks this up on a normal deploy, and it is verified live there. But an operator's *own* machine is driven by Fleet Runner, the desktop app — and a web deploy cannot update a desktop application. The pane-id join reached laptops only when Fleet Runner 0.8.12 shipped as a release, which is why that release went out alongside this change rather than at some tidier moment later.
+Loki's cloud builder picks this up on a normal deploy, and it is verified live there. But an operator's *own* machine is driven by Loki Desktop, the desktop app — and a web deploy cannot update a desktop application. The pane-id join reached laptops only when Loki Desktop 0.8.12 shipped as a release, which is why that release went out alongside this change rather than at some tidier moment later.
 
 It is a small thing to have to say. It is also precisely the kind of split that produces a phantom bug six weeks from now, when someone sees badges on the cloud tabs and none on their own and concludes the feature is broken. It is not broken. It is two programs, and only one of them was updated. Writing that down is cheaper than rediscovering it.

@@ -1,6 +1,6 @@
 // Authenticate an SSE connection against the existing agent_tokens table.
 //
-// The web app and Fleet Runner desktop already mint ck_*-prefixed tokens
+// The web app and Loki Desktop already mint ck_*-prefixed tokens
 // via Settings → Agent tokens; this just validates that the incoming
 // token is one of those, bound to which user. We re-use the same lookup
 // the cloud API uses (see src/db/queries/agent-tokens.ts) so the token

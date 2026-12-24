@@ -31,7 +31,7 @@ But there is a hole in the hull, and everything leaks through it.
 
 ## You cannot run a fleet you don't own
 
-Loki commands a fleet it does not run. The execution model is local: a Fleet Runner on the operator's own machine, with the cloud sending commands to it. When the runner is on, the loop is beautiful. When it's off — and it is off most of the time, because laptops sleep — the captain is shouting orders at an empty sea.
+Loki commands a fleet it does not run. The execution model is local: a Loki Desktop on the operator's own machine, with the cloud sending commands to it. When the runner is on, the loop is beautiful. When it's off — and it is off most of the time, because laptops sleep — the captain is shouting orders at an empty sea.
 
 This is not a minor operational detail. It is the keystone gap, and you can watch the whole structure depend on it:
 

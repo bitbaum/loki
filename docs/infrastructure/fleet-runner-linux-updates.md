@@ -42,7 +42,7 @@ sufficient on its own:
    AppImage crash-loops with *"AppImages require FUSE to run"*.
 
 Cause 4 is the one that bites during diagnosis, because the usual FUSE probe
-lies: `./Fleet-Runner.AppImage --appimage-offset` **succeeds without libfuse2** —
+lies: `./Loki-Desktop.AppImage --appimage-offset` **succeeds without libfuse2** —
 it only reads the ELF header and never mounts. `/dev/fuse` existing and
 `fusermount3` being on `PATH` prove nothing either. The only honest check is
 `ldconfig -p | grep libfuse.so.2`, or actually launching the thing.

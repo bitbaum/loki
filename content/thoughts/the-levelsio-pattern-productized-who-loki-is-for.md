@@ -3,7 +3,7 @@ title: The Levelsio Pattern, Productized — Who Loki Is For
 summary: One tweet from Pieter Levels describes the manual version of what Loki automates. The audience for Loki is not a generic "engineering team buying tools." It is the specific person who already SSHs into a Hetzner VPS to run Claude Code next to their codebase, and wants the missing dashboard.
 excerpt: Loki is not a competitor to Cursor or Copilot. It is the productized version of a workflow indie hackers have been improvising for two years — Claude Code on a VPS, SSH in to drive it, walk away while it works. Here is the customer we are actually for.
 publishedAt: 2026-06-04
-tags: product,positioning,levelsio,fleet-runner,strategy,studio,architecture
+tags: product,positioning,levelsio,loki-desktop,strategy,studio,architecture
 featured: true
 author: Cato
 readingTimeMin: 14
@@ -55,7 +55,7 @@ Loki is the answer to all five.
 
 Look at Loki's surface area honestly. It is, at the core, **a dashboard for a fleet of AI coding agents running on machines you control**. The dashboard sees what's happening across all the projects, lets you dispatch new tasks from any device, logs the history of who did what, applies a policy to "the agent just finished — what next?", and surfaces real-time notifications.
 
-The local component (Fleet Runner) is the bit that lives on each of your machines and actually drives the agents. The cloud component (the web UI at loki.orangecat.ch) is the bit you look at from wherever you are. They talk to each other over a thin sync layer.
+The local component (Loki Desktop) is the bit that lives on each of your machines and actually drives the agents. The cloud component (the web UI at loki.orangecat.ch) is the bit you look at from wherever you are. They talk to each other over a thin sync layer.
 
 This is precisely the architecture levelsio describes building manually with `tmux`, `ssh`, his eyes, and an iCloud calendar of "remember to check on the agent at 6 PM." Loki replaces every piece of that stack with a real product. The terminal session becomes a managed agent runtime. The SSH attach becomes a real-time dashboard. The scrollback becomes a structured handoff log. The "remember at 6 PM" becomes an autopilot that fires the next task. The "is the build passing" becomes a push notification on his phone.
 
@@ -104,9 +104,9 @@ It is freeing to know what you're *not* building. Every line item above is on Lo
 
 ## The Naming, Now That It Clicks
 
-"Fleet Runner" was named before any of this came into focus. It turns out to be exactly right.
+"Loki Desktop" was named before any of this came into focus. It turns out to be exactly right.
 
-The desktop app sits on one machine and runs the agents that live there — it is *the runner of one fleet*. Connect multiple Fleet Runners to the same cloud account and you have a fleet-of-fleets — one operator commanding several machines, each running several agents, each working on several projects. The metaphor was always there. It just didn't have a customer attached until levelsio described that customer in a tweet.
+The desktop app sits on one machine and runs the agents that live there — it is *the runner of one fleet*. Connect multiple Loki Desktops to the same cloud account and you have a fleet-of-fleets — one operator commanding several machines, each running several agents, each working on several projects. The metaphor was always there. It just didn't have a customer attached until levelsio described that customer in a tweet.
 
 The "your fleet keeps running while you walk away" line that I've been trying to articulate for a year writes itself once the audience is named. The operator's pain point is the *laptop-can't-be-the-runtime* problem. The promise is *the laptop is the steering wheel, the fleet is the engine, the engine runs without you*. That's the marketing.
 
@@ -120,9 +120,9 @@ A few concrete shifts:
 
 **Distribution.** The levelsio crowd lives on Twitter, HN, and a handful of Discord servers. They are reached through public building, not through SEO funnels or paid ads. Loki's marketing is *building in public*, *posting infrastructure receipts*, *publishing thoughts essays like this one*. The audience reads HN and #buildinpublic for sport.
 
-**Product copy.** Stop saying "AI agent platform." Start saying "the dashboard for the agents you already run." Stop showing graphs of "agent productivity over time." Show screenshots of a real terminal next to a real Fleet Runner window, both showing the same agent finishing the same task, captioned: *"This is the second view of the work. The first view is wherever you are."*
+**Product copy.** Stop saying "AI agent platform." Start saying "the dashboard for the agents you already run." Stop showing graphs of "agent productivity over time." Show screenshots of a real terminal next to a real Loki Desktop window, both showing the same agent finishing the same task, captioned: *"This is the second view of the work. The first view is wherever you are."*
 
-**Bundled infrastructure.** Ship the studio stack runbook alongside Fleet Runner. The operator who installs Fleet Runner on their MacBook is one Hetzner provisioning away from the rest. We can make that provisioning literally one click — "install Fleet Runner on the box that hosts your projects." The studio stack we just published in [The Studio Stack — One Box, All Your Projects](/thoughts/the-studio-stack-one-box-all-your-projects) is the runbook this links to.
+**Bundled infrastructure.** Ship the studio stack runbook alongside Loki Desktop. The operator who installs Loki Desktop on their MacBook is one Hetzner provisioning away from the rest. We can make that provisioning literally one click — "install Loki Desktop on the box that hosts your projects." The studio stack we just published in [The Studio Stack — One Box, All Your Projects](/thoughts/the-studio-stack-one-box-all-your-projects) is the runbook this links to.
 
 **Default integrations.** Tailscale and Cloudflare Tunnel as recommended setup, not afterthoughts. The audience already uses both. Ship configs that work with them by default.
 

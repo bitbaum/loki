@@ -41,11 +41,11 @@ Open a browser. Go to loki.vercel.app. Sign in with GitHub.
 
 The first thing that should be true on landing: you are on /control, not on an onboarding gate. As of 2026-06-05, the auto-onboard heal logic derives a username from your OAuth name or email local-part. If the derived handle is free, it is yours, and the onboarded-at timestamp is set in the same JWT mint. No forced setup page.
 
-The second thing that should be true: /control immediately offers you the work it already knows you want to do. If you have GitHub repos under your login, a banner appears at the top suggesting "Import your N most recent GitHub repos." One click pulls them in. If you are running inside Fleet Runner (the desktop client) and have a `~/dev` folder full of git repos, another banner offers to import those. Both banners collapse silently when their signal is absent. If neither applies — you are new to GitHub, or you are in a browser without Fleet Runner — a five-card welcome grid offers the manual paths. The visual structure is deliberate: the system surfaces what it can already do for you, then offers what it can do if you tell it more.
+The second thing that should be true: /control immediately offers you the work it already knows you want to do. If you have GitHub repos under your login, a banner appears at the top suggesting "Import your N most recent GitHub repos." One click pulls them in. If you are running inside Loki Desktop (the desktop client) and have a `~/dev` folder full of git repos, another banner offers to import those. Both banners collapse silently when their signal is absent. If neither applies — you are new to GitHub, or you are in a browser without Loki Desktop — a five-card welcome grid offers the manual paths. The visual structure is deliberate: the system surfaces what it can already do for you, then offers what it can do if you tell it more.
 
 For `truthseeker`, neither suggester fires. It is a new idea. There is no existing repo to import, no local folder to scan. We are starting from a sentence.
 
-The right card to click is the first one: "Start a new project" (with Sparkles icon, marked Recommended). If you are not running Fleet Runner, this is a link to `/control/new-from-scratch`. If you are running Fleet Runner with local runtime available, this opens the Bootstrap modal — same destination, richer flow.
+The right card to click is the first one: "Start a new project" (with Sparkles icon, marked Recommended). If you are not running Loki Desktop, this is a link to `/control/new-from-scratch`. If you are running Loki Desktop with local runtime available, this opens the Bootstrap modal — same destination, richer flow.
 
 ## The cloud path: /control/new-from-scratch
 
@@ -69,9 +69,9 @@ Click Create. What happens:
 
 At this point, the project exists. It is on GitHub. It is in Loki. You have not opened a terminal yet.
 
-## The local path: Bootstrap modal (Fleet Runner only)
+## The local path: Bootstrap modal (Loki Desktop only)
 
-If you are running Fleet Runner — the desktop app — the same "Start a new project" card opens the Bootstrap modal instead of navigating to the cloud page. The modal is the richer version of the flow because it can do things the cloud cannot:
+If you are running Loki Desktop — the desktop app — the same "Start a new project" card opens the Bootstrap modal instead of navigating to the cloud page. The modal is the richer version of the flow because it can do things the cloud cannot:
 
 - Walk your local `~/dev` folder before asking you for a name, so it can warn if you already have a folder by that name.
 - Clone the repo automatically into `~/dev/truthseeker` once GitHub creation completes — no manual `git clone` step.
@@ -104,7 +104,7 @@ The dispatch input lives on every ProjectCard in /control. Its placeholder asks 
 
 Pick one. The dispatch row sends to the daemon, which injects into the Zellij tab. The agent starts working. The first commit usually lands within ten to twenty minutes for a scoped task.
 
-If you are in Fleet Runner with v0.6.0 or later, the dispatch latency is sub-500ms. The bridge SSE channel pushes the `pending_commands` INSERT directly to the desktop, which drains the queue immediately. Before v0.6.0, the same dispatch took up to 25 seconds — the long-poll cycle. The latency difference is barely noticeable for a multi-minute agent run, but it matters for the perceived feel of the system. Push reads as "the system listens." Long-poll reads as "the system checks back every so often." The product positioning depends on the former.
+If you are in Loki Desktop with v0.6.0 or later, the dispatch latency is sub-500ms. The bridge SSE channel pushes the `pending_commands` INSERT directly to the desktop, which drains the queue immediately. Before v0.6.0, the same dispatch took up to 25 seconds — the long-poll cycle. The latency difference is barely noticeable for a multi-minute agent run, but it matters for the perceived feel of the system. Push reads as "the system listens." Long-poll reads as "the system checks back every so often." The product positioning depends on the former.
 
 ## What the loop actually closes today
 
@@ -115,14 +115,14 @@ Let us be honest about what works and what does not as of 2026-06-05.
 - Sign-in to /control in one page load. Auto-onboard handles username derivation.
 - GitHub OAuth-linked accounts get a one-click "Import my recent repos" path.
 - The bare project-creation flow at `/control/new-from-scratch` mints a GitHub repo, seeds a template (one of five), and creates the Loki project record.
-- Fleet Runner's Bootstrap modal goes further: it clones the repo locally, opens a Zellij tab, and queues the first agent prompt.
-- Dispatch to a paired Fleet Runner delivers in sub-500ms via the bridge SSE channel.
+- Loki Desktop's Bootstrap modal goes further: it clones the repo locally, opens a Zellij tab, and queues the first agent prompt.
+- Dispatch to a paired Loki Desktop delivers in sub-500ms via the bridge SSE channel.
 - Missing agent CLIs surface as a banner before the user tries to dispatch into a dead CLI.
 - The autopilot ladder (Manual → Queue → Beacon → Continuous → Mission) is wired and persisted per user.
 
 **Does not work yet, honestly:**
 
-- The cloud path (`/control/new-from-scratch`) does not clone the repo for you. You still run `git clone` in your terminal. The Bootstrap modal does, but only when Fleet Runner is running.
+- The cloud path (`/control/new-from-scratch`) does not clone the repo for you. You still run `git clone` in your terminal. The Bootstrap modal does, but only when Loki Desktop is running.
 - The first auto-dispatch fires only when the user is on the local prod install (the systemd path) AND the appropriate CLI is on PATH. The cloud-only user has to type the first prompt themselves.
 - There is no scheduler firing `next_best` on idle projects autonomously. If you walk away, nothing happens. The autonomy ladder exists; the cron that drives it does not.
 - Idea-as-voice ("tell me about your idea") does not exist. You type the description into a form. The form does not yet rewrite a sentence into a full brief.
@@ -132,7 +132,7 @@ Let us be honest about what works and what does not as of 2026-06-05.
 
 The unfinished items are the things that turn Loki from a tool you initiate into a system that operates. The scheduler is the single biggest one. It would mean: idle projects pick up where they left off, on their own, at a cadence the user controls. Combined with the autopilot ladder, this becomes the path from L1 Manual to L5 Mission: the operator dials in trust, the system handles the dispatches.
 
-The voice path is smaller but emotionally larger. Voice is the most natural input for "let me describe what I want to build." A four-sentence description spoken into Fleet Runner becomes a project brief, a repo, a folder, a first task. The bureaucratic distance from idea to first commit goes to roughly zero.
+The voice path is smaller but emotionally larger. Voice is the most natural input for "let me describe what I want to build." A four-sentence description spoken into Loki Desktop becomes a project brief, a repo, a folder, a first task. The bureaucratic distance from idea to first commit goes to roughly zero.
 
 ## How this essay informs the next development cycle
 

@@ -2,7 +2,7 @@
 #
 # Packaged-build test for the Linux Chromium sandbox.
 #
-#   desktop/scripts/test-linux-sandbox.sh <Fleet-Runner-*.AppImage> sandboxed|fallback
+#   desktop/scripts/test-linux-sandbox.sh <Loki-Desktop-*.AppImage> sandboxed|fallback
 #
 # Starts the real AppImage (under Xvfb, with --appimage-extract-and-run so no
 # FUSE is needed) and inspects the live process tree:
@@ -24,7 +24,7 @@ set -euo pipefail
 appimage="$(readlink -f "${1:?usage: $0 <AppImage> sandboxed|fallback}")"
 expect="${2:?usage: $0 <AppImage> sandboxed|fallback}"
 here="$(cd "$(dirname "$0")" && pwd)"
-exec_name="fleet-runner"
+exec_name="loki-desktop"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || fail "run as a normal user; Chromium never sandboxes root"
@@ -107,7 +107,7 @@ if [ "$expect" = sandboxed ]; then
   echo "ok    packaged AppImage runs SANDBOXED, without --no-sandbox"
 else
   case "$main_cmd" in *--no-sandbox*) ;; *) fail "fallback expected, but main has no --no-sandbox" ;; esac
-  grep -q 'Fleet Runner: starting WITHOUT the Chromium sandbox, because' "$log" \
+  grep -q 'Loki Desktop: starting WITHOUT the Chromium sandbox, because' "$log" \
     || fail "fell back without the stderr notice"
   echo "ok    packaged AppImage starts on a userns-restricted host, with the fallback notice:"
   grep -A1 'starting WITHOUT the Chromium sandbox' "$log" | sed 's/^/      /'

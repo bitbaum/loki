@@ -1,16 +1,16 @@
 ---
-title: The Local Fleet Runner and the Remote Control Plane
+title: Loki Desktop and the Remote Control Plane
 summary: Why the daemon-centric model was a necessary bootstrap, why the best teams are converging on something cleaner, and the right long-term shape for Loki — a local runner that executes and a remote control plane that decides.
 excerpt: Our current daemon-centric model was a necessary bootstrap. The cleaner shape splits the system in two — a local runner that owns execution on the machine, and a remote control plane that owns state, decisions, and visibility.
 publishedAt: 2026-05-17
 supersededBy: /whitepaper
-tags: fleet-runner,architecture,control-plane,daemon,local-first
+tags: loki-desktop,architecture,control-plane,daemon,local-first
 featured: false
 author: Loki
 readingTimeMin: 6
 ---
 
-# The Local Fleet Runner + Remote Control Plane Architecture
+# The Local Loki Desktop + Remote Control Plane Architecture
 
 **Why our current daemon-centric model was a necessary bootstrap, why the best teams are converging on something cleaner, and what the right long-term shape actually looks like for Loki.**
 
@@ -162,7 +162,7 @@ This is not accidental. It is what happens when you have enough real usage to fe
 
 ## The Better Model for Loki
 
-If we take the vision seriously — a polished local "fleet runner" (Electron app) that people install, plus a web portal (and eventually mobile) that can control it — then the right architecture looks like this:
+If we take the vision seriously — a polished local app, Loki Desktop (Electron), that people install, plus a web portal (and eventually mobile) that can control it — then the right architecture looks like this:
 
 ### Core Principles
 
@@ -275,7 +275,7 @@ They will ask questions like:
 
 Having a clear, modern answer ("Local app owns execution on each machine. Web and mobile are excellent remote clients that talk to those local apps through a clean channel.") is dramatically more credible than "we have a web app and a daemon that polls."
 
-It also makes the product story much cleaner: "Install the fleet runner on your machines. Control everything from the web or your phone."
+It also makes the product story much cleaner: "Install Loki Desktop on your machines. Control everything from the web or your phone."
 
 ---
 
@@ -305,7 +305,7 @@ The teams that are winning right now (Cursor, Anthropic, and the parts of xAI th
 
 If we want Loki to feel like a serious, long-term platform rather than a very advanced internal tool, we should stop treating the current daemon architecture as the foundation and start treating it as the bridge we needed to cross to get here.
 
-The destination is a local fleet runner that people are happy to install, plus a web (and eventually mobile) experience that can control it without feeling like a second-class citizen.
+The destination is Loki Desktop, a local app that people are happy to install, plus a web (and eventually mobile) experience that can control it without feeling like a second-class citizen.
 
 That is the architecture the best teams are choosing. It is also the one that will let us build the product we actually want.
 
