@@ -40,6 +40,7 @@
     "/api/ai/quota handler",
     "/api/alerts handler",
     "/api/alerts/[id]/dismiss handler",
+    "/api/alerts/[id]/stop-waste handler",
     "/api/atlas/guides handler",
     "/api/atlas/site handler",
     "/api/auth/[...nextauth] handler",

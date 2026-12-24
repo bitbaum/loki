@@ -10,6 +10,7 @@ import { projectTitle } from "@/lib/project-display";
 import { retryProjectRun } from "@/lib/project-retry";
 import { savedProviderOrder } from "@/lib/provider-switch";
 import { offerHeldStarts } from "@/lib/reroute-queue";
+import { watchWasteSoon } from "@/lib/waste/watch";
 import { releaseHeldJobs } from "./tool-choice";
 import {
   TOO_LATE_LINE,
@@ -87,6 +88,8 @@ export async function followUpFailedRuns(userId: string, now = Date.now()): Prom
 const lastLook = new Map<string, number>();
 /** From the heartbeat: at most every few minutes per account, never throws. */
 export function followUpSoon(userId: string, now = Date.now()): void {
+  // Its own clock: waste is said within a minute or it is not worth saying.
+  watchWasteSoon(userId, now);
   if (now - (lastLook.get(userId) ?? 0) < 3 * 60_000) return;
   lastLook.set(userId, now);
   void Promise.all([

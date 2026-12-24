@@ -213,6 +213,35 @@ export async function listRecentAlertsOfType(userId: string, type: string, since
     .where(and(eq(alerts.userId, userId), eq(alerts.type, type), gte(alerts.createdAt, since)));
 }
 
+/** The same alert with today's words: what it says has moved on. */
+export async function rewordAlert(
+  userId: string,
+  id: string,
+  next: Pick<NewAlert, "title" | "description" | "metadata">,
+): Promise<void> {
+  await db
+    .update(alerts)
+    .set(guardSinkRow("alerts", next))
+    .where(and(eq(alerts.id, id), eq(alerts.userId, userId), eq(alerts.dismissed, false)));
+}
+
+/** One open alert of this account, by its id and type. */
+export async function getOpenAlert(userId: string, id: string, type: string) {
+  const [row] = await db
+    .select()
+    .from(alerts)
+    .where(
+      and(
+        eq(alerts.id, id),
+        eq(alerts.userId, userId),
+        eq(alerts.type, type),
+        eq(alerts.dismissed, false),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 export async function insertAlert(alert: NewAlert): Promise<void> {
   await db.insert(alerts).values(guardSinkRow("alerts", alert));
 }
