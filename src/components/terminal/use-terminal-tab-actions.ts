@@ -16,8 +16,9 @@ import { EMPTY_LAYOUT, parseTabLayout, type TabLayout } from "./terminal-tab-ord
  *
  * Tab names are the operator's to choose while the session id never changes, so
  * they are kept per builder: "docs" on this computer is not renamed on the cloud
- * one. They are kept on the account, so a phone shows the same ones. A failed action used to vanish (`catch {}`), which made a dead control
- * and a working one look identical; the error is held here so it can be shown.
+ * one. They are kept on the account, so a phone shows the same ones. A failed
+ * action used to vanish (`catch {}`), which made a dead control and a working
+ * one look identical; the error is held here so it can be shown.
  */
 /** The names a person gave this builder's tabs, the same on every device. What
  *  this browser remembers is shown until the account's have been read. */
