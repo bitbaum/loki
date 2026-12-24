@@ -208,7 +208,12 @@ export async function dismissAlert(id: string, userId: string) {
  *  said before, whatever the person did with it. */
 export async function listRecentAlertsOfType(userId: string, type: string, since: Date) {
   return db
-    .select({ id: alerts.id, dismissed: alerts.dismissed, metadata: alerts.metadata })
+    .select({
+      id: alerts.id,
+      dismissed: alerts.dismissed,
+      metadata: alerts.metadata,
+      dismissedAt: alerts.dismissedAt,
+    })
     .from(alerts)
     .where(and(eq(alerts.userId, userId), eq(alerts.type, type), gte(alerts.createdAt, since)));
 }

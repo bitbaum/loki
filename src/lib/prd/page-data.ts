@@ -45,6 +45,8 @@ export type PrdPageData = {
   versionWhen: string | null;
   /** When the file last changed, ISO; said when its version line has no time. */
   fileChangedAt?: string | null;
+  /** When the file last changed, ISO, always; null when it could not be read. */
+  changedAt?: string | null;
   /** Kept outside the repository: its text must never be committed there. */
   private?: boolean;
   /** What was merged after this version was written (R119). */
@@ -163,6 +165,7 @@ export function buildPrdPage(input: {
     versionWhen: versionWhen(prd.versionDate),
     file: input.file,
     fileChangedAt: noTime || !prd.versionDate ? (input.fileChangedAt ?? null) : null,
+    changedAt: input.fileChangedAt ?? null,
     ...(input.private ? { private: true } : {}),
     shipped: input.published
       ? shippedSince(
