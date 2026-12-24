@@ -14,17 +14,13 @@
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import { quotaFromText } from "@/lib/quota-reading";
+import { timeAgo } from "@/lib/dates";
 import { formatReset } from "@/lib/tool-state-label";
 
 export type ProviderFacts = Pick<
   ProviderInventoryEntry,
   "kind" | "installed" | "auth" | "probe" | "healthy" | "nextAction" | "version"
 > & { quota?: string | null };
-
-/** Where the runner lives, in the owner's words. */
-export function runnerName(channel: string): string {
-  return channel === "cloud" ? "Loki Cloud" : "Computer with Loki Desktop";
-}
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "g");
 
@@ -64,11 +60,28 @@ function usedUp(detail: string, timeZone?: string): string {
     : "Used up for now. Wait for the limit to reset.";
 }
 
-/** The row's one line: what is true, then what to do, without builder words. */
-export function providerPlainLine(p: ProviderFacts, channel: string, timeZone?: string): string {
-  const where = channel === "cloud" ? "Loki Cloud" : "your computer";
+/** Who pays for what this AI tool uses there, by how it is signed in. */
+export function whatPays(p: Pick<ProviderFacts, "auth">, channel: string): string | null {
+  if (p.auth === "login") return "paid by your sign-in";
+  if (p.auth === "key") return channel === "cloud" ? "paid by a key there" : "paid by your key";
+  return null;
+}
+
+/** The row's one line: what is true, then what to do, without builder words.
+ *  `where` is the machine's own name (lib/machine-name). */
+export function providerPlainLine(
+  p: ProviderFacts,
+  channel: string,
+  where: string,
+  timeZone?: string,
+  now: number = Date.now(),
+): string {
   if (p.quota) return usedUp(p.quota, timeZone);
-  if (p.healthy) return p.version ? `Working · version ${p.version}` : "Working";
+  if (p.healthy) {
+    const at = p.probe?.ok ? Date.parse(p.probe.at) : NaN;
+    const answered = Number.isFinite(at) ? `Last answered ${timeAgo(at, now)}` : null;
+    return [answered, whatPays(p, channel)].filter(Boolean).join(" · ") || "Working";
+  }
   if (p.kind === "cli" && !p.installed) return `Not set up on ${where}`;
   if (p.probe && !p.probe.ok) {
     const detail = stripAnsi(p.probe.detail);
@@ -76,8 +89,8 @@ export function providerPlainLine(p: ProviderFacts, channel: string, timeZone?: 
     if (KEY_REFUSED.test(detail)) return "Its key was refused";
     if (explicitlySignedOut(detail)) {
       return channel === "cloud"
-        ? "Signed out on Loki Cloud"
-        : "Signed out. Open it once on your computer to sign in again.";
+        ? `Signed out on ${where}`
+        : `Signed out. Open it once on ${where} to sign in again.`;
     }
     return "Did not answer when Loki tried it";
   }
