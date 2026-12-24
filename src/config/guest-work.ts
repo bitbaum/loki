@@ -68,7 +68,7 @@ export const GUEST_WORK_COPY = {
   owner: {
     title: "Guest work",
     on: "Let guests run work here",
-    onNote: "Turning it on downloads a sealed room of about 1.2 GB and tests it.",
+    onNote: "Turning it on downloads a sealed room (400 MB) and tests it.",
     checkAgain: "Check again",
     waiting: "Waiting for your yes",
     running: "Running now",
