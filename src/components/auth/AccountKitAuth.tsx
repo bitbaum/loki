@@ -107,6 +107,17 @@ export function LokiSignUp({
         }
       />
       <p className="ui-auth-hint">{WELCOME_BUILDS_RULE}</p>
+      <p className="ui-auth-hint">
+        By creating an account you accept the{" "}
+        <Link href="/terms" className="ui-auth-hint-link">
+          terms
+        </Link>
+        . What Loki keeps about you is on the{" "}
+        <Link href="/privacy" className="ui-auth-hint-link">
+          privacy page
+        </Link>
+        .
+      </p>
       {/* After "email me a link": the code of that email, under AccountKit's
           "we sent a link" (its SignUpForm has no field for it). */}
       {codeFor && <SignInCodeField email={codeFor} next={next} />}
