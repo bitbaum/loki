@@ -25,10 +25,7 @@ import {
   effectiveModelSuggestions,
 } from "@/lib/agents";
 import type { AgentAdapter } from "@/lib/agents";
-import {
-  AGENT_FALLBACK_ORDER,
-  looksLikeAgentCapacityIssue as detectCapacityIssue,
-} from "@/lib/agent-resolution";
+import { looksLikeAgentCapacityIssue as detectCapacityIssue } from "@/lib/agent-resolution";
 
 export const AGENT_IDS = ["codex", "claude", "gemini", "cursor", "grok"] as const;
 export type Agent = (typeof AGENT_IDS)[number];
@@ -36,10 +33,8 @@ export type Agent = (typeof AGENT_IDS)[number];
 /**
  * Re-export, not a second definition. This file used to declare its own
  * `AGENT_FALLBACK_ORDER` beside the one in agent-resolution.ts — the same five
- * ids, written twice, with nothing keeping them in step. The server reroute
- * (resolveNextAvailableAgent, here) and the client reroute
- * (resolveNextFallbackAgent, there) each read their own copy, so adding an
- * agent to one would have silently split the fleet's fallback policy in half.
+ * ids, written twice, with nothing keeping them in step, so adding an agent to
+ * one would have silently split the fleet's fallback policy in half.
  * agent-resolution.ts owns it because it is the client-safe leaf.
  */
 export { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
@@ -138,52 +133,6 @@ export function isAgentId(value: string | undefined | null): value is Agent {
 
 export function looksLikeAgentCapacityIssue(text: string): boolean {
   return detectCapacityIssue(text);
-}
-
-/** Find the next installed + switchable agent to fall back to.
- *
- *  Used by the rate-limit / quota fallback path: if Claude exhausted its
- *  budget, try the operator's next choice. `order` is their ranking
- *  (user_preferences.agent_order) — see resolveNextFallbackAgent for why a
- *  caller that CAN know it must pass it. Defaults to the fleet order for
- *  callers with no user context. */
-export function resolveNextAvailableAgent(
-  currentAgent?: string | null,
-  order: readonly string[] = AGENT_FALLBACK_ORDER,
-): Agent | null {
-  const current = isAgentId(currentAgent) ? currentAgent : null;
-  // Unranked agents still reachable — a partial preference must not shrink the
-  // fallback set. Filtered back down to real Agent ids after merging.
-  const ranked = [
-    ...order.filter(isAgentId),
-    ...AGENT_FALLBACK_ORDER.filter((id) => !order.includes(id)),
-  ];
-  const registry = listAgentRegistry();
-  const available = new Set(
-    registry
-      .filter(
-        (entry) =>
-          entry.switchable &&
-          entry.available &&
-          entry.capabilities.tabSwitching &&
-          isAgentId(entry.id),
-      )
-      .map((entry) => entry.id as Agent),
-  );
-
-  if (current) {
-    const currentIndex = ranked.indexOf(current);
-    const afterCurrent = currentIndex >= 0 ? ranked.slice(currentIndex + 1) : ranked;
-    for (const candidate of afterCurrent) {
-      if (available.has(candidate)) return candidate;
-    }
-  }
-
-  for (const candidate of ranked) {
-    if (candidate !== current && available.has(candidate)) return candidate;
-  }
-
-  return null;
 }
 
 /** Persist the user-selected model to the agent's own config file. Today

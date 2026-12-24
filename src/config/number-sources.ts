@@ -190,8 +190,8 @@ const sources = {
   "speed-finding": {
     label: "What it cost",
     means:
-      "The run time each cause took in the last seven days. Every run is counted under one cause only.",
-    from: "The same GitHub runs, grouped by why they gave no result. The changes behind each are listed under it.",
+      "The time each cause took in the last seven days: run time for checks, waiting time for sessions. Nothing is counted under two causes.",
+    from: "The same GitHub runs, grouped by why they gave no result, and Loki's own record of each session it started.",
   },
   money: {
     label: "What you pay",

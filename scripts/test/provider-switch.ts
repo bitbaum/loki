@@ -444,4 +444,17 @@ check(
   },
 );
 
+check("with no order of their own, the most room is first, and it says so", () => {
+  const room = {
+    claude: { left: 0.1 },
+    codex: { left: 0.62 },
+    gemini: { left: 0.9, billed: true },
+  };
+  const first = rankProviders({ current: null, room })[0];
+  assert.equal(first?.id, "codex");
+  assert.equal(first?.room, "62% of its limit left");
+  assert.equal(rankProviders({ current: null, order: ["claude"], room })[0]?.id, "claude");
+  assert.equal(rankProviders({ current: null, room }).find((o) => o.id === "gemini")?.billed, true);
+});
+
 console.log(`\nprovider-switch: ${passed} checks passed`);

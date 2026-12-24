@@ -34,6 +34,8 @@ t("the sentence names both agents and says the project's agent is unchanged", ()
   assert.match(s, /Claude/);
   assert.match(s, /unchanged/);
   assert.match(s, /top up/);
+  const why = { from: "grok", to: "claude", because: "x", why: "spent" as const };
+  assert.match(agentRerouteSentence({ ...why, room: "62% of its limit left" }), /62% of its limit/);
 });
 
 t("a missing binary is said as such, not as a spent balance", () => {

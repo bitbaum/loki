@@ -1,11 +1,13 @@
 import {
   PROVIDERS,
   WRONG_TOOL,
+  answeredSince,
   authOf,
   maskSecrets,
   nextActionFor,
   probeIsDue,
   probeRetryMs,
+  refusesUntilReset,
   sanitizeInventory,
   statusSaysSignedIn,
   usableAgents,
@@ -164,6 +166,50 @@ check(
   "force re-probes a success older than a minute",
   probeIsDue({ ok: true, at: "2026-12-21T18:00:00Z", detail: "PONG" }, now, true),
 );
+// ── R100: no prompt is spent on what the tool already showed ────────────────
+{
+  const read = (used: number, readAt: string) => ({
+    windows: [{ used, minutes: 300, resetsAt: "2026-12-21T20:00:00Z" }],
+    readAt,
+    source: "test",
+  });
+  const good = { ok: true, at: "2026-12-21T12:00:00Z", detail: "PONG" };
+  const seen = answeredSince(good, read(0.4, "2026-12-21T18:30:00Z"), now);
+  check("an answer in a session counts as the check", seen?.at === "2026-12-21T18:30:00Z");
+  check("and the next prompt is not due", !probeIsDue(seen, now, false));
+  check(
+    "an older reading changes nothing",
+    answeredSince(good, read(0.4, "2026-12-21T11:00:00Z"), now) === null,
+  );
+  const failed = { ok: false, at: "2026-12-21T12:00:00Z", detail: "timeout" };
+  check(
+    "a failed check is always repeated",
+    answeredSince(failed, read(0.4, "2026-12-21T18:30:00Z"), now) === null,
+  );
+  const out = read(1, "2026-12-21T18:30:00Z");
+  check("a used-up tool did not just prove it answers", answeredSince(good, out, now) === null);
+  const refused = { ok: false, at: "2026-12-21T18:31:00Z", detail: "usage limit reached" };
+  check("a refusal is not asked again before the reset", refusesUntilReset(refused, out, now));
+  check(
+    "after the reset it is",
+    !refusesUntilReset(refused, out, Date.parse("2026-12-21T20:01:00Z")),
+  );
+  check("another failure is still retried", !refusesUntilReset(failed, out, now));
+}
+{
+  const [entry] =
+    sanitizeInventory([
+      {
+        id: "claude",
+        label: "Claude Code",
+        commands: { unknown: ["/usage", "rm -rf"], listed: true },
+      },
+    ]) ?? [];
+  check(
+    "what a version does not know arrives, and only command names do",
+    entry?.commands?.listed === true && entry.commands.unknown.join() === "/usage",
+  );
+}
 check("first retry is two minutes", probeRetryMs(1) === 2 * 60 * 1000);
 check("retry backoff doubles", probeRetryMs(2) === 4 * 60 * 1000);
 check("retry backoff caps at 30 minutes", probeRetryMs(10) === 30 * 60 * 1000);

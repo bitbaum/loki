@@ -298,6 +298,16 @@ check("the model is chosen at spawn: asked, then the project's, then the newest 
     chooseSessionModel({ adapter: "claude", asked: "opus; rm -rf /", isOwner: false }).model,
     undefined,
   );
+  // The project's model was saved while it ran on another tool: that tool's
+  // name is neither started nor shown (R34).
+  const pref = (adapter: string, projectPref: string, cliModels?: string[]) =>
+    chooseSessionModel({ adapter, projectPref, isOwner: true, cliModels }).model;
+  for (const tool of ["codex", "gemini", "cursor", "grok"])
+    assert.equal(pref(tool, "opus"), undefined);
+  assert.equal(pref("codex", "claude-opus-5-6"), undefined);
+  assert.equal(pref("grok", "gpt-6.2-sol"), undefined);
+  assert.equal(pref("codex", "gpt-6.2-sol"), "gpt-6.2-sol");
+  assert.equal(pref("codex", "own-model", ["own-model"]), "own-model", "its own list decides");
   assert.deepEqual(
     claudeModelsOf(
       [

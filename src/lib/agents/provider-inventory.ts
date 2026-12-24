@@ -21,7 +21,7 @@ import { hermesAdapter } from "./hermes";
 import { readClaudeLimits } from "./claude-limits";
 import { readCodexLimits } from "./codex-limits";
 import { isModelId } from "./model-catalog";
-import { sanitizeToolLimits, type ToolLimits } from "./tool-limits";
+import { sanitizeToolLimits, tightestWindow, type ToolLimits } from "./tool-limits";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 import fs from "fs";
@@ -118,6 +118,40 @@ export function probeIsDue(
   if (!Number.isFinite(age)) return true;
   if (prev.ok) return age > intervalMs;
   return age > probeRetryMs(prev.fails && prev.fails > 0 ? prev.fails : 1);
+}
+
+/**
+ * The tool answered in a session after its last good check: that is the check,
+ * and no prompt is spent on another (R100). A failed check is always repeated:
+ * a rewritten limits file alone does not prove that the fault is gone.
+ */
+export function answeredSince(
+  prev: ProbeRecord | null | undefined,
+  limits: ToolLimits | null | undefined,
+  now: number,
+  intervalMs = providerProbeIntervalMs(),
+): ProbeRecord | null {
+  if (!limits || (prev && !prev.ok) || (tightestWindow(limits, now)?.used ?? 0) >= 1) return null;
+  const at = Date.parse(limits.readAt);
+  if (!Number.isFinite(at) || at > now || now - at > intervalMs) return null;
+  if (prev && at <= Date.parse(prev.at)) return null;
+  return { ok: true, at: limits.readAt, detail: "answered in a session", fails: 0 };
+}
+
+/** Its own limits say it is used up and it refused when asked: asking again
+ *  before the reset only gets the same refusal. */
+export function refusesUntilReset(
+  prev: ProbeRecord | null | undefined,
+  limits: ToolLimits | null | undefined,
+  now: number,
+): boolean {
+  if (!prev || prev.ok || !looksLikeAgentQuotaIssue(prev.detail)) return false;
+  return (tightestWindow(limits, now)?.used ?? 0) >= 1;
+}
+
+function limitsOf(id: string): ToolLimits | null {
+  if (id === "codex") return readCodexLimits(HOME);
+  return id === "claude" ? readClaudeLimits(HOME) : null;
 }
 
 /**
@@ -481,6 +515,7 @@ export async function probeProviderInventory(
     auth: AuthState;
     via: string | null;
     disabled: string | null;
+    limits: ToolLimits | null;
   }> = [];
   for (const spec of PROVIDERS) {
     const bin = spec.kind === "cli" ? findBin(spec.bins) : null;
@@ -497,7 +532,13 @@ export async function probeProviderInventory(
       ? { auth: "none" as const, via: null }
       : await resolveAuth(spec, bin);
     const disabled = spec.kind === "cli" && !bin ? findDisabledBin(spec.bins) : null;
-    measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled });
+    const limits = installed ? limitsOf(spec.id) : null;
+    measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled, limits });
+    const seen = wrongTool || auth === "none" ? null : answeredSince(cache[spec.id], limits, now);
+    if (seen && !force) {
+      cache[spec.id] = seen;
+      writeCache(cache);
+    }
     const probe = cache[spec.id] ?? null;
     if (wrongTool) {
       if (force || probe?.detail !== WRONG_TOOL) {
@@ -509,7 +550,13 @@ export async function probeProviderInventory(
         };
         writeCache(cache);
       }
-    } else if (bin && spec.probe && auth !== "none" && probeIsDue(probe, now, force)) {
+    } else if (
+      bin &&
+      spec.probe &&
+      auth !== "none" &&
+      probeIsDue(probe, now, force) &&
+      (force || !refusesUntilReset(probe, limits, now))
+    ) {
       due.push({ spec, bin });
     }
   }
@@ -520,7 +567,7 @@ export async function probeProviderInventory(
   cache = readCache();
   const out: ProviderInventoryEntry[] = [];
   for (const m of measured) {
-    const { spec, bin, installed, version, wrongTool, auth, via, disabled } = m;
+    const { spec, bin, installed, version, wrongTool, auth, via, disabled, limits } = m;
     const probe = cache[spec.id] ?? null;
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
     const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none" && !wrongTool);
@@ -531,13 +578,6 @@ export async function probeProviderInventory(
         ? await claudeModels(bin, version)
         : catalog?.models;
     const modelsReadAt = models ? new Date(now).toISOString() : null;
-    const limits = !installed
-      ? null
-      : spec.id === "codex"
-        ? readCodexLimits(HOME)
-        : spec.id === "claude"
-          ? readClaudeLimits(HOME)
-          : null;
     const list = wrongTool ? null : await toolCommandList(spec.id, bin, version);
     const entry = {
       ...(bin && namesLokiTypes(spec.id).length
@@ -601,6 +641,16 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     .map((e) => ({
       ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
       ...(e.update ? { update: sanitizeToolUpdate(e.update) } : {}),
+      ...(e.commands && Array.isArray(e.commands.unknown)
+        ? {
+            commands: {
+              unknown: e.commands.unknown
+                .filter((c) => typeof c === "string" && /^\/[\w:-]{1,40}$/.test(c))
+                .slice(0, 40),
+              listed: e.commands.listed === true,
+            },
+          }
+        : {}),
       id: e.id,
       label: String(e.label).slice(0, 40),
       kind: e.kind === "gateway" ? "gateway" : "cli",

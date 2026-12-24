@@ -58,8 +58,13 @@ assert.equal(connectorApprovals('[apps.x]\ndefault_tools_approval_mode = "odd"')
 
 // Whatever a start, a resume or a switch sends, another tool's model never
 // reaches the command (R34): the tool then starts on its own.
-const FOREIGN = { claude: "gpt-6.2-sol", codex: "opus", grok: "claude-opus-5-6" };
-for (const id of ["claude", "codex", "grok"] as const) {
+const FOREIGN = {
+  claude: "gpt-6.2-sol",
+  codex: "opus",
+  grok: "claude-opus-5-6",
+  cursor: "opus",
+};
+for (const id of ["claude", "codex", "grok", "cursor"] as const) {
   const command = findAdapter(id)!.buildLaunchCommand({ dir: "/tmp/x", model: FOREIGN[id] });
   assert.doesNotMatch(command, /--model/, `${id} never gets ${FOREIGN[id]}`);
 }

@@ -13,6 +13,7 @@ import {
   planHandoff,
   type HandoffMachine,
 } from "@/lib/handoff/plan";
+import { handoffPacket } from "@/lib/handoff/packet";
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 import { healBrief } from "@/lib/session-heal";
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
@@ -135,6 +136,29 @@ assert.equal(
   assert.match(moved, /say what is missing/);
 }
 
+// ── Nobody set an order: the most of its limit left, and never a bill ───────
+{
+  const roomy = (id: string, left: number, billed = false) =>
+    ({ ...tool(id), left, ...(billed ? { billed } : {}) }) as LaunchToolView;
+  const plan = (tools: LaunchToolView[], order: string[] | null = null) =>
+    planHandoff({
+      ...base,
+      order,
+      machines: [machine("cloud", tools)],
+      policy: policy({ tools: { claude: "automatic", gemini: "automatic" } }),
+    });
+  const most = plan([roomy("claude", 0.1), roomy("gemini", 0.8)]);
+  assert.ok(most.kind === "automatic" && most.target.tool === "gemini");
+  const own = plan([roomy("claude", 0.1), roomy("gemini", 0.8)], ["claude", "gemini"]);
+  assert.ok(own.kind === "automatic" && own.target.tool === "claude", "the person's order wins");
+  const spared = plan([roomy("claude", 0.1), roomy("gemini", 0.8, true)]);
+  assert.ok(spared.kind === "automatic" && spared.target.tool === "claude");
+  const billed = plan([roomy("gemini", 0.8, true)]);
+  assert.ok(
+    billed.kind === "ask" && billed.target.billed && /charges for each use/.test(billed.why),
+  );
+}
+
 // ── Once per wall ───────────────────────────────────────────────────────────
 const reset = Date.parse("2026-12-26T22:20:00Z");
 assert.equal(
@@ -194,4 +218,31 @@ assert.match(
   ),
   /ran out of usage\. Claude Code went on with it today 19:58\./,
 );
+
+// ── R21: the prompt before the context packet, and with it ──────────────────
+{
+  const work = {
+    request: "Fix the bell",
+    itemIds: ["R74"],
+    moves: true,
+    fromMachineName: "Loki Cloud",
+    branch: "fc/1a2b",
+  };
+  const moved =
+    "The work was on Loki Cloud, on the branch fc/1a2b. Only what was pushed is here: run git fetch origin fc/1a2b and go on from it when it is there, and say what is missing.";
+  assert.equal(
+    handoffContext(work),
+    `PRD items: R74.\n\nThe request this work came from:\nFix the bell\n\n${moved}`,
+    "without the packet, the words are as they were",
+  );
+  const profile = "- Stack: Next.js (changed 27 Jun 2026, 14:02; may be stale)";
+  const packet = handoffPacket({ ...work, profile, now: 0 });
+  assert.equal(
+    packet.text,
+    `## The work you take over\nThe request this work came from:\nFix the bell\n\n${moved}\n\n## PRD items\nR74\n\n## The project\n${profile}`,
+  );
+  const tight = handoffPacket({ ...work, profile: "x".repeat(9000), now: 0, budget: 200 });
+  assert.deepEqual(tight.report.leftOut, ["profile"]);
+  assert.match(tight.text, /Fix the bell[\s\S]*Not included for size: project profile\./);
+}
 console.log("handoff: ok");
