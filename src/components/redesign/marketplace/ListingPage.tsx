@@ -41,7 +41,6 @@ export function ListingPage({
   return (
     <PageLayout
       title={listing.title}
-      kind="focus"
       back={{ href: "/compute/more?tab=browse", label: "More power" }}
     >
       <div className="flex flex-col gap-1">
@@ -100,12 +99,14 @@ export function ListingPage({
           </ul>
         </Section>
       ) : (
-        <AskForm
-          listing={listing}
-          emailConfirmed={emailConfirmed}
-          agreed={agreed}
-          onSent={() => router.refresh()}
-        />
+        <div className="max-w-2xl">
+          <AskForm
+            listing={listing}
+            emailConfirmed={emailConfirmed}
+            agreed={agreed}
+            onSent={() => router.refresh()}
+          />
+        </div>
       )}
       {!listing.mine && <Report id={listing.id} />}
       <RulesLine />
