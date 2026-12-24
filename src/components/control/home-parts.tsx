@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderKanban } from "lucide-react";
+import { FolderGit2, FolderKanban } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { patchJson } from "@/lib/api/fetch";
@@ -20,12 +20,44 @@ export const FINISH_PROMPT =
  * a project is opened on purpose — a deep link, "Needs you", back from a
  * session — and on a desk it stays where it is.
  */
-export function HomeAllProjects({ count }: { count: number }) {
-  if (count === 0) return null;
+function HomeAllProjects({ count }: { count: number }) {
   return (
     <List aria-label="Projects" className="md:hidden">
       <ListRow href="/projects" icon={FolderKanban} title="All projects" trailing={count} chevron />
     </List>
+  );
+}
+
+/**
+ * The rows that lead to Projects from Home. Home lists only the projects an
+ * agent can work in, so one with no folder and no repository was in no list
+ * here, and nothing said why it was missing. With no project listed at all,
+ * ControlEmptyState says it instead.
+ */
+export function HomeProjectRows({
+  data,
+  listOpenOnPhone,
+}: {
+  data: ControlData;
+  listOpenOnPhone: boolean;
+}) {
+  if (data.projects.length === 0) return null;
+  const noPlaceForCode = data.inventory?.noPlaceForCode;
+  return (
+    <>
+      {!listOpenOnPhone && <HomeAllProjects count={data.projects.length} />}
+      {noPlaceForCode && (
+        <List aria-label="Projects without code">
+          <ListRow
+            href="/projects"
+            icon={FolderGit2}
+            title={noPlaceForCode}
+            secondary="Open a project to start a website or connect a repository."
+            chevron
+          />
+        </List>
+      )}
+    </>
   );
 }
 

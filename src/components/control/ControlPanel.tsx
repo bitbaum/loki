@@ -6,7 +6,7 @@ import { deriveRunnerPresence, latestRunSignals } from "./control-presenter";
 import { postJson } from "@/lib/api/fetch";
 import {
   FINISH_PROMPT,
-  HomeAllProjects,
+  HomeProjectRows,
   HomeLoadFailed,
   HomeLoading,
   HomeNeeds,
@@ -41,7 +41,6 @@ import {
   ControlEmptyState,
   ControlNotices,
   LaunchDefaults,
-  NoPlaceForCode,
   WorkspacesSection,
 } from "./control-panel-sections";
 import { ControlPanelModals } from "./ControlPanelModals";
@@ -591,7 +590,7 @@ export function ControlPanel({
 
       <ControlDone jobs={doneJobs} />
 
-      {!projectOpenOnPhone && <HomeAllProjects count={data.projects.length} />}
+      <HomeProjectRows data={data} listOpenOnPhone={projectOpenOnPhone} />
       <div className={projectOpenOnPhone ? undefined : "max-md:hidden"}>
         <ProjectOperationsView
           categoryFilter={categoryFilter}
@@ -610,10 +609,10 @@ export function ControlPanel({
           }}
         />
       </div>
-      {data.projects.length > 0 && <NoPlaceForCode line={data.inventory?.noPlaceForCode} />}
 
       {/* The terminal tabs, for an operator at a desk. On a phone the job
-          cards above open each session, and this repeated the project list. */}
+          cards above already open each live session, and this list repeated
+          the project list in machine terms. */}
       <div className="max-md:hidden">
         <WorkspacesSection
           detailsRef={liveDetailsRef}
