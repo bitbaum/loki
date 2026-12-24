@@ -197,6 +197,8 @@ export async function retargetUnclaimedCommand(
         isNull(pendingCommands.claimedAt),
         sql`${pendingCommands.payload}->>'channel' = ${fromChannel}`,
         sql`${pendingCommands.payload}->>'machineId' IS NULL`,
+        // It may have begun on the computer that took it (R922).
+        sql`${pendingCommands.payload}->>'takenBy' IS NULL`,
         isNull(pendingCommands.executedAt),
       ),
     )
@@ -578,7 +580,8 @@ export async function enqueueLaunchAgentCommand(
           'heldFor', ${old}->'heldFor',
           'heldReason', ${old}->'heldReason',
           'heldLane', ${old}->'heldLane',
-          'heldSince', ${old}->'heldSince'
+          'heldSince', ${old}->'heldSince',
+          'takenBy', ${old}->'takenBy'
         )) || ${next}::jsonb`,
     })
     .where(
@@ -676,6 +679,7 @@ const HOLD_FACTS = [
   "heldSince",
   "offeredAt",
   "yieldsTo",
+  "takenBy",
 ];
 
 /**
@@ -1001,6 +1005,11 @@ export async function claimNextPendingCommand(
           typeFilter,
           channelFilter,
           machineFilter,
+          // Taken once and not answered: it may have begun there, and only that
+          // computer knows. No other one does it a second time (R922).
+          runnerMachine
+            ? sql`coalesce(${pendingCommands.payload}->>'takenBy', ${runnerMachine}) = ${runnerMachine}`
+            : sql`${pendingCommands.payload}->>'takenBy' IS NULL`,
           isNull(pendingCommands.claimedAt),
           isNull(pendingCommands.executedAt),
           // Held for a place on a full builder: not before its next try.
@@ -1018,7 +1027,14 @@ export async function claimNextPendingCommand(
     if (!row) return null;
     await tx
       .update(pendingCommands)
-      .set({ claimedAt: new Date() })
+      .set({
+        claimedAt: new Date(),
+        ...(runnerMachine
+          ? {
+              payload: sql`${pendingCommands.payload} || jsonb_build_object('takenBy', ${runnerMachine}::text)`,
+            }
+          : {}),
+      })
       .where(eq(pendingCommands.id, row.id));
     return row;
   });
@@ -1277,7 +1293,8 @@ export async function holdCommandForSlot(
     .update(pendingCommands)
     .set({
       claimedAt: null,
-      payload: sql`${pendingCommands.payload}
+      // The computer said it did not begin: any one may take it next.
+      payload: sql`(${pendingCommands.payload} - 'takenBy')
         || jsonb_build_object(
           'notBefore', to_char((now() + interval '1 second' * ${SLOT_HOLD_SECONDS}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,

@@ -86,7 +86,11 @@ export async function rerouteQueuedToCloud(
 
 type QueuedRow = Awaited<ReturnType<typeof listUnclaimedForChannel>>[number];
 type LinkedProject = Awaited<ReturnType<typeof ensureUserProjectEntityLinks>>[number];
-type QueuedPayload = Partial<InjectPayload & DispatchPayload> & { machineId?: string };
+type QueuedPayload = Partial<InjectPayload & DispatchPayload> & {
+  machineId?: string;
+  /** The computer that took it once and never answered. */
+  takenBy?: string;
+};
 
 /** What a row waiting for this computer becomes on Loki Cloud, or why it stays. */
 function cloudMove(
@@ -105,6 +109,7 @@ function cloudMove(
   const key = payload.projectKey ?? payload.tab ?? "";
   const stays = (reason: string) => ({ ok: false as const, projectKey: key, reason });
   if (payload.machineId) return stays("assigned to a specific computer");
+  if (payload.takenBy) return stays("it may have begun on the computer that took it");
   const project =
     projects.find((p) => p.id === payload.projectId) ??
     projects.find((p) => p.name.toLowerCase() === key.toLowerCase());
