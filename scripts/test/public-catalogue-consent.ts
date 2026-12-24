@@ -136,7 +136,10 @@ ok(
   /innerJoin\(users/.test(projectsQuery),
   "the showcase query joins the owner rather than leaving attribution to the page",
 );
-ok(/\/u\/\$\{handle\}/.test(heroQuery), "a byline with a handle links to that owner's profile");
+ok(
+  /href: publicProfileHref\(owner\)/.test(heroQuery),
+  "a byline links to that owner's profile when the owner made it public",
+);
 // Quoted LITERALS only: the prose above byline() names the labels it refuses
 // to invent, and a gate that reads comments fails on its own documentation.
 ok(

@@ -72,6 +72,7 @@ const row: User = {
   username: "testperson",
   passwordHash: "4f7d37130615776551e8af20f2749a19",
   isDefault: false,
+  profilePublic: false,
   onboardedAt: null,
   orangecatActorId: null,
   plan: "free",

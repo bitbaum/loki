@@ -4666,6 +4666,10 @@
   .ui-profile {
     @apply mx-auto w-full max-w-screen-2xl px-4 pt-8 pb-20 sm:px-8;
   }
+  /* The owner's own line over their profile: who can open it. */
+  .ui-profile-owner {
+    @apply flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-base p-4 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between;
+  }
   .ui-profile-head {
     @apply flex flex-col items-center gap-2 py-6 text-center md:py-10;
   }

@@ -1,27 +1,31 @@
 import { listShippedTimes } from "@/db/queries/orchestration-runs";
 import { publicRunsOnly, shippingStats, shippingWords } from "@/lib/profile-shipping";
+import { profileView } from "@/lib/profile-visibility";
+import { getSessionUserId } from "@/lib/session";
+import { startAction } from "@/lib/public-story";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { ProfileVisibility } from "@/components/public/ProfileVisibility";
 import { cache } from "react";
 import { getUserByUsername } from "@/db/queries/users";
 import Link from "next/link";
-import { ExternalLink, ArrowRight } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/shared/Avatar";
-import { ROUTES } from "@/config/auth";
 import { APP_TAGLINE, APP_NAME } from "@/config/brand";
 import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { getPublicProjects } from "@/db/queries/user-projects";
 import { getRecentOrchestrationRuns } from "@/db/queries/today";
 import { listThoughts } from "@/lib/thoughts-content";
-import { HEALTH_TAG_STYLE } from "@/config/ui";
 import { projectHeadline, projectTitle } from "@/lib/project-display";
-import { compactRelativeDate } from "@/lib/dates";
-import type { DevLogEntry } from "@/db/schema/user-projects";
+import { compactRelativeDate, longDate } from "@/lib/dates";
+import { ORCH_STATE } from "@/lib/orchestration/contract";
 
 // Deduplicate the user lookup across generateMetadata + the page component.
 // Both run in the same request; React cache() collapses them to one DB query.
 const getUser = cache(getUserByUsername);
+const getViewerId = cache(getSessionUserId);
 
 export async function generateMetadata({
   params,
@@ -31,8 +35,10 @@ export async function generateMetadata({
   const { username } = await params;
   const user = await getUser(username);
   // Root layout's title template appends "— Loki" — don't double it here.
-  if (!user) return { title: "Not Found" };
+  // A private profile answers as if there were none, name included.
+  if (!user || profileView(user, await getViewerId()) === "hidden") return { title: "Not Found" };
   return {
+    ...(user.profilePublic ? {} : { robots: { index: false } }),
     title: user.name ?? username,
     description: `${user.name ?? username}'s builder profile on ${APP_NAME}`,
   };
@@ -46,6 +52,9 @@ export default async function PublicProfilePage({
   const { username } = await params;
   const user = await getUser(username);
   if (!user) notFound();
+  const view = profileView(user, await getViewerId());
+  if (view === "hidden") notFound();
+  const start = startAction(signupsOpen());
 
   // Hierarchy, not 18 equal cards — lead with what the operator featured, then
   // fall back to the owner's own ordering (position, then age) that
@@ -75,7 +84,7 @@ export default async function PublicProfilePage({
   const publicNames = projects.map((p) => p.name);
   const recentRuns = publicRunsOnly(
     (await getRecentOrchestrationRuns(user.id, 168, 40).catch(() => [])).filter(
-      (r) => r.finishedAt,
+      (r) => r.finishedAt && r.state !== ORCH_STATE.ERROR,
     ),
     publicNames,
   ).slice(0, 6);
@@ -94,6 +103,7 @@ export default async function PublicProfilePage({
   return (
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="ui-profile">
+        {view === "owner" && <ProfileVisibility isPublic={user.profilePublic} />}
         {/* Profile header */}
         <header className="ui-profile-head">
           <Avatar src={user.image} name={user.name ?? username} size="lg" />
@@ -126,10 +136,6 @@ export default async function PublicProfilePage({
               ) : (
                 <div className="ui-profile-projects">
                   {projects.map((project) => {
-                    const log = project.devLog as DevLogEntry[];
-                    const latest = log.length > 0 ? log[log.length - 1] : null;
-                    const healthKey = (latest?.health ?? "").toLowerCase();
-                    const healthCls = HEALTH_TAG_STYLE[healthKey];
                     const desc = projectHeadline(project.description);
                     return (
                       <a
@@ -153,9 +159,6 @@ export default async function PublicProfilePage({
                               </p>
                             )}
                           </div>
-                          {healthCls && (
-                            <span className={`${healthCls} shrink-0`}>{latest!.health}</span>
-                          )}
                         </div>
                         {project.stack && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -187,7 +190,9 @@ export default async function PublicProfilePage({
                       href={`/thoughts/${article.slug}`}
                       className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
                     >
-                      <p className="text-xs text-text-muted mb-1">{article.publishedAt}</p>
+                      <p className="text-xs text-text-muted mb-1">
+                        {longDate(article.publishedAt)}
+                      </p>
                       <p className="font-medium text-text-primary">{article.title}</p>
                       {article.summary && (
                         <p className="mt-1 text-sm text-text-secondary line-clamp-2">
@@ -260,9 +265,7 @@ export default async function PublicProfilePage({
                       <span className="min-w-0 truncate text-sm text-text-primary">
                         {projectTitle({ name: run.projectKey })}
                       </span>
-                      <span className="shrink-0 text-xs text-text-tertiary">
-                        {run.state.replace(/[_-]/g, " ")}
-                      </span>
+                      <span className="shrink-0 text-xs text-text-tertiary">Finished</span>
                       <span className="ml-auto shrink-0 text-xs text-text-muted">
                         {run.finishedAt ? compactRelativeDate(run.finishedAt) : ""}
                       </span>
@@ -274,20 +277,17 @@ export default async function PublicProfilePage({
           </aside>
         </div>
 
-        {/* Branded footer CTA — always visible so empty-state profiles still
-            offer the share-target visitor a path forward. */}
-        <footer className="mt-16 border-t border-border-subtle pt-8">
-          <p className="text-sm text-text-tertiary">
-            {APP_NAME} · {APP_TAGLINE}
-          </p>
-          <Link
-            href={ROUTES.SIGN_UP}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-text-primary transition-opacity hover:opacity-80"
-          >
-            Start your own project on Loki
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </footer>
+        {/* A visitor's way forward, in the words every public page uses. */}
+        {view === "visitor" && (
+          <footer className="mt-16 border-t border-border-subtle pt-8">
+            <p className="text-sm text-text-tertiary">
+              {APP_NAME} · {APP_TAGLINE}
+            </p>
+            <Link href={start.href} className="ui-public-text-link mt-1">
+              {start.label}
+            </Link>
+          </footer>
+        )}
       </main>
     </PublicSurface>
   );

@@ -176,7 +176,8 @@ export async function createInitialUser(data: CreateInitialUserInput) {
 }
 
 export interface UpdateUserInput {
-  username?: string;
+  userprofilePublic?: boolean;
+  name?: string;
   name?: string;
   email?: string | null;
   image?: string | null;
@@ -247,6 +248,7 @@ export async function updateUser(id: string, patch: UpdateUserInput) {
     .set({
       ...(patch.username !== undefined && { username: patch.username }),
       ...(patch.name !== undefined && { name: patch.name }),
+      ...(patch.profilePublic !== undefined && { profilePublic: patch.profilePublic }),
       ...(patch.email !== undefined && { email: patch.email }),
       ...(patch.image !== undefined && { image: patch.image }),
       ...(patch.onboardedAt !== undefined && { onboardedAt: patch.onboardedAt }),
