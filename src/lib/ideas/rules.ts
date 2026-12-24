@@ -47,7 +47,7 @@ export type Idea = {
  * sentence says it is one: a question about an idea stays a question.
  */
 const SAYS_IDEA =
-  /^(?:(?:hey |ok |okay )?loki[,:]?\s+)?(?:(?:new |another |an |my |neue )?(?:idea|idee)\s*(?:[:,.\u2014-]|for\b|für\b)|(?:i (?:just )?(?:have|had|got)|i've got|here(?:'s| is)) (?:an|another) idea\b|(?:save|note|capture|keep) (?:this|an|my) idea\b|ich (?:habe|hab|hatte) (?:eine|noch eine) idee\b)(.*)$/is;
+  /^(?:(?:hey |ok |okay )?loki[,:]?\s+)?(?:(?:new |another |an |my |neue )?(?:idea|idee)\s*(?:[:,.\u2014-]|for\b|für\b)|(?:i (?:just )?(?:have|had|got)|i've got|here(?:'s| is)) (?:an|another) idea\b|(?:save|note|capture|keep) (?:this|an|my) idea\b|ich (?:habe|hab|hatte) (?:eine|noch eine) idee\b)([\s\S]*)$/i;
 
 export function saysIdea(text: string): boolean {
   const rest = SAYS_IDEA.exec(text.trim())?.[1];

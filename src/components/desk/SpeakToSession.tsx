@@ -31,7 +31,7 @@ export function SpeakToSession({ device, showing }: { device: DeskDevice; showin
     setBusy(false);
     if (rev !== null) {
       setText("");
-      setSaid(`In the box of ${name} on ${device.name}. Send it there.`);
+      setSaid(`Waiting in ${name} on ${device.name}. Send it there.`);
     } else if (res?.ok) {
       setSaid("Not passed on: it looks like it holds a password or a key. Type it there instead.");
     } else {
@@ -56,7 +56,7 @@ export function SpeakToSession({ device, showing }: { device: DeskDevice; showin
         disabled={busy || !text.trim()}
         onClick={() => void put()}
       >
-        Put it in the box there
+        Put it in that session
       </button>
       <p role="status" className="min-h-6 text-sm text-text-secondary">
         {said}

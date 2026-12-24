@@ -8,7 +8,7 @@ import { DetailSheet } from "@/components/ui/detail-sheet";
 import { getJson, postJson } from "@/lib/api/fetch";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { PrdLoadResult } from "@/lib/prd/load";
-import { ITEM_COMMENT_MAX } from "@/lib/prd/revise-item";
+import { ITEM_COMMENT_MAX } from "@/lib/prd/item-limits";
 
 const TITLE_MAX = 160;
 type Plan = { slug: string; phases: { key: string; label: string }[] };

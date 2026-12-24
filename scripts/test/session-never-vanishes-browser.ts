@@ -244,7 +244,7 @@ async function main() {
   assert.match(wideText, /Loki · Make Loki the place/);
   assert.doesNotMatch(wideText, /fc\/32ce015b/);
   assert.doesNotMatch(wideText, /folder unknown/);
-  assert.match(wideText, /…\/dev\/substrata/);
+  assert.doesNotMatch(wideText, /…\/dev\/substrata/);
   const resumes = wide.locator(".ui-term-sidebar-resume");
   const firstResume = await resumes.nth(0).boundingBox();
   const secondResume = await resumes.nth(1).boundingBox();
