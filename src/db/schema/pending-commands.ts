@@ -123,6 +123,8 @@ export type LaunchAgentPayload = {
   tab: string;
   /** Optional runner target. When set, only that builder channel may claim it. */
   channel?: RunnerChannel;
+  /** The one computer it is for, when the account has several (R915). */
+  machineId?: string;
   dir: string;
   agent: string;
   model?: string;

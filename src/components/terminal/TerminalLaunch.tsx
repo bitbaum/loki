@@ -37,6 +37,7 @@ import {
   MachineRow,
   ToolRow,
   WhyNoStart,
+  launchMachineKey,
 } from "./TerminalLaunchParts";
 
 /**
@@ -132,11 +133,14 @@ export function TerminalLaunch({
 
   /** Reads the machine's AI tools again, then the form's lists. */
   const checkMachine = useCallback(
-    async (id: string) => {
+    async ({ id, computer }: Pick<LaunchMachineView, "id" | "computer">) => {
       setChecking(true);
       setError("");
       try {
-        const response = await postJson("/api/machines/ai-tools/check", { machine: id });
+        const response = await postJson("/api/machines/ai-tools/check", {
+          machine: id,
+          computer,
+        });
         if (!response.ok) await throwApiError(response, "The check did not start.");
         const { resultUrl } = (await response.json()) as { resultUrl?: string };
         if (resultUrl) {
@@ -168,14 +172,14 @@ export function TerminalLaunch({
       .then((data) => {
         if (cancelled) return;
         setLoad({ status: "ready", data });
-        setMachineId((prev) => prev ?? data.recommended.machineId);
+        const first = data.machines.find((m) => m.id === data.recommended.machineId);
+        setMachineId((prev) => prev ?? (first ? launchMachineKey(first) : null));
         setToolId((prev) => prev ?? data.recommended.toolId);
         setProjectName((prev) => prev ?? data.recommended.project);
         setModelId(AUTO_CHOICE);
         setEffortId(AUTO_CHOICE);
         // A tool whose last check failed is asked again once, on opening.
-        const first = data.machines.find((m) => m.id === data.recommended.machineId);
-        if (first && lastCheckFailed(first)) void checkMachine(first.id);
+        if (first && lastCheckFailed(first)) void checkMachine(first);
       })
       .catch((e: unknown) => {
         if (!cancelled)
@@ -190,7 +194,8 @@ export function TerminalLaunch({
   }, [reload, checkMachine]);
 
   const data = load.status === "ready" ? load.data : null;
-  const machine = data?.machines.find((m) => m.id === machineId) ?? data?.machines[0] ?? null;
+  const machine =
+    data?.machines.find((m) => launchMachineKey(m) === machineId) ?? data?.machines[0] ?? null;
   const tools = machine?.tools ?? [];
   const pickedToolId =
     toolId && tools.some((t) => t.id === toolId && t.startable)
@@ -220,7 +225,7 @@ export function TerminalLaunch({
   const permission =
     permissionId && levels.includes(permissionId) ? permissionId : (levelDefault?.level ?? null);
   const kept = (data?.worktrees ?? []).filter(
-    (w) => w.project === project?.name && w.machineId === machine?.id,
+    (w) => !machine?.brief && w.project === project?.name && w.machineId === machine?.id,
   );
   const useKept = worktreeChoice === "existing" && kept.length > 0;
   const keptDir = kept.some((w) => w.folder === worktreeDir) ? worktreeDir : kept[0]?.folder;
@@ -240,6 +245,7 @@ export function TerminalLaunch({
         dir: project.dir,
         agent: tool.id,
         channel: machine.id,
+        ...(machine.computer ? { computer: machine.computer } : {}),
         ...(modelId !== AUTO_CHOICE ? { model: modelId } : {}),
         ...(sessionName.trim() ? { name: sessionName.trim() } : {}),
         ...(useKept && keptDir
@@ -279,6 +285,7 @@ export function TerminalLaunch({
     const response = await postJson("/api/control/providers/login", {
       provider: id,
       channel: machine.id,
+      computer: machine.computer,
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -361,13 +368,13 @@ export function TerminalLaunch({
             <div className="ui-launch-list" role="listbox" aria-label="Machine">
               {data.machines.map((m) => (
                 <MachineRow
-                  key={m.id}
+                  key={launchMachineKey(m)}
                   machine={m}
-                  selected={machine?.id === m.id}
+                  selected={machine !== null && launchMachineKey(machine) === launchMachineKey(m)}
                   onSelect={() => {
                     if (m.disabledReason) return;
-                    setMachineId(m.id);
-                    if (lastCheckFailed(m) && !checking) void checkMachine(m.id);
+                    setMachineId(launchMachineKey(m));
+                    if (lastCheckFailed(m) && !checking) void checkMachine(m);
                     setToolId(null);
                     setModelId(AUTO_CHOICE);
                     setEffortId(AUTO_CHOICE);
@@ -396,7 +403,7 @@ export function TerminalLaunch({
                   }}
                   onTurnOn={() => void turnOn(t.id)}
                   onSignIn={() => void signIn(t.id)}
-                  onCheck={() => machine && void checkMachine(machine.id)}
+                  onCheck={() => machine && void checkMachine(machine)}
                 />
               ))}
             </div>
