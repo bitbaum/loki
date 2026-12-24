@@ -8,6 +8,7 @@ import {
   sessionPlaceLine,
 } from "@/lib/session-list-display";
 import { EarlierAction } from "./EarlierAction";
+import { CarryOnButton, offersAnotherTool } from "./CarryOnSheet";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -65,6 +66,9 @@ export function TerminalEarlierBoard({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                ) : null}
+                {(details === s.id || offersAnotherTool(s)) && s.tab ? (
+                  <CarryOnButton tab={s.tab} name={short} onChanged={onResumed} />
                 ) : null}
               </span>
               <EarlierAction

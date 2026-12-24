@@ -8,6 +8,8 @@ import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
 
 export const HEAL_WINDOW_MS = 60 * 60_000;
 export const HEAL_MAX_PER_WINDOW = 3;
+export const HEALED_TOO_OFTEN =
+  "it stopped more than three times within an hour. Look at it before resuming.";
 
 export type HealPlan = { kind: "leave" } | { kind: "say"; why: string } | { kind: "resume" };
 
@@ -30,10 +32,7 @@ export function healPlan(
     return { kind: "say", why: "Loki does not know which folder or AI tool it ran in." };
   }
   if (earlier.filter((at) => now - at < HEAL_WINDOW_MS).length >= HEAL_MAX_PER_WINDOW) {
-    return {
-      kind: "say",
-      why: "it stopped more than three times within an hour. Look at it before resuming.",
-    };
+    return { kind: "say", why: HEALED_TOO_OFTEN };
   }
   return { kind: "resume" };
 }

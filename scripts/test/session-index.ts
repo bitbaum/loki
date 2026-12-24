@@ -132,8 +132,12 @@ check("one row per session: live PTYs, ended lanes, hook sessions; never a shell
       "cloud:Heidi~aaaaaaaa",
       "cloud:Heidi~b1d5bd70",
       "hook:s-laptop",
+      // Open when its computer was last heard from: listed, and said so.
+      "local:old",
     ].sort(),
   );
+  assert.equal(byId("local:old").liveness, "ended_resumable");
+  assert.ok(byId("local:old").unreachableSince);
 });
 
 check("the project tab keeps the name given at launch, not an older run's title", () => {
@@ -493,7 +497,7 @@ check("a bare folder name is replaced by the project's real path", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -510,7 +514,7 @@ check("a known project folder is used even when the stored path was empty", () =
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -527,7 +531,7 @@ check("a row with no folder takes the project's own folder", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });

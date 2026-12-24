@@ -13,6 +13,7 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import { SESSION_KEEP_LINE } from "@/lib/session-keep";
 import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
 import { EarlierAction } from "./EarlierAction";
+import { commandRefusal } from "./command-refusal";
 import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
@@ -37,27 +38,6 @@ const STATE_DOT: Record<SessionState, string> = {
   idle: "ui-dot-neutral",
   done: "ui-dot-neutral",
 };
-
-/** The builder's refusal of a queued resume, in its words; null while it may still work. */
-async function refusalOf(statusUrl: string, tries = 10): Promise<string | null> {
-  for (let i = 0; i < tries; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    const body = (await fetch(statusUrl)
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)) as {
-      executed?: boolean;
-      rejected?: boolean;
-      rejectedReason?: string;
-      held?: { line?: string };
-    } | null;
-    if (body?.rejected) {
-      return `It was not reopened: ${(body.rejectedReason ?? "the computer refused it").replace(/^session-ended:\s*/, "")}`;
-    }
-    if (body?.held?.line) return `It is waiting to be reopened. ${body.held.line}`;
-    if (body?.executed) return null;
-  }
-  return null;
-}
 
 /**
  * Reopen an ended session in its own folder, on its own conversation: what
@@ -96,7 +76,7 @@ export async function resumeSession(
           : "Could not resume this session.";
       return { ok: false, note };
     }
-    const refused = body?.statusUrl ? await refusalOf(body.statusUrl) : null;
+    const refused = body?.statusUrl ? await commandRefusal(body.statusUrl) : null;
     if (refused) return { ok: false, note: refused };
     return { ok: true, note: `${sessionLine(s)} is being reopened.` };
   } catch {

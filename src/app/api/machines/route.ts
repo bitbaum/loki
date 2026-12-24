@@ -57,6 +57,7 @@ import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
 import { toolUseLine } from "@/lib/machines/tool-use";
 import { failedWords } from "@/lib/ci-failed-tests";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
+import { memoryGauge, type MemoryGauge } from "@/lib/session-memory";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCapacity(userId: string): Promise<CapacitySummary> {
@@ -254,6 +255,8 @@ export type MachineCard = {
 export type MachineSession = {
   tab: string;
   name: string;
+  /** What it holds now against what it may hold; null when not measured. */
+  memory?: MemoryGauge | null;
   aiTool: string | null;
   model: string | null;
   state: SessionStatus["state"];
@@ -654,6 +657,10 @@ export async function GET() {
         state: s.state as SessionStatus["state"],
         line: s.line,
         count: s.count,
+        memory:
+          s.count === 1
+            ? memoryGauge(snap?.panes?.find((p) => p.tab === s.tab && p.paneIndex === 0)?.memory)
+            : null,
       })),
       ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
       ...(seesReadings && info?.containers
@@ -796,10 +803,12 @@ export async function GET() {
     now: pageNow,
     productLimits: [...PRODUCT_LIMITS],
     restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
-    productSwap:
-      snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
-      snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??
-      [],
+    // The server's own readings are the operator's to see, like its disk.
+    productSwap: operator
+      ? (snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
+        snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??
+        [])
+      : [],
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

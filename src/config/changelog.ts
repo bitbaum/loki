@@ -29,6 +29,21 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.94",
+    tag: "fleet-runner-v0.8.94",
+    date: "2026-12-24T05:00:00Z",
+    highlights: [
+      "An idle session no longer holds a place, so waiting work starts as soon as the machine is free.",
+      "A session that crashes on your own computer comes back by itself, up to three times an hour.",
+      "Work that was interrupted by a restart goes on by itself.",
+      "Sessions open when Loki Desktop closes are listed under Earlier, with the reason.",
+      "A new session starts from its branch as it is on GitHub now, and a branch that does not exist is refused instead of replaced.",
+      "Closing a session never removes a folder another open session works in.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.93",
     tag: "fleet-runner-v0.8.93",
     date: "2026-12-22T18:00:00Z",

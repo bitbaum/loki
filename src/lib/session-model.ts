@@ -13,6 +13,7 @@
  * the CLI's default: their plan, their choice.
  */
 import { claudeModelArg, defaultClaudeModel } from "@/lib/agents/claude-models";
+import { taskNotResumeWords } from "@/lib/session-end";
 
 export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
 
@@ -80,14 +81,15 @@ export async function sessionModelFor(
 /**
  * A session's title: what its tab and the CLI's own header say. The caller's
  * words when it gave some (`title`, or the older `name`); otherwise the
- * request itself, cut to a line — never the tab's id ("Heidi~8ff7d94e").
+ * request itself, cut to a line — never the tab's id ("Heidi~8ff7d94e"), nor
+ * the message Loki writes when it resumes a session.
  */
 export function sessionTitleFor(input: {
   title?: string | null;
   request?: string | null;
 }): string | undefined {
   const clean = (value: string | null | undefined) => {
-    const n = value
+    const n = taskNotResumeWords(value)
       ?.replace(/[\u0000-\u001f\u007f]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();

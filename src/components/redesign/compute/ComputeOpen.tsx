@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import type { MachineCard } from "@/app/api/machines/route";
 import { CleanupPanel } from "@/components/machines/CleanupPanel";
+import { LimitsPanel } from "@/components/machines/LimitsPanel";
+import { LiveProducts } from "@/components/machines/LiveProducts";
 import { WhereFrom } from "@/components/ui/where-from";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
@@ -13,10 +15,13 @@ type Tab = "tools" | "health" | "scheduled";
 export function ComputeOpen({
   machine,
   jobs,
+  products,
   onClose,
   onChange,
 }: {
   machine: MachineCard;
+  /** What each live product on this server holds, and the most it may use. */
+  products?: Pick<ComponentProps<typeof LiveProducts>, "swap" | "limits">;
   jobs: Array<{ id: string; name: string; enabled: boolean; schedule: { expr: string } }>;
   onClose: () => void;
   onChange: () => void;
@@ -131,12 +136,16 @@ export function ComputeOpen({
             <HealthRow name="Containers" text={machine.containers} look={false} />
           )}
           {machine.runnerLimits && (
-            <HealthRow
-              name="Builder limits"
-              text={`${machine.runnerLimits.workingMax} working · ${machine.runnerLimits.boxMemoryMb} MB per session · swap hold from the machine's own settings`}
-              look={false}
-            />
+            <div>
+              <HealthRow
+                name="Limits"
+                text={`${machine.runnerLimits.workingMax} working at once · ${gb(machine.runnerLimits.boxMemoryMb)} for each session, warned at 80% · ${gb(machine.runnerLimits.minAvailableMb)} free before one starts`}
+                look={false}
+              />
+              <LimitsPanel machineId={machine.id} now={machine.runnerLimits} />
+            </div>
           )}
+          {products && <LiveProducts {...products} readAt={machine.lastSeen} />}
           <p className="text-sm text-text-tertiary">
             Read from this machine
             {machine.lastSeen ? "" : ", time not reported"}.{" "}
@@ -184,6 +193,8 @@ export function ComputeOpen({
     </aside>
   );
 }
+
+const gb = (mb: number) => `${Math.round((mb / 1024) * 10) / 10} GB`;
 
 function HealthRow({ name, text, look }: { name: string; text: string; look: boolean }) {
   return (
