@@ -217,6 +217,30 @@ between_runs fc-ws-cccccccccccccccccccccccc "$OPEN" 60 \
 between_runs "" "$OPEN" 5000 \
   && no "a session with no name was called between tasks" \
   || ok "a session whose name cannot be read holds the restart"
+
+# 2026-12-24: three sessions idle for over an hour held a release back, because
+# the relay of an open session is never quiet. The runner's report of the
+# screen says so; either sign is enough, and no sign at all is not.
+SCREENS=$'fc-ws-cccccccccccccccccccccccc'
+gone_quiet fc-ws-cccccccccccccccccccccccc 0 "$SCREENS" \
+  && ok "a chatty relay with a still screen has gone quiet" \
+  || no "a still screen does not count as quiet"
+gone_quiet fc-ws-dddddddddddddddddddddddd "$QUIET_SECS" "" \
+  && ok "a quiet relay has gone quiet without a report of its screen" \
+  || no "a quiet relay no longer counts"
+gone_quiet fc-ws-dddddddddddddddddddddddd 0 "$SCREENS" \
+  && no "another session's still screen let this one through" \
+  || ok "a session nothing calls quiet holds the restart"
+gone_quiet fc-ws-dddddddddddddddddddddddd "" "" \
+  && no "a session nothing is known about was called quiet" \
+  || ok "a session nothing is known about holds the restart"
+gone_quiet "" "$QUIET_SECS" "$SCREENS" \
+  && no "a session with no name was called quiet" \
+  || ok "a nameless session is never quiet"
+grep -q 'between_runs "$name" "$open" .* && gone_quiet "$name" "$quiet" "$screens"' "$SCRIPT" \
+  && ok "a still screen lets a restart through only between runs" \
+  || no "count_agents no longer asks both between_runs and gone_quiet"
+
 grep -q 'open="$(open_run_containers)" && open_ok=1' "$SCRIPT" \
   && ok "count_agents reads the open runs, and keeps the old rule when it cannot" \
   || no "count_agents does not read the open runs"
