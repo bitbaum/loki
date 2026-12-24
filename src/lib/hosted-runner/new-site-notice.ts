@@ -1,7 +1,5 @@
 import { APP_URL } from "@/config/brand";
-import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
-import type { TelegramKeyboard } from "@/lib/actions/telegram-send";
-import { redactedErrorText } from "@/lib/secret-redact";
+import { tellPerson, type PersonNotice } from "@/lib/notify/tell-person";
 
 /**
  * How a requested site ended, told to the person who asked. A site with its
@@ -23,7 +21,7 @@ export const NEW_SITE_NOT_TAKEN = "No builder took this in time, so nothing was 
 export function newSiteNotice(
   ending: NewSiteEnding,
   site: { title: string; host?: string },
-): { title: string; body: string; url: string; buttons: TelegramKeyboard } {
+): PersonNotice {
   if (ending === "built" && site.host) {
     const url = `https://${site.host}`;
     return {
@@ -54,30 +52,5 @@ export async function tellNewSiteEnding(
   ending: NewSiteEnding,
   site: { title: string; host?: string },
 ): Promise<void> {
-  try {
-    // Loaded here: the queue module reaches this one, and the senders reach
-    // the queue.
-    const [{ notifyPerson }, { pushToUser }] = await Promise.all([
-      import("@/lib/notify/person"),
-      import("@/lib/push-fanout"),
-    ]);
-    const n = newSiteNotice(ending, site);
-    await Promise.allSettled([
-      pushToUser(userId, {
-        title: n.title,
-        body: n.body,
-        url: n.url,
-        tag: `${PUSH_TAG_PREFIX}new-site:${commandId}`,
-      }),
-      notifyPerson(userId, {
-        source: "sites",
-        category: "results",
-        text: `${n.title}\n${n.body}`,
-        buttons: n.buttons,
-        key: `new-site:${commandId}`,
-      }),
-    ]);
-  } catch (e) {
-    console.error("[new-site] telling the person failed:", redactedErrorText(e));
-  }
+  await tellPerson(userId, "sites", `new-site:${commandId}`, newSiteNotice(ending, site));
 }

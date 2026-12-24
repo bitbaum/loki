@@ -86,6 +86,8 @@ export type MultiDispatchInput = {
   /** Push each project's close outcome to the operator's chat. True for any
    *  caller whose person is not watching a Loki tab (OrangeCat, MCP). */
   notifyOnClose?: boolean;
+  /** Set when OrangeCat sent the task, so each run reports back there. */
+  orangecat?: OrangeCatRunOrigin;
   /** Prefer this builder where a project is not locked to one (inject-core). */
   builderChannel?: RunnerChannel;
   /**
@@ -262,6 +264,7 @@ export async function dispatchToProjects(
             ...(input.builderChannel ? { builderChannel: input.builderChannel } : {}),
             ...(input.whenBusy ? { whenBusy: input.whenBusy } : {}),
             ...(input.session ? { session: input.session } : {}),
+            ...(input.orangecat ? { orangecat: input.orangecat } : {}),
             // One request, so the operator hears of it once, below.
             forLoki: "save",
           },

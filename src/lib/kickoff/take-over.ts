@@ -11,6 +11,8 @@ import { dismissActiveAlertsByType } from "@/db/queries/alerts";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { dispatchStep } from "@/lib/kickoff/steps";
 import { injectPrompt } from "@/lib/inject-core";
+import { orangeCatOriginOf } from "@/lib/integrations/orangecat-run-update";
+import { getOrchestrationRunById } from "@/db/queries/orchestration-runs";
 import { listQueuedBuilds } from "@/db/queries/queued-builds";
 
 export type TakeOverResult =
@@ -67,6 +69,11 @@ export async function takeOverQueuedProject(
     alreadyOwner = false;
   }
 
+  // Whoever asked from OrangeCat still waits for the end of it there.
+  const saved = asked
+    ? await getOrchestrationRunById(asked.requester.id, asked.runId).catch(() => null)
+    : null;
+  const orangecat = orangeCatOriginOf(saved?.payload);
   const started = asked?.prompt
     ? await injectPrompt(
         {
@@ -74,6 +81,7 @@ export async function takeOverQueuedProject(
           projectId,
           allowHostedFallback: false,
           customPrompt: asked.prompt,
+          ...(orangecat ? { orangecat } : {}),
         },
         operatorId,
       )

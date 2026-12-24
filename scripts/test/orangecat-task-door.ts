@@ -108,10 +108,13 @@ async function main(): Promise<void> {
       { ...good, session: "lane" },
       { ...good, projects: [] },
       { ...good, task: "  " },
+      { ...good, ref: "x".repeat(101) },
     ]) {
       assert.equal((await POST(request(bad, sign(JSON.stringify(bad))))).status, 400);
     }
-    console.log("  ✓ an unknown builder, a non-boolean queue flag, no project, no task (400)");
+    console.log(
+      "  ✓ an unknown builder, a non-boolean queue flag, no project, no task, a ref too long (400)",
+    );
 
     const stale = { ...good, issuedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() };
     const staleRes = await POST(request(stale, sign(JSON.stringify(stale))));

@@ -94,6 +94,7 @@ import {
   agentRerouteSentence,
   type AgentReroute,
 } from "@/lib/dispatch-agent-route";
+import type { OrangeCatRunOrigin } from "@/lib/integrations/orangecat-run-update";
 import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 
 type ResolvedAdapter = (typeof ORCHESTRATION_ADAPTER_IDS)[number];
@@ -124,6 +125,9 @@ export type InjectParams = {
   /** The Loki conversation this dispatch came from; the close outcome is
    *  posted back into it. */
   conversationId?: string;
+  /** Set when OrangeCat sent the task: its outcome is posted back there
+   *  (integrations/orangecat-run-update). */
+  orangecat?: OrangeCatRunOrigin;
   /** Claude's native session identity. Tabs remain transport only. */
   sessionId?: string;
   /** What the session is called: its tab's label and the CLI's own header
@@ -401,6 +405,7 @@ async function openTrackedRun(
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
         ...(params.conversationId ? { conversationId: params.conversationId } : {}),
+        ...(params.orangecat ? { orangecat: params.orangecat } : {}),
       },
     });
     // Run ledger: the first hop declares itself (Stage 1 of the

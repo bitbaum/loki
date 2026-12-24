@@ -22,6 +22,10 @@
  * worktree, closed when it reports, never typed into the project's shared
  * session, busy or not. Without a lane of its own it is refused (409).
  *
+ * An optional `ref` is the caller's own name for this work ("todo:<id>"). Loki
+ * does not read it: it comes back with every state the run reaches
+ * (lib/integrations/orangecat-run-update.ts).
+ *
  * Every close outcome is announced: the person typed this into OrangeCat and
  * is not watching a Loki tab.
  */
@@ -34,6 +38,7 @@ import { dispatchToProjects } from "@/lib/multi-project-dispatch";
 import { MAX_TASK_LENGTH, MAX_TASK_PROJECTS } from "@/lib/multi-dispatch-prompt";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getExecutionAccess } from "@/lib/execution-access";
+import { RUN_REF_MAX_CHARS, newOrangeCatOrigin } from "@/lib/integrations/orangecat-run-update";
 import { isFreshIssuedAt } from "@/lib/integrations/orangecat-actor-status";
 
 const Body = z.object({
@@ -55,6 +60,7 @@ const Body = z.object({
   session: z.enum(["shared", "fresh"]).optional(),
   /** The first name of `session: "fresh"`; kept so a caller that sends it still gets it. */
   separateSession: z.boolean().optional(),
+  ref: z.string().trim().min(1).max(RUN_REF_MAX_CHARS).optional(),
   /** Where on OrangeCat this was sent from — for attribution, not routing. */
   originUrl: z.string().trim().url().max(500).optional(),
   /**
@@ -108,6 +114,7 @@ export async function POST(req: NextRequest) {
       task,
       projects,
       notifyOnClose: true,
+      orangecat: newOrangeCatOrigin({ actorId, task, ref: dataOrResp.ref }),
       ...(builderChannel ? { builderChannel } : {}),
       // A person on OrangeCat is not watching Control: a busy project answers
       // with a sentence unless they asked to queue behind the open run.

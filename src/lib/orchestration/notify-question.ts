@@ -1,10 +1,9 @@
 import { claimRunQuestion } from "@/db/queries/orchestration-runs";
 import { logDebug } from "@/db/queries/debug-logs";
 import { getFeedbackByRunId } from "@/db/queries/site-feedback";
-import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
-import { notifyPerson } from "@/lib/notify/person";
+import { tellPerson } from "@/lib/notify/tell-person";
+import { tellOrangeCatAboutRun } from "@/lib/integrations/orangecat-run-update";
 import { questionNotice } from "@/lib/orchestration/question-notice";
-import { pushToUser } from "@/lib/push-fanout";
 import { redactedErrorText } from "@/lib/secret-redact";
 
 /**
@@ -23,23 +22,19 @@ export async function notifyRunQuestion(
   try {
     const run = await claimRunQuestion(runId, userId, question ?? "");
     if (!run) return;
+    void tellOrangeCatAboutRun(run, "needs_you", {
+      question: question ?? "It wants permission to run a tool.",
+    });
     if (await getFeedbackByRunId(userId, runId).catch(() => null)) return;
     const n = questionNotice(run, question);
-    await Promise.allSettled([
-      pushToUser(userId, {
-        title: n.title,
-        body: n.body,
-        url: n.url,
-        tag: `${PUSH_TAG_PREFIX}question:${runId}`,
-      }),
-      notifyPerson(userId, {
-        source: "runs",
-        category: "results",
-        text: `${n.title}\n${n.body}`,
-        buttons: [[{ text: "Open the session", url: n.url }]],
-        key: `run-question:${runId}:${Date.now()}`,
-      }),
-    ]);
+    await tellPerson(
+      userId,
+      "runs",
+      `question:${runId}`,
+      { ...n, buttons: [[{ text: "Open the session", url: n.url }]] },
+      // The next question of the same run is news again.
+      { key: `run-question:${runId}:${Date.now()}` },
+    );
   } catch (e) {
     void logDebug({
       source: "orchestration/notify-question",
