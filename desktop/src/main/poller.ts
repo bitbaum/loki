@@ -33,6 +33,7 @@ import { startRunProgress } from './run-progress'
 import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/lib/agent-registry'
 import { executor } from '@/lib/agent-execution'
 import { SESSION_KEEP_LINE } from '@/lib/session-keep'
+import { savedWorkLine, saveWorkToBranch } from '@/lib/agent-execution/save-work'
 import { resolveRunnerWorkspaceDir, workspaceReferenceKey } from '@/lib/agent-execution/box-workspace-path'
 import {
   readClaudeLiveSessions,
@@ -77,6 +78,7 @@ import {
   ensureWorktreeWorkspace,
   existingWorktree,
   existingWorktreeWorkspace,
+  isSessionWorktree,
   pruneWorktrees,
   primaryCheckoutOf,
   laneRulesNote, worktreePromptNote,
@@ -656,7 +658,16 @@ async function handleCommand(
         break
       }
       case 'close_tab': {
-        const { tab, auto } = validation.command.payload
+        const { tab, auto, saveWork } = validation.command.payload
+        const workDir = saveWork && isPtyBacked(tab) ? ptyDirForTab(tab) : null
+        // Asked to keep the work: nothing is closed until it is on a branch.
+        const saved = workDir && isSessionWorktree(workDir) ? saveWorkToBranch(tab, workDir) : null
+        if (saved && !saved.ok) {
+          error = saved.why
+          ok = false
+          break
+        }
+        if (saved) text = savedWorkLine(saved)
         dropShellKey(tab)
         if (isPtyBacked(tab) && auto) {
           // Loki's own decision (the run closed, the one-off sat idle), not a

@@ -58,6 +58,9 @@ export interface TabCommand {
      *  the builder keeps a session that is at the heavy-step lock or holds
      *  work that is nowhere else (lib/session-keep). */
     auto?: boolean
+    /** A person's: put its uncommitted work on a branch first, and leave it
+     *  open when that fails (lib/agent-execution/save-work). */
+    saveWork?: boolean
   }
 }
 
@@ -460,7 +463,13 @@ function validateTab(type: 'close_tab', payload: Record<string, unknown>): Valid
   if (typeof tab !== 'string' || tab.trim().length === 0) {
     return { ok: false, error: `${type} payload missing required string 'tab'` }
   }
-  return { ok: true, command: { type, payload: { tab, ...(payload.auto === true ? { auto: true } : {}) } } }
+  return { ok: true, command: { type, payload: {
+        tab,
+        ...(payload.auto === true ? { auto: true } : {}),
+        ...(payload.saveWork === true ? { saveWork: true } : {}),
+      },
+    },
+  }
 }
 
 function validateOpenShell(payload: Record<string, unknown>): ValidationResult {

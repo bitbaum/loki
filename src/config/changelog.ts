@@ -37,6 +37,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "A new session shows in the Terminal within seconds, not minutes.",
       "What an agent puts in its temporary folder is still there after its session was stopped.",
       "Nothing new starts on a disk that is nearly full, and the wait says that is why.",
+      "A session that stays open only for unsaved work can put that work on a branch and close, in one press.",
       "Work that waits for a free place says which of your sessions have the places.",
     ],
     breaking: [],

@@ -16,6 +16,7 @@ import { sourceOfMachine } from "@/config/terminal-modes";
 import { OpenOnDevice } from "@/components/desk/OpenOnDevice";
 import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
 import { SessionNowLine } from "./SessionNowLine";
+import { SessionPark } from "./SessionPark";
 import { STATE_DOT, sessionStateWord } from "./session-state";
 import { sessionHref } from "./use-session-link";
 
@@ -131,6 +132,7 @@ export function SessionDetails({
         </span>
       </header>
       <SessionNowLine session={session} />
+      <SessionPark session={session} />
       <dl className="ui-pane-facts">
         {facts
           .filter(([, value]) => value)
