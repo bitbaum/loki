@@ -1,7 +1,7 @@
 {
   "name": "fleet-runner",
   "desktopName": "loki-desktop.desktop",
-  "version": "0.8.97",
+  "version": "0.8.98",
   "description": "Loki Desktop \u2014 the Loki desktop agent runtime: owns the agent terminals on this computer for projects set to run here.",
   "main": "./out/main/index.js",
   "author": {

@@ -2,13 +2,16 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { Bot, KeyRound, Laptop, Tag } from "lucide-react";
+import { Bot, KeyRound, Laptop, SquareTerminal, Tag } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { MACHINES_COPY as C } from "@/config/machines";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
-import { APP_DOMAIN } from "@/config/brand";
+import { APP_DOMAIN, APP_URL } from "@/config/brand";
+import { PairByCode } from "@/components/compute/machine/PairByCode";
+import { CopyLine } from "@/components/ui/copy-line";
 import { ConnectHetzner } from "@/components/machines/HetznerAccount";
+import { AddServer } from "@/components/compute/machine/ServerForm";
 
 /**
  * Add a computer: three steps, and it stays open until the new computer shows
@@ -19,6 +22,7 @@ export function AddMachineDrawer({
   servers,
   machines,
   keyFirst = false,
+  codeFirst = false,
   onServersChange,
 }: {
   onClose: () => void;
@@ -28,6 +32,8 @@ export function AddMachineDrawer({
   machines: MachineCard[];
   /** Opened to replace a key Hetzner no longer accepts: the field is ready. */
   keyFirst?: boolean;
+  /** Opened from a machine that shows a code: the code field is ready. */
+  codeFirst?: boolean;
   onServersChange: () => void;
 }) {
   const titleId = useId();
@@ -71,10 +77,28 @@ export function AddMachineDrawer({
               <p className="text-sm text-text-tertiary">{C.add.waiting}</p>
             )}
           </div>
-          <p className="mt-2 text-sm text-text-secondary">
-            On Tlonix it is built in: switch on tlonix.loki.enable, then run{" "}
-            <code>tlonix-loki sign-in</code>.
-          </p>
+        </div>
+      </div>
+
+      <div className="ui-madd">
+        <SquareTerminal className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-text-primary">{C.add.ownServer.title}</p>
+          <p className="text-sm text-text-secondary">{C.add.ownServer.why}</p>
+          <ol className="ui-msteps">
+            {C.add.ownServer.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <CopyLine
+            className="mt-3"
+            label="Copy the command"
+            text={`curl -fsSL ${APP_URL}/api/agent/install | node - init`}
+          />
+          <div className="mt-3">
+            <PairByCode autoFocus={codeFirst} />
+          </div>
+          <p className="mt-2 text-sm text-text-tertiary">{C.add.ownServer.goodFor}</p>
         </div>
       </div>
 
@@ -86,11 +110,7 @@ export function AddMachineDrawer({
           <p className="font-medium text-text-primary">Connect a server you rent</p>
           <p className="text-sm text-text-secondary">{C.add.server.why}</p>
           <p className="mt-1 text-sm text-text-secondary">
-            To let Loki work on one,{" "}
-            <Link href="/settings#agent" className="underline underline-offset-2" onClick={onClose}>
-              make an agent token
-            </Link>{" "}
-            and run its command on the server.
+            This only lists them. To let Loki work on one, use the code above.
           </p>
           {servers?.connected && servers.ok ? (
             <p className="mt-3 text-sm text-text-primary">
@@ -105,6 +125,12 @@ export function AddMachineDrawer({
               }}
             />
           )}
+          <AddServer
+            onSaved={() => {
+              onServersChange();
+              onClose();
+            }}
+          />
         </div>
       </div>
 

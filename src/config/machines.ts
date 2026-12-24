@@ -47,6 +47,19 @@ export const MACHINES_COPY = {
       "Leave this open. The computer shows up here by itself, within a minute.",
     ],
     waiting: "Waiting for a new computer…",
+    code: {
+      label: "Does it show a code? Type it here",
+      next: "Next",
+      looking: "Looking…",
+      confirm: (name: string) => `Add ${name}?`,
+      warning:
+        "Say yes only if this is your machine and you see the code on it. It can then use Loki as you.",
+      yes: "Yes, add it",
+      no: "No",
+      adding: "Adding…",
+      added: (name: string) => `${name} is being added. It shows up within a minute.`,
+      failed: "That did not go through. Try again.",
+    },
     found: "It is here.",
     more: "Other ways to get more",
     computer: {
@@ -56,15 +69,15 @@ export const MACHINES_COPY = {
         "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
     ownServer: {
-      title: "Connect a server without a screen",
-      why: "One command on a Linux server gives it its own line here, with its real readings.",
+      title: "Connect with a code",
+      why: "For a Linux server without a screen, from any company, and for Tlonix.",
       goodFor:
         "It needs Node 20 or newer. Loki sends it only the projects you set to run on it, and it stays on when your computer is off.",
       steps: [
-        "Make an agent token in Settings, one for each server.",
-        "Copy the command shown with the token and run it on the server.",
+        "On the server, run this command. On Tlonix, run tlonix-loki sign-in.",
+        "It shows a code.",
+        "Type the code here and say yes.",
       ],
-      action: "Make an agent token",
     },
     server: {
       why: "Paste a read-only Hetzner key. Loki lists your servers, their size and monthly price. It never starts, stops or changes them.",
@@ -256,6 +269,50 @@ export const MACHINES_COPY = {
       "Sign in with this Loki account.",
       "Your computer appears here within a minute.",
     ],
+  },
+
+  /** A rented server's page, and one typed in by hand. */
+  ownServer: {
+    add: "Add a server somewhere else",
+    addWhy: "For a server at any other company. You write down what it is, so it stands here too.",
+    addTitle: "A server somewhere else",
+    edit: "Edit",
+    save: "Save",
+    saveNew: "Add server",
+    name: "Name",
+    nameHint: "Leave it empty and it keeps the name it has at Hetzner.",
+    company: "Company",
+    place: "Place",
+    cores: "Cores",
+    memory: "Memory (GB)",
+    disk: "Disk (GB)",
+    graphics: "Graphics card",
+    price: "Price a month",
+    currency: "Currency",
+    optional: "Only the name is needed.",
+    rented: "Rented server",
+    from: (company: string) => `Rented server · ${company}`,
+    unseen: "Loki cannot see if it is on",
+    states: { running: "On", off: "Off", busy: "Changing" },
+    does: "What Loki does here",
+    watch: "Watch only",
+    watchWhy:
+      "Loki reads its size, place, price and whether it is on from Hetzner. It never starts, stops or changes it, and none of your work runs here.",
+    typed: "Written down by you",
+    typedWhy:
+      "What stands here is what you wrote. Loki is not connected to this server and none of your work runs on it.",
+    works: "Loki works here",
+    worksWhy: "Your sessions run on this server.",
+    connectWhy: "Loki can work on a Linux server that is always on.",
+    connect: "Let Loki work here",
+    facts: "What it is",
+    rent: "What you rent",
+    remove: "Remove this server",
+    removeAsk: (name: string) => `Remove ${name} from Loki?`,
+    removeWhy:
+      "Loki forgets what you wrote about it. The server itself is not touched: it keeps running, and you keep paying for it until you end it with the company.",
+    notYours: "That server is not on this account.",
+    tooMany: (max: number) => `That is more than ${max} servers. Remove one first.`,
   },
 
   servers: {

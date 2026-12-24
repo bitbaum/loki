@@ -1,0 +1,60 @@
+/**
+ * Adding a machine by code against a real Postgres: no token before a yes,
+ * exactly one after it, one person only, nothing once it is over. Needs
+ * TEST_DATABASE_URL (a scratch database); skipped without one.
+ */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
+
+async function main(): Promise<void> {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    console.log("machine-pairing-db: SKIP (no TEST_DATABASE_URL)");
+    return;
+  }
+  assert.ok(isScratchDatabase(url), "TEST_DATABASE_URL must name a scratch database");
+  process.env.DATABASE_URL = url;
+  const { db } = await import("@/db");
+  const { machinePairings, users } = await import("@/db/schema");
+  const { eq, inArray } = await import("drizzle-orm");
+  const q = await import("@/db/queries/machine-pairings");
+  const { validateAgentToken } = await import("@/db/queries/agent-tokens");
+  const { pairingHash } = await import("@/lib/machines/pairing");
+  const [owner, other] = [randomUUID(), randomUUID()];
+  await db.insert(users).values([owner, other].map((id) => ({ id, email: `${id}@example.test` })));
+  try {
+    const one = await q.startPairing("desk");
+    assert.deepEqual(await q.claimPairing(one.secret), { state: "waiting" });
+    assert.equal((await q.findPairing(one.code))?.machineName, "desk");
+    assert.equal(await q.approvePairing(one.code, owner), true);
+    assert.equal(await q.approvePairing(one.code, other), false, "the first yes stands");
+    assert.equal(await q.findPairing(one.code), null, "an answered code is over");
+    // Asked twice at once, it is handed out once.
+    const both = await Promise.all([q.claimPairing(one.secret), q.claimPairing(one.secret)]);
+    const added = both.flatMap((r) => (r.state === "added" ? [r.token] : []));
+    assert.equal(added.length, 1, "one token");
+    assert.equal((await validateAgentToken(added[0]!))?.userId, owner);
+    assert.deepEqual(await q.claimPairing(one.secret), { state: "over" });
+
+    const late = await q.startPairing("late");
+    await q.approvePairing(late.code, owner);
+    await db
+      .update(machinePairings)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(machinePairings.codeHash, pairingHash(late.code)));
+    assert.deepEqual(await q.claimPairing(late.secret), { state: "over" }, "too late is too late");
+    assert.deepEqual(await q.claimPairing(late.code), { state: "over" }, "a code is no secret");
+  } finally {
+    await db.delete(users).where(inArray(users.id, [owner, other]));
+  }
+  console.log("machine-pairing-db: ok");
+}
+
+void main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

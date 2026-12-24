@@ -15,7 +15,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { useStatus } from "@/hooks/use-status";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
-import { serverCount } from "@/lib/compute/server-count";
+import { rentedOnly } from "@/lib/machines/own-servers";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
 import type { Status } from "@/lib/status/model";
 import { workNow } from "@/lib/status/work-now";
@@ -23,7 +23,7 @@ import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
 import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
-import { WatchedServer } from "@/components/compute/machine/WatchedServer";
+import { ServerTile } from "@/components/compute/machine/ServerTile";
 import { machineHref } from "@/components/compute/machine/look";
 import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
@@ -48,7 +48,10 @@ export function ComputePage() {
     emailOptIn?: boolean;
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
-  const [adding, setAdding] = useState<"any" | "key" | null>(null);
+  const [adding, setAdding] = useState<"any" | "key" | "code" | null>(
+    // A machine that shows a code sends its person here.
+    params.get("add") === "code" ? "code" : null,
+  );
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
@@ -80,6 +83,7 @@ export function ComputePage() {
       servers={view?.servers}
       machines={[view?.computer, ...others].flatMap((m) => (m ? [m] : []))}
       keyFirst={adding === "key"}
+      codeFirst={adding === "code"}
       onServersChange={refetch}
       onClose={() => setAdding(null)}
     />
@@ -129,8 +133,11 @@ export function ComputePage() {
 
   if (!view) return null;
 
-  const serversListed = serverCount(view) + ownServers.length;
-  const empty = preview === "empty" || (!view.computer && !view.loki && view.known.length === 0);
+  const rented = rentedOnly(view);
+  const serversListed = (view.loki ? 1 : 0) + ownServers.length + rented.length;
+  const empty =
+    preview === "empty" ||
+    (!view.computer && !view.loki && view.known.length === 0 && rented.length === 0);
   const computers = [view.computer, ...ownComputers].flatMap((m) => (m ? [m] : []));
   const added = [...computers, ...ownServers].filter((m) => m.about.isNew && m.online);
   const ci = ciForCompute(view.ciJobs ?? []);
@@ -207,12 +214,10 @@ export function ComputePage() {
                   {ownServers.map((m) => (
                     <MachineTile key={m.about.key} machine={m} />
                   ))}
+                  {rented.map((s) => (
+                    <ServerTile key={s.key} server={s} />
+                  ))}
                 </div>
-                {view.servers.connected &&
-                  view.servers.ok &&
-                  view.servers.list
-                    .filter((s) => !s.usedByLoki)
-                    .map((s) => <WatchedServer key={s.id} server={s} />)}
                 {view.servers.connected && (
                   <div className="ui-mrow">
                     <div className="flex flex-wrap items-center gap-x-3 px-4 py-1 text-sm">
@@ -469,6 +474,7 @@ function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
 
 function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: string) => void }) {
   const cards = gpuCardsFor(view);
+  const rented = (view.typedServers ?? []).filter((s) => s.graphics);
   const prices = loadPriceList();
   const cheapest = prices.lambda_1x
     .slice()
@@ -476,13 +482,22 @@ function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: str
   return (
     <section className="ui-mgroup">
       <h2 className="ui-mgroup-title">
-        GPUs <span>{cards.length ? cards.length : "none yet"}</span> <WhereFrom of="gpus" />
+        GPUs <span>{cards.length + rented.length || "none yet"}</span> <WhereFrom of="gpus" />
       </h2>
+      {rented.map((s) => (
+        <ListRow
+          key={s.key}
+          href={machineHref(s.key)}
+          title={s.graphics}
+          secondary={[`In ${s.name}`, s.price].filter(Boolean).join(" · ")}
+          chevron
+        />
+      ))}
       {cards.length ? (
         cards.map((card) => (
           <GpuMachineCard key={card.id} card={card} onOpen={() => onOpen(card.id)} />
         ))
-      ) : (
+      ) : rented.length ? null : (
         <div className="ui-mrow p-4">
           <p className="font-medium text-text-primary">Could add a GPU</p>
           <p className="text-sm text-text-secondary">

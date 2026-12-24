@@ -8,6 +8,12 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **Add a computer or a server with a code.** {#add-by-code}
+  Run one command on it, type the code it shows in Loki, say yes. No key to
+  copy. It works for a Linux server of any company and for Tlonix.
+- **Every server has a page too.** {#server-pages}
+  Give a server a name and a note, and open it like any other computer. Servers
+  of any company can be added to the list, with their size and monthly price.
 - **Plans can be paid for.** {#plans-on-sale}
   Choose a plan on the pricing page, connect OrangeCat, and pay a month in
   Bitcoin. It never renews by itself. What each plan says is what it gives today.

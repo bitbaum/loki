@@ -127,6 +127,9 @@ type UpdateState = {
   error?: string
 }
 
+/** How often an app that stays open looks for a newer version. */
+const UPDATE_CHECK_MS = 4 * 60 * 60_000
+
 let latestUpdate: UpdateState | null = null
 
 /** Detect the install format from the running binary path. The .deb installer
@@ -1311,6 +1314,12 @@ app.whenReady().then(async () => {
       })
       // Fire-and-forget — failures end up on the 'error' listener above.
       void autoUpdater.checkForUpdatesAndNotify()
+      // And again while it stays open: a computer that is never restarted
+      // stood five versions behind (24 Dec 2026). Not while one is waiting.
+      setInterval(() => {
+        if (latestUpdate?.phase === 'downloaded') return
+        void autoUpdater.checkForUpdates().catch(() => undefined)
+      }, UPDATE_CHECK_MS).unref()
       console.log('[desktop] auto-update check kicked off (loki.orangecat.ch/download/desktop)')
     } catch (e) {
       console.warn('[desktop] auto-update setup failed:', (e as Error).message)
