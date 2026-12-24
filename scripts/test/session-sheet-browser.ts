@@ -73,6 +73,8 @@ async function main() {
   try {
     // A phone: touch and a coarse pointer, so nothing grabs a real keyboard.
     const page = await browser.newPage({
+      // A sheet is measured where it rests, not while it slides in.
+      reducedMotion: "reduce",
       viewport: { width: 390, height: 780 },
       isMobile: true,
       hasTouch: true,
@@ -457,9 +459,7 @@ async function main() {
     );
     await plus.click();
     await commands.getByText("Use Opus").waitFor();
-    // Where it rests, not where it is while it slides in.
-    const placed = await commands.evaluate(async (d) => {
-      await Promise.all(d.getAnimations().map((a) => a.finished));
+    const placed = await commands.evaluate((d) => {
       const r = d.getBoundingClientRect();
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight };
     });
