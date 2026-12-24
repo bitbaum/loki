@@ -40,7 +40,7 @@ jobs:
   shots:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ledger'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: read
     services:
