@@ -164,7 +164,7 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [~] **A15** First-time setup `/setup` — **C** (no email on user)
 - [~] **A16** `/` → `/setup` when 0 users — **C**
 - [x] **A17** Public marketing pages — **A**
-- [x] **A17b** Pricing `/pricing` — **A** public page; each plan's CTA resolves at render time (free sign-up, or the `ORANGECAT_PAY_URL_*` BTC link where one is set)
+- [x] **A17b** Pricing `/pricing` — **A** public page; each plan's CTA resolves at render time (free sign-up, or the plan's own page, which leads to OrangeCat once payments are open)
 - [x] **A18** Download Loki Desktop — **A**
 - [x] **A19** Legal / docs / releases — **A**
 - [x] **A20** Frontier public digest — **A** read
@@ -420,7 +420,7 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [x] **ST12** Fleet lifecycle / beacon — **A** smoke PUT/PATCH
 - [x] **ST13** Projects registry — **A**
 - [x] **ST14** Team invite create — **A** page
-- [~] **ST15** Billing — **B**: no self-serve checkout. The Stripe rail was removed (#508); a paid tier is a static `ORANGECAT_PAY_URL_*` link plus a manual `scripts/grant-plan.ts` grant.
+- [~] **ST15** Billing — **B**: no self-serve checkout. The Stripe rail was removed (#508); a paid tier is paid on OrangeCat at `/loki-pass/<plan>`, and its signed message switches the plan on.
 
 ---
 
@@ -429,8 +429,8 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 CH01–CH04 covered the Stripe rail, which was removed in #508 (2026-09-06) —
 `/api/checkout/:plan`, `/api/stripe/checkout`, `/api/stripe/portal` and
 `/api/stripe/webhook` are all deleted, so those checks no longer address
-anything. There is no self-serve checkout to audit: a paid tier is a static
-`ORANGECAT_PAY_URL_*` link off `/pricing`, entitlement is one
+anything. There is no self-serve checkout to audit: a paid tier is
+OrangeCat's `/loki-pass/<plan>` page, reached from `/pricing/<plan>`, entitlement is one
 `updateUserBilling` write from `/api/orangecat/entitlement` or a manual
 `scripts/grant-plan.ts` run.
 

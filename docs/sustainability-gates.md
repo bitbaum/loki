@@ -81,8 +81,8 @@ anywhere.
 The gate *hardened* when the Stripe rail was removed (#508, 2026-09-06). It used
 to name a fixable line — checkout was `quantity: 1` hardcoded in
 `src/app/api/stripe/checkout/route.ts`. That route is gone, and the OrangeCat BTC
-rail that replaced it is a static per-plan payment URL
-(`ORANGECAT_PAY_URL_TEAM`), which carries no quantity concept at all. There is
+rail that replaced it is a per-plan payment page
+(OrangeCat `/loki-pass/team`), which carries no quantity concept at all. There is
 now no seat number anywhere in the purchase path to correct.
 
 **Machinery that must exist first:** either enforce a seat cap in the app, or
