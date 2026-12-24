@@ -135,6 +135,9 @@ export type AnswerJudge = (
   target?: ConnectTarget,
 ) => string | null;
 
+/** The name has no address: nobody could ask it, which is not a refusal. */
+export class HostUnresolved extends Error {}
+
 /** Resolve a name and refuse it unless every address is public (or as `judge` says). */
 export async function assertPublicHost(
   host: string,
@@ -146,10 +149,10 @@ export async function assertPublicHost(
   try {
     answers = await lookup(host);
   } catch {
-    throw new Error(`${host} does not resolve — check the spelling.`);
+    throw new HostUnresolved(`${host} does not resolve — check the spelling.`);
   }
   const why = judge(host, answers, target);
-  if (why) throw new Error(why);
+  if (why) throw answers.length === 0 ? new HostUnresolved(why) : new Error(why);
   return answers;
 }
 

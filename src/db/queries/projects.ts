@@ -1,4 +1,4 @@
-import type { SiteCheck } from "@/lib/site-down";
+import { siteOkOf, type SiteCheck } from "@/lib/site-down";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { db } from "@/db";
 import {
@@ -355,7 +355,7 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
         builderPref: r.builderPref,
         userProjectId: r.userProjectId,
         liveUrl: r.liveUrl,
-        siteOk: r.siteOk,
+        siteOk: siteOkOf(r.siteOk, r.siteError),
         siteCheck: r.siteCheckedAt
           ? {
               url: r.siteUrl ?? r.liveUrl ?? "",

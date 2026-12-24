@@ -1,4 +1,4 @@
-import { siteDownLine } from "@/lib/site-down";
+import { siteDownLine, siteUpLine } from "@/lib/site-down";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_STAGE, resolveProjectStage } from "@/lib/constants/statuses";
@@ -82,7 +82,7 @@ export function projectListLine(
   // ago … 1d" read as a stutter on the first screenshot).
   const stage = resolveProjectStage(project.attrs.status);
   if (stage === PROJECT_STAGE.PAUSED) return { text: "Paused", tone: null };
-  if (project.liveUrl) return { text: "Live", tone: null };
+  if (project.liveUrl) return { text: siteUpLine(project.siteCheck), tone: null };
   if (lastRunAt && Number.isFinite(Date.parse(lastRunAt)))
     return { text: "Not live yet", tone: null };
   return { text: "Not started yet", tone: null };
