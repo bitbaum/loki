@@ -18,6 +18,8 @@ import {
   swapLine,
   sessionLine,
 } from "../../src/lib/status/model";
+import { computePageNow } from "../../src/lib/compute/page-now";
+import { workNow } from "../../src/lib/status/work-now";
 import { sessionDisplayName } from "../../src/lib/machines/session-display-name";
 
 void Laptop;
@@ -221,6 +223,7 @@ const cloudCard = {
   software: null,
 };
 const machines = {
+  now: computePageNow({ work: workNow(null), ciJobs: [], ciRead: true, capacity: null }),
   role: "operator",
   loki: cloudCard,
   computer: card,

@@ -329,6 +329,7 @@ export type MachinesResponse = {
     conclusion: string | null;
     failed?: string[];
     running?: string[];
+    baseWarning?: string | null;
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
