@@ -190,9 +190,10 @@ async function realTree() {
         existsSync(files.event) && parseGuardEvent(readFileSync(files.event, "utf8"), Date.now());
       return Boolean(e && e.kind === "stopped" && e.command === "build build");
     });
-    const beat = Number(readFileSync(alive, "utf8"));
-    await wait(1500);
-    assert.ok(Number(readFileSync(alive, "utf8")) > beat, "the AI tool is still running");
+    // Only a beat written after this moment counts. Asked again until one
+    // lands: a single read can meet the file while it is being rewritten.
+    const from = Date.now();
+    await until("the AI tool is still running", () => Number(readFileSync(alive, "utf8")) > from);
     assert.equal(shell.exitCode, null, "and so is the session");
   } finally {
     try {

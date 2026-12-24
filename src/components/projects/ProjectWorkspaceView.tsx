@@ -8,9 +8,6 @@ import { ProjectSite } from "./ProjectSite";
 import { ProjectSessions } from "@/components/projects/ProjectSessions";
 import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
-import { Eye, Globe, LayoutGrid, Send } from "lucide-react";
-import { List, ListRow } from "@/components/ui/list-row";
-import { ownerSiteUrl } from "../../../widget/owner-pass";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import { ProjectWorkspaceHeader } from "./ProjectWorkspaceHeader";
 import { ProjectIdentitySettings } from "./ProjectIdentitySettings";
@@ -37,10 +34,8 @@ import { shouldInviteToPublicCatalogue } from "@/lib/listing-invitation";
 import { readAppsConf } from "@/lib/register/apps-conf";
 import { studioRepoRoot } from "@/lib/site-cd-local";
 import type { FolderSiteView } from "@/lib/previews/ladder-view";
-import { folderSiteWords } from "@/lib/previews/standing";
 import { siteAddresses } from "@/lib/site-domain";
 import { getDossierProjectLinks } from "./project-detail-types";
-import { WORKBENCH_PANES, workbenchHref } from "@/config/workbench";
 import { getHealthSignals, HEALTH_SIGNAL_CONFIG } from "./project-badges";
 import { computeProjectHealth } from "@/lib/project-health";
 import { ProjectNeedsFixing } from "./ProjectNeedsFixing";
@@ -59,9 +54,10 @@ import { MemberProjectView } from "./MemberProjectView";
 import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
 import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
-import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
+import { answer, cleanDescription, projectTitle } from "@/lib/project-display";
 import { SitePublishPanel } from "./SitePublishPanel";
 import { FolderSiteLadder } from "./FolderSiteLadder";
+import { ProjectShortcuts } from "./ProjectShortcuts";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
@@ -202,66 +198,8 @@ export function ProjectWorkspaceView({
       buildBusy: showKickoff || isBuildActive(buildStatus),
     });
 
-  // Where to go from Overview, as rows: the live site, and a review of it.
   // A closed site answers nobody, so there is no address to offer.
   const openUrl = folderSite?.closed ? null : links.prodUrl;
-  const siteHref = openUrl && ownerPass ? ownerSiteUrl(openUrl, ownerPass) : openUrl;
-  const shortcuts =
-    siteHref || !dossier.readonly ? (
-      <List aria-label="Shortcuts">
-        {siteHref && openUrl && (
-          <ListRow
-            href={siteHref}
-            external
-            icon={Globe}
-            title="Open the site"
-            secondary={plainWords(openUrl)}
-            chevron
-          />
-        )}
-        {folderSite && (
-          <ListRow
-            href="#site"
-            icon={Send}
-            title="Share it, or take the next step"
-            secondary={folderSiteWords(folderSite.standing, folderSite.notes)}
-            chevron
-          />
-        )}
-        {!dossier.readonly && (
-          <ListRow
-            href={workbenchHref(project.id)}
-            icon={LayoutGrid}
-            title="Workbench"
-            secondary="Say what to change and watch it happen beside the site"
-            chevron
-            className="max-md:hidden"
-          />
-        )}
-        {/* On a phone the workbench is a menu of what this page already
-            offers (the site, View progress); the one thing it adds is the
-            agent itself, so the row goes straight there. */}
-        {!dossier.readonly && (
-          <ListRow
-            href={WORKBENCH_PANES.session.pageHref({ id: project.id, workspaceKey })}
-            icon={WORKBENCH_PANES.session.icon}
-            title={WORKBENCH_PANES.session.label}
-            secondary={WORKBENCH_PANES.session.description}
-            chevron
-            className="md:hidden"
-          />
-        )}
-        {!dossier.readonly && (links.prodUrl || links.repo || userProject?.dirPath) && (
-          <ListRow
-            href={`/projects/${project.id}/review`}
-            icon={Eye}
-            title="Review it"
-            secondary="See it as visitors do"
-            chevron
-          />
-        )}
-      </List>
-    ) : null;
 
   const memberRole = memberRoleOf(dossier);
 
@@ -488,7 +426,17 @@ export function ProjectWorkspaceView({
                     </div>
                   </div>
                   <div className="ui-pcol">
-                    <div className="order-2">{shortcuts}</div>
+                    <div className="order-2">
+                      <ProjectShortcuts
+                        projectId={project.id}
+                        workspaceKey={workspaceKey}
+                        openUrl={openUrl}
+                        ownerPass={ownerPass}
+                        folderSite={folderSite}
+                        readonly={dossier.readonly}
+                        reviewable={Boolean(links.prodUrl || links.repo || userProject?.dirPath)}
+                      />
+                    </div>
                     {/* What was built, when, by which AI tool (PRD 9C.3): from
                       commits, runs and reports, never typed. */}
                     <div id="changelog" className="ui-ptab-part order-5">
