@@ -3,26 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePageKeys } from "./use-page-keys";
 import { usePaneFit } from "./use-pane-fit";
+import { BrowserBar, PageNav, type BrowserStep } from "./BrowserBar";
 import { OwnBrowserView, useOwnPage } from "./OwnBrowserView";
 import { FIX_WHAT_MAX, fixRequest, type FixTarget } from "@/lib/browser-fix";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Bot,
-  Check,
-  Copy,
-  CornerDownLeft,
-  Delete,
-  ExternalLink,
-  Globe,
-  Hand,
-  Loader2,
-  RotateCw,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Bot, Globe, Hand, Loader2, X } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
 import { List, ListRow } from "@/components/ui/list-row";
 import { RobotBrowser } from "@/components/inspection/RobotBrowser";
@@ -32,7 +17,6 @@ import { ComputerScreenPane } from "./ComputerScreenPane";
 import {
   BROWSER_CLOSED_WORDS,
   browserNextStep,
-  type BrowserControl,
   type BrowserLiveFrame,
   type PersonBrowserAction,
 } from "@/lib/bot-browser-live-rules";
@@ -46,12 +30,11 @@ const ASK_ACCESS_HREF = `/loki?q=${encodeURIComponent(
 const TIMELINE_MAX = 30;
 
 type Live = Extract<BrowserLiveFrame, { state: "live" }>;
-type Step = { key: string; by: BrowserControl; caption: string };
 
 function useBrowserStream() {
   const [frame, setFrame] = useState<BrowserLiveFrame | null>(null);
   const [connected, setConnected] = useState(false);
-  const [steps, setSteps] = useState<Step[]>([]);
+  const [steps, setSteps] = useState<BrowserStep[]>([]);
   useEffect(() => {
     const es = new EventSource("/api/browser/live");
     es.addEventListener("ready", () => setConnected(true));
@@ -64,7 +47,11 @@ function useBrowserStream() {
         setSteps((s) =>
           s[0]?.key === key
             ? s
-            : [{ key, by: last.by, caption: last.caption }, ...s].slice(0, TIMELINE_MAX),
+            : [
+                { key, by: last.by, caption: last.caption },
+                // One long scroll is one line, not thirty.
+                ...(s[0]?.by === last.by && s[0].caption === last.caption ? s.slice(1) : s),
+              ].slice(0, TIMELINE_MAX),
         );
       }
     });
@@ -90,7 +77,6 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
-  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The last address asked for: "Try again" and "Open it again" open it.
@@ -132,15 +118,8 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
     if (url) void open(url);
   }
 
-  function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text) return;
-    void act({ do: "type", text });
-    setText("");
-  }
-
   const stageRef = usePaneFit(act, live);
-  const { ref: pageRef, onKeyDown, onPaste, onWheel } = usePageKeys(act, youDrive);
+  const { ref: pageRef, ...pageKeys } = usePageKeys(act, youDrive);
   const last = live?.last ?? null;
   // Google refuses automated browsers by design; say so instead of letting
   // its sign-in fail ("Couldn't sign you in", G, 8 Dec 2026). No evasion.
@@ -165,20 +144,7 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
     <div className="ui-screen">
       {canType && (
         <form onSubmit={go} className="ui-screen-chrome">
-          {live && (
-            <span className="ui-screen-nav" role="group" aria-label="This page">
-              <ChromeButton label="Back" onClick={() => void act({ do: "back" })}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              </ChromeButton>
-              <ChromeButton label="Forward" onClick={() => void act({ do: "forward" })}>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </ChromeButton>
-              <ChromeButton label="Reload" onClick={() => void act({ do: "reload" })}>
-                <RotateCw className="h-4 w-4" aria-hidden="true" />
-              </ChromeButton>
-              <PageLinks url={live.url} />
-            </span>
-          )}
+          {live && <PageNav act={act} url={live.url} />}
           <WhoDrives live={Boolean(live)} youDrive={youDrive} />
           <input
             type="text"
@@ -245,9 +211,8 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
             className="ui-screen-live"
             ref={pageRef}
             tabIndex={youDrive ? 0 : -1}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            onWheel={onWheel}
+            data-drive={youDrive || undefined}
+            {...pageKeys}
             aria-label={youDrive ? "The page: your keys go to it" : undefined}
           >
             <RobotBrowser
@@ -288,7 +253,14 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
                 )}
               </button>
             )}
-            <span className="ui-screen-caption" role="status">
+            <span
+              // Yours to read once, then out of the page's way.
+              key={youDrive ? caption : "agent"}
+              className={
+                youDrive ? "ui-screen-caption ui-screen-caption-brief" : "ui-screen-caption"
+              }
+              role="status"
+            >
               {caption}
             </span>
           </div>
@@ -333,65 +305,20 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
         </label>
       )}
 
-      {live && youDrive && (
-        <div className="ui-screen-tools">
-          <form onSubmit={send} className="flex gap-2">
-            <input
-              type="text"
-              autoCapitalize="off"
-              autoCorrect="off"
-              placeholder="Or type here (on a phone)"
-              aria-label="Type into the page"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="ui-input min-h-11 min-w-0 flex-1"
-            />
-            <button type="submit" className="ui-btn-primary min-h-11 shrink-0" disabled={!text}>
-              Type
-            </button>
-          </form>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Keys">
-            <KeyButton label="Enter" onClick={() => void act({ do: "press", key: "Enter" })}>
-              <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
-            </KeyButton>
-            <KeyButton label="Delete" onClick={() => void act({ do: "press", key: "Backspace" })}>
-              <Delete className="h-4 w-4" aria-hidden="true" />
-            </KeyButton>
-            <KeyButton label="Scroll up" onClick={() => void act({ do: "scroll", by: "up" })}>
-              <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            </KeyButton>
-            <KeyButton label="Scroll down" onClick={() => void act({ do: "scroll", by: "down" })}>
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
-            </KeyButton>
-          </div>
-        </div>
-      )}
-
       {error && live && (
         <p className="ui-error" role="alert">
           {error}
         </p>
       )}
 
-      {(live || steps.length > 0) && (
-        <details className="ui-screen-steps">
-          <summary>
-            What happened
-            {live?.mb ? (
-              <span className="ui-screen-meta">The browser uses {live.mb} MB of memory</span>
-            ) : null}
-          </summary>
-          <ol className="flex flex-col gap-1 pb-2">
-            {steps.map((st) => (
-              <li key={st.key} className="flex gap-2 text-text-secondary">
-                <span className="w-12 shrink-0 text-xs text-text-tertiary">
-                  {st.by === "bot" ? "Agent" : "You"}
-                </span>
-                <span className="min-w-0 truncate">{st.caption}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
+      {live && (
+        <BrowserBar
+          act={act}
+          url={live.url}
+          mb={live.mb ?? null}
+          youDrive={youDrive}
+          steps={steps}
+        />
       )}
     </div>
   );
@@ -531,85 +458,6 @@ function WhoDrives({ live, youDrive }: { live: boolean; youDrive: boolean }) {
   );
 }
 
-/** The page's own address: copied, or opened in the person's own browser. */
-function PageLinks({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
-  if (!/^https?:/.test(url)) return null;
-  const copy = async () => {
-    const ok = await navigator.clipboard.writeText(url).then(
-      () => true,
-      () => false,
-    );
-    setCopied(ok);
-    if (ok) setTimeout(() => setCopied(false), 2_000);
-  };
-  return (
-    <>
-      <ChromeButton label={copied ? "Link copied" : "Copy link"} onClick={() => void copy()}>
-        {copied ? (
-          <Check className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Copy className="h-4 w-4" aria-hidden="true" />
-        )}
-      </ChromeButton>
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        className="ui-screen-chrome-btn"
-        aria-label="Open in a new tab"
-        title="Open in a new tab"
-      >
-        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-      </a>
-    </>
-  );
-}
-
-function ChromeButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="ui-screen-chrome-btn"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-function KeyButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="ui-btn-secondary min-h-11 min-w-11"
-    >
-      {children}
-    </button>
-  );
-}
-
 /** The way in with no session open: one row, the plain shell's anatomy. */
 export function BrowserEntryRow({
   onOpen,
@@ -702,10 +550,13 @@ const readSource = (raw: string): ScreenSource =>
  */
 export function ScreenPane({
   fix,
+  onBack,
 }: {
   /** The session beside this browser, to tell what is wrong on the page
    *  ("Fix this"); absent where no session is open. */
   fix?: FixTarget;
+  /** On a phone the browser is the whole screen: the way back to the list. */
+  onBack?: () => void;
 } = {}) {
   const own = useOwnPage();
   const [source, setSource] = useLocalStorageState<ScreenSource>(
@@ -717,12 +568,26 @@ export function ScreenPane({
   const shown: ScreenSource = source === "own" && !own.page ? "browser" : source;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <Segmented
-        label="Which screen"
-        options={own.page ? [...SOURCE_OPTIONS, OWN_OPTION] : SOURCE_OPTIONS}
-        value={shown}
-        onChange={(id) => setSource(readSource(id))}
-      />
+      <div className="flex items-center gap-1">
+        {onBack && (
+          <button
+            type="button"
+            className="ui-screen-chrome-btn -ml-2"
+            aria-label="Back to sessions"
+            onClick={onBack}
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <Segmented
+            label="Which screen"
+            options={own.page ? [...SOURCE_OPTIONS, OWN_OPTION] : SOURCE_OPTIONS}
+            value={shown}
+            onChange={(id) => setSource(readSource(id))}
+          />
+        </div>
+      </div>
       <div className="min-h-0 flex-1">
         {shown === "computer" ? (
           <ComputerScreenPane />

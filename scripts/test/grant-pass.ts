@@ -135,7 +135,6 @@ async function main() {
     kind: "reserve",
   });
   process.env.LOKI_PAYMENTS_OPEN = "1";
-  process.env.ORANGECAT_PAY_URL_PRO = "https://example.com/pass";
   assert.equal((await openPlanCheckout(pro, async () => true)).kind, "pay");
   assert.equal((await openPlanCheckout(pro, async () => false)).kind, "reserve");
 

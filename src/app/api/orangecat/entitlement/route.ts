@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { PLAN_VALUES } from "@/db/schema/users";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
+import { insertAlert } from "@/db/queries/alerts";
+import { configuredOperatorUserId } from "@/lib/auth/operator";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 import { grantPass } from "@/lib/billing/grant-pass";
@@ -47,6 +49,17 @@ export async function POST(req: NextRequest) {
         message: "grant for unlinked actor — no Loki user",
         meta: { actorId, plan, externalId },
       }).catch(() => {});
+      // Someone paid and has nothing: a person has to put it right today.
+      const operatorId = configuredOperatorUserId();
+      if (operatorId)
+        await insertAlert({
+          userId: operatorId,
+          type: "pass_unclaimed",
+          severity: "critical",
+          title: "Someone paid for a plan and did not get it",
+          description: `OrangeCat reports a paid ${plan} pass from an account that is not connected to Loki. Payment reference: ${externalId}. Find the person on OrangeCat, then give them the plan by hand.`,
+          actionUrl: "/admin/people",
+        }).catch(() => {});
       return NextResponse.json({ ok: true, granted: false, reason: "no-linked-user" });
     }
 

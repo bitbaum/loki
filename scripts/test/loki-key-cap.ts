@@ -212,7 +212,7 @@ async function main() {
       assert.ok(r.ok && r.choice === "loki" && r.engine === RUN_ENGINE.OWN && "fellBackToOwn" in r);
     },
   );
-  const ready = { state: "ready" as const, key: "sk-or-free", models: ["a/b:free"] };
+  const ready = { state: "ready" as const, models: ["a/b:free"] };
   const deps = (over: { free?: "none"; planKey?: boolean } = {}) => ({
     free: async () => (over.free ? { state: over.free, why: "test" } : ready),
     hasPlanKey: async () => over.planKey ?? false,
@@ -286,7 +286,10 @@ async function main() {
   );
   await check("box: the unit's keys come from the one rule (unit-env), nowhere else", () => {
     const src = readFileSync("scripts/write-tenant-engines.ts", "utf8");
-    assert.match(src, /unitEngineEnv\(\{ engine: engine\.engine, planKey, lokiKey, free \}\)/);
+    assert.match(
+      src,
+      /unitEngineEnv\(\{\s*userId: t\.id,\s*engine: engine\.engine,\s*planKey,\s*lokiKey,\s*free,?\s*\}\)/,
+    );
     assert.equal(src.match(/\blokiKey\b/g)?.length, 2, "read once, handed to unitEngineEnv once");
   });
 

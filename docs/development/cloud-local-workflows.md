@@ -199,7 +199,7 @@ their token through `POST /api/browser/step`. Design and limits:
 |---------|----------|
 | Email verification / password reset | `RESEND_API_KEY` |
 | Ivy / strategist Groq fallback | `GROQ_API_KEY` |
-| Paid-tier checkout (OrangeCat BTC rail) | `ORANGECAT_PAY_URL_PERSONAL`, `ORANGECAT_PAY_URL_PRO`, `ORANGECAT_PAY_URL_TEAM`, and `LOKI_PAYMENTS_OPEN=1` (off until the company is registered; plans are reserved meanwhile) |
+| Paid-tier checkout (OrangeCat BTC rail) | `LOKI_PAYMENTS_OPEN=1` (until then plans are reserved) |
 | Cron Telegram delivery | `TELEGRAM_CHAT_ID` (optional; jobs save without it) |
 | Private zone PIN | `PRIVATE_ZONE_PIN_HASH` |
 | Scheduled cron janitors (run on the box) | `CRON_SECRET` |

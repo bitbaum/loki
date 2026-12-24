@@ -5,13 +5,15 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
 
 async function main(): Promise<void> {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
-    console.log("machine-shares-db: skipped (no TEST_DATABASE_URL)");
+    console.log("machine-shares-db: SKIP (no TEST_DATABASE_URL)");
     return;
   }
+  assert.ok(isScratchDatabase(url), "TEST_DATABASE_URL must name a scratch database");
   process.env.DATABASE_URL = url;
   const { db } = await import("@/db");
   const { machines, users } = await import("@/db/schema");
@@ -55,6 +57,20 @@ async function main(): Promise<void> {
     assert.equal(await q.endMachineShare(third, share.id), false, "not a stranger's to end");
     assert.equal(await q.endMachineShare(guest, share.id), true, "the guest may leave");
     assert.equal((await q.listSharesWithGuest(guest)).length, 0);
+
+    // Agreed elsewhere: active at once, and over by itself on its end date.
+    const grant = { ownerUserId: owner, machineId, guestUserId: guest, mode: "idle" as const };
+    const soon = new Date(Date.now() + 1500);
+    assert.equal(
+      await q.grantMachineShare({ ...grant, guestUserId: owner, expiresAt: null }),
+      null,
+    );
+    assert.equal(await q.grantMachineShare({ ...grant, machineId: "nope", expiresAt: null }), null);
+    assert.ok(await q.grantMachineShare({ ...grant, expiresAt: soon }));
+    assert.equal((await q.listSharesWithGuest(guest)).length, 1);
+    await new Promise((r) => setTimeout(r, 1700));
+    assert.equal((await q.listSharesWithGuest(guest)).length, 0);
+    assert.equal((await q.listSharesByOwner(owner)).length, 0);
   } finally {
     await db.delete(users).where(inArray(users.id, people));
   }

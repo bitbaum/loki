@@ -31,8 +31,8 @@ assert.deepEqual(
   ["Loki", "pid:3"],
 );
 assert.deepEqual(rows.unnamed, [
-  "2 Claude Code processes, state not reported",
-  "1 Codex process, state not reported",
+  "Claude Code is also open 2 times outside Loki",
+  "Codex is also open once outside Loki",
 ]);
 
 const now = Date.parse("2026-12-23T09:00:00Z");

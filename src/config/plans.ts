@@ -63,12 +63,23 @@ const buildsLabel = (plan: Plan): string =>
  * OpenRouter on the person's own key (lib/plan-engine), so the number is a
  * promise the vendor keeps, not a counter Loki keeps.
  */
-const engineLabel = (plan: Plan): string =>
-  `About ${approxFrontierAnswers(planEngineUsd(plan)).toLocaleString("en-US")} Sonnet-class answers a month, for chat and builds`;
+const engineLines = (plan: Plan, tail = ""): string[] =>
+  planEngineUsd(plan) > 0
+    ? [
+        `About ${approxFrontierAnswers(planEngineUsd(plan)).toLocaleString("en-US")} Sonnet-class answers a month, for chat and builds${tail}`,
+      ]
+    : [];
+
+/** Whether any paid plan includes frontier AI time today. */
+export const plansIncludeAiTime = (): boolean =>
+  PRICING_PLANS.some((p) => planEngineUsd(p.key) > 0);
+
+/** The pages speak of AI time only while a plan includes some. */
+export const saidToday = (line: { aiTime?: true }): boolean => !line.aiTime || plansIncludeAiTime();
 
 /** The promise under every price: what happens at the limit, said before anyone pays. */
 export const PRICING_PROMISE =
-  "Never charged past your plan. When AI time runs out, Loki says so, the free models are one tap away and your own keys keep working. Nothing renews by itself.";
+  "Never charged past your plan. When something in it runs out, Loki says so, the free models are one tap away and your own keys keep working. Nothing renews by itself.";
 
 /** CHF a month, until the owner changes one in Business. */
 export const BUILT_PRICE = { personal: 15, pro: 40, team: 90 } as const;
@@ -103,7 +114,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: "For one person who uses Loki every day.",
     get highlights() {
       return [
-        engineLabel("personal"),
+        ...engineLines("personal"),
         projectLimitLabel("personal"),
         aiAllowanceLabel("personal"),
         buildsLabel("personal"),
@@ -121,7 +132,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: "For people running many projects at once.",
     get highlights() {
       return [
-        engineLabel("pro"),
+        ...engineLines("pro"),
         projectLimitLabel("pro"),
         aiAllowanceLabel("pro"),
         buildsLabel("pro"),
@@ -139,7 +150,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: "For a studio: shared projects everyone can see.",
     get highlights() {
       return [
-        `${engineLabel("team")}, shared by the team`,
+        ...engineLines("team", ", shared by the team"),
         projectLimitLabel("team"),
         aiAllowanceLabel("team"),
         buildsLabel("team"),
@@ -154,12 +165,18 @@ export const PRICING_PLANS: PricingPlan[] = [
 /** True once any paid tier has a price — flips the copy. */
 const PRICING_ANNOUNCED = PRICING_PLANS.some((p) => p.priceMonthly !== null && p.priceMonthly > 0);
 
-// A pass is a month at a time, paid in Bitcoin on OrangeCat, and nothing
-// renews by itself (BillingSettings). Until the passes exist, a paid plan can
-// only be reserved — and the note says so, under every price.
-export const PRICING_BILLING_NOTE = PRICING_ANNOUNCED
-  ? "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself. Reserve a plan today and nothing is charged until checkout opens for your account. You hear from us the day it does. Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's AI within your plan's builds a month."
-  : "Loki is free while prices are not announced. Nothing is charged until they are, and every feature below is on every plan.";
+/** How a plan is paid, under every price. `open`: plans can be paid for now. */
+export function pricingBillingNote(open: boolean): string {
+  if (!PRICING_ANNOUNCED)
+    return "Loki is free while prices are not announced. Nothing is charged until they are, and every feature below is on every plan.";
+  const first =
+    "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself.";
+  const last =
+    "Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's AI within your plan's builds a month.";
+  return open
+    ? `${first} ${last}`
+    : `${first} Reserve a plan today and nothing is charged until checkout opens for your account. You hear from us the day it does. ${last}`;
+}
 
 // Available on EVERY plan (all shipped today). Listed once, honestly, instead of
 // scattered as per-tier gates the code doesn't apply.
@@ -191,58 +208,63 @@ const PLAN_ORDER: Plan[] = ["free", "personal", "pro", "team"];
 const perPlan = (f: (p: Plan) => string): Record<Plan, string> =>
   Object.fromEntries(PLAN_ORDER.map((p) => [p, f(p)])) as Record<Plan, string>;
 
-export const PRICING_COMPARISON: { label: string; values: Record<Plan, string> }[] = [
-  {
-    label: "Frontier AI time a month",
-    get values() {
-      return perPlan((p) => (planEngineUsd(p) > 0 ? `$${planEngineUsd(p)}` : "—"));
+export const PRICING_COMPARISON: { label: string; values: Record<Plan, string>; aiTime?: true }[] =
+  [
+    {
+      label: "Frontier AI time a month",
+      aiTime: true,
+      get values() {
+        return perPlan((p) => (planEngineUsd(p) > 0 ? `$${planEngineUsd(p)}` : "—"));
+      },
     },
-  },
-  {
-    label: "About that many Sonnet-class answers",
-    get values() {
-      return perPlan((p) =>
-        planEngineUsd(p) > 0
-          ? approxFrontierAnswers(planEngineUsd(p)).toLocaleString("en-US")
-          : "—",
-      );
+    {
+      label: "About that many Sonnet-class answers",
+      aiTime: true,
+      get values() {
+        return perPlan((p) =>
+          planEngineUsd(p) > 0
+            ? approxFrontierAnswers(planEngineUsd(p)).toLocaleString("en-US")
+            : "—",
+        );
+      },
     },
-  },
-  {
-    label: "Projects",
-    values: perPlan((p) => (isUnlimitedProjects(p) ? "Unlimited" : `${PLAN_LIMITS.projects[p]}`)),
-  },
-  {
-    label: "Answers on the free models",
-    values: perPlan((p) =>
-      PLAN_LIMITS.aiAnswersMonthly[p] > 0
-        ? `Daily share + ${PLAN_LIMITS.aiAnswersMonthly[p].toLocaleString("en-US")} a month`
-        : "Daily share",
-    ),
-  },
-  {
-    label: "Builds on Loki's AI",
-    values: perPlan((p) =>
-      p === "free"
-        ? `None; ${WELCOME_BUILDS} welcome builds on free models`
-        : `${PLAN_LIMITS.buildsMonthly[p]} a month`,
-    ),
-  },
-  { label: "Your own keys, no markup", values: perPlan(() => "Yes") },
-];
+    {
+      label: "Projects",
+      values: perPlan((p) => (isUnlimitedProjects(p) ? "Unlimited" : `${PLAN_LIMITS.projects[p]}`)),
+    },
+    {
+      label: "Answers on the free models",
+      values: perPlan((p) =>
+        PLAN_LIMITS.aiAnswersMonthly[p] > 0
+          ? `Daily share + ${PLAN_LIMITS.aiAnswersMonthly[p].toLocaleString("en-US")} a month`
+          : "Daily share",
+      ),
+    },
+    {
+      label: "Builds on Loki's AI",
+      values: perPlan((p) =>
+        p === "free"
+          ? `None; ${WELCOME_BUILDS} welcome builds on free models`
+          : `${PLAN_LIMITS.buildsMonthly[p]} a month`,
+      ),
+    },
+    { label: "Your own keys, no markup", values: perPlan(() => "Yes") },
+  ];
 
 /** Questions a person asks before paying — the first one is the one that matters. */
-export const PRICING_FAQ: { q: string; a: string }[] = [
+export const PRICING_FAQ: { q: string; a: string; aiTime?: true }[] = [
   {
     q: "Can I ever be charged more than my plan?",
-    a: "No. A plan is a pass paid in Bitcoin, a month at a time, and nothing renews by itself. Its AI time runs on a key that is capped at exactly what the plan includes, so it stops there rather than sending a bill.",
+    a: "No. A plan is a pass paid in Bitcoin, a month at a time, and nothing renews by itself. What it includes has an end, and Loki stops there rather than sending a bill.",
   },
   {
     q: "What is AI time?",
+    aiTime: true,
     a: "Dollars of frontier model use at the model maker's list price: Claude Sonnet, GPT, Gemini, Grok and others, for Loki's chat and for builds. A short answer on a Sonnet-class model is about one cent.",
   },
   {
     q: "What happens when it runs out?",
+    aiTime: true,
     a: "Loki tells you in the answer and offers the free models for it with one tap; your own keys keep working and your projects stay as they are. Buy the next pass early and what was left carries over.",
   },
   {
@@ -255,6 +277,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which models can my plan use?",
+    aiTime: true,
     a: "Auto picks per turn: a light model for small things, a Sonnet-class model for most work. You can pin a model in Settings → AI; the most expensive ones use the AI time faster.",
   },
 ];

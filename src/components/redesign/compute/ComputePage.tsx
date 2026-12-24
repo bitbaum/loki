@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -13,7 +13,7 @@ import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import { useFetch } from "@/hooks/use-fetch";
 import { useStatus } from "@/hooks/use-status";
-import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
+import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { serverCount } from "@/lib/compute/server-count";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
@@ -21,15 +21,16 @@ import type { Status } from "@/lib/status/model";
 import { workNow } from "@/lib/status/work-now";
 import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
-import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
-import { ComputeOpen } from "./ComputeOpen";
-import { SharedWithMe } from "./MachineSharing";
+import { MachineTile } from "@/components/compute/machine/MachineTile";
+import { NameNewMachine } from "@/components/compute/machine/NameMachine";
+import { WatchedServer } from "@/components/compute/machine/WatchedServer";
+import { machineHref } from "@/components/compute/machine/look";
+import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
 import { loadPriceList } from "@/lib/compute/price-list";
 import type { Perk } from "@/lib/compute/perks";
 import { elapsedLabel } from "@/lib/dispatch-status";
-import type { CronJob } from "@/lib/crons-shared";
 import type { RobotWithAttributes } from "@/db/queries/robots";
 
 type Preview = "loading" | "empty" | "error" | "offline" | null;
@@ -41,7 +42,6 @@ export function ComputePage() {
     preview === "loading" || preview === "error" ? null : "/api/machines",
     15_000,
   );
-  const { data: cron } = useFetch<{ jobs?: CronJob[] }>("/api/crons");
   const { data: robots } = useFetch<{ robots?: RobotWithAttributes[] }>("/api/robots?limit=20");
   const { data: perkData, refetch: refetchPerks } = useFetch<{
     perks?: Perk[];
@@ -49,10 +49,6 @@ export function ComputePage() {
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
   const [adding, setAdding] = useState<"any" | "key" | null>(null);
-  const [openId, setOpenId] = useState<string | null>(params.get("share") ? "local" : null);
-  const [openAt, setOpenAt] = useState<"tools" | "health" | "share">(
-    params.get("share") ? "share" : "tools",
-  );
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
@@ -60,25 +56,29 @@ export function ComputePage() {
   const raw = offline && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
   const others = view?.others ?? [];
-  const openMachine =
-    openId === "cloud"
-      ? view?.loki
-      : openId === "local"
-        ? view?.computer
-        : (others.find((m) => cardKey(m) === openId) ?? null);
   const ownServers = others.filter((m) => m.server);
   const ownComputers = others.filter((m) => !m.server);
 
   const gpu = view && openGpu ? gpuCardsFor(view).find((card) => card.id === openGpu) : undefined;
 
-  const open = (id: string) => {
-    setOpenAt("tools");
-    setOpenId(id);
-  };
+  // "Offer your machine" on More power leads here, and so does the notice that
+  // someone's work ran (?guests= names the computer): sharing is on its page.
+  const router = useRouter();
+  const guestsAt = params.get("guests");
+  const shared = guestsAt
+    ? [view?.computer, ...others].find((m) => m?.computer === guestsAt)
+    : params.get("share")
+      ? view?.computer
+      : null;
+  const shareKey = shared?.about.key;
+  useEffect(() => {
+    if (shareKey) router.replace(`${machineHref(shareKey)}#sharing`);
+  }, [shareKey, router]);
 
   const addDialog = adding && (
     <AddMachineDrawer
       servers={view?.servers}
+      machines={[view?.computer, ...others].flatMap((m) => (m ? [m] : []))}
       keyFirst={adding === "key"}
       onServersChange={refetch}
       onClose={() => setAdding(null)}
@@ -131,12 +131,12 @@ export function ComputePage() {
 
   const serversListed = serverCount(view) + ownServers.length;
   const empty = preview === "empty" || (!view.computer && !view.loki && view.known.length === 0);
-  const offlineComputer = view.computer && !view.computer.online ? view.computer : null;
+  const computers = [view.computer, ...ownComputers].flatMap((m) => (m ? [m] : []));
+  const added = [...computers, ...ownServers].filter((m) => m.about.isNew && m.online);
   const ci = ciForCompute(view.ciJobs ?? []);
   return (
     <PageLayout
       title={C.title}
-      // What runs is the first line of "Right now", not said twice.
       action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
     >
       {empty ? (
@@ -150,7 +150,7 @@ export function ComputePage() {
                   className="ui-btn-primary min-h-11"
                   onClick={() => setAdding("any")}
                 >
-                  Add a machine
+                  {C.add.button}
                 </button>
                 <Link href="/compute/more" className="ui-btn-secondary min-h-11">
                   Get more power
@@ -160,59 +160,29 @@ export function ComputePage() {
           >
             Add your own computer to work with your files and your own AI tool subscriptions.
           </EmptyState>
-          <SharedWithMe />
+          <SharedWithMe openShare={params.get("shared")} />
         </>
       ) : (
         <>
-          <Answers data={view} />
-          {offlineComputer && (
-            <p className="ui-mnext" role="status">
-              <span className="min-w-0 flex-1">
-                <strong>{offlineComputer.name} is offline.</strong> Work for it waits, or runs on
-                Loki Cloud if you allow it. Open the laptop or start Loki Desktop to bring it back.
-              </span>
-            </p>
-          )}
-          {view.nextStep && (
-            <p className="ui-mnext" role="status">
-              <span className="min-w-0 flex-1">
-                <strong>{view.nextStep.machine}:</strong> {view.nextStep.text}
-              </span>
-              <button
-                type="button"
-                className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm"
-                onClick={() => {
-                  const step = view.nextStep;
-                  setOpenAt("health");
-                  setOpenId(step?.computer ?? step?.machineId ?? null);
-                }}
-              >
-                Review
-              </button>
-            </p>
-          )}
-
+          {added.map((m) => (
+            <NameNewMachine key={m.about.key} machine={m} onSaved={refetch} />
+          ))}
           <div className="ui-compute">
             <div className="ui-compute-main">
-              {(view.computer || ownComputers.length > 0) && (
+              {computers.length > 0 && (
                 <section className="ui-mgroup" aria-labelledby="compute-computers">
                   <h2 id="compute-computers" className="ui-mgroup-title">
-                    Computers <span>{(view.computer ? 1 : 0) + ownComputers.length}</span>{" "}
+                    Computers <span>{computers.length}</span>{" "}
                     <WhereFrom of="computers" readAt={view.computer?.lastSeen ?? null} />
                   </h2>
-                  {view.computer && (
-                    <ComputeMachineCard machine={view.computer} onOpen={() => open("local")} />
-                  )}
-                  {ownComputers.map((m) => (
-                    <ComputeMachineCard
-                      key={cardKey(m)}
-                      machine={m}
-                      onOpen={() => open(cardKey(m))}
-                    />
-                  ))}
+                  <div className="ui-mtiles">
+                    {computers.map((m) => (
+                      <MachineTile key={m.about.key} machine={m} />
+                    ))}
+                  </div>
                 </section>
               )}
-              {!view.computer && ownComputers.length === 0 && view.role !== "client" && (
+              {computers.length === 0 && view.role !== "client" && (
                 <section className="ui-mgroup">
                   <h2 className="ui-mgroup-title">
                     Computers <WhereFrom of="computers" />
@@ -232,25 +202,17 @@ export function ComputePage() {
                   Servers <span>{serversListed}</span>{" "}
                   <WhereFrom of="servers" readAt={view.readAt} />
                 </h2>
-                {view.loki && (
-                  <ComputeMachineCard
-                    machine={view.loki}
-                    restartWaiting={view.restartWaiting}
-                    onOpen={() => open("cloud")}
-                  />
-                )}
-                {ownServers.map((m) => (
-                  <ComputeMachineCard
-                    key={cardKey(m)}
-                    machine={m}
-                    onOpen={() => open(cardKey(m))}
-                  />
-                ))}
+                <div className="ui-mtiles">
+                  {view.loki && <MachineTile machine={view.loki} />}
+                  {ownServers.map((m) => (
+                    <MachineTile key={m.about.key} machine={m} />
+                  ))}
+                </div>
                 {view.servers.connected &&
                   view.servers.ok &&
                   view.servers.list
                     .filter((s) => !s.usedByLoki)
-                    .map((s) => <ComputeWatchServer key={s.id} server={s} />)}
+                    .map((s) => <WatchedServer key={s.id} server={s} />)}
                 {view.servers.connected && (
                   <div className="ui-mrow">
                     <div className="flex flex-wrap items-center gap-x-3 px-4 py-1 text-sm">
@@ -276,7 +238,7 @@ export function ComputePage() {
                 )}
               </section>
 
-              <SharedWithMe />
+              <SharedWithMe openShare={params.get("shared")} />
 
               <p className="ui-mnext">
                 <span className="min-w-0 flex-1">
@@ -323,6 +285,7 @@ export function ComputePage() {
             </div>
 
             <div className="ui-compute-side">
+              <Answers data={view} />
               <GithubChecks data={view} ci={ci} />
               {view.now.waiting.length > 0 && (
                 <Section title="Waiting" right={<WhereFrom of="going-on" readAt={view.readAt} />}>
@@ -359,33 +322,10 @@ export function ComputePage() {
       )}
 
       {gpu && <GpuOpen card={gpu} onClose={() => setOpenGpu(null)} />}
-      {openMachine && (
-        <ComputeOpen
-          key={openId}
-          machine={openMachine}
-          startAt={openAt}
-          jobs={(cron?.jobs ?? []).map((j) => ({
-            id: j.id,
-            name: j.name,
-            enabled: j.enabled,
-            schedule: { expr: j.schedule?.expr ?? "" },
-          }))}
-          onClose={() => setOpenId(null)}
-          products={
-            openMachine.id === "cloud"
-              ? { swap: view.productSwap ?? [], limits: view.productLimits }
-              : undefined
-          }
-          onChange={refetch}
-        />
-      )}
       {addDialog}
     </PageLayout>
   );
 }
-
-/** Which card was opened: another computer by its own id. */
-const cardKey = (m: MachineCard) => m.computer ?? m.name;
 
 function Answers({ data }: { data: MachinesResponse }) {
   return (
@@ -396,11 +336,11 @@ function Answers({ data }: { data: MachinesResponse }) {
           <dd>{data.now.runningLine}</dd>
         </div>
         <div>
-          <dt>Works</dt>
+          <dt>Can work</dt>
           <dd>{data.now.worksLine}</dd>
         </div>
         <div>
-          <dt>Out of limit</dt>
+          <dt>Used up</dt>
           <dd>{data.now.outLine}</dd>
         </div>
         {data.now.offLine && (
@@ -410,7 +350,7 @@ function Answers({ data }: { data: MachinesResponse }) {
           </div>
         )}
         <div>
-          <dt>Next job</dt>
+          <dt>Next work goes to</dt>
           <dd data-placement={data.placement[0]?.kind ?? "coding-session"}>
             {data.now.nextLine} <WhereFrom of="placement" readAt={data.readAt} />
           </dd>
@@ -554,13 +494,12 @@ function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: str
               {cheapest.name.replace(/^NVIDIA\s+/, "")}: from{" "}
               {`$${cheapest.usd_per_gpu_hour.toFixed(2)}`} per GPU hour
               <span className="block text-text-tertiary">
-                Lambda, read {prices.read_at}
-                {prices.staleLabel ? ` · ${prices.staleLabel}` : ""}, plus tax
+                At Lambda, plus tax{prices.staleLabel ? ` · ${prices.staleLabel}` : ""}
               </span>
             </p>
           )}
           <Link href="/compute/more?tab=rent" className="ui-btn-secondary mt-3 min-h-11 self-start">
-            Get more power
+            See GPUs to rent
           </Link>
         </div>
       )}

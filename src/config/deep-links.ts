@@ -24,6 +24,7 @@ export const DEEP_LINKS: DeepLink[] = [
   { pattern: "/terminal", opens: "Terminal", signedIn: true },
   { pattern: "/compute", opens: "Compute", signedIn: true },
   { pattern: "/compute/more", opens: "More power", signedIn: true },
+  { pattern: "/compute/more/:id", opens: "A computer on offer", signedIn: true },
   { pattern: "/activity", opens: "Activity", signedIn: true },
   { pattern: "/settings", opens: "Settings", signedIn: true },
   { pattern: "/feedback/:id/watch-fix", opens: "A fix being made for a report", signedIn: true },

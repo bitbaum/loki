@@ -154,17 +154,11 @@ export function readiness(
           name: "ORANGECAT_WEBHOOK_SECRET",
           note: "Verifies OrangeCat's word that a pass was paid.",
         },
-        {
-          name: "ORANGECAT_PAY_URL_PERSONAL",
-          note: "Where “Subscribe” sends a person for Personal.",
-        },
-        { name: "ORANGECAT_PAY_URL_PRO", note: "The same for Pro." },
-        { name: "ORANGECAT_PAY_URL_TEAM", note: "The same for Team." },
       ],
       steps: [
-        "Create the three passes on OrangeCat and paste their checkout addresses into the variables above.",
-        "Point OrangeCat's entitlement webhook at /api/orangecat/entitlement with the same secret.",
-        "Switch on with LOKI_PAYMENTS_OPEN=1 once the company can take money. Until then every plan button reserves and charges nothing.",
+        "OrangeCat needs the same secret, and a wallet on the account that sells the passes.",
+        "A price changed here is changed on OrangeCat too: src/config/loki-passes.ts there.",
+        "Switch on with the Loki switches workflow (payments). Until then every plan button reserves and charges nothing.",
       ],
       summary: (ready, missing) =>
         !ready

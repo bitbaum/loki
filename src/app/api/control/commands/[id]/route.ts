@@ -15,6 +15,7 @@ import {
   stampRunInjectAck,
   stampRunMachine,
 } from "@/db/queries/orchestration-runs";
+import { getOwnMachine } from "@/db/queries/machines";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { getApiUserId } from "@/lib/session";
@@ -29,6 +30,17 @@ import { runHandoff } from "@/lib/run-handoff";
 import { loadRunTrack } from "@/lib/run-track-load";
 import { redactSecrets } from "@/lib/secret-redact";
 import { notePushTokenRefused } from "@/lib/alerts/push-token-refused";
+
+/** The machine a command was sent to: the one it names, else the one whose
+ *  report Loki holds for that channel. */
+async function machineThatTook(userId: string, channel: "local" | "cloud", sentTo: unknown) {
+  const named =
+    typeof sentTo === "string" ? await getOwnMachine(userId, sentTo).catch(() => null) : null;
+  if (named) return { channel, hostname: named.name, computer: named.machineId };
+  const machine = (await getRuntimeSnapshot(userId, channel).catch(() => null))?.machine;
+  const computer = machine?.capacity?.machine_id;
+  return { channel, hostname: machine?.hostname ?? null, ...(computer ? { computer } : {}) };
+}
 
 // GET /api/control/commands/:id — live dispatch status the transcript footer
 // polls so a dispatch shows queued → picked up → ran/failed instead of a frozen
@@ -264,13 +276,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         // Which machine took it, for Activity and the project's sessions.
         // Only when the command was sent to one channel: a command either
         // runner may take does not say which took it, and nothing is guessed.
-        const channel = (command?.payload as { channel?: unknown } | null)?.channel;
+        const sentTo = command?.payload as { channel?: unknown; machineId?: unknown } | null;
+        const channel = sentTo?.channel;
         if (channel === "local" || channel === "cloud") {
-          const snapshot = await getRuntimeSnapshot(userId, channel).catch(() => null);
-          await stampRunMachine(runId, userId, {
-            channel,
-            hostname: snapshot?.machine?.hostname ?? null,
-          }).catch(() => {});
+          await stampRunMachine(
+            runId,
+            userId,
+            await machineThatTook(userId, channel, sentTo?.machineId),
+          ).catch(() => {});
         }
         // One alive-bit input for Feedback: stamp inject ack onto the run so
         // work-phase does not wait on a separate command join.

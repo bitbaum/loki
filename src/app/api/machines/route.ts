@@ -20,6 +20,8 @@ import {
   sessionLine,
   swapLine,
   swapMeterLine,
+  LOKI_CLOUD,
+  type MachineStatus,
   type SessionStatus,
 } from "@/lib/status/model";
 import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
@@ -55,6 +57,7 @@ import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 import { listMachines } from "@/db/queries/machines";
 import type { MachineRow } from "@/db/schema";
 import { knownMachines, mainMachine, type KnownMachine } from "@/lib/machines/identity";
+import { aboutMachine, aboutUnlisted, type MachineAbout } from "@/lib/machines/about";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -193,6 +196,8 @@ export type MachineTool = {
 
 export type MachineCard = {
   id: "cloud" | "local";
+  /** Its name and note, what it is made of, and its own address. */
+  about: MachineAbout;
   /** Its own id, so what is asked of it is answered by it and no other of the
    *  person's computers; absent for Loki Cloud and for an older runner. */
   computer?: string;
@@ -264,7 +269,7 @@ export type MachineCard = {
   sessionRows: MachineSession[];
   /** Working places taken, as the builder counts them for admission. */
   placesTaken?: number | null;
-  /** Processes nobody can name: "7 Claude Code processes, state not reported". */
+  /** Processes nobody can name: "Claude Code is also open 7 times outside Loki". */
   unnamedSessions?: string[];
   /** The last cleanup, or null for none yet; absent where Loki cannot clean
    *  this machine or it is not this account's to clean. */
@@ -540,6 +545,69 @@ function sessionRowsOf(
   }));
 }
 
+/**
+ * Every AI tool on a machine. One that sent no list has not said a tool is
+ * missing: its rows read "Not reported", never "Not installed" (missing is
+ * never zero).
+ */
+function toolsOf(
+  inventory: readonly ProviderInventoryEntry[] | null,
+  status: MachineStatus | null,
+  viewer: {
+    toolsOn: readonly string[];
+    timeZone: string;
+    known: Awaited<ReturnType<typeof modelsAsKnown>>;
+  },
+): MachineTool[] {
+  const { toolsOn, timeZone, known } = viewer;
+  /** "10 Dec, 07:20" in the person's own zone, for when a tool last answered. */
+  const shortWhen = (iso: string) => formatViewerDateTime(iso, timeZone);
+  const list = inventory ? [...inventory] : null;
+  return buildPanel(list, Date.now(), toolsOn).map((row) => {
+    const entry = list?.find((e) => e.id === row.id) ?? null;
+    const tool = toolRow(row, entry, toolsOn, timeZone);
+    // A state a person can act on says what to do, not "not checked yet"
+    // (G, 15 Dec 2026: "is it off? how do I turn it on? why not here?").
+    const plain =
+      tool.status === "Off"
+        ? MACHINES_COPY.tools.offWhy
+        : tool.status === "Not set up" || tool.status === "Not installed"
+          ? MACHINES_COPY.tools.notSetUpWhy
+          : tool.status === "Signed out"
+            ? MACHINES_COPY.tools.signedOutWhy
+            : null;
+    const use =
+      list && status?.on && tool.tone === "positive"
+        ? { use: toolUseLine(aiToolName(row.id) ?? row.label, status.sessions) }
+        : {};
+    return list || tool.status === "Off"
+      ? {
+          ...tool,
+          ...use,
+          ...(entry?.installed
+            ? {
+                version: toolVersionLine(entry, shortWhen),
+                models: toolModelsLine(entry.models),
+                commands: toolCommandsLine(entry),
+                newModels: newModelsLine(entry.models, known),
+              }
+            : {}),
+          facts: plain ?? (list ? toolFactsLine(entry, shortWhen) : null),
+        }
+      : {
+          ...tool,
+          status: "Not reported",
+          tone: "neutral" as const,
+          note: null,
+          facts: null,
+          signIn: null,
+        };
+  });
+}
+
+/** What a computer is, from its profile: "Laptop", or "Computer" while unknown. */
+const kindOf = (about: MachineAbout) => ({ about, kind: about.kind ?? "Computer" });
+
 /** A machine's last report, as the status model reads it. */
 const readingOf = (s: CardSource) => ({
   channel: s.channel,
@@ -564,8 +632,6 @@ export async function GET() {
     getUserPreferences(userId).catch(() => null),
   ]);
   const timeZone = getActiveTimezone(prefs);
-  /** "10 Dec, 07:20" in the person's own zone, for when a tool last answered. */
-  const shortWhen = (iso: string) => formatViewerDateTime(iso, timeZone);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
     ? "operator"
@@ -573,7 +639,30 @@ export async function GET() {
       ? "invited"
       : "client";
 
-  const card = (id: "cloud" | "local", other?: CardSource): MachineCard | null => {
+  // Two of a person's computers are two machines: the one that spoke last has
+  // the full card, and every other has its own from its own report (R914).
+  const allRows = await listMachines(userId).catch(() => []);
+  const rows = allRows.filter((m) => m.channel === "local");
+  const ownMachines = knownMachines(rows, Date.now());
+  const about = (id: string | undefined, kind: "cloud" | "local") => {
+    const row = allRows.find((r) =>
+      kind === "cloud" ? r.channel === "cloud" : r.machineId === id,
+    );
+    return row ? aboutMachine(row, Date.now(), kind === "local" || operator) : aboutUnlisted(kind);
+  };
+  const report = snapshots.find((s) => s.channel === "local");
+  const mainRow = report
+    ? mainMachine(ownMachines, {
+        hostname: report.machine?.hostname ?? null,
+        id: report.machine?.capacity?.machine_id,
+      })
+    : null;
+  const cloudAbout = about(undefined, "cloud");
+
+  const card = (
+    id: "cloud" | "local",
+    { name, other }: { name?: string; other?: CardSource } = {},
+  ): Omit<MachineCard, "about"> | null => {
     const snap: CardSource | null = other ?? snapshots.find((s) => s.channel === id) ?? null;
     const cloud = id === "cloud";
     if (cloud && role === "client") return null;
@@ -587,61 +676,16 @@ export async function GET() {
           // connected while its own reports keep arriving.
           connected: other ? other.reporting === true : cloud ? presence.cloud : presence.local,
           now: new Date(),
+          name,
         })
       : null;
-    // A machine that sent no list has not said a tool is missing: its rows
-    // read "Not reported", never "Not installed" (missing is never zero).
     const reported = Boolean(snap?.providerInventory);
-    const tools = buildPanel(snap?.providerInventory ?? null, Date.now(), toolsOn).map((row) => {
-      const tool = toolRow(
-        row,
-        snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
-        toolsOn,
-        timeZone,
-      );
-      const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
-      // A state a person can act on says what to do, not "not checked yet"
-      // (G, 15 Dec 2026: "is it off? how do I turn it on? why not here?").
-      const plain =
-        tool.status === "Off"
-          ? MACHINES_COPY.tools.offWhy
-          : tool.status === "Not set up" || tool.status === "Not installed"
-            ? MACHINES_COPY.tools.notSetUpWhy
-            : tool.status === "Signed out"
-              ? MACHINES_COPY.tools.signedOutWhy
-              : null;
-      const use =
-        reported && status?.on && tool.tone === "positive"
-          ? { use: toolUseLine(aiToolName(row.id) ?? row.label, status.sessions) }
-          : {};
-      return reported || tool.status === "Off"
-        ? {
-            ...tool,
-            ...use,
-            ...(entry?.installed
-              ? {
-                  version: toolVersionLine(entry, shortWhen),
-                  models: toolModelsLine(entry.models),
-                  commands: toolCommandsLine(entry),
-                  newModels: newModelsLine(entry.models, known),
-                }
-              : {}),
-            facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null),
-          }
-        : {
-            ...tool,
-            status: "Not reported",
-            tone: "neutral" as const,
-            note: null,
-            facts: null,
-            signIn: null,
-          };
-    });
+    const tools = toolsOf(snap?.providerInventory ?? null, status, { toolsOn, timeZone, known });
     const sessions = splitUnnamed((status?.sessions ?? []).filter((s) => !isPersonTab(s.tab)));
     return {
       id,
-      name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
-      kind: cloud ? (cloudPlace ? `Server · ${cloudPlace}` : "Server") : "Computer · Loki Desktop",
+      name: status?.name ?? (cloud ? LOKI_CLOUD : MACHINES_COPY.computer.title),
+      kind: cloud ? (cloudPlace ? `Server · ${cloudPlace}` : "Server") : "Computer",
       // On is the heartbeat alone (src/lib/status/model.ts): a machine that
       // reports is never shown Off. Whether it can take new work is the
       // second fact, and the screen says so instead of calling it Off.
@@ -761,29 +805,28 @@ export async function GET() {
         null)
       : process.env.LOKI_CLOUD_PLACE?.trim() || null;
 
-  // Two of a person's computers are two machines: the one that spoke last has
-  // the full card, and every other has its own from its own report (R914).
-  const rows = (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local");
-  const ownMachines = knownMachines(rows, Date.now());
-  const main = card("local");
-  const mainRow = main ? mainMachine(ownMachines, main.name) : null;
-  const loki = card("cloud");
-  const computer =
-    main && mainRow && !mainRow.legacy
-      ? { ...main, computer: mainRow.id, shareable: computerSharingOpen() }
-      : main;
+  const main = card("local", { name: mainRow?.name });
+  const cloud = card("cloud", { name: cloudAbout.chosen ?? undefined });
+  const loki = cloud && { ...cloud, about: cloudAbout };
+  const computer = main && {
+    ...main,
+    ...kindOf(about(mainRow?.id, "local")),
+    ...(mainRow && !mainRow.legacy
+      ? { computer: mainRow.id, shareable: computerSharingOpen() }
+      : {}),
+  };
   const others = ownMachines
     .filter((m) => m.id !== mainRow?.id)
     .flatMap((m): MachineCard[] => {
       const row = rows.find((r) => r.machineId === m.id);
-      const made = row && card("local", sourceOfRow(row, m.online));
+      const made = row && card("local", { name: m.name, other: sourceOfRow(row, m.online) });
       if (!made) return [];
       const server = row.info?.capacity?.kind === "server";
       return [
         {
           ...made,
-          name: m.name ?? MACHINES_COPY.known.unnamed,
-          kind: server ? MACHINES_COPY.known.server : made.kind,
+          ...kindOf(about(m.id, "local")),
+          ...(server ? { kind: MACHINES_COPY.known.server } : {}),
           ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
           server,
           sessionsUnread: true,
@@ -807,6 +850,7 @@ export async function GET() {
       machineStatusOf(readingOf(s), {
         connected: s.channel === "cloud" ? presence.cloud : presence.local,
         now,
+        name: s.channel === "cloud" ? cloudAbout.chosen : mainRow?.name,
       }),
     );
   const placement = advisePlacement(statuses, now.getTime(), {

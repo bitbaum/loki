@@ -7,7 +7,7 @@ import type { FreeBuildEngine } from "./free-engine";
 export const RUN_ENGINE = {
   /** The person's own sign-in or key. Never counted, never capped. */
   OWN: "own",
-  /** One of the account's welcome builds: free models, a key that cannot spend. */
+  /** One of the account's welcome builds: free models, through Loki. */
   FREE_WELCOME: "free-welcome",
   /** A welcome build from before 23 Dec 2026, on Loki's paid key. Never given
    *  out now; kept so those runs still count, in money and in number. */
@@ -40,7 +40,7 @@ export type BuildAllowanceInput = {
   /** Somebody answers for this account: a confirmed address, or an OrangeCat
    *  sign-in. Without it, welcome builds would be there for any made-up one. */
   confirmed: boolean;
-  /** Is a free model, on a key that cannot spend, there to run them on? */
+  /** Is a free model, with requests left today, there to run them on? */
   free: FreeBuildEngine["state"];
   /** The account holds its plan's own key, capped at what the pass includes. */
   planKey: boolean;

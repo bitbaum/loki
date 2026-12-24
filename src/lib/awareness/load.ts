@@ -104,7 +104,7 @@ export async function loadPicture(
         unreadPlan(p.name, "its PRD is still being read", null),
     ),
   );
-  const names = machineNamesFrom(status.machines);
+  const names = status.names ?? machineNamesFrom(status.machines);
   return pictureOf({
     now,
     projects: facts,

@@ -20,6 +20,21 @@ const at = "2026-12-23T08:00:00.000Z";
 
 const loki = {
   id: "cloud",
+  about: {
+    key: "cloud",
+    look: "cloud",
+    kind: null,
+    chosen: null,
+    note: null,
+    firstSeen: null,
+    isNew: false,
+    groups: [],
+    missing: null,
+    battery: null,
+    desktop: null,
+    canName: false,
+    canRemove: false,
+  },
   name: "Loki Cloud",
   kind: "Server · Falkenstein, Germany",
   online: true,
@@ -76,7 +91,9 @@ async function main() {
   const stage = await openStage({
     label: "compute-hetzner",
     entry: `import{MachinesView}from'./src/components/machines/MachinesView';
-      window.stage={list:()=><MachinesView key={Math.random()}/>};`,
+      import{MachineProfilePage}from'./src/components/compute/machine/MachineProfilePage';
+      window.stage={list:()=><MachinesView key={Math.random()}/>,
+        cloud:()=><MachineProfilePage key={Math.random()} machineKey="cloud"/>};`,
     routes: { "/api/machines": machines, "/api/crons": { jobs: [] } },
   });
   if (!stage) return;
@@ -117,15 +134,14 @@ async function main() {
         );
 
       await stage.mount(page, "list");
-      const card = page.getByRole("region", { name: "Loki Cloud" });
-      await card.getByText("A stopped test session was back after 24 seconds").waitFor();
-      await card.getByText(/Waiting to restart because of Checkout redesign\./).waitFor();
+      await page.getByRole("region", { name: "Loki Cloud" }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Disconnect Hetzner" }).count(), 0);
       await fits("the list");
       await shot("compute-card");
 
-      await page.getByRole("button", { name: "Add a machine" }).first().click();
+      await page.getByRole("button", { name: "Add a computer" }).first().click();
       const dialog = page.getByRole("dialog");
+      await dialog.getByText("Waiting for a new computer…").waitFor();
       await dialog.getByText("Connect a server you rent").waitFor();
       await dialog.getByText("Read-only key", { exact: true }).waitFor();
       await shot("compute-add");
@@ -157,14 +173,24 @@ async function main() {
         "DELETE",
       ]);
 
-      // A key Hetzner no longer takes: said in the list, with a way to replace
-      // it. A failed self-check says what went wrong; no update, no line.
-      machines.servers = { connected: true, ok: false, error: "Hetzner did not accept that key." };
+      // Loki Cloud's own page: its self-check, and what its update waits for.
+      await stage.mount(page, "cloud");
+      await page.getByText("A stopped test session was back after 24 seconds").waitFor();
+      await page.getByText(/Waiting to restart because of Checkout redesign\./).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Remove this machine" }).count(), 0);
+      await fits("Loki Cloud's page");
+      await shot("compute-cloud");
+
+      // A failed self-check says what went wrong; no update, no line.
       machines.restartWaiting = null;
       loki.healCheck = { at, ok: false, seconds: null, problem: "it was not resumed" } as never;
+      await stage.mount(page, "cloud");
+      await page.getByText(/did not come back as it should: it was not resumed/).waitFor();
+      assert.equal(await page.getByText(/Waiting to restart/).count(), 0);
+
+      // A key Hetzner no longer takes: said in the list, with a way to replace it.
+      machines.servers = { connected: true, ok: false, error: "Hetzner did not accept that key." };
       await stage.mount(page, "list");
-      await card.getByText(/did not come back as it should: it was not resumed/).waitFor();
-      assert.equal(await card.getByText(/Waiting to restart/).count(), 0);
       await page.getByRole("button", { name: "Paste a new key" }).click();
       await page
         .getByRole("dialog")

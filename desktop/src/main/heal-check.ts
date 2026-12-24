@@ -15,11 +15,14 @@ import { sandboxContainerName } from '@/lib/agent-execution/sandbox'
 import { agentLimitRefusal } from '@/lib/agent-session-limit'
 import type { AgentOption } from '@/lib/agent-registry'
 import {
+  CHECK_DID_NOT_RUN,
   HEAL_CHECK_MAX_MS,
+  healCheckDidNotRun,
   healCheckTab,
   isHealCheckTab,
   judgeHealCheck,
   sanitizeHealCheck,
+  waitForOneBox,
   type HealCheck,
 } from '@/lib/heal-check'
 import { missingAgentReason } from '@/lib/agents/launch-check'
@@ -40,6 +43,8 @@ import { briefOf } from './session-heal'
 /** After the sessions of before the restart are back. */
 const FIRST_MS = 4 * 60_000
 const AGAIN_MS = 10 * 60_000
+/** A check that could not run is tried this often, then left until the next start. */
+const TRIES = 4
 const file = () => lokiStateFile('heal-check.json')
 
 export function lastHealCheck(): HealCheck | null {
@@ -55,14 +60,12 @@ const podman = (args: string[]): Promise<string> =>
     execFile('podman', args, { timeout: 15_000 }, (e, out) => (e ? reject(e) : resolve(out))),
   )
 
-/** Kills the box the session runs in, as a crash would: from outside, at once. */
-async function killBox(tab: string): Promise<void> {
+/** The boxes the test session runs in now. */
+async function boxesOf(tab: string): Promise<string[]> {
   const prefix = sandboxContainerName(runnerWorkspaceId(tab))
-  const names = (await podman(['ps', '--filter', `name=^${prefix}`, '--format', '{{.Names}}']))
+  return (await podman(['ps', '--filter', `name=^${prefix}`, '--format', '{{.Names}}']))
     .split('\n')
     .filter((n) => n.startsWith(prefix))
-  if (names.length !== 1) throw new Error(`the test session has ${names.length} boxes`)
-  await podman(['kill', '--signal', 'KILL', names[0]!])
 }
 
 async function check(agent: AgentOption): Promise<HealCheck> {
@@ -75,8 +78,13 @@ async function check(agent: AgentOption): Promise<HealCheck> {
       name: 'Loki checks that sessions come back',
     })
     await waitForPtyReady(tab)
+    // Ready is the terminal's first letter, or fifteen seconds without one:
+    // podman can still be making the box then. Looked at once at that moment,
+    // the check found "0 boxes" and reported a fault that was not there.
+    const box = await waitForOneBox({ boxes: () => boxesOf(tab), open: () => isPtyBacked(tab) })
     const killedAt = Date.now()
-    await killBox(tab)
+    // As a crash would: from outside, at once.
+    await podman(['kill', '--signal', 'KILL', box])
     const endOf = () => endedSessions().find((e) => e.tab === tab) ?? null
     while (Date.now() - killedAt < HEAL_CHECK_MAX_MS + 5_000) {
       const end = endOf()
@@ -104,6 +112,7 @@ async function check(agent: AgentOption): Promise<HealCheck> {
 /** Only where sessions run in podman boxes: the cloud builder. */
 export function startHealCheck(onChanged: () => void, env: NodeJS.ProcessEnv = process.env): void {
   if (env.LOKI_EXECUTOR !== 'sandbox' || (env.LOKI_SANDBOX_RUNTIME ?? '').trim() !== 'podman') return
+  let couldNotRun = 0
   const attempt = async (): Promise<void> => {
     // One a restart interrupted and the runner reopened.
     for (const tab of listPtyTabs().filter(isHealCheckTab)) {
@@ -125,9 +134,13 @@ export function startHealCheck(onChanged: () => void, env: NodeJS.ProcessEnv = p
         at: new Date().toISOString(),
         ok: false,
         seconds: null,
-        problem: `the check itself failed: ${redactedErrorText(e).slice(0, 200)}`,
+        problem: `${CHECK_DID_NOT_RUN}: ${redactedErrorText(e).slice(0, 200)}`,
       }),
     )
+    // Nothing was found out about sessions coming back: tried again.
+    if (healCheckDidNotRun(result) && ++couldNotRun < TRIES) {
+      setTimeout(() => void attempt(), AGAIN_MS).unref()
+    }
     console.log(`[heal-check] ${result.ok ? `ok, ${result.seconds} s` : result.problem}`)
     fs.writeFileSync(file(), JSON.stringify(result))
     onChanged()

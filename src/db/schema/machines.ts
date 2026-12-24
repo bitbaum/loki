@@ -1,5 +1,7 @@
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import type { MachineInfo } from "@/lib/machine-info";
+import type { MachineProfile } from "@/lib/machines/profile";
+import type { SealReport } from "@/lib/guest-work/contract";
 import { jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
@@ -18,12 +20,23 @@ export const machines = pgTable(
     /** Minted by the runner, or `legacy:<channel>` for a runner that sends none. */
     machineId: text("machine_id").notNull(),
     channel: text("channel").notNull(),
+    /** The name the machine gives itself (its host name), from each heartbeat. */
     name: text("name"),
+    /** The name and note the person gave it; no heartbeat ever writes them. */
+    displayName: text("display_name"),
+    note: text("note"),
+    /** What it is made of; kept when a later heartbeat does not say. */
+    profile: jsonb("profile").$type<MachineProfile>(),
     runnerVersion: text("runner_version"),
     /** The machine's own readings at its last heartbeat. */
     info: jsonb("info").$type<MachineInfo>(),
     /** Its AI tools as it last checked them; null when it sent no list. */
     aiTools: jsonb("ai_tools").$type<ProviderInventoryEntry[]>(),
+    /** Guests may run work here since then, or since the owner last asked for a
+     *  new check of the seal. Null: no guest work, whoever was invited. */
+    guestsOnAt: timestamp("guests_on_at", { withTimezone: true }),
+    /** What the computer found when it tested its own seal (lib/guest-work). */
+    guestSeal: jsonb("guest_seal").$type<SealReport>(),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
   },

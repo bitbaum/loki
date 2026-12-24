@@ -1,8 +1,9 @@
 /**
  * Marketplace and Loki Cloud sales stay off until the owner opens them.
- * Choose never charges. A listing never goes live while the marketplace
- * switch is off.
+ * Loki charges nothing in either: a request is answered by a person. While the
+ * marketplace switch is off a listing can be prepared, never published.
  */
+import { chf } from "@/lib/compute/market";
 import { computeSalesOpen } from "@/lib/compute/pricing";
 
 export function marketplaceOpen(env: Record<string, string | undefined> = process.env): boolean {
@@ -39,10 +40,21 @@ export function isLokiCloudOfferId(value: string): value is LokiCloudOfferId {
   return LOKI_CLOUD_OFFERS.some((offer) => offer.id === value);
 }
 
-/** What Choose does. A charge is never one of the outcomes. */
+/** What a Loki Cloud offer costs, or the honest "not set". */
+export function cloudPriceWords(
+  price: { unit: "hour" | "day" | "month"; rappen: number } | null | undefined,
+  salesOpen: boolean,
+): string {
+  if (!salesOpen) return "Price not set yet";
+  if (!price) return "Price on request";
+  const per = { hour: "an hour", day: "a day", month: "a month" }[price.unit];
+  return `${chf(price.rappen)} ${per}`;
+}
+
+/** What Choose answers. A charge is never one of the outcomes. */
 export function chooseOutcome(
   salesOpen: boolean,
-  price: number | null,
+  again = false,
 ): { charge: false; inbox: boolean; reason: string } {
   if (!salesOpen) {
     return {
@@ -51,32 +63,15 @@ export function chooseOutcome(
       reason: "Not on sale yet. Loki told the owner that someone wants this. Nothing was charged.",
     };
   }
-  if (price === null) {
-    return {
-      charge: false,
-      inbox: true,
-      reason:
-        "Price not set yet. Loki told the owner that someone wants this. Nothing was charged.",
-    };
-  }
   return {
     charge: false,
-    inbox: true,
-    reason: "Loki asked the owner to confirm. Nothing was charged.",
+    inbox: !again,
+    reason: again
+      ? "You already asked for this. The answer comes to your Inbox. Nothing was charged."
+      : "Sent. A person answers, and you find the answer here and in your Inbox. Nothing was charged.",
   };
 }
 
-export function listingStateAfterSave(
-  marketplaceIsOpen: boolean,
-  requested: "draft" | "live" | "paused",
-): "draft" | "live" | "paused" {
-  if (!marketplaceIsOpen) return "draft";
-  return requested;
-}
-
-export const LISTING_MISSING = ["payments", "identity checks", "terms"] as const;
-
-export function listingBlockedCopy(): string {
-  const [last, ...rest] = [...LISTING_MISSING].reverse();
-  return `A listing stays a draft until ${rest.reverse().join(", ")} and ${last} exist. Nothing goes live.`;
-}
+/** What a person is told about their listing while the marketplace is closed. */
+export const LISTING_WHILE_CLOSED =
+  "The marketplace is not open yet. You can prepare a listing now. It stays a draft only you see.";

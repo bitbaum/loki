@@ -63,18 +63,22 @@ export interface OpenRunRestartFacts {
   hasOutstandingCommand: boolean;
   /** The tab this run's session uses, when known. */
   sessionTab?: string | null;
+  /** The machine that took the run, by its own id, when that was written down. */
+  computer?: string | null;
 }
 
 /** Ids of the runs this boot ended. Pure. */
 export function runsEndedByRestart(
   runs: readonly OpenRunRestartFacts[],
-  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[] },
+  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[]; computer?: string },
 ): string[] {
   const live = new Set((boot.openTabs ?? []).map((t) => t.toLowerCase()));
   return runs
     .filter(
       (r) =>
         r.channel === boot.channel &&
+        // A second computer of the same person starting ends nothing on the first.
+        !(r.computer && boot.computer && r.computer !== boot.computer) &&
         r.firstSessionEventAtMs != null &&
         r.firstSessionEventAtMs < boot.bootedAtMs &&
         (r.lastSessionEventAtMs == null || r.lastSessionEventAtMs < boot.bootedAtMs) &&

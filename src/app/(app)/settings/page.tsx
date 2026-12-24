@@ -15,6 +15,7 @@ import { getEnabledAuthProviders } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 import { getProjectLimit, isUnlimitedProjects } from "@/lib/plan";
 import { openPlanCheckout } from "@/lib/plan-checkout";
+import { planCheckoutPath } from "@/lib/plan-reservation";
 import { PRICING_PLANS } from "@/config/plans";
 import type { Plan } from "@/db/schema/users";
 import { ROUTES } from "@/config/auth";
@@ -76,12 +77,12 @@ export default async function SettingsPage() {
         }
       : null;
 
-  // The Bitcoin checkout per plan comes from env, so it is resolved here and
-  // handed down: the tabs are a client component and cannot read it.
+  // Whether a plan can be paid for is the server's to say; the tabs are a
+  // client component. The plan's own page connects OrangeCat first if needed.
   const payUrls: Partial<Record<Plan, string>> = {};
   for (const p of PRICING_PLANS) {
     const checkout = await openPlanCheckout(p);
-    if (checkout.kind === "pay") payUrls[p.key] = checkout.url;
+    if (checkout.kind === "pay") payUrls[p.key] = planCheckoutPath(p.key);
   }
 
   // The plan's engine time left, as OpenRouter counts it on the person's own

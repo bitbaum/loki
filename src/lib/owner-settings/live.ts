@@ -16,6 +16,12 @@ export type OwnerSettings = {
   /** The owner's choice; null: none made; "unreadable": nobody can say, so it is closed. */
   signups: boolean | null | "unreadable";
   plans: Partial<Record<Plan, PlanChange>>;
+  /**
+   * Plans are on sale and this server cannot make the keys their AI time runs
+   * on: no plan includes any until it can, on every page and in every pass, so
+   * nobody pays for something they would not get.
+   */
+  noAiTime?: boolean;
 };
 
 // On globalThis: the start-up hook and the pages are separate bundles of one process.
@@ -37,5 +43,6 @@ export function priceInForce(plan: Plan, built: number): number {
 
 /** The AI time in force for a plan, given the one in lib/plan.ts. */
 export function engineUsdInForce(plan: Plan, built: number): number {
+  if (ownerSettings()?.noAiTime) return 0;
   return ownerSettings()?.plans[plan]?.engineUsd ?? built;
 }

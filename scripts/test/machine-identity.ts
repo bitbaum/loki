@@ -101,9 +101,9 @@ const twins = knownMachines(
   [row("aaaaaaaa-1", 200, "laptop"), row("bbbbbbbb-2", 10, "laptop"), row("cccccccc-3", 5, "desk")],
   now,
 );
-assert.equal(mainMachine(twins, "laptop")?.id, "bbbbbbbb-2");
-assert.equal(mainMachine(twins, "desk")?.id, "cccccccc-3");
-assert.equal(mainMachine(twins, "someone-else"), null);
-assert.equal(mainMachine(old, null)?.id, "legacy:local");
+assert.equal(mainMachine(twins, { hostname: "laptop" })?.id, "bbbbbbbb-2");
+assert.equal(mainMachine(twins, { hostname: "desk" })?.id, "cccccccc-3");
+assert.equal(mainMachine(twins, { hostname: "someone-else" }), null);
+assert.equal(mainMachine(old, { hostname: null })?.id, "legacy:local");
 
 console.log("machine-identity: ok");

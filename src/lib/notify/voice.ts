@@ -7,7 +7,8 @@
  */
 import { spawn } from "node:child_process";
 import { SERVER_VOICES, isSpeechConfigured, synthesizeSpeech } from "@/lib/voice/tts";
-import { orangeCatPayUrl, paymentsOpen } from "@/lib/oc-pay";
+import { paymentsOpen } from "@/lib/oc-pay";
+import { planCheckoutPath } from "@/lib/plan-reservation";
 import type { NoticeRequest } from "@/lib/notify/policy";
 
 /** Studio voice reads at most this much; the rest is in the caption. */
@@ -69,13 +70,16 @@ export function wavToOggOpus(wav: Buffer): Promise<Buffer | null> {
 
 /** The once-a-month "voice notes are a paid feature" message, with its one button. */
 export function voicePitch(appUrl: string, now = new Date()): NoticeRequest {
-  const pay = paymentsOpen() ? orangeCatPayUrl("personal") : null;
+  const pay = paymentsOpen();
   return {
     source: "loki",
     title: "Hear these as voice notes",
     body: "Voice notes use a paid voice model. They come with the Personal plan; until then you get the text.",
     actions: [
-      { label: pay ? "Get Personal" : "See plans", url: pay ?? `${appUrl}/settings#billing` },
+      {
+        label: pay ? "Get Personal" : "See plans",
+        url: `${appUrl}${pay ? planCheckoutPath("personal") : "/settings#billing"}`,
+      },
     ],
     urgency: "today",
     key: `voice-pitch:${now.toISOString().slice(0, 7)}`,

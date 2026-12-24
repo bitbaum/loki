@@ -7,11 +7,14 @@
 import "./lib/state-dir";
 import assert from "node:assert/strict";
 import {
+  CHECK_DID_NOT_RUN,
+  healCheckDidNotRun,
   healCheckTab,
   healCheckWords,
   isHealCheckTab,
   judgeHealCheck,
   sanitizeHealCheck,
+  waitForOneBox,
 } from "@/lib/heal-check";
 import { healBrief, healPlan } from "@/lib/session-heal";
 import { healCheckNotice } from "@/lib/session-notices";
@@ -70,7 +73,34 @@ assert.equal(healCheckNotice(ok, now).length, 0);
 assert.deepEqual(sanitizeHealCheck(JSON.parse(JSON.stringify(bad))), bad);
 assert.equal(sanitizeHealCheck({ at: "x", ok: true }), null);
 
+// A check that could not run says nothing about sessions: no alert, own words.
+const notRun = { ...bad, problem: `${CHECK_DID_NOT_RUN}: the test session has 0 boxes` };
+assert.equal(healCheckDidNotRun(notRun), true);
+assert.equal(healCheckDidNotRun(bad), false);
+assert.equal(healCheckNotice(notRun, now + 60_000).length, 0);
+assert.match(healCheckWords(notRun), /^Not tested since the last update/);
+
+// Its box is waited for: podman makes it after the terminal has opened.
+async function boxes() {
+  let looks = 0;
+  const late = await waitForOneBox({
+    boxes: async () => (++looks < 3 ? [] : ["box-1"]),
+    open: () => true,
+    everyMs: 1,
+  });
+  assert.deepEqual([late, looks], ["box-1", 3]);
+  const none = { boxes: async () => [], everyMs: 1 };
+  await assert.rejects(waitForOneBox({ ...none, open: () => false }), /ended before/);
+  await assert.rejects(waitForOneBox({ ...none, open: () => true, maxMs: 5 }), /had not started/);
+  const two = { boxes: async () => ["a", "b"], open: () => true };
+  await assert.rejects(waitForOneBox(two), /2 boxes/);
+  console.log("heal-check: ok");
+}
+void boxes().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+
 forgetSessionEnd(tab);
 // Its own only: in a run of the whole suite the tests share one folder.
 assert.equal(read(), undefined, "it leaves nothing under Earlier");
-console.log("heal-check: ok");

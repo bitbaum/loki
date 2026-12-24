@@ -3,20 +3,20 @@
  * R80). The rules, with no database and no secret in them.
  *
  * Two promises the page makes are kept here. A guest is told a computer's
- * name and whether it is on, and nothing else about it. And an accepted
- * invitation starts nothing: a command is only ever claimed for the account
- * that queued it (db/queries/pending-commands), and this file gives no guest a
- * way around that. Work comes only once a computer can prove that it runs
- * another person's job sealed off from its owner's files (R921).
+ * name, whether it is on and whether it takes work, and nothing else about it.
+ * And a guest never queues a command: a command is only ever claimed for the
+ * account that queued it (db/queries/pending-commands). A guest's work is a
+ * guest job (lib/guest-work), which the computer runs sealed off from its
+ * owner's files, and only after it tested that seal (R921).
  */
 import type { SharingMode } from "@/lib/compute/sharing";
 import { maskEmail, normalizeInviteEmail } from "@/lib/project-invites";
 import { MACHINE_ONLINE_MS } from "./identity";
 
 /**
- * Whether anyone can be invited to a computer. Off until a guest's work really
- * runs sealed off there (R921): an invitation that gives nothing is a promise
- * the product does not keep. What was shared can always be ended.
+ * Whether anyone can be invited to a computer, and whether a guest's work may
+ * run. The operator's switch: off, no computer is handed a guest's job. What
+ * was shared can always be ended.
  */
 export const computerSharingOpen = (env: Record<string, string | undefined> = process.env) =>
   env.LOKI_COMPUTER_SHARING === "1";
@@ -43,18 +43,23 @@ export type ShareRow = {
   guestUserId: string | null;
   expiresAt: Date;
   acceptedAt: Date | null;
+  /** When an accepted share stops by itself; null means when somebody ends it. */
+  endsAt: Date | null;
   revokedAt: Date | null;
 };
 
 export type ShareState = "waiting" | "active" | "expired" | "ended";
 
 export function shareState(
-  s: Pick<ShareRow, "acceptedAt" | "revokedAt" | "expiresAt" | "guestUserId">,
+  s: Pick<ShareRow, "acceptedAt" | "revokedAt" | "expiresAt" | "endsAt" | "guestUserId">,
   now: number,
 ): ShareState {
   if (s.revokedAt) return "ended";
   // A guest whose account is gone holds nothing any more.
-  if (s.acceptedAt) return s.guestUserId ? "active" : "ended";
+  if (s.acceptedAt) {
+    const over = s.endsAt !== null && s.endsAt.getTime() <= now;
+    return s.guestUserId && !over ? "active" : "ended";
+  }
   return s.expiresAt.getTime() <= now ? "expired" : "waiting";
 }
 
@@ -107,7 +112,8 @@ export type OwnerShare = {
   who: string;
   mode: ShareMode;
   state: "waiting" | "active";
-  expiresAt: string;
+  /** When it stops by itself: the link while nobody took it, else the share. */
+  expiresAt: string | null;
 };
 
 export function ownerShare(
@@ -129,7 +135,7 @@ export function ownerShare(
           : "Anyone with the link"),
     mode: shareModeOf(s.mode),
     state,
-    expiresAt: s.expiresAt.toISOString(),
+    expiresAt: (state === "active" ? s.endsAt : s.expiresAt)?.toISOString() ?? null,
   };
 }
 
@@ -138,10 +144,27 @@ export function ownerShare(
  * later cannot reach another account by itself. No id of the computer, no
  * folder, no session, no size, no AI tool.
  */
-export type GuestShare = { id: string; name: string; owner: string; online: boolean };
+export type GuestShare = {
+  id: string;
+  name: string;
+  owner: string;
+  online: boolean;
+  /** Its owner takes guests, and it proved that it can seal their work off. */
+  runs: boolean;
+  /** Packages can be installed there. */
+  packages: boolean;
+  /** When it stops by itself; null: when one of the two ends it. */
+  endsAt: string | null;
+};
 
 export function guestShare(
-  s: ShareRow & { machineName: string | null; ownerName: string | null; lastSeenAt: Date },
+  s: ShareRow & {
+    machineName: string | null;
+    ownerName: string | null;
+    lastSeenAt: Date;
+    runs: boolean;
+    packages: boolean;
+  },
   guestUserId: string,
   now: number,
 ): GuestShare | null {
@@ -151,5 +174,8 @@ export function guestShare(
     name: s.machineName ?? "A computer",
     owner: s.ownerName?.trim() || "Its owner",
     online: now - s.lastSeenAt.getTime() <= MACHINE_ONLINE_MS,
+    runs: s.runs,
+    packages: s.packages,
+    endsAt: s.endsAt?.toISOString() ?? null,
   };
 }

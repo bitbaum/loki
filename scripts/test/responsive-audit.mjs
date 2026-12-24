@@ -167,6 +167,7 @@ const PAGES = [
   "/prompts",
   "/activity",
   "/compute/health",
+  "/compute/machines/cloud",
   "/compute/more",
   "/compute/ai",
   "/compute/speed",
@@ -236,6 +237,7 @@ const PUBLIC_PAGES = [
   "/license",
   "/privacy",
   "/terms",
+  "/terms/marketplace",
   "/releases",
   "/setup",
   "/docs/quickstart",
@@ -320,6 +322,7 @@ export const NOT_MEASURED = {
     "needs a live invitation in the httpOnly invite cookie (the OAuth-mismatch confirm step)",
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
+  "/compute/more/[id]": "needs a live listing by another account, and the marketplace switched on",
   "/invite/machine/[token]": "needs a live invitation to a computer, and sharing switched on",
   "/reset-password/[token]": "needs a live password-reset token",
   "/verify-email/[token]": "needs a live email-verification token",

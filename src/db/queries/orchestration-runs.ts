@@ -341,7 +341,7 @@ export async function stampRunDelivered(
 export async function stampRunMachine(
   runId: string,
   userId: string,
-  machine: { channel: string; hostname: string | null },
+  machine: { channel: string; hostname: string | null; computer?: string },
 ): Promise<void> {
   await db
     .update(orchestrationRuns)
@@ -1615,6 +1615,7 @@ export async function listOpenRunRestartFacts(userId: string): Promise<OpenRunRe
       sessionTab: sql<
         string | null
       >`COALESCE(${orchestrationRuns.payload}->>'sessionTab', ${orchestrationRuns.projectKey})`,
+      computer: sql<string | null>`${orchestrationRuns.payload}->'ranOn'->>'computer'`,
     })
     .from(orchestrationRuns)
     .where(and(eq(orchestrationRuns.userId, userId), isNull(orchestrationRuns.finishedAt)));
@@ -1653,7 +1654,7 @@ export async function listOpenRunRestartFacts(userId: string): Promise<OpenRunRe
  */
 export async function closeRunsEndedByRunnerRestart(
   userId: string,
-  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[] },
+  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[]; computer?: string },
 ) {
   const facts = await listOpenRunRestartFacts(userId);
   if (facts.length === 0) return [];

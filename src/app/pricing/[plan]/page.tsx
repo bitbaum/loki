@@ -5,12 +5,14 @@ import { auth } from "@/auth";
 import { PublicPage } from "@/components/public/PublicPage";
 import { ReservePlanButton } from "@/components/billing/ReservePlanButton";
 import { ROUTES } from "@/config/auth";
-import { PRICING_COMPARISON, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
+import { PRICING_COMPARISON, PRICING_CURRENCY, PRICING_PLANS, saidToday } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
 import { openPlanCheckout } from "@/lib/plan-checkout";
 import { planCheckoutPath } from "@/lib/plan-reservation";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction } from "@/lib/public-story";
+import { ConnectToPayButton } from "@/components/billing/ConnectToPayButton";
+import { getUserById } from "@/db/queries/users";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
 
 export const metadata: Metadata = { title: "Choose a plan" };
@@ -34,6 +36,9 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
 
   const session = await auth();
   const userId = session?.user?.id ?? null;
+  // A paid pass comes back from OrangeCat for an OrangeCat account: one that is
+  // not connected here would pay and get nothing.
+  const linked = userId ? Boolean((await getUserById(userId))?.orangecatActorId) : false;
   const reservation = userId ? await getPlanReservation(userId).catch(() => null) : null;
   const here = planCheckoutPath(plan.key);
 
@@ -41,7 +46,7 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
     <PublicPage back={<Link href="/pricing">Pricing</Link>} title={plan.name} lede={plan.tagline}>
       <div className="ui-plan" data-wide>
         <dl className="ui-plan-facts">
-          {PRICING_COMPARISON.map((row) => (
+          {PRICING_COMPARISON.filter(saidToday).map((row) => (
             <div key={row.label}>
               <dt>{row.label}</dt>
               <dd>{row.values[plan.key]}</dd>
@@ -54,10 +59,10 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
             <span className="text-sm text-text-secondary">/ month</span>
           </div>
           <div className="mt-6 flex flex-col gap-3">
-            {checkout.kind === "pay" ? (
-              <a href={checkout.url} className="ui-public-cta w-full text-center">
-                Pay in Bitcoin
-              </a>
+            {checkout.kind === "pay" && (!userId || linked) ? (
+              <PayStep url={checkout.url} here={here} signedIn={Boolean(userId)} />
+            ) : checkout.kind === "pay" ? (
+              <ConnectToPayButton here={here} />
             ) : userId ? (
               <ReservePlanButton
                 plan={plan.key}
@@ -94,5 +99,29 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
         </div>
       </div>
     </PublicPage>
+  );
+}
+
+/** Signed out: an account first, so the pass has somewhere to go. */
+function PayStep({ url, here, signedIn }: { url: string; here: string; signedIn: boolean }) {
+  if (!signedIn)
+    return (
+      <Link
+        href={`${ROUTES.SIGN_IN}?callbackUrl=${encodeURIComponent(here)}`}
+        className="ui-public-cta w-full text-center"
+      >
+        Sign in to pay
+      </Link>
+    );
+  return (
+    <>
+      <a href={url} className="ui-public-cta w-full text-center">
+        Pay in Bitcoin
+      </a>
+      <p className="text-sm text-text-secondary">
+        You pay on OrangeCat, with the account connected here. The plan is on for 30 days as soon as
+        the payment arrives, and does not renew by itself.
+      </p>
+    </>
   );
 }

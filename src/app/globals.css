@@ -5107,6 +5107,56 @@
   .ui-mrow-session-state {
     @apply shrink-0 text-text-secondary sm:ml-auto;
   }
+  /* One machine on Compute: a card that is one link (its name, stretched over
+     the whole of it), so a tap anywhere opens it. */
+  .ui-mtiles {
+    @apply grid gap-3 md:grid-cols-2;
+  }
+  .ui-mtiles:empty {
+    @apply hidden;
+  }
+  .ui-mtile {
+    @apply relative flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:border-border-default;
+  }
+  .ui-mtile-link {
+    @apply truncate text-lg font-medium text-text-primary outline-none;
+  }
+  .ui-mtile-link::after {
+    @apply absolute inset-0 rounded-2xl;
+    content: "";
+  }
+  .ui-mtile-link:focus-visible::after {
+    @apply ring-2 ring-border-interactive;
+  }
+  .ui-mlook {
+    @apply flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface-base text-text-tertiary;
+  }
+  .ui-mlook-on {
+    @apply text-text-primary;
+  }
+  .ui-mstate {
+    @apply inline-flex items-center gap-1.5 text-sm text-text-secondary;
+  }
+  .ui-mstate-on {
+    @apply text-status-positive;
+  }
+  /* What a machine is: a name and its value, the value free to wrap. */
+  .ui-mfacts {
+    @apply flex flex-col divide-y divide-border-subtle text-sm;
+  }
+  .ui-mfacts > div {
+    @apply flex min-h-11 items-center justify-between gap-6 py-2;
+  }
+  .ui-mfacts dt {
+    @apply shrink-0 text-text-secondary;
+  }
+  .ui-mfacts dd {
+    @apply min-w-0 text-right text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-msteps {
+    @apply mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-text-secondary;
+  }
   .ui-madd {
     @apply flex gap-3 rounded-xl border border-border-subtle p-4;
   }
@@ -5142,13 +5192,19 @@
     @apply flex min-h-12 shrink-0 flex-wrap items-center gap-1 rounded-xl border border-border-subtle bg-surface-raised pl-3 pr-0.5;
   }
   /* Back, forward, reload and the page's link: on the address row where there
-     is room, on a row of their own under it in a narrow pane or on a phone. */
+     is room, in the bar under the page in a narrow pane or on a phone. */
   .ui-screen-nav {
     @apply -ml-2 flex shrink-0 items-center;
   }
+  .ui-screen-nav-bar {
+    @apply hidden shrink-0 items-center;
+  }
   @container ui-screen (max-width: 34rem) {
     .ui-screen-nav {
-      @apply order-last w-full border-t border-border-subtle;
+      @apply hidden;
+    }
+    .ui-screen-nav-bar {
+      @apply flex;
     }
   }
   .ui-screen-address {
@@ -5167,6 +5223,9 @@
   }
   .ui-screen-chrome-btn {
     @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:text-text-primary active:bg-surface-overlay;
+  }
+  .ui-screen-chrome-btn-on {
+    @apply bg-surface-overlay text-text-primary;
   }
   .ui-screen-dot,
   .ui-screen-dot-agent,
@@ -5187,6 +5246,10 @@
   .ui-screen-live {
     @apply relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface-raised outline-none;
   }
+  /* A finger drags the page inside the picture, not the app around it. */
+  .ui-screen-live[data-drive] {
+    touch-action: pinch-zoom;
+  }
   /* While you drive, the page has your keyboard: show it, like a focused field. */
   .ui-screen-live:focus-visible,
   .ui-screen-live:focus {
@@ -5205,17 +5268,22 @@
   .ui-screen-caption {
     @apply pointer-events-none absolute inset-x-2 bottom-2 truncate rounded-full bg-surface-overlay px-3 py-1.5 text-xs text-text-secondary shadow-sm;
   }
+  .ui-screen-caption-brief {
+    animation: ui-screen-caption-out 400ms ease-out 5s forwards;
+  }
+  @keyframes ui-screen-caption-out {
+    to {
+      opacity: 0;
+    }
+  }
+  .ui-screen-bar {
+    @apply flex items-center;
+  }
   .ui-screen-tools {
     @apply flex shrink-0 flex-col gap-2;
   }
   .ui-screen-steps {
-    @apply shrink-0 text-sm;
-  }
-  .ui-screen-steps > summary {
-    @apply flex min-h-11 cursor-pointer items-center gap-2 text-text-secondary;
-  }
-  .ui-screen-meta {
-    @apply ml-auto text-xs text-text-tertiary;
+    @apply flex max-h-40 shrink-0 flex-col gap-2 overflow-y-auto rounded-xl border border-border-subtle p-3 text-sm;
   }
   /* The Loki-panel / expand controls in the terminal's status row. */
   .ui-term-pane-btn {
@@ -10187,7 +10255,7 @@
      above it is the page stack's gap (PageLayout), not a margin, so it holds
      wherever the section sits. */
   .ui-section-head {
-    @apply mb-2.5 flex items-center justify-between gap-3 px-1;
+    @apply mb-2.5 flex items-center justify-between gap-3;
   }
   .ui-section-heading {
     font-size: var(--text-section);

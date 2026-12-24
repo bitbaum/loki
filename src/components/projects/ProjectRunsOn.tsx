@@ -56,7 +56,7 @@ export function WhichComputer({
             { id: "", label: C.anyComputer },
             ...computers.map((m) => ({
               id: m.id,
-              label: `${m.name ?? m.id.slice(0, 8)}${m.online ? "" : ` (${C.computerOff})`}`,
+              label: `${m.name}${m.online ? "" : ` (${C.computerOff})`}`,
             })),
           ]}
           value={value ?? ""}

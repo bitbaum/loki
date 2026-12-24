@@ -1,7 +1,7 @@
 import { Bitcoin, Check, KeyRound, ListChecks } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
-import { PRICING_BILLING_NOTE, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
+import { pricingBillingNote, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
 import { currentPassNotice, passDaysLeft } from "@/lib/plan-pass";
 import { aiTimeLeft } from "@/lib/plan-notice";
@@ -158,7 +158,7 @@ export function BillingSettings({
 
       {!operator && (
         <Section title="Get more room">
-          {/* How a plan is paid is said once, at the foot (PRICING_BILLING_NOTE). */}
+          {/* How a plan is paid is said once, at the foot (pricingBillingNote). */}
           <p className="ui-settings-lede">
             A plan lifts the project limit and includes AI time on frontier models, in dollars, for
             chat and builds. It is capped at exactly what the plan includes.
@@ -230,7 +230,7 @@ export function BillingSettings({
         </Section>
       )}
 
-      {!operator && <p className="ui-settings-lede">{PRICING_BILLING_NOTE}</p>}
+      {!operator && <p className="ui-settings-lede">{pricingBillingNote(buyable.length > 0)}</p>}
     </section>
   );
 }
