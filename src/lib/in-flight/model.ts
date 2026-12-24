@@ -23,6 +23,8 @@
  *   - one next move, ranked by how much it unblocks.
  */
 
+import { plainText } from "@/lib/plain-words";
+
 // ─── Inputs (normalised by the adapters in this folder) ──────────────────────
 
 export type CheckState = "success" | "failure" | "pending" | "none";
@@ -519,8 +521,11 @@ export function buildInFlight(input: {
       id: "unsaved",
       kind: "unsaved",
       headline: `${plural(commits, "commit")} on ${plural(unsaved.length, "branch", "branches")} exist only on ${machines.join(", ") || "one computer"}.`,
-      because:
-        "Nothing else has a copy. If that machine or its folder goes, the work goes with it.",
+      because: `Nothing else has a copy. If that machine or its folder goes, the work goes with it.${
+        biggest.title && biggest.title !== biggest.branch
+          ? ` The largest is “${plainText(biggest.title)}”.`
+          : ""
+      }`,
       itemIds: unsaved.map((i) => i.id),
       unblocks: unsaved.length,
       projectId: biggest.projectId,
@@ -530,7 +535,7 @@ export function buildInFlight(input: {
             projectId: biggest.projectId,
             kind: "push_branch",
             branch: biggest.branch,
-            label: `Push ${biggest.branch}`,
+            label: unsaved.length === 1 ? "Push it" : "Push the largest one",
           }
         : { type: "filter", lane: "local", label: "Show them" },
     });

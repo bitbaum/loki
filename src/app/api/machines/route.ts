@@ -1,3 +1,4 @@
+import { computerSharingOpen } from "@/lib/machines/shares";
 import { splitUnnamed } from "@/lib/machines/session-rows";
 import { groupSessions } from "@/lib/compute/session-groups";
 import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
@@ -15,6 +16,7 @@ import {
   machineStatusOf,
   memoryLine,
   ownerClock,
+  machineLine,
   sessionLine,
   swapLine,
   swapMeterLine,
@@ -52,7 +54,8 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
-import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
+import type { MachineRow } from "@/db/schema";
+import { knownMachines, mainMachine, type KnownMachine } from "@/lib/machines/identity";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -186,6 +189,16 @@ export type MachineTool = {
 
 export type MachineCard = {
   id: "cloud" | "local";
+  /** Its own id, so what is asked of it is answered by it and no other of the
+   *  person's computers; absent for Loki Cloud and for an older runner. */
+  computer?: string;
+  /** Others can be invited to it (lib/machines/shares computerSharingOpen). */
+  shareable?: boolean;
+  /** A server the person added, not a computer they sit at. */
+  server?: boolean;
+  /** Its open sessions are not in this answer: only the computer that spoke
+   *  last sends them. `placesTaken` says how many work there. */
+  sessionsUnread?: boolean;
   name: string;
   /** What kind of machine, in a few words. */
   kind: string;
@@ -193,6 +206,8 @@ export type MachineCard = {
   online: boolean;
   /** On and connected, so a new session can start there. */
   takesWork: boolean;
+  /** Its state in the words every screen uses (lib/status/model machineLine). */
+  stateLine: string;
   lastSeen: string | null;
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
@@ -302,7 +317,7 @@ export type MachinesResponse = {
   /** Where Loki Cloud is, from the Hetzner list or LOKI_CLOUD_PLACE; null when unknown. */
   cloudPlace: string | null;
   /** The most useful next step across the machines, or null. */
-  nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
+  nextStep: (Suggestion & { machineId: "cloud" | "local"; computer?: string }) | null;
   /**
    * Where each kind of job would go now, by the placement rule over the
    * machines shown. Advice only: nothing is routed by it yet
@@ -315,22 +330,12 @@ export type MachinesResponse = {
    * list that tells two laptops apart. Loki's own computers are not in it.
    */
   known: KnownMachine[];
+  /** A card for each of those that is not `computer`, with its own readings. */
+  others: MachineCard[];
   productSwap?: ProductSwap[];
   /** Sessions Loki Cloud's pending update is waiting for. */
   restartWaiting?: string[] | null;
-  ciJobs: Array<{
-    id: number;
-    name: string;
-    repo: string;
-    pr: number | null;
-    status: string;
-    runner: string | null;
-    startedAt: string | null;
-    conclusion: string | null;
-    failed?: string[];
-    running?: string[];
-    baseWarning?: string | null;
-  }>;
+  ciJobs: CiJob[];
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
   /** What works, what is out and where the next job goes (R75, R89). */
@@ -338,6 +343,32 @@ export type MachinesResponse = {
   /** The three answers at the top, from this same reading (R75, R94). */
   now: ComputePageNow;
 };
+
+/** What a card is made from: a runner's last full report, or what one of the
+ *  person's other computers last said about itself. */
+type CardSource = Pick<
+  Awaited<ReturnType<typeof getRuntimeSnapshots>>[number],
+  | "channel"
+  | "observedAt"
+  | "runnerVersion"
+  | "machine"
+  | "powerSource"
+  | "panes"
+  | "providerInventory"
+  | "openTabs"
+> & { reporting?: boolean };
+
+const sourceOfRow = (row: MachineRow, reporting: boolean): CardSource => ({
+  channel: "local",
+  observedAt: row.lastSeenAt,
+  runnerVersion: row.runnerVersion,
+  machine: row.info,
+  powerSource: null,
+  panes: [],
+  providerInventory: row.aiTools,
+  openTabs: [],
+  reporting,
+});
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
 
@@ -505,6 +536,17 @@ function sessionRowsOf(
   }));
 }
 
+/** A machine's last report, as the status model reads it. */
+const readingOf = (s: CardSource) => ({
+  channel: s.channel,
+  observedAt: s.observedAt,
+  runnerVersion: s.runnerVersion,
+  machine: s.machine,
+  powerSource: s.powerSource,
+  panes: s.panes,
+  aiTools: s.providerInventory,
+});
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -527,8 +569,8 @@ export async function GET() {
       ? "invited"
       : "client";
 
-  const card = (id: "cloud" | "local"): MachineCard | null => {
-    const snap = snapshots.find((s) => s.channel === id) ?? null;
+  const card = (id: "cloud" | "local", other?: CardSource): MachineCard | null => {
+    const snap: CardSource | null = other ?? snapshots.find((s) => s.channel === id) ?? null;
     const cloud = id === "cloud";
     if (cloud && role === "client") return null;
     if (!cloud && !snap) return null; // no computer has ever connected
@@ -536,18 +578,12 @@ export async function GET() {
     // Loki Cloud is shared: its disk and memory are the operator's to see.
     const seesReadings = !cloud || operator;
     const status = snap
-      ? machineStatusOf(
-          {
-            channel: snap.channel,
-            observedAt: snap.observedAt,
-            runnerVersion: snap.runnerVersion,
-            machine: snap.machine,
-            powerSource: snap.powerSource,
-            panes: snap.panes,
-            aiTools: snap.providerInventory,
-          },
-          { connected: cloud ? presence.cloud : presence.local, now: new Date() },
-        )
+      ? machineStatusOf(readingOf(snap), {
+          // Loki's own link is per kind of machine; another computer is
+          // connected while its own reports keep arriving.
+          connected: other ? other.reporting === true : cloud ? presence.cloud : presence.local,
+          now: new Date(),
+        })
       : null;
     // A machine that sent no list has not said a tool is missing: its rows
     // read "Not reported", never "Not installed" (missing is never zero).
@@ -607,6 +643,7 @@ export async function GET() {
       // second fact, and the screen says so instead of calling it Off.
       online: status?.on ?? false,
       takesWork: status?.takesWork ?? false,
+      stateLine: status ? machineLine(status) : "Never connected",
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
       // Loki's computers are shared: the operator sees the server, an
@@ -720,31 +757,53 @@ export async function GET() {
         null)
       : process.env.LOKI_CLOUD_PLACE?.trim() || null;
 
+  // Two of a person's computers are two machines: the one that spoke last has
+  // the full card, and every other has its own from its own report (R914).
+  const rows = (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local");
+  const ownMachines = knownMachines(rows, Date.now());
+  const main = card("local");
+  const mainRow = main ? mainMachine(ownMachines, main.name) : null;
   const loki = card("cloud");
-  const computer = card("local");
+  const computer =
+    main && mainRow && !mainRow.legacy
+      ? { ...main, computer: mainRow.id, shareable: computerSharingOpen() }
+      : main;
+  const others = ownMachines
+    .filter((m) => m.id !== mainRow?.id)
+    .flatMap((m): MachineCard[] => {
+      const row = rows.find((r) => r.machineId === m.id);
+      const made = row && card("local", sourceOfRow(row, m.online));
+      if (!made) return [];
+      const server = row.info?.capacity?.kind === "server";
+      return [
+        {
+          ...made,
+          name: m.name ?? MACHINES_COPY.known.unnamed,
+          kind: server ? MACHINES_COPY.known.server : made.kind,
+          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
+          server,
+          sessionsUnread: true,
+        },
+      ];
+    });
   const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
+  // A computer that is off is not the one to act on now.
+  const cared = [...shown, ...others.filter((c) => c.online)];
   const top = topSuggestions(
-    shown.flatMap((c) => c.care),
+    cared.flatMap((c) => c.care),
     1,
   )[0];
+  const topCard = top ? cared.find((c) => c.care.includes(top)) : undefined;
   // The rule sees the machines this account sees. A client never sees Loki
   // Cloud, so it takes no part; an invited account sees it without figures.
   const now = new Date();
   const statuses = snapshots
     .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
     .map((s) =>
-      machineStatusOf(
-        {
-          channel: s.channel,
-          observedAt: s.observedAt,
-          runnerVersion: s.runnerVersion,
-          machine: s.machine,
-          powerSource: s.powerSource,
-          panes: s.panes,
-          aiTools: s.providerInventory,
-        },
-        { connected: s.channel === "cloud" ? presence.cloud : presence.local, now },
-      ),
+      machineStatusOf(readingOf(s), {
+        connected: s.channel === "cloud" ? presence.cloud : presence.local,
+        now,
+      }),
     );
   const placement = advisePlacement(statuses, now.getTime(), {
     hidden: operator ? new Set() : new Set(["cloud"]),
@@ -762,7 +821,7 @@ export async function GET() {
   const ciJobs = ciRead.jobs;
   const pageNow = computePageNow({
     work: workNow(accountStatus),
-    places: shown,
+    places: [...shown, ...others],
     ciJobs,
     ciRead: !ciRead.error,
     capacity,
@@ -776,14 +835,16 @@ export async function GET() {
     building: pageNow.runningLine,
     cloudPlace,
     nextStep: top
-      ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
+      ? {
+          ...top,
+          machineId: topCard?.id ?? "local",
+          ...(topCard?.sessionsUnread && topCard.computer ? { computer: topCard.computer } : {}),
+        }
       : null,
     readAt: now.toISOString(),
     placement,
-    known: knownMachines(
-      (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
-      now.getTime(),
-    ),
+    known: ownMachines,
+    others,
     ciJobs,
     ciError: ciRead.error,
     capacity,

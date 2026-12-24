@@ -65,8 +65,8 @@ check("…and it says nothing needs installing", /nothing to install/.test(owner
 
 const cloudDown = presentDispatchCard({ ...waitingLocal, cloud: "offline" });
 check(
-  "cloud down for an account that has it: Control, not a download",
-  !isDispatchCardAction(cloudDown.primary) && cloudDown.primary?.href === "/inbox?focus=loki",
+  "cloud down for an account that has it: the project, not a download",
+  !isDispatchCardAction(cloudDown.primary) && cloudDown.primary?.href === "/projects?project=loki",
 );
 check(
   "…and it names both runners as offline",
@@ -95,7 +95,7 @@ const unknown = presentDispatchCard(waitingLocal);
 check(
   "before presence is known, the download is a quiet secondary, never the primary",
   !isDispatchCardAction(unknown.primary) &&
-    unknown.primary?.href === "/inbox?focus=loki" &&
+    unknown.primary?.href === "/projects?project=loki" &&
     unknown.secondary.some((l) => l.href === "/download"),
 );
 
@@ -122,9 +122,9 @@ check(
 
 const failed = presentDispatchCard({ ...base, failed: true });
 check(
-  "a failure goes to Control",
+  "a failure goes to the project",
   !isDispatchCardAction(failed.primary) &&
-    failed.primary?.href === "/inbox?focus=loki" &&
+    failed.primary?.href === "/projects?project=loki" &&
     failed.tone === "negative",
 );
 

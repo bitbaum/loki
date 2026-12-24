@@ -11,8 +11,9 @@ import {
   isUnused,
   providerPlainLine,
   providerTechnicalDetail,
-  runnerName,
 } from "@/lib/agents/provider-words";
+import { machineNameFor } from "@/lib/machine-name";
+import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import type { ProviderRunnerView } from "@/app/api/control/providers/route";
 
@@ -30,7 +31,7 @@ export function ProviderInventorySettings() {
   useEffect(() => {
     getJson<{ runners: ProviderRunnerView[] }>("/api/control/providers")
       .then((d) => setRunners(d.runners))
-      .catch(() => setError("Could not load your AI tools — reload to try again."));
+      .catch(() => setError("Could not load your AI tools. Reload to try again."));
   }, []);
 
   return (
@@ -53,7 +54,7 @@ export function ProviderInventorySettings() {
 function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
   const timeZone = useSessionTimeZone();
   const [showAll, setShowAll] = useState(false);
-  const name = runnerName(r.channel);
+  const name = machineNameFor(useMachineNames(), r.channel);
   const checked = formatDistanceToNow(new Date(r.observedAt), { addSuffix: true });
 
   // An old report is not the current state: seven amber rows "checked 1 day
@@ -65,7 +66,7 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
         <p className="text-sm text-text-secondary">
           {r.channel === "cloud"
             ? `Loki Cloud last checked in ${checked}. This list will update when it checks in again.`
-            : `The computer with Loki Desktop last checked in ${checked}. Open Loki Desktop on it to update this list.`}
+            : `${name} last checked in ${checked}. Open Loki Desktop on it to update this list.`}
         </p>
       </div>
     );
@@ -100,7 +101,7 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
             <ListRow
               key={p.id}
               title={p.label}
-              secondary={providerPlainLine(p, r.channel, timeZone)}
+              secondary={providerPlainLine(p, r.channel, name, timeZone)}
               // Amber only where something stopped working; "not set up" is
               // a fact, not a fault.
               status={p.quota || (p.probe && !p.probe.ok) ? "warning" : undefined}

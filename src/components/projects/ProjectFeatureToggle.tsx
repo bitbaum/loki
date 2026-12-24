@@ -58,7 +58,7 @@ export function ProjectFeatureToggle({
       const res = await patchJson(`/api/projects/${projectId}`, { featured: next });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? `HTTP ${res.status}`);
+        setError(body.error ?? "That did not work. Try again.");
         setIsFeatured(!next);
         return;
       }

@@ -25,6 +25,8 @@ check("paths: every invite route keeps four characters of the token", () => {
     "/invite/project/",
     "/api/invitations/",
     "/api/invitations/project/",
+    "/invite/machine/",
+    "/api/invitations/machine/",
   ]) {
     const out = redactInviteTokens(`GET ${prefix}${TOKEN}/accept?x=1`);
     assert.equal(out, `GET ${prefix}Abcd[redacted]/accept?x=1`, prefix);

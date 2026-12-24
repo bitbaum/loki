@@ -97,7 +97,7 @@ async function main() {
     inbox.recent.map((g) => [g.id, g.rows.map((r) => r.text)]),
     [
       ["visitor-reports", ["The opening hours are wrong."]],
-      ["failed-runs", ["2 runs ran out of time. Retry or hand the job on."]],
+      ["failed-runs", ["2 runs ran out of time. Run it again or put it away."]],
     ],
   );
   assert.deepEqual(

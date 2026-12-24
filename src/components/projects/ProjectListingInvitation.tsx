@@ -39,7 +39,7 @@ export function ProjectListingInvitation({ projectId }: { projectId: string }) {
       );
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? `HTTP ${res.status}`);
+        setError(body.error ?? "That did not work. Try again.");
         return;
       }
       setAnswered(true);

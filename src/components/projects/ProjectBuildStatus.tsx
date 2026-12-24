@@ -53,7 +53,7 @@ export function ProjectBuildStatus({
   const canStart = !readonly && !setupNeeded;
   const sentence = projectStateSentence(status, { liveUrl });
   const tone =
-    status.kind === "queued"
+    status.kind === "queued" && !status.wait?.stuck
       ? "ui-dot-neutral"
       : sentence.tone === "working" || sentence.tone === "live"
         ? "ui-dot-positive"

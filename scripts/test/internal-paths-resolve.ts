@@ -62,7 +62,12 @@ const DELIBERATE_NON_ROUTES: Record<string, Record<string, string>> = {
       "fixture proving prefix matching is path-segment aware, not a bare startsWith",
     "/api/control/activity/capture": "fixture proving a carve-out covers sub-paths",
   },
+  "scripts/test/business-404.ts": {
+    "/api/admin/metrics/x": "fixture proving only the export itself is outside the gate",
+    "/api/admin/metricsx": "fixture proving the export's path is exact, not a prefix",
+  },
   "scripts/test/public-matcher.ts": {
+    "/api/unsubscribe/x": "fixture proving /api/unsubscribe is exact, not a prefix",
     "/api/ops/auth/x": "fixture proving only /api/ops/auth itself is public, not a child",
     "/api/ops/authx": "fixture proving the public path is exact, not a prefix",
     "/api/ops/data": "fixture proving a sibling under /api/ops still needs a session",

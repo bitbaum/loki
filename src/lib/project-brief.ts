@@ -4,6 +4,8 @@ import { callGroqText } from "@/lib/groq";
 import { db } from "@/db";
 import { attributes, entities } from "@/db/schema";
 import { SOURCE_LOKI_UI } from "@/lib/constants";
+import { PROPOSABLE_KEYS } from "@/lib/project-proposals";
+import { SOURCE_MODEL, SOURCE_ORANGECAT } from "@/lib/project-signals";
 import { patchProject } from "@/db/queries/projects";
 import { syncUserProjectDescription } from "@/db/queries/user-projects";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
@@ -326,6 +328,9 @@ export async function extractRoadmap(projectName: string, sourceText: string): P
 export type ApplyProfileOptions = {
   /** Never overwrite a field that already holds text. Off by default. */
   onlyMissing?: boolean;
+  /** Who wrote these words. A model's mission and vision, the default, stay a
+   *  proposal until the owner confirms them; a person's own are the value. */
+  writtenBy?: typeof SOURCE_MODEL | typeof SOURCE_ORANGECAT | "person";
 };
 
 /**
@@ -407,6 +412,11 @@ export async function applyProjectProfile(
     await db.transaction(async (tx) => {
       for (const [key, value] of entries) {
         const normalized = key.toLowerCase().replace(/\s+/g, "_");
+        const writtenBy = options.writtenBy ?? SOURCE_MODEL;
+        const source =
+          writtenBy !== "person" && PROPOSABLE_KEYS.includes(normalized)
+            ? writtenBy
+            : SOURCE_LOKI_UI;
         await tx
           .insert(attributes)
           .values({
@@ -414,11 +424,11 @@ export async function applyProjectProfile(
             entityId,
             key: normalized,
             value,
-            source: SOURCE_LOKI_UI,
+            source,
           })
           .onConflictDoUpdate({
             target: [attributes.userId, attributes.entityId, attributes.key],
-            set: { value, updatedAt: new Date() },
+            set: { value, source, updatedAt: new Date() },
           });
         // Same bag-of-optional-strings treatment as `filled` above: the key
         // list is the registry's, which is wider than this object's literal

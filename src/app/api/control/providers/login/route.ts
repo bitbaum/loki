@@ -3,6 +3,7 @@ import { getSessionUserId } from "@/lib/session";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { ComputerId, NOT_YOUR_COMPUTER, commandTarget } from "@/lib/machines/command-target";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { loginPlan } from "@/lib/agents/provider-auth";
 
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
     provider?: unknown;
     dryRun?: unknown;
     channel?: unknown;
+    computer?: unknown;
   };
   // A person's own computer is theirs to sign in on. Loki Cloud is shared
   // infrastructure: its sign-in stays with the accounts allowed to run it.
@@ -61,10 +63,13 @@ export async function POST(req: Request) {
       },
       { status: 501 },
     );
+  const computer = ComputerId.safeParse(body.computer);
+  const target = computer.success ? await commandTarget(userId, channel, computer.data) : null;
+  if (!target) return NextResponse.json({ error: NOT_YOUR_COMPUTER }, { status: 404 });
   const commandId = await enqueuePendingCommand({
     userId,
     type: "provider_login",
-    payload: { provider: id, channel },
+    payload: { provider: id, ...target },
   });
   return NextResponse.json({
     ok: true,

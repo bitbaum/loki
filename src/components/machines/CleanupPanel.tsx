@@ -18,7 +18,11 @@ const C = MACHINES_COPY.cleanup;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Ask the machine and wait for its answer: reading every folder takes minutes. */
-async function ask(body: { machine: string; planId?: string }): Promise<CleanupAnswer> {
+async function ask(body: {
+  machine: string;
+  computer?: string;
+  planId?: string;
+}): Promise<CleanupAnswer> {
   const failed = (error: string): CleanupAnswer => ({ status: "error", error });
   const r = await postJson("/api/machines/cleanup", body).catch(() => null);
   const sent = (await r?.json().catch(() => null)) as { resultUrl?: string; error?: string } | null;
@@ -68,10 +72,13 @@ function Group({ kind, items }: { kind: CleanupKind; items: CleanupPlan["remove"
  */
 export function CleanupPanel({
   machineId,
+  computer,
   last,
   onDone,
 }: {
   machineId: "cloud" | "local";
+  /** Which of the person's computers is cleaned; no other one answers. */
+  computer?: string;
   last: CleanupRecord | null;
   onDone: () => void;
 }) {
@@ -81,7 +88,13 @@ export function CleanupPanel({
   const go = async (planId?: string) => {
     setBusy(planId ? "clean" : "look");
     try {
-      setAnswer(await ask({ machine: machineId, ...(planId ? { planId } : {}) }));
+      setAnswer(
+        await ask({
+          machine: machineId,
+          ...(computer ? { computer } : {}),
+          ...(planId ? { planId } : {}),
+        }),
+      );
       if (planId) onDone();
     } finally {
       setBusy(null);

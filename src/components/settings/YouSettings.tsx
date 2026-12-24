@@ -7,6 +7,7 @@ import { APP_DOMAIN } from "@/config/brand";
 import { ProfileSettings } from "./ProfileSettings";
 import { AccountSettings, type AccountSecurity } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { FeedbackButtonSetting } from "./FeedbackButtonSetting";
 
 type Open = "name" | "username" | "photo" | "signin" | null;
 
@@ -117,7 +118,12 @@ export function YouSettings({
         {open === "signin" && (
           <div className="mt-4">
             <AccountSettings
-              user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
+              user={{
+                email: user.email,
+                username: user.username,
+                hasPassword: user.hasPassword,
+                name: user.name,
+              }}
               orangecatEnabled={orangecatEnabled}
               security={security}
             />
@@ -128,6 +134,7 @@ export function YouSettings({
       <section>
         <h3 className="ui-settings-part-title mb-2">Look</h3>
         <AppearanceSettings />
+        <FeedbackButtonSetting />
       </section>
     </div>
   );

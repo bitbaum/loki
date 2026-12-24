@@ -67,7 +67,12 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
     lines.push({
       id: "overnight",
       label: "Overnight",
-      text: `Loki finished ${count(total, "run", "runs")}: ${parts.join(", ")}.`,
+      text:
+        o.failed === total
+          ? `${total === 1 ? "The one run" : `All ${total} runs`} failed.`
+          : o.succeeded === total
+            ? `Loki finished ${count(total, "run", "runs")}.`
+            : `Loki finished ${count(total, "run", "runs")}: ${parts.join(", ")}.`,
       aside: null,
       href: "/activity",
       where: "Activity",

@@ -43,7 +43,7 @@ export async function GET(req: Request) {
 
   const [projects, { machines, snapshots }, ownerDefaults, sessions] = await Promise.all([
     getUserProjects(userId).catch(() => []),
-    loadLaunchMachines(userId),
+    loadLaunchMachines(userId, { eachComputer: true }),
     isFleetInfrastructureAllowed(userId).catch(() => false),
     loadSessionIndex(userId).catch(() => []),
   ]);

@@ -47,7 +47,7 @@ async function main() {
       await stage.mount(page, "welcome", { name: "Maria Keller" });
       await page.getByRole("heading", { name: "Welcome to Loki, Maria" }).waitFor();
       const text = (await page.locator("main, body").first().innerText()).replace(/\s+/g, " ");
-      assert.match(text, /Two quick things, then you can say what you want built\./);
+      assert.match(text, /Choose a name, then say what you want built\./);
       assert.match(text, /About a minute\. Nothing here is final\./);
       // It opens with a welcome: no form, no field, one button.
       assert.equal(await page.locator("input, textarea, select").count(), 0);

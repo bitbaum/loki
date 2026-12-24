@@ -27,6 +27,7 @@ export const USER_CLIENT_FIELDS = [
   "image",
   "username",
   "isDefault",
+  "profilePublic",
   "privateBuilder",
   "buildEngine",
   "onboardedAt",

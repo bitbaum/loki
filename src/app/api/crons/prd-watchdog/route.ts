@@ -5,7 +5,8 @@
 // decision's wait (1, 5, 15 minutes; three tries in six hours); when nothing
 // can continue the owner is told once (alert type prd_build_paused) and Loki
 // looks again by itself. The rules are lib/prd-build/watch-run and
-// lib/prd-build/watchdog. It calls no model.
+// lib/prd-build/watchdog. It calls no model. Then it looks at each PRD that is
+// handed over (R5.2) and starts its next item when nothing of it is running.
 //
 // Schedule: every five minutes (scripts/install-hetzner-crons.sh). The reaper
 // (reap-stale-runs, hourly) closes a quiet run after its limit; this runs
@@ -13,6 +14,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { logDebug } from "@/db/queries/debug-logs";
+import { runHandovers } from "@/lib/prd-build/handover-run";
 import { runPrdWatchdog } from "@/lib/prd-build/watch-run";
 
 export async function GET(req: NextRequest) {
@@ -27,5 +29,15 @@ export async function GET(req: NextRequest) {
       meta: report,
     }).catch(() => {});
   }
-  return NextResponse.json({ ok: true, ...report });
+  // After the stalled ones: a session that was just resumed is at work again.
+  const handovers = await runHandovers();
+  if (handovers.started.length + handovers.failed.length) {
+    await logDebug({
+      source: "crons/prd-watchdog",
+      level: handovers.failed.length > 0 ? "warn" : "info",
+      message: `Handed-over PRDs: ${handovers.started.length} started, ${handovers.failed.length} failed`,
+      meta: handovers,
+    }).catch(() => {});
+  }
+  return NextResponse.json({ ok: true, ...report, handovers });
 }

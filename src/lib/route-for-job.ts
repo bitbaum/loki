@@ -16,6 +16,8 @@ import {
   type RouteNotes,
 } from "@/lib/autopilot-routing";
 import { evidenceWithFleet } from "@/lib/routing-outcomes";
+import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { policyFromFleetSettings } from "@/lib/switch-policy";
 
 export type RoutedJob = {
@@ -49,12 +51,14 @@ export async function routeForJob(
       routingOutcomeCounts(userId).catch(() => []),
       fleetOutcomeCounts(),
     ]);
+    const on = new Set<string>(aiToolsFromSettings(row?.fleetSettings));
     const decision = routeJob({
       itemId: job.itemId,
       text: job.text,
       candidates,
       policy: policyFromFleetSettings(row?.fleetSettings),
       now: Date.now(),
+      off: SWITCHABLE_AI_TOOLS.filter((id) => !on.has(id)),
       evidence: evidenceWithFleet(own, fleet),
       failedOn: job.failedOn,
     });

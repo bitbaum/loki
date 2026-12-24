@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getProjectDossier } from "@/db/queries/project-dossier";
 import {
   addPrdItemRevision,
   choosePrdItemOrder,
@@ -7,9 +6,8 @@ import {
   listPrdItemRevisions,
   undoPrdItemRevision,
 } from "@/db/queries/prd-item-revisions";
-import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
+import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
-import { isDemoUserId } from "@/lib/demo-guard";
 import { callGroqText, GROQ_STRONG_MODEL } from "@/lib/groq";
 import { prdWhen } from "@/lib/prd/create";
 import {
@@ -31,9 +29,8 @@ import {
   parseItemRevision,
   reviseItemUser,
 } from "@/lib/prd/revise-item";
+import { prdEditor } from "@/lib/prd/route-access";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { githubRepoPath } from "@/lib/register/repo-records";
-import { getSessionUserId } from "@/lib/session";
 
 /**
  * /api/v1/projects/:id/prd/item — change one PRD item by commenting on it.
@@ -88,21 +85,15 @@ const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 
 async function open(params: Promise<{ id: string }>, slug: string) {
-  const userId = await getSessionUserId();
-  if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
-  const id = await readIdParam(params);
-  if (id instanceof NextResponse) return id;
-  const dossier = await getProjectDossier(userId, id).catch(() => null);
-  if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
-  if (dossier.readonly || (await isDemoUserId(userId)))
-    return jsonError("You can read this PRD, not change it.", 403, { code: "readonly" });
-  const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-  if (!repoPath) return jsonError("Not found", 404, { code: "not-found" });
-  return { where: { userId, repoPath, slug }, gitUrl };
+  const who = await prdEditor(params);
+  if (who instanceof NextResponse) return who;
+  return { where: { userId: who.userId, repoPath: who.repoPath, slug }, gitUrl: who.gitUrl };
 }
 
-/** What the PRD already says about this: by its words, else by its meaning. */
+/**
+ * What the PRD already says about this: by its words, else by its meaning.
+ * "not-compared": no model answered, which is not "nothing like it".
+ */
 async function matchOf(
   userId: string,
   items: PrdItem[],
@@ -112,7 +103,7 @@ async function matchOf(
   const near = sameWords(items, finding);
   if (near || items.length + decisions.length === 0) return near;
   if (!checkRateLimit(`prd-find:${userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
-    return null;
+    return "not-compared" as const;
   try {
     const answer = await callGroqText(findingPrompt(items, decisions, finding), {
       feature: "prd-finding-check",
@@ -125,7 +116,7 @@ async function matchOf(
     return parseFinding(answer, items, decisions);
   } catch {
     // No model just now: the person's item is not held up for it.
-    return null;
+    return "not-compared" as const;
   }
 }
 
@@ -136,7 +127,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (ctx instanceof NextResponse) return ctx;
 
   const kept = await listPrdItemRevisions(ctx.where);
-  const prd = await loadPrdPage({ gitUrl: ctx.gitUrl, slug: body.slug, keptFor: async () => kept });
+  const prd = await loadPrdPage({
+    gitUrl: ctx.gitUrl,
+    viewerId: ctx.where.userId,
+    slug: body.slug,
+    keptFor: async () => kept,
+  });
   if (prd.state !== "ready") return jsonError("Not found", 404, { code: "not-found" });
   const items = prd.data.phases.flatMap((p) => p.items);
 
@@ -145,9 +141,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return jsonError("That phase is not in this PRD.", 400, { code: "no-phase" });
     const finding = { title: body.title, body: body.body };
     const { decisions } = prd.data;
+    let compared = true;
     if (!body.match) {
       const match = await matchOf(ctx.where.userId, items, decisions, finding);
-      if (match) return jsonOk({ kept: false, match });
+      if (match === "not-compared") compared = false;
+      else if (match) return jsonOk({ kept: false, match });
     }
     const same = body.match?.use === "report" && items.find((i) => i.id === body.match!.id);
     if (same) {
@@ -176,7 +174,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // A dropped item keeps its ID: it is never given to another.
     const gone = (prd.data.dropped ?? []).map((d) => ({ id: d.id, alsoKnownAs: [] }));
     const itemId = nextItemId([...items, ...gone], kept);
-    const last = items.filter((i) => i.phase === body.phase).at(-1);
+    const last = prd.data.phases.find((p) => p.key === body.phase)?.items.at(-1);
     await addPrdItemRevision({
       ...ctx.where,
       itemId,
@@ -186,7 +184,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       body: text,
       place: { phase: body.phase, after: last?.id ?? null },
     });
-    return jsonOk({ item: itemId, kept: true });
+    return jsonOk({ item: itemId, kept: true, compared });
   }
 
   const was = items.find((i) => i.id === body.item);

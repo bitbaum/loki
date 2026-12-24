@@ -84,7 +84,7 @@ export function awayLines(s: AwaySummary): AwayLine[] {
   if (s.runs.running > 0) {
     lines.push({
       text: `${s.runs.running} still ${s.runs.running === 1 ? "runs" : "run"}`,
-      href: "/inbox",
+      href: "/terminal",
     });
   }
   if (s.reports.arrived > 0) {

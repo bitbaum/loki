@@ -35,6 +35,7 @@ import {
   paletteInboxRows,
   enterTarget,
   filterPaletteEntries,
+  paletteGroup,
   PALETTE_RESULT_LIMIT,
   type PaletteEntry,
 } from "@/components/shell/palette-entries";
@@ -148,6 +149,20 @@ check("free text finds first; handing it to an agent is offered last", () => {
   const last = list[list.length - 1];
   assert(last.kind === "run-command", "the ask row is last");
   assert(last.label === "Ask Loki to do: “loki”", `and says what it does: ${last.label}`);
+});
+
+check("what is found is grouped by kind, the best match still first", () => {
+  const list = filterPaletteEntries({
+    entries,
+    query: "loki",
+    recent: [],
+    pending: false,
+    projectNames: [],
+  });
+  const groups = list.map(paletteGroup);
+  const changes = groups.filter((g, i) => g !== groups[i - 1]);
+  assert(new Set(changes).size === changes.length, `each kind once: ${changes.join(", ")}`);
+  assert(groups.at(-1) === "Ask Loki", "handing it to an agent is its own group, last");
 });
 
 check("Enter opens the best match, and never sends words to an agent by default", () => {

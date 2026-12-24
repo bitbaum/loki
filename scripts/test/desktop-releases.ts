@@ -63,7 +63,6 @@ assert.equal(newer("0.8.100", "0.8.99"), true, "numbers, not letters");
 const files = [
   "src/config/marketing-content.ts",
   "src/components/public/DesktopDownload.tsx",
-  "src/components/control/LiveTerminalPanel.tsx",
   "src/app/releases/page.tsx",
 ];
 for (const f of files)

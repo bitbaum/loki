@@ -10,7 +10,11 @@ import { build } from "esbuild";
 import { buildCapacity } from "../../src/lib/capacity/snapshot";
 
 type Written = { machine?: { hostname: string; capacity?: Record<string, unknown> } };
-type Seen = { machineId: string; info?: { capacity?: Record<string, unknown> } };
+type Seen = {
+  machineId: string;
+  info?: { capacity?: Record<string, unknown> };
+  aiTools?: { id: string }[];
+};
 const state = {
   snapshots: [] as Written[],
   seen: [] as Seen[],
@@ -149,10 +153,17 @@ async function main() {
   assert.equal(state.counted.length, 2);
   console.log("  ✓ a runner that sends none is answered as before");
 
-  const server = await post({ role: "server", capacity });
+  const server = await post({
+    role: "server",
+    capacity,
+    providerInventory: [
+      { id: "claude", label: "Claude Code", installed: true, auth: "login", healthy: true },
+    ],
+  });
   assert.equal(server.json.queued_for_machine, 3);
   assert.equal(state.seen.at(-1)!.info?.capacity?.machine_id, "machine-1234");
   assert.equal(state.counted.at(-1)!.addressedOnly, true);
+  assert.equal(state.seen.at(-1)!.aiTools?.[0]?.id, "claude", "its AI tools are on its own row");
   console.log("  ✓ a server the person added is mirrored to its row only");
   console.log("✓ capacity-route");
 }

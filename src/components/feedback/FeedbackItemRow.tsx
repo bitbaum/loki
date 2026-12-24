@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { compactRelativeDate } from "@/lib/dates";
@@ -10,6 +10,7 @@ import { rowStory } from "@/lib/feedback/row-story";
 import type { FeedbackListItem } from "@/db/queries/site-feedback";
 import type { FeedbackListItemWithWork } from "@/lib/feedback/attach-work";
 import { FeedbackReportText } from "@/components/feedback/FeedbackReportText";
+import { ReportPictures } from "@/components/feedback/ReportPictures";
 import { WatchFixButton } from "@/components/feedback/WatchFixButton";
 import { LookedPicture } from "@/components/feedback/LookedPicture";
 import { MomentsWalk } from "@/components/feedback/MomentsWalk";
@@ -500,33 +501,7 @@ function RowDetails({
       <summary>Details</summary>
       {items.length > 0 && <ul>{items}</ul>}
       {looked?.picture && <LookedPicture feedbackId={f.id} verify={looked} />}
-      {f.hasScreenshots && <ScreenshotsThumbnails feedbackId={f.id} />}
+      {f.hasScreenshots && <ReportPictures feedbackId={f.id} />}
     </details>
-  );
-}
-
-function ScreenshotsThumbnails({ feedbackId }: { feedbackId: string }) {
-  const [screenshots, setScreenshots] = useState<string[]>([]);
-  useEffect(() => {
-    fetch(`/api/feedback/${feedbackId}/screenshot`)
-      .then((res) => res.json())
-      .then((data: { screenshots?: string[] }) => setScreenshots(data.screenshots ?? []))
-      .catch(() => {});
-  }, [feedbackId]);
-  if (screenshots.length === 0) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {screenshots.map((dataUrl, i) => (
-        <a key={i} href={dataUrl} target="_blank" rel="noreferrer" className="inline-block">
-          {/* eslint-disable-next-line @next/next/no-img-element -- data URL from API */}
-          <img
-            src={dataUrl}
-            alt={`Visitor screenshot ${i + 1}`}
-            className="h-14 w-auto rounded-md border border-border-subtle"
-            loading="lazy"
-          />
-        </a>
-      ))}
-    </div>
   );
 }

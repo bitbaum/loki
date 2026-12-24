@@ -30,7 +30,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
     sending
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { error?: string; blocked?: boolean };
-        if (!res.ok) throw new Error(body.error ?? `Could not send (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(body.error ?? "That was not sent. Try again.");
         if (body.blocked)
           throw new Error("Someone is typing in that session — try again in a moment.");
         setText("");

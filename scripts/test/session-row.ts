@@ -7,7 +7,11 @@
 import assert from "node:assert/strict";
 import type { SessionIndexRow } from "../../src/lib/session-index-load";
 import { sessionRowWords } from "../../src/lib/session-row";
-import { earlierForProject, earlierParts } from "../../src/lib/session-list-display";
+import {
+  earlierForProject,
+  earlierParts,
+  sessionPlaceLine,
+} from "../../src/lib/session-list-display";
 import { sessionToolLine } from "../../src/lib/session-place";
 import { startProject } from "../../src/lib/terminal-project-selection";
 import { startingRow } from "../../src/components/terminal/starting-row";
@@ -46,7 +50,7 @@ for (const [reason, words] of [
 // A tab the index has not read yet is starting; its tool is not guessed.
 assert.equal(sessionRowWords(startingRow("cloud", "shop")).meta, "Starting");
 
-// Ended: the folder that tells it apart, and why it ended.
+// Ended: why it ended. Its folder is no line of the row, but one tap away.
 const ended = (id: string, project: string, at: string, unexpected = false) =>
   row({
     id,
@@ -60,7 +64,9 @@ const ended = (id: string, project: string, at: string, unexpected = false) =>
 const old = ended("a", "shop", "2026-12-10T10:00:00.000Z", true);
 const surprise = ended("b", "notes", "2026-12-22T09:00:00.000Z", true);
 const closed = ended("c", "shop~11112222", "2026-12-22T11:00:00.000Z");
-assert.match(sessionRowWords(closed, "UTC", NOW).meta, /…\/dev\/shop/);
+assert.doesNotMatch(sessionRowWords(closed, "UTC", NOW).meta, /dev/);
+assert.match(sessionRowWords({ ...closed, branch: "fix-till" }, "UTC", NOW).meta, /fix-till/);
+assert.match(sessionPlaceLine(closed), /…\/dev\/shop/);
 assert.match(sessionRowWords(closed, "UTC", NOW).note ?? "", /today 11:00/);
 
 const all = [old, surprise, closed, row({})];

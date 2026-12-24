@@ -154,6 +154,18 @@ assert(
     "rule that half the closes ignore.",
 );
 
+// A person's decision closes the ladder wherever it is made: on the alert, or on
+// the Inbox line that speaks for it. It once lived in an action nothing called.
+for (const route of [
+  "src/app/api/alerts/[id]/dismiss/route.ts",
+  "src/app/api/v1/inbox/runs/route.ts",
+]) {
+  assert(
+    /resolveEscalation\(userId, projectKey, "manual"\)/.test(codeOf(route)),
+    `${route} puts a failure away without closing its ladder`,
+  );
+}
+
 // ── The invariant the ladder always assumed ────────────────────────────────
 
 const schemaCode = codeOf("src/db/schema/run-escalations.ts");

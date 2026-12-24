@@ -38,8 +38,11 @@ const PAGES = [
   "/activity",
   "/prompts",
   "/settings",
+  "/compute",
   "/compute/health",
   "/inbox/approvals",
+  "/inbox/reports",
+  "/inbox/sent",
 ];
 
 function cookieName() {

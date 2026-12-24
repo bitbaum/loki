@@ -13,9 +13,15 @@ import { WalkthroughSchema, type WalkPath } from "../../src/lib/walkthrough/mode
 import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
 
 const WALK_DIR = process.env.WALK_DIR;
-const base = WalkthroughSchema.parse(
+const file = WalkthroughSchema.parse(
   JSON.parse(fs.readFileSync("docs/prd/compute-continuity/WALKTHROUGH.json", "utf8")),
 );
+// The file types no state (R955); the server lays it on from the evidence.
+const WORKS = ["see-what-i-have", "add-my-computer", "see-what-slowed-me", "understand-a-word"];
+const base = {
+  ...file,
+  paths: file.paths.map((p) => (WORKS.includes(p.id) ? { ...p, status: "live" as const } : p)),
+};
 const ok = (paths: WalkPath[], changed: Record<string, string[]>) => ({
   ok: true,
   walkthrough: {
@@ -32,7 +38,8 @@ const ok = (paths: WalkPath[], changed: Record<string, string[]>) => ({
         from: "evidence",
         item: "R926",
         reason: "PR #1700 is merged and its commit is in the live build.",
-        fileSays: "proposal",
+        fileSays: "built-off",
+        pictures: { phone: ["https://example.com/compute-390.png"], wide: [] },
       },
     },
     undrawn: [
@@ -221,8 +228,18 @@ async function main() {
       // Where the piece's state came from is said under its name, with what the file typed.
       const fromLine = (await one.locator('[data-walk-from="evidence"]').textContent()) ?? "";
       assert.match(fromLine, /From R926: PR #1700 is merged/);
-      assert.match(fromLine, /The file says “Not built”/);
+      assert.match(fromLine, /The file says “Built, switched off”/);
       await one.waitFor();
+      // Drawn beside built (R954): the picture for this width, and its absence said.
+      assert.equal(await one.locator("[data-walk-built] img").count(), 1);
+      await one.getByRole("button", { name: "Computer" }).click();
+      assert.match(
+        (await one.locator("[data-walk-built]").textContent()) ?? "",
+        /No picture of the built page/,
+      );
+      await one.getByRole("button", { name: "Phone" }).click();
+      // Nobody measured the numbers on this drawing: each says so (R953).
+      assert.ok((await one.locator("[data-mock] [data-example]").count()) > 0);
       assert.equal(await one.locator("[data-walk-build]").count(), 0);
       assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
       const spill = await page.evaluate(

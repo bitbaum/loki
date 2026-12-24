@@ -6,7 +6,9 @@ import {
   levelForStreak,
   renderEscalationBlock,
 } from "@/lib/orchestration/escalation-ladder";
+import { APP_URL } from "@/config/brand";
 import { insertActiveAlertOnce } from "./alerts";
+import { explainRunFailure } from "@/lib/feedback/failure-reason";
 import { notifyPerson } from "@/lib/notify/person";
 import { logDebug } from "./debug-logs";
 import { guardSinkRow } from "@/lib/secret-redact";
@@ -116,10 +118,10 @@ export async function advanceEscalation(input: {
         userId: input.userId,
         type: "run_escalation",
         severity: "urgent",
-        title: `${input.projectKey}: ${failStreak} consecutive failed runs`,
+        title: `${failStreak} runs in a row failed`,
         description:
-          `The escalation ladder (retry → patch → replan) is exhausted and autopilot is braked. ` +
-          `Last failure: ${(input.error ?? input.outcome).slice(0, 300)}`,
+          `Loki tried again, tried a smaller fix and tried a new plan. It starts nothing more here ` +
+          `by itself until you decide. ${explainRunFailure(input.error ?? input.outcome)}`,
         actionUrl: "/inbox",
         metadata: { projectKey: input.projectKey, runId: input.runId, failStreak },
       });
@@ -128,7 +130,7 @@ export async function advanceEscalation(input: {
           source: "runs",
           category: "results",
           text: `🚨 ${input.projectKey}: ${failStreak} failed runs in a row — autopilot is paused until you decide.`,
-          buttons: [[{ text: "Decide on Control", url: "https://loki.orangecat.ch/control" }]],
+          buttons: [[{ text: "Open the Inbox", url: `${APP_URL}/inbox` }]],
           key: `escalation:${input.projectKey}`,
         }).catch(() => undefined);
       }

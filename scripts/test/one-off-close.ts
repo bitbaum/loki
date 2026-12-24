@@ -119,7 +119,7 @@ check("an MCP caller is told which lane its one-off runs in", () => {
 check("a refused fresh session says the real reason", () => {
   const src = read("src/lib/executor.ts");
   assert(
-    /const open = await countOpenParallelLanes\(userId, payload\.projectKey, payload\.runId\)/.test(
+    /const open = await countOpenParallelLanes\(\s*userId,\s*payload\.projectKey,\s*payload\.runId,\s*channel,?\s*\)/.test(
       src,
     ),
     "the lane limit is assumed, not read",

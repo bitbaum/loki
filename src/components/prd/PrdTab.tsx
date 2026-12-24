@@ -8,9 +8,11 @@ import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PRD_COPY } from "@/config/prd-copy";
 import { useFetch } from "@/hooks/use-fetch";
+import { useShown } from "@/hooks/use-shown";
 import { planLine, planName, type PrdPlanSummary } from "@/lib/prd/at-a-glance";
 import type { PrdLoadResult } from "@/lib/prd/load";
 import { PrdCompose } from "./PrdCompose";
+import { PrdProposals } from "./PrdProposals";
 import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
@@ -32,46 +34,60 @@ export function PrdTab(props: PrdTabProps) {
 /** Which plan this browser last read in a project; the address wins over it. */
 const planKey = (projectId: string) => `loki:prd-plan:${projectId}`;
 
+/** Keeps the plan that is shown in the address, so a link and a reload open the same one. */
+function putInAddress(slug: string) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("prd") === slug) return;
+  url.searchParams.set("prd", slug);
+  // replaceState keeps the tab's own #prd and the reader's place.
+  window.history.replaceState(null, "", url);
+}
+
 function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
   const inAddress = useSearchParams().get("prd") ?? "";
-  // The plan chosen here: in the address so a link and a reload open the same
-  // one, and remembered per project for the next visit (R48).
-  const [slug, setSlug] = useState(inAddress);
+  // A closed tab stays mounted: it reads nothing until it is opened, and
+  // stops asking when it is left.
+  const [ref, open] = useShown<HTMLDivElement>();
+  // The plan asked for: the address, else the one last read here, else none,
+  // and the server shows the one in work (R48). Null: not looked up yet.
+  const [slug, setSlug] = useState<string | null>(inAddress || null);
+  // The plan the page really shows.
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (slug === null) setSlug(localStorage.getItem(planKey(projectId)) ?? "");
+  }, [slug, projectId]);
+  const [opened, setOpened] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => void (open && setOpened(true)), [open]);
+
   const { data: catalog } = useFetch<{ slugs: string[] }>(
-    `/api/v1/projects/${projectId}/prd?catalog=1`,
+    opened ? `/api/v1/projects/${projectId}/prd?catalog=1` : null,
     { timeoutMs: 35_000 },
   );
   const slugs = catalog?.slugs ?? [];
   const several = slugs.length > 1;
   const { data: progress } = useFetch<{ plans: PrdPlanSummary[] }>(
-    several ? `/api/v1/projects/${projectId}/prd?catalog=progress` : null,
+    opened && several ? `/api/v1/projects/${projectId}/prd?catalog=progress` : null,
     { timeoutMs: 35_000 },
   );
   useEffect(() => {
-    if (inAddress || !several) return;
-    const last = localStorage.getItem(planKey(projectId));
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (last && slugs.includes(last)) setSlug(last);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [several, inAddress, projectId]);
+    if (several && shown && open) putInAddress(shown);
+  }, [several, shown, open]);
   const choose = (next: string) => {
     setSlug(next);
+    setShown(next);
     localStorage.setItem(planKey(projectId), next);
-    const url = new URL(window.location.href);
-    url.searchParams.set("prd", next);
-    // replaceState keeps the tab's own #prd and the reader's place.
-    window.history.replaceState(null, "", url);
+    putInAddress(next);
   };
-  // With none chosen the page shows the first by name; the picker says so.
-  const shown = slug && slugs.includes(slug) ? slug : (slugs[0] ?? "");
   return (
-    <>
+    <div ref={ref}>
       {several && (
         <div className="mb-4">
           <ChoiceMenu
             label="Plan"
             align="start"
-            value={shown}
+            value={shown ?? slug ?? ""}
             options={slugs.map((name) => {
               const plan = progress?.plans.find((p) => p.slug === name);
               return {
@@ -84,16 +100,29 @@ function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
           />
         </div>
       )}
-      {/* The plan the picker names is the plan that is read. With none chosen
-          the server picked its own first, which was not the picker's: the menu
-          ticked one plan over the other's page (seen 24 Dec 2026). */}
-      <PrdPanel
-        key={`${projectId}:${shown}`}
-        projectId={projectId}
-        startIn={startIn}
-        slug={shown}
-      />
-    </>
+      {!opened || slug === null ? (
+        <PrdLoading />
+      ) : (
+        <PrdPanel
+          key={`${projectId}:${slug}`}
+          projectId={projectId}
+          startIn={startIn}
+          slug={slug}
+          open={open}
+          onShown={setShown}
+          onChoose={choose}
+        />
+      )}
+    </div>
+  );
+}
+
+function PrdLoading() {
+  return (
+    <div className="ui-prd-loading" role="status">
+      <span className="ui-prd-loading-ring" aria-hidden="true" />
+      {PRD_COPY.states.loading}
+    </div>
   );
 }
 
@@ -101,28 +130,33 @@ function PrdPanel({
   projectId,
   startIn,
   slug,
+  open,
+  onShown,
+  onChoose,
 }: {
   projectId: string;
   startIn: string | null;
   slug: string;
+  /** The tab is the one being looked at. */
+  open: boolean;
+  /** The plan that was read, which is not always the one asked for. */
+  onShown: (slug: string) => void;
+  onChoose: (slug: string) => void;
 }) {
   const { data, loading, error, refetch } = useFetch<PrdResponse>(
     `/api/v1/projects/${projectId}/prd${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`,
     // Work moves while the page is open (R50): the sessions are read afresh,
     // the repository at most once a minute.
-    { timeoutMs: 35_000, intervalMs: REFRESH_MS },
+    { timeoutMs: 35_000, intervalMs: open ? REFRESH_MS : undefined },
   );
+  const read = data?.prd.state === "ready" ? data.prd.data.slug : null;
+  useEffect(() => {
+    if (read) onShown(read);
+  }, [read, onShown]);
   const copy = PRD_COPY.states;
   const [composing, setComposing] = useState(false);
 
-  if (loading && !data) {
-    return (
-      <div className="ui-prd-loading" role="status">
-        <span className="ui-prd-loading-ring" aria-hidden="true" />
-        {copy.loading}
-      </div>
-    );
-  }
+  if (loading && !data) return <PrdLoading />;
   const prd = data?.prd;
   // A refresh that failed keeps what was read; only a first read says so.
   if ((error && !data) || !prd || prd.state === "unreadable") {
@@ -137,6 +171,25 @@ function PrdPanel({
         }
       >
         {copy.unreadable.body}
+      </EmptyState>
+    );
+  }
+  if (prd.state === "plan-missing") {
+    return (
+      <EmptyState
+        icon={FileText}
+        title={copy.planMissing.title}
+        action={
+          <button
+            type="button"
+            className="ui-btn-primary min-h-11"
+            onClick={() => onChoose(prd.plans[0]!)}
+          >
+            {copy.planMissing.open(planName(prd.plans[0]!))}
+          </button>
+        }
+      >
+        {copy.planMissing.body(planName(prd.slug))}
       </EmptyState>
     );
   }
@@ -173,6 +226,8 @@ function PrdPanel({
   if (prd.state === "no-prd") {
     return (
       <>
+        {/* A plan that was written and waits for its yes comes before "write one". */}
+        {startIn && <PrdProposals projectId={projectId} slug={null} onChanged={refetch} />}
         <EmptyState
           icon={FileText}
           title={copy.noPrd.title}
@@ -202,5 +257,27 @@ function PrdPanel({
       </>
     );
   }
-  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />;
+  return (
+    <>
+      <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />
+      {/* A project can have another plan beside this one (R47). */}
+      {startIn && (
+        <button
+          type="button"
+          className="ui-btn-secondary mt-4 min-h-11"
+          onClick={() => setComposing(true)}
+        >
+          {PRD_COPY.compose.another}
+        </button>
+      )}
+      {composing && startIn && (
+        <PrdCompose
+          mode={{ kind: "create", project: startIn, freeFrom: prd.data.freeFrom }}
+          tab={startIn}
+          batchBranch={prd.data.batchBranch}
+          onClose={() => setComposing(false)}
+        />
+      )}
+    </>
+  );
 }

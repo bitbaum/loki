@@ -32,6 +32,7 @@ const HREFS = (els: Element[]) => els.map((a) => a.getAttribute("href"));
 
 async function main() {
   const stage = await openStage({
+    moves: true,
     label: "public-chrome",
     entry: `import{PublicMasthead}from'./src/components/public/PublicMasthead';
             import{PublicActions}from'./src/components/public/PublicActions';

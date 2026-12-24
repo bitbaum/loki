@@ -83,9 +83,8 @@ const items: InboxItem[] = [
     href: "/feedback/9",
   },
 ];
-const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
-const inbox = { ...composeInboxList({ items, now, clock }), unread: [], tests: [] };
-const empty = { ...composeInboxList({ items: [], now, clock }), unread: [], tests: [] };
+const inbox = { ...composeInboxList({ items, now }), unread: [], tests: [] };
+const empty = { ...composeInboxList({ items: [], now }), unread: [], tests: [] };
 const WALK_DIR = process.env.WALK_DIR;
 
 async function main() {

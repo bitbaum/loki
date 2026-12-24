@@ -20,6 +20,7 @@ import {
   readModelCommand,
   type ToolModelCatalog,
 } from "./model-catalog";
+import { MODEL_FAMILY } from "./model-family";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 /** Models named in `gemini --help`'s -m/--model entry. Empty when help names none. */
@@ -103,7 +104,7 @@ export const geminiAdapter: AgentAdapter = {
         "This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.",
       );
     const trustFlag = /--skip-trust\b/.test(help) ? " --skip-trust" : "";
-    const m = modelForTool(model, null, /^(?:gemini|gemma)-|^auto/i);
+    const m = modelForTool(model, null, MODEL_FAMILY.gemini);
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";
     // A restart continues the conversation by id (`gemini --resume <uuid>`).
     // It used to come back as a fresh session with the conversation gone.

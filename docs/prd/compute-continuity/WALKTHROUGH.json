@@ -1,11 +1,10 @@
 {
   "title": "What a person comes to do",
-  "intro": "Each path has the screen, every step, why the step exists, and what was removed so nobody reads or presses anything in vain. Paths marked Not built are here so they can be changed before they are. Figures on screens that are not built are examples.",
+  "intro": "Each path has the screen, every step, why the step exists, and what was removed so nobody reads or presses anything in vain. Paths marked Not built are here so they can be changed before they are. A number nobody measured says so beside it.",
   "paths": [
     {
       "id": "see-what-i-have",
       "title": "See what I have",
-      "status": "live",
       "item": "R930",
       "want": "I open Compute to answer one question: is everything I rely on working? I should know in two seconds, without reading a table.",
       "steps": [
@@ -161,7 +160,6 @@
     {
       "id": "add-my-computer",
       "title": "Add my own computer",
-      "status": "live",
       "item": "R932",
       "want": "I have a laptop and want Loki to work on it, so work is free and my files stay with me.",
       "steps": [
@@ -335,7 +333,6 @@
     {
       "id": "see-what-slowed-me",
       "title": "See what slowed me down",
-      "status": "live",
       "item": "R925",
       "want": "Work feels slow and I do not know why. I want the reason and the fix, not a chart to interpret.",
       "steps": [
@@ -416,7 +413,6 @@
     {
       "id": "understand-a-word",
       "title": "Understand a word",
-      "status": "live",
       "item": "R934",
       "want": "I meet a word I do not know: machine, model, Loki Cloud, GPU. I should never have to search the web for it.",
       "steps": [
@@ -504,7 +500,6 @@
     {
       "id": "be-told-what-i-need",
       "title": "Be told what I need",
-      "status": "proposal",
       "item": "R935",
       "want": "I do not want to study machines. I want Loki to look at how I work and say: this is holding you back, and this is the best way out for you.",
       "steps": [
@@ -581,7 +576,6 @@
     {
       "id": "choose-how-much-loki-decides",
       "title": "Choose how much Loki decides",
-      "status": "proposal",
       "item": "R928",
       "want": "Some people hand it all over. Some want nothing to leave their own machines. Some want no big company involved. One question should cover all of them.",
       "steps": [
@@ -645,7 +639,6 @@
     {
       "id": "let-loki-handle-it",
       "title": "Let Loki just handle it",
-      "status": "proposal",
       "item": "R936",
       "want": "I never want to think about this again. I have an idea and want to keep building.",
       "steps": [
@@ -714,7 +707,6 @@
     {
       "id": "lend-my-computer",
       "title": "Lend my computer",
-      "status": "proposal",
       "item": "R920",
       "want": "My computer sits idle most of the day. I would let others use it, free or for money, if it is safe and takes no effort.",
       "steps": [
@@ -786,7 +778,6 @@
     {
       "id": "they-said-yes",
       "title": "They said yes",
-      "status": "proposal",
       "item": "R943",
       "want": "I built a site for the bakery and showed it to them privately. They want it. I want it public today, without setting anything up.",
       "steps": [
@@ -869,7 +860,6 @@
     {
       "id": "it-needs-to-be-an-app",
       "title": "It needs to be an app",
-      "status": "proposal",
       "item": "R945",
       "want": "The bakery now wants online orders. The site has to remember things and take sign-ins. I want Loki to add only what that needs.",
       "steps": [
@@ -956,7 +946,6 @@
     {
       "id": "where-a-site-stands",
       "title": "See where every site stands",
-      "status": "proposal",
       "item": "R946",
       "want": "I have made sites for many people. I want to see in one look who has opened theirs, who answered, and who went quiet.",
       "steps": [
@@ -1049,7 +1038,6 @@
     {
       "id": "choose-where-checks-run",
       "title": "Choose where my checks run",
-      "status": "proposal",
       "item": "R949",
       "want": "I want to decide where my project's tests run, and change it in a second when something is down or slow.",
       "steps": [
@@ -1112,7 +1100,6 @@
     {
       "id": "waste-caught-live",
       "title": "Be told while it is being wasted",
-      "status": "proposal",
       "item": "R950",
       "want": "If something is burning time right now, I want to know now, in one sentence, with one press that stops it. Not in a report next week.",
       "steps": [

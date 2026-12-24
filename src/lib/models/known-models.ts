@@ -106,3 +106,21 @@ export function catalogRate(
     ? { inUsd: m.inPerM, outUsd: m.outPerM }
     : null;
 }
+
+/**
+ * The name of a model on somebody's key, wherever it is shown: the
+ * catalogue's own, however the vendor spells the id; else the family and
+ * version of a Claude id; else the id, which is then all anyone knows.
+ */
+export function keyModelName(
+  vendor: string,
+  id: string,
+  models: readonly (Pick<StoreModel, "id" | "model" | "name"> & { vendor?: string | null })[],
+): string {
+  const hit =
+    models.find((m) => m.id === id || (m.vendor === vendor && m.model === id)) ??
+    models.find((m) => !m.model.includes(":") && key(m.model) === key(id));
+  if (hit) return hit.name;
+  const label = modelLabel(id.replace(/\./g, "-"));
+  return /^claude-/i.test(id) ? label : id;
+}

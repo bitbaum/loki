@@ -17,9 +17,9 @@ type Form = "site" | "add" | null;
  * The /projects page's ONE primary action (design reset rule 5): a round `+`
  * that asks how the new project comes in. Three doors (redesign PRD 6.4,
  * sheet `u-new-project-*`): from GitHub, a folder on a computer, from
- * scratch. Each says what it needs. The first two were reachable only from
- * the empty Home screen; from scratch is the form that was "Add an existing
- * project".
+ * scratch. Each says what it needs. Each opens
+ * its own page. The small form with a name only is for the deep link that
+ * carries a name already (`autoOpen`).
  *
  * "Build a site for someone" is a fourth row for an account the fleet builds
  * sites for (lib/execution-access); nobody else is offered it, because that
@@ -36,7 +36,7 @@ export function NewProjectChooser({
   canBuildSite: boolean;
   /** The access code the owner chose last time, for "Build a site". */
   savedCode?: string;
-  /** /projects?new=1 — open "Add" straight away (OrangeCat's deep link). */
+  /** /projects?new=1 — open the name form straight away (OrangeCat's deep link). */
   autoOpen?: boolean;
   initialName?: string;
   initialDescription?: string;
@@ -100,7 +100,7 @@ export function NewProjectChooser({
                 secondary={folderNeeds}
               />
               <ListRow
-                onClick={() => pick("add")}
+                href="/control/new-from-scratch"
                 icon={Sparkles}
                 title="From scratch"
                 secondary="Say what to build · nothing to connect"

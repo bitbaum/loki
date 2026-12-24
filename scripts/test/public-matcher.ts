@@ -85,6 +85,9 @@ for (const p of [
   // The waitlist while sign-ups are closed: a refused sign-in (an OAuth
   // callback, a link) is sent here signed out, and must not bounce to /sign-in.
   // (Next matches the pathname; the query string is never part of it.)
+  // The link in a mail that stops that kind of mail: no sign-in.
+  "/unsubscribe",
+  "/api/unsubscribe",
   "/waitlist",
   "/waitlist/confirm",
   "/waitlist/leave",
@@ -95,7 +98,14 @@ for (const p of [
   check(`${p} stays public`, !isProtected(p));
 }
 // The waitlist exemption is that word, not a prefix of others.
-for (const p of ["/waitlistx", "/waitlists/admin", "/api/waitlistadmin"]) {
+for (const p of [
+  "/unsubscribex",
+  "/unsubscribe/x",
+  "/api/unsubscribe/x",
+  "/waitlistx",
+  "/waitlists/admin",
+  "/api/waitlistadmin",
+]) {
   check(`${p} still requires a session`, isProtected(p));
 }
 

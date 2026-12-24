@@ -6,6 +6,8 @@
  * or waits for a yes; Grok is last and always waits. Pure.
  */
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
+import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
+import { byRoom } from "@/lib/agents/tool-order";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
 
 export type HandoffMachine = {
@@ -22,6 +24,8 @@ export type HandoffTarget = {
   machineName: string;
   /** Another machine than the one the work is on: only pushed work goes along. */
   moves: boolean;
+  /** It charges for each use there: only with a yes. */
+  billed?: boolean;
 };
 
 export type HandoffPlan =
@@ -33,8 +37,9 @@ export type HandoffFrom = {
   fromTool: string;
   fromMachine: HandoffMachine["id"];
   machines: readonly HandoffMachine[];
-  /** The person's order of AI tools, best first. */
-  order: readonly string[];
+  /** The person's order of AI tools, best first; null when they never set
+   *  one: the tool with the most of its limit left is then first. */
+  order: readonly string[] | null;
 };
 
 /**
@@ -45,9 +50,13 @@ export type HandoffFrom = {
 export function handoffOptions(
   input: HandoffFrom & { sameTool?: boolean },
 ): { last: boolean; target: HandoffTarget }[] {
-  const rank = (tool: string) => {
-    const at = input.order.indexOf(tool);
-    return at < 0 ? input.order.length : at;
+  const rankOn = (tools: readonly LaunchToolView[]) => {
+    const order =
+      input.order ?? byRoom(AGENT_FALLBACK_ORDER, (id) => tools.find((t) => t.id === id));
+    return (tool: string) => {
+      const at = order.indexOf(tool);
+      return at < 0 ? order.length : at;
+    };
   };
   const last = (t: LaunchToolView) => t.lastResort || NEVER_AUTOMATIC.has(t.id);
   const here = [...input.machines].sort(
@@ -56,8 +65,9 @@ export function handoffOptions(
   return (
     here
       .filter((m) => m.online)
-      .flatMap((m) =>
-        m.tools
+      .flatMap((m) => {
+        const rank = rankOn(m.tools);
+        return m.tools
           .filter(
             (t) =>
               t.startable &&
@@ -72,9 +82,10 @@ export function handoffOptions(
               machine: m.id,
               machineName: m.name,
               moves: m.id !== input.fromMachine,
+              ...(t.billed ? { billed: true } : {}),
             },
-          })),
-      )
+          }));
+      })
       // A tool of last resort here comes after any other tool elsewhere.
       .sort((a, b) => Number(a.last) - Number(b.last))
   );
@@ -85,7 +96,7 @@ export function planHandoff(input: HandoffFrom & { policy: SwitchPolicy }): Hand
   const automatic = options.find(
     ({ last, target }) =>
       !last &&
-      maySwitchAutomatically(input.policy, { tool: target.tool }) &&
+      maySwitchAutomatically(input.policy, { tool: target.tool, billed: target.billed }) &&
       // Another machine is a second switch, with its own answer.
       (!target.moves || maySwitchAutomatically(input.policy, { machine: target.machine })),
   );
@@ -98,7 +109,9 @@ export function planHandoff(input: HandoffFrom & { policy: SwitchPolicy }): Hand
     target: first.target,
     why: first.last
       ? `${first.target.toolName} is the only one left, and it is never switched to by itself.`
-      : "Your switching policy asks before this change.",
+      : first.target.billed
+        ? `${first.target.toolName} runs on a key there, so its maker charges for each use.`
+        : "Your switching policy asks before this change.",
   };
 }
 

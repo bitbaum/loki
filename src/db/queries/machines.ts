@@ -1,5 +1,6 @@
+import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import type { MachineInfo } from "@/lib/machine-info";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { machines, type MachineRow } from "@/db/schema";
 
@@ -11,13 +12,15 @@ export async function seeMachine(input: {
   seenAt: Date;
   runnerVersion?: string;
   info?: MachineInfo;
+  aiTools?: ProviderInventoryEntry[];
 }): Promise<void> {
-  const { userId, machineId, channel, seenAt, runnerVersion, info } = input;
+  const { userId, machineId, channel, seenAt, runnerVersion, info, aiTools } = input;
   const seen = {
     channel,
     lastSeenAt: seenAt,
     ...(runnerVersion ? { runnerVersion } : {}),
     ...(info ? { info, name: info.hostname } : {}),
+    ...(aiTools ? { aiTools } : {}),
   };
   await db
     .insert(machines)
@@ -32,4 +35,14 @@ export async function listMachines(userId: string): Promise<MachineRow[]> {
     .where(eq(machines.userId, userId))
     .orderBy(desc(machines.lastSeenAt))
     .limit(100);
+}
+
+/** One machine of this account, or null: another account's id finds nothing. */
+export async function getOwnMachine(userId: string, machineId: string): Promise<MachineRow | null> {
+  const [row] = await db
+    .select()
+    .from(machines)
+    .where(and(eq(machines.userId, userId), eq(machines.machineId, machineId)))
+    .limit(1);
+  return row ?? null;
 }

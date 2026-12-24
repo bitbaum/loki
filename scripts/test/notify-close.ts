@@ -150,10 +150,10 @@ function runTests(): void {
     );
   });
 
-  check("a failed run links to the project in Control; a success has no button", () => {
+  check("a failed run links to its project; a success has no button", () => {
     const failed = runCloseButtons({ projectKey: "loki", outcome: "error" });
     assert(failed.length === 1 && failed[0].length === 1, "one button for a failure");
-    assert(failed[0][0].url.endsWith("/control?focus=loki"), `url: ${failed[0][0].url}`);
+    assert(failed[0][0].url.endsWith("/projects?project=loki"), `url: ${failed[0][0].url}`);
     assert(
       runCloseButtons({ projectKey: "loki", outcome: "success" }).length === 0,
       "none on success",

@@ -12,6 +12,8 @@ export function useToolSignIn(
   tool: string,
   machineId: "cloud" | "local" | undefined,
   done: () => void,
+  /** Which of the person's computers, when it is one of several. */
+  computer?: string,
 ) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -25,7 +27,11 @@ export function useToolSignIn(
       const r = await fetch("/api/control/providers/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider: tool, channel: machineId }),
+        body: JSON.stringify({
+          provider: tool,
+          channel: machineId,
+          ...(computer ? { computer } : {}),
+        }),
       });
       const j = (await r.json().catch(() => null)) as { error?: string; resultUrl?: string } | null;
       if (!r.ok || !j?.resultUrl) return setNote(j?.error ?? C.tools.signInFailed);
@@ -80,7 +86,7 @@ export function ToolSignInSteps({
           )}
           {signIn.link.url && (
             <a
-              className="ui-btn-primary min-h-9 px-3"
+              className="ui-btn-primary min-h-11 px-3"
               href={signIn.link.url}
               target="_blank"
               rel="noreferrer"

@@ -28,7 +28,8 @@ import {
 } from "@/db/queries/alerts";
 import { mergeNoticeMeta, findPendingDecisionNotices, type NoticeMeta } from "@/db/queries/notices";
 import { getUserById } from "@/db/queries/users";
-import { decisionMailTemplate, sendEmailFire } from "@/lib/email";
+import { decisionMailTemplate } from "@/lib/email";
+import { sendListMail } from "@/lib/mail/list-mail";
 import { pushToUser } from "@/lib/push-fanout";
 import { deliverNotice } from "@/lib/notify/deliver";
 import type { NoticeRequest } from "@/lib/notify/policy";
@@ -78,13 +79,19 @@ export async function deliverDecision(
   if (reached.length === 0) {
     const user = await getUserById(userId).catch(() => null);
     if (user?.email) {
-      const mail = decisionMailTemplate({
-        subject: emailSubject,
-        lines: [n.title, ...(n.body ? [n.body] : [])],
-        buttons: n.actions.map((a) => ({ label: a.label, url: a.url })),
-      });
-      sendEmailFire(user.email, mail.subject, mail.html, mail.text);
-      reached.push("email");
+      const sent = await sendListMail({
+        userId,
+        to: user.email,
+        list: "decisions",
+        build: (unsubscribeUrl) =>
+          decisionMailTemplate({
+            subject: emailSubject,
+            lines: [n.title, ...(n.body ? [n.body] : [])],
+            buttons: n.actions.map((a) => ({ label: a.label, url: a.url })),
+            unsubscribeUrl,
+          }),
+      }).catch(() => false);
+      if (sent) reached.push("email");
     }
   }
 
@@ -129,8 +136,8 @@ async function raiseNoChannel(userId: string, feedbackId: string): Promise<void>
       severity: "warning",
       title: noChannelTitle(ids.length),
       description:
-        "Push, Telegram and email did not reach you. They are on Home under Needs you; turn on a channel in Settings.",
-      actionUrl: "/",
+        "Push, Telegram and email did not reach you. They are in the Inbox; turn on a channel in Settings.",
+      actionUrl: "/inbox/reports",
       metadata: { feedbackIds: ids },
     },
     {

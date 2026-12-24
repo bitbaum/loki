@@ -105,6 +105,23 @@ export function knownMachines(rows: readonly Row[], now: number): KnownMachine[]
 }
 
 /**
+ * Which of an account's computers the full report came from. The report names
+ * no id, only the computer's own name; two of one name are told apart by who
+ * spoke last, which is whose report it is.
+ */
+export function mainMachine(
+  known: readonly KnownMachine[],
+  reportedName: string | null,
+): KnownMachine | null {
+  const same = known.filter((m) => m.name !== null && m.name === reportedName);
+  return (
+    [...same].sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))[0] ??
+    known.find((m) => m.legacy) ??
+    null
+  );
+}
+
+/**
  * May this computer take this command (R915)? A command that names no
  * computer is for any of them; one that names a computer is for that one
  * alone. The claim query says the same in SQL (db/queries/pending-commands).

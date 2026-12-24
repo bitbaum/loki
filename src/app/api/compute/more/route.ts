@@ -8,6 +8,7 @@ import {
   marketplaceOpen,
 } from "@/lib/compute/marketplace-flags";
 import { listOffers, listPerks } from "@/db/queries/compute-marketplace";
+import { computerSharingOpen } from "@/lib/machines/shares";
 import { perkAdvice } from "@/lib/compute/perks";
 
 export async function GET() {
@@ -32,6 +33,7 @@ export async function GET() {
     },
     salesOpen: computeSalesAreOpen(),
     marketplaceOpen: marketplaceOpen(),
+    sharingOpen: computerSharingOpen(),
     listingBlocked: listingBlockedCopy(),
     lokiCloud: LOKI_CLOUD_OFFERS.map((offer) => ({
       ...offer,

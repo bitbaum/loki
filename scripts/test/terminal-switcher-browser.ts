@@ -121,29 +121,22 @@ async function main() {
         /Open now .*The checkout Claude · model unknown · Asking you It stopped to ask you something\./,
       );
       assert.ok(await list.getByRole("img", { name: "g-laptop" }).first().isVisible());
-      // Ended ones are one press away, with the folder that tells them apart.
+      // Ended ones are one press away; the folder waits behind the title (session-row.ts).
       await list.getByRole("button", { name: "Earlier · 1" }).click();
       const earlier = list.getByRole("region", { name: "Earlier sessions" });
       assert.match(
         (await earlier.innerText()).replace(/\s+/g, " "),
-        /Receipts by mail.* Claude · …\/corner-shop\/22222222 .* Resume/,
+        /Receipts by mail.* Claude .*Resume.*reason not recorded/,
       );
-      // Started outside Loki: closed, listed as reported, nothing to press.
+      // Started outside Loki: closed, listed as reported, and each can be read.
       const outside = list.locator("details");
       assert.equal(await outside.getByText("weekly notes").isVisible(), false);
       await outside.getByText("Started outside Loki · 2").click();
       const theirs = (await outside.innerText()).replace(/\s+/g, " ");
       assert.match(theirs, /weekly notes Claude · model unknown · Working/);
       assert.match(theirs, /Codex · model unknown · Ready/);
-      assert.match(
-        theirs,
-        /Listed as their AI tool reports them\. They cannot be opened here yet\./,
-      );
-      assert.equal(
-        await outside.getByRole("button").count(),
-        0,
-        "no button on a session Loki cannot open",
-      );
+      assert.match(theirs, /Listed as their AI tool reports them\. You can read them here\./);
+      assert.equal(await outside.getByRole("button").count(), 2, "each one opens its conversation");
       // A long folder is cut at its start, so the worktree's own name shows; nothing scrolls sideways.
       assert.equal(
         await page.evaluate(

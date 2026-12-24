@@ -80,6 +80,8 @@ export const AUTO_MODE = {
   staleReadingMs: 6 * 60 * 60_000,
   /** Evidence moves the score only from this many results per class (proposal). */
   minEvidence: 5,
+  /** What a limit nobody could read counts as: never plenty, never empty. */
+  unknownRoom: 0.3,
   /** A reset this close counts as "would otherwise go unused". */
   resetSoonMs: 24 * 60 * 60_000,
   /** A running item changes choice only past this margin (proposal). */
@@ -241,7 +243,7 @@ function score(c: Candidate, input: RouterInput): ScoreParts {
   let quota: number;
   if (q.state === "unknown" || q.remaining === null) {
     // Unknown is never plenty: it scores below any known share above a third.
-    quota = 0.3;
+    quota = AUTO_MODE.unknownRoom;
   } else {
     const reserve = input.rules.reserve[c.model] ?? 0;
     const usable = Math.max(0, q.remaining - reserve);

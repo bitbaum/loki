@@ -259,6 +259,8 @@ export async function launchAgentPty(
     permission: opts.permission,
     startedAt: Date.now(),
   });
+  // On every screen now, not with the next heartbeat minutes later.
+  void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
   const gen = rememberTab({
     tab,
     dir: effectiveDir,

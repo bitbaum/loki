@@ -7,7 +7,7 @@
 import { getUserPreferences } from "@/db/queries/user-preferences";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
-import { parseProviderOrder, preferredProviderOrder } from "@/lib/provider-switch";
+import { savedProviderOrder } from "@/lib/provider-switch";
 import { baseProjectKey } from "@/lib/run-tab";
 import { findSession } from "@/lib/session-index-load";
 import { handoffOptions, type HandoffMachine, type HandoffTarget } from "./plan";
@@ -52,7 +52,7 @@ export async function carryOnOptions(
     fromMachine: session.machine,
     // Only machines that have the project, or can fetch it.
     machines: machines.filter((m) => project && projectDirOn(m.id, project)),
-    order: preferredProviderOrder(parseProviderOrder(prefs?.agentOrder ?? null)),
+    order: savedProviderOrder(prefs?.agentOrder),
     sameTool: true,
   });
   return { ok: true, options: options.map((o) => o.target) };

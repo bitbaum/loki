@@ -11,8 +11,14 @@ import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { modelNews, modelTitle } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { buildLaunchMachine } from "@/lib/agents/launch-options";
+import { withEachComputer } from "@/lib/agents/launch-computers";
+import { listMachines } from "@/db/queries/machines";
 
-export async function loadLaunchMachines(userId: string) {
+export async function loadLaunchMachines(
+  userId: string,
+  /** `eachComputer`: a person's computers one by one, not as one "local". */
+  { eachComputer = false }: { eachComputer?: boolean } = {},
+) {
   const [snapshots, presence, access, turnedOn, prefs] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
@@ -61,6 +67,15 @@ export async function loadLaunchMachines(userId: string) {
         allowed: true,
         turnedOn,
       }),
+    );
+  }
+
+  if (eachComputer) {
+    const rows = await listMachines(userId).catch(() => []);
+    machines.splice(
+      0,
+      machines.length,
+      ...withEachComputer(machines, rows, { turnedOn, timeZone }),
     );
   }
 

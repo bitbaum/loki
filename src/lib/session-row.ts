@@ -6,7 +6,7 @@
  */
 import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
-import { sessionPlaceLine, earlierSessionStatus } from "@/lib/session-list-display";
+import { earlierSessionStatus } from "@/lib/session-list-display";
 import { sessionNow } from "@/lib/session-now";
 import { sessionToolLine } from "@/lib/session-place";
 
@@ -50,7 +50,8 @@ export function sessionRowWords(
   if (isEndedRow(s)) {
     const known = s.provider ? sessionToolLine(s).replace(" · model unknown", "") : null;
     return {
-      meta: [known, sessionPlaceLine(s)].filter(Boolean).join(" · "),
+      // Its folder is one tap away (SessionRow): a path tells most people nothing.
+      meta: [known, s.branch?.trim()].filter(Boolean).join(" · "),
       note: earlierSessionStatus(s, now, timeZone).reason,
     };
   }

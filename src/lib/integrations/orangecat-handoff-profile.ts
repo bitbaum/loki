@@ -11,6 +11,7 @@
 
 import { upsertEntityAttribute } from "@/db/queries/utils";
 import { applyProjectProfile, extractProjectProfile } from "@/lib/project-brief";
+import { SOURCE_ORANGECAT } from "@/lib/project-signals";
 import { handoffAttributes, type OrangeCatBuildIntent } from "./orangecat-build-intent";
 
 export async function fillProfileFromHandoff(
@@ -30,7 +31,10 @@ export async function fillProfileFromHandoff(
     // overwrite a stated fact with an inferred one.
     delete profile.status;
     delete profile.next_step;
-    await applyProjectProfile(userId, entityId, profile, { onlyMissing: true });
+    await applyProjectProfile(userId, entityId, profile, {
+      onlyMissing: true,
+      writtenBy: SOURCE_ORANGECAT,
+    });
   } catch {
     // Groq unavailable or rate-limited: the stated fields are already written.
   }

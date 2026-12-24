@@ -135,7 +135,7 @@ check("a window with failures never opens by celebrating", () => {
   const line = activityHeadline({ ...base, attention: 1, shipped: 9, projects: 4 });
   assert.ok(!line.startsWith("9"), line);
   // Plain: no "anyway" scolding the shipped work (2026-11-12).
-  assert.ok(line.endsWith("— and 9 tasks shipped."), line);
+  assert.ok(line.endsWith(". 9 tasks shipped."), line);
 });
 
 check("a clean window leads with what shipped", () => {

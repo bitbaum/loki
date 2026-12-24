@@ -11,6 +11,7 @@ import {
 } from "@/config/waitlist";
 import { postJson } from "@/lib/api/fetch";
 import { PAUSED_LINE } from "@/lib/public-story";
+import { rememberVisitor, useVisitor } from "@/lib/visitor-memory";
 
 /**
  * The landing's one action while sign-ups are paused (redesign PRD 6.1.1,
@@ -22,6 +23,9 @@ import { PAUSED_LINE } from "@/lib/public-story";
  * after. The privacy line is under it because an email is collected here:
  * the sheet does not draw it, the rule (config/waitlist) does not allow
  * leaving it out.
+ *
+ * A browser that already joined, or that has signed in before, is told so and
+ * not asked again (lib/visitor-memory). The form stays one tap away.
  */
 export function HeroWaitlist({
   demo = false,
@@ -39,6 +43,8 @@ export function HeroWaitlist({
   const [trap, setTrap] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
+  const visitor = useVisitor();
+  const [askAnyway, setAskAnyway] = useState(false);
   const privacy = WAITLIST_PRIVACY_LINE.en;
 
   async function submit(e: React.FormEvent) {
@@ -57,6 +63,7 @@ export function HeroWaitlist({
         return;
       }
       setState("sent");
+      rememberVisitor("asked");
     } catch {
       setError(COPY.failedOffline);
       setState("idle");
@@ -68,6 +75,35 @@ export function HeroWaitlist({
       <div className="ui-hero-waitlist" role="status">
         <p className="ui-hero-waitlist-sent">{COPY.sentTitle}</p>
         <p className="ui-hero-waitlist-note">{COPY.sentBody}</p>
+      </div>
+    );
+  }
+
+  if (visitor && !askAnyway) {
+    const [title, body] = {
+      asked: [COPY.sentTitle, COPY.askedBody],
+      listed: [COPY.confirmedTitle, COPY.confirmedBody],
+      account: [COPY.welcomeBack, COPY.welcomeBackBody],
+    }[visitor];
+    return (
+      <div className="ui-hero-waitlist">
+        <p className="ui-hero-waitlist-sent">{title}</p>
+        <p className="ui-hero-waitlist-note">{body}</p>
+        {visitor === "account" && (
+          <Link href={ROUTES.SIGN_IN} className="ui-public-cta-lg">
+            {COPY.signIn}
+          </Link>
+        )}
+        <p className="ui-hero-waitlist-links">
+          <button type="button" className="ui-public-text-link" onClick={() => setAskAnyway(true)}>
+            {visitor === "account" ? COPY.submit : COPY.otherEmail}
+          </button>
+          {visitor !== "account" && !closing && (
+            <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
+              {COPY.haveAccount} {COPY.signIn}
+            </Link>
+          )}
+        </p>
       </div>
     );
   }

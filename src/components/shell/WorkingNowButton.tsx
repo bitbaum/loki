@@ -35,14 +35,8 @@ export function WorkingNowButton() {
       title={label}
     >
       <MonitorPlay className="h-5 w-5" aria-hidden="true" />
-      {/* One working: a green dot. More: the count, in the same corner. */}
-      {only ? (
-        <span className="ui-topbar-btn-dot ui-dot-positive" aria-hidden="true" />
-      ) : (
-        <span className="ui-topbar-btn-count" aria-hidden="true">
-          {count > 9 ? "9+" : count}
-        </span>
-      )}
+      {/* A dot, not a number: the only number up here is what waits for the person. */}
+      <span className="ui-topbar-btn-dot ui-dot-positive" aria-hidden="true" />
     </Link>
   );
 }

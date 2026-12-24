@@ -223,6 +223,58 @@ function runForTab(tab: string, runs: readonly IndexRun[]): IndexRun | null {
   );
 }
 
+/** One row per session the person runs themselves, as its tool's hook told it. */
+function hookRows(
+  hooks: readonly IndexHookSession[],
+  liveFolders: ReadonlySet<string>,
+): SessionRecord[] {
+  return hooks
+    .filter((hook) => !liveFolders.has(hook.cwd))
+    .map((hook) => ({
+      id: `hook:${hook.sessionId}`,
+      tab: null,
+      projectKey: hook.projectKey,
+      machine: "local",
+      folder: hook.cwd,
+      provider: hook.agent,
+      origin: "hook_reported",
+      liveness: "ended_resumable",
+      state: hook.endedAt === null ? "working" : "idle",
+      waitingReason: null,
+      title: null,
+      model: null,
+      effort: null,
+      runId: null,
+      sessionId: hook.sessionId,
+      lastActivityAt: iso(hook.updatedAt),
+      lastOutputAt: null,
+      children: null,
+      heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
+    }));
+}
+
+/**
+ * A run that reported work after its machine last sent its list of sessions is
+ * open, though it is not on that list yet. A computer sends the list every five
+ * minutes at worst, and until then a session that was busy working was listed as
+ * ended, with a button to start it again (24 Dec 2026).
+ */
+function openSinceLastList(
+  run: IndexRun,
+  machine: string,
+  snapshots: readonly IndexSnapshot[],
+  now: number,
+): boolean {
+  const heard = run.lastProgressAt;
+  if (run.finishedAt || !heard) return false;
+  const snap = snapshots.find((s) => s.channel === machine);
+  return Boolean(
+    snap?.observedAt && isHeartbeatFresh(snap.observedAt, now) && heard > snap.observedAt,
+  );
+}
+
 export function buildSessionIndex(input: {
   snapshots: readonly IndexSnapshot[];
   runs: readonly IndexRun[];
@@ -323,8 +375,13 @@ export function buildSessionIndex(input: {
         (st) =>
           lower(st.tab) === lower(run.sessionTab!) && Date.parse(st.at) >= run.startedAt.getTime(),
       );
+    const open = openSinceLastList(run, machine, input.snapshots, now);
+    if (open) {
+      liveKeys.add(lower(run.sessionTab));
+      if (run.folder) liveFolders.add(run.folder);
+    }
     const { state } = sessionStateOf({
-      live: false,
+      live: open,
       run: {
         finished: run.finishedAt !== null,
         outcome: run.outcome,
@@ -340,7 +397,7 @@ export function buildSessionIndex(input: {
       folder: run.folder,
       provider: run.adapter,
       origin: "loki_pty",
-      liveness: resumable ? "ended_resumable" : "ended",
+      liveness: open ? "live_pty" : resumable ? "ended_resumable" : "ended",
       state,
       waitingReason: null,
       title: run.title,
@@ -483,33 +540,7 @@ export function buildSessionIndex(input: {
 
   // CLI sessions the person runs themselves, reported by the CLI's hooks.
   // One that sits in a live Loki PTY's folder is that PTY, not a second row.
-  for (const hook of input.hookSessions ?? []) {
-    if (liveFolders.has(hook.cwd)) continue;
-    const open = hook.endedAt === null;
-    out.push({
-      id: `hook:${hook.sessionId}`,
-      tab: null,
-      projectKey: hook.projectKey,
-      machine: "local",
-      folder: hook.cwd,
-      provider: hook.agent,
-      origin: "hook_reported",
-      liveness: "ended_resumable",
-      state: open ? "working" : "idle",
-      waitingReason: null,
-      title: null,
-      model: null,
-      effort: null,
-      runId: null,
-      sessionId: hook.sessionId,
-      lastActivityAt: iso(hook.updatedAt),
-      lastOutputAt: null,
-      children: null,
-      heavyLockSince: null,
-      heavyLockWaitSince: null,
-      keptOpen: null,
-    });
-  }
+  out.push(...hookRows(input.hookSessions ?? [], liveFolders));
 
   // What each machine itself reports (PRD 6.5.1 point 5): the AI tools' own
   // lists and their processes. It names and corrects what is already here,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import type { DevLogEntry } from "@/db/schema/user-projects";
-import { projectChangelog } from "@/lib/project-changelog";
+import { changeAnchor, projectChangelog } from "@/lib/project-changelog";
 import { AI_TOOL_NAMES } from "@/lib/project-sessions";
 
 /** A co-author line names an AI tool by one of these words. */
@@ -27,9 +27,12 @@ const DAY = new Intl.DateTimeFormat("en-GB", {
 export function ProjectChangelog({
   dossier,
   runHref,
+  planHref,
 }: {
   dossier: ProjectDossier;
   runHref?: (runId: string) => string;
+  /** The project's plan, for the items a change carries. */
+  planHref?: string;
 }) {
   const { entries, more } = projectChangelog({
     commits: dossier.commits,
@@ -63,12 +66,19 @@ export function ProjectChangelog({
           const body = (
             <>
               <span className="ui-pchange-when">{DAY.format(new Date(entry.at))}</span>
-              <span className="ui-pchange-text">{entry.text}</span>
+              <span className="ui-pchange-text">
+                {entry.text}
+                {planHref && entry.items.length > 0 && (
+                  <a href={planHref} className="ui-section-link ml-2">
+                    {entry.items.join(", ")}
+                  </a>
+                )}
+              </span>
               {entry.by && <span className="ui-pchange-by">{entry.by}</span>}
             </>
           );
           return (
-            <li key={entry.key}>
+            <li key={entry.key} id={entry.pr ? changeAnchor(entry.pr) : undefined}>
               {entry.runId && runHref ? (
                 <Link
                   href={runHref(entry.runId)}

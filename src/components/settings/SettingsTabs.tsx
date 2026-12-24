@@ -20,8 +20,8 @@ import { PrivacySettings } from "./PrivacySettings";
 import { LocationSettings } from "./LocationSettings";
 import { VoiceSettings } from "./VoiceSettings";
 import { AiBudgetSettings } from "./AiBudgetSettings";
-import { AiQuotaSettings } from "./AiQuotaSettings";
-import { AiFleetSettings } from "./AiFleetSettings";
+import { Section } from "@/components/ui/section-heading";
+import { SignupsSwitch } from "@/components/admin/SignupsSwitch";
 import { OwnModelSettings } from "./OwnModelSettings";
 import { BuildEngineChoice } from "./BuildEngineChoice";
 import { ProviderOrderSettings } from "./ProviderOrderSettings";
@@ -406,8 +406,9 @@ export function SettingsTabs({
                   chevron
                 />
               </List>
-              <AiFleetSettings />
-              <AiQuotaSettings />
+              <Section title="Sign-ups">
+                <SignupsSwitch />
+              </Section>
             </div>
           )}
         </div>

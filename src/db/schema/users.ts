@@ -19,6 +19,9 @@ export const users = pgTable("users", {
   username: text("username").unique(),
   passwordHash: text("password_hash"),
   isDefault: boolean("is_default").default(false),
+  /** Anyone may open /u/<username>. Off until the owner turns it on, on that
+   *  page (redesign PRD R24; lib/profile-visibility.ts). */
+  profilePublic: boolean("profile_public").default(false).notNull(),
   /** A private builder on Loki's cloud: this account's own Linux user, home
    *  and runner unit on the box (scripts/hetzner/new-tenant.sh), reconciled
    *  from this flag. Grants cloud BUILDING only — never the founder's fleet

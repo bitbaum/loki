@@ -11,6 +11,9 @@ never values); `open signups` writes `LOKI_SIGNUPS_OPEN=true` to the box's app
 env and restarts the app; `close signups` removes the line. The run is the
 record of who opened it and when.
 
+Since R16 the owner also has a switch in Business › People. Once it was used,
+its answer wins and the workflow changes nothing; each use is written down.
+
 ## Environment (box app env)
 
 | Variable | Value | Why |

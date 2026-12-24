@@ -2,10 +2,7 @@
 
 // Bulk-import GitHub repos as Loki projects.
 //
-// Lives under /control/ so the AppShell + auth gate + onboarding redirect
-// behave consistently. Reached either from the /control empty state
-// ("Import from GitHub" CTA) or from a "Add more from GitHub" link once
-// projects already exist.
+// The "From GitHub" way in of New project (NewProjectChooser).
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,19 +37,18 @@ export default function ImportFromGithubPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? `Import failed (HTTP ${res.status})`);
+        setError(body.error ?? "Nothing was imported. Try again.");
         setImporting(false);
         return;
       }
       const data = (await res.json()) as BulkResponse;
       setResult(data);
-      // If everything landed cleanly, jump to /control. Otherwise stay on
-      // this page so the user can see what was skipped.
+      // All in: go and see them. Otherwise stay and say what was skipped.
       if (data.skipped.length === 0) {
-        router.push("/inbox");
+        router.push(NAV.projects.href);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
+    } catch {
+      setError("Loki could not be reached. Check your connection and try again.");
     } finally {
       setImporting(false);
     }
@@ -73,8 +69,8 @@ export default function ImportFromGithubPage() {
           <div className="ui-tag-warning p-3 rounded-md text-sm">
             Imported {result.created.length} project{result.created.length === 1 ? "" : "s"}.
             Skipped {result.skipped.length}: {result.skipped.map((s) => s.reason).join(", ")}.{" "}
-            <Link href={NAV.control.href} className="underline">
-              Go to {NAV.control.label} →
+            <Link href={NAV.projects.href} className="underline">
+              See your projects
             </Link>
           </div>
         )}
@@ -98,8 +94,8 @@ export default function ImportFromGithubPage() {
         />
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-          <Link href="/inbox" className="ui-btn-ghost">
-            Skip for now
+          <Link href={NAV.projects.href} className="ui-btn-ghost">
+            Cancel
           </Link>
           <button
             type="button"

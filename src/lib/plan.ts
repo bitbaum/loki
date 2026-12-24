@@ -1,4 +1,5 @@
 import type { Plan } from "@/db/schema/users";
+import { engineUsdInForce } from "@/lib/owner-settings/live";
 
 export const PLAN_LIMITS = {
   projects: {
@@ -53,9 +54,13 @@ export const PLAN_LIMITS = {
   },
 } satisfies Record<string, Record<Plan, number>>;
 
-/** Engine time one paid pass of this plan includes, in USD. 0 = none. */
+/**
+ * Engine time one paid pass of this plan includes, in USD. 0 = none. The
+ * owner's change in Business wins over the figure above; a pass already paid
+ * keeps the time it was granted, on its own key.
+ */
 export function planEngineUsd(plan: Plan): number {
-  return PLAN_LIMITS.engineUsdPerPass[plan];
+  return engineUsdInForce(plan, PLAN_LIMITS.engineUsdPerPass[plan]);
 }
 
 /**

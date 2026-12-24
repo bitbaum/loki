@@ -27,6 +27,7 @@ import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
 import { baseProjectKey } from "@/lib/run-tab";
 import { listLevelChanges } from "@/db/queries/control-audit-events";
+import { sessionNames } from "@/db/queries/desk";
 import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
@@ -66,13 +67,14 @@ export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects, starts, levels] = await Promise.all([
+  const [snapshots, runs, hooks, projects, starts, levels, names] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
     getUserProjects(userId).catch(() => []),
     listWaitingStarts(userId, now).catch(() => []),
     listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
+    sessionNames(userId).catch(() => null),
   ]);
   const projectFolders = projectFoldersByMachine(projects);
   const foldersOn = (machine: string): Readonly<Record<string, string>> =>
@@ -228,6 +230,8 @@ export async function loadSessionIndex(
     .map((s) => waitingStartRow(s));
   return [...recovered, ...waiting].map((r) => ({
     ...r,
+    // The name a person gave it is its name in every list, on every device.
+    title: (r.tab && names?.[r.machine === "local" ? "local" : "cloud"][r.tab]) || r.title,
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
     budget: budgetOf(r),

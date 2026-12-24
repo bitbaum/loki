@@ -1,3 +1,4 @@
+import { keyModelName } from "@/lib/models/known-models";
 import {
   CUSTOM_VENDOR_ID,
   vendorById,
@@ -65,7 +66,9 @@ export async function routingFor(userId: string): Promise<RoutingView> {
   const valid = overrides.filter((o) => held.has(o.vendor));
   const picks = resolvePicks(autoPicks(candidates), valid).map((p) => ({
     ...p,
-    name: candidates.find((c) => c.vendor === p.vendor && c.model === p.model)?.name ?? p.model,
+    name:
+      candidates.find((c) => c.vendor === p.vendor && c.model === p.model)?.name ??
+      keyModelName(p.vendor, p.model, catalog?.models ?? []),
   }));
   return {
     stance: prefs.modelStance,

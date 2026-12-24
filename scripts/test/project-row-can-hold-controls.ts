@@ -114,7 +114,7 @@ check("the line: broken, then busy, then waiting on you, then how it is", () => 
   const quiet = projectListLine(base, { runNow: "quiet" }).text;
   assert(/^Went quiet/.test(quiet), `a run that started and went silent said ${quiet}`);
   const never = projectListLine(base, { runNow: "stalled" }).text;
-  assert(/^Didn't start/.test(never), `a run nobody took said ${never}`);
+  assert(/^It did not start/.test(never), `a run nobody took said ${never}`);
   const notes = projectListLine(base, { newNotes: 3 });
   assert(
     notes.text === "Needs you: 3 notes" && notes.tone === "warning",
@@ -128,6 +128,15 @@ check("the line: broken, then busy, then waiting on you, then how it is", () => 
   assert(worked.text === "Not live yet", `worked said ${worked.text}`);
   const paused = projectListLine({ ...base, attrs: { status: "paused" } }, {});
   assert(paused.text === "Paused" && paused.tone === null, `paused said ${paused.text}`);
+});
+
+check("a start that waits says so, with its place; only one that failed asks for you", () => {
+  const p = { attrs: {}, liveUrl: null, siteOk: null };
+  const waits = projectListLine(p, { runNow: "queued", place: "3rd in line" });
+  assert(waits.text === "Waiting to start · 3rd in line", `a wait said ${waits.text}`);
+  assert(waits.tone === null, "a wait is not an alarm");
+  const failed = projectListLine(p, { runNow: "stalled" });
+  assert(failed.text === "It did not start" && failed.tone === "warning", `said ${failed.text}`);
 });
 
 check("no internal words or counts on the row", () => {

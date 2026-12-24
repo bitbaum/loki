@@ -11,6 +11,8 @@ import type { TtsFailure } from "@/lib/voice/tts-failure";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
+import { TalkWith } from "@/components/voice/TalkWith";
+import type { TalkTarget } from "@/hooks/use-session-talk";
 import { StudioVoiceNotice } from "@/components/voice/StudioVoiceNotice";
 
 /**
@@ -26,11 +28,15 @@ import { StudioVoiceNotice } from "@/components/voice/StudioVoiceNotice";
 export function NoScreenStart({
   settings,
   update,
+  target,
+  onTarget,
   studioOff,
   onDismissStudioOff,
   error,
   onStart,
 }: {
+  target: TalkTarget | null;
+  onTarget: (target: TalkTarget | null) => void;
   settings: NoScreenSettings;
   update: (patch: Partial<NoScreenSettings>) => void;
   studioOff: TtsFailure | null;
@@ -71,6 +77,7 @@ export function NoScreenStart({
       </div>
 
       <div className="ui-voice-start-part">
+        <TalkWith target={target} onTarget={onTarget} />
         <Section
           title="Loki's voice"
           right={

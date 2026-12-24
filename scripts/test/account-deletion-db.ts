@@ -35,6 +35,7 @@ async function main() {
   const { eq } = await import("drizzle-orm");
   const { db } = await import("../../src/db");
   const { users } = await import("../../src/db/schema/users");
+  const { ocBillingGrants } = await import("../../src/db/schema/billing-grants");
   const { agentTokens } = await import("../../src/db/schema/agent-tokens");
   const { cancelAccountDeletion, purgeScheduledAccounts, scheduleAccountDeletion } =
     await import("../../src/db/queries/account-deletion");
@@ -67,6 +68,16 @@ async function main() {
     assert.equal(await cancelAccountDeletion(fresh!.id), true);
     assert.equal(await cancelAccountDeletion(fresh!.id), false);
 
+    // A payment outlives its account, without its person.
+    await db.insert(ocBillingGrants).values({
+      userId: old!.id,
+      externalId: tag,
+      plan: "pro",
+      periodDays: 30,
+      expiresAt: new Date(),
+      amountBtc: "0.001",
+    });
+
     // The purge: 31 days is over, 29 is not, never-scheduled is untouched.
     const now = new Date();
     await scheduleAccountDeletion(
@@ -81,7 +92,14 @@ async function main() {
     assert.equal(leftIds.has(old!.id), false, "past 30 days: deleted");
     assert.equal(leftIds.has(fresh!.id), true, "29 days: still there");
     assert.equal(leftIds.has(kept!.id), true, "never scheduled: untouched");
+    const [payment] = await db
+      .select()
+      .from(ocBillingGrants)
+      .where(eq(ocBillingGrants.externalId, tag));
+    assert.equal(payment?.userId, null, "the payment stays, without its person");
+    assert.equal(payment?.amountBtc, "0.001");
   } finally {
+    await db.delete(ocBillingGrants).where(eq(ocBillingGrants.externalId, tag));
     for (const id of ids) await db.delete(users).where(eq(users.id, id));
   }
   console.log("account-deletion-db: ok");

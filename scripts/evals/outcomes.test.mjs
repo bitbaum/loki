@@ -40,11 +40,17 @@ const fixture = () => {
   return { root, result, clean: () => rmSync(root, { recursive: true, force: true }) };
 };
 
+// Sources deleted from the tree since; each case's `revision` still holds them.
+const REMOVED_SINCE = new Set(["scripts/test/dispatch-target.ts"]);
+
 test("50 source-grounded development cases, with resolvable source files", () => {
   assert.equal(suite.cases.length, 50);
   assert.equal(suite.split, "development");
   assert.equal(new Set(suite.cases.map((c) => c.category)).size, 10);
-  for (const c of suite.cases) readFileSync(new URL(`../../${c.source.path}`, import.meta.url));
+  for (const c of suite.cases) {
+    if (REMOVED_SINCE.has(c.source.path)) continue;
+    readFileSync(new URL(`../../${c.source.path}`, import.meta.url));
+  }
   assert.throws(
     () => validateSuite({ ...suite, cases: [suite.cases[0], suite.cases[0]] }),
     /duplicate/,

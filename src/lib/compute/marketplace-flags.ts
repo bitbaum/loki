@@ -77,5 +77,6 @@ export function listingStateAfterSave(
 export const LISTING_MISSING = ["payments", "identity checks", "terms"] as const;
 
 export function listingBlockedCopy(): string {
-  return `A listing stays a draft until ${LISTING_MISSING.join(", ")} exist. Nothing goes live.`;
+  const [last, ...rest] = [...LISTING_MISSING].reverse();
+  return `A listing stays a draft until ${rest.reverse().join(", ")} and ${last} exist. Nothing goes live.`;
 }

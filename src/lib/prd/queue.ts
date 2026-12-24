@@ -1,7 +1,8 @@
 /**
  * The order a PRD's open items are built in, with a reason for each (R53).
  * What the person chose comes first and stays: an item pinned to the top, put
- * off, or not to be built. Then, inside the PRD's own phases: an item that can
+ * off, or not to be built. Then, inside the PRD's own phases (Now and Next before
+ * the numbered ones, Later last): an item that can
  * start goes before one that waits, one that others wait for goes before one
  * that stands alone, then what the PRD marks high, then what needs no stop.
  *
@@ -11,6 +12,7 @@
  */
 import type { KeptChange } from "./item-layer";
 import type { PrdPageItem } from "./page-data";
+import { phaseGroup, phaseWaitsFor } from "./phases";
 
 export const ORDER_CHOICES = ["pin", "defer", "skip"] as const;
 export type OrderChoice = (typeof ORDER_CHOICES)[number];
@@ -74,6 +76,7 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
   const waits = new Map<string, Set<string>>(items.map((i) => [i.id, new Set()]));
   for (const item of items) {
     const text = [item.body, item.stop].filter(Boolean).join("\n");
+    for (const id of phaseWaitsFor(item.phase)) waits.get(item.id)!.add(id);
     for (const id of idsAfter(text, WAITS)) waits.get(item.id)!.add(clean(id));
     for (const id of idsAfter(text, BLOCKS)) {
       if (unbuilt.has(item.id)) waits.get(clean(id))?.add(item.id);
@@ -83,9 +86,10 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
   const open = items
     // The items of this build: not the sign-up track, not what runs before or
     // after it, and nothing that has work linked to it or waits for the owner.
-    .filter((i) => i.track === "build" && /^\d+$/.test(i.phase) && i.status === "not-started")
+    .filter((i) => i.track === "build" && phaseGroup(i.phase).queued && i.status === "not-started")
     .map((item) => ({
       item,
+      rank: phaseGroup(item.phase).rank,
       choice: choices.get(item.id) ?? null,
       waitsFor: [...waits.get(item.id)!].filter((id) => id !== item.id && unbuilt.has(id)),
       blocks: items
@@ -101,7 +105,7 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
       group(a.choice) - group(b.choice) ||
       // The newest pin is on top: it is what the person asked for last.
       (a.choice && b.choice ? b.choice.at.localeCompare(a.choice.at) : 0) ||
-      Number(a.item.phase) - Number(b.item.phase) ||
+      a.rank - b.rank ||
       Number(a.waitsFor.length > 0) - Number(b.waitsFor.length > 0) ||
       b.blocks.length - a.blocks.length ||
       b.worth - a.worth ||

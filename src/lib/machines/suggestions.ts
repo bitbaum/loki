@@ -135,7 +135,7 @@ export function suggestionsFor(
     add({
       kind: "fix",
       level: "warn",
-      text: `${shared.sessions} sessions are working in ${shared.folder} at once. They overwrite each other's files and commits: give each a worktree of its own.`,
+      text: `${shared.sessions} sessions are working in the folder ${shared.folder.split("/").filter(Boolean).at(-1) ?? shared.folder} at once. They overwrite each other's files and commits: give each a worktree of its own.`,
       action: "see-sessions",
     });
   }

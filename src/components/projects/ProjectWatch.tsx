@@ -124,7 +124,7 @@ export function ProjectWatch({
         )
           .then(async (res) => {
             const body = (await res.json().catch(() => ({}))) as WatchPayload & { error?: string };
-            if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+            if (!res.ok) throw new Error(body.error ?? "That did not work. Try again.");
             setData(body);
             setError(null);
           })
@@ -183,7 +183,7 @@ export function ProjectWatch({
     postJson(`/api/projects/${projectId}/watch/retry`, agent ? { agent } : {})
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+        if (!res.ok) throw new Error(body.error ?? "That did not work. Try again.");
         return load();
       })
       .catch((e: unknown) => setRetryError(e instanceof Error ? e.message : "Retry failed"))

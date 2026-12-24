@@ -7,7 +7,6 @@ import { DESKTOP_DOWNLOAD, type DesktopDownloadPlatform } from "@/config/marketi
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
 import { useClipboard } from "@/hooks/use-clipboard";
 import { APP_NAME, APP_URL } from "@/config/brand";
-import { ROUTES } from "@/config/auth";
 
 type PlatformId = DesktopDownloadPlatform["id"];
 
@@ -66,7 +65,7 @@ function getServerDetected(): Detected {
   return SERVER_DETECTED;
 }
 
-export function DesktopDownload() {
+export function DesktopDownload({ start }: { start: { label: string; href: string } }) {
   const detected = useSyncExternalStore(subscribePlatform, getClientDetected, getServerDetected);
   const [selectedPlatformId, setSelectedPlatformId] = useState<PlatformId | null>(null);
   // A handheld visitor gets the handoff panel instead of install instructions
@@ -83,7 +82,7 @@ export function DesktopDownload() {
 
   return (
     <>
-      {detected.handheld && <HandheldHandoff />}
+      {detected.handheld && <HandheldHandoff start={start} />}
 
       {!showInstall && (
         <button
@@ -185,7 +184,7 @@ export function DesktopDownload() {
  *  Names the constraint honestly, then offers the two paths that actually work
  *  from a handheld: use the web control plane now, or hand the link to the
  *  machine that can run the binary. */
-function HandheldHandoff() {
+function HandheldHandoff({ start }: { start: { label: string; href: string } }) {
   const { copied, copy } = useClipboard(FEEDBACK_MEDIUM_MS);
   const link = `${APP_URL}/download`;
 
@@ -204,8 +203,8 @@ function HandheldHandoff() {
         for agents to work, so install it there whenever you&apos;re next in front of it.
       </p>
       <div className="ui-public-download-handoff-actions">
-        <Link href={ROUTES.SIGN_UP} className="ui-public-download-handoff-primary">
-          Open {APP_NAME} on the web
+        <Link href={start.href} className="ui-public-download-handoff-primary">
+          {start.label}
         </Link>
         <button
           type="button"

@@ -13,11 +13,16 @@
  * the CLI's default: their plan, their choice.
  */
 import { claudeModelArg, defaultClaudeModel } from "@/lib/agents/claude-models";
+import { modelOfTool } from "@/lib/agents/model-family";
 import { taskNotResumeWords } from "@/lib/session-end";
 
 export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
 
-/** Pure: the model and why. `cliModels` is what the builder's CLI reported. */
+/**
+ * Pure: the model and why. `cliModels` is what the builder's CLI reported. A
+ * model saved for another AI tool is passed over (R34), so what is recorded
+ * and shown is what the tool really starts on.
+ */
 export function chooseSessionModel(input: {
   adapter: string;
   asked?: string | null;
@@ -26,7 +31,9 @@ export function chooseSessionModel(input: {
   cliModels?: readonly string[] | null;
 }): { model: string | undefined; source: SessionModelSource } {
   const usable = (m: string | null | undefined) =>
-    input.adapter === "claude" ? (claudeModelArg(m) ?? undefined) : m?.trim() || undefined;
+    input.adapter === "claude"
+      ? (claudeModelArg(m) ?? undefined)
+      : modelOfTool(input.adapter, m, input.cliModels);
   const asked = usable(input.asked);
   if (asked) return { model: asked, source: "asked" };
   const project = usable(input.projectPref);
@@ -37,19 +44,26 @@ export function chooseSessionModel(input: {
   return { model: undefined, source: "cli-default" };
 }
 
+type ReportedModels = ReadonlyArray<{
+  channel: string;
+  providerInventory?: ReadonlyArray<{ id: string; models?: string[] }> | null;
+}>;
+
 /** The models a builder's Claude CLI offers, most capable first. */
-export function claudeModelsOf(
-  snapshots: ReadonlyArray<{
-    channel: string;
-    providerInventory?: ReadonlyArray<{ id: string; models?: string[] }> | null;
-  }>,
+export const claudeModelsOf = (snapshots: ReportedModels, channel?: string | null) =>
+  toolModelsOf("claude", snapshots, channel);
+
+/** What an AI tool says it can run, on that machine before any other. */
+export function toolModelsOf(
+  tool: string,
+  snapshots: ReportedModels,
   channel?: string | null,
 ): string[] {
   const ordered = channel
     ? [...snapshots].sort((a, b) => Number(b.channel === channel) - Number(a.channel === channel))
     : snapshots;
   for (const snap of ordered) {
-    const models = snap.providerInventory?.find((p) => p.id === "claude")?.models;
+    const models = snap.providerInventory?.find((p) => p.id === tool)?.models;
     if (models?.length) return models;
   }
   return [];
@@ -66,7 +80,16 @@ export async function sessionModelFor(
   },
 ): Promise<{ model: string | undefined; source: SessionModelSource }> {
   const first = chooseSessionModel({ ...input, isOwner: false });
-  if (first.model || input.adapter !== "claude") return first;
+  if (input.adapter !== "claude") {
+    // Its name says another tool's: only this tool's own list knows better.
+    const wanted = input.asked?.trim() || input.projectPref?.trim();
+    if (!wanted || first.model === wanted) return first;
+    const { getRuntimeSnapshots } = await import("@/db/queries/runtime-snapshots");
+    const reported = await getRuntimeSnapshots(userId).catch(() => []);
+    const cliModels = toolModelsOf(input.adapter, reported, input.channel);
+    return chooseSessionModel({ ...input, isOwner: false, cliModels });
+  }
+  if (first.model) return first;
   const { isFleetInfrastructureAllowed } = await import("@/lib/execution-access");
   if (!(await isFleetInfrastructureAllowed(userId).catch(() => false))) return first;
   const { getRuntimeSnapshots } = await import("@/db/queries/runtime-snapshots");

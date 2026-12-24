@@ -1,7 +1,8 @@
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { notificationPreferences, type DigestCadence } from "@/db/schema/notification-preferences";
 import { users } from "@/db/schema/users";
+import type { MailList } from "@/config/mail-lists";
 import { DAY_MS, HOUR_MS } from "@/lib/constants/time";
 
 export async function getNotificationPreferences(userId: string) {
@@ -110,4 +111,70 @@ export async function markDigestSent(userId: string, sentAt: Date) {
     .update(notificationPreferences)
     .set({ lastDigestSentAt: sentAt, updatedAt: sentAt })
     .where(eq(notificationPreferences.userId, userId));
+}
+
+/** Stop one kind of mail for one person. The digest keeps its own setting. */
+export async function stopMailList(userId: string, list: MailList): Promise<void> {
+  if (list === "digest")
+    return upsertNotificationPreferences(userId, { emailDigestCadence: "none" });
+  await setMailLists(userId, { [list]: false });
+}
+
+/** Turn kinds of mail on (true) or off (false); the ones not named stay. */
+export async function setMailLists(
+  userId: string,
+  change: Partial<Record<Exclude<MailList, "digest">, boolean>>,
+): Promise<void> {
+  const off = Object.fromEntries(
+    Object.entries(change)
+      .filter(([, on]) => on === false)
+      .map(([list]) => [list, true as const]),
+  );
+  const on = Object.entries(change)
+    .filter(([, value]) => value === true)
+    .map(([list]) => list);
+  let next = sql`${notificationPreferences.mailOff} || ${JSON.stringify(off)}::jsonb`;
+  for (const list of on) next = sql`(${next}) - ${list}::text`;
+  const now = new Date();
+  await db
+    .insert(notificationPreferences)
+    .values({ userId, mailOff: off })
+    .onConflictDoUpdate({
+      target: notificationPreferences.userId,
+      set: { mailOff: next, updatedAt: now },
+    });
+}
+
+/** Take today's "a session needs you" mail, or false when it already went out. */
+export async function claimSessionMail(userId: string, now = new Date()): Promise<boolean> {
+  const rows = await db
+    .insert(notificationPreferences)
+    .values({ userId, sessionMailSentAt: now })
+    .onConflictDoUpdate({
+      target: notificationPreferences.userId,
+      set: { sessionMailSentAt: now },
+      setWhere: or(
+        isNull(notificationPreferences.sessionMailSentAt),
+        lt(notificationPreferences.sessionMailSentAt, new Date(now.getTime() - DAY_MS)),
+      ),
+    })
+    .returning({ userId: notificationPreferences.userId });
+  return rows.length > 0;
+}
+
+/** Take the "ends soon" mail for the pass that ends then, or false when it went out. */
+export async function claimPassEndingMail(userId: string, endsAt: Date): Promise<boolean> {
+  const rows = await db
+    .insert(notificationPreferences)
+    .values({ userId, passEndingMailFor: endsAt })
+    .onConflictDoUpdate({
+      target: notificationPreferences.userId,
+      set: { passEndingMailFor: endsAt },
+      setWhere: or(
+        isNull(notificationPreferences.passEndingMailFor),
+        ne(notificationPreferences.passEndingMailFor, endsAt),
+      ),
+    })
+    .returning({ userId: notificationPreferences.userId });
+  return rows.length > 0;
 }

@@ -211,8 +211,8 @@ export function NextSection({
       )}
       {interactive && (
         <div className="pt-1">
-          <Link href="/inbox" className="ui-btn-secondary inline-flex">
-            Dispatch from Control
+          <Link href="/loki" className="ui-btn-secondary inline-flex">
+            Ask Loki to work on it
           </Link>
         </div>
       )}

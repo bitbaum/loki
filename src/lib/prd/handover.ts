@@ -13,6 +13,7 @@
  * aside.
  */
 import type { PrdPageItem } from "./page-data";
+import { phaseGroup } from "./phases";
 import { itemIdsIn } from "./sessions";
 
 type Item = Pick<
@@ -49,7 +50,7 @@ export function handoverPlan(
 ): HandoverPlan {
   // The items of this build, in the order of the index: not the sign-up
   // track, not what runs before or after the build (the same set as "Next").
-  const build = items.filter((i) => i.track === "build" && /^\d+$/.test(i.phase));
+  const build = items.filter((i) => i.track === "build" && phaseGroup(i.phase).queued);
   const known = new Set(items.map((i) => i.id));
 
   const running = build.filter((i) => i.status === "in-progress").map((i) => i.id);

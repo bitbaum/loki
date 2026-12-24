@@ -3,7 +3,7 @@ import { baseProjectKey } from "@/lib/run-tab";
 export const FLEET_PROJECT_STORAGE_KEY = "loki:active-project";
 export const FLEET_PROJECT_EVENT = "loki:project-context";
 
-export type FleetWorkspaceSurfaceId = "profile" | "chat" | "control" | "terminal";
+export type FleetWorkspaceSurfaceId = "profile" | "chat" | "terminal";
 export type FleetSurfaceId = FleetWorkspaceSurfaceId | "activity";
 
 /** Which terminal source a watch link should open. Callers that know where the
@@ -22,7 +22,6 @@ export function fleetSurfaceHref(
   if (!value) {
     if (surface === "profile") return "/projects";
     if (surface === "chat") return "/loki";
-    if (surface === "control") return "/inbox";
     if (surface === "activity") return "/activity";
     return "/terminal";
   }
@@ -30,7 +29,6 @@ export function fleetSurfaceHref(
   const encoded = encodeURIComponent(value);
   if (surface === "profile") return `/projects?project=${encoded}`;
   if (surface === "chat") return `/loki?project=${encoded}`;
-  if (surface === "control") return `/inbox?focus=${encoded}`;
   if (surface === "activity") return `/activity?project=${encoded}`;
   const run = runId?.trim() ? `&run=${encodeURIComponent(runId.trim())}` : "";
   return source
@@ -52,7 +50,7 @@ export function withTerminalView(href: string, view: "chat" | "terminal"): strin
   return `${base}${base.includes("?") ? "&" : "?"}view=${view}`;
 }
 
-/** Where to watch a queued inject: Control for state, Activity for the ledger,
+/** Where to watch a queued inject: the project for state, Activity for the ledger,
  *  Terminal only once a session is actually running. */
 export function injectWatchUrls(
   projectKey: string,
@@ -63,14 +61,14 @@ export function injectWatchUrls(
   terminalUrl: string;
 } {
   return {
-    watchUrl: fleetSurfaceHref("control", projectKey),
+    watchUrl: fleetSurfaceHref("profile", projectKey),
     activityUrl: fleetSurfaceHref("activity", projectKey),
     terminalUrl: fleetSurfaceHref("terminal", projectKey, source),
   };
 }
 
 /**
- * The fleet project is a PROJECT: the one Profile, Chat, Control and Terminal
+ * The fleet project is a PROJECT: the one Profile, Chat and Terminal
  * all show. A parallel run's tab (`<project>~<runId8>`, lib/run-tab.ts) is a
  * lane of a project, never a project, and remembering it raw put
  * "skif~d0a14b69" in the workspace strip on every page (2026-09-25). Every
@@ -87,13 +85,11 @@ export function projectFromFleetRoute(pathname: string, search: URLSearchParams)
       ? search.get("project")
       : pathname.startsWith("/loki")
         ? search.get("project")
-        : pathname.startsWith("/inbox")
-          ? search.get("focus")
-          : pathname.startsWith("/terminal")
-            ? (search.get("project") ?? search.get("tab"))
-            : pathname.startsWith("/activity")
-              ? search.get("project")
-              : null;
+        : pathname.startsWith("/terminal")
+          ? (search.get("project") ?? search.get("tab"))
+          : pathname.startsWith("/activity")
+            ? search.get("project")
+            : null;
   return asFleetProject(value);
 }
 

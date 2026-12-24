@@ -100,17 +100,6 @@ export function resolveOutgoingAgent(
   return localAgent ?? project.agentPref ?? null;
 }
 
-/** Agent ID the status chip should highlight as "active". */
-export function resolveDisplayedAgentId(
-  project: ProjectState,
-  localAgent?: string | null,
-  liveTab?: string,
-): string {
-  const detected = resolveDetectedAgentIds(project, liveTab);
-  if (detected.length) return detected[0]!;
-  return localAgent ?? project.agentPref ?? "";
-}
-
 /** True when preference/label disagrees with live process scan. */
 export function hasAgentLabelMismatch(
   project: ProjectState,

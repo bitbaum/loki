@@ -5,10 +5,9 @@ import type { SharedProject } from "@/db/queries/project-access";
 
 /**
  * The projects someone else shared with you, each with the one thing you do
- * there: ask for a change. Today and Control show it in place of "Add a
- * project" and "Connect a builder", which is what a Builder who owns nothing
- * was told on both — the second with a desktop app to install (walk as Manu,
- * 2026-10-18). The project they were invited to IS their way in.
+ * there: ask for a change. On Projects, above the account's own. Somebody who
+ * owns nothing used to be told to add a project and to connect a computer; the
+ * project they were invited to IS their way in.
  */
 export function SharedProjectsCard({ projects }: { projects: readonly SharedProject[] }) {
   if (projects.length === 0) return null;

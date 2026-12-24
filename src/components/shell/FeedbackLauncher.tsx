@@ -60,7 +60,10 @@ export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
       type="button"
       data-fc-place="host"
       onClick={() => openFeedback(() => router.push("/support"))}
-      className="ui-topbar-btn ui-topbar-wide-only"
+      // A phone's bar has no room for it, except while it says something: Loki
+      // watching must be seen, and without this button the widget lays its own
+      // bar over the page's title.
+      className={cn("ui-topbar-btn relative", !(owner && watching) && "ui-topbar-wide-only")}
       aria-label={label}
       title={label}
     >

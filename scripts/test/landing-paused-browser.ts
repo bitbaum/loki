@@ -23,12 +23,14 @@ const ENTRY = `import{HeroWaitlist}from'./src/components/public/HeroWaitlist';
 
 async function main() {
   const ok = await openStage({
+    moves: true,
     label: "landing-paused",
     entry: ENTRY,
     routes: { "/api/waitlist": { ok: true } },
   });
   if (!ok) return;
   const refused = await openStage({
+    moves: true,
     label: "landing-paused-refused",
     entry: ENTRY,
     routes: {
@@ -95,6 +97,22 @@ async function main() {
         picture && picture.y < view.height - 120,
         `${view.name}: the picture starts at ${picture?.y} on a ${view.height} px screen`,
       );
+      // The picture plays and says what is happening; Pause holds it still.
+      const says = page.locator(".ui-hero-pic-says");
+      await page.waitForFunction(
+        "document.querySelector('.ui-hero-pic-says')?.textContent === 'You say what you want.'",
+        undefined,
+        { timeout: 8000 },
+      );
+      const pause = page.getByRole("button", { name: "Pause the example" });
+      const size = await pause.boundingBox();
+      assert.ok(size && size.height >= 44 && size.width >= 44, `${view.name}: a finger's size`);
+      await pause.click();
+      await page.getByRole("button", { name: "Play the example" }).waitFor();
+      const held = await page.locator(".ui-hero-pic-window").innerText();
+      await page.waitForTimeout(1200);
+      assert.equal(await page.locator(".ui-hero-pic-window").innerText(), held, "it holds still");
+      assert.equal(await says.count(), 1);
       const text = (await form.innerText()).replace(/\s+/g, " ");
       // The one action, the reason, and where the email goes.
       await form.getByRole("button", { name: "Join the waitlist" }).waitFor();
@@ -167,6 +185,23 @@ async function main() {
       assert.equal(await form.getByRole("link", { name: "Explore the demo" }).count(), 0);
       assert.doesNotMatch(await form.innerText(), /Sign-up is paused for now/);
       assert.equal(await form.getByRole("link", { name: "Privacy" }).count(), 1);
+      await page.close();
+    }
+    // A browser that joined, or signed in before, is not asked again.
+    for (const [kept, title, way] of [
+      ["listed", "You're on the list", "Use another email"],
+      ["account", "Welcome back", "Join the waitlist"],
+    ] as const) {
+      const page = await ok.page({ width: 390, height: 844, theme: "dark" });
+      await page.evaluate(`localStorage.setItem("loki-visitor", "${kept}")`);
+      await ok.mount(page, "hero", { demo: true });
+      const form = page.locator(".ui-hero-waitlist");
+      await form.getByText(title).waitFor();
+      assert.equal(await form.locator("input").count(), 0, `${kept}: no form`);
+      assert.equal(await form.getByRole("link", { name: /Sign in/ }).count(), 1);
+      await form.getByRole("button", { name: way }).click();
+      await form.getByLabel("Email").waitFor();
+      await page.evaluate("localStorage.clear()");
       await page.close();
     }
     // Without the demo: no link to it. Refused: the server's own words, the email kept.

@@ -79,10 +79,7 @@ export function ProjectFlags({
   }
 
   return (
-    <section className="ui-project-section" aria-labelledby="project-flags-title">
-      <h2 id="project-flags-title" className="ui-project-section-title">
-        Flags
-      </h2>
+    <section aria-label="Flags">
       <p className="mt-1 text-sm text-text-secondary">
         A flag is a note someone wrote — you or an agent; nothing scans the project. Mark a problem
         you know about: it sorts to the top of Projects and takes a point off its setup score.

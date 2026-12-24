@@ -100,4 +100,12 @@ eq(
 );
 eq(latestRunStep([]), null, "nothing yet");
 
+// A prompt that only points at a written brief is about that brief.
+eq(
+  taskTitle("Read /home/x/.loki/briefs/shop-v2-slice1-brief.md and follow it fully, in order"),
+  "Shop v2 slice1",
+  "the brief's own name",
+);
+eq(taskTitle("Read the page and fix the title"), "Read the page and fix the title", "not a brief");
+
 console.log(`✓ task-title: ${n} checks passed`);

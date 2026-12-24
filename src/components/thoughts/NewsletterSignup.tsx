@@ -24,21 +24,21 @@ export function NewsletterSignup({ source }: { source: string }) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setStatus("error");
-        setError(body.error ?? "Something went wrong — try again.");
+        setError(body.error ?? "That didn't go through. Please try again.");
         return;
       }
       setStatus("success");
     } catch {
       setStatus("error");
-      setError("Network error — try again.");
+      setError("That didn't go through. Check your connection and try again.");
     }
   }
 
   if (status === "success") {
     return (
-      <div className="space-y-1 border-t border-border-subtle pt-6">
+      <div role="status" className="space-y-1 border-t border-border-subtle pt-6">
         <p className="text-base text-text-primary">You&apos;re on the list.</p>
-        <p className="text-sm text-text-tertiary">
+        <p className="text-sm text-text-secondary">
           New essays land in your inbox when they publish.
         </p>
       </div>
@@ -49,30 +49,35 @@ export function NewsletterSignup({ source }: { source: string }) {
     <form onSubmit={submit} className="space-y-3 border-t border-border-subtle pt-6">
       <div>
         <p className="text-section font-semibold text-text-primary">Get new essays by email</p>
-        <p className="text-sm text-text-tertiary">
-          No schedule promises, no marketing — just the essays.
-        </p>
+        <p className="text-sm text-text-secondary">Only the essays, when there is a new one.</p>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* The email field and button every public page uses (HeroWaitlist). */}
+      <div className="ui-hero-waitlist-form max-w-xl sm:flex-row">
         <input
           type="email"
+          name="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
           autoComplete="email"
-          className="ui-input flex-1"
+          inputMode="email"
+          className="ui-hero-waitlist-input"
           aria-label="Email address"
         />
         <button
           type="submit"
-          className="ui-public-cta-ghost shrink-0"
+          className="ui-public-cta-lg shrink-0 sm:w-auto"
           disabled={status === "loading"}
         >
           {status === "loading" ? "Subscribing…" : "Subscribe"}
         </button>
       </div>
-      {status === "error" && <p className="ui-error">{error}</p>}
+      {status === "error" && (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

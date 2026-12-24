@@ -36,7 +36,7 @@ export function ProjectClientConsent({ projectId, clientWork, consentedAt, conse
       const res = await patchJson(`/api/projects/${projectId}`, body);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? `HTTP ${res.status}`);
+        setError(data.error ?? "That did not work. Try again.");
         return;
       }
       setNote("");

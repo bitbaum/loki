@@ -57,7 +57,13 @@ export type Finding = {
     | "many-merges"
     | "closed-unmerged"
     | "queue"
-    | "where-time-goes";
+    | "where-time-goes"
+    // From Loki's own run ledger (waits.ts), not from the code host.
+    | "sessions-starting"
+    | "sessions-asking"
+    | "sessions-limit"
+    | "sessions-stopped"
+    | "sessions-quiet";
   /** Measured time this cost, in seconds; null when the records give a count but no time. */
   lostSeconds: number | null;
   headline: string;

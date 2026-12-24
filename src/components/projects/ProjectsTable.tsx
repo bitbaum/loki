@@ -24,6 +24,7 @@ export function ProjectsTable({
     newNotesByProject: Record<string, number>;
     runNowByProject: Record<string, ProjectRunNow>;
     workingByProject: Record<string, WorkingSession>;
+    placeByProject: Record<string, string>;
   };
   nowMs: number;
 }) {
@@ -42,6 +43,7 @@ export function ProjectsTable({
             lastRunAt: facts.lastDispatchByProject[p.id] ?? null,
             newNotes: facts.newNotesByProject[p.id] ?? 0,
             runNow: facts.runNowByProject[p.id] ?? null,
+            place: facts.placeByProject[p.id] ?? null,
           });
           const who = [working?.aiTool, working?.machine].filter(Boolean).join(" · ");
           const picked = p.id === pickedId;

@@ -362,17 +362,15 @@ async function main() {
         await page.getByRole("button", { name: "Share", exact: true }).click();
         await page.getByRole("dialog", { name: "Share project" }).waitFor();
         assert.equal(
-          await page
-            .getByRole("combobox", { name: "Audience" })
-            .evaluate((e) => e === document.activeElement),
+          await page.getByRole("dialog").evaluate((e) => e.contains(document.activeElement)),
           true,
-          "the dialog focuses its first setting while remembering the opener",
+          "the dialog takes the focus while remembering the opener",
         );
         assert.equal(
           await page.getByRole("dialog").evaluate((e) => e.contains(document.activeElement)),
           true,
         );
-        await page.getByRole("button", { name: "Close share panel" }).focus();
+        await page.getByRole("button", { name: "Close", exact: true }).focus();
         await page.keyboard.press("Shift+Tab");
         assert.equal(
           await page

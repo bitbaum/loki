@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   parseRunRetryPayload,
   planFollowUp,
+  runsMissed,
   runsToFollowUp,
   type FailedRun,
 } from "@/lib/runs/follow-up";
@@ -31,21 +32,23 @@ const run = (id: string, over: Partial<FailedRun> = {}): FailedRun => ({
   ...over,
 });
 
-const due = runsToFollowUp(
-  [
-    run("a"),
-    run("mine", { sentByPerson: true }),
-    run("done", { followUp: { at: "", kind: "asked", line: "" } }),
-    run("old", { finishedAt: new Date(now - 5 * 60 * min) }),
-    run("ok", { outcome: "success" }),
-    run("b"),
-    run("b-again", { projectKey: "b", outcome: null, startedAt: new Date(now - 5 * min) }),
-  ],
-  now,
+const failed = [
+  run("a"),
+  run("mine", { sentByPerson: true }),
+  run("done", { followUp: { at: "", kind: "asked", line: "" } }),
+  run("old", { finishedAt: new Date(now - 5 * 60 * min) }),
+  run("ok", { outcome: "success" }),
+  run("b"),
+  run("b-again", { projectKey: "b", outcome: null, startedAt: new Date(now - 5 * min) }),
+];
+assert.deepEqual(
+  runsToFollowUp(failed, now).map((r) => r.id),
+  ["a"],
 );
 assert.deepEqual(
-  due.map((r) => r.id),
-  ["a"],
+  runsMissed(failed, now).map((r) => r.id),
+  ["old"],
+  "too late to start again, but never left without a word",
 );
 
 const tool = (id: string, startable = true) =>

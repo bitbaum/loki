@@ -1,9 +1,11 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userProjects } from "@/db/schema";
+import { listLedgerRuns } from "@/db/queries/run-events";
 import { analyze } from "@/lib/analyzer/findings";
 import { GithubReadError, githubFetcher, readChanges } from "@/lib/analyzer/github";
 import type { Report } from "@/lib/analyzer/model";
+import { waitFindings } from "@/lib/analyzer/waits";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
@@ -13,6 +15,9 @@ import { getApiActor } from "@/lib/session";
  * GET /api/compute/analysis?project=<id>: where one project's shipping time
  * went over the last seven days (lib/analyzer; PRD compute-continuity R925).
  *
+ * What slowed the project's sessions (lib/analyzer/waits; R139) is ranked in
+ * the same list, from Loki's own run ledger.
+ *
  * Reads the caller's own projects and reads GitHub with the caller's own
  * sign-in. It changes nothing anywhere.
  */
@@ -20,6 +25,8 @@ export type AnalysisResponse = {
   projects: Array<{ id: string; name: string; repo: string }>;
   selected: string | null;
   report: Report | null;
+  /** What Loki measured itself, said also when GitHub could not be read. */
+  waits: Report["findings"];
   /** Why there is no report, in words a person can act on. */
   reason: string | null;
   /** The one thing that would fix it, when Loki can offer it as a button. */
@@ -60,7 +67,8 @@ export async function GET(req: Request) {
     reason: string,
     selected: string | null = null,
     action: AnalysisResponse["action"] = null,
-  ) => reply({ projects, selected, report: null, reason, action });
+    waits: Report["findings"] = [],
+  ) => reply({ projects, selected, report: null, waits, reason, action });
   if (projects.length === 0) return none("None of your projects has its code on GitHub yet.");
 
   const asked = new URL(req.url).searchParams.get("project");
@@ -74,9 +82,21 @@ export async function GET(req: Request) {
       projects,
       selected: project.id,
       report: hit.report,
+      waits: [],
       reason: null,
       action: null,
     });
+
+  const to = new Date();
+  const window = {
+    from: new Date(to.getTime() - DAYS * 86_400_000).toISOString(),
+    to: to.toISOString(),
+  };
+  // Half a report is better than none, whichever half cannot be read.
+  const runs = await listLedgerRuns(actor.userId, project.name, new Date(window.from)).catch(
+    () => [],
+  );
+  const waits = waitFindings(runs, { from: Date.parse(window.from), to: to.getTime() });
 
   const token = await getGithubToken(actor.userId);
   if (!token)
@@ -84,18 +104,14 @@ export async function GET(req: Request) {
       "Loki reads this from GitHub, and your account is not connected to GitHub yet.",
       project.id,
       "connect-github",
+      waits,
     );
 
-  const to = new Date();
-  const window = {
-    from: new Date(to.getTime() - DAYS * 86_400_000).toISOString(),
-    to: to.toISOString(),
-  };
   try {
     const { changes, isPrivate } = await readChanges(githubFetcher(token), project.repo, window);
-    const report = analyze(changes, { repo: project.repo, isPrivate, ...window });
+    const report = analyze(changes, { repo: project.repo, isPrivate, ...window }, waits);
     kept.set(key, { at: Date.now(), report });
-    return reply({ projects, selected: project.id, report, reason: null, action: null });
+    return reply({ projects, selected: project.id, report, waits: [], reason: null, action: null });
   } catch (e) {
     if (!(e instanceof GithubReadError)) throw e;
     return none(
@@ -106,6 +122,7 @@ export async function GET(req: Request) {
           : `GitHub answered ${e.status}. Try again in a minute.`,
       project.id,
       e.status === 401 || e.status === 403 || e.status === 404 ? "connect-github" : null,
+      waits,
     );
   }
 }

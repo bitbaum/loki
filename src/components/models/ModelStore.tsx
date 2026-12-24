@@ -17,7 +17,7 @@ import {
 } from "@/lib/models/store-filters";
 import { OWN_MODEL_SETTINGS_PATH, ownModelAddPath } from "@/lib/own-model-path";
 import { ownModelRequest } from "@/lib/own-model-client";
-import { modelLabel } from "@/lib/claude-transcript";
+import { keyModelName } from "@/lib/models/known-models";
 import { AutoRouting } from "./AutoRouting";
 import { LocalModels } from "./LocalModels";
 import { ModelTable, type UseState } from "./ModelTable";
@@ -34,18 +34,6 @@ import { StoreToolbar } from "./StoreToolbar";
  * better; it shows the index and the price and lets the person rank.
  */
 const PAGE = 60;
-
-/** A key's model by the name the list uses ("Grok 4.7"), not its id. */
-function keyModelName(
-  models: readonly StoreModel[],
-  key: { vendor: string; model: string | null },
-): string | null {
-  if (!key.model) return null;
-  const hit = models.find(
-    (m) => m.id === key.model || (m.vendor === key.vendor && m.model === key.model),
-  );
-  return hit?.name ?? modelLabel(key.model);
-}
 
 export function ModelStore({ initial }: { initial: ModelStoreData }) {
   const router = useRouter();
@@ -89,7 +77,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
       const body = (await res.json().catch(() => ({}))) as Partial<ModelStoreData> & {
         error?: string;
       };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(body.error ?? "That did not work. Try again.");
       const next = body as ModelStoreData;
       const before = new Set(data.models.map((m) => m.id));
       const added = next.models.filter((m) => !before.has(m.id));
@@ -177,7 +165,11 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
                   {c.vendor === CUSTOM_VENDOR_ID
                     ? (c.label ?? "Your endpoint")
                     : (vendorById(c.vendor)?.label ?? c.vendor)}{" "}
-                  <span className="text-text-muted">{keyModelName(data.models, c)}</span>
+                  {c.model && (
+                    <span className="text-text-muted" title={c.model}>
+                      {keyModelName(c.vendor, c.model, data.models)}
+                    </span>
+                  )}
                 </span>
               ))}
               .{" "}

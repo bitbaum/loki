@@ -16,17 +16,6 @@ export const PlanFactsProvider = PlanFactsContext.Provider;
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** The top bar's one-line badge. Nothing for the operator or before the facts arrive. */
-export function TopbarPlanBadge() {
-  const facts = useContext(PlanFactsContext);
-  const props = facts ? planBadgeProps(facts, { formatDate }) : null;
-  return props ? (
-    <span className="hidden md:inline-flex">
-      <PlanBadge {...props} compact />
-    </span>
-  ) : null;
-}
-
 /** The account menu's badge: the plan, its end, and the sentence that sells the next one. */
 export function MenuPlanBadge() {
   const facts = useContext(PlanFactsContext);
