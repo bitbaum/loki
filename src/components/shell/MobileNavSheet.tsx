@@ -134,7 +134,7 @@ export function MobileNavSheet({
         aria-label={t("shell.more")}
         data-fc-place="hidden"
       >
-        <SheetGrip sheet={sheetRef} onClose={onClose} />
+        <SheetGrip onClose={onClose} />
         {/* Who is signed in, first: a person knows whose menu they opened
             before they act (PRD 4.2, reason 1). */}
         <div className="ui-mobile-nav-sheet-header">

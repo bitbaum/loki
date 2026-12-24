@@ -379,7 +379,6 @@ export function ModelPicker({
           className="ui-sheet"
           labelledBy={headingId}
         >
-          <div className="ui-sheet-grip" aria-hidden />
           <div className="ui-loki-model-sheet-head">
             <button
               type="button"

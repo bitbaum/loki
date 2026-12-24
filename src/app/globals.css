@@ -912,7 +912,7 @@
     height: var(--mobile-nav-height);
     background: oklch(from var(--surface-raised) l c h / 0.8);
     backdrop-filter: blur(24px) saturate(1.6);
-    @apply fixed inset-x-3 z-40 mx-auto flex max-w-lg rounded-pill border border-border-subtle p-1 shadow-panel-strong md:hidden;
+    @apply fixed inset-x-2 z-40 mx-auto flex max-w-lg rounded-pill border border-border-subtle p-0.5 shadow-panel-strong md:hidden;
   }
   .ui-mobile-nav-item {
     @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-colors;

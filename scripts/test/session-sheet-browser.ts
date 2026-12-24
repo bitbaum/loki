@@ -457,7 +457,9 @@ async function main() {
     );
     await plus.click();
     await commands.getByText("Use Opus").waitFor();
-    const placed = await commands.evaluate((d) => {
+    // Where it rests, not where it is while it slides in.
+    const placed = await commands.evaluate(async (d) => {
+      await Promise.all(d.getAnimations().map((a) => a.finished));
       const r = d.getBoundingClientRect();
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight };
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent, type RefObject } from "react";
+import { useRef, type PointerEvent } from "react";
 
 /** Pulled this far, or this fast, the sheet goes; anything less, it returns. */
 const CLOSE_DISTANCE_PX = 110;
@@ -14,15 +14,15 @@ export function dragCloses(distance: number, ms: number): boolean {
 
 /**
  * Pull a sheet down by its grip to close it, as every phone sheet closes.
- * Spread the result on the grip (SheetGrip). The sheet follows the finger
- * without a React render per move.
+ * Spread the result on the grip (SheetGrip), which is the sheet's own first
+ * child. The sheet follows the finger without a React render per move.
  */
-export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useSheetDrag(onClose: () => void) {
   const start = useRef<{ y: number; at: number } | null>(null);
 
-  const settle = () => {
-    start.current = null;
-    if (sheet.current) sheet.current.style.translate = "";
+  const place = (event: PointerEvent<HTMLElement>, offset: number) => {
+    const sheet = event.currentTarget.parentElement;
+    if (sheet) sheet.style.translate = offset > 0 ? `0 ${offset}px` : "";
   };
 
   return {
@@ -31,15 +31,18 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onClose: () =
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (!start.current || !sheet.current) return;
-      sheet.current.style.translate = `0 ${Math.max(0, event.clientY - start.current.y)}px`;
+      if (start.current) place(event, event.clientY - start.current.y);
     },
     onPointerUp: (event: PointerEvent<HTMLElement>) => {
       const from = start.current;
       if (!from) return;
-      settle();
+      start.current = null;
+      place(event, 0);
       if (dragCloses(event.clientY - from.y, event.timeStamp - from.at)) onClose();
     },
-    onPointerCancel: settle,
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+      start.current = null;
+      place(event, 0);
+    },
   };
 }

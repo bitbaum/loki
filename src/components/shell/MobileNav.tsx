@@ -62,7 +62,7 @@ export function MobileNav() {
               <Icon aria-hidden="true" />
               {/* How many decisions wait: the Inbox's own count, on its tab. */}
               {item.href === "/inbox" && <InboxTabCount />}
-              <span className="max-w-full truncate px-0.5">{navLabel(t, item)}</span>
+              <span className="max-w-full truncate">{navLabel(t, item)}</span>
             </Link>
           );
         })}

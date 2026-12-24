@@ -116,8 +116,8 @@ export function AppTopBar({
           <button
             type="button"
             className="ui-topbar-btn ui-topbar-wide-only"
-            aria-label="Ask Loki about this page"
-            title="Ask Loki about this page (press ?)"
+            aria-label={t("shell.askHere")}
+            title={t("shell.askHereKey")}
             onClick={() => window.dispatchEvent(new CustomEvent(LOKI_OPEN_EVENT, { detail: {} }))}
           >
             <MessageSquare className="h-5 w-5" aria-hidden="true" />
