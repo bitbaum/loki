@@ -7,6 +7,7 @@ import { usePoll } from "@/hooks/use-poll";
 import { span } from "@/lib/analyzer/findings";
 import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
 import { WhereFrom } from "@/components/ui/where-from";
+import { Findings } from "./SpeedFindings";
 import { SPEED_COPY as C } from "@/config/speed";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 
@@ -23,7 +24,11 @@ const REMEMBER = "loki.speed.project";
 export function SpeedPanel() {
   // The project looked at last is the one opened next.
   const [project, setProjectState] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : window.localStorage.getItem(REMEMBER),
+    typeof window === "undefined"
+      ? null
+      : // A link from a project's own page names it.
+        (new URLSearchParams(window.location.search).get("project") ??
+        window.localStorage.getItem(REMEMBER)),
   );
   const setProject = (id: string) => {
     window.localStorage.setItem(REMEMBER, id);
@@ -108,54 +113,5 @@ export function SpeedPanel() {
         </>
       )}
     </div>
-  );
-}
-
-/** What it cost, worst first, each with its fix; nothing while there is none. */
-function Findings({ of: findings }: { of: AnalysisResponse["waits"] }) {
-  if (findings.length === 0) return null;
-  return (
-    <section aria-labelledby="speed-findings">
-      <h2 id="speed-findings" className="ui-mgroup-title">
-        {C.findings} <WhereFrom of="speed-finding" />
-      </h2>
-      <ol className="mt-3 flex flex-col gap-2">
-        {findings.map((f) => (
-          <li key={f.id + f.headline} className="ui-card-shell p-4 text-sm" data-finding={f.id}>
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-medium">{f.headline}</p>
-              {f.lostSeconds !== null && (
-                <p className="shrink-0 tabular-nums text-text-secondary">{span(f.lostSeconds)}</p>
-              )}
-            </div>
-            <p className="mt-2">
-              <span className="text-text-secondary">{C.fix} </span>
-              {f.fix}
-            </p>
-            <details className="mt-2">
-              <summary className="cursor-pointer text-text-secondary">{C.why}</summary>
-              <p className="mt-2 text-text-secondary">{f.detail}</p>
-              {f.changes.length > 0 && (
-                <ul className="mt-2 flex flex-col gap-1">
-                  {f.changes.map((c) => (
-                    <li key={c.number}>
-                      <a
-                        className="underline underline-offset-2"
-                        href={c.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        #{c.number}
-                      </a>{" "}
-                      <span className="text-text-secondary">{c.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </details>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

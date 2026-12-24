@@ -133,6 +133,25 @@ async function main() {
             contentType: "application/json",
             body: JSON.stringify({ ok: true, site: SITE }),
           });
+        if (url.pathname === "/api/compute/analysis")
+          return route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify({
+              projects: [],
+              selected: "catalog",
+              report: null,
+              waits: ["one", "two", "three", "four"].map((n) => ({
+                id: `finding-${n}`,
+                headline: `Finding ${n}`,
+                detail: "Why.",
+                fix: "Do less.",
+                lostSeconds: 600,
+                changes: [],
+              })),
+              reason: null,
+              action: null,
+            }),
+          });
         if (url.pathname.startsWith("/api/projects/") && route.request().method() === "PATCH")
           return route.fulfill({
             status: 500,
@@ -279,6 +298,14 @@ async function main() {
         await textarea.fill("Draft that must survive section changes.");
         await sections.pick("sessions");
         await page.getByRole("heading", { name: "What happened", exact: true }).waitFor();
+        // What slows it down (R139): the worst three, and the way to the rest.
+        const slow = page.locator("[data-slowdowns]");
+        await slow.getByText("Finding one").waitFor();
+        assert.equal(await slow.locator("[data-finding]").count(), 3);
+        assert.equal(
+          await slow.getByRole("link", { name: "All 4 on Compute" }).getAttribute("href"),
+          "/compute/speed?project=catalog",
+        );
         await sections.pick("now");
         assert.equal(await textarea.inputValue(), "Draft that must survive section changes.");
         await page.keyboard.press("Escape");
