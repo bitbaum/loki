@@ -11,6 +11,7 @@ import { forgetMachineId, machineId } from "../../desktop/src/main/machine-id";
 import {
   MACHINE_ID_RE,
   knownMachines,
+  mainMachine,
   legacyMachineId,
   machineIdOf,
 } from "@/lib/machines/identity";
@@ -93,5 +94,16 @@ assert.equal(
 // heartbeats it is on, not off.
 assert.equal(knownMachines([row("aaaaaaaa-1", 299, "a")], now)[0]!.online, true);
 assert.equal(knownMachines([row("aaaaaaaa-1", 900, "a")], now)[0]!.online, false);
+
+// The full report names no id, only the computer's own name. Two of one name
+// are told apart by who spoke last, and the other keeps its own card.
+const twins = knownMachines(
+  [row("aaaaaaaa-1", 200, "laptop"), row("bbbbbbbb-2", 10, "laptop"), row("cccccccc-3", 5, "desk")],
+  now,
+);
+assert.equal(mainMachine(twins, "laptop")?.id, "bbbbbbbb-2");
+assert.equal(mainMachine(twins, "desk")?.id, "cccccccc-3");
+assert.equal(mainMachine(twins, "someone-else"), null);
+assert.equal(mainMachine(old, null)?.id, "legacy:local");
 
 console.log("machine-identity: ok");

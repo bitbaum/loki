@@ -194,6 +194,7 @@ export async function POST(req: NextRequest) {
       seenAt: observedAt,
       runnerVersion,
       info: machineWithCapacity(body.machine, body.capacity, machineId),
+      aiTools: sanitizeInventory(body.providerInventory),
     });
     emitStateChanged(userId);
     const queued = await queuedField(body.capacity, {
@@ -279,6 +280,7 @@ export async function POST(req: NextRequest) {
       seenAt: observedAt,
       runnerVersion,
       info: machineInfo,
+      aiTools: providerInventory,
     }).catch((err) => console.error("[runtime-state] machine write failed:", err));
     const ended = sanitizeSessionEnds(
       body.machine && typeof body.machine === "object"

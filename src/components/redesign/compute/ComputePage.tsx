@@ -13,7 +13,7 @@ import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import { useFetch } from "@/hooks/use-fetch";
 import { useStatus } from "@/hooks/use-status";
-import type { MachinesResponse } from "@/app/api/machines/route";
+import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { serverCount } from "@/lib/compute/server-count";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
@@ -49,13 +49,29 @@ export function ComputePage() {
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
   const [adding, setAdding] = useState<"any" | "key" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openAt, setOpenAt] = useState<"tools" | "health">("tools");
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
   const offline = preview === "offline";
   const raw = offline && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
-  const openMachine = openId === "cloud" ? view?.loki : openId === "local" ? view?.computer : null;
+  const others = view?.others ?? [];
+  const openMachine =
+    openId === "cloud"
+      ? view?.loki
+      : openId === "local"
+        ? view?.computer
+        : (others.find((m) => cardKey(m) === openId) ?? null);
+  const ownServers = others.filter((m) => m.server);
+  const ownComputers = others.filter((m) => !m.server);
+
+  const gpu = view && openGpu ? gpuCardsFor(view).find((card) => card.id === openGpu) : undefined;
+
+  const open = (id: string) => {
+    setOpenAt("tools");
+    setOpenId(id);
+  };
 
   const addDialog = adding && (
     <AddMachineDrawer
@@ -110,7 +126,7 @@ export function ComputePage() {
 
   if (!view) return null;
 
-  const serversListed = serverCount(view);
+  const serversListed = serverCount(view) + ownServers.length;
   const empty = preview === "empty" || (!view.computer && !view.loki && view.known.length === 0);
   const offlineComputer = view.computer && !view.computer.online ? view.computer : null;
   const ci = ciForCompute(view.ciJobs ?? []);
@@ -168,7 +184,11 @@ export function ComputePage() {
               <button
                 type="button"
                 className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm"
-                onClick={() => setOpenId(view.nextStep?.machineId === "cloud" ? "cloud" : "local")}
+                onClick={() => {
+                  const step = view.nextStep;
+                  setOpenAt("health");
+                  setOpenId(step?.computer ?? step?.machineId ?? null);
+                }}
               >
                 Review
               </button>
@@ -177,32 +197,25 @@ export function ComputePage() {
 
           <div className="ui-compute">
             <div className="ui-compute-main">
-              {(view.computer || view.known.length > 0) && (
+              {(view.computer || ownComputers.length > 0) && (
                 <section className="ui-mgroup" aria-labelledby="compute-computers">
                   <h2 id="compute-computers" className="ui-mgroup-title">
-                    Computers{" "}
-                    <span>
-                      {(view.computer ? 1 : 0) +
-                        view.known.filter((m) => m.name !== view.computer?.name).length}
-                    </span>{" "}
+                    Computers <span>{(view.computer ? 1 : 0) + ownComputers.length}</span>{" "}
                     <WhereFrom of="computers" readAt={view.computer?.lastSeen ?? null} />
                   </h2>
                   {view.computer && (
-                    <ComputeMachineCard machine={view.computer} onOpen={() => setOpenId("local")} />
+                    <ComputeMachineCard machine={view.computer} onOpen={() => open("local")} />
                   )}
-                  {view.known
-                    .filter((m) => !view.computer || m.name !== view.computer.name)
-                    .map((m) => (
-                      <div key={m.id} className="ui-mrow p-4">
-                        <p className="ui-mrow-name">{m.name ?? C.known.unnamed}</p>
-                        <p className="ui-mrow-kind">
-                          {m.online ? C.known.on : C.known.off(m.lastSeenAt)}
-                        </p>
-                      </div>
-                    ))}
+                  {ownComputers.map((m) => (
+                    <ComputeMachineCard
+                      key={cardKey(m)}
+                      machine={m}
+                      onOpen={() => open(cardKey(m))}
+                    />
+                  ))}
                 </section>
               )}
-              {!view.computer && view.role !== "client" && (
+              {!view.computer && ownComputers.length === 0 && view.role !== "client" && (
                 <section className="ui-mgroup">
                   <h2 className="ui-mgroup-title">
                     Computers <WhereFrom of="computers" />
@@ -226,9 +239,16 @@ export function ComputePage() {
                   <ComputeMachineCard
                     machine={view.loki}
                     restartWaiting={view.restartWaiting}
-                    onOpen={() => setOpenId("cloud")}
+                    onOpen={() => open("cloud")}
                   />
                 )}
+                {ownServers.map((m) => (
+                  <ComputeMachineCard
+                    key={cardKey(m)}
+                    machine={m}
+                    onOpen={() => open(cardKey(m))}
+                  />
+                ))}
                 {view.servers.connected &&
                   view.servers.ok &&
                   view.servers.list
@@ -291,76 +311,69 @@ export function ComputePage() {
             </div>
 
             <div className="ui-compute-side">
-              {openGpu ? (
-                <GpuOpen
-                  card={
-                    gpuCardsFor(view).find((card) => card.id === openGpu) ?? gpuCardsFor(view)[0]!
-                  }
-                  onClose={() => setOpenGpu(null)}
-                />
-              ) : openMachine ? (
-                <ComputeOpen
-                  machine={openMachine}
-                  jobs={(cron?.jobs ?? []).map((j) => ({
-                    id: j.id,
-                    name: j.name,
-                    enabled: j.enabled,
-                    schedule: { expr: j.schedule?.expr ?? "" },
-                  }))}
-                  onClose={() => setOpenId(null)}
-                  products={
-                    openMachine.id === "cloud"
-                      ? { swap: view.productSwap ?? [], limits: view.productLimits }
-                      : undefined
-                  }
-                  onChange={refetch}
-                />
-              ) : (
-                <>
-                  <GithubChecks data={view} ci={ci} />
-                  {view.now.waiting.length > 0 && (
-                    <Section
-                      title="Waiting"
-                      right={<WhereFrom of="going-on" readAt={view.readAt} />}
-                    >
-                      <List aria-label="Waiting">
-                        {view.now.waiting.map((w) => (
-                          <ListRow
-                            key={`${w.name}|${w.why}`}
-                            href={w.href ?? undefined}
-                            title={w.count > 1 ? `${w.name} · ${w.count}` : w.name}
-                            secondary={w.why}
-                            chevron={w.href !== null}
-                          />
-                        ))}
-                      </List>
-                    </Section>
-                  )}
-                  {view.now.outsideLine && (
-                    <p className="text-sm text-text-secondary">{view.now.outsideLine}</p>
-                  )}
-                  <Section title="What your projects run on">
-                    <List aria-label="What your projects run on">
+              <GithubChecks data={view} ci={ci} />
+              {view.now.waiting.length > 0 && (
+                <Section title="Waiting" right={<WhereFrom of="going-on" readAt={view.readAt} />}>
+                  <List aria-label="Waiting">
+                    {view.now.waiting.map((w) => (
                       <ListRow
-                        href="/packages"
-                        icon={Boxes}
-                        title="Packages"
-                        secondary="Shared packages, and which are behind"
-                        chevron
+                        key={`${w.name}|${w.why}`}
+                        href={w.href ?? undefined}
+                        title={w.count > 1 ? `${w.name} · ${w.count}` : w.name}
+                        secondary={w.why}
+                        chevron={w.href !== null}
                       />
-                    </List>
-                  </Section>
-                </>
+                    ))}
+                  </List>
+                </Section>
               )}
+              {view.now.outsideLine && (
+                <p className="text-sm text-text-secondary">{view.now.outsideLine}</p>
+              )}
+              <Section title="What your projects run on">
+                <List aria-label="What your projects run on">
+                  <ListRow
+                    href="/packages"
+                    icon={Boxes}
+                    title="Packages"
+                    secondary="Shared packages, and which are behind"
+                    chevron
+                  />
+                </List>
+              </Section>
             </div>
           </div>
         </>
       )}
 
+      {gpu && <GpuOpen card={gpu} onClose={() => setOpenGpu(null)} />}
+      {openMachine && (
+        <ComputeOpen
+          key={openId}
+          machine={openMachine}
+          startAt={openAt}
+          jobs={(cron?.jobs ?? []).map((j) => ({
+            id: j.id,
+            name: j.name,
+            enabled: j.enabled,
+            schedule: { expr: j.schedule?.expr ?? "" },
+          }))}
+          onClose={() => setOpenId(null)}
+          products={
+            openMachine.id === "cloud"
+              ? { swap: view.productSwap ?? [], limits: view.productLimits }
+              : undefined
+          }
+          onChange={refetch}
+        />
+      )}
       {addDialog}
     </PageLayout>
   );
 }
+
+/** Which card was opened: another computer by its own id. */
+const cardKey = (m: MachineCard) => m.computer ?? m.name;
 
 function Answers({ data }: { data: MachinesResponse }) {
   return (
@@ -478,7 +491,7 @@ function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
     for (const gpu of reported) {
       const session = machine.sessionRows[0] ?? null;
       cards.push({
-        id: `${machine.id}:${gpu.name}`,
+        id: `${machine.computer ?? machine.id}:${gpu.name}`,
         name: machine.name,
         model: gpu.name,
         provider: null,
@@ -498,6 +511,7 @@ function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
   };
   if (view.computer) pushMachine(view.computer);
   if (view.loki) pushMachine(view.loki);
+  for (const other of view.others ?? []) pushMachine(other);
   return cards;
 }
 
@@ -553,7 +567,7 @@ function withNow(data: MachinesResponse, status: Status | null): MachinesRespons
     ...data,
     now: computePageNow({
       work: workNow(status),
-      places: [data.computer, data.loki].filter((m) => m !== null),
+      places: [data.computer, data.loki, ...(data.others ?? [])].filter((m) => m !== null),
       ciJobs: data.ciJobs ?? [],
       ciRead: !data.ciError,
       capacity: data.capacity,

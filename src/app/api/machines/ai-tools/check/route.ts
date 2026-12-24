@@ -3,12 +3,15 @@ import { getApiUserId } from "@/lib/session";
 import { jsonError, jsonOk, readJsonBody } from "@/lib/api/route-helpers";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getExecutionAccess } from "@/lib/execution-access";
+import { ComputerId, NOT_YOUR_COMPUTER, commandTarget } from "@/lib/machines/command-target";
 import { z } from "@/lib/api/route-helpers";
 
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
   machine: z.enum(["cloud", "local"]),
+  /** Which of the account's computers; without it any of them may answer. */
+  computer: ComputerId,
 });
 
 /**
@@ -25,11 +28,13 @@ export async function POST(req: NextRequest) {
     const access = await getExecutionAccess(userId).catch(() => null);
     if (!access?.cloudBuilderAllowed) return jsonError("Forbidden", 403);
   }
+  const target = await commandTarget(userId, body.machine, body.computer);
+  if (!target) return jsonError(NOT_YOUR_COMPUTER, 404);
   try {
     const commandId = await enqueuePendingCommand({
       userId,
       type: "provider_check",
-      payload: { channel: body.machine },
+      payload: target,
     });
     return jsonOk({
       commandId,

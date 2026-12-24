@@ -96,8 +96,10 @@ export const MACHINES_COPY = {
 
   /** Every computer by its own id (R914), under the one card. */
   known: {
-    on: "On now",
-    off: (when: string) => `Last heard from ${when}`,
+    server: "Your server",
+    offNow: "It is off, so nothing can be checked now. This is what it last said.",
+    startHere:
+      "To put work here, open a project and choose this computer under Which computer. Its open sessions are not listed yet.",
     unnamed: "A computer that sent no name",
     legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
     size: (cpus: number | null, memMb: number | null) =>

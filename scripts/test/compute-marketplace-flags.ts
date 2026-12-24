@@ -31,6 +31,6 @@ assert.equal(listingStateAfterSave(false, "paused"), "draft");
 assert.equal(listingStateAfterSave(true, "live"), "live");
 assert.match(listingBlockedCopy(), /payments/);
 assert.match(listingBlockedCopy(), /identity checks/);
-assert.match(listingBlockedCopy(), /terms/);
+assert.match(listingBlockedCopy(), /payments, identity checks and terms exist/);
 
 console.log("compute-marketplace-flags: ok");
