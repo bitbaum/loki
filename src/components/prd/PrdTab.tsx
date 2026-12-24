@@ -12,6 +12,7 @@ import { useShown } from "@/hooks/use-shown";
 import { planLine, planName, type PrdPlanSummary } from "@/lib/prd/at-a-glance";
 import type { PrdLoadResult } from "@/lib/prd/load";
 import { PrdCompose } from "./PrdCompose";
+import { PrdProposals } from "./PrdProposals";
 import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
@@ -225,6 +226,8 @@ function PrdPanel({
   if (prd.state === "no-prd") {
     return (
       <>
+        {/* A plan that was written and waits for its yes comes before "write one". */}
+        {startIn && <PrdProposals projectId={projectId} slug={null} onChanged={refetch} />}
         <EmptyState
           icon={FileText}
           title={copy.noPrd.title}

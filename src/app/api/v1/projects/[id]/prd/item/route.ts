@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getProjectDossier } from "@/db/queries/project-dossier";
 import {
   addPrdItemRevision,
   choosePrdItemOrder,
@@ -7,9 +6,8 @@ import {
   listPrdItemRevisions,
   undoPrdItemRevision,
 } from "@/db/queries/prd-item-revisions";
-import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
+import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
-import { isDemoUserId } from "@/lib/demo-guard";
 import { callGroqText, GROQ_STRONG_MODEL } from "@/lib/groq";
 import { prdWhen } from "@/lib/prd/create";
 import {
@@ -31,9 +29,8 @@ import {
   parseItemRevision,
   reviseItemUser,
 } from "@/lib/prd/revise-item";
+import { prdEditor } from "@/lib/prd/route-access";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { githubRepoPath } from "@/lib/register/repo-records";
-import { getSessionUserId } from "@/lib/session";
 
 /**
  * /api/v1/projects/:id/prd/item — change one PRD item by commenting on it.
@@ -88,18 +85,9 @@ const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 
 async function open(params: Promise<{ id: string }>, slug: string) {
-  const userId = await getSessionUserId();
-  if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
-  const id = await readIdParam(params);
-  if (id instanceof NextResponse) return id;
-  const dossier = await getProjectDossier(userId, id).catch(() => null);
-  if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
-  if (dossier.readonly || (await isDemoUserId(userId)))
-    return jsonError("You can read this PRD, not change it.", 403, { code: "readonly" });
-  const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-  if (!repoPath) return jsonError("Not found", 404, { code: "not-found" });
-  return { where: { userId, repoPath, slug }, gitUrl };
+  const who = await prdEditor(params);
+  if (who instanceof NextResponse) return who;
+  return { where: { userId: who.userId, repoPath: who.repoPath, slug }, gitUrl: who.gitUrl };
 }
 
 /** What the PRD already says about this: by its words, else by its meaning. */

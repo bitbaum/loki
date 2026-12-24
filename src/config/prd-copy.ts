@@ -248,6 +248,9 @@ export const PRD_COPY = {
   suggestions: {
     title: (n: number) => `Suggestions from the build · ${n}`,
     rule: "None of these changes the PRD. To accept one, change the PRD in a new version. One that is not answered changes nothing and holds nothing up.",
+    accept: "Accept and change the PRD",
+    notThis: "Not this",
+    failed: "Your answer was not kept. Try again.",
     from: (branch: string) => `Written by the build on ${branch}`,
   },
   /** The PRD's versions and whether the build has caught up (R5.8). */
@@ -282,6 +285,25 @@ export const PRD_COPY = {
     modelAuto: "The tool's own default",
     fresh: "It works in a new session of its own.",
     unread: "The machines could not be read, so only Auto is offered.",
+  },
+  /** A version, or a whole plan, that waits to be accepted (R5.6.6). */
+  proposals: {
+    waits: (isNew: boolean) => (isNew ? "A new plan waits for you" : "A new version waits for you"),
+    into: (branch: string) => `goes into ${branch}`,
+    shows: (added: number, removed: number, more: number) =>
+      `What changes: ${plural(added, "line", "lines")} in, ${removed} out${more > 0 ? `, and ${more} more` : ""}`,
+    added: "In:",
+    removed: "Out:",
+    noLines: "The change is too large to show here. Open it on GitHub to read it.",
+    accept: "Accept",
+    decline: "Not this",
+    busy: "Asking GitHub…",
+    open: "Open on GitHub",
+    means:
+      "Accept merges it with your GitHub sign-in when its checks have passed. Not this closes it and keeps the PRD as it is.",
+    accepted: "Accepted. The page shows it in a few minutes.",
+    declined: "Closed. The PRD stays as it is.",
+    failed: "GitHub did not answer. Look at it there before you try again.",
   },
   /** The one yes to build it all (R5.2). */
   handover: {

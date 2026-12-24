@@ -22,7 +22,11 @@ import { PrdVisuals } from "./PrdVisuals";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
 import { PrdPauseAll, PrdSessionControls } from "./PrdSessionControls";
+import { PrdProposals } from "./PrdProposals";
 import { PrdShipped } from "./PrdShipped";
+import { PrdSuggestions } from "./PrdSuggestions";
+import { PRD_WORDS_MAX } from "@/lib/prd/create";
+import { acceptWords, suggestionKey } from "@/lib/prd/suggestions";
 import { PrdVersions } from "./PrdVersions";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
@@ -472,7 +476,12 @@ export function PrdView({
   } | null>(null);
   const [ringFull, setRingFull] = useState(false);
   // Changing the PRD: for the whole of it, or the section being read (R5.7).
-  const [changing, setChanging] = useState<{ section: string | null; words?: string } | null>(null);
+  const [changing, setChanging] = useState<{
+    section: string | null;
+    words?: string;
+    /** The build's suggestion this change accepts. */
+    suggestion?: string;
+  } | null>(null);
   const [adding, setAdding] = useState(false);
   const canEdit = Boolean(projectId && startIn && onChanged);
 
@@ -596,6 +605,19 @@ export function PrdView({
           batchBranch={data.batchBranch}
           keptPrivate={Boolean(data.private)}
           startWords={changing.words}
+          onSent={
+            changing.suggestion && projectId
+              ? () =>
+                  void postJson(`/api/v1/projects/${projectId}/prd/suggestions`, {
+                    slug: data.slug,
+                    key: changing.suggestion,
+                    answer: "accepted",
+                  }).then(
+                    () => onChanged?.(),
+                    () => undefined,
+                  )
+              : undefined
+          }
           onClose={() => setChanging(null)}
         />
       )}
@@ -651,6 +673,9 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
+          {startIn && projectId && (
+            <PrdProposals projectId={projectId} slug={data.slug} onChanged={onChanged} />
+          )}
           {data.handover && projectId && (
             <PrdHandover
               projectId={projectId}
@@ -748,34 +773,24 @@ export function PrdView({
             </section>
           ))}
 
-          {/* What the build suggests the PRD should say (9A.3). The owner
-              decides; nothing here changes the PRD. */}
-          {data.statusLists
-            .filter((list) => (list.suggestions?.length ?? 0) > 0)
-            .map((list) => (
-              <section
-                key={`suggestions:${list.branch}:${list.set}`}
-                className="ui-prd-card ui-prd-reports"
-                aria-label={PRD_COPY.suggestions.title(list.suggestions!.length)}
-              >
-                <h3 className="ui-prd-kicker">
-                  {PRD_COPY.suggestions.title(list.suggestions!.length)}
-                </h3>
-                <p className="ui-prd-note">
-                  {PRD_COPY.suggestions.rule} {PRD_COPY.suggestions.from(list.branch)}.
-                </p>
-                <ol className="ui-prd-suggestions">
-                  {list.suggestions!.map((s) => (
-                    <li key={s.n}>
-                      <details>
-                        <summary>{s.title}</summary>
-                        <p className="ui-prd-sheet-text">{s.text}</p>
-                      </details>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            ))}
+          {data.statusLists.map((list) => (
+            <PrdSuggestions
+              key={`suggestions:${list.branch}:${list.set}`}
+              list={list}
+              projectId={projectId}
+              slug={data.slug}
+              onAccept={
+                startIn
+                  ? (s) =>
+                      setChanging({
+                        section: null,
+                        words: acceptWords(s, PRD_WORDS_MAX),
+                        suggestion: suggestionKey(s),
+                      })
+                  : null
+              }
+            />
+          ))}
 
           <PrdVisuals data={data} items={items} onSelect={setOpenId} />
 

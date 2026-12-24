@@ -304,13 +304,14 @@ async function main() {
         updatedAt: new Date("2027-01-04T11:50:00Z").toISOString(),
         claims: [],
         workingOn: ["R2"],
+        builds: "R2",
       };
       await stage.mount(page, "start", { data: { ...data, reports: [report] } });
       const controls = page.locator(".ui-prd-controls");
       await controls.waitFor();
       assert.equal(
         await controls.getByRole("link", { name: "Watch" }).getAttribute("href"),
-        "/terminal?tab=corner-shop~a1",
+        "/terminal?project=corner-shop~a1",
       );
       const sentBefore = requests.length;
       const send = controls.getByRole("button", { name: "Send the note" });

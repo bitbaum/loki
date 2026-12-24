@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { latestHandover } from "@/db/queries/prd-handovers";
+import { answeredSuggestions } from "@/db/queries/prd-suggestion-answers";
+import { withoutAnswered } from "@/lib/prd/suggestions";
+import { githubRepoPath } from "@/lib/register/repo-records";
 import { handoverOnPage } from "@/lib/prd-build/handover-step";
 import { listProjectPrds, loadPrdPlans, loadPrdSections } from "@/lib/prd/load";
 import { loadProjectPrd } from "@/lib/prd/project-load";
@@ -74,6 +77,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   });
   if (prd.state === "ready") {
     const row = await latestHandover(project.id, prd.data.slug).catch(() => null);
+    const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
+    if (repoPath)
+      prd.data.statusLists = withoutAnswered(
+        prd.data.statusLists,
+        await answeredSuggestions({ userId, repoPath, slug: prd.data.slug }).catch(
+          () => new Set<string>(),
+        ),
+      );
     prd.data.handover = handoverOnPage(row, userId, dossier.ownerId === userId);
   }
   return jsonOk({ prd });

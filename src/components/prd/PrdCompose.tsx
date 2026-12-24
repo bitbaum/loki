@@ -25,6 +25,7 @@ export function PrdCompose({
   batchBranch: named,
   keptPrivate = false,
   startWords = "",
+  onSent,
   onClose,
 }: {
   mode: PrdComposeMode;
@@ -36,6 +37,8 @@ export function PrdCompose({
   keptPrivate?: boolean;
   /** What the words field opens with. */
   startWords?: string;
+  /** The session was started. */
+  onSent?: () => void;
   onClose: () => void;
 }) {
   const copy = PRD_COPY.compose;
@@ -97,6 +100,7 @@ export function PrdCompose({
       } | null;
       if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
       setState({ kind: "sent", openUrl: body?.openUrl ?? null });
+      onSent?.();
     } catch {
       setState({ kind: "failed", why: copy.failed });
     }
