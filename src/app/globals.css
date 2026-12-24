@@ -5157,6 +5157,10 @@
   .ui-msteps {
     @apply mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-text-secondary;
   }
+  /* The code a machine shows, typed as it is read: four and four. */
+  .ui-pair-code {
+    @apply font-mono text-base uppercase tracking-widest;
+  }
   .ui-madd {
     @apply flex gap-3 rounded-xl border border-border-subtle p-4;
   }

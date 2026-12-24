@@ -48,7 +48,10 @@ export function ComputePage() {
     emailOptIn?: boolean;
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
-  const [adding, setAdding] = useState<"any" | "key" | null>(null);
+  const [adding, setAdding] = useState<"any" | "key" | "code" | null>(
+    // A machine that shows a code sends its person here.
+    params.get("add") === "code" ? "code" : null,
+  );
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
@@ -80,6 +83,7 @@ export function ComputePage() {
       servers={view?.servers}
       machines={[view?.computer, ...others].flatMap((m) => (m ? [m] : []))}
       keyFirst={adding === "key"}
+      codeFirst={adding === "code"}
       onServersChange={refetch}
       onClose={() => setAdding(null)}
     />

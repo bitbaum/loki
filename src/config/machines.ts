@@ -47,6 +47,19 @@ export const MACHINES_COPY = {
       "Leave this open. The computer shows up here by itself, within a minute.",
     ],
     waiting: "Waiting for a new computer…",
+    code: {
+      label: "Does it show a code? Type it here",
+      next: "Next",
+      looking: "Looking…",
+      confirm: (name: string) => `Add ${name}?`,
+      warning:
+        "Say yes only if this is your machine and you see the code on it. It can then use Loki as you.",
+      yes: "Yes, add it",
+      no: "No",
+      adding: "Adding…",
+      added: (name: string) => `${name} is being added. It shows up within a minute.`,
+      failed: "That did not go through. Try again.",
+    },
     found: "It is here.",
     more: "Other ways to get more",
     computer: {
@@ -56,15 +69,15 @@ export const MACHINES_COPY = {
         "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
     ownServer: {
-      title: "Connect a server without a screen",
-      why: "One command on a Linux server gives it its own line here, with its real readings.",
+      title: "Connect with a code",
+      why: "For a Linux server without a screen, from any company, and for Tlonix.",
       goodFor:
         "It needs Node 20 or newer. Loki sends it only the projects you set to run on it, and it stays on when your computer is off.",
       steps: [
-        "Make an agent token in Settings, one for each server.",
-        "Copy the command shown with the token and run it on the server.",
+        "On the server, run this command. On Tlonix, run tlonix-loki sign-in.",
+        "It shows a code.",
+        "Type the code here and say yes.",
       ],
-      action: "Make an agent token",
     },
     server: {
       why: "Paste a read-only Hetzner key. Loki lists your servers, their size and monthly price. It never starts, stops or changes them.",

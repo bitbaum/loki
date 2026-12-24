@@ -2,9 +2,9 @@
 /**
  * @loki/agent: add a Linux server without a screen to a Loki account.
  *
- *   curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init --token ck_...
+ *   curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init
  *
- * init checks the token, downloads the agent (one file, /api/agent/daemon) and
+ * init shows a code to type in Loki (or takes --token ck_...), downloads the agent (one file, /api/agent/daemon) and
  * keeps it running as a systemd service. The server then has its own line
  * under Compute with its real readings, and takes only work sent to it by name.
  * A computer with a screen uses Loki Desktop instead (/download).
@@ -87,22 +87,34 @@ const systemctl = (args, options = {}) =>
     ...options,
   });
 
-function ask(question) {
-  // Under "curl | node" stdin is the script itself, so the answer is read from
-  // the terminal directly.
-  const readline = require("readline");
-  const input = process.stdin.isTTY ? process.stdin : fs.createReadStream("/dev/tty");
-  const rl = readline.createInterface({ input, output: process.stdout });
-  return new Promise((resolve, reject) => {
-    input.on("error", () =>
-      reject(new Error("There is no terminal to ask in. Pass the token with --token ck_…")),
-    );
-    rl.question(question, (answer) => {
-      rl.close();
-      if (input !== process.stdin) input.destroy();
-      resolve(answer.trim());
-    });
+const postJson = (url, body) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
   });
+
+/** Show a code, wait until its person typed it in Loki, and get this machine's
+ *  own token. The token is never shown. */
+async function pair(baseUrl) {
+  const started = await postJson(`${baseUrl}/api/agent/pair`, { name: os.hostname() });
+  if (!started.ok) {
+    const said = await started.json().catch(() => ({}));
+    throw new Error(said.error || `Loki gave no code (HTTP ${started.status}).`);
+  }
+  const { code, secret, page, everySeconds, forSeconds } = await started.json();
+  console.log(`\n  Code: ${code}\n\nType it in Loki: ${page}\nWaiting for your yes…`);
+  const until = Date.now() + forSeconds * 1000;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, everySeconds * 1000));
+    // One answer lost on the way is not the end: ask again.
+    const res = await postJson(`${baseUrl}/api/agent/pair/claim`, { secret }).catch(() => null);
+    if (!res || !res.ok) continue;
+    const answer = await res.json();
+    if (answer.state === "added") return answer.token;
+    if (answer.state === "over") break;
+  }
+  throw new Error("The code is over. Run the command again for a new one.");
 }
 
 async function verifyToken(baseUrl, token) {
@@ -110,7 +122,7 @@ async function verifyToken(baseUrl, token) {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (res.status === 401)
-    throw new Error("Loki does not know this token. Make a new one in Settings → Agent tokens.");
+    throw new Error("Loki does not know this token. Run the command again with --replace.");
   if (!res.ok) throw new Error(`Loki did not answer the token check (HTTP ${res.status}).`);
   return res.json();
 }
@@ -181,16 +193,18 @@ async function init(args) {
   if (Number(process.versions.node.split(".")[0]) < NODE_MIN)
     throw new Error(`Node ${NODE_MIN} or newer is needed; this is ${process.versions.node}.`);
   const p = paths();
-  const token = args.token || (await ask("Paste your agent token (Settings → Agent tokens): "));
-  if (!token.startsWith("ck_")) throw new Error("An agent token starts with ck_.");
+  if (args.token && !args.token.startsWith("ck_"))
+    throw new Error("An agent token starts with ck_.");
 
   // A computer that already runs Loki keeps its connection unless asked.
   const kept = fs.existsSync(p.token) ? fs.readFileSync(p.token, "utf8").trim() : "";
-  if (kept && kept !== token && !installedUnit(p) && !args.replace)
+  if (kept && kept !== args.token && !installedUnit(p) && !args.replace)
     throw new Error(
-      `This computer is already connected to Loki (${p.token}). Add --replace to connect it with this token instead.`,
+      `This computer is already connected to Loki (${p.token}). Add --replace to connect it again.`,
     );
 
+  // The same command again is an update: it keeps the connection it has.
+  const token = args.token || (kept && !args.replace ? kept : "") || (await pair(args.baseUrl));
   const profile = await verifyToken(args.baseUrl, token);
   console.log(`✓ Token accepted for ${(profile.user && profile.user.name) || "your account"}`);
   const version = await downloadRunner(args.baseUrl, p.runner);
@@ -250,16 +264,16 @@ function uninstall() {
 function help() {
   console.log(`Add a Linux server to your Loki account.
 
-  init        Check the token, install the agent and keep it running
+  init        Show a code to type in Loki, install the agent and keep it running
   status      Say whether it runs
   uninstall   Stop it and remove its files
 
-  --token <ck_…>     Agent token, from Settings → Agent tokens
+  --token <ck_…>     Use an agent token (Settings → Agent tokens) instead of a code
   --base-url <url>   Your Loki (default ${DEFAULT_BASE_URL})
   --no-install       Download only, start nothing
-  --replace          Replace the token of a computer that is already connected
+  --replace          Connect a computer that is already connected again, with a new code or token
 
-  curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init --token ck_…`);
+  curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init`);
 }
 
 async function main() {

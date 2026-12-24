@@ -59,6 +59,8 @@ async function main() {
   assert.equal(built.status, 0, built.stderr);
 
   const seen: Seen[] = [];
+  let claims = 0;
+  let pairingOver = true;
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     let text = "";
@@ -68,6 +70,26 @@ async function main() {
       res.end(JSON.stringify(value));
     };
     if (url.pathname === "/api/agent/daemon") return res.end(fs.readFileSync(agentFile));
+    // Added by a code: Loki says "waiting" once, then somebody said yes.
+    if (url.pathname === "/api/agent/pair")
+      return json(200, {
+        code: "BCDF-2345",
+        secret: "pair_x",
+        page: `${base}/compute?add=code`,
+        everySeconds: 0.05,
+        forSeconds: 20,
+      });
+    if (url.pathname === "/api/agent/pair/claim") {
+      assert.deepEqual(JSON.parse(text), { secret: "pair_x" });
+      return json(
+        200,
+        ++claims < 2
+          ? { state: "waiting" }
+          : pairingOver
+            ? { state: "over" }
+            : { state: "added", token: "ck_good0123456789abcdef" },
+      );
+    }
     if (req.headers.authorization !== "Bearer ck_good0123456789abcdef") return json(401, {});
     if (url.pathname === "/api/agent/register") return json(200, { user: { name: "Anna" } });
     seen.push({ path: url.pathname, query: url.searchParams, body: text ? JSON.parse(text) : {} });
@@ -101,6 +123,19 @@ async function main() {
     assert.equal(refused.code, 1, refused.out);
     assert.match(refused.out, /does not know this token/);
     assert.equal(fs.existsSync(tokenFile), false, "a refused token is not saved");
+
+    // Without a token it shows a code. Nobody said yes: nothing is kept.
+    const nobody = await install("--no-install");
+    assert.equal(nobody.code, 1, nobody.out);
+    assert.match(nobody.out, /BCDF-2345[\s\S]*add=code[\s\S]*code is over/);
+    assert.equal(fs.existsSync(tokenFile), false);
+    [claims, pairingOver] = [0, false];
+    const byCode = await install("--no-install");
+    assert.equal(byCode.code, 0, byCode.out);
+    assert.equal(claims, 2, "it asks until the answer is there");
+    assert.equal(fs.readFileSync(tokenFile, "utf8"), "ck_good0123456789abcdef");
+    assert.doesNotMatch(byCode.out, /ck_|pair_/, "neither secret is shown");
+    fs.rmSync(tokenFile);
 
     const ok = await install("--token", "ck_good0123456789abcdef", "--no-install");
     assert.equal(ok.code, 0, ok.out);
