@@ -106,7 +106,7 @@ check("MCP loki_dispatch can ask for the cloud builder", () => {
 check("a fresh session refused for lack of a lane is not a failing run", () => {
   const core = read("src/lib/inject-core.ts");
   assert(
-    /ladder: \(result as \{ code\?: string \}\)\.code !== "fresh-session-unavailable",/.test(core),
+    /ladder: (!forLoki && )?\(result as \{ code\?: string \}\)\.code !== "fresh-session-unavailable",/.test(core),
     "inject",
   );
   const q = read("src/db/queries/orchestration-runs.ts");

@@ -349,7 +349,7 @@ const NOT_DONE: Record<Extract<QueuedExecutionDecision, { ok: false }>["code"], 
   "builder-required":
     "This did not go through: no computer is connected for this account. Open Loki Desktop on yours and try again, or send the task to Loki in the chat.",
   "cloud-builder-private":
-    "This did not go through: this account cannot use Loki's own computers. Open Loki Desktop on yours and try again, or send the task to Loki in the chat.",
+    "This did not go through: this account cannot use Loki Cloud. Open Loki Desktop on yours and try again, or send the task to Loki in the chat.",
 };
 
 export function executionAccessErrorBody(

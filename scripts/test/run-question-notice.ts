@@ -34,7 +34,7 @@ assert.match(
 // The right to tell is taken in the same statement that checks it.
 const queries = readFileSync("src/db/queries/run-question.ts", "utf8");
 const claim = queries.slice(queries.indexOf("export async function claimRunQuestion"));
-assert.match(claim.slice(0, 1200), /\.where\([\s\S]*\$\{before\} IS NULL OR \$\{another\}/);
+assert.match(claim.slice(0, 1200), /\.where\([\s\S]*\$\{lastQuestion\} IS NULL OR \$\{another\}/);
 // A blocked beat counts as a working one (isWorkingBeat), so only a beat that
 // is not blocked may forget the question: else it is told on every beat.
 assert.equal(isWorkingBeat({ outputBytes: 0, blocked: RUN_BLOCKED.PERMISSION }), true);

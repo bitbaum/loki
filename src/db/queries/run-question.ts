@@ -24,8 +24,8 @@ export async function claimRunQuestion(
   const text = redactSecrets(question);
   const told = JSON.stringify({ questionTold: text });
   const payload = orchestrationRuns.payload;
-  const before = sql`${payload}->>'questionTold'`;
-  const another = text ? sql`(${before} <> '' AND ${before} <> ${text}::text)` : sql`false`;
+  const lastQuestion = sql`${payload}->>'questionTold'`;
+  const another = text ? sql`(${lastQuestion} <> '' AND ${lastQuestion} <> ${text}::text)` : sql`false`;
   const [row] = await db
     .update(orchestrationRuns)
     .set({ payload: sql`COALESCE(${payload}, '{}'::jsonb) || ${told}::jsonb` })
@@ -34,7 +34,7 @@ export async function claimRunQuestion(
         eq(orchestrationRuns.id, runId),
         eq(orchestrationRuns.userId, userId),
         isNull(orchestrationRuns.finishedAt),
-        sql`(${before} IS NULL OR ${another})`,
+        sql`(${lastQuestion} IS NULL OR ${another})`,
       ),
     )
     .returning();
