@@ -95,6 +95,7 @@ export * from "./project-plans";
 export * from "./machines";
 export * from "./compute-marketplace";
 export * from "./machine-shares";
+export * from "./guest-jobs";
 export * from "./owner-settings";
 export * from "./desk";
 export * from "./live-checks";

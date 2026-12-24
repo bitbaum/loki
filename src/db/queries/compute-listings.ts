@@ -93,6 +93,9 @@ const isLive = () =>
     isNull(computeListings.blockedAt),
     isNull(users.deletionScheduledAt),
     gt(machines.lastSeenAt, new Date(Date.now() - HIDE_AFTER_MS)),
+    // Its owner takes guests, and it proved that it can seal their work off.
+    isNotNull(machines.guestsOnAt),
+    sql`${machines.guestSeal}->>'ready' = 'true'`,
   );
 
 /** Other people's live listings; computers that are on come first. */

@@ -20,6 +20,7 @@ import {
   totalRappen,
   type ListingInput,
 } from "../../src/lib/compute/market";
+import type { SealReport } from "../../src/lib/guest-work/contract";
 import { MACHINE_ONLINE_MS } from "../../src/lib/machines/identity";
 
 const now = Date.UTC(2026, 11, 24);
@@ -92,7 +93,15 @@ assert.equal(listingProblem({ ...ready, price: free, payUrl: null }), null);
 assert.match(listingProblem({ ...ready, blocked: true })!, /Loki paused/);
 
 // The computer: one plain reason, or none.
-const machine = { machineId: "abcdefgh1234", channel: "local", lastSeenAt: new Date(now) };
+const on = new Date(now - 60_000);
+const sealed: SealReport = { ready: true, check: on.getTime(), at: on.toISOString() };
+const machine = {
+  machineId: "abcdefgh1234",
+  channel: "local",
+  lastSeenAt: new Date(now),
+  guestsOnAt: on as Date | null,
+  guestSeal: sealed as SealReport | null,
+};
 const problem = (over: Partial<typeof machine>, open = true) =>
   computerProblem({ ...machine, ...over }, open, now);
 assert.equal(problem({}), null);
@@ -101,6 +110,10 @@ assert.match(problem({ channel: "cloud" })!, /not your own/);
 assert.match(problem({ machineId: "legacy:local" })!, /too old/);
 assert.match(problem({ lastSeenAt: new Date(now - MACHINE_ONLINE_MS - 1) })!, /not been seen/);
 assert.match(problem({}, false)!, /cannot take/);
+assert.match(problem({ guestsOnAt: null })!, /Turn on/);
+assert.match(problem({ guestSeal: null })!, /getting the sealed room ready/);
+assert.ok(problem({ guestSeal: { ...sealed, check: 1 } }), "an old report proves nothing");
+assert.match(problem({ guestSeal: { ...sealed, ready: false, why: "system" } })!, /Linux/);
 
 // The facts are built field by field: no computer name can slip in.
 const facts = machineFacts({
@@ -111,7 +124,7 @@ const facts = machineFacts({
   gpus: [{ name: "NVIDIA GeForce RTX 3060", memoryMb: null }],
 });
 assert.doesNotMatch(JSON.stringify(facts), /annas-desk/);
-assert.equal(factsLine(facts), "RTX 3060 · 64 GB memory · 16 cores");
+assert.equal(factsLine(facts), "64 GB memory · 16 cores", "no card a guest cannot use");
 assert.deepEqual(
   factRows(facts).map((r) => r.label),
   ["Graphics", "Memory", "Processor", "System"],

@@ -10,7 +10,14 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { postJson } from "@/lib/api/fetch";
-import { chf, lengthChoices, lengthWords, RULES_VERSION, totalRappen } from "@/lib/compute/market";
+import {
+  chf,
+  GUESTS_GET,
+  lengthChoices,
+  lengthWords,
+  RULES_VERSION,
+  totalRappen,
+} from "@/lib/compute/market";
 import type { AskView, ListingView } from "@/lib/compute/market-view";
 import { formatViewerDateTime } from "@/lib/dates";
 import { AskCard } from "./AskCard";
@@ -71,6 +78,14 @@ export function ListingPage({
             ? `As reported by the computer, ${formatViewerDateTime(listing.reportedAt, timeZone)}`
             : "The computer has not reported what it is made of."}
         </p>
+      </Section>
+
+      <Section title="What you get">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-text-secondary">
+          {GUESTS_GET.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       </Section>
 
       {listing.mine ? (

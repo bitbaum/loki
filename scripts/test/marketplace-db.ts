@@ -6,11 +6,12 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
 
 async function main(): Promise<void> {
   const url = process.env.TEST_DATABASE_URL;
-  if (!url) {
-    console.log("marketplace-db: skipped (no TEST_DATABASE_URL)");
+  if (!url || !isScratchDatabase(url)) {
+    console.log("marketplace-db: SKIP — needs TEST_DATABASE_URL, a scratch database here.");
     return;
   }
   process.env.DATABASE_URL = url;
@@ -35,6 +36,8 @@ async function main(): Promise<void> {
     })),
   );
   try {
+    const on = new Date();
+    const seal = { ready: true, check: on.getTime(), at: on.toISOString() };
     const [desk, lap] = [`m-${randomUUID()}`, `m-${randomUUID()}`];
     await db.insert(machines).values(
       [desk, lap].map((machineId) => ({
@@ -42,6 +45,8 @@ async function main(): Promise<void> {
         machineId,
         channel: "local",
         name: "secret-host",
+        guestsOnAt: on,
+        guestSeal: seal,
       })),
     );
     const reported = { facts: machineFacts({ cpus: 8 }), reportedAt: new Date() };
@@ -216,6 +221,16 @@ async function main(): Promise<void> {
     assert.ok(report);
     assert.equal(await L.closeReport(report.id), true);
     assert.equal(await L.closeReport(report.id), false);
+
+    // A computer that fails its own test, or whose owner takes no guests, is not shown.
+    const laptopIs = (set: { guestsOnAt?: Date | null; guestSeal?: typeof seal }) =>
+      db.update(machines).set(set).where(eq(machines.machineId, lap));
+    await laptopIs({ guestSeal: { ...seal, ready: false } });
+    assert.equal(await L.getLiveListing(second.id), null);
+    await laptopIs({ guestSeal: seal, guestsOnAt: null });
+    assert.equal(await L.getLiveListing(second.id), null);
+    await laptopIs({ guestsOnAt: on });
+    assert.ok(await L.getLiveListing(second.id));
 
     // A silent computer is not shown.
     await db

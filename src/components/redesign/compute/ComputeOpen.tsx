@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { MachineCard } from "@/app/api/machines/route";
 import { CleanupPanel } from "@/components/machines/CleanupPanel";
@@ -15,7 +16,9 @@ import { describeCron } from "@/lib/cron-words";
 import { healCheckWords } from "@/lib/heal-check";
 import { MachineCare } from "./MachineCare";
 import { MachineProjects } from "./MachineProjects";
-import { MachineSharing } from "./MachineSharing";
+
+/** Read when its tab is opened: most computers are shared with nobody. */
+const MachineSharing = dynamic(() => import("./MachineSharing"));
 
 type Tab = "tools" | "health" | "scheduled" | "share";
 

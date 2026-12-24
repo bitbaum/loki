@@ -105,7 +105,7 @@ export function ListingEditor({
             value={title}
             maxLength={80}
             required
-            placeholder="Fast PC with a big graphics card"
+            placeholder="Fast PC with lots of memory"
             onChange={(e) => setTitle(e.target.value)}
           />
         </label>
@@ -113,7 +113,7 @@ export function ListingEditor({
           name="goodFor"
           value={goodFor}
           onValueChange={setGoodFor}
-          label="What it is good for"
+          label="What it is good for. Guests cannot use the graphics card yet."
           className="text-sm text-text-secondary"
           maxLength={400}
           rows={3}

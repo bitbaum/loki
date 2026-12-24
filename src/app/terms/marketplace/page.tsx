@@ -53,7 +53,8 @@ export default function MarketplaceRulesPage() {
             attempt to reach the owner’s files or home network.
           </li>
           <li>
-            Follow the terms of your internet provider and of the software and AI services you use.
+            Follow the terms of your internet connection and of the software and AI services you
+            use.
           </li>
         </ul>
       </section>

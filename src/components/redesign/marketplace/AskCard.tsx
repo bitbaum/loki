@@ -103,9 +103,9 @@ export function AskCard({ ask, onChange }: { ask: AskView; onChange: () => void 
             Pay on OrangeCat <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         )}
-        {ask.side === "guest" && ask.state === "active" && (
-          <Link href="/compute" className="ui-btn-primary min-h-11">
-            Open Compute
+        {ask.useHref && (
+          <Link href={ask.useHref} className="ui-btn-primary min-h-11">
+            Run something on it
           </Link>
         )}
         {asking ? (

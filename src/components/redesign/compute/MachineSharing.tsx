@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Laptop } from "lucide-react";
 import type { SharesResponse } from "@/app/api/machines/shares/route";
-import { DetailSheet } from "@/components/ui/detail-sheet";
-import { List, ListRow } from "@/components/ui/list-row";
-import { Section } from "@/components/ui/section-heading";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Segmented } from "@/components/ui/segmented";
 import { MACHINES_COPY } from "@/config/machines";
 import { useFetch } from "@/hooks/use-fetch";
 import { deleteJson, patchJson, postJson } from "@/lib/api/fetch";
-import type { GuestShare, OwnerShare, ShareMode } from "@/lib/machines/shares";
+import { GUEST_WORK_COPY } from "@/config/guest-work";
+import type { OwnerShare, ShareMode } from "@/lib/machines/shares";
+
+import { GuestWorkPanel } from "./GuestWork";
 
 const C = MACHINES_COPY.sharing;
 const SHARES = "/api/machines/shares";
@@ -27,7 +27,7 @@ async function said(res: Response | null): Promise<string | null> {
  * Who may use this computer: the person's own devices without asking, and the
  * people they invite, one link each. Every one can be ended here at once.
  */
-export function MachineSharing({ computer, name }: { computer?: string; name: string }) {
+export default function MachineSharing({ computer, name }: { computer?: string; name: string }) {
   const { data, error, refetch } = useFetch<SharesResponse>(computer ? SHARES : null);
   const [mode, setMode] = useState<ShareMode>("ask");
   const [email, setEmail] = useState("");
@@ -60,7 +60,9 @@ export function MachineSharing({ computer, name }: { computer?: string; name: st
         <p className="text-sm text-text-secondary">{C.noId}</p>
       ) : (
         <>
-          <p className="text-sm text-text-primary">{C.notYet}</p>
+          <SectionHeading as="h3" title={GUEST_WORK_COPY.owner.title} />
+          <GuestWorkPanel computer={computer} />
+          <SectionHeading as="h3" title={C.people} />
           {error && !data ? (
             <p className="text-sm text-status-warning" role="alert">
               {C.unread}{" "}
@@ -175,7 +177,11 @@ function OneShare({ share, onChange }: { share: OwnerShare; onChange: () => void
         <span className="min-w-0">
           <span className="block truncate text-text-primary">{share.who}</span>
           <span className="block text-sm text-text-secondary">
-            {share.state === "active" ? C.active : C.waiting}
+            {share.state !== "active"
+              ? C.waiting
+              : share.expiresAt
+                ? C.activeUntil(new Date(share.expiresAt).toLocaleString())
+                : C.active}
           </span>
         </span>
         <button
@@ -205,69 +211,5 @@ function OneShare({ share, onChange }: { share: OwnerShare; onChange: () => void
         </p>
       )}
     </li>
-  );
-}
-
-/** Computers other people share with this account; nothing while there are none. */
-export function SharedWithMe() {
-  const { data, refetch } = useFetch<SharesResponse>(SHARES);
-  const [open, setOpen] = useState<GuestShare | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const shared = data?.withMe ?? [];
-  if (shared.length === 0) return null;
-  return (
-    <Section title={C.withYou}>
-      <List aria-label={C.withYou}>
-        {shared.map((s) => (
-          <ListRow
-            key={s.id}
-            icon={Laptop}
-            title={s.name}
-            secondary={C.from(s.owner, s.online)}
-            onClick={() => {
-              setNote(null);
-              setOpen(s);
-            }}
-            chevron
-          />
-        ))}
-      </List>
-      {open && (
-        <DetailSheet
-          title={open.name}
-          subtitle={C.from(open.owner, open.online)}
-          onClose={() => setOpen(null)}
-        >
-          <div className="flex flex-col gap-3 text-sm text-text-secondary">
-            {C.guestGets.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-            <button
-              type="button"
-              className="ui-btn-secondary min-h-11"
-              onClick={() =>
-                void deleteJson(`${SHARES}/${open.id}`)
-                  .catch(() => null)
-                  .then(said)
-                  .then((problem) => {
-                    setNote(problem);
-                    if (problem) return;
-                    setOpen(null);
-                    refetch();
-                  })
-              }
-            >
-              {C.leave}
-            </button>
-            <p className="text-text-tertiary">{C.leaveWhy}</p>
-            {note && (
-              <p className="text-status-warning" role="alert">
-                {note}
-              </p>
-            )}
-          </div>
-        </DetailSheet>
-      )}
-    </Section>
   );
 }

@@ -5,13 +5,15 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
 
 async function main(): Promise<void> {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
-    console.log("machine-shares-db: skipped (no TEST_DATABASE_URL)");
+    console.log("machine-shares-db: SKIP (no TEST_DATABASE_URL)");
     return;
   }
+  assert.ok(isScratchDatabase(url), "TEST_DATABASE_URL must name a scratch database");
   process.env.DATABASE_URL = url;
   const { db } = await import("@/db");
   const { machines, users } = await import("@/db/schema");

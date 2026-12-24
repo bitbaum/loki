@@ -6,6 +6,8 @@
  * owner's own OrangeCat page; the owner says when the payment arrived, and
  * only then does access start.
  */
+import { GUEST_WORK_COPY, sealWords } from "@/config/guest-work";
+import type { SealReport } from "@/lib/guest-work/contract";
 import { isLegacyMachineId, MACHINE_ONLINE_MS } from "@/lib/machines/identity";
 import type { MachineInfo } from "@/lib/machine-info";
 
@@ -150,10 +152,16 @@ export function factRows(facts: MachineFacts): { label: string; value: string }[
   return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
-/** The one line in a list: what sets this computer apart comes first. */
+/** What access really is today (lib/guest-work): said before anyone asks or pays. */
+export const GUESTS_GET = [
+  "You run commands there, each for up to 30 minutes, with a public repository if you like.",
+  "They get part of the computer: at most half its processor and 6 GB of its memory. The graphics card cannot be used yet.",
+  "They start while the owner is not using the computer, so there can be a wait.",
+];
+
+/** The one line in a list. No graphics card: a guest's work cannot use it yet. */
 export function factsLine(facts: MachineFacts): string {
   return [
-    facts.graphics[0]?.replace(/^NVIDIA\s+(GeForce\s+)?/i, ""),
     facts.memoryMb === null ? null : `${gb(facts.memoryMb)} memory`,
     facts.cores === null ? null : `${facts.cores} cores`,
   ]
@@ -171,18 +179,30 @@ export function publicName(person: { name: string | null; username: string | nul
 
 /** Why a computer cannot take other people's work now, in one sentence; null when it can. */
 export function computerProblem(
-  machine: { machineId: string; channel: string; lastSeenAt: Date } | null,
+  machine: {
+    machineId: string;
+    channel: string;
+    lastSeenAt: Date;
+    guestsOnAt: Date | null;
+    guestSeal: SealReport | null;
+  } | null,
   guestWorkOpen: boolean,
   now: number,
 ): string | null {
   if (!machine) return "That computer is not on your account.";
   if (machine.channel !== "local") return "Loki Cloud is not your own computer.";
   if (isLegacyMachineId(machine.machineId))
-    return "Loki on this computer is too old to take other people’s work. Update it, then publish.";
+    return "Loki on this computer is too old to take other people’s work. Update it first.";
   if (now - machine.lastSeenAt.getTime() > MACHINE_ONLINE_MS)
-    return "This computer has not been seen lately. Turn it on, open Loki there, then publish.";
+    return "This computer has not been seen lately. Turn it on and open Loki there first.";
   if (!guestWorkOpen)
     return "Computers cannot take other people’s work yet. Your listing is kept as a draft.";
+  const { guestsOnAt, guestSeal } = machine;
+  if (!guestsOnAt)
+    return `Turn on “${GUEST_WORK_COPY.owner.on}” for this computer on Compute, under Share. Loki tests it there first.`;
+  // A report about an earlier switch-on says nothing about this one.
+  const seal = guestSeal?.check === guestsOnAt.getTime() ? guestSeal : null;
+  if (!seal?.ready) return sealWords(true, seal, true);
   return null;
 }
 

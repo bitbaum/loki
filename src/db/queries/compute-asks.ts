@@ -136,6 +136,16 @@ export async function askForListing(
   });
 }
 
+/** The computer a request to this owner is about. */
+export async function askedComputer(ownerId: string, id: string): Promise<string | null> {
+  const [row] = await db
+    .select({ machineId: computeAsks.machineId })
+    .from(computeAsks)
+    .where(and(eq(computeAsks.id, id), eq(computeAsks.ownerUserId, ownerId)))
+    .limit(1);
+  return row?.machineId ?? null;
+}
+
 /** The listing still stands: not deleted, and not paused by the site owner. */
 const listingStands = () =>
   exists(

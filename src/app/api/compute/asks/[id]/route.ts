@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   acceptPricedAsk,
+  askedComputer,
   declineAsk,
   endAsk,
   startAsk,
   withdrawAsk,
   type AskRow,
 } from "@/db/queries/compute-asks";
+import { getOwnMachine } from "@/db/queries/machines";
 import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
+import { computerProblem } from "@/lib/compute/market";
 import { MARKET_CLOSED } from "@/lib/compute/market-gate";
 import { marketplaceOpen } from "@/lib/compute/marketplace-flags";
 import { tellMoved } from "@/lib/compute/market-notify";
@@ -33,8 +36,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body instanceof NextResponse) return body;
 
   // Nothing new starts while the marketplace is closed; everything can still stop.
-  if ((body.do === "accept" || body.do === "paid") && !(marketplaceOpen() && computerSharingOpen()))
-    return jsonError(MARKET_CLOSED, 403);
+  if (body.do === "accept" || body.do === "paid") {
+    if (!(marketplaceOpen() && computerSharingOpen())) return jsonError(MARKET_CLOSED, 403);
+    // Nobody pays for, or spends their time on, a computer that takes no work now.
+    const computer = await askedComputer(userId, id);
+    const problem =
+      computer && computerProblem(await getOwnMachine(userId, computer), true, Date.now());
+    if (problem) return jsonError(problem, 409);
+  }
 
   let moved: AskRow | null;
   switch (body.do) {

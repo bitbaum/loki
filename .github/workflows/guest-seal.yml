@@ -1,0 +1,59 @@
+# A guest's job on a shared computer must not get out of its sealed room
+# (R921). This tries every way out we know with a real container tool, once with
+# rootless Podman and once with Docker, as they come on GitHub's Linux machine.
+# Loki Desktop runs the same list on the owner's computer before it takes work.
+#
+# Path-filtered: the seal is decided in these files and nowhere else, and the
+# test downloads a 400 MB room. The rules around it (who may send, take and see
+# a job) are ordinary tests in ci.yml.
+name: Guest seal
+
+on:
+  pull_request:
+    paths:
+      - "desktop/src/main/guest/**"
+      - "src/lib/guest-work/contract.ts"
+      - "src/lib/quiet-exec.ts"
+      - "scripts/test/guest-seal-escapes.ts"
+      - ".github/workflows/guest-seal.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: guest-seal-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  escapes:
+    name: Every way out is shut (${{ matrix.tool }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [podman, docker]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Rootless Podman keeps its limits through the person's own systemd, which
+      # a desktop session has and this machine's login has not.
+      - name: A user session, as on a desktop
+        if: matrix.tool == 'podman'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+      - name: What is here
+        run: ${{ matrix.tool }} info
+      - name: Try every way out
+        env:
+          GUEST_SEAL_TOOL: ${{ matrix.tool }}
+        run: node_modules/.bin/tsx scripts/test/guest-seal-escapes.ts

@@ -23,7 +23,7 @@ import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
 import { ComputeOpen } from "./ComputeOpen";
-import { SharedWithMe } from "./MachineSharing";
+import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
 import { loadPriceList } from "@/lib/compute/price-list";
@@ -49,9 +49,13 @@ export function ComputePage() {
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
   const [adding, setAdding] = useState<"any" | "key" | null>(null);
-  const [openId, setOpenId] = useState<string | null>(params.get("share") ? "local" : null);
+  // ?guests= names one of the person's computers, from a notification.
+  const guestsAt = params.get("guests");
+  const [openId, setOpenId] = useState<string | null>(
+    guestsAt ? `guests:${guestsAt}` : params.get("share") ? "local" : null,
+  );
   const [openAt, setOpenAt] = useState<"tools" | "health" | "share">(
-    params.get("share") ? "share" : "tools",
+    guestsAt || params.get("share") ? "share" : "tools",
   );
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
@@ -65,7 +69,9 @@ export function ComputePage() {
       ? view?.loki
       : openId === "local"
         ? view?.computer
-        : (others.find((m) => cardKey(m) === openId) ?? null);
+        : ([view?.computer, ...others].find(
+            (m) => m && (cardKey(m) === openId || `guests:${m.computer}` === openId),
+          ) ?? null);
   const ownServers = others.filter((m) => m.server);
   const ownComputers = others.filter((m) => !m.server);
 
@@ -160,7 +166,7 @@ export function ComputePage() {
           >
             Add your own computer to work with your files and your own AI tool subscriptions.
           </EmptyState>
-          <SharedWithMe />
+          <SharedWithMe openShare={params.get("shared")} />
         </>
       ) : (
         <>
@@ -276,7 +282,7 @@ export function ComputePage() {
                 )}
               </section>
 
-              <SharedWithMe />
+              <SharedWithMe openShare={params.get("shared")} />
 
               <p className="ui-mnext">
                 <span className="min-w-0 flex-1">

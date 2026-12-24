@@ -79,6 +79,8 @@ export type AskView = {
   /** Only for the person who has to pay, and only once the owner said yes. */
   payUrl: string | null;
   endsAt: string | null;
+  /** Where the guest runs work, while access lasts. */
+  useHref: string | null;
   acts: AskAct[];
 };
 
@@ -138,6 +140,7 @@ function askView(
     answer: ask.answer,
     payUrl: side === "guest" && state === "accepted" ? ask.payUrl : null,
     endsAt: ask.endsAt?.toISOString() ?? null,
+    useHref: side === "guest" && state === "active" ? `/compute?shared=${ask.shareId}` : null,
     acts: actsFor(side, state),
   };
 }

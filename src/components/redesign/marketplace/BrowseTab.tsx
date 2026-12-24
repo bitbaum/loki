@@ -64,7 +64,7 @@ export function BrowseTab({
       ) : (
         <Section title="Computers you can ask for">
           {market.listings.length >= SEARCH_FROM && (
-            <ListSearch value={query} onChange={setQuery} placeholder="Search, for example RTX" />
+            <ListSearch value={query} onChange={setQuery} placeholder="Search, for example 64 GB" />
           )}
           <List aria-label="Computers you can ask for">
             {shown.map((l) => (

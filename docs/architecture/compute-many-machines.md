@@ -1,6 +1,7 @@
 # Compute: from two channels to many machines and sources
 
-**Status:** phase 0 built (15 December 2026); phases 1 to 6 are a design. An item
+**Status:** phase 0 built (15 December 2026); phase 4 built for Linux and
+switched off (24 December 2026); the rest is a design. An item
 here is not a release announcement. The build items are in
 `docs/prd/compute-continuity/PRD.md` (R913 to R924); this file is why they are
 shaped the way they are.
@@ -195,13 +196,15 @@ on real machines shows no job sent to a machine that then refused it.
 - Done when: a build can run on a hosted runner or a rented server by rule, and
   a cap of zero means nothing is ever created.
 
-**Phase 4: machines of people you name.** No money. The guest runner mode runs
-each job in a sealed environment: a small virtual machine on Linux
-(Firecracker, with gVisor where KVM is absent), a virtual machine on macOS and
-Windows; no network by default with a short allow-list enforced outside the
-guest; hard limits on processor, memory, disk and time; a fresh disk per job.
-Only `open` data is sent. The owner sees every job, can stop any at once, and
-the machine yields when its owner uses it.
+**Phase 4: machines of people you name (built for Linux, 24 December 2026, see
+"Sharing a computer").** No money. Each job runs in a sealed container with no
+network but a short allow-list enforced outside it, hard limits on processor,
+memory, disk and time, and fresh files per job. Only `open` data is sent. The
+owner sees every job and can stop any at once. The first design named a small
+virtual machine (Firecracker) here; a container was built instead, because it
+works on the computers people have today without the administrator's password.
+Still open: a virtual machine, macOS and Windows, and giving way when the owner
+comes back.
 
 - Done when the escape list fails on real hardware: read a host file, reach the
   local network, survive the job, exceed a limit, read another job's data. Each
@@ -239,9 +242,82 @@ owner's account and the machine id together. The rules are in
 `src/lib/machines/shares.ts`: an open link is taken once, either side ends it
 at once, and a guest is told the computer's name and whether it is on.
 
-A share grants no work. The claim query only ever hands a runner the commands
-of its own account, and nothing in the sharing code writes a command. Guest
-work needs the sealed environment and its escape tests (R921) first.
+A share is not an account's own work. The claim query only ever hands a runner
+the commands of its own account, and nothing in the sharing code writes a
+command. A guest's work is a **guest job**, in its own table.
+
+The operator's switch is `LOKI_COMPUTER_SHARING`. Off, nobody can be invited,
+no job is handed out, and a running one is told to stop at its next report.
+
+### A guest job
+
+A command, by itself or on a public repository at a branch or commit
+(`src/lib/guest-work/contract.ts`). It never carries a secret, because the
+computer's owner can read all of it, and the guest is told so above the Run
+button. `guest_jobs` goes through: waiting (for the owner's yes), queued,
+running, done, failed, stopped, refused.
+
+- **Who may start it.** The mode is read when the computer asks, not when the
+  job was sent. _Ask me_ needs the owner's yes per job. _When idle_ hands it out
+  only while the runner can prove that nobody uses the computer
+  (`desktop/src/main/guest/idle.ts`: wall power, little load, no session at
+  work, ten minutes without a key or a locked screen; what cannot be read counts
+  as in use). It looks before the start only: a job that runs goes on when the
+  owner comes back, at low priority. _Trusted_ starts at once.
+- **The claim.** One guest job at a time per computer. The runner asks with its
+  own token and machine id (`/api/machines/guest-work/runner`) and reports every
+  two seconds. Each claim and each report looks at the share again, so its end,
+  by hand or by its end date, stops the work within seconds. A claim runs out 90
+  seconds after the last report; the job is then failed and never started again.
+  A runner that hears nothing for 60 seconds stops the job by itself.
+
+### The seal
+
+`desktop/src/main/guest/seal.ts`: one throw-away container per job, by rootless
+Podman, else Docker, from one official image named by its digest.
+
+- No network, no capability, no new privileges, the default system call filter,
+  a read-only system, the user "nobody", nothing of the runner's environment.
+- Half the processors, at most half the memory and 6 GB, 512 processes, 30
+  minutes, 512,000 characters of output.
+- **Files live in memory** (a tmpfs inside the memory limit), not in a folder on
+  the owner's disk. A folder has no hard size limit without the administrator's
+  password; a tmpfs has, and nothing a guest wrote ever reaches the disk. The
+  price: a job's files have to fit in 60% of its memory.
+- Mounted from the owner's side are only the job's own door socket and two empty
+  name files. The finished container is read back and refused if anything differs.
+- **The repository** comes as one archive from the code host, fetched as bytes by
+  the runner and unpacked inside the seal. No git runs on the owner's side, so no
+  hook, submodule, filter or saved password can take part. The price: a job has
+  no Git history.
+- **The door** (`door.ts`) is the only way out: a proxy in the runner, reached
+  over a unix socket. It passes port 443 of named package stores, only to a
+  public address it looked up itself, and only when the TLS greeting asks for
+  that same name. What remains: a guest can talk to those stores from the
+  owner's internet address, up to 8 MB up and 1 GB down per job.
+
+### The escape list
+
+`desktop/src/main/guest/escapes.ts` tries each way out through the same code a
+job runs through: the owner's files and home, this computer's and the network's
+addresses, the metadata address, the container tool's socket, more privileges,
+more memory, processes, disk, time or output, outliving the job, another job's
+files, links and archive names that point outside, and the door with another
+site, another name or a private address. It runs in two places:
+
+- on GitHub's Linux machine with rootless Podman and with Docker, when these
+  files change (`.github/workflows/guest-seal.yml`). There the same tries are
+  first made without a seal and have to get out;
+- on the owner's computer, when they let guests in, after each start of Loki
+  Desktop and once a day. One open way means the computer takes no guest work,
+  and Compute says why.
+
+A container is not a virtual machine: it shares the owner's Linux kernel, and an
+unknown hole in that kernel is not on any list. That is why guests are people
+the owner names. The market for strangers (phase 6) needs a virtual machine.
+
+Only Linux is supported. A Mac or Windows computer reports that it cannot take
+guest work yet.
 
 ## The marketplace (24 Dec 2026)
 
@@ -254,6 +330,12 @@ are pure functions in `src/lib/compute/market.ts`.
   by id in `machines` on the server. What it says about the computer is what the
   computer reported, copied again each time it is published. One listing per
   computer. A computer silent for a week is not shown.
+- **Only a computer that proved its seal.** Publishing, being shown, saying yes
+  and starting access all need guest work switched on there and a passed test of
+  the seal (`machines.guest_seal`).
+- **What a guest gets** is guest work as described above, in "when idle" mode:
+  commands of up to 30 minutes, part of the memory, no graphics card. The
+  listing page says so next to what the computer reported.
 - **A request** (`compute_asks`) copies title, price and way to pay when it is
   made. asked → accepted (priced) → active → ended; a free one goes from asked
   to active. It can be declined or withdrawn until it is active. Every move is
@@ -274,8 +356,9 @@ are pure functions in `src/lib/compute/market.ts`.
   reported facts. Never an address, a computer's id or its name; a guest's
   Compute page names the computer by the listing's title.
 
-This is less than phases 5 and 6 above ask for: there is no metering, no reputation
-and no dispute path. Those stay open.
+This is less than phases 5 and 6 above ask for: no metering, no reputation, no
+dispute path, and strangers get the same container as invited guests, not a
+virtual machine. Those stay open, and are the reason to weigh before switching on.
 
 `LOKI_COMPUTE_SALES_OPEN=1` is the other switch. It puts the Loki Cloud offers
 on sale: people ask, the site owner answers in `/admin/marketplace` and may set
