@@ -113,7 +113,7 @@ for (const kind of PROJECT_DISPATCH_KINDS) {
   const p = composed.prompt ?? "";
   ok(/commit/i.test(p), `${kind}: tells the agent to commit`);
   ok(/push/i.test(p), `${kind}: tells the agent to push`);
-  ok(/open a PR/i.test(p), `${kind}: tells the agent to open a PR`);
+  ok(/open a pull request/i.test(p), `${kind}: tells the agent to open a pull request`);
 }
 
 // ── In flight: the change is named, never guessed ───────────────────────────
