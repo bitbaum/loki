@@ -13,6 +13,7 @@ import { memoryGauge } from "@/lib/session-memory";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
+import { OpenOnDevice } from "@/components/desk/OpenOnDevice";
 import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
 import { SessionNowLine } from "./SessionNowLine";
 import { STATE_DOT, sessionStateWord } from "./session-state";
@@ -167,6 +168,14 @@ export function SessionDetails({
       )}
       {session.tab && (
         <footer className="ui-session-details-foot">
+          <OpenOnDevice
+            showing={{
+              tab: session.tab,
+              source: session.machine === "local" ? "machine" : "cloud",
+              view: null,
+              title: session.title?.slice(0, 200) || session.tab,
+            }}
+          />
           <CopyLink href={sessionHref(session.tab, sourceOfMachine(session.machine) ?? "cloud")} />
         </footer>
       )}

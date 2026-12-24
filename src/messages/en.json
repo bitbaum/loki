@@ -2,6 +2,7 @@
   "nav": {
     "compute-ai": "AI tools and quotas",
     "compute-speed": "Speed",
+    "compute-desk": "My desk",
     "suggestions": "Suggestions",
     "loki": "Loki",
     "bots": "Bots",
@@ -41,6 +42,7 @@
   "navDescription": {
     "compute-ai": "What is left on each AI tool, and when it comes back",
     "compute-speed": "How fast answers and pages come",
+    "compute-desk": "The devices you have Loki open on, and the session each one shows",
     "suggestions": "What to do next, across every front — pick one and Loki starts on it",
     "loki": "Say what you want — Loki answers, or builds it with you",
     "bots": "Your bots on OrangeCat — the Cat, the fleet's specialists and the ones you made, one list; group chats too",
@@ -201,6 +203,7 @@
     "machines": "Machines",
     "ai-tools": "AI tools",
     "speed": "Speed",
+    "desk": "My desk",
     "health": "Health",
     "activity": "Activity sections",
     "happened": "What happened",

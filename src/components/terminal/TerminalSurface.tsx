@@ -50,6 +50,8 @@ import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
 import { TerminalWideShell, machineStatuses } from "./TerminalWideShell";
 import { useFixTarget } from "./use-fix-target";
+import { ContinueHere } from "@/components/desk/ContinueHere";
+import { useOnDesk } from "@/components/desk/use-on-desk";
 import { useTerminalTabActions } from "./use-terminal-tab-actions";
 
 import {
@@ -234,6 +236,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const activity = activeSession?.activity ?? null;
   const activityLabel = useSessionActivityLabel(activity, headerState);
   const sessionName = isHome ? "Home terminal" : headerTitle;
+  useOnDesk(rawTab ? null : activeTab, source, view, sessionName);
   const fixTarget = useFixTarget(activeTab && sessionName, sendReported);
   const headerAgent =
     agentShown &&
@@ -425,6 +428,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           error={ta.actionError}
         />
       )}
+      {!quiet && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
       {activeTab && activity && (
         <TerminalWorkStatus
