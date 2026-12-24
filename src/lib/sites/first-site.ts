@@ -5,6 +5,8 @@
  * Limits (config/first-site.ts), all counted from what is recorded:
  * - an account that is not the operator: FIRST_SITE.sitesPerAccount sites,
  *   FIRST_SITE.changesPerSite changes on each;
+ * - one account: FIRST_SITE.buildsPerAccountPerDay builds a day, deleted sites
+ *   included;
  * - everyone together: FIRST_SITE.buildsPerDay builds a day;
  * - the demo account: none (it is read-only).
  */
@@ -62,8 +64,20 @@ function startOfUtcDay(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-async function dayRefusal(): Promise<Refusal | null> {
-  const today = await countSiteBuildsSince(startOfUtcDay());
+/** One account's share of the day first, then everyone's together. */
+export async function dayRefusal(
+  userId: string,
+  count: typeof countSiteBuildsSince = countSiteBuildsSince,
+): Promise<Refusal | null> {
+  const since = startOfUtcDay();
+  if (!isOperatorId(userId) && (await count(since, userId)) >= FIRST_SITE.buildsPerAccountPerDay)
+    return {
+      ok: false,
+      status: 429,
+      code: "account-day-limit",
+      error: FIRST_SITE_COPY.limitAccountDay,
+    };
+  const today = await count(since);
   return today >= FIRST_SITE.buildsPerDay
     ? { ok: false, status: 429, code: "day-limit", error: FIRST_SITE_COPY.limitDay }
     : null;
@@ -84,7 +98,7 @@ export async function mayStartFirstSite(userId: string): Promise<{ ok: true } | 
         siteId: mine[0]?.siteId,
       };
   }
-  return (await dayRefusal()) ?? { ok: true };
+  return (await dayRefusal(userId)) ?? { ok: true };
 }
 
 /** Changes left on a site for this account (null: no limit, the operator). */
@@ -246,7 +260,7 @@ export async function startSiteChange(
       code: "no-changes-left",
       error: FIRST_SITE_COPY.noChangesLeft,
     };
-  const day = await dayRefusal();
+  const day = await dayRefusal(userId);
   if (day) return day;
   const current = await getSiteVersionBody(site.id);
   if (!current) return { ok: false, status: 404, code: "gone", error: "Not found" };
