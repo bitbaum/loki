@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Sparkles, UserPlus } from "lucide-react";
+import { postJson } from "@/lib/api/fetch";
 import { useClipboard } from "@/hooks/use-clipboard";
 
 /**
@@ -52,7 +53,7 @@ export function PreviewShareCard({
         <div className="min-w-0 flex-1 space-y-1">
           <p className="font-medium text-text-primary">A private link, ready to show</p>
           <p className="text-sm text-text-secondary">
-            No repository and nothing public yet. The client opens this link.
+            No repository and nothing public yet. The client opens this link
             {code ? " with the code" : ""}, sees the new version and leaves notes on it. Their notes
             come to you. To let them make changes themselves, invite them as Client.
           </p>
@@ -77,7 +78,17 @@ export function PreviewShareCard({
         )}
       </dl>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button type="button" className="ui-btn-primary min-h-11" onClick={() => copy(message)}>
+        <button
+          type="button"
+          className="ui-btn-primary min-h-11"
+          onClick={() => {
+            copy(message);
+            // Only so the project can say "sent"; the copy is what was asked for.
+            void postJson(`/api/projects/${projectId}/folder-site`, { step: "sent" }).catch(
+              () => undefined,
+            );
+          }}
+        >
           {copied ? (
             <Check className="h-4 w-4" aria-hidden />
           ) : (

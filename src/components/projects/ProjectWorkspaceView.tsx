@@ -8,7 +8,7 @@ import { ProjectSite } from "./ProjectSite";
 import { ProjectSessions } from "@/components/projects/ProjectSessions";
 import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
-import { Eye, Globe, LayoutGrid } from "lucide-react";
+import { Eye, Globe, LayoutGrid, Send } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { ownerSiteUrl } from "../../../widget/owner-pass";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
@@ -36,6 +36,8 @@ import { ProjectListingInvitation } from "./ProjectListingInvitation";
 import { shouldInviteToPublicCatalogue } from "@/lib/listing-invitation";
 import { readAppsConf } from "@/lib/register/apps-conf";
 import { studioRepoRoot } from "@/lib/site-cd-local";
+import type { FolderSiteView } from "@/lib/previews/ladder-view";
+import { folderSiteWords } from "@/lib/previews/standing";
 import { siteAddresses } from "@/lib/site-domain";
 import { getDossierProjectLinks } from "./project-detail-types";
 import { WORKBENCH_PANES, workbenchHref } from "@/config/workbench";
@@ -59,7 +61,7 @@ import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
 import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
 import { SitePublishPanel } from "./SitePublishPanel";
-import { SiteShareRows } from "./SiteShareRows";
+import { FolderSiteLadder } from "./FolderSiteLadder";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
@@ -84,8 +86,8 @@ type ProjectWorkspaceViewProps = {
   viewerHasGithub?: boolean;
   /** Arrived straight from accepting an invitation: the guide leads with it. */
   joined?: boolean;
-  /** A private site, for its owner: the address and the code its gate asks for. */
-  siteShare?: { url: string; code: string | null } | null;
+  /** A site kept as a folder, for its owner: its ladder, on the Site tab. */
+  folderSite?: FolderSiteView | null;
   /** What each session left for the next one, newest first. Owner only. */
   handoffs?: SessionHandoffEntry[];
 };
@@ -125,7 +127,7 @@ export function ProjectWorkspaceView({
   viewerMayOpenOrgRepo = false,
   viewerHasGithub = false,
   joined = false,
-  siteShare = null,
+  folderSite = null,
   handoffs = [],
 }: ProjectWorkspaceViewProps) {
   const { detail, userProject } = dossier;
@@ -201,30 +203,29 @@ export function ProjectWorkspaceView({
     });
 
   // Where to go from Overview, as rows: the live site, and a review of it.
-  const siteHref = links.prodUrl
-    ? ownerPass
-      ? ownerSiteUrl(links.prodUrl, ownerPass)
-      : links.prodUrl
-    : null;
+  // A closed site answers nobody, so there is no address to offer.
+  const openUrl = folderSite?.closed ? null : links.prodUrl;
+  const siteHref = openUrl && ownerPass ? ownerSiteUrl(openUrl, ownerPass) : openUrl;
   const shortcuts =
     siteHref || !dossier.readonly ? (
       <List aria-label="Shortcuts">
-        {siteHref && links.prodUrl && (
+        {siteHref && openUrl && (
           <ListRow
             href={siteHref}
             external
             icon={Globe}
             title="Open the site"
-            secondary={plainWords(links.prodUrl)}
+            secondary={plainWords(openUrl)}
             chevron
           />
         )}
-        {siteShare && (
-          <SiteShareRows
-            projectId={project.id}
-            name={projectTitle(project)}
-            siteUrl={siteShare.url}
-            code={siteShare.code}
+        {folderSite && (
+          <ListRow
+            href="#site"
+            icon={Send}
+            title="Share it, or take the next step"
+            secondary={folderSiteWords(folderSite.standing, folderSite.notes)}
+            chevron
           />
         )}
         {!dossier.readonly && (
@@ -569,7 +570,18 @@ export function ProjectWorkspaceView({
                     // can ask for fixes.
                     id: "site",
                     label: "Site",
-                    content: <ProjectSite projectId={project.id} />,
+                    content: (
+                      <div className="space-y-6">
+                        {folderSite && (
+                          <FolderSiteLadder
+                            projectId={project.id}
+                            name={projectTitle(project)}
+                            site={folderSite}
+                          />
+                        )}
+                        {!folderSite?.closed && <ProjectSite projectId={project.id} />}
+                      </div>
+                    ),
                   },
                 ]),
             ...(!dossier.canEditFeedback
@@ -632,7 +644,7 @@ export function ProjectWorkspaceView({
                           <ProjectConnectionsSection
                             projectId={project.id}
                             userProjectId={userProject?.id ?? null}
-                            liveUrl={links.prodUrl}
+                            liveUrl={openUrl}
                             repoUrl={showRepoLink ? links.repo : null}
                             hasRepo={Boolean(links.repo)}
                             ownerPass={ownerPass}
@@ -660,7 +672,7 @@ export function ProjectWorkspaceView({
                             hasLocalPath={Boolean(userProject?.dirPath)}
                             liveUrl={userProject?.liveUrl ?? links.prodUrl}
                             codeKeptByLoki={codeKeptByLoki}
-                            isFolderSite={Boolean(siteShare)}
+                            isFolderSite={Boolean(folderSite)}
                             hasGithub={viewerHasGithub}
                           />
                         </div>

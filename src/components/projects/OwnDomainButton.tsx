@@ -103,8 +103,8 @@ export function OwnDomainButton({
           ) : (
             <p className="text-sm text-text-secondary">
               Bought a domain? Point it here and it becomes this site’s address
-              {freeHost && <> — {freeHost} keeps working and forwards to it</>}. Nothing on the site
-              mentions where it is hosted.
+              {freeHost && <>, and {freeHost} keeps working and forwards to it</>}. Nothing on the
+              site mentions where it is hosted.
             </p>
           )}
 

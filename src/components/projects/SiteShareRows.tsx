@@ -8,7 +8,8 @@ import { postJson } from "@/lib/api/fetch";
 import { openWithCodeUrl, shareMessage } from "@/lib/previews/share-link";
 
 /**
- * Two rows under "Open the site" on a private site's Overview.
+ * Two rows on a folder site's ladder (FolderSiteLadder). Once the site is
+ * online it needs no code, so only the first is left.
  *
  * Share it: the phone's own share sheet (WhatsApp, Messages, mail…) with a
  * link that opens the site without typing anything — the code rides in the
@@ -24,11 +25,17 @@ export function SiteShareRows({
   name,
   siteUrl,
   code: initialCode,
+  online = false,
+  onShared,
 }: {
   projectId: string;
   name: string;
   siteUrl: string;
   code: string | null;
+  /** Anyone may open it: the link carries no code and none is shown. */
+  online?: boolean;
+  /** The link went out: handed to the phone's share sheet, or copied. */
+  onShared?: () => void;
 }) {
   const [code, setCode] = useState(initialCode);
   const [editing, setEditing] = useState(false);
@@ -40,6 +47,7 @@ export function SiteShareRows({
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({ title: name, text, url });
+        onShared?.();
         return;
       } catch (e) {
         // Closing the sheet is a choice, not a failure: copy nothing.
@@ -47,6 +55,7 @@ export function SiteShareRows({
       }
     }
     copy(text);
+    onShared?.();
   };
 
   return (
@@ -55,9 +64,9 @@ export function SiteShareRows({
         onClick={() => void share()}
         icon={Share2}
         title={copied ? "Copied. Paste it to them." : "Share it"}
-        secondary="A link that opens it, no code to type"
+        secondary={online ? "The link, ready to send" : "A link that opens it, no code to type"}
       />
-      {editing ? (
+      {online ? null : editing ? (
         <CodeEditor
           projectId={projectId}
           code={code}
