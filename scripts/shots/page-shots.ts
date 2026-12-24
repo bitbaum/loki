@@ -13,6 +13,10 @@
  * ROUTES=inbox,projects  photographs only the named pages.
  * WIDTHS=390,1440        the widths, default 390 and 1920.
  * THEMES=dark,light      default dark, the owner's. Light pictures end in -light.
+ * ENGINE=webkit          the browser: chromium (default), webkit or firefox.
+ * A11Y=off               leaves out the accessibility scan (axe-core, WCAG 2 A
+ *                        and AA), which runs on every page and lands in
+ *                        report.json as `a11y` (redesign PRD R18.5).
  *
  * For each page: <name>-<width>.png (first screen), <name>-<width>-full.png,
  * <name>-<width>.txt (the words on it) and a row in report.json with sideways
@@ -22,9 +26,10 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import postgres from "postgres";
-import { chromium, type BrowserContextOptions } from "playwright";
+import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from "playwright";
 import { createActionLinkToken } from "@/lib/actions/action-link";
 import { createFeedbackClaimToken } from "@/lib/feedback/claim-token";
 import { createFeedbackLinkToken } from "@/lib/feedback/decision-link";
@@ -41,6 +46,9 @@ const THEMES = (process.env.THEMES || "dark")
 const EMAIL = "owner@loki.local";
 const PASSWORD = "showcase-owner";
 const WIDTHS = (process.env.WIDTHS || "390,1920").split(",").map(Number);
+const ENGINES = { chromium, firefox, webkit };
+const ENGINE = (process.env.ENGINE || "chromium") as keyof typeof ENGINES;
+const A11Y = process.env.A11Y !== "off";
 const WORKERS = Number(process.env.SHOTS_PARALLEL ?? 4);
 
 type As = "owner" | "unlocked" | "visitor";
@@ -241,6 +249,29 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
   }
 }
 
+type AxeResult = {
+  violations: { id: string; impact: string | null; help: string; nodes: { target: unknown[] }[] }[];
+};
+
+let axeSource: string | null = null;
+
+/** What axe finds on the page as it is drawn: the serious ones, with one place
+ *  each. Read as text into the page, so the page's own rules about scripts
+ *  (CSP) do not stop it. */
+async function scan(page: Page): Promise<string[]> {
+  axeSource ??= fs.readFileSync(
+    createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+    "utf8",
+  );
+  await page.evaluate(axeSource);
+  const found = (await page.evaluate(
+    `axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"], resultTypes: ["violations"] })`,
+  )) as AxeResult;
+  return found.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} ×${v.nodes.length}: ${v.help} (${v.nodes[0]?.target.join(" ") ?? ""})`);
+}
+
 type Row = {
   name: string;
   route: string;
@@ -253,6 +284,8 @@ type Row = {
   scrollers?: string[];
   smallTargets?: string[];
   raw?: string[];
+  /** Serious and critical accessibility findings (axe-core). */
+  a11y?: string[];
   changesOnOpen?: string[];
   errors?: string[];
   failed?: string;
@@ -305,7 +338,7 @@ async function photograph() {
     .filter(Boolean);
   const shots = only?.length ? all.filter((s) => only.includes(s.name)) : all;
   fs.writeFileSync(path.join(OUT, "order.json"), JSON.stringify(shots.map((s) => s.name)));
-  const browser = await chromium.launch();
+  const browser = await ENGINES[ENGINE].launch();
 
   const login = await browser.newContext();
   const { csrfToken } = await (await login.request.get(`${BASE}/api/auth/csrf`)).json();
@@ -349,7 +382,8 @@ async function photograph() {
       const context = await browser.newContext({
         storageState: state[shot.as],
         viewport: { width, height: phone ? 844 : 1080 },
-        isMobile: phone,
+        // Firefox has no phone mode; it gets the width and the touch.
+        ...(ENGINE === "firefox" ? {} : { isMobile: phone }),
         hasTouch: touch,
         colorScheme: theme,
         locale: "en-CH",
@@ -440,6 +474,8 @@ async function photograph() {
         fs.writeFileSync(`${file}.txt`, seen.text);
         await page.screenshot({ path: `${file}.png` });
         await page.screenshot({ path: `${file}-full.png`, fullPage: true }).catch(() => undefined);
+        if (A11Y)
+          row.a11y = await scan(page).catch((e) => [`not scanned: ${String(e).slice(0, 120)}`]);
       } catch (e) {
         row.failed = String(e).slice(0, 200);
       }
@@ -460,6 +496,7 @@ async function photograph() {
       r.sideways && r.sideways > 1 && `sideways by ${r.sideways}px`,
       r.cutOff?.length && `cut off at the right: ${r.cutOff.join(" | ")}`,
       r.scrollers?.length && `scrolls sideways: ${r.scrollers.join(" | ")}`,
+      r.a11y?.length && `accessibility: ${r.a11y.join(" | ")}`,
       r.raw?.length && `raw: ${r.raw.join(" · ")}`,
       r.changesOnOpen?.length && `changes on open: ${r.changesOnOpen.join(", ")}`,
       r.errors?.length && `errors: ${r.errors.join(", ")}`,

@@ -24,6 +24,11 @@ on:
       themes:
         description: dark, light or both
         default: "dark,light"
+      engine:
+        description: The browser for the page pictures (chromium, webkit or firefox)
+        type: choice
+        options: [chromium, webkit, firefox]
+        default: chromium
   pull_request:
     types: [labeled]
 
@@ -97,7 +102,9 @@ jobs:
           cat app.log; exit 1
 
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium "$ENGINE"
+        env:
+          ENGINE: ${{ github.event.inputs.engine || 'chromium' }}
 
       - name: Screenshots
         env:
@@ -105,6 +112,7 @@ jobs:
           ROUTES: ${{ github.event.inputs.routes }}
           WIDTHS: ${{ github.event.inputs.widths || '390,1440' }}
           THEMES: ${{ github.event.inputs.themes || 'dark,light' }}
+          ENGINE: ${{ github.event.inputs.engine || 'chromium' }}
         run: node scripts/ledger/public-chrome-shots.mjs /share/task/ledger-share
 
       - name: Contact sheets

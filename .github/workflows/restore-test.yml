@@ -1,0 +1,41 @@
+# Restores last night's backup of Loki into a scratch database on the server,
+# checks it and drops it again (scripts/hetzner/restore-test-on-box.sh;
+# redesign PRD R19.5). A backup nobody restored is a hope.
+#
+# By hand, before a release that changes the database:
+#   gh workflow run restore-test.yml -R bitbaum/loki
+name: Restore test
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: restore-test
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH setup (same key, host and sudo wrapper as deploy.yml)
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh "$HOME/ship-bin"
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+          install -m 0755 scripts/hetzner/ssh-as-sudo.sh "$HOME/ship-bin/ssh"
+          echo "$HOME/ship-bin" >> "$GITHUB_PATH"
+
+      - name: Restore the newest backup into a scratch database
+        run: ssh -o BatchMode=yes "root@$HETZNER_IP" 'bash -s' < scripts/hetzner/restore-test-on-box.sh
