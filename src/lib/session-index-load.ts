@@ -34,9 +34,7 @@ import os from "node:os";
 import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { toolPaidBy } from "@/lib/machines/tool-facts";
-
-/** What Loki tells the agent about a site's report, once kept as its title. */
-const REPORT_LEAD = /^The (?:owner|client) of .{1,80} (?:asked for this change|read this report)\b/;
+import { REPORT_LEAD } from "@/lib/task-title";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 

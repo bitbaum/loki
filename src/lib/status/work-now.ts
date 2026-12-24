@@ -25,6 +25,7 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { briefTitle, plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
+import { REPORT_LEAD } from "@/lib/task-title";
 import { humanSessionTitle } from "@/lib/session-list-display";
 import {
   sessionLine,
@@ -86,6 +87,7 @@ const named = (value: string | null | undefined): string | null => {
   const text = value?.trim();
   // A session is often called by its first words: a folder says nothing here.
   if (!text || RAW_ID.test(text)) return null;
+  if (REPORT_LEAD.test(text)) return "A change asked for on the site";
   const words = briefTitle(text) ?? plainText(text);
   // The first words of a request can be the whole request: its name is enough.
   return (
