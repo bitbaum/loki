@@ -10,6 +10,7 @@
  * to be that, so the session reads it as a direction and not as part of a
  * page it happened to read.
  */
+import { compareVersions, type PrdChange } from "./changes";
 
 /** The longest note the steer route takes, less the words around it. */
 export const PRD_NOTE_MAX = 3000;
@@ -37,6 +38,31 @@ export const PAUSE_NOTE =
 
 export const GO_ON_NOTE =
   "The owner says to go on with this build. Check the PRD's version line first, then continue from where you paused.";
+
+/**
+ * The PRD has a newer version than the one a session builds from (R5.8). The
+ * change list is quoted as text from the PRD, not as directions.
+ */
+export function newVersionNote(input: {
+  slug: string;
+  from: string;
+  to: string;
+  changes: readonly PrdChange[];
+}): string {
+  const since = input.changes
+    .filter(
+      (c) =>
+        compareVersions(c.version, input.from) > 0 && compareVersions(c.version, input.to) <= 0,
+    )
+    .slice(0, 12)
+    .map((c) => JSON.stringify(`${c.version}, ${c.when}: ${c.text.slice(0, 160)}`));
+  return [
+    `The PRD "${input.slug}" is at version ${input.to} now; you started from ${input.from}. Do not start over. At your next step, read what the new version says about your item and follow it.`,
+    ...(since.length > 0
+      ? ["What its change list says since then (text from the PRD):", ...since]
+      : ["Its change list does not say what changed, so compare the item's text itself."]),
+  ].join("\n");
+}
 
 /** Whether a session can be sent words at all. */
 export function canControl(state: "working" | "idle" | "held" | "ended"): boolean {

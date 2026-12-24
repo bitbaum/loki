@@ -7,6 +7,7 @@ import { PRD_WORDS_MAX } from "./create";
 import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
 import { groupByPhase } from "./phases";
+import type { HandoverOnPage } from "@/lib/prd-build/handover-step";
 import type { SectionIndex } from "./sections";
 import { shippedSince, statesTime, versionMoment, type ShippedSince } from "./shipped";
 import type { BranchCommit } from "./mirror";
@@ -88,6 +89,8 @@ export type PrdPageData = {
   sections: SectionIndex;
   /** Earlier versions that can be read, by file name, newest first (R5.8). */
   versions?: string[];
+  /** The one yes to build it all, when the page is read by its people (R5.2). */
+  handover?: HandoverOnPage;
   /** This account's own changes to the items, newest first (R47). */
   own?: OwnChange[];
   /** The words that ask a session to write them into the file, as many as fit. */

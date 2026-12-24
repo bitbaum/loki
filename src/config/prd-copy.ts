@@ -49,7 +49,7 @@ export const PRD_COPY = {
     openSession: "Open the session",
     step: (step: string) => `on: ${step}`,
     older: (from: string, now: string) => `Started from version ${from}; the PRD is at ${now} now.`,
-    move: "Its machine is not connected. Open the session to move it to another one.",
+    move: "Its machine is not connected. Open the item to go on with it elsewhere.",
   },
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
@@ -268,6 +268,7 @@ export const PRD_COPY = {
     started: "A session was started for this item.",
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
+    elsewhere: "Go on with it on another machine",
     included: "Included in this request",
     removeNote: "Remove the note",
   },
@@ -281,6 +282,31 @@ export const PRD_COPY = {
     modelAuto: "The tool's own default",
     fresh: "It works in a new session of its own.",
     unread: "The machines could not be read, so only Auto is offered.",
+  },
+  /** The one yes to build it all (R5.2). */
+  handover: {
+    button: "Hand over the plan",
+    title: "Hand over the plan",
+    open: "Handed over",
+    done: "The plan is done",
+    given: (when: string, version: string | null) =>
+      [`Since ${when}`, version ? `version ${version}` : null].filter(Boolean).join(" · "),
+    finished: (when: string) => `Finished ${when}`,
+    looking: "Loki looks at it every five minutes.",
+    means: [
+      "Loki starts the next item by itself, one at a time, in the order the page shows.",
+      "Each item ends as a pull request that waits to be merged. Nothing goes live by this.",
+      "An item that needs an answer from you is set aside, and the others go on.",
+      "You hear when a phase is built, when nothing can go on, and when all of it is done.",
+    ],
+    pays: "The sessions run on your own machines and AI accounts and use their limits.",
+    give: "Hand it over",
+    giving: "Handing it over…",
+    failed: "It could not be handed over. Nothing was started.",
+    takeBack: "Take it back",
+    takingBack: "Taking it back…",
+    takenBack: "Taken back. What is being built finishes; nothing new starts.",
+    takeBackFailed: "It could not be taken back just now. Try again.",
   },
   /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
   compose: {

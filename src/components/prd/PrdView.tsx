@@ -17,6 +17,7 @@ import { findCited } from "@/lib/prd/sections";
 import { formatViewerDateTime } from "@/lib/dates";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { PrdAtAGlance } from "./PrdAtAGlance";
+import { PrdHandover } from "./PrdHandover";
 import { PrdVisuals } from "./PrdVisuals";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
@@ -43,7 +44,7 @@ const ItemScreen = dynamic(
 );
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
-import { ADDED_ITEM_BRIEF, CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
+import { itemBrief } from "@/lib/prd/item-brief";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
 import { AddItem, ItemArrange, ItemOrder } from "./PrdOwnChanges";
@@ -55,6 +56,7 @@ type PrdStart = {
   version: string | null;
   versionWhen: string | null;
   walkSet: string | null;
+  keptPrivate?: boolean;
 };
 
 const isBuilt = (status: PrdPageItem["status"]) =>
@@ -182,12 +184,8 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           versionWhen: start.versionWhen,
           item,
           walkSet: start.walkSet,
-          brief: [
-            brief,
-            item.added ? ADDED_ITEM_BRIEF : item.yourChanges?.length ? CHANGED_ITEM_BRIEF : "",
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
+          keptPrivate: start.keptPrivate,
+          brief: [brief, itemBrief(item, start.keptPrivate)].filter(Boolean).join("\n\n"),
         }),
         title: prdItemSessionTitle(item),
         prd: {
@@ -243,7 +241,11 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
         onClick={() => void begin()}
         disabled={state.kind === "starting"}
       >
-        {state.kind === "starting" ? copy.starting : copy.button}
+        {state.kind === "starting"
+          ? copy.starting
+          : item.session?.disconnected
+            ? copy.elsewhere
+            : copy.button}
       </button>
       <p className="ui-prd-note">{copy.means}</p>
       {state.kind === "failed" && (
@@ -353,10 +355,10 @@ function ItemSheet({
             />
           </section>
         )}
-        {start && !prdItemCanStart(item.status) && (
+        {start && !prdItemCanStart(item.status, item.session?.disconnected) && (
           <WorkNotes key={item.id} project={start.slug} item={item.id} title={item.title} />
         )}
-        {start && prdItemCanStart(item.status) && (
+        {start && prdItemCanStart(item.status, item.session?.disconnected) && (
           <section>
             <StartItem key={item.id} item={item} start={start} />
           </section>
@@ -649,6 +651,17 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
+          {data.handover && projectId && (
+            <PrdHandover
+              projectId={projectId}
+              slug={data.slug}
+              version={data.version}
+              handover={data.handover}
+              tab={startIn}
+              canStart={next !== null}
+              onChanged={onChanged}
+            />
+          )}
           <PrdAtAGlance
             building={building}
             version={data.version}
@@ -938,6 +951,7 @@ export function PrdView({
                   version: data.version,
                   versionWhen: data.versionWhen,
                   walkSet: data.walkSet ?? data.statusLists[0]?.set ?? null,
+                  keptPrivate: data.private,
                 }
               : null
           }
