@@ -134,6 +134,12 @@ git_head() { git -C "$PROJECT_DIR" rev-parse HEAD 2>/dev/null || echo unknown; }
 step "off-main gate"
 bash "$SCRIPT_DIR/ci/check-deploy-ref.sh" "$PROJECT_DIR" "${REF:-HEAD}"
 
+# From here on the server changes, so only one install runs on it at a time,
+# from whichever machine (the lock above is this machine's own).
+step "waiting for another install"
+source "$SCRIPT_DIR/hetzner/box-lock.sh"
+hold_box_lock "$HOST" loki || exit 1
+
 # Schema BEFORE build (same order as scripts/hetzner/deploy.sh): guarded,
 # forward-only drizzle migrations from ./drizzle via the shared applier — the
 # first run baselines the existing file set against the live loki DB. The
