@@ -155,6 +155,19 @@ async function main(): Promise<void> {
     routeSource.includes("requestNewSite") && !routeSource.includes("enqueueHostedNewSiteCommand"),
   );
 
+  // ── a content site is written, and a refusal leaves nothing behind ─────────
+  const at = (s: string) => routeSource.indexOf(s);
+  check(
+    "whether Loki may write a site is asked before one is made",
+    at("await mayStartFirstSite(") > 0 &&
+      at("await mayStartFirstSite(") < at("await requestNewSite("),
+  );
+  check(
+    "a content site is written from the person's words, else its title",
+    /startWriting\([^;]*words: words \?\? title/.test(routeSource) &&
+      at("after(writing.run)") > at("await requestNewSite("),
+  );
+
   // ── the session middleware must not answer before the route does ───────────
   //
   // This check exists because the bug already happened, on this very route.

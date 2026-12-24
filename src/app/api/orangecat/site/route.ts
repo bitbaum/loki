@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { countRecentNewSiteCommands } from "@/db/queries/pending-commands";
@@ -6,6 +6,10 @@ import { countSitesCreatedSince } from "@/db/queries/sites";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 import { requestNewSite } from "@/lib/hosted-runner/provision";
+import { APP_URL } from "@/config/brand";
+import { FIRST_SITE } from "@/config/first-site";
+import { dataSitesEnabled, isDataSiteKind } from "@/lib/sites/kinds";
+import { mayStartFirstSite, startWriting } from "@/lib/sites/first-site";
 
 /**
  * The site factory's front door, opened to OrangeCat.
@@ -44,6 +48,14 @@ import { requestNewSite } from "@/lib/hosted-runner/provision";
  * thing instead: this is OrangeCat, the service, acting on behalf of the named
  * actor in the body. Same verification as /api/orangecat/entitlement, same
  * secret, same fail-closed posture when it is unset.
+ *
+ * ## A site that is only content is written, not just made
+ *
+ * It used to come back as an empty page saying "This site is being written",
+ * and nobody was writing it. The person's `words` (the title, when an older
+ * caller sends none) now start the same writer as a first site made on Loki,
+ * under the same limits, which are asked BEFORE anything is made: a refusal
+ * must not leave an empty site behind. The person is told when it is ready.
  *
  * ## Why it can still refuse a real user
  *
@@ -84,14 +96,18 @@ const Body = z.object({
   slug: z.string().trim().min(1).max(63),
   title: z.string().trim().min(1).max(120),
   kind: z.enum(REMOTE_KINDS),
+  /** What the site is for, in the person's words: what Loki writes it from. */
+  words: z.string().trim().min(1).max(FIRST_SITE.wordsMax).optional(),
   /** Where on OrangeCat this was commissioned from — for attribution, not routing. */
   originUrl: z.string().trim().url().max(500).optional(),
 });
 
+const watchUrl = (siteId: string) => `${APP_URL}/sites/${siteId}`;
+
 export async function POST(req: NextRequest) {
   const dataOrResp = await readSignedOrangeCatBody(req, Body, "site provisioning not configured");
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { actorId, slug, title, kind, originUrl } = dataOrResp;
+  const { actorId, slug, title, kind, words, originUrl } = dataOrResp;
 
   const user = await getUserByOrangeCatActorId(actorId);
   if (!user) {
@@ -122,6 +138,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (isDataSiteKind(kind) && dataSitesEnabled()) {
+    const allowed = await mayStartFirstSite(user.id);
+    if (!allowed.ok) {
+      const mine = allowed.siteId ? watchUrl(allowed.siteId) : null;
+      return NextResponse.json(
+        {
+          error: allowed.error,
+          detail: mine ? `${allowed.error} ${mine}` : allowed.error,
+          ...(mine ? { siteId: allowed.siteId, watchUrl: mine } : {}),
+        },
+        { status: allowed.status },
+      );
+    }
+  }
+
   const result = await requestNewSite(user.id, { slug, title, kind, status: FORCED_STATUS });
   if (!result.ok) {
     // `detail` is the field OrangeCat shows a person.
@@ -148,13 +179,21 @@ export async function POST(req: NextRequest) {
   }).catch(() => {});
 
   // A content-only site exists the moment this returns: 201 with the preview,
-  // which the engine already answers. The free address answers on publish.
+  // which the engine already answers and which fills in while Loki writes. The
+  // free address answers on publish.
   if (result.mode === "data") {
+    const writing = await startWriting(user.id, result.siteId, {
+      name: title,
+      words: words ?? title,
+    });
+    after(writing.run);
     return NextResponse.json(
       {
         ok: true,
         siteId: result.siteId,
         previewUrl: result.previewUrl,
+        // Where its owner follows the writing, changes it and puts it online.
+        watchUrl: watchUrl(result.siteId),
         host: result.host,
         url: `https://${result.host}`,
         status: FORCED_STATUS,
