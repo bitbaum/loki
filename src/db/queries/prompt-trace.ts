@@ -4,7 +4,7 @@
  */
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { promptHistory, workCommits, type WorkCommitRow } from "@/db/schema";
+import { orchestrationRuns, promptHistory, workCommits, type WorkCommitRow } from "@/db/schema";
 import { commitItems, commitPromptRef } from "@/lib/prompts/commit-items";
 import type { FolderProject } from "@/lib/prompts/project-of-folder";
 import { cleanPrompt, type PromptProgress, type RecordedPrompt } from "@/lib/prompts/read";
@@ -278,6 +278,22 @@ export async function listTracedPrompts(
     })),
     loose: itemCommits.filter((c) => !shown.has(c.id)),
   };
+}
+
+/** Where the change of each run is by now, as last read from GitHub. */
+export async function shipStatesOfRuns(
+  userId: string,
+  runIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (runIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      id: orchestrationRuns.id,
+      state: sql<string | null>`${orchestrationRuns.payload}->'fix'->>'state'`,
+    })
+    .from(orchestrationRuns)
+    .where(and(eq(orchestrationRuns.userId, userId), inArray(orchestrationRuns.id, [...runIds])));
+  return new Map(rows.flatMap((r) => (r.state ? [[r.id, r.state] as const] : [])));
 }
 
 /** The person's own correction of what a prompt was for; it stays. */

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { itemOrigin } from "@/lib/prd/sources";
 import { checksState, readCommitChecks } from "@/lib/prompts/commit-checks";
-import { askedAgain, gradePrompt, outcomeLine } from "@/lib/prompts/outcome";
+import { askedAgain, gradePrompt, outcomeLine, shippedOf } from "@/lib/prompts/outcome";
 
 const PRD = `# A plan
 
@@ -64,6 +64,14 @@ assert.equal(gradePrompt({ ...o, askedAgain: true }), "needs-more");
 assert.equal(gradePrompt({ ...o, commits: [] }), "no-commit");
 assert.equal(gradePrompt({ ...o, commits: [], lastAt: null }), "unknown");
 assert.equal(gradePrompt({ ...o, now: 43 * min }), "working");
+// Forward to what went live, where Loki followed the change.
+assert.equal(shippedOf("deployed"), "live");
+assert.equal(shippedOf("deploying"), "going-live");
+assert.equal(shippedOf("merged"), "merged");
+assert.equal(shippedOf("pr_open"), null);
+assert.equal(gradePrompt({ ...o, commits: [], shipped: "live" }), "delivered");
+assert.equal(gradePrompt({ ...o, shipped: "not-live" }), "needs-more");
+assert.match(outcomeLine({ ...o, shipped: "merged" }), /checks passed · merged · 42/);
 const ask = (at: number, items: string[], sender = "person") => ({ at, items, sender });
 assert.equal(askedAgain(ask(0, ["R74"]), [ask(0, ["R74"]), ask(60 * min, ["R74"])]), true);
 assert.equal(askedAgain(ask(0, ["R74"]), [ask(60 * min, ["R74"], "agent")]), false);

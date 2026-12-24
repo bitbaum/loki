@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
-import { listTracedPrompts, setPromptItems } from "@/db/queries/prompt-trace";
+import { listTracedPrompts, setPromptItems, shipStatesOfRuns } from "@/db/queries/prompt-trace";
 import type { WorkCommitRow } from "@/db/schema";
 import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
 import { githubAsk } from "@/lib/ci-checks-read";
@@ -11,7 +11,7 @@ import { itemOrigin } from "@/lib/prd/sources";
 import { projectStateKeys } from "@/lib/project-build-status";
 import { readCommitChecks } from "@/lib/prompts/commit-checks";
 import { parseItemList } from "@/lib/prompts/item-ids";
-import { askedAgain, gradePrompt, outcomeLine } from "@/lib/prompts/outcome";
+import { askedAgain, gradePrompt, outcomeLine, shippedOf } from "@/lib/prompts/outcome";
 import type { CommitView, PromptTraceData } from "@/lib/prompts/view";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { getSessionUserId } from "@/lib/session";
@@ -63,11 +63,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     getGithubToken(userId).catch(() => null),
   ]);
   const prompts = found.prompts.slice(0, PAGE);
-  const checks = await readCommitChecks(
-    token ? githubAsk(token) : null,
-    repo,
-    [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => c.sha),
-  );
+  const [checks, ships] = await Promise.all([
+    readCommitChecks(
+      token ? githubAsk(token) : null,
+      repo,
+      [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => c.sha),
+    ),
+    shipStatesOfRuns(
+      userId,
+      prompts.flatMap((p) => (p.runId ? [p.runId] : [])),
+    ).catch(() => new Map<string, string>()),
+  ]);
   const commitView = (c: WorkCommitRow): CommitView => ({
     sha: c.sha,
     subject: c.subject,
@@ -92,6 +98,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         outputTokens: p.outputTokens,
         commits,
         askedAgain: askedAgain({ at: p.at.getTime(), items: p.items, sender: p.sender }, asked),
+        shipped: p.runId ? shippedOf(ships.get(p.runId)) : null,
         now,
       };
       return {
