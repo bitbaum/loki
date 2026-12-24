@@ -1,3 +1,4 @@
+import { modelLabel } from "@/lib/claude-transcript";
 import type { VendorId } from "@/config/model-vendors";
 import type { ModelTier } from "@/lib/models/store-catalog";
 import type { Difficulty } from "@/lib/models/difficulty";
@@ -234,7 +235,8 @@ export function stanceLines(
     if (!pick) continue;
     const c = candidates.find((x) => x.vendor === pick.vendor && x.model === pick.model);
     const cost = c ? perAnswer(c) : null;
-    out[s.id] = `Hard work on ${pick.name ?? c?.name ?? pick.model}${cost ? `, ${cost}` : ""}.`;
+    out[s.id] =
+      `Hard work on ${pick.name ?? c?.name ?? modelLabel(pick.model)}${cost ? `, ${cost}` : ""}.`;
   }
   return out;
 }

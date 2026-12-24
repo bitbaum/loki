@@ -3,6 +3,7 @@ import {
   runnerTransport,
   workspaceTransport,
 } from "../../src/components/terminal/terminal-transport";
+import { createWriteOnce } from "../../src/lib/write-once";
 import { terminalInputChunks } from "../../src/lib/terminal-input";
 async function main() {
   const unicode = "a🍊漢字".repeat(2000);
@@ -17,7 +18,9 @@ async function main() {
       return new Response("offline", { status: 503 });
     };
     await assert.rejects(runnerTransport("petvity", "cloud").sendKey("hello"), /503/);
-    assert.deepEqual(calls[0].body, {
+    const { id, ...first } = calls[0].body as Record<string, unknown>;
+    assert.ok(typeof id === "string" && id.length > 0, "a write has its own id");
+    assert.deepEqual(first, {
       kind: "key",
       tab: "petvity",
       data: "hello",
@@ -35,12 +38,17 @@ async function main() {
     assert.equal(attempts, 2, "a dropped send is retried once, not more");
     // A send that only the first try dropped arrives, and nobody is told.
     attempts = 0;
-    globalThis.fetch = async () => {
+    const ids: unknown[] = [];
+    globalThis.fetch = async (_url, init) => {
+      ids.push((JSON.parse(String(init?.body)) as { id?: unknown }).id);
       if (++attempts === 1) throw new Error("connection reset");
       return new Response("{}", { status: 200 });
     };
     await runnerTransport("petvity").sendKey("hello");
     assert.equal(attempts, 2);
+    assert.equal(ids[0], ids[1], "sent again under the same id");
+    await runnerTransport("petvity").sendKey("hello");
+    assert.notEqual(ids[2], ids[0], "typing the same words again is another write");
     globalThis.fetch = async () => {
       throw new Error("network down");
     };
@@ -51,6 +59,12 @@ async function main() {
   } finally {
     globalThis.fetch = original;
   }
+  const once = createWriteOnce(1000, 3);
+  assert.equal(once.take("a", 0), true);
+  assert.equal(once.take("a", 500), false, "the second try is not typed");
+  once.release("a");
+  assert.equal(once.take("a", 600), true, "a failed write may be sent again");
+  assert.equal(once.take("a", 1700), true, "and it is forgotten after a while");
   console.log("✓ terminal input exposes network/HTTP failure while resize stays best-effort");
 }
 main().catch((e) => {

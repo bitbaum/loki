@@ -7,6 +7,7 @@ import {
   PASTE_END,
   PASTE_START,
   keystrokeWrites,
+  pasteAsBlock,
   splitKeystrokes,
 } from "../../src/lib/session-keystrokes";
 
@@ -36,6 +37,14 @@ assert.deepEqual(splitKeystrokes("a\x1b"), ["a", "\x1b"]);
 // Mouse reports: the numbered form and the old three-byte form.
 assert.deepEqual(splitKeystrokes("\x1b[<0;10;5M\x1b[<0;10;5m"), ["\x1b[<0;10;5M", "\x1b[<0;10;5m"]);
 assert.deepEqual(splitKeystrokes("\x1b[M !!x"), ["\x1b[M !!", "x"]);
+// Lines pasted into a tool that was already running are one block (R38);
+// a key, a word and what xterm marked itself are left alone.
+assert.deepEqual(splitKeystrokes(pasteAsBlock("one\rtwo\rthree")), [
+  `${PASTE_START}one\rtwo\rthree${PASTE_END}`,
+]);
+for (const same of ["\r", "\n", "a", "hello", LEFT, `${PASTE_START}a\rb${PASTE_END}`]) {
+  assert.equal(pasteAsBlock(same), same);
+}
 // A paste is one write however long, with its newlines and escapes inside.
 const paste = `${PASTE_START}line one\nline two ${LEFT} \r${PASTE_END}`;
 assert.deepEqual(splitKeystrokes(`a${paste}\r`), ["a", paste, "\r"]);

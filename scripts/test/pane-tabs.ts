@@ -4,7 +4,7 @@
  * Run: npx tsx scripts/test/pane-tabs.ts
  */
 import assert from "node:assert/strict";
-import { tabByFolder, unseenSessions } from "@/lib/pane-tabs";
+import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from "@/lib/pane-tabs";
 
 const folders: Record<string, string> = {
   loki: "/home/u/.loki/worktrees/loki-1/0a1b",
@@ -31,4 +31,28 @@ assert.deepEqual(
   ],
   "an installer has no AI tool and gets no made-up one",
 );
+
+// The tool Loki started is the session, whatever else runs in its folder (R102).
+const dir = "/home/u/dev/shop";
+const claude = { agentId: "claude", cwd: dir, pid: 41 };
+const codex = { agentId: "codex", cwd: dir, pid: 42 };
+const deeper = { agentId: "codex", cwd: `${dir}/web`, pid: 43 };
+const ids = (list: { agentId: string; pid: number }[]) => list.map((p) => `${p.agentId}:${p.pid}`);
+assert.deepEqual(ids(orderTabTools([claude, deeper, codex], { agentId: "codex", cwd: dir })), [
+  "codex:42",
+  "claude:41",
+  "codex:43",
+]);
+assert.deepEqual(
+  ids(orderTabTools([claude], { agentId: "codex", cwd: dir })),
+  ["codex:0", "claude:41"],
+  "a tool whose process cannot be seen still names its own session",
+);
+assert.deepEqual(
+  ids(orderTabTools([codex, claude], null)),
+  ids(orderTabTools([claude, codex], null)),
+  "the order does not change between two reports",
+);
+assert.equal(toolSeenIn([claude], { agentId: "codex", cwd: dir }), false);
+assert.equal(toolSeenIn([deeper], { agentId: "codex", cwd: dir }), true);
 console.log("pane-tabs: ok");

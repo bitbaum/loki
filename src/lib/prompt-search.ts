@@ -51,6 +51,8 @@ export type SavedPrompt = {
   scope: "global" | "project" | "org";
   tags: string[];
   runCount: number;
+  /** Yours, rather than a colleague's shared one. Absent = yours. */
+  own?: boolean;
 };
 
 /** The person's own prompts are searched the same way, by the same fields. */
