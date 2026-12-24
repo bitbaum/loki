@@ -201,6 +201,8 @@ export const PRD_COPY = {
     allPaused:
       "Paused. Each session finishes the step it is on, commits, and waits. Nothing new starts.",
     allGoOn: "Every session has been told to go on.",
+    someNotTold:
+      "It is recorded, but not every session could be told. Open the ones that still work and tell them.",
     sent: "Sent.",
     again: "Send again",
     pauseFailed: "The pause could not be recorded, so nothing was sent. Try again.",

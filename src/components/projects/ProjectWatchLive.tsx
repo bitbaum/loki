@@ -45,6 +45,7 @@ export function ProjectWatchLive({
   screen,
   fallbackHeadline,
   tab,
+  channel = null,
   terminalHref,
   autopilot,
   track,
@@ -175,7 +176,7 @@ export function ProjectWatchLive({
         </ol>
       )}
 
-      {live && tab && <SteerBox tab={tab} />}
+      {live && tab && <SteerBox tab={tab} channel={channel} />}
 
       {live && <RunControls projectId={projectId} startedAt={startedAt} sessionReady={!!tab} />}
 

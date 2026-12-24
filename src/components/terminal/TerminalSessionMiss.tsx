@@ -50,6 +50,7 @@ export function TerminalSessionMiss({
    *  stayed "open" and a refresh attached to it again. */
   sessions?: readonly {
     tab: string | null;
+    machine?: string;
     projectKey?: string;
     title?: string | null;
     folder?: string | null;
@@ -177,6 +178,7 @@ export function TerminalSessionMiss({
             setResumeNote(null);
             void resumeSession({
               tab: match.tab,
+              machine: match.machine,
               projectKey: match.projectKey ?? projectKey,
               title: match.title ?? null,
               folder: match.folder ?? null,

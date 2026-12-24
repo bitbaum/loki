@@ -165,7 +165,9 @@ export function TerminalComposer({
       };
       if (!res.ok) {
         setError(
-          typeof data.error === "string" ? data.error : `Could not inject (HTTP ${res.status}).`,
+          typeof data.error === "string"
+            ? data.error
+            : "That was not sent. Your words are still here; try again.",
         );
         return false;
       }

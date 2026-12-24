@@ -4,6 +4,7 @@ import { useState } from "react";
 import { resumeAfterStopPrompt, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
 import { resumeAfterEndPrompt, type SessionEnd } from "@/lib/session-end";
 import type { SessionIndexRow } from "@/lib/session-index-load";
+import { isBuilderChannel } from "@/lib/constants/statuses";
 import { commandRefusal } from "./command-refusal";
 import { sessionLine } from "./session-names";
 
@@ -13,6 +14,7 @@ import { sessionLine } from "./session-names";
  */
 export async function resumeSession(
   s: Pick<SessionIndexRow, "tab" | "projectKey" | "title" | "folder" | "runId" | "provider"> & {
+    machine?: string;
     stopped?: { why: BoxStopWhy } | null;
     ended?: SessionEnd | null;
   },
@@ -24,6 +26,7 @@ export async function resumeSession(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         tab: s.tab,
+        ...(isBuilderChannel(s.machine) ? { channel: s.machine } : {}),
         session: "resume",
         ...(s.runId ? { runId: s.runId } : {}),
         prompt: s.ended

@@ -150,6 +150,7 @@ function SessionReport({
       {control && canControl(report.state) && (
         <PrdSessionControls
           tab={report.tab}
+          channel={report.channel}
           href={sessionHref(report)}
           paused={paused}
           canPause={Boolean(report.builds)}

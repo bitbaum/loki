@@ -10,7 +10,16 @@ import { MESSAGE_MAX_CHARS, tooLongMessage } from "@/lib/message-length";
  * or (`waiting`) into the task it will start with. The words stay in the box
  * until they are taken.
  */
-export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: boolean }) {
+export function SteerBox({
+  tab,
+  channel = null,
+  waiting = false,
+}: {
+  tab: string;
+  /** The machine the session is on, when known. */
+  channel?: string | null;
+  waiting?: boolean;
+}) {
   const [text, setText] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +35,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
     setError(null);
     const sending = waiting
       ? postJson("/api/control/chat-send", { tab, text: prompt })
-      : postJson("/api/control/tab-inject", { tab, prompt });
+      : postJson("/api/control/tab-inject", { tab, prompt, ...(channel ? { channel } : {}) });
     sending
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { error?: string; blocked?: boolean };
