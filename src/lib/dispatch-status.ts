@@ -40,7 +40,7 @@ export const QUEUED_BEHIND_SENTENCE =
   "This project is still on an earlier task. Yours is next in line and starts when that one ends. To start it now, open the project's session and send it there, or stop the earlier task.";
 
 /** The same fact as a short label under a sent task. */
-export const QUEUED_BEHIND_LABEL = "Next in line — starts when the earlier task ends";
+export const QUEUED_BEHIND_LABEL = "Next in line, starts when the earlier task ends";
 
 /** The run a queued task waits behind, as the queue knows it (findQueueBlockers). */
 export type QueueBlockerFacts = {
@@ -147,7 +147,7 @@ export function dispatchStatusLabel(input: DispatchStatusInput): { label: string
     // The most valuable place to name the builder: this says WHY nothing is
     // happening and which machine to wake, instead of a generic "offline".
     return {
-      label: on ? `Queued for ${on} — runs when it's online` : EXECUTOR_COPY.queuedWhenOffline,
+      label: on ? `Queued for ${on}: runs when it's online` : EXECUTOR_COPY.queuedWhenOffline,
       warn: true,
     };
   }
@@ -167,7 +167,7 @@ export function dispatchStatusLabel(input: DispatchStatusInput): { label: string
         on && from
           ? `With ${on} — ${from} is offline`
           : on
-            ? `With ${on} — starting shortly`
+            ? `With ${on}: starting shortly`
             : EXECUTOR_COPY.queuedWithBuilderOnline,
       warn: false,
     };
@@ -204,15 +204,15 @@ export function dispatchAssistantContent(projectKey: string, input: DispatchStat
     }
     return on
       ? `Dispatched **${projectKey}** to ${on} — ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`
-      : `Dispatched **${projectKey}** — ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`;
+      : `Dispatched **${projectKey}**: ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`;
   }
   if (warn) {
     // The generic long line ends "(cloud or this computer)" — right when the
     // builder is unknown, a contradiction after naming one ("Queued for this
     // computer — … starts when a builder is online (cloud or this computer)").
     return on
-      ? `Queued **${projectKey}** for ${on} — it starts as soon as ${on} is online, and waits up to ${RUN_WAIT_MAX_HOURS} hours for that.`
-      : `Queued **${projectKey}** — ${EXECUTOR_COPY.queuedWhenOfflineLong}`;
+      ? `Queued **${projectKey}** for ${on}: it starts as soon as ${on} is online, and waits up to ${RUN_WAIT_MAX_HOURS} hours for that.`
+      : `Queued **${projectKey}**: ${EXECUTOR_COPY.queuedWhenOfflineLong}`;
   }
   void label;
   return `Dispatched **${projectKey}**.`;
@@ -363,7 +363,7 @@ export function deriveDispatchLiveStatus(
     }
     return {
       status: "working",
-      label: "Agent picked up — working",
+      label: "Agent picked up, working",
       detail: withElapsed("running your prompt now", cmd.claimedAt, now),
       tone: "positive",
       terminal: false,
@@ -381,7 +381,7 @@ export function deriveDispatchLiveStatus(
   if (r.verified === false) {
     return {
       status: "unconfirmed",
-      label: "Delivered — not confirmed",
+      label: "Delivered, not confirmed",
       detail: r.warning ?? "the agent hasn't confirmed it started generating",
       tone: "warning",
       terminal: true,
@@ -405,7 +405,7 @@ export function deriveDispatchLiveStatus(
       label: "Delivered to agent",
       // "completion handoff" is the internal name for it; what a person needs
       // to know is that the agent has the work and has not reported back yet.
-      detail: withElapsed("agent has it — no result reported back yet", cmd.executedAt, now),
+      detail: withElapsed("agent has it. No result reported back yet.", cmd.executedAt, now),
       tone: "positive",
       terminal: false,
     };
@@ -473,7 +473,7 @@ export function deriveDispatchLiveStatus(
         label: "Agent never started",
         detail:
           error ??
-          "The prompt was injected but the agent was never seen picking it up. Nothing ran — safe to retry.",
+          "The prompt was injected but the agent was never seen picking it up. Nothing ran, so it is safe to retry.",
         tone: "negative",
         terminal: true,
       };
@@ -488,7 +488,7 @@ export function deriveDispatchLiveStatus(
     default:
       return {
         status: "unconfirmed",
-        label: "Run closed — outcome missing",
+        label: "Run closed, outcome missing",
         detail: "check Activity for the recorded evidence",
         tone: "warning",
         terminal: true,
@@ -576,7 +576,7 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
   }
   if (started.length === 0) {
     return {
-      label: `Dispatch failed — 0 of ${total} started`,
+      label: `Dispatch failed: 0 of ${total} started`,
       tone: "negative",
       primaryProject: null,
     };

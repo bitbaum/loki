@@ -49,7 +49,7 @@ const ship = (state: string): FixShipping => ({ state }) as FixShipping;
   // Behind another change in the project's one lane: the order is the news.
   const behind = ownerStatusFor(
     view(FEEDBACK_WORK_PHASE.QUEUED, {
-      detail: "Behind “Add alt text” on this project — starts when that run finishes",
+      detail: "Behind “Add alt text” on this project, starts when that run finishes",
     }),
   );
   assert.equal(behind.label, "In line");

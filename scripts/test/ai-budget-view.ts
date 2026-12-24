@@ -154,7 +154,7 @@ check("spent is a different sentence from paced: waiting does not help", () => {
   assert(p.state === "spent", p.state);
   assert(p.answersNow === 0 && p.answersToday === 0, "nothing left today");
   assert(p.unlocksIn === null, "no 'unlocks in' on a spent share");
-  assert(p.line === "No free answers left today — full again tomorrow at 02:00.", p.line);
+  assert(p.line === "No free answers left today. Full again tomorrow at 02:00.", p.line);
   assert(p.short === "0 left", `${p.short}`);
   assert(/no daily limit/.test(p.consequence), p.consequence);
 });
@@ -230,7 +230,7 @@ check("every free model says what is left on it — not only the one about to ru
   );
   const spent = userBudgetView(input({ userSpentTokens: 95_000, userTurns: 10 }));
   assert(
-    spent.models.every((m) => m.left === "None left today — full again tomorrow at 02:00"),
+    spent.models.every((m) => m.left === "None left today. Full again tomorrow at 02:00"),
     spent.models.map((m) => m.left).join(" | "),
   );
   const paced = userBudgetView(input({ userSpentTokens: 72_000, userTurns: 30 }));

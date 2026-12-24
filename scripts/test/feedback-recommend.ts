@@ -230,7 +230,7 @@ r = recommendFor(
       phase: FEEDBACK_WORK_PHASE.NEEDS_VERIFY,
       ship: ship(FIX_SHIP_STATE.DEPLOYED),
       checkLive: true,
-      detail: "The agent reported only partial success — worth a closer look.",
+      detail: "The agent reported only partial success. It is worth a closer look.",
     }),
   },
   NOW,
@@ -254,7 +254,7 @@ r = recommendFor(
     status: FEEDBACK_STATUS.DISPATCHED,
     work: work({
       phase: FEEDBACK_WORK_PHASE.FAILED,
-      detail: "The agent ran out of quota — switch AI tool, or Retry once it resets.",
+      detail: "The agent ran out of quota. Switch AI tool, or Retry once it resets.",
     }),
   },
   NOW,
@@ -312,7 +312,7 @@ const s = summarizeDecisions([
 ]);
 assert.deepEqual(s, { total: 5, runs: 1, confirms: 1, files: 1, looks: 1, takeable: 3 });
 assert.equal(doAllLabel(s), "Do all 3 · starts 1 run, closes 1, files 1 away");
-assert.equal(looksLine(s), "1 is live and needs your eyes — Loki could not tell from the page.");
+assert.equal(looksLine(s), "1 is live and needs your eyes. Loki could not tell from the page.");
 
 // Live, behind the scenes: nothing on the page to look at, so no "look".
 r = recommendFor(

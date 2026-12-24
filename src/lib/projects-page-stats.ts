@@ -59,7 +59,7 @@ export const PROJECTS_SORTS: ReadonlyArray<{ id: ProjectsSort; label: string; hi
   {
     id: "recent",
     label: "Recent",
-    hint: "Most recent agent run first — not when you last worked on it",
+    hint: "Most recent agent run first, not when you last worked on it",
   },
   { id: "az", label: "A-Z", hint: "By name" },
 ];

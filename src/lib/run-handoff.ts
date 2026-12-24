@@ -92,11 +92,11 @@ export type RunFollow = {
 };
 
 const SHIP_WORDS: Record<string, { label: string; tone: StatusTone } | undefined> = {
-  [FIX_SHIP_STATE.PUSHED]: { label: "Pushed — no pull request yet", tone: "neutral" },
-  [FIX_SHIP_STATE.PR_OPEN]: { label: "Pull request open — waiting to merge", tone: "neutral" },
+  [FIX_SHIP_STATE.PUSHED]: { label: "Pushed, no pull request yet", tone: "neutral" },
+  [FIX_SHIP_STATE.PR_OPEN]: { label: "Pull request open, waiting to merge", tone: "neutral" },
   [FIX_SHIP_STATE.PR_CLOSED]: { label: "Pull request closed without merging", tone: "warning" },
-  [FIX_SHIP_STATE.MERGED]: { label: "Merged — waiting for the deploy", tone: "neutral" },
-  [FIX_SHIP_STATE.DEPLOYING]: { label: "Merged — deploying now", tone: "neutral" },
+  [FIX_SHIP_STATE.MERGED]: { label: "Merged, waiting for the deploy", tone: "neutral" },
+  [FIX_SHIP_STATE.DEPLOYING]: { label: "Merged, deploying now", tone: "neutral" },
   [FIX_SHIP_STATE.DEPLOYED]: { label: "Live", tone: "positive" },
   [FIX_SHIP_STATE.DEPLOY_FAILED]: { label: "Merged, but the deploy failed", tone: "negative" },
 };

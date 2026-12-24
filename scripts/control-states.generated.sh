@@ -18,7 +18,7 @@
 FC_STATE_KEYS='offline not_running recently_active tab_open open_idle working ready awaiting_you orchestration_ready closing completed'
 
 FC_LABEL_OFFLINE='Offline'
-FC_DESCRIPTION_OFFLINE='The runner hasn'\''t pushed fresh state for this project — we don'\''t know what'\''s happening right now.'
+FC_DESCRIPTION_OFFLINE='The runner hasn'\''t pushed fresh state for this project. We don'\''t know what'\''s happening right now.'
 FC_COUNTER_CATEGORY_OFFLINE='offline'
 
 FC_LABEL_NOT_RUNNING='Not running'
@@ -26,7 +26,7 @@ FC_DESCRIPTION_NOT_RUNNING='No agent process and no terminal tab detected for th
 FC_COUNTER_CATEGORY_NOT_RUNNING='idle'
 
 FC_LABEL_RECENTLY_ACTIVE='Active recently'
-FC_DESCRIPTION_RECENTLY_ACTIVE='No live agent process is visible to Loki, but a dispatch or run landed for this project recently — work likely happened in a terminal Loki can'\''t observe.'
+FC_DESCRIPTION_RECENTLY_ACTIVE='No live agent process is visible to Loki, but a dispatch or run landed for this project recently. Work likely happened in a terminal Loki can'\''t observe.'
 FC_COUNTER_CATEGORY_RECENTLY_ACTIVE='idle'
 
 FC_LABEL_TAB_OPEN='Tab open'
@@ -38,15 +38,15 @@ FC_DESCRIPTION_OPEN_IDLE='Agent process detected but no recent lifecycle signal.
 FC_COUNTER_CATEGORY_OPEN_IDLE='idle'
 
 FC_LABEL_WORKING='Working'
-FC_DESCRIPTION_WORKING='Agent is mid-turn — actively reading files, calling tools, or writing.'
+FC_DESCRIPTION_WORKING='Agent is mid-turn: actively reading files, calling tools, or writing.'
 FC_COUNTER_CATEGORY_WORKING='working'
 
 FC_LABEL_READY='Ready for next step'
-FC_DESCRIPTION_READY='Stop hook fired recently — the agent finished a turn and is ready for the next instruction. The handoff lists the suggested next move.'
+FC_DESCRIPTION_READY='Stop hook fired recently. The agent finished a turn and is ready for the next instruction. The handoff lists the suggested next move.'
 FC_COUNTER_CATEGORY_READY='waiting'
 
 FC_LABEL_AWAITING_YOU='Waiting for you'
-FC_DESCRIPTION_AWAITING_YOU='The agent stopped and handed control back — its session reports it is blocked on you. It will not continue until you reply.'
+FC_DESCRIPTION_AWAITING_YOU='The agent stopped and handed control back. Its session reports it is blocked on you. It will not continue until you reply.'
 FC_COUNTER_CATEGORY_AWAITING_YOU='waiting'
 
 FC_LABEL_ORCHESTRATION_READY='Ready for next step'
@@ -54,11 +54,11 @@ FC_DESCRIPTION_ORCHESTRATION_READY='Latest orchestration run completed and produ
 FC_COUNTER_CATEGORY_ORCHESTRATION_READY='waiting'
 
 FC_LABEL_CLOSING='Closing'
-FC_DESCRIPTION_CLOSING='Closing hook fired — the agent process is shutting down.'
+FC_DESCRIPTION_CLOSING='Closing hook fired. The agent process is shutting down.'
 FC_COUNTER_CATEGORY_CLOSING='idle'
 
 FC_LABEL_COMPLETED='Completed'
-FC_DESCRIPTION_COMPLETED='Closed hook fired — the agent exited cleanly.'
+FC_DESCRIPTION_COMPLETED='Closed hook fired. The agent exited cleanly.'
 FC_COUNTER_CATEGORY_COMPLETED='idle'
 
 # Returns 0 if the generated file looks structurally sane,

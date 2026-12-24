@@ -95,12 +95,12 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   offline: {
     label: "Offline",
     description:
-      "The runner hasn't pushed fresh state for this project — we don't know what's happening right now.",
+      "The runner hasn't pushed fresh state for this project. We don't know what's happening right now.",
     dotClass: "bg-status-warning",
     tagClass: "ui-tag ui-tag-warning",
     counterCategory: "offline",
     problem: {
-      hint: "Press Start building or send it from Home — the cloud runner or desktop app will pick it up.",
+      hint: "Press Start building or send it from Home. The cloud runner or desktop app will pick it up.",
       ctaLabel: "Get desktop app",
       ctaHref: "/download",
     },
@@ -122,7 +122,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   recently_active: {
     label: "Active recently",
     description:
-      "No live agent process is visible to Loki, but a dispatch or run landed for this project recently — work likely happened in a terminal Loki can't observe.",
+      "No live agent process is visible to Loki, but a dispatch or run landed for this project recently. Work likely happened in a terminal Loki can't observe.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -148,7 +148,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   working: {
     label: "Working",
-    description: "Agent is mid-turn — actively reading files, calling tools, or writing.",
+    description: "Agent is mid-turn: actively reading files, calling tools, or writing.",
     dotClass: "bg-accent-primary animate-pulse",
     tagClass: "ui-tag ui-tag-accent",
     counterCategory: "working",
@@ -157,7 +157,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   ready: {
     label: "Ready for next step",
     description:
-      "Stop hook fired recently — the agent finished a turn and is ready for the next instruction. The handoff lists the suggested next move.",
+      "Stop hook fired recently. The agent finished a turn and is ready for the next instruction. The handoff lists the suggested next move.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-positive",
     counterCategory: "waiting",
@@ -172,7 +172,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   awaiting_you: {
     label: "Waiting for you",
     description:
-      "The agent stopped and handed control back — its session reports it is blocked on you. It will not continue until you reply.",
+      "The agent stopped and handed control back. Its session reports it is blocked on you. It will not continue until you reply.",
     dotClass: "bg-status-warning",
     tagClass: "ui-tag ui-tag-warning",
     counterCategory: "waiting",
@@ -189,7 +189,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   closing: {
     label: "Closing",
-    description: "Closing hook fired — the agent process is shutting down.",
+    description: "Closing hook fired. The agent process is shutting down.",
     dotClass: "bg-border-default",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -197,7 +197,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   completed: {
     label: "Completed",
-    description: "Closed hook fired — the agent exited cleanly.",
+    description: "Closed hook fired. The agent exited cleanly.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-positive",
     counterCategory: "idle",

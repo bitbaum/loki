@@ -562,7 +562,7 @@ for (const prompt of [
 // The runner stamps executedAt on its inject-ack, so a claimed command is
 // "delivered" for nearly the whole run. Gating the offline branch on
 // `!deliveredAt` made it unreachable in practice: a laptop closed one minute
-// into a run read "Starting", then "Open Terminal — or Restart Loki Desktop",
+// into a run read "Starting", then "Open Terminal, or Restart Loki Desktop",
 // pointing the operator at a machine that was off. Pinned here because nothing
 // pinned it before, which is how the guard drifted into dead code.
 {

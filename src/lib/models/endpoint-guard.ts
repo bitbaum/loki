@@ -60,12 +60,12 @@ export function parseEndpoint(input: string): EndpointVerdict {
   try {
     url = new URL(text);
   } catch {
-    return { ok: false, reason: "That is not a full URL — it should start with https://." };
+    return { ok: false, reason: "That is not a full URL. It should start with https://." };
   }
   if (url.protocol !== "https:") {
     return {
       ok: false,
-      reason: "Loki only talks to your endpoint over https — a tunnel gives you that for free.",
+      reason: "Loki only talks to your endpoint over https. A tunnel gives you that for free.",
     };
   }
   if (url.username || url.password) {
@@ -79,18 +79,18 @@ export function parseEndpoint(input: string): EndpointVerdict {
     return {
       ok: false,
       reason:
-        "That name only works on your own network. Loki's server cannot reach it — put the endpoint behind a tunnel first.",
+        "That name only works on your own network. Loki's server cannot reach it. Put the endpoint behind a tunnel first.",
     };
   }
   if (looksLikeIp(host) && isPrivateAddress(host)) {
     return {
       ok: false,
       reason:
-        "That address is private to your network, so Loki's server cannot reach it — put the endpoint behind a tunnel first.",
+        "That address is private to your network, so Loki's server cannot reach it. Put the endpoint behind a tunnel first.",
     };
   }
   if (url.search || url.hash) {
-    return { ok: false, reason: "Drop everything after the path — no ?query or #fragment." };
+    return { ok: false, reason: "Drop everything after the path. No ?query or #fragment." };
   }
   const path = url.pathname.replace(TRAILING_API_PATH, "").replace(/\/+$/, "");
   return { ok: true, baseUrl: `${url.protocol}//${url.host}${path}` };
@@ -149,7 +149,7 @@ export async function assertPublicHost(
   try {
     answers = await lookup(host);
   } catch {
-    throw new HostUnresolved(`${host} does not resolve — check the spelling.`);
+    throw new HostUnresolved(`${host} does not resolve. Check the spelling.`);
   }
   const why = judge(host, answers, target);
   if (why) throw answers.length === 0 ? new HostUnresolved(why) : new Error(why);

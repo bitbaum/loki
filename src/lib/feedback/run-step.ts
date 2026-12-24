@@ -26,7 +26,7 @@ const KIND_SUMMARY: Record<RunEventKind, string> = {
   submitted: "Prompt delivered to agent",
   generating: "Agent is generating",
   progress: "Agent is working",
-  blocked: "Agent blocked — needs input",
+  blocked: "Agent blocked, needs input",
   handoff: "Agent handed off",
   closed: "Run closed",
   reclassified: "Outcome corrected from evidence",
@@ -122,7 +122,7 @@ export function summarizeRunStep(input: {
   if (input.deliveredAt) {
     return {
       kind: "starting",
-      summary: "Starting — waiting for first output",
+      summary: "Starting, waiting for first output",
       detail: "Prompt reached the agent; Terminal opens the PTY once it prints.",
     };
   }
@@ -152,7 +152,7 @@ export function summarizeRunStep(input: {
         kind: "waiting_builder",
         summary: ahead ? `Waiting its turn behind “${ahead}”` : "Waiting its turn on this project",
         detail:
-          "Loki runs one agent per project at a time. This starts by itself when the run ahead of it finishes — nothing to fix, and Retry would only queue a second one.",
+          "Loki runs one agent per project at a time. This starts by itself when the run ahead of it finishes. Nothing to fix, and Retry would only queue a second one.",
       };
     }
     return waitingBuilderStep(input.channel ?? null, input.localOnline, input.cloudOnline);
@@ -221,7 +221,7 @@ function waitingBuilderStep(
     kind: "waiting_builder",
     summary: "Waiting for cloud runner to claim",
     detail:
-      "Command is in the cloud queue. If this stays put, Watch shows why — Telegram when it stalls.",
+      "Command is in the cloud queue. If this stays put, Watch shows why. Telegram when it stalls.",
   };
 }
 

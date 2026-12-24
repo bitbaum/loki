@@ -39,14 +39,14 @@ s = rowStory(
     work: work({
       phase: FEEDBACK_WORK_PHASE.QUEUED,
       label: "Queued",
-      detail: "Behind “Fix the footer” on this project — starts when that run finishes",
+      detail: "Behind “Fix the footer” on this project, starts when that run finishes",
     }),
   },
   NOW,
 );
 assert.equal(
   s.headline,
-  "Waiting its turn — behind “Fix the footer” on this project — starts when that run finishes.",
+  "Waiting its turn: behind “Fix the footer” on this project, starts when that run finishes.",
 );
 assert.equal(s.tone, "machine");
 s = rowStory(
@@ -82,7 +82,7 @@ s = rowStory(
     work: work({
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "This computer is offline — the cloud builder can take it now",
+      detail: "This computer is offline. The cloud builder can take it now",
       rerouteTo: "cloud",
     }),
   },
@@ -108,7 +108,7 @@ s = rowStory(
     work: work({
       phase: FEEDBACK_WORK_PHASE.FAILED,
       label: "Failed",
-      detail: "The agent ran out of quota — switch AI tool, or Retry once it resets.",
+      detail: "The agent ran out of quota. Switch AI tool, or Retry once it resets.",
     }),
   },
   NOW,
@@ -134,7 +134,7 @@ s = rowStory(
     ...base,
     work: work({
       phase: FEEDBACK_WORK_PHASE.NEEDS_VERIFY,
-      label: "Live — check it",
+      label: "Live, check it",
       checkLive: true,
       ship: ship(FIX_SHIP_STATE.DEPLOYED),
     }),
@@ -150,8 +150,8 @@ s = rowStory(
     page: "/",
     work: work({
       phase: FEEDBACK_WORK_PHASE.NEEDS_VERIFY,
-      label: "Live — check it",
-      detail: "The agent reported only partial success — worth a closer look.",
+      label: "Live, check it",
+      detail: "The agent reported only partial success. It is worth a closer look.",
       checkLive: true,
       ship: ship(FIX_SHIP_STATE.DEPLOYED),
     }),
@@ -195,7 +195,7 @@ s = rowStory(
   },
   NOW,
 );
-assert.match(s.headline, /^Fixed — you confirmed it/);
+assert.match(s.headline, /^Fixed, you confirmed it/);
 assert.equal(s.next, null);
 s = rowStory(
   {
@@ -225,10 +225,10 @@ assert.equal(s.next, "Nobody started this in 21 days.");
 
 // A borrowed line names the moves the row actually offers.
 assert.equal(
-  inOwnersWords("The agent ran out of quota — switch AI tool, or Retry once it resets."),
-  "The agent ran out of quota — switch AI tool, or Try again once it resets.",
+  inOwnersWords("The agent ran out of quota. Switch AI tool, or Retry once it resets."),
+  "The agent ran out of quota. Switch AI tool, or Try again once it resets.",
 );
-assert.equal(inOwnersWords("Open Terminal — or Retry"), "Watch in Terminal — or Try again");
+assert.equal(inOwnersWords("Open Terminal, or Retry"), "Watch in Terminal, or Try again");
 assert.equal(
   inOwnersWords("Retry, or Resolve if it was not a code change."),
   "Try again, or Mark done if it was not a code change.",
@@ -239,7 +239,7 @@ s = rowStory(
     work: work({
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or Retry",
+      detail: "Open Terminal, or Retry",
       watchable: true,
     }),
   },

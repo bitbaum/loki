@@ -333,7 +333,7 @@ function freePool(input: BudgetInput, hasOwnKeys: boolean): FreePoolBudget {
       answersToday: 0,
       unlocksIn: null,
       short: "0 left",
-      line: `Today's free answers for returning accounts are used up — the rest is kept for people trying Loki for the first time. Full again ${fullAgainAt}.`,
+      line: `Today's free answers for returning accounts are used up. The rest is kept for people trying Loki for the first time. Full again ${fullAgainAt}.`,
       consequence: lever,
     };
   }
@@ -346,7 +346,7 @@ function freePool(input: BudgetInput, hasOwnKeys: boolean): FreePoolBudget {
       answersToday: 0,
       unlocksIn: null,
       short: "0 left",
-      line: `No free answers left today — full again ${fullAgainAt}.`,
+      line: `No free answers left today. Full again ${fullAgainAt}.`,
       consequence: lever,
     };
   }
@@ -456,7 +456,7 @@ export function modelLeft(pool: FreePoolBudget, row: QuotaRowView | null): strin
       return "Not set up on this server";
     case "pool-spent":
     case "spent":
-      return `None left today — full again ${pool.fullAgainAt}`;
+      return `None left today. Full again ${pool.fullAgainAt}`;
     case "paced":
       return `${count(pool.answersToday)} left today · next one ${pool.nextAt ?? "soon"}`;
     case "ok": {

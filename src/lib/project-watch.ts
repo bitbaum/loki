@@ -57,7 +57,7 @@ const clean = (s: string | undefined | null): string | null => {
 function stepText(kind: RunEventKind, detail: Record<string, unknown> | null): string {
   if (kind === "blocked") {
     const reason = typeof detail?.reason === "string" ? detail.reason.trim() : "";
-    return reason ? `Needs you — ${reason}` : "Needs you — the agent is waiting for input";
+    return reason ? `Needs you: ${reason}` : "Needs you. The agent is waiting for input.";
   }
   if (kind === "closed") {
     const outcome = typeof detail?.outcome === "string" ? detail.outcome : null;
