@@ -69,6 +69,8 @@ function stageFont(url: string): Buffer | null {
  * named render functions: `window.stage = { prd: (props) => <PrdView {...props}/> }`.
  */
 export async function openStage(input: {
+  /** The test is about motion itself, so the page may animate. */
+  moves?: boolean;
   entry: string;
   /** Answers for `fetch` calls the components make, by URL suffix. */
   routes?: Record<string, unknown>;
@@ -154,7 +156,7 @@ export async function openStage(input: {
         colorScheme: view.theme,
         // Nothing moves while it is measured: a 44 px button inside a sheet
         // that is still sliding in reads as 43.99997 (two false alarms, 24 Dec).
-        reducedMotion: "reduce",
+        reducedMotion: input.moves ? "no-preference" : "reduce",
       });
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));

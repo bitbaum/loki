@@ -23,12 +23,14 @@ const ENTRY = `import{HeroWaitlist}from'./src/components/public/HeroWaitlist';
 
 async function main() {
   const ok = await openStage({
+    moves: true,
     label: "landing-paused",
     entry: ENTRY,
     routes: { "/api/waitlist": { ok: true } },
   });
   if (!ok) return;
   const refused = await openStage({
+    moves: true,
     label: "landing-paused-refused",
     entry: ENTRY,
     routes: {
