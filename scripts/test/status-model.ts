@@ -322,14 +322,14 @@ assert.equal(aiToolStatusOf(tool).name, "Claude Code");
         memTotalMb: 31900,
         memAvailableMb: 9000,
         diskTotalMb: 233 * 1024,
-        diskFreeMb: 40 * 1024,
+        diskFreeMb: 60 * 1024,
         swapTotalMb: 19000,
         swapFreeMb: 760,
       },
     }),
     { connected: false, now },
   );
-  assert.equal(diskLine(off), "40 GB free of 233 GB");
+  assert.equal(diskLine(off), "60 GB free of 233 GB");
   assert.equal(off.swap, null);
   // A person's computer that is off is not a finding.
   assert.deepEqual(off.care, []);

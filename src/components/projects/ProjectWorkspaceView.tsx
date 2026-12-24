@@ -109,6 +109,11 @@ function primaryOrangeCatLinkOf(links: ProjectWorkspaceViewProps["dossier"]["ora
   );
 }
 
+/** What somebody else's project lets this reader do; null on their own. */
+function memberRoleOf({ readonly, viewerRole }: ProjectDossier) {
+  return readonly && (viewerRole === "client" || viewerRole === "viewer") ? viewerRole : null;
+}
+
 export function ProjectWorkspaceView({
   dossier,
   shareAction,
@@ -257,10 +262,7 @@ export function ProjectWorkspaceView({
       </List>
     ) : null;
 
-  const memberRole =
-    dossier.readonly && (dossier.viewerRole === "client" || dossier.viewerRole === "viewer")
-      ? dossier.viewerRole
-      : null;
+  const memberRole = memberRoleOf(dossier);
 
   return (
     <div className="app-page ui-project-workspace" data-fc-place="tab">

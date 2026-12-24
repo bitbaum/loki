@@ -64,6 +64,17 @@ const sessions = [
     openUrl: null,
   }),
   row({
+    id: "cloud:loki~d",
+    tab: "loki~d",
+    machine: "cloud",
+    title: "Check the plan page",
+    state: "failed",
+    liveness: "ended_resumable",
+    lastActivityAt: ago(3 * 3_600_000),
+    ended: { tab: "loki~d", why: "crash", at: ago(3 * 3_600_000), unexpected: true },
+    openUrl: null,
+  }),
+  row({
     id: "cloud:heidi",
     tab: "heidi",
     projectKey: "heidi",
@@ -121,7 +132,7 @@ async function main() {
       await folded.locator("summary").click();
       const text = (await page.locator(".ui-psess").innerText()).replace(/\s+/g, " ");
       // This project's sessions only, the working one first.
-      assert.equal(await page.locator(".ui-psess-row").count(), 3);
+      assert.equal(await page.locator(".ui-psess-row").count(), 4);
       assert.doesNotMatch(text, /Another project/);
       assert.match(text, /Continuation slice 1 .*Working .*Grok · g-latitudee7470/);
       assert.match(
@@ -129,6 +140,7 @@ async function main() {
         /Dev Loki brief .*Ended · Stopped by Loki: it had stopped answering .*Claude Code · fable · Loki Cloud/,
       );
       assert.match(text, /Name sessions after their task .*Finished/);
+      assert.match(text, /Did not finish 1 .*Check the plan page .*stopped unexpectedly/);
       assert.doesNotMatch(text, /Your computer|This computer|engine/i);
       // A session that can be opened opens in the Terminal.
       assert.equal(
@@ -152,7 +164,7 @@ async function main() {
   } finally {
     await stage.close();
   }
-  const empty = await stageFor([sessions[3]]);
+  const empty = await stageFor([sessions[4]]);
   if (empty) {
     const page = await empty.page({ width: 390, height: 844, theme: "dark" });
     await empty.mount(page, "tab");
