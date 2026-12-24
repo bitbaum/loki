@@ -7,7 +7,10 @@ import { PlanEditor } from "@/components/admin/PlanEditor";
 import { ImproveButton } from "@/components/admin/ImproveButton";
 import { latestImproveRun } from "@/db/queries/improve-runs";
 import { improveOn } from "@/lib/improve/brief";
+import { InviteFromWaitlist } from "@/components/admin/InviteFromWaitlist";
 import { SignupsSwitch } from "@/components/admin/SignupsSwitch";
+import { INVITE_CREATE_LIMIT } from "@/lib/auth/signup-invites";
+import { readyToInvite } from "@/lib/waitlist-invite-words";
 import { AiFleetSettings } from "@/components/settings/AiFleetSettings";
 import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
 import { listOwnerChanges, readPlanChanges } from "@/db/queries/owner-settings";
@@ -62,9 +65,9 @@ const OFFICE = defineBackOffice({
  * Anyone else, an invited or a client account included, gets the same answer
  * as an address that does not exist.
  *
- * It reads, with five exceptions, each of which asks first: starting the run that
+ * It reads, with six exceptions, each of which asks first: starting the run that
  * improves the app (while its switch is on), opening or pausing
- * sign-ups, a plan's price and AI time, granting a plan by hand (PlansCard)
+ * sign-ups, inviting from the waitlist, a plan's price and AI time, granting a plan by hand (PlansCard)
  * and answering studio requests. Every figure says where it comes from, and what
  * Loki does not record says so instead of showing a zero. A screen reads only
  * what it shows.
@@ -187,6 +190,9 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
                 ? "Nobody is on the waitlist."
                 : `${waitlist.waiting} on the waitlist: ${waitlist.confirmed} confirmed their address, ${waitlist.waiting - waitlist.confirmed} not yet, ${waitlist.invited} invited.`}
           </p>
+          {waitlist !== null && waitlist.waiting > 0 && (
+            <InviteFromWaitlist ready={readyToInvite(waitlist)} limit={INVITE_CREATE_LIMIT} />
+          )}
         </section>
         <section id="people" aria-labelledby="people-title" className="ui-biz-section scroll-mt-24">
           <h2 id="people-title" className="ui-biz-heading">
