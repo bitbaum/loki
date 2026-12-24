@@ -176,6 +176,7 @@ export function ProjectWorkspaceView({
       goalCount: detail.linkedGoals.length,
       hasRepo: Boolean(links.repo),
       agentRunning: isBuildActive(buildStatus),
+      siteBuilt: folderSite !== null && folderSite.standing !== "building",
     });
 
   // Client work stays private until the client agrees (lib/register/client-work.ts),

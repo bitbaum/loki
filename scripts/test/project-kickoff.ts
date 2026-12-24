@@ -81,6 +81,11 @@ eq(
 
 eq(needsKickoff({ ...COLD, agentRunning: false }), true, "cold project shows the hero");
 eq(
+  needsKickoff({ ...COLD, agentRunning: false, siteBuilt: true }),
+  false,
+  "a built client site is not asked to start",
+);
+eq(
   needsKickoff({ ...COLD, agentRunning: true }),
   false,
   "a live agent means it is already happening",

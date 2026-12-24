@@ -97,8 +97,12 @@ export function hasKickoffSource(description: string | null | undefined): boolea
  * Whether the cold-start hero belongs on this page at all. A project with a
  * live agent is already happening, and one that is fully set up is served by
  * the ordinary "Run next step" button — the hero is for the cold case only.
+ * A client's site that is built needs no repository and no milestones: "start
+ * with a website preview" there would offer to make it a second time.
  */
-export function needsKickoff(input: KickoffSetupInput & { agentRunning: boolean }): boolean {
-  if (input.agentRunning) return false;
+export function needsKickoff(
+  input: KickoffSetupInput & { agentRunning: boolean; siteBuilt?: boolean },
+): boolean {
+  if (input.agentRunning || input.siteBuilt) return false;
   return missingKickoffSetup(input).length > 0;
 }
