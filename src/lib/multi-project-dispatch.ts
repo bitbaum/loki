@@ -188,7 +188,7 @@ export async function dispatchToProjects(
     return {
       ok: false,
       status: 400,
-      error: `${requested.length} projects is more than ${MAX_TASK_PROJECTS} at once. Each one starts a whole agent — send the task in two batches.`,
+      error: `${requested.length} projects is more than ${MAX_TASK_PROJECTS} at once. Each one starts a whole agent. Send the task in two batches.`,
     };
   }
 
@@ -207,7 +207,7 @@ export async function dispatchToProjects(
     return {
       ok: false,
       status: 404,
-      error: `No project named ${unknown.map((n) => `"${n}"`).join(", ")}. Nothing was sent. Projects you can send to: ${available.join(", ") || "none yet — add one in Loki first"}.`,
+      error: `No project named ${unknown.map((n) => `"${n}"`).join(", ")}. Nothing was sent. Projects you can send to: ${available.join(", ") || "none yet. Add one in Loki first."}.`,
       unknown,
       available,
     };

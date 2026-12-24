@@ -25,6 +25,7 @@ async function main(): Promise<void> {
   // ── shaping ────────────────────────────────────────────────────────────────
 
   const base = {
+    working: ["blog", "ceramics"],
     projects: [
       { id: "p1", name: "Ceramics", liveUrl: "https://ceramics.example", entityProjectId: "e1" },
       { id: "p2", name: "Blog", liveUrl: null, entityProjectId: "e2" },
@@ -33,16 +34,12 @@ async function main(): Promise<void> {
     states: [
       {
         projectKey: "ceramics",
-        agentRunning: false,
-        sessionStatus: "ready",
         sessionBlockReason: "awaiting_user",
         promptQueue: [1, 2],
         currentPromptLabel: "Add shop page",
       },
       {
         projectKey: "BLOG",
-        agentRunning: true,
-        sessionStatus: "working",
         sessionBlockReason: null,
         promptQueue: [],
         currentPromptLabel: null,
@@ -78,6 +75,11 @@ async function main(): Promise<void> {
   console.log("  ✓ working project, no feedback, not deployed");
 
   assert.equal(quiet.status, "idle", "no state row = idle");
+  assert.equal(
+    shapeActorStatus({ ...base, working: [] })[1].status,
+    "idle",
+    "a session that ended without a word is not work",
+  );
   assert.equal(quiet.liveUrl, null, "a non-http live URL never crosses the boundary");
   console.log("  ✓ idle project; unsafe URL dropped");
 
@@ -126,8 +128,6 @@ async function main(): Promise<void> {
     states: [
       {
         projectKey: "c29",
-        agentRunning: false,
-        sessionStatus: "ready",
         sessionBlockReason: "awaiting_user",
         promptQueue: [],
         currentPromptLabel: null,

@@ -30,7 +30,7 @@ assert.deepEqual(
   fields.map((f) => f.key),
   ["mission", "next_step", "repo"],
 );
-assert.equal(fields[0]!.note, "changed 27 Jun 2026, 14:02; may be stale");
+assert.deepEqual(fields[0]!.dated, { changedAt: june, reviewedAt: null });
 assert.equal(staleCountWords(3), "3 fields may be stale");
 assert.equal(staleCountWords(1), "1 field may be stale");
 assert.deepEqual(staleFields(undefined, now), []);
@@ -41,14 +41,14 @@ async function main() {
   const stage = await openStage({
     label: "stale-fields",
     entry: `import{ProjectStaleFields}from'./src/components/projects/ProjectStaleFields';
-            window.stage={card:(p)=><ProjectStaleFields projectId="p1" fields={p.fields}/>};`,
+            window.stage={card:(p)=><ProjectStaleFields projectId="p1" fields={p.fields} now={p.now}/>};`,
     routes: { "/api/projects/p1/attrs": { ok: true, reviewedAt: new Date(now).toISOString() } },
   });
   if (!stage) return;
   try {
     const views: Array<StageView & { name: string }> = [
-      { name: "390-dark", width: 390, height: 844, theme: "dark" },
-      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "390-dark", width: 390, height: 844, theme: "dark", timeZone: "Europe/Zurich" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark", timeZone: "America/New_York" },
     ];
     for (const view of views) {
       const page = await stage.page(view);
@@ -57,10 +57,12 @@ async function main() {
         if (r.url().endsWith("/api/projects/p1/attrs"))
           sent.push({ method: r.method(), body: r.postData() });
       });
-      await stage.mount(page, "card", { fields });
+      await stage.mount(page, "card", { fields, now });
       await page.getByText("3 fields may be stale").waitFor();
       const text = (await page.locator(".ui-stale").innerText()).replace(/\s+/g, " ");
-      assert.match(text, /Mission changed 27 Jun 2026, 14:02; may be stale/);
+      // On the reader's own clock, not on one fixed zone.
+      const at = view.timeZone === "Europe/Zurich" ? "14:02" : "08:02";
+      assert.ok(text.includes(`Mission changed 27 Jun 2026, ${at}; may be stale`), text);
       assert.match(text, /g-but\/cockpit/);
       assert.deepEqual(await smallTapTargets(page, ".ui-stale button"), []);
       if (WALK_DIR) {

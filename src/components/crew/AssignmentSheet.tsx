@@ -81,14 +81,14 @@ export function AssignmentSheet({
       const res = await action();
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        setError(data.error ?? "That didn't work — try again.");
+        setError(data.error ?? "That didn't work. Try again.");
         return;
       }
       if (data.task) setDetail(data.task as HumanTaskDetail);
       onChanged();
       if (closeAfter) onClose();
     } catch {
-      setError("Could not reach Loki — try again.");
+      setError("Could not reach Loki. Try again.");
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function AssignmentSheet({
 
       {shareUrl ? (
         <div className="ui-life-field">
-          <p className="ui-life-field-label">Their link — no account needed</p>
+          <p className="ui-life-field-label">Their link, no account needed</p>
           <p className="truncate text-base text-text-primary">{shareUrl}</p>
         </div>
       ) : (
@@ -180,7 +180,7 @@ export function AssignmentSheet({
             disabled={busy}
             onClick={() => run(() => postJson(`/api/crew/tasks/${current.id}/share`, {}))}
           >
-            Hand it over — make their link
+            Hand it over with their link
           </SheetAction>
         )}
         {shareUrl && (
@@ -257,7 +257,7 @@ export function AssignmentSheet({
                   {entry.actor === TASK_ACTOR.ASSIGNEE ? (current.assigneeName ?? "They") : "You"}
                   {": "}
                   {entry.status ? HUMAN_TASK_STATUS_LABEL[entry.status].toLowerCase() : entry.kind}
-                  {entry.note ? ` — ${entry.note}` : ""}
+                  {entry.note ? `: ${entry.note}` : ""}
                 </span>
                 <span className="shrink-0 text-meta text-text-tertiary">
                   {formatViewerDate(entry.createdAt)}

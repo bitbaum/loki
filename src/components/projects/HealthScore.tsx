@@ -239,7 +239,7 @@ export function HealthScoreBar({
           compact ? " ui-health-chip-compact" : ""
         }`}
         aria-expanded={open}
-        aria-label={`Project checks ${score} of ${health.max}${missing > 0 ? `, ${missing} outstanding` : ""} — show the breakdown`}
+        aria-label={`Project checks ${score} of ${health.max}${missing > 0 ? `, ${missing} outstanding` : ""}: show the breakdown`}
       >
         {readout}
         {/* The count, not just the ratio: "4 to do" is the sentence a person
@@ -288,8 +288,8 @@ export function HealthScoreBar({
                   </button>
                   <p className="ui-health-fill-note">
                     Writes {fillable.map((c) => c.label.toLowerCase()).join(", ")} from this
-                    project&apos;s description. It only fills what is empty — nothing you have
-                    written is touched — and you can edit anything it writes.
+                    project&apos;s description. It only fills what is empty (nothing you have
+                    written is touched) and you can edit anything it writes.
                   </p>
                   {fillResult && (
                     <p className="mt-1.5 text-xs text-status-positive">{fillResult}</p>

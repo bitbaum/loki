@@ -22,7 +22,7 @@ import { getProjectStateByProjectId } from "@/db/queries/project-states";
 import { getUserProjectByEntityId, setProjectFeatured } from "@/db/queries/user-projects";
 import { isSiteOperator } from "@/db/queries/users";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { deprovisionGithubRepo } from "@/lib/github-provision";
 
 function getLinkedJobs(projectId: string, projectName: string) {
@@ -129,7 +129,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const token =
       (
         await getRepoWriteToken(userId, {
-          lokiKept: lokiKeepsCode({ gitUrl, codeCustody: userProject?.codeCustody ?? null }),
+          lokiKept: lokiKeepsRepo(gitUrl, userProject),
         })
       )?.token ?? null;
     if (!token)

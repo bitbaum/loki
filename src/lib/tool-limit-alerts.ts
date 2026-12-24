@@ -1,22 +1,31 @@
 /**
  * When Loki speaks up about an AI tool's limit without being asked (R92, R86):
- * once when it runs out, and once when, at the pace so far, a limit of a day
- * or longer will not last until it starts again. Pure; alerts/tool-limits
- * writes them.
+ * once when it runs out, once when a tenth is left, once when only the part
+ * kept for saving work is left (R905), and once when, at the pace so far, a
+ * limit of a day or longer will not last until it starts again. Pure;
+ * alerts/tool-limits writes them.
  */
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
-import { tightestWindow, toolQuotaOf } from "@/lib/agents/tool-limits";
+import { allowanceOf } from "@/lib/agents/low-allowance";
+import { LIMITS_FRESH_MS, tightestWindow, toolQuotaOf } from "@/lib/agents/tool-limits";
 import { toolBudgetAdvice } from "@/lib/budget-advice";
+import { limitName } from "@/lib/quota-reading";
 import { formatReset } from "@/lib/tool-state-label";
 
 export type ToolLimitNotice = {
   tool: string;
-  kind: "out" | "short";
+  kind: Kind;
   /** The same limit until the same reset is one event, on every machine. */
   episode: string;
   title: string;
   line: string;
+  /** Shown, not sent to a phone: a limit of a few hours. */
+  quiet?: boolean;
 };
+
+/** Later ones say more: once one was said, an earlier one for the same limit is old news. */
+const KINDS = ["short", "low", "kept", "out"] as const;
+type Kind = (typeof KINDS)[number];
 
 const HOUR = 60 * 60_000;
 /** Running short of a five-hour limit is an ordinary afternoon, not news. */
@@ -54,7 +63,33 @@ export function toolLimitNotices(input: {
       ];
     }
     const window = tightestWindow(entry.limits, now);
-    if (!window?.minutes || window.minutes < SHORT_FROM_MINUTES) return [];
+    if (!window?.minutes) return [];
+    const long = window.minutes >= SHORT_FROM_MINUTES;
+    // Only a share read just now: an old one is not what is left.
+    const fresh = now - quota.readAt <= LIMITS_FRESH_MS;
+    const stage = fresh && !answered ? allowanceOf(1 - window.used) : "fine";
+    if (stage !== "fine") {
+      const share = `${Math.round((1 - window.used) * 100)}%`;
+      const back = formatReset(reset, input.timeZone);
+      const again = back ? ` It starts again ${back}.` : "";
+      return [
+        {
+          tool: entry.id,
+          kind: stage,
+          episode: `${entry.id}:${stage}:${until}`,
+          title:
+            stage === "kept"
+              ? `${name} is nearly out: ${share} of its ${limitName(null, window.minutes)} is left`
+              : `${name} has ${share} of its ${limitName(null, window.minutes)} left`,
+          line:
+            stage === "kept"
+              ? `Loki starts nothing new on it by itself, so open sessions can finish and save.${again}`
+              : `Now is a good time to save what is open, or to carry a session on with another AI tool.${again}`,
+          ...(long ? {} : { quiet: true }),
+        },
+      ];
+    }
+    if (!long) return [];
     const advice = toolBudgetAdvice(entry, name, entry.modelDefault ?? null, now);
     if (advice.kind !== "warn") return [];
     return [
@@ -79,8 +114,12 @@ export function planToolLimitAlerts(input: {
   const meta = (m: unknown) => (m ?? {}) as { episode?: unknown; machine?: unknown };
   const current = new Set(input.notices.map((n) => n.episode));
   const said = new Set(input.before.map((b) => meta(b.metadata).episode));
+  const wasSaid = (n: ToolLimitNotice) =>
+    KINDS.slice(KINDS.indexOf(n.kind)).some((kind) =>
+      said.has(n.episode.replace(`:${n.kind}:`, `:${kind}:`)),
+    );
   return {
-    raise: input.notices.filter((n) => !said.has(n.episode)),
+    raise: input.notices.filter((n) => !wasSaid(n)),
     // Only this machine's own: another one's reading may be newer or older.
     close: input.before
       .filter(

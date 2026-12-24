@@ -44,7 +44,7 @@ async function main() {
         const all=[{id:'substrata',label:'substrata',status:'working',badge:'claude'},{id:'orangecat',label:'orangecat',status:'needs-you'},
           {id:'substrata~1a2b3c4d',label:'substrata 2',status:'done'},{id:'heidi',label:'heidi',status:'idle'}];
         function App(){
-          if(q.has('empty'))return <main className="app-page app-page-compact"><TerminalMobileHeader title="Cloud runner" state="idle" builder="Cloud runner" sessionCount={0} backHref="/inbox" onOpenSheet={()=>{}} onOpenMore={()=>{}}/></main>;
+          if(q.has('empty'))return <main className="app-page app-page-compact"><TerminalMobileHeader title="Loki Cloud" state="idle" builder="Loki Cloud" sessionCount={0} backHref="/inbox" onOpenSheet={()=>{}} onOpenMore={()=>{}}/></main>;
           const sessions=all.slice(0,Number(q.get('n')||1));
           const [active,setActive]=useState(sessions[0].id);
           const [open,setOpen]=useState(q.has('new'));
@@ -52,7 +52,7 @@ async function main() {
           window.__active=active;
           return <main className="app-page app-page-compact">
             <TerminalMobileHeader title={sessions.find(s=>s.id===active).label} agent="Claude" state="live"
-              status={sessions.find(s=>s.id===active).status} builder="Cloud runner" sessionCount={sessions.length}
+              status={sessions.find(s=>s.id===active).status} builder="Loki Cloud" sessionCount={sessions.length}
               backHref="/inbox" onOpenSheet={()=>setSheet(true)} onOpenMore={()=>{}}
               view="chat" onViewChange={()=>{}}/>
             {sheet&&<TerminalSessionSheet onClose={()=>setSheet(false)} source="cloud" sources={['cloud','machine']}

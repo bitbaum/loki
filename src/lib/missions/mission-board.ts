@@ -35,7 +35,7 @@ export function missionAlertFromProject(
     }
   }
   if (isSiteDown(project)) {
-    return { label: "Site check failed", detail: "The latest site probe reported a failure." };
+    return { label: "Site check failed", detail: "The site did not answer when Loki last looked." };
   }
   return null;
 }

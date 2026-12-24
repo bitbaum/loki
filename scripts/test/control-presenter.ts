@@ -630,7 +630,7 @@ function runTests(): void {
   check("fleet pulse: a fleet that only half-delivers says so", () => {
     // Observed live on 2026-09-18: a project reading "5 of last 5 partial"
     // under a hero that said nothing was wrong. Nothing FAILED, so the old
-    // code fell through to "Idle — nothing queued", which reads as a clean
+    // code fell through to "Idle, nothing queued", which reads as a clean
     // desk when it is a pile of half-finished work.
     const pulse = deriveFleetPulse({
       automationMode: "on",
@@ -689,7 +689,7 @@ function runTests(): void {
       });
       assert(pulse.key === "waiting", "quiet fleet with autopilot on is waiting, not building");
       assert(
-        pulse.label === "Idle — nothing queued",
+        pulse.label === "Idle, nothing queued",
         "an empty quiet fleet must not promise an imminent dispatch",
       );
     },
@@ -765,7 +765,7 @@ function runTests(): void {
     assert(pulse.key === "stalled", "still the stalled state (the hero's button keys off it)");
     assert(pulse.label === "Waiting for this computer", `label: ${pulse.label}`);
     assert(
-      !!pulse.detail && /cloud runner is online and can take it/.test(pulse.detail),
+      !!pulse.detail && /Loki Cloud is online and can take it/.test(pulse.detail),
       "says the cloud can take it, not 'restart the desktop app'",
     );
     // Cloud offline too: the old diagnosis stands.
@@ -808,8 +808,8 @@ function runTests(): void {
     assert(cloudHeld.label === "Stalled", `label: ${cloudHeld.label}`);
     assert(cloudHeld.action === "stop_waiting", "a genuine stall offers Stop waiting");
     assert(
-      !!cloudHeld.detail && cloudHeld.detail.includes("cloud runner"),
-      `names the cloud runner: ${cloudHeld.detail}`,
+      !!cloudHeld.detail && cloudHeld.detail.includes("Loki Cloud"),
+      `names Loki Cloud: ${cloudHeld.detail}`,
     );
     assert(
       !!cloudHeld.detail && !/restart the desktop app/i.test(cloudHeld.detail),
@@ -1120,7 +1120,7 @@ function runTests(): void {
     assert(p.runtimeSyncCtx.syncStale === true, "and the card context says so too");
   });
 
-  check("a live cloud runner holds presence open while the heartbeat ages", () => {
+  check("a live Loki Cloud holds presence open while the heartbeat ages", () => {
     // The ADDITIVE rollout: connected===false from a pre-rollout runner must
     // not read as offline on its own.
     const p = deriveRunnerPresence({
@@ -1139,7 +1139,7 @@ function runTests(): void {
   });
 
   // ── The hero and the inbox must agree ──────────────────────────────────────
-  // Observed on prod 2026-09-20: the Control hero read "Idle — nothing queued"
+  // Observed on prod 2026-09-20: the Control hero read "Idle, nothing queued"
   // while the panel one screen below it was titled "Needs you" and badged 6.
   // One page, one question, two answers. These pin the rule that the confident
   // answer is the one that has to earn it.

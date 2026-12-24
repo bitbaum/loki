@@ -67,7 +67,7 @@ export function useFeedbackActions(refetch: () => void) {
     act(
       id,
       () => postJson("/api/control/reroute", { commandId }),
-      "Could not move this to the cloud runner",
+      "Could not move this to Loki Cloud",
     );
 
   /** `reason` rides along with an archive: the sentence written on the row

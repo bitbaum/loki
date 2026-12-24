@@ -18,11 +18,14 @@ export function LiveProof({
   projectId,
   slug,
   done: { item, checks },
+  saysWhy = true,
   onChecked,
 }: {
   projectId: string;
   slug: string;
   done: DoneItem;
+  /** Off where the item's status and tests stand beside it already. */
+  saysWhy?: boolean;
   onChecked: () => void;
 }) {
   const timeZone = useSessionTimeZone();
@@ -45,8 +48,10 @@ export function LiveProof({
 
   return (
     <div className="flex flex-col gap-4">
-      <p>{item.reason}</p>
-      {item.tests && <p className="text-sm text-text-secondary">How to try it: {item.tests}</p>}
+      {saysWhy && <p>{item.reason}</p>}
+      {saysWhy && item.tests && (
+        <p className="text-sm text-text-secondary">How to try it: {item.tests}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

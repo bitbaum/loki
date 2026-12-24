@@ -247,7 +247,7 @@ async function main() {
       await page.getByRole("button", { name: "Pause after this", exact: true }).click();
       await page.getByRole("button", { name: "Keep going on its own", exact: true }).waitFor();
       await page
-        .getByText("Autopilot is paused — it finishes this, then waits for you.", { exact: true })
+        .getByText("Autopilot is paused. It finishes this, then waits for you.", { exact: true })
         .waitFor();
       assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
       await page.evaluate(() => localStorage.setItem("loki:active-project", "petvity"));

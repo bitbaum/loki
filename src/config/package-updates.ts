@@ -55,7 +55,7 @@ export const BREAKING_ALWAYS_ASKS =
 
 /** Said after a change: the setting reaches open pull requests on the next read. */
 export const SETTING_APPLIES_WHEN =
-  "Applies to open updates the next time Loki reads the repository — within 15 minutes.";
+  "Applies to open updates the next time Loki reads the repository, within 15 minutes.";
 
 const SETTING_IDS = PACKAGE_UPDATE_SETTINGS.map((s) => s.id) as [
   PackageUpdateSetting,

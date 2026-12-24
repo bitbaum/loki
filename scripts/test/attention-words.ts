@@ -21,7 +21,7 @@ assert.equal(
 );
 assert.equal(
   attentionWords({ outcome: "partial", runHealth: "needs attention", next: "Wire the form." }),
-  "The last run only got part of the way — next: Wire the form",
+  "The last run only got part of the way. Next: Wire the form",
 );
 assert.equal(attentionWords({ outcome: "failed" }), "The last run failed");
 assert.equal(

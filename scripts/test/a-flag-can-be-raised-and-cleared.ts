@@ -100,7 +100,7 @@ check("THE HONESTY RULE: the copy never claims detection", () => {
     assert(!code.toLowerCase().includes(word), `the copy implies detection: "${word}"`);
   }
   assert(
-    /note (someone|a person|you) wrote|note someone wrote/i.test(code),
+    /note (that )?(someone|a person|you)( or an agent)? wrote/i.test(code),
     "the copy does not say a flag is a note someone wrote",
   );
 });

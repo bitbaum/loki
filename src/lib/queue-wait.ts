@@ -17,6 +17,7 @@ export type QueueWaitCode =
   | "lanes_full"
   | "swap_high"
   | "mem_low"
+  | "disk_low"
   | "heavy_lock"
   | "offline"
   /** The project's earlier run is still open. */
@@ -37,6 +38,7 @@ const HOLD_CODE: Record<LaneHold["reason"], QueueWaitCode> = {
   "live-full": "lanes_full",
   "low-memory": "mem_low",
   "swap-full": "swap_high",
+  "low-disk": "disk_low",
   stuck: "closing",
   "census-failed": "not_picked_up",
 };
@@ -152,6 +154,21 @@ function unclaimed(
     "The computer is connected and has not picked it up yet.",
     facts.createdAt,
   );
+}
+
+/** Fewer than this say nothing about the next one. */
+const WAITS_NEEDED = 3;
+
+/**
+ * When a held start may get its place, from how long the last held ones
+ * waited in all: the middle one. Null when too few have waited to say.
+ */
+export function waitEstimate(lastWaitsMs: readonly number[], waitedMs: number): string | null {
+  if (lastWaitsMs.length < WAITS_NEEDED) return null;
+  const sorted = [...lastWaitsMs].sort((a, b) => a - b);
+  const usual = sorted[Math.floor(sorted.length / 2)]!;
+  if (waitedMs >= usual) return `It has waited longer than the usual ${minutes(usual)}.`;
+  return `Going by the last ones, it starts in about ${minutes(usual - waitedMs)}.`;
 }
 
 /** "Next in line" / "3rd in line": said beside the reason. */

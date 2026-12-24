@@ -32,7 +32,7 @@ export default async function PackagesPage() {
       {rows.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="The fleet register lists no packages"
+          title="No shared packages found"
           action={
             <a
               href={registerUrl}
@@ -40,7 +40,7 @@ export default async function PackagesPage() {
               rel="noreferrer"
               className="ui-btn-secondary min-h-11"
             >
-              Open the register
+              Open the list
             </a>
           }
         />

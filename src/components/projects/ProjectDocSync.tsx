@@ -47,7 +47,7 @@ export function ProjectDocSync({
         return;
       }
       if (json.updates.length === 0 && json.newAttributes.length === 0) {
-        setError("Nothing to change — the doc already matches the current fields.");
+        setError("Nothing to change. The doc already matches the current fields.");
         return;
       }
       setPreview({
@@ -112,7 +112,7 @@ export function ProjectDocSync({
             setDoneMsg(null);
           }}
           className="ui-btn-chip ui-tap gap-1.5 px-3 text-xs"
-          title="Paste an updated concept/spec — AI updates only the fields that changed and proposes new ones. You review before it applies."
+          title="Paste an updated concept/spec. AI updates only the fields that changed and proposes new ones. You review before it applies."
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Paste a doc
@@ -184,7 +184,7 @@ export function ProjectDocSync({
 
           {preview.newAttributes.length > 0 && (
             <div className="space-y-2">
-              <p className="ui-micro-label">Proposed new fields — tick to add</p>
+              <p className="ui-micro-label">Proposed new fields, tick to add</p>
               {preview.newAttributes.map((a) => (
                 <label
                   key={a.key}

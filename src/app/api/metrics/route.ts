@@ -3,8 +3,9 @@
  *
  * Returns a JSON snapshot of Loki's last 24h activity for the
  * signed-in user. Auth: same session check as every /api route; non-
- * authenticated → 401. There's no separate "operator role" — every user
- * sees their own metrics.
+ * authenticated → 401. Every user sees their own metrics; the error log
+ * carries no account, so it is the server's own and only the operator reads
+ * it (null for everyone else).
  *
  * Format is JSON (not Prometheus text) because we don't have a Prometheus
  * scraper and adding one for a single-user product is YAGNI. When/if we
@@ -19,6 +20,7 @@
 
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
+import { isOperatorId } from "@/lib/auth/operator";
 import {
   getDispatchMetrics,
   getRunMetrics,
@@ -35,7 +37,7 @@ export async function GET() {
   const [dispatch, runs, errors, tokens, runner, projects] = await Promise.all([
     getDispatchMetrics(userId),
     getRunMetrics(userId),
-    getErrorLogMetrics(),
+    isOperatorId(userId) ? getErrorLogMetrics() : null,
     getTokenMetrics(userId),
     getRunnerMetrics(userId),
     getProjectMetrics(userId),

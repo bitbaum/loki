@@ -34,6 +34,25 @@ const long = "a".repeat(PROJECT_BRIEF_MAX + 50);
 const carried = decodeURIComponent(firstWordsHref(long).split("brief=")[1]);
 assert.equal(carried.length, PROJECT_BRIEF_MAX);
 
+// A website asked for on the homepage goes to the page that writes it.
+for (const words of [
+  "A website for my bakery",
+  "Eine Webseite für meine Praxis",
+  "un site web pour mon café",
+  "a landing page for my book",
+]) {
+  assert.match(firstWordsHref(words), /^\/sites\/new\?words=/, words);
+}
+for (const words of [
+  "an app for my bakery",
+  "a website with logins for members",
+  "improve my existing website",
+  "a chat bot for my site",
+  "the opposite of a spreadsheet",
+]) {
+  assert.match(firstWordsHref(words), /^\/control\/new-from-scratch\?brief=/, words);
+}
+
 // The repository description: whole when it fits, cut at a word otherwise.
 assert.equal(repoDescription("A website for my bakery"), "A website for my bakery");
 assert.equal(repoDescription("  two\n lines  "), "two lines");

@@ -41,12 +41,12 @@ export function DemoChatNotice({ asked }: { asked: string }) {
       <div className="ui-loki-turn">
         <div className="ui-loki-answer space-y-2">
           <p>
-            I can&apos;t answer in the demo — it&apos;s one account shared by everyone who opens it,
+            I can&apos;t answer in the demo. It&apos;s one account shared by everyone who opens it,
             so the chat is switched off here.
           </p>
           <p>
-            With your own account — free — I&apos;d answer this, and if you want it built, hand it
-            to an agent and show you each step until it&apos;s live.
+            With your own account (free) I&apos;d answer this, and if you want it built, hand it to
+            an agent and show you each step until it&apos;s live.
           </p>
         </div>
         <div className="ui-loki-dispatch-actions">

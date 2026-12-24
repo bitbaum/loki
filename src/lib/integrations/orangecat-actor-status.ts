@@ -60,10 +60,12 @@ export interface ActorStatusInput {
     liveUrl: string | null;
     entityProjectId: string | null;
   }>;
+  /** Projects an agent works on at this moment, by key: the one reading every
+   *  page of Loki shows (lib/status/work-now), never the stored session line,
+   *  which stays "working" after a session ends without a word. */
+  working: ReadonlyArray<string>;
   states: Array<{
     projectKey: string;
-    agentRunning: boolean | null;
-    sessionStatus: string | null;
     sessionBlockReason: string | null;
     /** The agent's own next step (session.md "next:"), when it wrote one. */
     sessionNext?: string | null;
@@ -168,6 +170,7 @@ export function shapeActorNeedsYou(items: readonly NeedsYouItem[]): ActorNeedsYo
 }
 
 export function shapeActorStatus(input: ActorStatusInput): ActorProjectStatus[] {
+  const working = new Set(input.working.map((key) => key.toLowerCase()));
   const stateByKey = new Map(input.states.map((s) => [s.projectKey.toLowerCase(), s]));
   // Feedback is keyed by the project's ENTITY id (site_feedback.project_id →
   // entities.id), which user_projects carries as entityProjectId.
@@ -178,7 +181,7 @@ export function shapeActorStatus(input: ActorStatusInput): ActorProjectStatus[] 
     const { code: blockReason, detail } = parseBlockReason(s?.sessionBlockReason);
     const status: ActorProjectState = blockReason
       ? "blocked"
-      : s?.agentRunning || s?.sessionStatus === "working"
+      : working.has(p.name.toLowerCase())
         ? "working"
         : "idle";
     const fb = p.entityProjectId ? feedbackByEntity.get(p.entityProjectId) : undefined;

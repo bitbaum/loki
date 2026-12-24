@@ -172,7 +172,7 @@ export default function QuickstartPage() {
             from what you wrote.
           </li>
           <li>
-            <strong>Answer a few questions — or don&apos;t.</strong> Loki may ask up to five short
+            <strong>Answer a few questions, or don&apos;t.</strong> Loki may ask up to five short
             questions about what your description left open. Every one can be skipped, and you can
             skip straight to the build.
           </li>
@@ -192,8 +192,8 @@ export default function QuickstartPage() {
             <strong>Your site goes up.</strong> For the Next.js and empty starters, Loki can put the
             site at <code>&lt;name&gt;.orangecat.ch</code> and update it after every change. When it
             cannot set that up for your account, it tells you and gives you the one command that
-            does — it never claims a site that is not there. Sites from the other starters are
-            hosted wherever you choose.
+            does. It never claims a site that is not there. Sites from the other starters are hosted
+            wherever you choose.
           </li>
         </ol>
         <p>
@@ -236,20 +236,20 @@ export default function QuickstartPage() {
           <li>
             <Link href="/support" className="ui-public-link">
               Get help
-            </Link>{" "}
-            — bugs, feature requests, or questions.
+            </Link>
+            : bugs, feature requests, or questions.
           </li>
           <li>
             <Link href="/roadmap" className="ui-public-link">
               Roadmap
-            </Link>{" "}
-            — what&apos;s shipping next.
+            </Link>
+            : what&apos;s shipping next.
           </li>
           <li>
             <Link href="/whitepaper" className="ui-public-link">
               Whitepaper
-            </Link>{" "}
-            — how Loki works underneath, in more depth.
+            </Link>
+            : how Loki works underneath, in more depth.
           </li>
         </ul>
       </section>

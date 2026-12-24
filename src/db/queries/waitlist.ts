@@ -4,7 +4,7 @@
  * signed up since.
  */
 import { emailColumnsMatchSql } from "@/lib/email-normalize";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users, waitlistEntries, waitlistRateLimits } from "@/db/schema";
 import {
@@ -193,4 +193,36 @@ export async function waitlistCounts(): Promise<{
     })
     .from(waitlistEntries);
   return { waiting: row?.waiting ?? 0, confirmed: row?.confirmed ?? 0, invited: row?.invited ?? 0 };
+}
+
+/**
+ * The people who have waited longest and may be invited: a confirmed address,
+ * not invited yet. Marked in the same statement, and rows another press has
+ * taken are skipped, so nobody is handed out twice.
+ */
+export function claimLongestWaitingQuery(count: number, now: Date = new Date()) {
+  const next = db
+    .select({ id: waitlistEntries.id })
+    .from(waitlistEntries)
+    .where(and(isNotNull(waitlistEntries.confirmedAt), isNull(waitlistEntries.invitedAt)))
+    .orderBy(asc(waitlistEntries.confirmedAt))
+    .limit(count)
+    .for("update", { skipLocked: true });
+  return db
+    .update(waitlistEntries)
+    .set({ invitedAt: now })
+    .where(inArray(waitlistEntries.id, next))
+    .returning({ id: waitlistEntries.id, email: waitlistEntries.email });
+}
+
+export async function claimLongestWaiting(
+  count: number,
+): Promise<Array<{ id: string; email: string }>> {
+  return claimLongestWaitingQuery(count);
+}
+
+/** Their invitation did not go out: they keep their place. */
+export async function putBackOnWaitlist(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db.update(waitlistEntries).set({ invitedAt: null }).where(inArray(waitlistEntries.id, ids));
 }

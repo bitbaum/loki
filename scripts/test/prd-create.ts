@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import {
   PRD_WORDS_MAX,
+  REVIEW_PASSES,
   changePrdPrompt,
   createPrdPrompt,
   prdSlug,
   prdWhen,
+  reviewPrdPrompt,
 } from "../../src/lib/prd/create";
 import { parsePrd } from "../../src/lib/prd/parse";
 
@@ -147,5 +149,20 @@ assert.match(
     batchBranch: "next",
   }),
   /^Change the PRD "p"\. Change only the PRD/,
+);
+// A review is several passes, each with its own question, and comes back as a
+// change does: a new version, nothing built, and it fits in what a session takes.
+const review = (words: string, keptPrivate = false) =>
+  reviewPrdPrompt({ slug: "p", version: "3", words, saidAt, batchBranch: "next", keptPrivate });
+for (const pass of REVIEW_PASSES) assert.ok(review("").includes(pass));
+assert.match(review(""), /^Review the PRD "p" \(now version 3\)/);
+assert.match(review(""), /Make it a new version/);
+assert.ok(!review("").includes("owner's own words"), "no quote where nothing was said");
+assert.ok(review("Mostly the money part.").includes("> Mostly the money part."));
+assert.ok(review("w".repeat(PRD_WORDS_MAX)).length <= 4000);
+assert.ok(review("w".repeat(PRD_WORDS_MAX), true).length <= 4000);
+assert.match(
+  createPrdPrompt({ project: "p", title: "t", words: "w", saidAt, batchBranch: "next" }),
+  /"not drawn"/,
 );
 console.log("prd-create: ok");

@@ -7,11 +7,11 @@
 export const ASSISTANT_STACK = {
   loki: {
     name: "Loki",
-    role: "The product and its assistant — your private book, Control, Today, robots, and the assistant you talk to in /loki. It reads this book. It does not send messages until you unfreeze send.",
+    role: "The product and its assistant: your private book, Control, Today, robots, and the assistant you talk to in /loki. It reads this book. It does not send messages until you unfreeze send.",
   },
   openclaw: {
     name: "OpenClaw",
-    role: "The local agent workspace — WhatsApp/Telegram contact book, memory files, and the gateway Loki can share a brain with.",
+    role: "The local agent workspace: WhatsApp/Telegram contact book, memory files, and the gateway Loki can share a brain with.",
   },
   hermes: {
     name: "Hermes",
@@ -22,7 +22,7 @@ export const ASSISTANT_STACK = {
 export const CONTACT_IMPORT_GUIDE = [
   {
     id: "google",
-    title: "Google Contacts (best — company, title, phone, email)",
+    title: "Google Contacts (best: company, title, phone, email)",
     how: "contacts.google.com → Export → Google CSV → Import address book. Picking the file writes it. No 3,000 accept clicks.",
   },
   {

@@ -74,7 +74,7 @@ export const INTERVIEW_FIELDS: readonly InterviewField[] = [
   {
     id: PROJECT_ATTR.CUSTOMERS,
     question: "Who is this for, and who pays for it?",
-    hint: "The specific people or businesses — not “everyone”.",
+    hint: "The specific people or businesses, not “everyone”.",
     essential: true,
   },
   {
@@ -111,7 +111,7 @@ export const INTERVIEW_FIELDS: readonly InterviewField[] = [
   {
     id: PROJECT_ATTR.DEFINITION_OF_DONE,
     question: "What has to be true for the first version to be worth shipping?",
-    hint: "Something you could check — a page that loads, a payment that clears.",
+    hint: "Something you could check: a page that loads, a payment that clears.",
     essential: false,
   },
 ] as const;

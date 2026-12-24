@@ -14,7 +14,7 @@ export type NextStep = { title: string; why: string; href: string };
 
 export function bestNextStep(
   picture: AwarenessPicture,
-  /** Where a new job would run ("The next job goes to Codex on …"). */
+  /** Where a new job would run ("A new session goes to Codex on …"). */
   whereNext: string | null = null,
 ): NextStep | null {
   const { work } = picture;

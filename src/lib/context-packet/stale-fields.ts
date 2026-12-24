@@ -1,18 +1,18 @@
 /**
  * Which of a project's profile fields may be stale (redesign PRD R21.1), for
  * the profile page: the same mark the AI tool's packet carries, with the
- * field's own name and dates, so fixing it is one click where it is read.
+ * field's own name and dates, so fixing it is one click where it is read. The
+ * page puts the dates into words itself, on the reader's clock (datedNote).
  */
 import { PROJECT_FIELDS, humanizeAttrKey } from "@/config/project-attrs";
 import { isProposalKey } from "@/lib/project-proposals";
-import { datedNote, mayBeStale, type Dated } from "./dated";
+import { mayBeStale, type Dated } from "./dated";
 
 export type StaleField = {
   key: string;
   label: string;
   value: string;
-  /** "changed 27 Jun 2026, 14:02; may be stale". */
-  note: string;
+  dated: Dated;
 };
 
 export function staleFields(
@@ -39,7 +39,7 @@ export function staleFields(
       key,
       label: labels.get(key) ?? humanizeAttrKey(key),
       value: meta.value,
-      note: datedNote(dated, now),
+      dated,
     }));
 }
 

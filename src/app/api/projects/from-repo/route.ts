@@ -31,5 +31,7 @@ export async function POST(req: NextRequest) {
   });
   if (!started)
     return NextResponse.json({ error: "The project was not saved. Try again." }, { status: 500 });
+  if ("refused" in started)
+    return NextResponse.json({ error: started.refused, limitReached: true }, { status: 403 });
   return NextResponse.json({ ok: true, ...started });
 }

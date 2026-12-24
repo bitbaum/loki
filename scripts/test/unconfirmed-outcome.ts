@@ -161,7 +161,7 @@ assert(
   /case "unconfirmed":/.test(statusCode),
   "dispatch-status must handle `unconfirmed` explicitly. Its switch has a " +
     "`default`, so a missing case compiles and silently renders " +
-    "'Run closed — outcome missing'.",
+    "'Run closed, outcome missing'.",
 );
 
 const workPhaseCode = codeOf("src/lib/feedback/work-phase.ts");

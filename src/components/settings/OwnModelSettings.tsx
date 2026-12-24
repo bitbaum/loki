@@ -269,7 +269,7 @@ export function OwnModelSettings({
 
         {loaded && !available && (
           <p className="ui-callout-warning">
-            Connecting your own model isn&apos;t switched on for this server yet — Loki keeps using
+            Connecting your own model isn&apos;t switched on for this server yet. Loki keeps using
             its free models.
           </p>
         )}
@@ -422,7 +422,7 @@ export function OwnModelSettings({
         {loaded && available && models.length === 1 && mode.kind === "list" && (
           <p className="text-xs text-text-tertiary">
             One AI company is one point of failure. A second gives Auto a choice when this one is
-            slow or out of credit — and two models to compare on the same question.
+            slow or out of credit, and two models to compare on the same question.
           </p>
         )}
 
@@ -457,7 +457,7 @@ export function OwnModelSettings({
                 if (saved.unfunded) {
                   setNote({
                     tone: "warn",
-                    text: `${name} saved. It answers once the account has credits — see its billing page in the row's menu.`,
+                    text: `${name} saved. It answers once the account has credits. See its billing page in the row's menu.`,
                   });
                   return;
                 }
@@ -465,7 +465,7 @@ export function OwnModelSettings({
                   tone: "ok",
                   text:
                     saved.kind === "change"
-                      ? `${name} — model changed. Testing it now…`
+                      ? `${name}: model changed. Testing it now…`
                       : next[0]?.vendor === saved.vendor
                         ? `${name} added as the first AI company for Auto. Testing it…`
                         : `${name} added as your ${ordinal(next.findIndex((m) => m.vendor === saved.vendor) + 1)} AI company. Testing it…`,
@@ -514,7 +514,7 @@ function TestLine({ result }: { result: TestResult | undefined }) {
     return (
       <p className="text-xs text-status-positive" role="status">
         Answered in {(result.ms / 1000).toFixed(1)} s
-        {result.answer ? <span className="text-text-secondary"> — “{result.answer}”</span> : null}
+        {result.answer ? <span className="text-text-secondary">: “{result.answer}”</span> : null}
       </p>
     );
   }

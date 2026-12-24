@@ -248,6 +248,7 @@ export async function POST(req: NextRequest) {
       try {
         const answered = await callTextDetailed(tourPrompt(input), {
           feature: "widget-tour",
+          payer: "caller-books",
           systemPrompt: tourSystemPrompt(audience),
           maxTokens: 1400,
           temperature: 0.2,

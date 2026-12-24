@@ -28,17 +28,17 @@ export const HOME_STEPS = [
   {
     number: "01",
     title: "Say what you want",
-    body: "A sentence or two about what you want — a website, a tool, a change to a site you already have. Loki may ask up to five short questions. Skip any of them.",
+    body: "A sentence or two about what you want: a website, a tool, a change to a site you already have. Loki may ask up to five short questions. Skip any of them.",
   },
   {
     number: "02",
     title: "Loki builds it and puts it online",
-    body: "Loki sets up the project, puts an AI coding agent to work, checks the result and publishes it — a website gets its own address, like yourname.orangecat.ch.",
+    body: "Loki sets up the project, puts an AI coding agent to work, checks the result and publishes it. A website gets its own address, like yourname.orangecat.ch.",
   },
   {
     number: "03",
     title: "Say what to change",
-    body: "Open your site, press the Loki button and say or type what should be different. An agent makes the change and it goes online by itself. Visitors can leave notes too — those wait for your OK.",
+    body: "Open your site, press the Loki button and say or type what should be different. An agent makes the change and it goes online by itself. Visitors can leave notes too: those wait for your OK.",
   },
 ] as const;
 
@@ -52,7 +52,7 @@ export const HOME_SAFETY_NOTE =
 // isFleetInfrastructureAllowed). Everyone else connects Loki Desktop.
 export const WHERE_IT_RUNS = {
   title: "In the cloud, or on your own computer.",
-  lede: "Loki itself runs in your browser and on your phone. The agents need a computer to work on — you choose which one, per project.",
+  lede: "Loki itself runs in your browser and on your phone. The agents need a computer to work on. You choose which one, per project.",
   options: [
     {
       label: "Loki Cloud",
@@ -79,9 +79,9 @@ export const MISSION = {
   // the owner set aside (AGENTS.md, "Why Loki exists").
   statement: "Make everything you can imagine, with someone on your side.",
   paragraphs: [
-    "Today, a person can describe what they want and have AI agents build it, ship it and keep improving it. Loki is where that happens — one project or forty. Tomorrow, we intend the same kind of direction to reach machines that build in the physical world.",
+    "Today, a person can describe what they want and have AI agents build it, ship it and keep improving it. Loki is where that happens: one project or forty. Tomorrow, we intend the same kind of direction to reach machines that build in the physical world.",
     "The leverage shifts from companies to individuals. The bottleneck moves from raw capability to human direction.",
-    "Open-weight models answer Loki's own chat first. The future of creation should not be gated behind closed frontier subscriptions — running models locally is where this is going.",
+    "Open-weight models answer Loki's own chat first. The future of creation should not be gated behind closed frontier subscriptions: running models locally is where this is going.",
   ],
 };
 
@@ -109,7 +109,7 @@ export const PHILOSOPHY = {
     {
       name: "Humans in the loop, by default.",
       description:
-        "You decide how much the system decides. Autopilot is a switch you hold — per project, and one button pauses everything. Anything risky waits for your approval, which you can give from your phone.",
+        "You decide how much the system decides. Autopilot is a switch you hold: per project, and one button pauses everything. Anything risky waits for your approval, which you can give from your phone.",
     },
     {
       name: "Software today. Robots tomorrow.",
@@ -146,7 +146,7 @@ export const PHILOSOPHY = {
       // surfaces read as scope creep. That rename pinned the three places it
       // lives internally and never reached the page the public reads.
       description:
-        "Loki is where your work actually gets done — directing AI agents is the largest part of it, alongside the people you work with, what you owe, and what you spend.",
+        "Loki is where your work actually gets done: directing AI agents is the largest part of it, alongside the people you work with, what you owe, and what you spend.",
     },
   ],
   closer:
@@ -155,12 +155,12 @@ export const PHILOSOPHY = {
 
 // Investors — sharp thesis, declarative bullets
 export const INVESTORS = {
-  headline: "Where AI agents do the work — and people stay in charge.",
+  headline: "Where AI agents do the work, and people stay in charge.",
   thesis:
     "One person directing many agents is the new unit of leverage. Loki is where that person describes the work, the agents build and ship it, and every change stays visible and reversible.",
   whyNow: [
     "Agent capability has crossed the orchestration threshold. The bottleneck is no longer raw generation. It is human direction.",
-    "People are already running several agents at once across several projects — and people who never wrote code want the same result. Both need one place to direct, check and ship the work.",
+    "People are already running several agents at once across several projects, and people who never wrote code want the same result. Both need one place to direct, check and ship the work.",
     "The winning architecture combines remote command with a clear choice of execution location. Loki supports Loki Cloud for eligible accounts and Loki Desktop on your computer.",
     "Open-weight models keep closing the gap on frontier capability. A layer that runs many vendors' agents is neutral to which model wins.",
     "The same control patterns transfer to physical robotics. The market has not yet appreciated this.",
@@ -170,9 +170,9 @@ export const INVESTORS = {
   // Scannable bullets, not a prose wall — the page pairs these with the live
   // fleet snapshot (same real data source as the homepage hero).
   traction: [
-    "Loki builds and ships its creator's own projects — the studio's sites, OrangeCat and Solon among them — every day, through the product itself.",
+    "Loki builds and ships its creator's own projects (the studio's sites, OrangeCat and Solon among them) every day, through the product itself.",
     "We use Loki in our own work and verify changes against real workflows; a successful agent run alone does not prove a live result.",
-    "The homepage and this page show the same snapshot of projects whose owners chose to show them — real data, never fabricated numbers.",
+    "The homepage and this page show the same snapshot of projects whose owners chose to show them: real data, never fabricated numbers.",
     "The bet: the same workflow generalizes to anyone running many agents at once.",
   ],
   ask: "We are raising to open Loki Cloud to everyone who signs up, with each account isolated, to improve Loki Desktop, and to broaden open-model support.",
@@ -219,7 +219,7 @@ export const ROADMAP: {
   closer: string;
 } = {
   title: "Roadmap",
-  lede: "What Loki is building, in order: what is being worked on now, what comes next, what comes later — and what has already shipped.",
+  lede: "What Loki is building, in order: what is being worked on now, what comes next, what comes later, and what has already shipped.",
   throughlines: {
     title: "What stays constant",
     items: [
@@ -232,11 +232,11 @@ export const ROADMAP: {
         // Studio) — say exactly that, not "local models", which would promise
         // the server can see a laptop.
         title: "Open-weight models, not one vendor.",
-        body: "Open-weight models — gpt-oss and qwen — answer Loki's own chat first, and you can bring any lab's key. A model on your own machine works too: expose Ollama or LM Studio on an https address and point Loki at it.",
+        body: "Open-weight models (gpt-oss and qwen) answer Loki's own chat first, and you can bring any lab's key. A model on your own machine works too: expose Ollama or LM Studio on an https address and point Loki at it.",
       },
       {
         title: "Autonomy is a user-controlled switch.",
-        body: "Pause all, or build all — with per-project overrides. Per project. Per moment. Never forced.",
+        body: "Pause all, or build all, with per-project overrides. Per project. Per moment. Never forced.",
       },
       {
         title: "Outbound connections only.",
@@ -288,7 +288,7 @@ export const DESKTOP_DOWNLOAD = {
   comparison: {
     web: {
       label: `Web (${APP_DOMAIN})`,
-      tagline: "Already available — no install",
+      tagline: "Already available. No install.",
       bullets: [
         "See every project and what each agent is doing",
         "Look back through past work and see what is waiting",
@@ -329,11 +329,11 @@ export const DESKTOP_DOWNLOAD = {
       // not a bad download (the owner read it as a corrupt file, 2026-10-12).
       // Right-click → Open does not clear that dialog; removing the quarantine
       // flag does, which is what the one-line command under Download does.
-      body: "Linux: the line under Download installs it and opens it. macOS: the line under Download does the same, and clears the \u201cis damaged and can\u2019t be opened\u201d message macOS shows for an app Apple has not signed yet \u2014 the file is fine. Windows: at \u201cWindows protected your PC\u201d, choose More info \u2192 Run anyway. After the first launch it opens normally.",
+      body: "Linux: the line under Download installs it and opens it. macOS: the line under Download does the same, and clears the \u201cis damaged and can\u2019t be opened\u201d message macOS shows for an app Apple has not signed yet: the file is fine. Windows: at \u201cWindows protected your PC\u201d, choose More info \u2192 Run anyway. After the first launch it opens normally.",
     },
     {
       number: "02",
-      title: "Sign in — once",
+      title: "Sign in, once",
       body: 'No account yet? Create one on the web first. Then use that same Loki account here. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Loki Desktop" to log the desktop app in without copy-pasting a token. Loki Desktop checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
     },
     {
@@ -403,7 +403,7 @@ export const DESKTOP_DOWNLOAD = {
       // launches it. The .dmg stays for people who want the drag-to-
       // Applications ritual; it meets the dialog and needs the same xattr line.
       afterDownload:
-        'Open Terminal and paste this one line. It puts Loki Desktop in Applications, clears the "damaged" refusal (the build is not yet Apple-signed — the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
+        'Open Terminal and paste this one line. It puts Loki Desktop in Applications, clears the "damaged" refusal (the build is not yet Apple-signed, but the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
       command:
         'ditto -xk ~/Downloads/Loki-Desktop-mac-arm64.zip /Applications && xattr -cr "/Applications/Loki Desktop.app" && open -a "Loki Desktop"',
     },
@@ -466,7 +466,7 @@ export const DESKTOP_DOWNLOAD = {
     desktop:
       "Apple-signed and notarized macOS builds, so the first launch is a double-click with no Terminal line. Needs an Apple Developer account; see docs/development/desktop-signing.md.",
     mobile:
-      "Native iOS and Android apps on the same remote control channel — fleet visibility, queues, and dispatch from your phone.",
+      "Native iOS and Android apps on the same remote control channel: fleet visibility, queues, and dispatch from your phone.",
   },
 };
 /**
@@ -496,13 +496,13 @@ export const PRODUCT_SURFACES = [
   {
     label: "Watch",
     title: "See every step the agent takes.",
-    body: "Follow a run as a readable thread — what was asked, what the agent is doing, what it changed and where it went live. Step in and type yourself when you want to.",
+    body: "Follow a run as a readable thread: what was asked, what the agent is doing, what it changed and where it went live. Step in and type yourself when you want to.",
     meta: "Live view · terminal · hand-off notes",
   },
   {
     label: "Loki",
     title: "Ask in plain words.",
-    body: "Chat with Loki by text or voice. Ask what is happening, or say what you want done — it finds the right project and starts the work. You can also reach it from Claude, ChatGPT or Cursor.",
+    body: "Chat with Loki by text or voice. Ask what is happening, or say what you want done. It finds the right project and starts the work. You can also reach it from Claude, ChatGPT or Cursor.",
     meta: "Chat · voice · works from other AI apps",
   },
   {

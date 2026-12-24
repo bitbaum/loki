@@ -21,7 +21,7 @@ export function siteStatusLine(site: DataSiteSummary): string {
   if (site.state === "deleted") return "This site was deleted. Its versions are kept.";
   if (site.unwritten && site.publishedN === null)
     return "Nothing is written on this site yet, so there is nothing to publish.";
-  if (site.publishedN === null) return "Not published yet — only you can see the preview.";
+  if (site.publishedN === null) return "Not published yet. Only you can see the preview.";
   if (site.state === "offline")
     return `Offline. Version ${site.publishedN} comes back when you put it online.`;
   if (site.state === "preview")

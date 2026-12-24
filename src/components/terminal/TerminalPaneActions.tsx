@@ -46,7 +46,7 @@ export function TerminalPaneActions({
           aria-label={loki.shown ? "Hide the Loki panel" : "Show the Loki panel"}
           title={
             loki.shown
-              ? "Hide Loki — the terminal takes the width"
+              ? "Hide Loki, the terminal takes the width"
               : "Summarize this run and ask Loki about it"
           }
         >

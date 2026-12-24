@@ -104,7 +104,6 @@ function NewFromScratchForm() {
   return (
     <NewProjectPage
       way="scratch"
-      subtitle="Name it and say what you want to build"
       next={[
         "Loki makes a private place for the code and sets the project up.",
         "It writes the first task from your words. You read it before anything runs.",

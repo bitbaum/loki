@@ -43,7 +43,7 @@ export function AwayReturnCard() {
     });
     return (
       <p className="ui-away-line">
-        <span>Away until {until} — the summary is ready when you are.</span>
+        <span>Away until {until}. The summary is ready when you are.</span>
         <button type="button" className="ui-link-muted" onClick={dismiss}>
           I&apos;m back
         </button>

@@ -46,7 +46,7 @@ else {
   const proxy = fs.readFileSync("src/proxy.ts", "utf8");
   assert.match(
     proxy,
-    /isUnknownAddress\(req\.nextUrl\.pathname\)\)\s*\{[^}]*set\(UNKNOWN_ADDRESS_HEADER/,
+    /isUnknownAddress\((?:req\.nextUrl\.)?pathname\)\)\s*\{[^}]*set\(UNKNOWN_ADDRESS_HEADER/,
   );
   assert.doesNotMatch(proxy, /NextResponse\.rewrite/);
   assert.match(

@@ -54,7 +54,7 @@ export function SiteShareRows({
       <ListRow
         onClick={() => void share()}
         icon={Share2}
-        title={copied ? "Copied — paste it to them" : "Share it"}
+        title={copied ? "Copied. Paste it to them." : "Share it"}
         secondary="A link that opens it, no code to type"
       />
       {editing ? (

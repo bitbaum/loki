@@ -37,6 +37,8 @@ import { NEW_SITE_NOT_TAKEN, tellNewSiteEnding } from "@/lib/hosted-runner/new-s
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
 import { homeCommandRefusal } from "@/lib/home-terminal";
+import { withOwnPlaces, type LaneHold } from "@/lib/execution-status";
+import { getRuntimeSnapshots } from "./runtime-snapshots";
 import { withAttachmentBytes } from "@/lib/media/command-images";
 import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
@@ -196,6 +198,8 @@ export async function retargetUnclaimedCommand(
         isNull(pendingCommands.claimedAt),
         sql`${pendingCommands.payload}->>'channel' = ${fromChannel}`,
         sql`${pendingCommands.payload}->>'machineId' IS NULL`,
+        // It may have begun on the computer that took it (R922).
+        sql`${pendingCommands.payload}->>'takenBy' IS NULL`,
         isNull(pendingCommands.executedAt),
       ),
     )
@@ -579,7 +583,8 @@ export async function enqueueLaunchAgentCommand(
           'heldFor', ${old}->'heldFor',
           'heldReason', ${old}->'heldReason',
           'heldLane', ${old}->'heldLane',
-          'heldSince', ${old}->'heldSince'
+          'heldSince', ${old}->'heldSince',
+          'takenBy', ${old}->'takenBy'
         )) || ${next}::jsonb`,
     })
     .where(
@@ -677,6 +682,7 @@ const HOLD_FACTS = [
   "heldSince",
   "offeredAt",
   "yieldsTo",
+  "takenBy",
 ];
 
 /**
@@ -1032,6 +1038,11 @@ export async function claimNextPendingCommand(
           typeFilter,
           channelFilter,
           machineFilter,
+          // Taken once and not answered: it may have begun there, and only that
+          // computer knows. No other one does it a second time (R922).
+          runnerMachine
+            ? sql`coalesce(${pendingCommands.payload}->>'takenBy', ${runnerMachine}) = ${runnerMachine}`
+            : sql`${pendingCommands.payload}->>'takenBy' IS NULL`,
           isNull(pendingCommands.claimedAt),
           isNull(pendingCommands.executedAt),
           // Held for a place on a full builder: not before its next try.
@@ -1049,7 +1060,14 @@ export async function claimNextPendingCommand(
     if (!row) return null;
     await tx
       .update(pendingCommands)
-      .set({ claimedAt: new Date() })
+      .set({
+        claimedAt: new Date(),
+        ...(runnerMachine
+          ? {
+              payload: sql`${pendingCommands.payload} || jsonb_build_object('takenBy', ${runnerMachine}::text)`,
+            }
+          : {}),
+      })
       .where(eq(pendingCommands.id, row.id));
     return row;
   });
@@ -1298,18 +1316,23 @@ export async function holdCommandForSlot(
   userId: string,
   reason: string,
   heldFor: "builder-full" | "next-idle" = "builder-full",
-  laneHold: import("@/lib/execution-status").LaneHold | null = null,
+  laneHold: LaneHold | null = null,
 ) {
+  const ownTabs = laneHold?.holding
+    ? (await getRuntimeSnapshots(userId).catch(() => [])).flatMap((s) => s.openTabs ?? [])
+    : [];
+  const kept = laneHold && withOwnPlaces(laneHold, ownTabs);
   const rows = await db
     .update(pendingCommands)
     .set({
       claimedAt: null,
-      payload: sql`${pendingCommands.payload}
+      // The computer said it did not begin: any one may take it next.
+      payload: sql`(${pendingCommands.payload} - 'takenBy')
         || jsonb_build_object(
           'notBefore', to_char((now() + interval '1 second' * ${SLOT_HOLD_SECONDS}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
           'heldReason', ${redactSecrets(reason)}::text,
-          'heldLane', ${JSON.stringify(laneHold && { ...laneHold, detail: redactSecrets(laneHold.detail) })}::jsonb,
+          'heldLane', ${JSON.stringify(kept && { ...kept, detail: redactSecrets(kept.detail) })}::jsonb,
           'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })

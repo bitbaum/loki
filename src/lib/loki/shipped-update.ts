@@ -78,7 +78,7 @@ export function buildShippedUpdate(input: ShippedUpdateInput): ProgressUpdate {
         ? [
             {
               src: feedbackScreenshotPath(input.feedbackId, 0),
-              caption: "Before — the screenshot that came with the report",
+              caption: "Before: the screenshot that came with the report",
             },
           ]
         : []),

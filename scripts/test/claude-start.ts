@@ -41,7 +41,7 @@ async function main() {
     assert.equal(cannotStart(e), null);
   assert.equal(
     agentCannotStartMessage("Claude Code 2.1.357 can't start: its file is busy", "cloud"),
-    "Claude Code 2.1.357 can't start: its file is busy. Nothing was started on the cloud runner. Try again in a minute, or use another AI tool.",
+    "Claude Code 2.1.357 can't start: its file is busy. Nothing was started on Loki Cloud. Try again in a minute, or use another AI tool.",
   );
 
   // The kind of failure Node throws instead of handing to the callback, as it

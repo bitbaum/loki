@@ -102,11 +102,11 @@ check("next action prefers the queue reason over a badge", () => {
   assert.equal(
     nextActionForWork(
       work({
-        queueReason: "Cloud runner offline — open Loki Desktop",
+        queueReason: "Loki Cloud offline — open Loki Desktop",
         detail: "Retry",
       }),
     ),
-    "Cloud runner offline — open Loki Desktop",
+    "Loki Cloud offline — open Loki Desktop",
   );
 });
 
@@ -174,7 +174,7 @@ check("attaching to a session is not the session being gone", () => {
 });
 
 check("empty Terminal explains session location and project routing", () => {
-  assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /cloud runner/i);
+  assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /Loki Cloud/i);
   assert.match(EXECUTOR_COPY.terminal.thisComputerEmptyHint, /your computer/i);
   assert.match(EXECUTOR_COPY.terminal.cloudEmptyHint, /Runs on/i);
   assert.match(EXECUTOR_COPY.terminal.thisComputerEmptyHint, /Runs on/i);
@@ -240,10 +240,10 @@ check("a working run says it once — the badge — not three times", () => {
 check("a line that adds something is kept", () => {
   const lines = railStatusLines({
     label: "Stuck",
-    stepSummary: "Agent blocked — needs input",
+    stepSummary: "Agent blocked, needs input",
     nextAction: "Answer the permission prompt in the terminal.",
   });
-  assert.equal(lines.summary, "Agent blocked — needs input");
+  assert.equal(lines.summary, "Agent blocked, needs input");
   assert.equal(lines.next, "Answer the permission prompt in the terminal.");
 });
 
@@ -258,13 +258,13 @@ check("a next action equal to the summary is not printed twice", () => {
 });
 
 check("an agent that handed back the wheel reads as your turn, not as gone quiet", () => {
-  // Skif, 2026-10-09: "Agent went quiet · Open Terminal — or Retry" over a
+  // Skif, 2026-10-09: "Agent went quiet · Open Terminal, or Retry" over a
   // screen that ended "Next direction is yours". Retry would re-run done work.
   const quiet = work({
     phase: FEEDBACK_WORK_PHASE.STUCK,
     waitingOn: WAITING_ON.YOU,
     label: "Needs you",
-    detail: "Open Terminal — or Retry",
+    detail: "Open Terminal, or Retry",
     stepSummary: "Agent went quiet",
     diagnostic: "Worked 5 h 30 min, silent 1 h 16 min",
   });

@@ -285,7 +285,7 @@ function DisablePinForm({ onCancel, onSuccess }: { onCancel: () => void; onSucce
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm text-text-secondary">
-        Disabling the PIN removes the gate. Your private data stays in place — it just becomes
+        Disabling the PIN removes the gate. Your private data stays in place. It just becomes
         accessible without entering a PIN.
       </p>
       <PinInput

@@ -22,15 +22,17 @@ export function createContinueRow(opts: {
   const label = h("span", "continue-label", "Continue in Loki");
   const chat = h("a", "continue-link", "Chat →");
   const term = h("a", "continue-link", "Terminal →");
+  const walk = h("a", "continue-link", "Let Loki walk it →");
   const mine = h("a", "continue-link", "This is my site — continue in Loki →");
-  for (const a of [chat, term, mine]) {
+  for (const a of [chat, term, walk, mine]) {
     a.target = "_blank";
     a.rel = "noopener";
   }
   chat.title = "Loki's chat on this project, with this conversation in the message box";
   term.title = "The project's terminal in Loki";
+  walk.title = "Loki clicks through this page as a visitor would and lists what is wrong";
   mine.title = "Sign in with Loki; this conversation goes with you";
-  el.append(label, chat, term, mine);
+  el.append(label, chat, term, walk, mine);
 
   /** Re-aim the links at the thread as it is now, and show the right ones. */
   function sync() {
@@ -39,6 +41,7 @@ export function createContinueRow(opts: {
     for (const [a, view] of [
       [chat, "chat"],
       [term, "terminal"],
+      [walk, "walk"],
       [mine, "chat"],
     ] as const) {
       a.href = continueUrl({
@@ -52,10 +55,10 @@ export function createContinueRow(opts: {
     // Once there is something to take along: on an empty thread the owner's
     // two doors were one more row under the composer before a word was said
     // (owner, 2026-10-17), and a visitor's link would only be a second
-    // sign-in button. The owner gets both doors; a visitor the one.
+    // sign-in button. The owner gets every door; a visitor the one.
     const owner = opts.owner();
     const said = thread.some((i) => i.kind === "you");
-    label.style.display = chat.style.display = term.style.display = owner ? "" : "none";
+    for (const part of [label, chat, term, walk]) part.style.display = owner ? "" : "none";
     mine.style.display = owner ? "none" : "";
     el.style.display = said ? "" : "none";
   }

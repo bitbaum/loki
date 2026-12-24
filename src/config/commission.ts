@@ -27,25 +27,25 @@ export const WEBSITE_MODES = {
     label: "Improve this site",
     title: "See what your site is costing you.",
     intro:
-      "Name your website. Before anything is built, Loki reads it the way a new visitor and Google do and tells you, in plain words, what is losing you visitors and enquiries — and what is already right. You keep the fixes you want, add anything else in your own words, and Loki's agents build the new version. Your live site is not touched until you have reviewed it.",
+      "Name your website. Before anything is built, Loki reads it the way a new visitor and Google do and tells you, in plain words, what is losing you visitors and enquiries, and what is already right. You keep the fixes you want, add anything else in your own words, and Loki's agents build the new version. Your live site is not touched until you have reviewed it.",
     changesLabel: "What should change",
     action: "Build a new version",
-    note: "Loki builds it as a private preview link first — your live site is not touched, and nothing is set up until you say yes.",
+    note: "Loki builds it as a private preview link first. Your live site is not touched, and nothing is set up until you say yes.",
     nameSuffix: "refresh",
     placeholder:
-      "Your website, e.g. “my-bakery.ch” — Loki looks at it first and tells you what it finds.",
+      "Your website, e.g. “my-bakery.ch”: Loki looks at it first and tells you what it finds.",
   },
   inspired: {
     label: "Make my own, inspired by it",
     title: "A site of your own, from one you like.",
     intro:
-      "Name a website whose feel you like and say what yours is for. Loki's agents build a new site that borrows its ideas — never its name, words or pictures — and you review it before anything goes live.",
+      "Name a website whose feel you like and say what yours is for. Loki's agents build a new site that borrows its ideas (never its name, words or pictures) and you review it before anything goes live.",
     changesLabel: "What yours is for",
     action: "Build my own site",
-    note: "Ideas only — their name, logo, words and pictures are not copied.",
+    note: "Ideas only: their name, logo, words and pictures are not copied.",
     nameSuffix: "inspired",
     placeholder:
-      "e.g. “I love how stripe.com feels — make me something like it for my pottery studio.”",
+      "e.g. “I love how stripe.com feels, make me something like it for my pottery studio.”",
   },
   new: {
     label: "Start from scratch",

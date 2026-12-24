@@ -166,11 +166,16 @@ export async function resumeLane(
  */
 export async function resumeProjectTab(
   userId: string,
-  input: Omit<Parameters<typeof resumeLane>[1], "plan" | "folder" | "model"> & { project: string },
+  input: Omit<Parameters<typeof resumeLane>[1], "plan" | "folder" | "model"> & {
+    project: string;
+    /** Only the session on this machine; absent, whichever there is. */
+    channel?: RunnerChannel;
+  },
 ): Promise<{ status: number; body: Record<string, unknown> } | null> {
-  const { project, ...rest } = input;
+  const { project, channel, ...rest } = input;
   const rows = (await loadSessionIndex(userId).catch(() => [])).filter(
-    (row) => row.tab?.toLowerCase() === input.tab.toLowerCase(),
+    (row) =>
+      row.tab?.toLowerCase() === input.tab.toLowerCase() && (!channel || row.machine === channel),
   );
   if (rows.some((row) => row.liveness === "live_pty")) return null;
   const ended = rows.find((row) => row.liveness === "ended_resumable");

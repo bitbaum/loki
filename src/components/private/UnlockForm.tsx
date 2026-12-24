@@ -93,8 +93,8 @@ export function UnlockForm({
               so a hijacked session cannot swap it — and no reset flow exists.
               Without this line the page implied a door that is not there. */}
           <p className="text-xs text-text-tertiary">
-            Forgotten it? There is no automatic reset — your personal pages stay locked until the
-            PIN is entered.{" "}
+            Forgotten it? There is no automatic reset. Your personal pages stay locked until the PIN
+            is entered.{" "}
             <Link
               href="/support"
               className="ui-tap inline-flex items-center underline underline-offset-2 hover:text-text-secondary"

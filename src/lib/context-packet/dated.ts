@@ -42,8 +42,8 @@ export function mayBeStale(d: Dated, now: number, afterDays = STALE_AFTER_DAYS):
   return confirmed === null || now - confirmed > afterDays * DAY;
 }
 
-/** "27 Jun 2026, 14:02", in the owner's zone. */
-export function dateWords(iso: string, timeZone = "Europe/Zurich"): string {
+/** "27 Jun 2026, 14:02", on the clock of the person it is for. */
+export function dateWords(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
@@ -59,11 +59,16 @@ export function dateWords(iso: string, timeZone = "Europe/Zurich"): string {
  * "changed 27 Jun 2026, 14:02; reviewed 10 Dec 2026, 23:40" and, when it
  * applies, "may be stale". A part with no date says so.
  */
-export function datedNote(d: Dated, now: number, afterDays = STALE_AFTER_DAYS): string {
+export function datedNote(
+  d: Dated,
+  now: number,
+  timeZone: string,
+  afterDays = STALE_AFTER_DAYS,
+): string {
   const parts: string[] = [];
-  if (ms(d.changedAt) !== null) parts.push(`changed ${dateWords(d.changedAt!)}`);
+  if (ms(d.changedAt) !== null) parts.push(`changed ${dateWords(d.changedAt!, timeZone)}`);
   if (ms(d.reviewedAt) !== null && (ms(d.reviewedAt) ?? 0) > (ms(d.changedAt) ?? 0))
-    parts.push(`reviewed ${dateWords(d.reviewedAt!)}`);
+    parts.push(`reviewed ${dateWords(d.reviewedAt!, timeZone)}`);
   if (parts.length === 0) parts.push("not dated");
   if (mayBeStale(d, now, afterDays)) parts.push("may be stale");
   return parts.join("; ");
@@ -75,9 +80,10 @@ export function datedLine(
   value: string,
   d: Dated,
   now: number,
+  timeZone: string,
   afterDays = STALE_AFTER_DAYS,
 ): string {
-  return `- ${label}: ${value} (${datedNote(d, now, afterDays)})`;
+  return `- ${label}: ${value} (${datedNote(d, now, timeZone, afterDays)})`;
 }
 
 /**

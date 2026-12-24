@@ -16,7 +16,7 @@
 export const TEMPORARY_CHAT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export const TEMPORARY_CHAT_LABEL = "Temporary chat";
-export const TEMPORARY_CHAT_NOTE = "Not saved — gone when you leave";
+export const TEMPORARY_CHAT_NOTE = "Not saved, gone when you leave";
 
 /**
  * Did the person just leave the temporary thread? True when the active

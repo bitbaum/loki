@@ -53,6 +53,9 @@ const UNPOLYFILLED = new Set([
   "repl",
 ]);
 
+/** Packages that open sockets: in a browser they fail on the builtins above. */
+const SERVER_PACKAGES = new Set(["postgres", "pg", "drizzle-orm/postgres-js"]);
+
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -91,12 +94,21 @@ function code(file: string): string {
   return c;
 }
 
-/** Static value imports and re-exports; `import type` / `export type` are erased. */
+/**
+ * Value imports and re-exports, also `import()`: the bundler follows those too
+ * (plan-reservation.ts reached the database that way, 24 Dec 2026).
+ * `import type` / `export type` are erased.
+ */
 function importsOf(file: string): string[] {
   const out: string[] = [];
   const re = /^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?["']([^"']+)["']/gm;
   let m: RegExpExecArray | null;
   while ((m = re.exec(code(file)))) if (!m[1]) out.push(m[2]!);
+  // Not `typeof import("…")`, which is a type and gone from the bundle. A
+  // builtin imported this way builds (endpoint-guard.ts asks for node:dns on
+  // the server only), so only our own files and packages are followed.
+  for (const later of code(file).matchAll(/(typeof\s+)?\bimport\(\s*["']([^"']+)["']\s*\)/g))
+    if (!later[1] && !later[2]!.startsWith("node:")) out.push(later[2]!);
   return out;
 }
 
@@ -115,7 +127,7 @@ while (queue.length) {
     // The `node:` scheme itself is a build failure in the browser graph even
     // for a polyfilled builtin: webpack cannot load `node:crypto` (found by
     // the waitlist walk, 2026-12-06: WaitlistForm → lib/waitlist.ts).
-    if (UNPOLYFILLED.has(bare) || spec.startsWith("node:")) {
+    if (UNPOLYFILLED.has(bare) || SERVER_PACKAGES.has(spec) || spec.startsWith("node:")) {
       violations.push({ file, builtin: spec });
       continue;
     }

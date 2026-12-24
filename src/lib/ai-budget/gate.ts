@@ -99,7 +99,7 @@ const PLANS_PATH = "/pricing";
  * that only says "wait" leaves out the one thing that ends the wait now: the
  * person's own key, which Loki uses for their chats with no daily limit.
  */
-const OWN_MODEL_OFFER = `Or [add your own model key](${OWN_MODEL_SETTINGS_PATH}) from any AI company you use — your chats then have no daily limit. A [paid plan](${PLANS_PATH}) will add a monthly allowance with no daily wait.`;
+const OWN_MODEL_OFFER = `Or [add your own model key](${OWN_MODEL_SETTINGS_PATH}) from any AI company you use. Your chats then have no daily limit. A [paid plan](${PLANS_PATH}) will add a monthly allowance with no daily wait.`;
 
 /**
  * Plain words and a clock time. This used to say "you've used your share of
@@ -118,12 +118,12 @@ function explain(decision: ShareDecision, now: Date, timeZone: string | null): s
       const wait = at ? null : humanizeWait(decision.retryAfterSeconds ?? null);
       // Says WHY there is a wait, not just that there is one — a reason a
       // person accepts; an unexplained refusal reads as breakage.
-      return `No free answer is ready right now — the next one is ready ${at ?? (wait ? `in ${wait}` : "soon")}. Free answers come in through the day so that people who arrive later still get some. ${OWN_MODEL_OFFER}`;
+      return `No free answer is ready right now. The next one is ready ${at ?? (wait ? `in ${wait}` : "soon")}. Free answers come in through the day so that people who arrive later still get some. ${OWN_MODEL_OFFER}`;
     }
     case "share-spent":
       // No retry offered: waiting cannot help today, and saying otherwise is the
       // same lie as "try again shortly" on an exhausted daily quota.
-      return `No free answers left today — full again ${atClock(nextUtcMidnight(now), now, timeZone)} (midnight UTC). ${OWN_MODEL_OFFER}`;
+      return `No free answers left today. Full again ${atClock(nextUtcMidnight(now), now, timeZone)} (midnight UTC). ${OWN_MODEL_OFFER}`;
     case "no-capacity":
       return `No AI company is configured on this server. [Connect your own model](${OWN_MODEL_SETTINGS_PATH}) to use Loki now.`;
     case "ok":
@@ -139,7 +139,7 @@ async function createdAtOf(userId: string): Promise<Date | null> {
 
 /** The held part of the pool, said as what it is: kept for someone's first day. */
 function heldMessage(now: Date, timeZone: string | null): string {
-  return `Today's free answers for returning accounts are used up — the rest is kept for people trying Loki for the first time. Full again ${atClock(nextUtcMidnight(now), now, timeZone)} (midnight UTC). ${OWN_MODEL_OFFER}`;
+  return `Today's free answers for returning accounts are used up. The rest is kept for people trying Loki for the first time. Full again ${atClock(nextUtcMidnight(now), now, timeZone)} (midnight UTC). ${OWN_MODEL_OFFER}`;
 }
 
 /**
@@ -249,10 +249,12 @@ export async function recordAiSpend(
   userId: string,
   tokens: number,
   now = new Date(),
+  /** 0 for a helper that is not an answer of its own (lib/ai-budget/payer). */
+  turns = 1,
 ): Promise<void> {
   try {
     const { recordSpend } = await ledger();
-    await recordSpend(userId, tokens > 0 ? tokens : ESTIMATED_TURN_TOKENS, now);
+    await recordSpend(userId, tokens > 0 ? tokens : ESTIMATED_TURN_TOKENS, now, turns);
   } catch (e) {
     console.error("[ai-budget] record failed:", e instanceof Error ? e.message : e);
   }

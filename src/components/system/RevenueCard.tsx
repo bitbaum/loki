@@ -58,7 +58,7 @@ export async function RevenueCard() {
       {!hasRevenue ? (
         <EmptyState>
           No paid subscribers yet. Monthly recurring revenue and Bitcoin pass grants land here the
-          moment the first pass settles — the pricing page and the OrangeCat rail are live and
+          moment the first pass settles. The pricing page and the OrangeCat rail are live and
           waiting.
         </EmptyState>
       ) : (

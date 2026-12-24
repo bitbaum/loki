@@ -149,7 +149,7 @@ export function autoPicks(candidates: readonly Candidate[]): TierPick[] {
     model: frontier.model,
     reason:
       frontier.index === null
-        ? "the dearest your keys reach — no index to go by"
+        ? "the dearest your keys reach. No index to go by."
         : "the smartest your keys reach",
   });
 

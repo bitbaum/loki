@@ -177,7 +177,7 @@ eq(
   eq(status.kind, "queued", "a run held for a place → waiting, never stalled");
   const said = projectStateSentence(status);
   eq(said.headline, "Waiting to start", "the page says it waits");
-  eq(/2 of 2 working/.test(said.detail) && /Next in line/.test(said.detail), true, "and for what");
+  eq(/2 of 2 in use/.test(said.detail) && /Next in line/.test(said.detail), true, "and for what");
   eq(/nobody|picked/.test(`${said.headline} ${said.detail}`), false, "never that nobody came");
 
   const working = {

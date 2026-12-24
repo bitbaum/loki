@@ -31,6 +31,7 @@ import {
 } from "@/lib/prd/revise-item";
 import { prdEditor } from "@/lib/prd/route-access";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 /**
  * /api/v1/projects/:id/prd/item — change one PRD item by commenting on it.
@@ -107,6 +108,7 @@ async function matchOf(
   try {
     const answer = await callGroqText(findingPrompt(items, decisions, finding), {
       feature: "prd-finding-check",
+      payer: { userId },
       systemPrompt: FINDING_SYSTEM,
       model: GROQ_STRONG_MODEL,
       maxTokens: 900,
@@ -224,12 +226,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     answer = await callGroqText(reviseItemUser(was, body.comment), {
       feature: "prd-item-revise",
+      payer: { userId: ctx.where.userId },
       systemPrompt: ITEM_REVISE_SYSTEM,
       maxTokens: 2000,
       temperature: 0.2,
       timeoutMs: 30_000,
     });
-  } catch {
+  } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return jsonError(spent, 429, { code: "share-spent" });
     return jsonError("No AI answered just now. Your comment is not lost: send it again.", 503, {
       code: "no-model",
     });

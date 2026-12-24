@@ -158,7 +158,11 @@ console.log("✓ execution-access tests passed");
 // (2026-11-12: the owner's computer had been offline for a day).
 {
   const route = readFileSync("src/app/api/control/tab-inject/route.ts", "utf8");
-  if (!/offlineFallback: project \? offlineFallbackChannel\(project\) : null/.test(route))
+  if (
+    !/offlineFallback: project && !openThere \? offlineFallbackChannel\(project\) : null/.test(
+      route,
+    )
+  )
     throw new Error("the project composer must pass the project's offline fallback");
   if (
     !/dir:\s*reroutedFrom[\s\S]*?\?\s*\(coldStartWorkspaceDir\(project\.name, project\.gitUrl\) \?\? project\.dirPath\)/.test(

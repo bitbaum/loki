@@ -49,7 +49,7 @@ export function CommitmentItem({ id, description, dueDate, financialImpact }: Co
       setEditing(false);
       router.refresh();
     } catch {
-      setError("Network error — try again");
+      setError("Network error. Try again.");
     } finally {
       setSaving(false);
     }

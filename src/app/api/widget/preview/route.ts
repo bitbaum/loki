@@ -95,6 +95,7 @@ export async function POST(req: NextRequest) {
       }),
       {
         feature: "widget-preview",
+        payer: "caller-books",
         systemPrompt: previewSystemPrompt(),
         maxTokens: 2400,
         temperature: 0.3,

@@ -18,7 +18,6 @@ export default function ImportFromLocalPage() {
   return (
     <NewProjectPage
       way="computer"
-      subtitle="One command finds the code on your computer and adds it"
       next={[
         "The command looks in ~/dev, ~/code, ~/Code and ~/Projects, three folders deep.",
         "Every folder kept with git becomes a project. One you already have is skipped, so running it again is safe.",

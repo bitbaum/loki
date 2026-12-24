@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
   try {
     const raw = await callGroqText(buildFollowUpPrompt(dataOrResp.question, dataOrResp.answer), {
       feature: "chat-follow-ups",
+      payer: { userId },
       systemPrompt: FOLLOW_UP_SYSTEM_PROMPT,
       model: GROQ_FAST_MODEL,
       maxTokens: 200,

@@ -1,16 +1,10 @@
-import { isOperatorUser } from "@/lib/auth/operator";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { readJsonBody, z, isUniqueViolation } from "@/lib/api/route-helpers";
 import { emptyToUndefined } from "@/lib/validation";
-import {
-  createUserProject,
-  ensureUserProjectEntityLinks,
-  countActiveProjects,
-} from "@/db/queries/user-projects";
+import { createUserProject, ensureUserProjectEntityLinks } from "@/db/queries/user-projects";
 import { getTopActiveGoalByProject } from "@/db/queries/project-context";
-import { getUserById } from "@/db/queries/users";
-import { getProjectLimit } from "@/lib/plan";
+import { projectRefusal } from "@/lib/project-room";
 import { normalizeProjectName } from "@/lib/project-name";
 
 const CreateBody = z.object({
@@ -43,25 +37,8 @@ export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const user = await getUserById(userId);
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  // The operator is never limited.
-  if (!isOperatorUser(user)) {
-    const limit = getProjectLimit(user.plan);
-    if (Number.isFinite(limit)) {
-      const current = await countActiveProjects(userId);
-      if (current >= limit) {
-        return NextResponse.json(
-          {
-            error: `Project limit reached (${limit} on ${user.plan} plan). Upgrade to add more.`,
-            limitReached: true,
-          },
-          { status: 403 },
-        );
-      }
-    }
-  }
+  const full = await projectRefusal(userId);
+  if (full) return NextResponse.json({ error: full, limitReached: true }, { status: 403 });
 
   const dataOrResp = await readJsonBody(req, CreateBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;

@@ -6,19 +6,24 @@
 import { randomUUID } from "node:crypto";
 import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { ensureUserProjectEntityLinks } from "@/db/queries/user-projects";
-import { enqueueDispatchCommand, enqueueInjectCommand } from "@/db/queries/pending-commands";
+import {
+  enqueueDispatchCommand,
+  enqueueInjectCommand,
+  enqueueTabCommand,
+} from "@/db/queries/pending-commands";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { coldStartWorkspaceDir, getExecutionAccess } from "@/lib/execution-access";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
 import { spokenSessionName } from "@/lib/session-list-display";
-import { lastScreen, lastTranscript } from "@/lib/sse-bus";
+import { SENDS_WORK_FROM } from "@/lib/handoff/branch";
+import { rememberedOf } from "@/lib/handoff/remembered";
+import { runnerHas } from "@/lib/runner-version";
 import {
   cloudContinuePrompt,
   continueRefusal,
-  conversationExcerpt,
   handoffBranch,
   localHandoffPrompt,
-  screenExcerpt,
 } from "@/lib/continue-in-cloud";
 
 export type ContinueInCloudResult =
@@ -55,19 +60,20 @@ export async function continueInCloud(
   const handoffAsked = Boolean(access.presence.local);
   const agent = input.agent || DEFAULT_ADAPTER_ID;
 
-  // What Loki remembers of the session: the conversation when the runner sent
-  // it, else the last screen.
-  const transcript =
-    lastTranscript(userId, input.tab, "local") ?? lastTranscript(userId, input.tab);
-  const fromTranscript = transcript ? conversationExcerpt(transcript.items) : "";
-  const screen = fromTranscript
-    ? null
-    : (lastScreen(userId, input.tab, "local") ?? lastScreen(userId, input.tab));
-  const fromScreen = screen ? screenExcerpt(screen.frame) : "";
-  const excerpt = fromTranscript || fromScreen;
-  const excerptKind = fromTranscript ? "conversation" : fromScreen ? "screen" : "none";
+  const { excerpt, excerptKind } = rememberedOf(userId, input.tab, "local");
 
-  if (handoffAsked) {
+  // An agent that is out of its limit cannot push anything: the computer does.
+  const here = handoffAsked ? await getRuntimeSnapshot(userId, "local").catch(() => null) : null;
+  const pane = here?.panes?.find((p) => p.tab.toLowerCase() === input.tab.toLowerCase());
+  const machineSends = pane?.waiting === "limit" && runnerHas(here?.runnerVersion, SENDS_WORK_FROM);
+  if (machineSends) {
+    await enqueueTabCommand(userId, "close_tab", {
+      tab: input.tab,
+      channel: "local",
+      sendTo: branch,
+      projectKey: project!.name,
+    });
+  } else if (handoffAsked) {
     await enqueueInjectCommand(userId, {
       tab: input.tab,
       channel: "local",

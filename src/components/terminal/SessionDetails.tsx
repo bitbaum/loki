@@ -15,7 +15,9 @@ import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
 import { OpenOnDevice } from "@/components/desk/OpenOnDevice";
 import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
+import { SessionGoingOn } from "./SessionGoingOn";
 import { SessionNowLine } from "./SessionNowLine";
+import { SessionPark } from "./SessionPark";
 import { STATE_DOT, sessionStateWord } from "./session-state";
 import { sessionHref } from "./use-session-link";
 
@@ -131,6 +133,10 @@ export function SessionDetails({
         </span>
       </header>
       <SessionNowLine session={session} />
+      {session.tab && (
+        <SessionGoingOn key={session.id} machine={session.machine} tab={session.tab} />
+      )}
+      <SessionPark session={session} />
       <dl className="ui-pane-facts">
         {facts
           .filter(([, value]) => value)

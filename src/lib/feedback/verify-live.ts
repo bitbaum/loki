@@ -90,6 +90,7 @@ async function askText(
       verifyPrompt({ report: ask.report, didLine: ask.didLine, text }),
       {
         feature: "fix-verify",
+        payer: "caller-books",
         systemPrompt: verifySystemPrompt(),
         maxTokens: 300,
         temperature: 0.1,
@@ -133,6 +134,7 @@ async function askPicture(
   if (!mayAsk) return { answer: null, dataUrl, failed: "no AI budget was left to read it" };
   try {
     const seen = await analyzeImages({
+      payer: "caller-books",
       systemPrompt: pictureSystemPrompt(),
       prompt: picturePrompt({ report: ask.report, didLine: ask.didLine, pointedAt: ask.pointedAt }),
       images: [{ mimeType: shot.mimeType, dataBase64: shot.base64, name: "live page" }],
@@ -247,7 +249,7 @@ function fallbackEvidence(
       : `No AI budget was left to read the page, and ${pictureFailed ?? "no picture could be taken"}.`;
   if (!pageRead) return "The live page could not be read.";
   if (kept)
-    return "Text could not settle it, and no vision model read the picture — it is here for you.";
+    return "Text could not settle it, and no vision model read the picture. It is here for you.";
   if (pictureFailed) return `Text could not settle it, and ${pictureFailed}.`;
   return "The page text did not settle it.";
 }

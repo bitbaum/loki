@@ -68,7 +68,7 @@ export function ProjectDossierView({
                 <Lock className="h-3 w-3" /> Shared with you, read only
               </span>
             </div>
-            <h1 className="text-3xl font-semibold tracking-normal text-text-primary">{name}</h1>
+            <h1 className="ui-page-title">{name}</h1>
             {description && (
               <p className="mt-3 max-w-2xl text-base leading-relaxed text-text-secondary">
                 {description}

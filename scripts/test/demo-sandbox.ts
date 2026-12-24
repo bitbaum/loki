@@ -54,7 +54,7 @@ const ok = (condition: boolean, message: string) => {
 // compiled regex, hence the unescape.
 function proxyMatcher(): RegExp {
   const src = readFileSync(join(ROOT, "src/proxy.ts"), "utf8");
-  const m = src.match(/"(\/\(\(\?!.*?)",?\s*\]/s);
+  const m = src.match(/"(\/\(\(\?!(?:[^"\\]|\\.)*)"/);
   assert(Boolean(m), "could not find the matcher regex in src/proxy.ts — did the file move?");
   return new RegExp("^" + m![1].replace(/\\\\/g, "\\") + "$");
 }

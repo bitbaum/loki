@@ -1,9 +1,29 @@
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
+/** What a refused request means for the person, when the answer said nothing. */
+export function statusWords(status: number): string {
+  if (status === 401) return "You are signed out. Sign in and try again.";
+  if (status === 403) return "This account cannot do that.";
+  if (status === 404 || status === 410) return "That is no longer there.";
+  if (status === 408 || status === 504) return "That took too long. Try again.";
+  if (status === 413) return "That is too large to send.";
+  if (status === 429) return "Too many tries at once. Wait a minute and try again.";
+  if (status >= 500) return "Loki could not do that just now. Try again in a minute.";
+  return "That did not work. Try again.";
+}
+
+/** A refused request: its message can be shown as it is. */
+export class ApiStatusError extends Error {
+  constructor(readonly status: number) {
+    super(statusWords(status));
+    this.name = "ApiStatusError";
+  }
+}
+
 /** GET a JSON endpoint and return the parsed response. Throws on non-2xx. */
 export async function getJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, options);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new ApiStatusError(res.status);
   return res.json() as Promise<T>;
 }
 

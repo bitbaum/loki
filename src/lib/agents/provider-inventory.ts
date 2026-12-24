@@ -417,12 +417,12 @@ export function nextActionFor(
   if (spec.kind === "cli" && !e.installed) return `install: ${spec.install}`;
   if (e.probe && e.probe.detail === WRONG_TOOL) return WRONG_TOOL;
   if (e.probe && !e.probe.ok && looksLikeAgentQuotaIssue(e.probe.detail))
-    return "out of quota — wait for the reset or fail over";
+    return "out of quota, wait for the reset or switch AI tool";
   if (e.probe && !e.probe.ok) return `fix: ${e.probe.detail}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
     return channel === "cloud"
-      ? `add ${k} to the cloud runner's env (/opt/loki/runner/.env)`
+      ? `add ${k} to Loki Cloud's env (/opt/loki/runner/.env)`
       : spec.loginFiles.length
         ? `sign in on this computer (run ${spec.bins[0] ?? spec.id} once) or set ${k}`
         : `set ${k}`;

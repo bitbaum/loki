@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useSyncExternalStore } from "react";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import type { KickoffStepId } from "@/lib/project-kickoff";
 import {
   initialKickoffRun,
@@ -105,7 +105,7 @@ function markLost(run: KickoffRun): KickoffRun {
     interrupted: true,
     steps: run.steps.map((s) =>
       s.state === "running" || s.state === "pending"
-        ? { ...s, state: "failed", note: "Stopped — Loki restarted before this step finished." }
+        ? { ...s, state: "failed", note: "Stopped. Loki restarted before this step finished." }
         : s,
     ),
   };
@@ -270,7 +270,7 @@ export async function startKickoff(
       names,
     });
     const body = (await res.json().catch(() => ({}))) as { run?: KickoffRun; error?: string };
-    if (!res.ok || !body.run) throw new Error(body.error ?? `HTTP ${res.status}`);
+    if (!res.ok || !body.run) throw new Error(body.error ?? statusWords(res.status));
     set({ ...body.run, names: [...new Set([...names, ...body.run.names])] });
     watch(projectId, opts.onSettled);
   } catch (e) {
@@ -286,7 +286,7 @@ export async function startKickoff(
           ? {
               ...s,
               state: "failed",
-              note: reason ?? "Couldn't reach Loki — check your connection and try again.",
+              note: reason ?? "Couldn't reach Loki. Check your connection and try again.",
             }
           : s,
       ),

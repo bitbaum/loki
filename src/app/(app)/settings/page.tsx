@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { getEnabledAuthProviders } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 import { getProjectLimit, isUnlimitedProjects } from "@/lib/plan";
-import { orangeCatPayUrl } from "@/lib/oc-pay";
+import { openPlanCheckout } from "@/lib/plan-checkout";
 import { PRICING_PLANS } from "@/config/plans";
 import type { Plan } from "@/db/schema/users";
 import { ROUTES } from "@/config/auth";
@@ -80,8 +80,8 @@ export default async function SettingsPage() {
   // handed down: the tabs are a client component and cannot read it.
   const payUrls: Partial<Record<Plan, string>> = {};
   for (const p of PRICING_PLANS) {
-    const url = orangeCatPayUrl(p.key);
-    if (url) payUrls[p.key] = url;
+    const checkout = await openPlanCheckout(p);
+    if (checkout.kind === "pay") payUrls[p.key] = checkout.url;
   }
 
   // The plan's engine time left, as OpenRouter counts it on the person's own

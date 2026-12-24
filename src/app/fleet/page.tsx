@@ -261,8 +261,8 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
           rows.length === 0 ? (
             <div className="ui-fleet-empty">
               <p className="ui-public-body-lg mx-auto max-w-md">
-                No projects are listed here yet. Owners choose which of their projects appear —
-                nothing is published without them saying so.
+                No projects are listed here yet. Owners choose which of their projects appear.
+                Nothing is published without them saying so.
               </p>
               <Link href="/" className="ui-public-text-link mt-2">
                 What Loki does →
@@ -318,7 +318,7 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
             <li className="ui-public-fleet-stat">
               <span className="ui-public-fleet-stat-num-accent">{money.pipeline}</span>
               <span className="ui-public-fleet-stat-label">
-                sites in the pipeline — prospects and unverified addresses, each one a conversation
+                sites in the pipeline: prospects and unverified addresses, each one a conversation
                 that has not happened yet
               </span>
             </li>

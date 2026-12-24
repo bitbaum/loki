@@ -11,7 +11,10 @@ import { transcribeWithGroq, type TranscribeAttempt } from "@/lib/transcribe";
 import { getApiUserId } from "@/lib/session";
 import { denyDemoInHandler } from "@/lib/demo-guard";
 import { getBeaconSettings } from "@/db/queries/beacon-settings";
+import { CROSS_SITE_REFUSAL, isCrossSiteWrite } from "@/lib/auth/same-origin";
+import { siteUrl } from "@/lib/auth/shared/runtime";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { voiceRefusal, voiceUseOf } from "@/lib/voice/voice-allowance";
 
 const execFileAsync = promisify(execFile);
 
@@ -153,6 +156,10 @@ async function attemptLocalWhisper(audio: File, model: string): Promise<AttemptR
 //
 // Returns either { text } or an HTTP error matching the failing branch's status.
 export async function POST(req: NextRequest) {
+  // The proxy asks this for every other write; it does not run here, because a
+  // recording can be larger than it may carry.
+  if (isCrossSiteWrite(req, siteUrl()))
+    return NextResponse.json({ error: CROSS_SITE_REFUSAL }, { status: 403 });
   if (!checkRateLimit(`transcribe:${getClientIp(req)}`, RATE_LIMIT, RATE_WINDOW_MS)) {
     return NextResponse.json(
       { error: "Too many transcription requests — slow down." },
@@ -175,6 +182,9 @@ export async function POST(req: NextRequest) {
   if (audio.size > MAX_AUDIO_BYTES) {
     return NextResponse.json({ error: "Recording too large (max 120 MB)." }, { status: 413 });
   }
+
+  const refusal = await voiceRefusal(userId, voiceUseOf(audio.size));
+  if (refusal) return NextResponse.json({ error: refusal }, { status: 429 });
 
   const { whisperModel: model, provider } = await readTranscriptionSettings();
 

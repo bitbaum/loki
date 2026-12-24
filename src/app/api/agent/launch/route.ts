@@ -22,7 +22,6 @@ import {
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from "@/lib/run-tab";
 import { getOrgProjects } from "@/db/queries/user-projects";
-import { agentLimitRefusal } from "@/lib/agent-session-limit";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { codexModelWarning } from "@/lib/agents/codex";
@@ -163,8 +162,8 @@ export async function POST(req: NextRequest) {
     if (!execution.ok) {
       return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
     }
-    // Refused here in words, and again on the runner: this count can be one
-    // heartbeat old (lib/agent-session-limit).
+    // A builder with no free place is not refused here: the runner makes room
+    // or holds the start in line (lib/agent-session-limit), and says which.
     if (execution.channel) {
       const snapshot = await getRuntimeSnapshot(userId, execution.channel).catch(() => null);
       const openTabs = snapshot?.openTabs ?? [];
@@ -176,12 +175,6 @@ export async function POST(req: NextRequest) {
           { status: 409 },
         );
       }
-      const full = agentLimitRefusal({
-        channel: execution.channel,
-        tab,
-        openTabs,
-      });
-      if (full) return NextResponse.json({ error: full }, { status: 409 });
     }
     const project =
       execution.channel === "cloud"

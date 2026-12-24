@@ -55,7 +55,7 @@ export async function KitPlanPreview({
           <Link href="#context" className="ui-link-subtle">
             Not right? Change the story
           </Link>
-          {" — the build starts either way."}
+          {". The build starts either way."}
         </p>
       </div>
     </section>

@@ -8,6 +8,7 @@
  * `probe:models` check exist to make the next rot loud instead of silent.
  */
 import { analyzeImages } from "@/lib/vision";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 import type { ImageAttachment } from "@/lib/loki/attachments";
 import { SCREENSHOT_SHOWN_PREFIX } from "@/lib/project-mention";
 
@@ -20,6 +21,7 @@ Then be concrete: visible bugs, layout issues, clipped elements, error messages,
 No hype, no preamble. Use short paragraphs or bullets.`;
 
 export async function describeAttachedImages(
+  userId: string,
   images: ImageAttachment[],
   userText: string,
 ): Promise<string> {
@@ -31,6 +33,7 @@ export async function describeAttachedImages(
 
   try {
     const { text, model } = await analyzeImages({
+      payer: { userId },
       systemPrompt: SYSTEM,
       prompt: question,
       images: images.map((img) => ({
@@ -49,6 +52,8 @@ export async function describeAttachedImages(
     const blocks = images.map((img) => img.name).join(", ");
     return `\n\n--- Attached image analysis (${blocks}, via ${model}) ---\n${text}`;
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return `\n\n[The attached image(s) were not read: ${spent}]`;
     const msg = e instanceof Error ? e.message : "vision failed";
     return `\n\n[Could not analyze attached image(s): ${msg}. Describe the issue in words or try a smaller screenshot.]`;
   }

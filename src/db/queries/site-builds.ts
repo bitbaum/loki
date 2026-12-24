@@ -107,12 +107,18 @@ export async function countSiteBuilds(siteId: string, kind: SiteBuildKind): Prom
   return row?.c ?? 0;
 }
 
-/** Every build since `since`, all accounts (the daily ceiling). */
-export async function countSiteBuildsSince(since: Date): Promise<number> {
+/** Builds since `since`: every account's (the daily ceiling), or one account's.
+ *  Counted by who asked, so a site deleted afterwards still counts. */
+export async function countSiteBuildsSince(since: Date, userId?: string): Promise<number> {
   const [row] = await db
     .select({ c: sql<number>`count(*)::int` })
     .from(siteBuilds)
-    .where(gte(siteBuilds.createdAt, since));
+    .where(
+      and(
+        gte(siteBuilds.createdAt, since),
+        userId === undefined ? undefined : eq(siteBuilds.userId, userId),
+      ),
+    );
   return row?.c ?? 0;
 }
 

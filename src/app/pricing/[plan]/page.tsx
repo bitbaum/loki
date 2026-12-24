@@ -7,7 +7,8 @@ import { ReservePlanButton } from "@/components/billing/ReservePlanButton";
 import { ROUTES } from "@/config/auth";
 import { PRICING_COMPARISON, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
-import { planCheckout, planCheckoutPath } from "@/lib/plan-reservation";
+import { openPlanCheckout } from "@/lib/plan-checkout";
+import { planCheckoutPath } from "@/lib/plan-reservation";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction } from "@/lib/public-story";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
@@ -28,7 +29,7 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
   const { plan: key } = await params;
   const plan = PRICING_PLANS.find((p) => p.key === key);
   if (!plan) notFound();
-  const checkout = planCheckout(plan);
+  const checkout = await openPlanCheckout(plan);
   if (checkout.kind === "none") notFound();
 
   const session = await auth();

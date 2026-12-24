@@ -135,7 +135,7 @@ function idleSentence(
       case FIX_SHIP_STATE.DEPLOYED:
         return {
           headline: site ? `Live at ${site}` : "Live",
-          detail: `The last change is merged and deployed — finished ${when}.`,
+          detail: `The last change is merged and deployed ${when}.`,
           tone: "live",
           waitingOnYou: false,
         };
@@ -162,7 +162,7 @@ function idleSentence(
         };
       case FIX_SHIP_STATE.PR_OPEN:
         return {
-          headline: "In review — goes live by itself",
+          headline: "In review, goes live by itself",
           detail: `The change is waiting on its checks (finished ${when}). Nothing for you to do unless they fail.`,
           tone: "working",
           waitingOnYou: false,
@@ -182,15 +182,15 @@ function idleSentence(
   const took = formatDurationMinutes(last.durationMinutes);
   if (last.outcome === "success") {
     return {
-      headline: last.landed ? "Done, not yet live" : "Done — nothing to ship",
-      detail: `The last run finished ${when} after ${took} — ${saved}.`,
+      headline: last.landed ? "Done, not yet live" : "Done, nothing to ship",
+      detail: `The last run finished ${when} after ${took}: ${saved}.`,
       tone: last.landed ? "waiting" : "quiet",
       waitingOnYou: true,
     };
   }
   return {
     headline: "Stopped before it was done",
-    detail: `The last attempt ${verb} ${when} after ${took} — ${saved}.`,
+    detail: `The last attempt ${verb} ${when} after ${took}: ${saved}.`,
     tone: "waiting",
     waitingOnYou: true,
   };

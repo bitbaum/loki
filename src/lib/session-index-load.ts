@@ -35,6 +35,9 @@ import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { toolPaidBy } from "@/lib/machines/tool-facts";
 
+/** What Loki tells the agent about a site's report, once kept as its title. */
+const REPORT_LEAD = /^The (?:owner|client) of .{1,80} (?:asked for this change|read this report)\b/;
+
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type SessionIndexRow = SessionRecord & {
@@ -193,7 +196,7 @@ export async function loadSessionIndex(
       const fromBranch = run?.payload?.branches?.[0] ?? null;
       // A name the person typed stays. A stored prompt that was cut short
       // may still be recovered; a recovered prompt never replaces a typed name.
-      const stored = taskNotResumeWords(r.title);
+      const stored = REPORT_LEAD.test(r.title ?? "") ? null : taskNotResumeWords(r.title);
       const title =
         stored && !looksTruncated(stored)
           ? stored

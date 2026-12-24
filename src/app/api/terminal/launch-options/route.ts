@@ -11,16 +11,16 @@ import { jsonError } from "@/lib/api/route-helpers";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { z } from "@/lib/api/route-helpers";
 import { getUserProjects } from "@/db/queries/user-projects";
-import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { isFleetInfrastructureAllowed, projectChannelLock } from "@/lib/execution-access";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { loadSessionIndex } from "@/lib/session-index-load";
 import {
   launchWorktrees,
   projectOpenSessions,
-  recommendLaunch,
   type LaunchMachineId,
   type LaunchOptions,
 } from "@/lib/agents/launch-options";
+import { recommendLaunch } from "@/lib/agents/launch-recommend";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +56,8 @@ export async function GET(req: Request) {
       dir: p.dirPath!,
       agentPref: p.agentPref ?? null,
       live: Boolean(p.liveUrl),
+      onlyOn: projectChannelLock(p),
+      computer: p.machinePref ?? null,
     }));
   const openTabs = machines.flatMap((m) => m.sessions);
   const projectViews = projectOpenSessions(launchable, openTabs);

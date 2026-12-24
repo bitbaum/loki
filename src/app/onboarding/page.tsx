@@ -12,7 +12,7 @@ import { ROUTES } from "@/config/auth";
 import {
   clearFirstWords,
   firstSiteHref,
-  firstWordsHref,
+  newProjectHref,
   readFirstWords,
   saveFirstWords,
 } from "@/lib/first-words";
@@ -189,7 +189,8 @@ export default function OnboardingPage() {
       const words = readFirstWords();
       if (words && !site) {
         clearFirstWords();
-        router.push(firstWordsHref(words));
+        // They chose "something else" over a website a step ago.
+        router.push(newProjectHref(words));
         return;
       }
       router.push(site ? `/projects/${site.entityProjectId}` : ROUTES.APP_HOME);
@@ -284,7 +285,7 @@ export default function OnboardingPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Could not copy — select the line and copy it yourself.");
+      setError("Could not copy. Select the line and copy it yourself.");
     }
   }
 

@@ -11,6 +11,7 @@ import {
   CONTINUE_TEXT_MAX,
   CONTINUE_VIEWS,
   continueHref,
+  walkHref,
   type ContinueView,
 } from "@/lib/widget/continue";
 
@@ -60,8 +61,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "This site is not one of your projects" }, { status: 403 });
   }
 
+  // The review page is its owner's; someone who only works on the project gets
+  // the chat instead.
+  if (view === "walk" && access.ownerUserId === userId)
+    return NextResponse.redirect(`${appUrl()}${walkHref(token.projectId, params.get("return"))}`);
+
   const key = await getWidgetProjectKey(token.projectId, access.ownerUserId);
   if (!key)
     return NextResponse.json({ error: "This widget's project no longer exists" }, { status: 404 });
-  return NextResponse.redirect(`${appUrl()}${continueHref(key, view, text)}`);
+  return NextResponse.redirect(
+    `${appUrl()}${continueHref(key, view === "walk" ? "chat" : view, text)}`,
+  );
 }

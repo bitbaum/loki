@@ -12,6 +12,8 @@ const CloseTabBody = z.object({
   // routed to the cloud builder, so closing a tab on "This computer" either
   // did nothing or hit a different machine's session of the same name.
   channel: z.enum(["cloud", "local"]).optional(),
+  /** Put its uncommitted work on a branch first; if that fails it stays open. */
+  saveWork: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -32,9 +34,10 @@ export async function POST(req: NextRequest) {
   if (isShellTab(dataOrResp.tab)) {
     return NextResponse.json({ error: "Close a shell from the shell menu." }, { status: 400 });
   }
-  forgetScreen(userId, dataOrResp.tab);
+  if (!dataOrResp.saveWork) forgetScreen(userId, dataOrResp.tab);
   const commandId = await enqueueTabCommand(userId, "close_tab", {
     tab: dataOrResp.tab,
+    ...(dataOrResp.saveWork ? { saveWork: true } : {}),
     ...(execution.channel ? { channel: execution.channel } : {}),
   });
   return NextResponse.json({

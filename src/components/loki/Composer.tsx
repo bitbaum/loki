@@ -271,14 +271,14 @@ export function LokiComposer({
               type="button"
               className="ui-loki-scope-name"
               onClick={onOpenProjects}
-              aria-label={`Choose project — now ${projectTitle({ name: project })}${
+              aria-label={`Choose project, now ${projectTitle({ name: project })}${
                 dispatchHonesty ? ` (${dispatchHonesty.label})` : ""
               }`}
             >
               {dispatchHonesty && (
                 <span
                   className={SCOPE_DOT[dispatchHonesty.kind]}
-                  title={`${dispatchHonesty.label} — ${dispatchHonesty.title}`}
+                  title={`${dispatchHonesty.label}: ${dispatchHonesty.title}`}
                   aria-hidden
                 />
               )}
@@ -289,7 +289,7 @@ export function LokiComposer({
               {dispatchHonesty && (
                 <span
                   className={SCOPE_DOT[dispatchHonesty.kind]}
-                  title={`${dispatchHonesty.label} — ${dispatchHonesty.title}`}
+                  title={`${dispatchHonesty.label}: ${dispatchHonesty.title}`}
                   aria-label={dispatchHonesty.label}
                 />
               )}
@@ -355,7 +355,7 @@ export function LokiComposer({
               // (this and the dictation mic) could not be told apart (owner,
               // 2026-11-12). The mic types your words; Talk is a conversation.
               aria-label="Talk to Loki out loud"
-              title="Talk to Loki out loud — it answers and listens again"
+              title="Talk to Loki out loud. It answers and listens again."
             >
               <AudioLines className="h-5 w-5" aria-hidden />
               <span>Talk</span>

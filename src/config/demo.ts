@@ -76,12 +76,12 @@ export type DemoDenialReason =
 
 export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
   dispatch:
-    "Dispatching an agent runs real work on a real machine, so it is off in the demo. The runs already in here are real history — open one and read it end to end.",
+    "Dispatching an agent runs real work on a real machine, so it is off in the demo. The runs already in here are real history. Open one and read it end to end.",
   terminal: "Terminal sessions attach to a live machine, so they are read-only in the demo.",
   spend: "This calls a paid model, so it is off in the demo.",
   outbound: "This would send a real message to a real person, so it is off in the demo.",
   billing:
-    "Billing is off in the demo — nothing here can be charged. Create your own account to pick a plan.",
+    "Billing is off in the demo. Nothing here can be charged. Create your own account to pick a plan.",
   credentials: "The demo account is shared, so its credentials and tokens are fixed.",
   tenancy: "Team, workspace and integration settings are off in the demo.",
   content:

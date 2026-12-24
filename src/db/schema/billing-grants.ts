@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { users } from "./users";
 import type { Plan } from "./users";
 
@@ -26,6 +26,10 @@ export const ocBillingGrants = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     /** BTC amount paid, for the record (string to avoid float drift). */
     amountBtc: text("amount_btc"),
+    /** This pass is to come with the AI time its plan includes. */
+    engineWanted: boolean("engine_wanted").notNull().default(false),
+    /** Monthly allowances of it already given (lib/billing/grant-pass.ts). */
+    enginePeriodsGiven: integer("engine_periods_given").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("idx_oc_billing_grants_user").on(t.userId)],

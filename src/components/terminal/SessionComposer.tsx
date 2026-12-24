@@ -194,11 +194,15 @@ export function SessionComposer({
     const res = await postJson(url, body);
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
-      setError(typeof data.error === "string" ? data.error : `Not sent (HTTP ${res.status}).`);
+      setError(
+        typeof data.error === "string"
+          ? data.error
+          : "That was not sent. Your words are still here; try again.",
+      );
       return null;
     }
     if (data.blocked) {
-      setError(`Not sent — someone is typing in “${tab}” right now. Try again in a moment.`);
+      setError(`Not sent. Someone is typing in “${tab}” right now. Try again in a moment.`);
       return null;
     }
     return data;
@@ -255,7 +259,12 @@ export function SessionComposer({
         delivery.sent(message);
         return true;
       }
-      const data = await post("/api/control/tab-inject", { tab, prompt: message, attachments });
+      const data = await post("/api/control/tab-inject", {
+        tab,
+        channel,
+        prompt: message,
+        attachments,
+      });
       if (!data) return false;
       setSent({
         kind: "queued",
@@ -305,7 +314,7 @@ export function SessionComposer({
         {sent.kind === "typed"
           ? `Typed ${sent.what} into the terminal.`
           : (dispatch?.label ??
-            `Sent as a task — it starts ${agentLabel} in ${projectLabel}, or waits for the runner.`)}
+            `Sent as a task. It starts ${agentLabel} in ${projectLabel}, or waits for the runner.`)}
         {failedWhy && <span className="block text-text-tertiary">{failedWhy}</span>}
       </span>
       {failed && queued && !text.trim() && (

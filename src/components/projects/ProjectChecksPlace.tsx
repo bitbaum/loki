@@ -8,6 +8,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { postJson } from "@/lib/api/fetch";
 import { ADD_CHECKS_PLACE_PROMPT } from "@/config/checks-place";
 import type { KnownMachine } from "@/lib/machines/identity";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 const ANY = "any";
 const GITHUB = "github";
@@ -75,9 +76,7 @@ export function ProjectChecksPlace({ projectId, startIn }: { projectId: string; 
       aria-labelledby="project-checks-place-title"
       data-checks-place
     >
-      <h2 id="project-checks-place-title" className="ui-project-section-title">
-        Where checks run
-      </h2>
+      <SectionHeading id="project-checks-place-title" title="Where checks run" />
       <div className="mt-4 flex flex-col items-start gap-3">
         {opened !== null ? (
           <p className="text-text-secondary text-sm" role="status">

@@ -55,23 +55,23 @@ export async function probeOwnKey(
     return fail(
       null,
       vendor.id === CUSTOM_VENDOR_ID
-        ? `Couldn't reach your endpoint${read.error ? ` — ${read.error}` : ""}.`
-        : `Couldn't reach ${label} to check the key — try again in a moment.`,
+        ? `Couldn't reach your endpoint${read.error ? `: ${read.error}` : ""}.`
+        : `Couldn't reach ${label} to check the key. Try again in a moment.`,
     );
   }
   if (read.status === 429) {
-    return fail(429, `${label} is rate-limiting this key right now — it may still be valid.`);
+    return fail(429, `${label} is rate-limiting this key right now. It may still be valid.`);
   }
   if (read.status < 200 || read.status >= 300) {
     const said = read.message ? ` ${label} says: "${redact(read.message, key)}"` : "";
     if (vendor.id === CUSTOM_VENDOR_ID && read.status === 404) {
       return fail(
         read.status,
-        `Your endpoint answered 404 at /models — is the URL the OpenAI-compatible base (it usually ends in /v1)?${said}`,
+        `Your endpoint answered 404 at /models: is the URL the OpenAI-compatible base (it usually ends in /v1)?${said}`,
       );
     }
     if (vendor.id === CUSTOM_VENDOR_ID && !key && (read.status === 401 || read.status === 403)) {
-      return fail(read.status, `Your endpoint wants a key — paste it above.${said}`);
+      return fail(read.status, `Your endpoint wants a key. Paste it above.${said}`);
     }
     return fail(read.status, `${label} didn't accept this key.${said}`);
   }
@@ -81,7 +81,7 @@ export async function probeOwnKey(
     status: read.status,
     message:
       ranked.length > 0
-        ? `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`} — ${ranked.length} model${ranked.length === 1 ? "" : "s"} available.`
+        ? `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`}: ${ranked.length} model${ranked.length === 1 ? "" : "s"} available.`
         : `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`}. Type the model you want to use.`,
     models: ranked,
     suggested: ranked[0] ?? null,

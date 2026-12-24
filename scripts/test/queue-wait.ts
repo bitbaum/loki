@@ -37,7 +37,7 @@ assert.equal(held("swap-full")?.code, "swap_high");
 assert.equal(held("low-memory")?.code, "mem_low");
 assert.equal(held("stuck")?.code, "closing");
 for (const reason of LANE_HOLD_REASONS) assert.ok(held(reason)?.line, `${reason} has words`);
-assert.match(held("working-full")!.line, /2 of 2 working/, "the runner's own numbers");
+assert.match(held("working-full")!.line, /2 of 2 in use/, "the runner's own numbers");
 assert.equal(queueWait({ ...waiting, connected: false })?.code, "offline");
 assert.equal(queueWait(waiting)?.code, "not_picked_up");
 assert.equal(

@@ -137,7 +137,7 @@ check("the brief is description + what-it-does fields + milestones, never the ma
 check("the plain sentence names the parts in the owner's words", () => {
   assert.equal(
     kitPlanSentence(plan(FORUM)),
-    `Your site will use sign-in, search, chat, discussions and maps — parts already running on ${plan(FORUM).sharedWith} other sites, kept up to date automatically.`,
+    `Your site will use sign-in, search, chat, discussions and maps: parts already running on ${plan(FORUM).sharedWith} other sites, kept up to date automatically.`,
   );
   assert.ok(plan(FORUM).sharedWith > 0);
   assert.equal(kitPlanSentence({ kits: [], sharedWith: 0 }), null);

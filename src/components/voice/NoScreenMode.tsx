@@ -15,7 +15,7 @@ import { useNoScreenSettings } from "@/hooks/use-no-screen-settings";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { useSessionTalk, type TalkTarget } from "@/hooks/use-session-talk";
 import { useStudioVoiceStatus } from "@/hooks/use-studio-voice-status";
-import { getJson, postJson } from "@/lib/api/fetch";
+import { getJson, postJson, statusWords } from "@/lib/api/fetch";
 import { parseVoiceCommand } from "@/lib/voice/commands";
 import { composeBriefing, diffSnapshots, type FleetSnapshot } from "@/lib/voice/briefing";
 import {
@@ -242,7 +242,7 @@ export function NoScreenMode({
       const res = await postJson("/api/voice/turn", { text, history: historyRef.current, mode });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+        throw new Error(data.error ?? statusWords(res.status));
       }
       const result = (await res.json()) as VoiceTurnResult;
       if (result.kind === "ask") {
@@ -280,7 +280,7 @@ export function NoScreenMode({
   }, [voice.say]);
 
   const media = useMediaSession({
-    title: "Loki — no-screen mode",
+    title: "Loki: no-screen mode",
     phase: PHASE_LABEL[voice.phase],
     onToggle: () => {
       sound.resume();
@@ -403,7 +403,7 @@ export function NoScreenMode({
     // and its "Watching" pill sat on top of it (owner, 2026-10-20). Here it
     // is the slim handle on the side edge instead, still one tap away.
     <div className="ui-voice" data-fc-place="tab">
-      <h1 className="ui-voice-title">Voice</h1>
+      <h2 className="ui-voice-title">Voice</h2>
       {/* Scrolls rather than pushing End off a short screen when the
           studio-voice notice is showing; centred only while it fits. */}
       <div className="ui-voice-stage ui-voice-stage-scroll">

@@ -14,6 +14,7 @@
  * that was not reported counts as usable, because "unknown" must not stop
  * work (lib/ai-usage/reading).
  */
+import { DEFAULT_MACHINE_NAMES, machineNameFor } from "@/lib/machine-name";
 import type { Status } from "@/lib/status/model";
 import type { WatchdogAlternative } from "./watchdog";
 
@@ -44,7 +45,7 @@ export function choicesFromStatus(
   let currentWhy: string | null = null;
   const alternatives: WatchdogAlternative[] = [];
   for (const machine of status.machines) {
-    const machineName = machine.name ?? (machine.channel === "cloud" ? "Loki Cloud" : "Computer");
+    const machineName = machine.name ?? machineNameFor(DEFAULT_MACHINE_NAMES, machine.channel);
     const here = machine.channel === current.channel;
     if (here && !machine.takesWork) {
       currentUsable = false;

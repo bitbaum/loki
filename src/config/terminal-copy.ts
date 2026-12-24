@@ -4,8 +4,8 @@
  * session sheet's agent switch.
  *
  * "Waiting" is kept for one meaning only: the session is waiting for YOU —
- * the word Home and the session list use (src/lib/session-list.ts,
- * src/lib/running-now.ts). The live line used to say "Waiting for the agent"
+ * the word Home and the session list use
+ * (src/lib/running-now.ts). The live line used to say "Waiting for the agent"
  * while the agent was busy, and the owner could not tell "it is busy" from
  * "it needs me" (audit, 2026-11-12).
  */

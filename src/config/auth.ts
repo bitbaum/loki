@@ -54,9 +54,9 @@ export function keepCallback(route: string, callbackUrl: string, fallback: strin
 export const AUTH_COPY = {
   fromSite: {
     signIn:
-      "You came from a website Loki works on. Sign in with the account that owns it — or that its owner shared it with — and you go straight back to the page you were on.",
+      "You came from a website Loki works on. Sign in with the account that owns it (or that its owner shared it with) and you go straight back to the page you were on.",
     signUp:
-      "New to Loki? Create an account and you go straight back to the site. If the site is someone else's, ask them to share it with you in Loki (Project → People) — until then you can still talk to Loki there as a visitor.",
+      "New to Loki? Create an account and you go straight back to the site. If the site is someone else's, ask them to share it with you in Loki (Project → People). Until then you can still talk to Loki there as a visitor.",
   },
   forgot: {
     title: "Reset your password",

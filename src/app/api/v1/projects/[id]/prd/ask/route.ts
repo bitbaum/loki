@@ -9,6 +9,7 @@ import { loadPrdSections } from "@/lib/prd/load";
 import { loadProjectPrd } from "@/lib/prd/project-load";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 const Body = z.object({
   slug: z.string().regex(/^[\w.-]{1,150}$/),
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           : prompt,
         {
           feature: "prd-ask",
+          payer: { userId },
           systemPrompt: PRD_ASK_SYSTEM,
           model: GROQ_STRONG_MODEL,
           maxTokens: 900,
@@ -90,7 +92,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       wrong = strayFigures(answer, known);
       if (wrong.length === 0 && answer.trim()) return jsonOk({ answer: answer.trim() });
     }
-  } catch {
+  } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return jsonError(spent, 429, { code: "share-spent" });
     return jsonError("No AI answered just now. Ask again in a moment.", 503, { code: "no-model" });
   }
   return jsonError(

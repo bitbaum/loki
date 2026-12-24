@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
         previewPrompt({ ask, fixedFor: null, outline, path: new URL(url).pathname }),
         {
           feature: "instant-preview",
+          payer: "caller-books",
           systemPrompt: previewSystemPrompt(),
           maxTokens: INSTANT_PREVIEW.maxTokens,
           temperature: 0.3,

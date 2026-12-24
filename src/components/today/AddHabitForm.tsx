@@ -41,10 +41,10 @@ export function AddHabitForm({
       if (ok) {
         close();
       } else {
-        setError("Failed to save — try again");
+        setError("Failed to save. Try again.");
       }
     } catch {
-      setError("Network error — try again");
+      setError("Network error. Try again.");
     } finally {
       setSaving(false);
     }

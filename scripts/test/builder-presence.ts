@@ -15,7 +15,7 @@ import {
 if (!isCloudRunnerVersion("box-0.8.9")) throw new Error("box version detect");
 if (isCloudRunnerVersion("0.8.9")) throw new Error("desktop version not cloud");
 
-if (builderCompactLabel("connected", "box-0.8.9") !== "Cloud runner online") {
+if (builderCompactLabel("connected", "box-0.8.9") !== "Loki Cloud online") {
   throw new Error("cloud label");
 }
 if (builderCompactLabel("connected", "0.8.9") !== "Computer online") {

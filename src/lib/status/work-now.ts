@@ -25,6 +25,7 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { briefTitle, plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
+import { humanSessionTitle } from "@/lib/session-list-display";
 import {
   sessionLine,
   type MachineStatus,
@@ -78,11 +79,28 @@ const NO_PROJECT = "A session outside Loki";
 /** Ids a machine gives a session nobody named. */
 const RAW_ID = /^(?:pid:\d+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16,}|ses_\w+)$/i;
 
+/** Longer than this is a request, not a name. */
+const NAME_MAX = 48;
+
 const named = (value: string | null | undefined): string | null => {
   const text = value?.trim();
   // A session is often called by its first words: a folder says nothing here.
-  return text && !RAW_ID.test(text) ? (briefTitle(text) ?? plainText(text)) || null : null;
+  if (!text || RAW_ID.test(text)) return null;
+  const words = briefTitle(text) ?? plainText(text);
+  // The first words of a request can be the whole request: its name is enough.
+  return (
+    (words.length > NAME_MAX
+      ? humanSessionTitle(words.replace(/\s*\([^)]*\)/g, ""), words.slice(0, NAME_MAX))
+      : words) || null
+  );
 };
+
+/** "Tlonix: Tlonix site translations" says the project twice. */
+function withoutProject(title: string | null, project: string): string | null {
+  if (!title?.toLowerCase().startsWith(`${project.toLowerCase()} `)) return title;
+  const rest = title.slice(project.length).trim();
+  return rest.includes(" ") ? rest[0]!.toUpperCase() + rest.slice(1) : title;
+}
 
 /** Where a session opens. */
 function sessionHref(channel: string | null, tab: string): string {
@@ -96,7 +114,7 @@ function sessionEntry(m: MachineStatus, s: SessionStatus): WorkEntry | null {
   if (outside && s.state === "unknown") return null;
   const key = outside ? (s.project ?? null) : baseProjectKey(s.tab);
   const project = key ? projectTitle({ name: key }) : NO_PROJECT;
-  const title = named(s.label) ?? (outside ? named(s.tab) : null);
+  const title = withoutProject(named(s.label) ?? (outside ? named(s.tab) : null), project);
   const state: WorkState = s.state === "unknown" ? "silent" : s.state;
   return {
     id: `${m.channel}:${s.tab}`,

@@ -130,11 +130,7 @@ export function MorePowerPage() {
   const empty = preview === "empty";
 
   return (
-    <PageLayout
-      title="More power"
-      subtitle="Rent elsewhere, ask Loki Cloud, or offer a machine you already have."
-      back={{ href: "/compute", label: "Compute" }}
-    >
+    <PageLayout title="More power" back={{ href: "/compute", label: "Compute" }}>
       <Segmented
         label="More power"
         value={tab}

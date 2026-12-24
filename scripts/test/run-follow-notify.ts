@@ -10,6 +10,7 @@ import {
   FIX_SHIP_STATE,
   isFailedCheckConclusion,
   prBlockerFor,
+  checkedBeforeMerge,
   prBlockerNews,
   type FixShipping,
 } from "@/lib/feedback/fix-shipping";
@@ -88,7 +89,7 @@ const said = chatRunShippedMessage({
   fix: live,
   liveUrl: "https://loki.orangecat.ch",
 });
-assert.match(said.content, /\*\*loki\*\* — it is live\./);
+assert.match(said.content, /\*\*loki\*\*: it is live\./);
 assert.match(said.content, /The site: https:\/\/loki\.orangecat\.ch/);
 assert.match(said.content, /What changed: https:\/\/github\.com\/bitbaum\/loki\/pull\/1663/);
 assert.doesNotMatch(said.content, /walkthrough|Watch the fix/i);
@@ -123,6 +124,37 @@ assert.deepEqual(prBlockerFor({ mergeable: false, failedChecks: ["check"], headS
 assert.deepEqual(
   prBlockerFor({ mergeable: true, failedChecks: ["check", "e2e", "check"], headSha: HEAD }),
   { why: "checks_failed", checks: ["check", "e2e"], headSha: HEAD },
+);
+// No check at all: nothing will merge it by itself, and nothing says it works.
+const untested = (checksSeen: number | null, minutes: number | null) =>
+  prBlockerFor({
+    mergeable: true,
+    failedChecks: [],
+    headSha: HEAD,
+    checksSeen,
+    quietMs: minutes === null ? null : minutes * 60_000,
+  });
+assert.deepEqual(untested(0, 11), { why: "no_checks", checks: [], headSha: HEAD });
+assert.equal(untested(0, 2), null, "checks may still be registering");
+assert.equal(untested(null, 60), null, "not read is not none");
+assert.equal(untested(3, 60), null, "running or green checks");
+const ask = chatRunBlockedMessage({
+  projectKey: "Substrata",
+  blocked: { why: "no_checks", checks: [], headSha: HEAD },
+  prUrl: "https://github.com/o/r/pull/7",
+  prNumber: 7,
+});
+assert.match(ask.content, /was not tested\. Is it done\?/);
+assert.match(ask.content, /does not count it as done/);
+assert.equal(
+  checkedBeforeMerge({ checkConclusions: [], failedChecks: [], seen: 0 }),
+  "none",
+  "a merge is not a test",
+);
+assert.equal(checkedBeforeMerge({ checkConclusions: [], failedChecks: [], seen: null }), null);
+assert.equal(
+  checkedBeforeMerge({ checkConclusions: ["success", "skipped"], failedChecks: [], seen: 2 }),
+  "passed",
 );
 assert.equal(isFailedCheckConclusion("failure"), true);
 assert.equal(isFailedCheckConclusion("timed_out"), true);
@@ -184,7 +216,7 @@ const blockedSaid = chatRunBlockedMessage({
   prUrl: "https://github.com/bitbaum/orangecat/pull/1664",
   prNumber: 1664,
 });
-assert.match(blockedSaid.content, /\*\*orangecat\*\* — the pull request cannot merge yet\./);
+assert.match(blockedSaid.content, /\*\*orangecat\*\*: the pull request cannot merge yet\./);
 assert.match(blockedSaid.content, /2 checks failed: check, e2e\./);
 assert.match(
   blockedSaid.content,
@@ -223,10 +255,10 @@ assert.match(conflict.content, /It conflicts with the main branch\./);
 // owner, and one named like the assistant.
 const FLEET = ["Bitbaum", "loki", "orangecat", "datacat", "Prime tower", "solon"];
 for (const projectKey of ["loki", "orangecat", "datacat", "Prime tower"]) {
-  for (const why of ["checks_failed", "conflict"] as const) {
+  for (const why of ["checks_failed", "conflict", "no_checks"] as const) {
     const line = blockedRepairLine({
       projectKey,
-      blocked: { why, checks: why === "conflict" ? [] : ["check"], headSha: HEAD },
+      blocked: { why, checks: why === "checks_failed" ? ["check"] : [], headSha: HEAD },
       prNumber: 1663,
     });
     assert.equal(

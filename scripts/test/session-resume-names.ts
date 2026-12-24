@@ -13,6 +13,7 @@ import {
 } from "@/lib/session-end";
 import { resumeAfterStopPrompt } from "@/lib/agent-execution/box-watch";
 import { healBrief } from "@/lib/session-heal";
+import { composeFeedbackFixPrompt } from "@/lib/feedback/compose-dispatch";
 import { sessionTitleFor } from "@/lib/session-model";
 import {
   earlierFolderLine,
@@ -43,6 +44,16 @@ assert.equal(
   sessionTitleFor({ title: prompt, request: "Fix the bell" }),
   "Fix the bell on the phone",
 );
+// A report from a site: what it asks for, never what Loki tells the agent.
+const report = composeFeedbackFixPrompt(
+  {
+    suggestion: "Make the menu readable on my phone",
+    source: "owner",
+    duplicateCount: 1,
+  } as Parameters<typeof composeFeedbackFixPrompt>[0],
+  "loki",
+);
+assert.equal(sessionTitleFor({ request: report }), "Make the menu readable on my phone");
 // Resumed twice, from before names were kept apart: still the first request.
 assert.equal(
   taskNotResumeWords(resumeAfterEndPrompt({ ...end, task: prompt })),

@@ -17,7 +17,7 @@ import { z } from "@/lib/api/route-helpers";
 import { getApiActor } from "@/lib/session";
 import { getBearerUserId } from "@/lib/runner-auth";
 import { getOrgProjects } from "@/db/queries/user-projects";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { normalizeGitHubCloneUrl } from "@/lib/git-url";
 import { baseProjectKey } from "@/lib/run-tab";
 
@@ -50,7 +50,9 @@ export async function GET(req: NextRequest) {
 
   const gitUrl = project.gitUrl?.trim() ? normalizeGitHubCloneUrl(project.gitUrl.trim()) : null;
   const write = gitUrl
-    ? await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(project) }).catch(() => null)
+    ? await getRepoWriteToken(userId, { lokiKept: lokiKeepsRepo(gitUrl, project) }).catch(
+        () => null,
+      )
     : null;
   return NextResponse.json(
     { gitUrl, token: write?.token ?? null, tokenSource: write?.source ?? null },

@@ -4,6 +4,7 @@ import { isRuntimeAvailable } from "@/lib/runtime";
 import { isSiteOperator } from "@/db/queries/users";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { callGroqText } from "@/lib/groq";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 import { getApiUserId } from "@/lib/session";
 import { HTTP_TIMEOUT_LONG_MS } from "@/lib/constants/time";
 
@@ -19,9 +20,10 @@ type AgentResult = {
 
 // ── Groq (fast path — seconds, free tier) ──────────────────────────────────
 // Set GROQ_API_KEY in .env.local to enable. Falls back to openclaw agent.
-async function mergeViaGroq(message: string): Promise<string> {
+async function mergeViaGroq(userId: string, message: string): Promise<string> {
   return callGroqText(message, {
     feature: "merge-prompts",
+    payer: { userId },
     maxTokens: 500,
     temperature: 0.3,
     timeoutMs: HTTP_TIMEOUT_LONG_MS,
@@ -59,16 +61,19 @@ export async function POST(req: NextRequest) {
   const numbered = prompts.map((p, i) => `${i + 1}. ${p}`).join("\n");
   const message = `I have ${prompts.length} tasks to send to an AI coding agent. Merge them into one concise, coherent prompt that covers all the work naturally. Output ONLY the merged prompt — no preamble, no explanation, no quotes.\n\nTasks:\n${numbered}`;
 
+  let shareSpent: string | null = null;
   // Try Groq first (fast). Fall back to openclaw agent (Claude, ~20-30s).
   try {
-    const merged = await mergeViaGroq(message);
+    const merged = await mergeViaGroq(userId, message);
     if (merged) return NextResponse.json({ ok: true, merged });
-  } catch {
+  } catch (e) {
     // Groq unavailable or no key — fall through to agent
+    shareSpent = aiShareSpent(e);
   }
 
   const ownsMachine = isRuntimeAvailable() || (await isSiteOperator(userId).catch(() => false));
   if (!ownsMachine) {
+    if (shareSpent) return NextResponse.json({ error: shareSpent }, { status: 429 });
     return NextResponse.json({ error: "AI unavailable — please try again." }, { status: 503 });
   }
 

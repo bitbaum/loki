@@ -14,7 +14,6 @@ import { Card, CardHeader } from "@/components/ui/card";
 export function RouteError({
   route,
   title,
-  subtitle,
   cardTitle,
   error,
   reset,
@@ -22,7 +21,6 @@ export function RouteError({
   /** Route slug for the console log prefix, e.g. "money". */
   route: string;
   title: string;
-  subtitle: string;
   cardTitle: string;
   error: Error & { digest?: string };
   reset: () => void;
@@ -32,19 +30,14 @@ export function RouteError({
   }, [route, error]);
 
   return (
-    <PageLayout title={title} subtitle={subtitle}>
+    <PageLayout title={title}>
       <Card>
         <CardHeader icon={AlertCircle} title={cardTitle} />
         <p className="text-sm text-text-secondary">
-          Couldn&apos;t load this page&apos;s data. This is usually a transient database hiccup; tap
-          retry. If it persists, the underlying error digest is{" "}
-          <code className="rounded bg-surface-raised px-1 py-0.5 font-mono text-xs">
-            {error.digest ?? "n/a"}
-          </code>
-          .
+          This page could not be loaded just now. Nothing was lost. Try again in a moment.
         </p>
-        <button onClick={reset} className="ui-btn-secondary mt-3">
-          Retry
+        <button onClick={reset} className="ui-btn-secondary mt-3 min-h-11">
+          Try again
         </button>
       </Card>
     </PageLayout>

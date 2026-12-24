@@ -33,7 +33,7 @@ export function AddMilestoneInline({
       setValue("");
       setOpen(false);
     } catch {
-      setError("Failed to add — try again");
+      setError("Failed to add. Try again.");
     } finally {
       setSaving(false);
     }
@@ -124,7 +124,7 @@ export function MilestoneRow({
       await patchGoal(goalId, { milestones: updated, progress });
       onUpdate(updated, progress);
     } catch {
-      flashError("Failed to save — try again");
+      flashError("Failed to save. Try again.");
     } finally {
       setToggling(false);
     }
@@ -147,7 +147,7 @@ export function MilestoneRow({
       onUpdate(updated, progress);
       setEditing(false);
     } catch {
-      flashError("Failed to save — try again");
+      flashError("Failed to save. Try again.");
     } finally {
       setSavingEdit(false);
     }

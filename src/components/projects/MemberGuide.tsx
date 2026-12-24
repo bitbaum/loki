@@ -7,6 +7,7 @@ import { FeedbackReportText } from "@/components/feedback/FeedbackReportText";
 import { GoLiveButton } from "@/components/feedback/GoLiveButton";
 import { ownerSiteUrl } from "../../../widget/owner-pass";
 import { memberSiteUrl } from "../../../widget/member-pass";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /**
  * The manual for someone who was invited onto a project, at the top of the
@@ -47,9 +48,10 @@ export function MemberGuide({
   return (
     <section className="ui-project-section" aria-labelledby="member-guide-title">
       {joined && <p className="ui-kicker">You’re in</p>}
-      <h2 id="member-guide-title" className="ui-project-section-title">
-        How you ask for a change to {projectName}
-      </h2>
+      <SectionHeading
+        id="member-guide-title"
+        title={`How you ask for a change to ${projectName}`}
+      />
       <p className="mt-2 text-base text-text-secondary">{guide.then}</p>
       {ready.length > 0 && <ReadyForYou items={ready} />}
       <ProjectAskBox projectId={projectId} projectName={projectName} />
@@ -63,7 +65,7 @@ export function MemberGuide({
       {liveUrl && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <p className="min-w-0 flex-1 text-sm text-text-tertiary">
-            Or tap Feedback on the site itself — there you can also point at the spot.
+            Or tap Feedback on the site itself. There you can also point at the spot.
           </p>
           <a
             href={

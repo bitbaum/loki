@@ -5,7 +5,9 @@
  * once a minute per account, and only at projects worked on lately. One request
  * to GitHub per project.
  *
- * It never stops anything itself. The press is the person's (stop.ts).
+ * It never stops anything itself: the press is the person's (stop.ts). Work
+ * that waits for a computer moves by itself only when they set that machine
+ * to automatic (lib/switch-policy).
  */
 import {
   dismissAlertsById,
@@ -21,10 +23,13 @@ import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
 import { startsCloudCouldTake } from "@/lib/reroute-queue";
 import { baseProjectKey } from "@/lib/run-tab";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
 import type { Status } from "@/lib/status/model";
 import { readStatusOnce } from "@/lib/status/read";
 import { fullMachine, planWasteAlerts, wastedChecks, type Waste } from "./model";
 import { toCheckRuns } from "./github";
+import { endWaste } from "./stop";
 
 const TYPE = "waste_now";
 const EVERY_MS = 60_000;
@@ -94,18 +99,27 @@ async function checkWaste(
 }
 
 async function machineWaste(userId: string, status: Status, now: number): Promise<Waste[]> {
-  const machine = status.machines.find((m) => m.channel === "local" && m.on);
+  const machine = status.machines.find((m) => m.channel === "local");
   if (!machine) return [];
   const waste = fullMachine({
     machine: {
       name: machine.name ?? "One of your computers",
+      on: machine.on,
       load1: machine.load1,
       cores: machine.cores,
     },
     waiting: await startsCloudCouldTake(userId),
     now,
   });
-  return waste ? [waste] : [];
+  if (!waste) return [];
+  // The person said Loki Cloud may take work over without being asked.
+  const policy = await readSwitchPolicy(userId).catch(() => EMPTY_SWITCH_POLICY);
+  if (
+    maySwitchAutomatically(policy, { machine: "cloud" }) &&
+    (await endWaste(userId, waste.act)).ok
+  )
+    return [];
+  return [waste];
 }
 
 async function watchWaste(userId: string, now: number): Promise<void> {

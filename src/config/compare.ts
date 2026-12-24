@@ -36,7 +36,7 @@ export type CompareGroup = {
 export const COMPARE_GROUPS: CompareGroup[] = [
   {
     title: "AI coding agents",
-    lede: "One company's agent that writes code. Loki runs several of these for you — it is not one of them.",
+    lede: "One company's agent that writes code. Loki runs several of these for you. It is not one of them.",
     rows: [
       {
         name: "Claude Code (Anthropic)",
@@ -108,7 +108,7 @@ export const COMPARE_GROUPS: CompareGroup[] = [
   },
   {
     title: "App builders",
-    lede: "Describe an app in the browser and get a hosted result. The closest to what Loki does for a newcomer — inside their own hosting.",
+    lede: "Describe an app in the browser and get a hosted result. The closest to what Loki does for a newcomer: inside their own hosting.",
     rows: [
       {
         name: "Lovable",
@@ -191,18 +191,18 @@ export const COMPARE_LOKI_ROW: Omit<CompareRow, "source"> = {
   handoff:
     "Describe it in Loki, chat or voice, the Loki button on your own site, or another AI app",
   prs: "Yes",
-  hosts: "Yes — websites at <name>.orangecat.ch",
+  hosts: "Yes: websites at <name>.orangecat.ch",
 };
 
 /** What Loki does that the rows above do not, stated narrowly. */
 export const COMPARE_DIFFERENCES = [
   {
-    title: "It runs the agents — it is not one.",
+    title: "It runs the agents. It is not one.",
     body: "Claude Code, Codex, Cursor, Antigravity and Grok each plug in. A project is not tied to one company's model, limits or outage: when one agent has used up its allowance, Loki can hand the work to the next.",
   },
   {
     title: "It owns the whole loop.",
-    body: "From a description to a real repository, a deployed site and a feedback button on that site that turns the next note into the next change — and every change is checked on a phone-sized screen and undone if it made things worse.",
+    body: "From a description to a real repository, a deployed site and a feedback button on that site that turns the next note into the next change, and every change is checked on a phone-sized screen and undone if it made things worse.",
   },
   {
     title: "Your computer or ours.",
@@ -210,7 +210,7 @@ export const COMPARE_DIFFERENCES = [
   },
   {
     title: "Open source.",
-    body: "Loki is MIT-licensed — read it, run it, change it.",
+    body: "Loki is MIT-licensed: read it, run it, change it.",
   },
 ] as const;
 

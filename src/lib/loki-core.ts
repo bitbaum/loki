@@ -134,6 +134,7 @@ export function looksLikeFleetEcho(text: string): boolean {
 }
 
 async function callGroq(
+  userId: string | undefined,
   message: string,
   voice: string | null,
   onEvent?: (event: LokiTurnEvent) => void,
@@ -141,6 +142,8 @@ async function callGroq(
   const ask = (prompt: string) =>
     callGroqText(prompt, {
       feature: "loki-chat-fallback",
+      // The turn was let in before the first path was tried.
+      payer: userId ? { userId, admitted: true } : "loki",
       systemPrompt: LOKI_SYSTEM_PROMPT + voiceClause(voice),
       // A chat turn with the whole fleet in context needs room, and the model
       // must be allowed to think in its HIDDEN channel rather than out loud in
@@ -508,7 +511,7 @@ async function askLokiOnOwnModel(
       status: 502,
       body: {
         error:
-          `Your model (${own.label}) didn't answer — ${said}. ` +
+          `Your model (${own.label}) didn't answer: ${said}. ` +
           "Try again, answer on the free models this once, or check the key in Settings → AI.",
         settingsUrl: OWN_MODEL_SETTINGS_PATH,
         // The thread offers "answer with the free models" under this turn.
@@ -674,7 +677,7 @@ async function askLokiViaGateway(
         : "the model returned an empty/incomplete response";
     console.error("[loki] gateway unusable:", reason);
     if (usableChatChain().length === 0) {
-      return { status: 503, body: { error: `Loki is offline — ${reason}.` } };
+      return { status: 503, body: { error: `Loki is offline: ${reason}.` } };
     }
     console.warn("[loki] degraded: falling back to the free model chain");
   }
@@ -683,15 +686,13 @@ async function askLokiViaGateway(
   // fallback path is a SMALLER model, so it is the path most likely to
   // fabricate and the last one that should skip the check.
   try {
-    const first = await callGroq(contextualMessage, voice, opts?.onEvent);
+    const first = await callGroq(opts?.userId, contextualMessage, voice, opts?.onEvent);
     const { model } = first;
     const { text, replies } = answerOf(first.text);
-    // Same rationed pool as the tool loop, so it is booked too. `callGroqText`
-    // surfaces no usage count, so 0 books the estimate.
-    if (opts?.userId) await recordAiSpend(opts.userId, 0);
     const checked = await groundOrRepair(text, async (repair) => {
       opts?.onEvent?.({ type: "status", label: "verifying" });
       const { text: fixed } = await callGroq(
+        opts?.userId,
         `${contextualMessage}\n\n---\n\nYour previous answer:\n${text}\n\n---\n\n${repair}`,
         voice,
       );
@@ -710,6 +711,6 @@ async function askLokiViaGateway(
             ? "Groq timed out"
             : `Loki is unavailable right now (${raw.slice(0, 80)})`;
     console.error("[loki] Groq fallback failed:", raw);
-    return { status: 503, body: { error: `Loki is offline — ${hint}.` } };
+    return { status: 503, body: { error: `Loki is offline: ${hint}.` } };
   }
 }

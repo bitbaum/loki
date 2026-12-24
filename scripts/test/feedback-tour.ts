@@ -308,7 +308,7 @@ const outline = [
     note: { ...base, us: "Fewer emails.", downsides: "None", costs: "None" },
   });
   const t = none.find((b) => b.chapter === TOUR_CHAPTER.TRADEOFFS);
-  assert.match(t?.say ?? "", /no downsides and no extra cost/);
+  assert.match(t?.say ?? "", /No downsides and no extra cost/);
   assert.ok(none.some((b) => b.chapter === TOUR_CHAPTER.FOR_US));
   const real = buildTourBeats({
     audience: "owner",

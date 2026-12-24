@@ -103,7 +103,7 @@ export function describeProviderEvidence(
     ? "across your runners"
     : evidence.channel === "local"
       ? "on the computer with Loki Desktop"
-      : "on the cloud runner";
+      : "on Loki Cloud";
   const at = evidence?.observedAt ? Date.parse(evidence.observedAt) : NaN;
   const when = Number.isFinite(at) ? `, ${timeAgo(at)}` : "";
   return `Installed list as observed ${where}${when}.`;
@@ -393,8 +393,8 @@ export function spentProviders(
     if (!Number.isFinite(at) || nowMs - at > windowMs) continue;
     const ago = minutesAgo(nowMs - at);
     out[run.adapter] = capacity
-      ? `${providerLabel(run.adapter)} hit a limit ${ago} — it may still be spent.`
-      : `${providerLabel(run.adapter)} opened but never answered ${ago} — it may still be stuck.`;
+      ? `${providerLabel(run.adapter)} hit a limit ${ago}: it may still be spent.`
+      : `${providerLabel(run.adapter)} opened but never answered ${ago}: it may still be stuck.`;
   }
   return out;
 }

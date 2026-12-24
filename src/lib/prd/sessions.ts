@@ -81,8 +81,14 @@ const AI_TOOL_NAMES: Record<string, string> = {
 /** Why a build its owner paused is held, as the page says it. */
 export const PAUSED_BY_OWNER = "You paused it. It waits for your word to go on.";
 
+/** Why a build whose session asked something is held, once it has waited a while. */
+export const ASKED_OWNER = "it is waiting for an answer from you";
+/** Asked this long without an answer: other items go on meanwhile. Shorter,
+ *  every quick question would start a second session beside the first. */
+export const ASKED_HOLDS_MS = 10 * 60_000;
+
 const HELD_WORDS: Record<string, string> = {
-  awaiting_user: "it is waiting for an answer from you",
+  awaiting_user: ASKED_OWNER,
   external_dependency: "it is waiting for something outside Loki",
   manual_pause: "it was paused by hand",
 };
@@ -215,6 +221,8 @@ export function sessionsFromRuns(
         toldOwnerAt?: number | null;
         /** Set while its owner has paused it. */
         pausedByOwnerAt?: number | null;
+        /** Since when its session asks its owner something. */
+        askedAt?: number | null;
       } | null;
       model?: string | null;
       sessionTitle?: string | null;
@@ -246,6 +254,7 @@ export function sessionsFromRuns(
     // watchdog's own sentence (which AI tool could not continue, which could).
     const byOwner = Boolean(mark.pausedByOwnerAt);
     const paused = byOwner || Boolean(mark.toldOwnerAt && mark.nextWhy);
+    const asked = Boolean(mark.askedAt && input.now - mark.askedAt >= ASKED_HOLDS_MS);
     // Where it ran: the machine that took it by its own name when that was
     // recorded, else the channel it was sent to.
     const ranOn = run.payload?.ranOn;
@@ -260,12 +269,13 @@ export function sessionsFromRuns(
       step: mark.step ?? null,
       version: mark.prdVersion ?? null,
       startedAt: run.startedAt.toISOString(),
-      state: paused
-        ? "held"
-        : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
-          ? "working"
-          : "idle",
-      heldReason: byOwner ? PAUSED_BY_OWNER : paused ? mark.nextWhy! : null,
+      state:
+        paused || asked
+          ? "held"
+          : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
+            ? "working"
+            : "idle",
+      heldReason: byOwner ? PAUSED_BY_OWNER : paused ? mark.nextWhy! : asked ? ASKED_OWNER : null,
       aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
       model: run.payload?.model ?? null,
       // Not recorded is said as that: it was once shown as Loki Cloud.

@@ -61,7 +61,7 @@ check(
   "…and no link to the download anywhere on the card",
   !owner.secondary.some((l) => l.href === "/download"),
 );
-check("…and it says nothing needs installing", /nothing to install/.test(owner.detail ?? ""));
+check("…and it says nothing needs installing", /Nothing to install/.test(owner.detail ?? ""));
 
 const cloudDown = presentDispatchCard({ ...waitingLocal, cloud: "offline" });
 check(
@@ -70,7 +70,7 @@ check(
 );
 check(
   "…and it names both runners as offline",
-  /cloud runner is offline too/.test(cloudDown.detail ?? ""),
+  /Loki Cloud is offline too/.test(cloudDown.detail ?? ""),
 );
 check("…with no download at all", !cloudDown.secondary.some((l) => l.href === "/download"));
 
@@ -190,7 +190,7 @@ check("no project, no links", presentDispatchCard({ ...base, project: null }).pr
 // (QA on 1aa00f8e, 2026-12-06: "Could not dispatch … Injection failed … /
 // Couldn't start / Nothing ran. Home shows why.").
 const OLD_TEXT =
-  "Could not dispatch to qa-test-delete-me: Injection failed: Loki will start this for you. Your request is saved — you do not need to do anything.";
+  "Could not dispatch to qa-test-delete-me: Injection failed: Loki will start this for you. Your request is saved. You do not need to do anything.";
 const oldQueued = presentDispatchCard({ ...base, failed: true, messageText: OLD_TEXT });
 check(
   "an old queued message's card is the calm status, with nothing to press",

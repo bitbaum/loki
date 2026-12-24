@@ -58,7 +58,7 @@ export async function makeItLive(userId: string, feedbackId: string): Promise<Go
     const words = feedback.suggestion.replace(/\s+/g, " ").trim().slice(0, 140);
     void pushToUser(owner, {
       title: `${record.projectName} · ${who} said make it live`,
-      body: `“${words}” — ${live ? "it is merging now." : "it goes live once its checks pass."}`,
+      body: `“${words}”: ${live ? "it is merging now." : "it goes live once its checks pass."}`,
       url: `/inbox/reports?project=${encodeURIComponent(record.projectName)}`,
       tag: `${PUSH_TAG_PREFIX}feedback-${feedback.projectId}`,
     }).catch(() => undefined);

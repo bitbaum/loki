@@ -14,6 +14,7 @@ import { loadNeedsYouProjects } from "@/lib/needs-you-projects";
 import { loadNeedsYouAlerts } from "@/lib/needs-you-server";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
+import { mayCleanMachine } from "@/lib/machines/cleanup-access";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
@@ -98,6 +99,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       id: "approvals:locked",
       group: "approvals",
       who: "Loki",
+      account: true,
       text: `${pending.length} ${pending.length === 1 ? "action waits" : "actions wait"} for your yes, behind your PIN.`,
       at: pending[0]!.createdAt.toISOString(),
       action: "Unlock",
@@ -109,6 +111,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
         id: `approval:${action.id}`,
         group: "approvals",
         who: "Loki",
+        account: true,
         text: action.title,
         at: action.createdAt.toISOString(),
         action: "Review",
@@ -133,7 +136,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: report.createdAt,
       action: "Decide",
       href: feedbackHref(report.projectName, report.id),
-      feedback: { id: report.id, hasPictures: report.hasPictures, page: report.page },
+      feedback: {
+        id: report.id,
+        hasPictures: report.hasPictures,
+        page: report.page,
+        projectId: report.projectId,
+      },
     });
   }
 
@@ -154,7 +162,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: row.createdAt.toISOString(),
       action: "Approve fix",
       href: feedbackHref(row.projectName, row.id),
-      feedback: { id: row.id, hasPictures: row.hasScreenshots, page: row.page },
+      feedback: {
+        id: row.id,
+        hasPictures: row.hasScreenshots,
+        page: row.page,
+        projectId: row.projectId,
+      },
     });
   }
 
@@ -197,7 +210,9 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     items.push({
       id: `alert:${a.id}`,
       group: "alerts",
-      who: a.projectKey ? title(baseProjectKey(a.projectKey)) : "Loki",
+      ...(a.projectKey
+        ? { who: title(baseProjectKey(a.projectKey)) }
+        : { who: "Loki", account: true as const }),
       text: plain(a.title),
       ...(a.description ? { detail: plain(a.description.split(/\n\s*\n/)[0]!.trim()) } : {}),
       at: a.at ?? new Date(now).toISOString(),
@@ -238,7 +253,10 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
 
   // A machine that crossed a limit, from the one status model.
   const status = await read("machines", () => readStatus(userId, new Date(now)), null);
-  if (status) items.push(...machineCareItems(status.machines, status.readAt));
+  if (status) {
+    const mayClean = (machine: "cloud" | "local") => mayCleanMachine(userId, machine);
+    items.push(...machineCareItems(status.machines, status.readAt, mayClean));
+  }
 
   // A test item is never a decision, whichever group it came in (R45): the one
   // rule for all of them, so a new group cannot forget it.

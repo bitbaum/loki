@@ -13,6 +13,7 @@ import {
 } from "@/db/queries/brief-projects";
 import { firstFreeName } from "@/lib/brief-project-name";
 import { withInFlight } from "@/lib/in-flight";
+import { projectRefusal } from "@/lib/project-room";
 
 /**
  * Create (or resume) a project from a written brief and start its kickoff.
@@ -29,17 +30,19 @@ import { withInFlight } from "@/lib/in-flight";
 export async function startBriefProject(
   userId: string,
   opts: { name: string; requestId: string; source: string; template?: KickoffInput["template"] },
-): Promise<{ projectPath: string } | null> {
+): Promise<{ projectPath: string } | { refused: string } | null> {
   return withInFlight(`${userId}:${opts.requestId}`, () => startBriefProjectOnce(userId, opts));
 }
 
 async function startBriefProjectOnce(
   userId: string,
   opts: { name: string; requestId: string; source: string; template?: KickoffInput["template"] },
-): Promise<{ projectPath: string } | null> {
+): Promise<{ projectPath: string } | { refused: string } | null> {
   let project = await findBriefProject(userId, opts.requestId);
   const existing = Boolean(project);
   if (!project) {
+    const full = await projectRefusal(userId);
+    if (full) return { refused: full };
     const name = await firstFreeName(opts.name, isProjectNameTaken);
     const created = await createProject(userId, { name, description: opts.source }, SOURCE_LOKI_UI);
     // A brief is someone else's site or app, built on the studio's account:

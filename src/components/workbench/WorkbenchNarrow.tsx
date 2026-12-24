@@ -28,7 +28,6 @@ export function WorkbenchNarrow({
       back={{ href: `/projects/${projectId}`, label: projectName }}
       // The page around it is already an app-page; a second one's padding
       // put this list at x=33 beside every other page's 16.
-      maxWidth="max-w-2xl p-0 sm:p-0 md:p-0"
     >
       <List aria-label="Workbench">
         {site && (

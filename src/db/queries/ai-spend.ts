@@ -74,18 +74,24 @@ export async function getDayUsage(userId: string, now = new Date()): Promise<Day
  * the first, silently giving that user free budget. The increment happens
  * inside the database, where the unique index makes it atomic.
  */
-export async function recordSpend(userId: string, tokens: number, now = new Date()): Promise<void> {
+export async function recordSpend(
+  userId: string,
+  tokens: number,
+  now = new Date(),
+  /** Answers this counts as: 0 for a helper beside the chat. */
+  turns = 1,
+): Promise<void> {
   const day = utcDayKey(now);
   const amount = Math.max(0, Math.round(tokens));
 
   await db
     .insert(aiSpend)
-    .values({ userId, day, tokens: amount, turns: 1 })
+    .values({ userId, day, tokens: amount, turns })
     .onConflictDoUpdate({
       target: [aiSpend.userId, aiSpend.day],
       set: {
         tokens: sql`${aiSpend.tokens} + ${amount}`,
-        turns: sql`${aiSpend.turns} + 1`,
+        turns: sql`${aiSpend.turns} + ${turns}`,
         updatedAt: new Date(),
       },
     });

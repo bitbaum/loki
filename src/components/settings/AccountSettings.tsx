@@ -251,8 +251,8 @@ function SetInitialPasswordSection() {
     <div className="border-t border-border-subtle pt-4 space-y-3">
       <h3 className="text-sm font-medium text-text-primary">Set a password</h3>
       <p className="text-xs text-text-muted">
-        Add a password so you can sign in without an external sign-in service — required before you
-        can disconnect your only connected account.
+        Add a password so you can sign in without an external sign-in service. You need one before
+        you can disconnect your only connected account.
       </p>
       <div className="space-y-2">
         <div className="space-y-1.5">
@@ -489,7 +489,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <div className="border-t border-border-subtle pt-4">
           <h3 className="mb-2 text-sm font-medium text-text-primary">Delete account</h3>
           <p className="text-xs text-text-muted mb-3">
-            Delete your account and everything it owns — projects, runs, memory, feedback, chat
+            Delete your account and everything it owns: projects, runs, memory, feedback, chat
             history. You are signed out at once and it is deleted after 30 days; signing in before
             then keeps it.
           </p>

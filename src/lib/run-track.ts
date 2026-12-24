@@ -109,7 +109,7 @@ export type RunTrackInput = {
    */
   agentGone?: string | null;
   /**
-   * Why the job is still on the queue, when Loki knows: the cloud runner is
+   * Why the job is still on the queue, when Loki knows: Loki Cloud is
    * taking an update and starts new work after it (lib/runner-update-hold).
    * Without it a held job read "usually under a minute", then "none is online".
    */
@@ -134,6 +134,8 @@ export type RunTrackInput = {
     prTitle: string | null;
     prNumber: number | null;
     mergedAt: string | null;
+    /** Whether a check judged it before the merge; absent when not read. */
+    checked?: "passed" | "failed" | "none";
     /** `served`: read from the site's own release receipt, not a deploy run. */
     deploy: { name: string; url: string | null; at: string | null; served?: boolean } | null;
     liveUrl: string | null;
@@ -205,9 +207,9 @@ function hostOf(url: string | null): string | null {
 }
 
 const LOOKED_NOTE: Record<"looks_fixed" | "not_visible" | "cannot_tell", string> = {
-  looks_fixed: "Loki opened the live page — the change shows.",
-  not_visible: "Loki opened the live page — the change does not show yet.",
-  cannot_tell: "Loki opened the live page — could not tell from here.",
+  looks_fixed: "Loki opened the live page. The change shows.",
+  not_visible: "Loki opened the live page. The change does not show yet.",
+  cannot_tell: "Loki opened the live page and could not tell from here.",
 };
 
 const iso = (ms: number | null | undefined): string | null =>
@@ -448,7 +450,7 @@ function workingStage(f: Facts): TrackStage {
     });
   if (f.input.stalled)
     return stage("working", `${p} went quiet`, "attention", {
-      note: "No output for a while — it may be stuck.",
+      note: "No output for a while. It may be stuck.",
       at: f.startedWorkAt,
       facts,
     });
@@ -496,7 +498,7 @@ function prStage(f: Facts): TrackStage {
     });
   if (f.noPrFound)
     return stage("pr", "No pull request found", "attention", {
-      note: "The agent finished, but Loki found no pull request for it — open the run to see what it left.",
+      note: "The agent finished, but Loki found no pull request for it. Open the run to see what it left.",
       // No time: a stage that will not move must not carry a running clock.
       at: null,
     });
@@ -508,13 +510,26 @@ function prStage(f: Facts): TrackStage {
   return stage("pr", "Pull request", "next");
 }
 
+const MERGED_TITLE = {
+  passed: "Tested and merged",
+  failed: "Merged with a failed check",
+  none: "Merged without a test",
+  unread: "Merged",
+} as const;
+
 function mergedStage(f: Facts): TrackStage {
   const fix = f.input.fix;
   if (f.ship && MERGED_STATES.has(f.ship))
-    return stage("merged", "Tested and merged", "done", {
+    return stage("merged", MERGED_TITLE[fix?.checked ?? "unread"], "done", {
+      note:
+        fix?.checked === "none"
+          ? "Nothing tested this change. Look at it on the site before you count it as done."
+          : fix?.checked === "failed"
+            ? "One of its checks had failed. Look at it on the site before you count it as done."
+            : null,
       at: fix?.mergedAt ?? null,
       facts: [
-        { text: "Every check on the pull request passed." },
+        ...(fix?.checked === "passed" ? [{ text: "Every check on the pull request passed." }] : []),
         { text: "Merged into the main branch.", at: fix?.mergedAt ?? null },
       ],
     });
@@ -526,14 +541,14 @@ function mergedStage(f: Facts): TrackStage {
   if (f.checks === "failed" && f.prUrl)
     return stage("merged", "A test failed", "attention", {
       note: f.finished
-        ? "It cannot merge until the check passes — open the pull request to see which."
+        ? "It cannot merge until the check passes. Open the pull request to see which."
         : "The agent usually sees it and fixes it; it cannot merge until the check passes.",
       link: checksLink ? { href: checksLink, label: "See the checks" } : null,
       at: f.prAt,
       facts: [{ text: "One of the checks on the pull request came back red.", href: checksLink }],
     });
   if (f.checks === "passed" && f.prUrl)
-    return stage("merged", "Tested — merging", "now", {
+    return stage("merged", "Tested, merging now", "now", {
       note: "Every check is green; it merges by itself in the next sweep.",
       at: f.prAt,
       facts: [{ text: "Every check on the pull request passed.", href: checksLink }],
@@ -620,7 +635,7 @@ function summaryOf(f: Facts, builder: TrackStage, work: TrackStage): string {
   const verdict = f.input.fix?.looked?.verdict;
   switch (f.ship) {
     case FIX_SHIP_STATE.DEPLOYED:
-      if (verdict === "looks_fixed") return `Live on ${site} — Loki checked, and the change shows.`;
+      if (verdict === "looks_fixed") return `Live on ${site}: Loki checked, and the change shows.`;
       if (verdict === "not_visible")
         return `Live on ${site}, but Loki could not see the change yet.`;
       return `Live on ${site}.`;
@@ -628,39 +643,39 @@ function summaryOf(f: Facts, builder: TrackStage, work: TrackStage): string {
       return "Merged, but the deploy failed.";
     case FIX_SHIP_STATE.MERGED:
     case FIX_SHIP_STATE.DEPLOYING:
-      return `Merged — deploying to ${site} now, usually a few minutes.`;
+      return `Merged, deploying to ${site} now, usually a few minutes.`;
     case FIX_SHIP_STATE.PR_CLOSED:
-      return "The pull request was closed without merging — nothing shipped.";
+      return "The pull request was closed without merging. Nothing shipped.";
     default:
       break;
   }
   if (f.checks === "failed" && f.prUrl)
     return f.finished
-      ? "A test failed on the pull request — it cannot merge until that passes."
-      : `A test failed on the pull request — ${p} usually fixes it.`;
-  if (f.checks === "passed" && f.prUrl) return "Checks passed — it merges and deploys by itself.";
+      ? "A test failed on the pull request. It cannot merge until that passes."
+      : `A test failed on the pull request: ${p} usually fixes it.`;
+  if (f.checks === "passed" && f.prUrl) return "Checks passed. It merges and deploys by itself.";
   if (f.prUrl)
     return f.finished
-      ? "The change is ready — checks run, then it goes live by itself."
-      : "The change is ready — the agent is finishing up.";
+      ? "The change is ready, checks run, then it goes live by itself."
+      : "The change is ready. The agent is finishing up.";
   if (f.pushed)
     return f.finished
-      ? "Pushed to a branch, but no pull request — it cannot ship by itself."
-      : "Pushed to a branch — a pull request usually follows.";
+      ? "Pushed to a branch, but no pull request. It cannot ship by itself."
+      : "Pushed to a branch. A pull request usually follows.";
   if (f.finishedWell)
     return f.ship === FIX_SHIP_STATE.NO_EVIDENCE
       ? "The agent finished, but nothing reached GitHub."
       : f.noPrFound
         ? `${p} finished, but no pull request was found.`
-        : `${p} finished — checking where the change is.`;
+        : `${p} finished, checking where the change is.`;
   if (f.finished) return f.input.failure ?? `${p} stopped before the change shipped.`;
-  if (work.state === "failed") return `${p} stopped without answering — try again.`;
+  if (work.state === "failed") return `${p} stopped without answering. Try again.`;
   if (work.state === "attention") return work.note ?? `${p} needs you.`;
   if (!f.started && f.input.queueNote) return f.input.queueNote;
   if (builder.state === "attention") return "Sent, but no computer has started it yet.";
   if (f.working || f.generated) return `${p} is making the change.`;
   if (f.started) return `${p} is starting.`;
-  return "Waiting for a computer to start it — usually under a minute.";
+  return "Waiting for a computer to start it, usually under a minute.";
 }
 
 /**
@@ -706,7 +721,7 @@ export function buildRunTrack(input: RunTrackInput): RunTrack {
         st.state = "next";
         // "Looking for the pull request" over "Not followed" says two things.
         st.label = STALE_LABEL[st.id] ?? st.label;
-        st.note = "Not followed — Loki follows a change for two days after its run.";
+        st.note = "Not followed. Loki follows a change for two days after its run.";
         st.at = null;
       }
   }
@@ -726,7 +741,7 @@ export function buildRunTrack(input: RunTrackInput): RunTrack {
     "asked";
 
   const summary = stale
-    ? `${f.prUrl ? "The change was ready for checks" : `${f.provider} finished`} — this ran more than two days ago, so what happened after is not on record here.`
+    ? `${f.prUrl ? "The change was ready for checks" : `${f.provider} finished`}: this ran more than two days ago, so what happened after is not on record here.`
     : summaryOf(f, builder, work);
   return { stages, summary, settled, current, live: liveStatusOf(f, builder, work) };
 }
@@ -748,7 +763,7 @@ function savedLiveTrack(f: Facts, builder: TrackStage, work: TrackStage): RunTra
     [...stages].reverse().find((s) => s.state === "done")?.id ??
     "asked";
   const summary = f.finishedWell
-    ? `Live on ${site} — ${f.provider} saved the change, and the address serves it.`
+    ? `Live on ${site}. ${f.provider} saved the change, and the address serves it.`
     : summaryOf(f, builder, work);
   return {
     stages,

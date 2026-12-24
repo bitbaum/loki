@@ -27,11 +27,7 @@ export default async function PrivatePage() {
   const userId = await requirePageUserId();
   const areas = await privateAreas(userId);
   return (
-    <PageLayout
-      title="Private area"
-      subtitle="Only you can see these."
-      right={<LockPrivateButton />}
-    >
+    <PageLayout title="Private area" right={<LockPrivateButton />}>
       <div className="ui-two-up">
         <div className="min-w-0 space-y-6">
           <Suspense fallback={<SummaryBarSkeleton />}>

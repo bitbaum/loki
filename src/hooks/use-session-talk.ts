@@ -136,6 +136,7 @@ export function useSessionTalk({
       if (asked) return `I did not send that. ${questionAloud(asked)}`;
       const res = await postJson("/api/control/tab-inject", {
         tab: target.tab,
+        channel: target.channel,
         prompt: text.slice(0, 4000),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string };

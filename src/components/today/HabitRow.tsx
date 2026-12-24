@@ -42,7 +42,7 @@ export function HabitRow({
       if (!ok) throw new Error();
     }).then((saved) => {
       if (!saved) {
-        setEditError("Failed to save — try again");
+        setEditError("Failed to save. Try again.");
         setTimeout(() => setEditError(null), TOAST_MEDIUM_MS);
       }
     });

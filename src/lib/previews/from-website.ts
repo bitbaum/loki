@@ -132,8 +132,8 @@ async function startOnce(
     input.mode === "new"
       ? input.changes
       : input.mode === "refresh"
-        ? `New version of ${site}${input.changes ? ` — ${input.changes}` : ""}`
-        : `My own site, inspired by ${site} — ${input.changes}`;
+        ? `New version of ${site}${input.changes ? `: ${input.changes}` : ""}`
+        : `My own site, inspired by ${site}: ${input.changes}`;
 
   const created = await createPreview(userId, {
     name,

@@ -13,7 +13,7 @@
 import { approveAction, rejectAction } from "@/db/queries/actions";
 import { recordActionAuditEvent } from "@/db/queries/control-audit-events";
 import { finalizeApproved } from "@/lib/actions/finalize-approved";
-import { recoverEventPayloadFromText } from "@/lib/actions/calendar-event";
+import { recoverEventPayloadFor } from "@/lib/actions/calendar-event";
 import type { ExecuteActionResult } from "@/lib/actions/execute-action";
 
 export type DecideActionOutcome =
@@ -36,7 +36,7 @@ export async function decideAction(
   const [action] = await approveAction(id, userId);
   if (!action) return { found: false };
   const result = await finalizeApproved(userId, action, {
-    recoverEvent: recoverEventPayloadFromText,
+    recoverEvent: recoverEventPayloadFor({ userId }),
   });
   return { found: true, id: action.id, status: action.status, result };
 }

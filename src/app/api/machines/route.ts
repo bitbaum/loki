@@ -46,7 +46,6 @@ import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/
 import { limitLines } from "@/lib/agents/tool-limits";
 import { toolStateLabel } from "@/lib/tool-state-label";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
-import { builderSlotWaitLine } from "@/lib/execution-status";
 import { formatViewerDateTime, timeAgo } from "@/lib/dates";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
@@ -73,12 +72,10 @@ async function readCapacity(userId: string): Promise<CapacitySummary> {
     machines,
     extras: snapshots.map((s): CapacityExtras => {
       const ollama = s.machine?.software?.tools.find((t) => t.id === "ollama" && t.installed);
-      const hold = s.machine?.newSessionHold;
       return {
         id: s.channel,
         gpus: s.machine?.gpus.map((g) => g.name) ?? [],
         ollama: ollama ? { models: ollama.models ?? null } : null,
-        hold: hold ? builderSlotWaitLine(hold) : null,
       };
     }),
   });

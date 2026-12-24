@@ -27,7 +27,7 @@ export async function notifyNewsletterSignup(email: string, source: string): Pro
     const result = await notifyPerson(operator.id, {
       source: "newsletter",
       category: "people",
-      text: `${what} — ${source}\n${email}`,
+      text: `${what}: ${source}\n${email}`,
       buttons: [[{ text: "Write to them", url: write }]],
       key: `signup:${source}:${email}`,
     });

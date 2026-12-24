@@ -101,10 +101,10 @@ export function holdWindowOpen(releasedAt: string | null | undefined, now: numbe
  * and that nothing is asked of them. One wording for the chat, the API
  * answer and the run's track.
  */
-export const BUILDER_UPDATING_SENTENCE = `The cloud runner is taking an update. This starts when its running agents finish, or in ${UPDATE_HOLD_MINUTES} minutes at the latest. Nothing to do.`;
+export const BUILDER_UPDATING_SENTENCE = `Loki Cloud is taking an update. This starts when its running agents finish, or in ${UPDATE_HOLD_MINUTES} minutes at the latest. Nothing to do.`;
 
 /** The same fact as a short label under a sent task. */
-export const BUILDER_UPDATING_LABEL = `With the cloud runner — starts within ${UPDATE_HOLD_MINUTES} minutes (it is updating)`;
+export const BUILDER_UPDATING_LABEL = `With Loki Cloud: starts within ${UPDATE_HOLD_MINUTES} minutes (it is updating)`;
 
 /** The work-starters among what a runner asked for (all of them when it
  *  named none): the types handed over only once a row has waited out the hold. */

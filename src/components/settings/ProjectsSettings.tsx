@@ -126,7 +126,7 @@ export function ProjectsSettings({ projects: initial, teamProjects, projectLimit
     Promise.all(next.map((p, i) => patchJson(`/api/user-projects/${p.id}`, { position: i }))).catch(
       () => {
         setProjects(original);
-        setError("Could not save the order — try again");
+        setError("Could not save the order. Try again.");
       },
     );
   };

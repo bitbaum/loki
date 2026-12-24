@@ -48,7 +48,7 @@ export function InteractionsSection({
         setSaveError(data.error ?? "Failed to save");
       }
     } catch {
-      setSaveError("Network error — try again");
+      setSaveError("Network error. Try again.");
     } finally {
       setSaving(false);
     }

@@ -64,6 +64,17 @@ const sessions = [
     openUrl: null,
   }),
   row({
+    id: "cloud:loki~d",
+    tab: "loki~d",
+    machine: "cloud",
+    title: "Check the plan page",
+    state: "failed",
+    liveness: "ended_resumable",
+    lastActivityAt: ago(3 * 3_600_000),
+    ended: { tab: "loki~d", why: "crash", at: ago(3 * 3_600_000), unexpected: true },
+    openUrl: null,
+  }),
+  row({
     id: "cloud:heidi",
     tab: "heidi",
     projectKey: "heidi",
@@ -115,9 +126,13 @@ async function main() {
       await stage.mount(page, "tab");
       await page.locator(".ui-psess-row").first().waitFor();
       await page.getByText("g-latitudee7470").first().waitFor();
+      // What did not finish stays closed until it is wanted.
+      const folded = page.locator(".ui-psess details");
+      assert.equal(await folded.getAttribute("open"), null);
+      await folded.locator("summary").click();
       const text = (await page.locator(".ui-psess").innerText()).replace(/\s+/g, " ");
       // This project's sessions only, the working one first.
-      assert.equal(await page.locator(".ui-psess-row").count(), 3);
+      assert.equal(await page.locator(".ui-psess-row").count(), 4);
       assert.doesNotMatch(text, /Another project/);
       assert.match(text, /Continuation slice 1 .*Working .*Grok · g-latitudee7470/);
       assert.match(
@@ -125,13 +140,14 @@ async function main() {
         /Dev Loki brief .*Ended · Stopped by Loki: it had stopped answering .*Claude Code · fable · Loki Cloud/,
       );
       assert.match(text, /Name sessions after their task .*Finished/);
+      assert.match(text, /Did not finish 1 .*Check the plan page .*stopped unexpectedly/);
       assert.doesNotMatch(text, /Your computer|This computer|engine/i);
       // A session that can be opened opens in the Terminal.
       assert.equal(
-        await page.locator("a.ui-psess-row").first().getAttribute("href"),
+        await page.locator(".ui-psess-row a").first().getAttribute("href"),
         "/terminal?source=machine&tab=loki~b",
       );
-      assert.deepEqual(await smallTapTargets(page, "a.ui-psess-row"), []);
+      assert.deepEqual(await smallTapTargets(page, ".ui-psess-row"), []);
       assert.ok(
         (await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -148,11 +164,11 @@ async function main() {
   } finally {
     await stage.close();
   }
-  const empty = await stageFor([sessions[3]]);
+  const empty = await stageFor([sessions[4]]);
   if (empty) {
     const page = await empty.page({ width: 390, height: 844, theme: "dark" });
     await empty.mount(page, "tab");
-    await page.getByText("No session has run for this project yet.").waitFor();
+    await page.getByText("No session has run for this project yet").waitFor();
     if (WALK_DIR)
       await page.screenshot({ path: path.join(WALK_DIR, "sessions-none-390-dark.png") });
     await empty.close();

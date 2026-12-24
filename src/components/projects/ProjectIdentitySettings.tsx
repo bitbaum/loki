@@ -26,13 +26,10 @@ export function ProjectIdentitySettings({
 }) {
   const router = useRouter();
   return (
-    <section className="ui-project-detail-block" aria-labelledby="project-description-title">
+    <section className="ui-project-detail-block" aria-label="About it">
       {/* No Name field: the project is renamed where its name stands, in the
           header (ProjectWorkspaceHeader) — two editors for one name was one
           too many. */}
-      <h2 id="project-description-title" className="ui-project-section-title">
-        About it
-      </h2>
       <DescriptionEditor
         value={description}
         editable={!readonly}
@@ -62,8 +59,7 @@ export function ProjectIdentitySettings({
         />
       </div>
       <p className="mt-2 text-sm text-text-tertiary">
-        How much of the setup is done — the brief, the code, the address, the plan. Not a test of
-        the site.
+        How much of the setup is done. It is not a test of the site.
       </p>
     </section>
   );

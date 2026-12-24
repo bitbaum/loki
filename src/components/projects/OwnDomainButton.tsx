@@ -62,7 +62,7 @@ export function OwnDomainButton({
       setReply(res.ok ? json : { ...json, error: json.error ?? "That did not work. Try again." });
       if (json.status === "attached" || json.status === "detached") router.refresh();
     } catch {
-      setReply({ error: "Network error — check your connection and try again." });
+      setReply({ error: "Network error. Check your connection and try again." });
     } finally {
       setBusy(null);
     }
@@ -158,7 +158,7 @@ export function OwnDomainButton({
                 >
                   {busy === "connect" ? (
                     <>
-                      <Loader2 className="ui-spinner" /> Connecting — up to a minute…
+                      <Loader2 className="ui-spinner" /> Connecting, up to a minute…
                     </>
                   ) : (
                     <>Connect {check.domain}</>
@@ -170,7 +170,7 @@ export function OwnDomainButton({
 
           {reply?.status === "attached" && reply.liveUrl && (
             <div className="ui-box-success">
-              Done — the site is at{" "}
+              Done: the site is at{" "}
               <a href={reply.liveUrl} target="_blank" rel="noreferrer" className="underline">
                 {reply.liveUrl}
               </a>

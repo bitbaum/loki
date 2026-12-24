@@ -118,7 +118,7 @@ check("a provider observed out of quota is excluded, and says so", () => {
   const options = rankProviders({
     current: "claude",
     order: ["codex", "grok"],
-    spent: { codex: "Codex hit a limit 5m ago — it may still be spent." },
+    spent: { codex: "Codex hit a limit 5m ago : it may still be spent." },
   });
   const codex = options.find((o) => o.id === "codex");
   assert.equal(codex?.usable, false);
@@ -324,7 +324,7 @@ check("a scoped answer names the machine it came from", () => {
     { channel: "cloud", observedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
     true,
   );
-  assert.match(cloud, /cloud runner/);
+  assert.match(cloud, /Loki Cloud/);
   assert.ok(
     !/the computer with Loki Desktop/.test(cloud),
     "the cloud answer must not name the laptop",
@@ -340,7 +340,7 @@ check("with no project named, the list is the union and says so", () => {
 // 2026-09-25: Cursor refused a loki run at 10:13:46 ("usage limit is
 // exhausted"); nine seconds later the next Implement launched Cursor again and
 // sat silent for ten minutes. The chooser knew; nothing asked it first.
-const CURSOR_SPENT = { cursor: "Cursor hit a limit 1m ago — it may still be spent." };
+const CURSOR_SPENT = { cursor: "Cursor hit a limit 1m ago : it may still be spent." };
 const rankFor = (
   preferred: string,
   spent: Record<string, string>,
@@ -384,7 +384,7 @@ check("the operator's own ranking decides where it goes", () => {
 check("an alternative that is itself spent or not installed is skipped", () => {
   const spent = {
     ...CURSOR_SPENT,
-    claude: "Claude Code hit a limit 5m ago — it may still be spent.",
+    claude: "Claude Code hit a limit 5m ago : it may still be spent.",
   };
   const out = routeAroundSpent({
     preferred: "cursor",
@@ -400,7 +400,7 @@ check("an alternative that is itself spent or not installed is skipped", () => {
 
 check("when nothing else can answer, it keeps the preferred agent rather than refusing", () => {
   const spent = Object.fromEntries(
-    AGENT_FALLBACK_ORDER.map((id) => [id, `${id} hit a limit 1m ago — it may still be spent.`]),
+    AGENT_FALLBACK_ORDER.map((id) => [id, `${id} hit a limit 1m ago : it may still be spent.`]),
   );
   const out = routeAroundSpent({ preferred: "cursor", spent, options: rankFor("cursor", spent) });
   assert.deepEqual(out, { agent: "cursor", rerouted: null });
@@ -414,12 +414,12 @@ check("an agent the runner does not have is routed to one it does, and says so",
     preferred: "grok",
     spent: {},
     options: rankFor("grok", {}, undefined, ["claude"]),
-    notInstalled: "Grok is not installed on the cloud runner",
+    notInstalled: "Grok is not installed on Loki Cloud",
   });
   assert.equal(out.agent, "claude");
   assert.ok(out.rerouted);
   assert.equal(out.rerouted.why, "not-installed");
-  assert.match(out.rerouted.because, /not installed on the cloud runner/);
+  assert.match(out.rerouted.because, /not installed on Loki Cloud/);
 });
 
 check("a spent reroute is marked spent", () => {
@@ -438,7 +438,7 @@ check(
       preferred: "grok",
       spent: {},
       options: rankFor("grok", {}, undefined, ["grok"]),
-      notInstalled: "Grok is not installed on the cloud runner",
+      notInstalled: "Grok is not installed on Loki Cloud",
     });
     assert.deepEqual(out, { agent: "grok", rerouted: null });
   },

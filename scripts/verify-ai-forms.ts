@@ -21,7 +21,15 @@ const complete = ({
   prompt: string;
   maxTokens: number;
   temperature: number;
-}) => callGroqText(prompt, { systemPrompt: system, maxTokens, temperature, timeoutMs: 30_000 });
+}) =>
+  callGroqText(prompt, {
+    systemPrompt: system,
+    maxTokens,
+    temperature,
+    timeoutMs: 30_000,
+    feature: "verify-ai-forms",
+    payer: "loki",
+  });
 
 let failures = 0;
 

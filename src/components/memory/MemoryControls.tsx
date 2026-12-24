@@ -104,7 +104,7 @@ export function ForgetAllMemory() {
       {/* "knowledge graph and RAG index" named two internals for one thing
           the reader knows by a different name: everything Loki remembers. */}
       <p className="text-sm text-status-negative">
-        Erase everything Loki remembers — every person, project and connection. No undo.
+        Erase everything Loki remembers: every person, project and connection. No undo.
       </p>
       <div className="flex items-center gap-2">
         <button onClick={forgetAll} disabled={busy} className="ui-btn-danger">

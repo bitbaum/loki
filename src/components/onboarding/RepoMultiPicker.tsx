@@ -63,7 +63,7 @@ export function RepoMultiPicker({ onSelectionChange, filter = "" }: Props) {
           <p className="ui-page-subtitle">No GitHub account linked yet.</p>
           <p className="ui-text-muted">
             Connect your GitHub here and you&apos;ll come right back to this page with your repos
-            listed — no need to sign out.
+            listed. No need to sign out.
           </p>
         </div>
         <LinkGithubButton callbackUrl="/control/import" />

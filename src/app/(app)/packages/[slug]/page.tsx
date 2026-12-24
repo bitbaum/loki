@@ -18,7 +18,7 @@ export const metadata = { title: "Package" };
 const LATEST_FROM: Record<LatestVersion["from"], string> = {
   npm: "from npm",
   github: "the highest release tag on GitHub",
-  register: "as fleet last recorded it — npm or GitHub did not answer just now",
+  register: "as fleet last recorded it, because npm or GitHub did not answer just now",
   none: "nobody could say just now",
 };
 

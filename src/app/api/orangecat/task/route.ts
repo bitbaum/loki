@@ -93,16 +93,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // The cloud runner is not every account's to use: the same check the
+  // Loki Cloud is not every account's to use: the same check the
   // transcript stream makes before it names that builder.
   if (builderChannel === "cloud") {
     const access = await getExecutionAccess(user.id);
     if (!access.cloudBuilderAllowed) {
       return NextResponse.json(
         {
-          error: "cloud runner not available",
+          error: "Loki Cloud not available",
           detail:
-            "The cloud runner is private for this account. Nothing was sent. Send the task without naming a builder.",
+            "Loki Cloud is private for this account. Nothing was sent. Send the task without naming a builder.",
         },
         { status: 403 },
       );

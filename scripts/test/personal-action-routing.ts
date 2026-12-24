@@ -59,7 +59,7 @@ async function main() {
   assert.equal(b.projectKey, "prodtest-bakery");
 
   // Asked for writing: answered in the chat, never built (2026-12-08 — this
-  // exact sentence was dispatched to OrangeCat's cloud runner on two engines).
+  // exact sentence was dispatched to OrangeCat's Loki Cloud on two engines).
   const writing = [
     "Write a three-sentence announcement, for OrangeCat users, that Loki now has paid plans with engine time included and that bringing your own key stays free.",
     "Draft a short post for prodtest-bakery about the new opening hours",

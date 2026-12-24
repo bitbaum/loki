@@ -120,7 +120,7 @@ export function KeysToggle({
       onClick={() => onOpenChange(!open)}
       aria-pressed={open}
       aria-label="Keys"
-      title="Arrows, Esc, Tab and Ctrl — the keys a phone keyboard lacks"
+      title="Arrows, Esc, Tab and Ctrl: the keys a phone keyboard lacks"
       className={floating ? "ui-term-keys-float" : open ? "ui-box-chip-active" : "ui-box-chip"}
     >
       <Keyboard className={floating ? "h-4.5 w-4.5" : "h-4 w-4"} aria-hidden="true" />

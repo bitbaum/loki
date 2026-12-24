@@ -10,6 +10,7 @@ import {
   avatarMenu,
   MOBILE_NAV_ITEMS,
   moreSheet,
+  pageNameOf,
   REDIRECTS,
   SIDEBAR_PLACES,
   tapsTo,
@@ -27,6 +28,13 @@ assert.deepEqual(
   ["Inbox", "Projects", "Terminal", "Loki"],
   "the phone's bottom bar, before More",
 );
+
+// A tab of a place carries the place's name, so no page draws a second title
+// under the bar's; a page of its own keeps its own.
+assert.equal(pageNameOf("/robots", "Robots"), "Compute");
+assert.equal(pageNameOf("/inbox/ideas", "Ideas"), "Inbox");
+assert.equal(pageNameOf("/memory", "Memory"), "Memory");
+assert.equal(pageNameOf("/robots/r1", "Roomba"), "Roomba");
 
 // ── One menu, one order ─────────────────────────────────────────────────────
 assert.deepEqual(

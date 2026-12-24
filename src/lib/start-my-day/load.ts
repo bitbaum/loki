@@ -70,7 +70,7 @@ export async function loadDayPlan(userId: string): Promise<DayPlan> {
         id: p.id,
         name: preferences.labels[p.id] || p.displayName,
         main: preferences.mainProjectIds.includes(p.id),
-        accessReason: p.canStart ? undefined : "View only — a builder or owner can start work",
+        accessReason: p.canStart ? undefined : "View only. A builder or owner can start work.",
         href: p.entityProjectId ? `${NAV.projects.href}/${p.entityProjectId}` : NAV.projects.href,
         runnable: Boolean(p.dirPath || coldStartWorkspaceDir(p.name, p.gitUrl)),
         paused: overrides.get(key) === "off",
@@ -87,8 +87,8 @@ export async function loadDayPlan(userId: string): Promise<DayPlan> {
       href: p.entityProjectId ? `${NAV.projects.href}/${p.entityProjectId}` : NAV.projects.href,
       main: preferences.mainProjectIds.includes(p.id),
       lastActiveAt: "",
-      why: p.canStart ? "" : "View only — a builder or owner can start work",
-      unavailable: p.canStart ? null : "View only — a builder or owner can start work",
+      why: p.canStart ? "" : "View only. A builder or owner can start work.",
+      unavailable: p.canStart ? null : "View only. A builder or owner can start work.",
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return {

@@ -143,8 +143,8 @@ export function autoSummary(view: Pick<RoutingView, "stance" | "picks">): string
   const heavy = by(view.stance === "thrifty" ? "standard" : "frontier");
   if (!light || !heavy) return null;
   return light === heavy
-    ? `Auto · ${view.stance} — every turn on ${light}`
-    : `Auto · ${view.stance} — light turns on ${light}, heavy ones on ${heavy}`;
+    ? `Auto · ${view.stance}: every turn on ${light}`
+    : `Auto · ${view.stance}: light turns on ${light}, heavy ones on ${heavy}`;
 }
 
 /**

@@ -182,7 +182,7 @@ export function AgentTokenSettings() {
       {revealed && (
         <div className="ui-callout-positive flex-col items-stretch gap-2">
           <p className="text-xs font-medium text-status-positive">
-            Token generated — copy it now. It won&apos;t be shown again.
+            Token generated. Copy it now. It won&apos;t be shown again.
           </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 break-all rounded-lg bg-surface-base px-3 py-2 font-mono text-xs text-text-primary">
@@ -219,7 +219,7 @@ export function AgentTokenSettings() {
                   const save = window.fleetRunner?.saveToken;
                   if (!save) {
                     setAutoPairError(
-                      "This Loki Desktop build is missing the saveToken IPC — update to v0.2+",
+                      "This version of Loki Desktop is too old for that. Update it.",
                     );
                     return;
                   }
@@ -301,7 +301,7 @@ export function AgentTokenSettings() {
                   {t.prefix && (
                     <code
                       className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-micro text-text-tertiary shrink-0"
-                      title="Token prefix — match this against the ck_… in your .env to identify the right token"
+                      title="Token prefix, to match against the ck_… in your .env"
                     >
                       {t.prefix}
                     </code>

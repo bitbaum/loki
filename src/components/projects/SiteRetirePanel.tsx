@@ -94,8 +94,8 @@ export function SiteRetirePanel({ projectId, liveUrl }: { projectId: string; liv
       if (confirm) {
         setDone(
           chosen.reversible
-            ? `Done — ${host} is being updated now. You can undo this from here whenever you like.`
-            : `Done — ${host} is being removed from the server now.`,
+            ? `Done: ${host} is being updated now. You can undo this from here whenever you like.`
+            : `Done: ${host} is being removed from the server now.`,
         );
         setPlan(null);
         setTyped("");
@@ -104,7 +104,7 @@ export function SiteRetirePanel({ projectId, liveUrl }: { projectId: string; liv
           mode: chosen.id,
           text:
             body.plan ??
-            `The server has not answered yet (command ${body.commandId.slice(0, 8)}). Its reply appears in Activity — nothing has happened.`,
+            `The server has not answered yet (command ${body.commandId.slice(0, 8)}). Its reply appears in Activity. Nothing has happened.`,
         });
       }
     } catch (e) {
@@ -134,7 +134,7 @@ export function SiteRetirePanel({ projectId, liveUrl }: { projectId: string; liv
           {/* Not "it is public right now": after taking it offline this panel
               is still here, and a line that asserts a state it cannot see
               would be wrong exactly when someone comes back to check. */}
-          <span className="font-mono text-text-secondary">{host}</span> — whether this address is
+          <span className="font-mono text-text-secondary">{host}</span>: whether this address is
           served, and by whom, is decided here. Deleting the project below does not change it.
         </p>
       </div>

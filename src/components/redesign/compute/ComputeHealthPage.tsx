@@ -47,7 +47,7 @@ export function ComputeHealthPage() {
   );
   const opened = machines.find((m) => keyOf(m) === openId) ?? null;
   return (
-    <PageLayout title="Health" subtitle="Disk, memory and swap, in plain words.">
+    <PageLayout title="Health">
       <div className="ui-compute">
         <div className="ui-compute-main flex flex-col gap-4">
           {machines.map((m) => (

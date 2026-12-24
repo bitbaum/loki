@@ -52,7 +52,7 @@ check("a healthy counter says what is left AND what happens after", () => {
 
 check("the last link in the chain does not imply a safety net it does not have", () => {
   const v = describeQuota(row(), { now: NOW, nextProvider: null });
-  assert.match(v.consequence, /last link/);
+  assert.match(v.consequence, /this is the last one/);
   assert.doesNotMatch(v.consequence, /moves to/);
 });
 
@@ -459,7 +459,7 @@ check("a chat model keeps answers", () => {
 
 // ── Say it once ─────────────────────────────────────────────────────────────
 check("a consequence repeated under itself is blanked, not printed five times", () => {
-  const last = "this is the last link — after it, answers wait for the reset";
+  const last = "this is the last one, after it answers wait for the reset";
   const rows = dedupeConsequences([
     { ...unknownQuota("a", "x"), consequence: last },
     { ...unknownQuota("b", "x"), consequence: last },

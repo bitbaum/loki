@@ -15,6 +15,8 @@ import { usableVisionChain } from "@/config/vision-models";
 import { HTTP_TIMEOUT_XL_MS } from "@/lib/constants/time";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota } from "@/lib/ai/record-quota";
+import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
+import { PICTURE_TOKENS_ESTIMATE } from "@/lib/feedback/verify-live-rules";
 
 export type VisionImage = { mimeType: string; dataBase64: string; name?: string };
 
@@ -37,12 +39,15 @@ export type VisionResult = { text: string; model: string };
  * model rate-limited", which are very different things to act on.
  */
 export async function analyzeImages(input: {
+  /** Whose free answers this reading comes out of (lib/ai-budget/payer). */
+  payer: AiPayer;
   prompt: string;
   images: VisionImage[];
   systemPrompt?: string;
   maxTokens?: number;
   timeoutMs?: number;
 }): Promise<VisionResult> {
+  await admitPayer(input.payer);
   const chain = usableVisionChain();
   if (chain.length === 0) {
     const error = new Error(
@@ -99,6 +104,11 @@ export async function analyzeImages(input: {
       // Recorded once per top-level call — a later link answering is the
       // fallback doing its job, not a health problem.
       recordAIHealthSuccess();
+      await chargePayer(input.payer, {
+        tokens: PICTURE_TOKENS_ESTIMATE * Math.min(input.images.length, MAX_IMAGES),
+        inputChars: 0,
+        maxTokens: 0,
+      });
       return { text, model: `${provider.id}/${model}` };
     } catch (e) {
       failures.push(`${model}: ${e instanceof Error ? e.message.slice(0, 60) : "error"}`);

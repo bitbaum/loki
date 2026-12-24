@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 
 const ARMED_MS = 4_000;
 
@@ -41,7 +41,10 @@ export function StopButton({
         : await postJson(`/api/control/commands/${commandId}/cancel`, {});
       const body = (await res.json().catch(() => ({}))) as { error?: string; note?: string };
       if (!res.ok) {
-        setSaid({ text: body.error ?? `Not stopped (HTTP ${res.status}).`, failed: true });
+        setSaid({
+          text: body.error ?? `It was not stopped. ${statusWords(res.status)}`,
+          failed: true,
+        });
         return;
       }
       if (body.note) setSaid({ text: body.note, failed: false });

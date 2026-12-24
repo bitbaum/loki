@@ -72,6 +72,6 @@ export const GLOSSARY: { term: string; meaning: string }[] = [
   },
   { term: "Pull request", meaning: "A proposed change, waiting to be accepted into main." },
   { term: "Check", meaning: "A robot builds the app and runs its tests on the proposed change." },
-  { term: "Merge", meaning: "Accept the change into main — the version that gets deployed." },
+  { term: "Merge", meaning: "Accept the change into main, the version that gets deployed." },
   { term: "Deploy", meaning: "Put main onto the server, so the website actually shows it." },
 ];

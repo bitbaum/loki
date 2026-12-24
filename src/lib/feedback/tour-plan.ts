@@ -92,7 +92,7 @@ export function fallbackTourSteps(input: TourInput): TourStep[] {
     steps.push({
       target: item.i,
       action: "point",
-      say: `Here — “${cut(item.text, 60)}” is where the change should show.`,
+      say: `Here “${cut(item.text, 60)}” is where the change should show.`,
     });
   }
   return steps;
@@ -221,7 +221,7 @@ export function buildTourBeats(story: TourStory): TourBeat[] {
     beats.push({
       chapter: TOUR_CHAPTER.ASKED,
       action: "say",
-      say: `You reported: “${asked}” It has been fixed — here is the change.`,
+      say: `You reported: “${asked}” It has been fixed. Here is the change.`,
       image: story.before,
     });
     beats.push(...live(TOUR_CHAPTER.SEE_IT));
@@ -262,8 +262,7 @@ export function buildTourBeats(story: TourStory): TourBeat[] {
       chapter: TOUR_CHAPTER.UNDER_HOOD,
       action: "say",
       say:
-        note.detail ??
-        "This change works behind the scenes — nothing on this page looks different.",
+        note.detail ?? "This change works behind the scenes. Nothing on this page looks different.",
     });
   } else {
     beats.push(...live(TOUR_CHAPTER.CHANGE));
@@ -280,7 +279,7 @@ export function buildTourBeats(story: TourStory): TourBeat[] {
     beats.push({
       chapter: TOUR_CHAPTER.CONSIDERED,
       action: "say",
-      say: alt.whyNot ? `${alt.option} — not chosen: ${alt.whyNot}` : alt.option,
+      say: alt.whyNot ? `${alt.option}, not chosen: ${alt.whyNot}` : alt.option,
     });
   }
   if (note?.next) beats.push({ chapter: TOUR_CHAPTER.NEXT, action: "say", say: note.next });
@@ -296,7 +295,7 @@ function tradeoffLine(note: FixNote | null): string | null {
   if (!note || (!note.downsides && !note.costs)) return null;
   const none = (v: string | null) => v === NOTE_NONE;
   if (none(note.downsides) && none(note.costs))
-    return "None — no downsides and no extra cost. The developer checked.";
+    return "None. No downsides and no extra cost. The developer checked.";
   const parts = [
     note.downsides && (none(note.downsides) ? "No downsides." : `Downside: ${note.downsides}`),
     note.costs && (none(note.costs) ? "No extra cost." : `Cost: ${note.costs}`),
@@ -313,8 +312,8 @@ function tradeoffLine(note: FixNote | null): string | null {
  */
 export function tourOutro(audience: TourAudience): string {
   if (audience === "reporter")
-    return "That's your fix, live. Thank you for reporting it — if it still isn't right, tell us the same way.";
-  if (audience === "viewer") return "That's the change, live on the site — made with Loki.";
+    return "That's your fix, live. Thank you for reporting it. If it still isn't right, tell us the same way.";
+  if (audience === "viewer") return "That's the change, live on the site, made with Loki.";
   return "That's the change, live on the site. Does it look right to you?";
 }
 

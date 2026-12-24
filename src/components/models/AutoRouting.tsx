@@ -208,7 +208,7 @@ export function AutoRouting({
           Prices are OpenRouter&apos;s quoted USD rates and the intelligence index is Artificial
           Analysis&apos; as OpenRouter relays it, read from its public catalogue
           {view.catalogReadAt === null
-            ? " — not read yet"
+            ? ": not read yet"
             : ` at ${new Date(view.catalogReadAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone })}`}
           . The AI company&apos;s own page has the price you are billed.
         </p>

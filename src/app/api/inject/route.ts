@@ -69,12 +69,6 @@ export async function POST(req: NextRequest) {
     dataOrResp;
   const { model, sessionId, priority } = dataOrResp;
   const title = dataOrResp.title ?? dataOrResp.name;
-  // Screenshots become text before anything downstream sees the prompt, so the
-  // agent, prompt history and Activity all record the same instruction.
-  const customPrompt = dataOrResp.customPrompt
-    ? await foldAttachmentsIntoPrompt(dataOrResp.customPrompt, attachments)
-    : dataOrResp.customPrompt;
-
   const actor = await getApiActor();
   const userId = actor?.userId ?? null;
   if (!userId) {
@@ -93,14 +87,21 @@ export async function POST(req: NextRequest) {
         tab,
         adapter: adapter ?? "claude",
         hasPromptKey: !!promptKey,
-        hasCustomPrompt: !!customPrompt,
-        customPromptLen: customPrompt?.length ?? 0,
+        hasCustomPrompt: !!dataOrResp.customPrompt,
+        customPromptLen: dataOrResp.customPrompt?.length ?? 0,
         userAgent: req.headers.get("user-agent")?.slice(0, 200) ?? null,
         referer: req.headers.get("referer") ?? null,
       },
     });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Screenshots become text before anything downstream sees the prompt, so the
+  // agent, prompt history and Activity all record the same instruction. After
+  // the account is known: a model reads them, and that account pays.
+  const customPrompt = dataOrResp.customPrompt
+    ? await foldAttachmentsIntoPrompt(userId, dataOrResp.customPrompt, attachments)
+    : dataOrResp.customPrompt;
 
   // A person clicked Send and may well close the tab — announce the outcome.
   // A Bearer token is a runner or a scheduled loop, and announcing every one of

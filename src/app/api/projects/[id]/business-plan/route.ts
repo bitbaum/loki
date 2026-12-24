@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
 import { readIdParam } from "@/lib/api/route-helpers";
 import { generateBusinessPlan } from "@/lib/business-plan";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 // Generate (or iterate) the project's living business plan. Folds in the
 // profile, sibling projects, and recent agent activity; persists the plan +
@@ -19,6 +20,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     if (result === null) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ ok: true, plan: result.plan, actions: result.actions });
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return NextResponse.json({ error: spent }, { status: 429 });
     return NextResponse.json(
       {
         error: "Plan generation failed — try again in a moment.",

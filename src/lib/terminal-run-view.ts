@@ -58,7 +58,7 @@ export function presentTerminalRun(
   pty: TerminalPtyState,
 ): TerminalRunPresentation {
   // The run ledger says "queued" while this tab's session is on the screen
-  // and answering: the panel read "Queued for a runner" under "Cloud runner
+  // and answering: the panel read "Queued for a runner" under "Loki Cloud
   // online" beside a live agent (owner, 2026-12-05). The ledger's row is the
   // project's NEXT task; the session in this tab is open. One status model
   // (lib/execution-status sessionStateOf): queued is impossible while live.
@@ -124,7 +124,7 @@ export function nextActionForWork(work: FeedbackWorkView, quotaDeath = false): s
   // that sentence went stale the moment the chooser started filtering to the
   // ones actually installed — the prose promised Cursor while the button below
   // it said Cursor was not installed.
-  if (quotaDeath) return "Quota empty — switch to an AI tool that still has some.";
+  if (quotaDeath) return "Quota empty. Switch to an AI tool that still has some.";
   if (work.queueReason) return work.queueReason;
   if (work.detail) return work.detail;
   if (work.phase === FEEDBACK_WORK_PHASE.WORKING) return WORKING_NEXT_ACTION;

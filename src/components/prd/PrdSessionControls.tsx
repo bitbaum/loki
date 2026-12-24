@@ -17,11 +17,14 @@ import { GO_ON_NOTE, PAUSE_NOTE, PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/li
  */
 export function PrdSessionControls({
   tab,
+  channel = null,
   href,
   paused = false,
   canPause = true,
 }: {
   tab: string;
+  /** The machine it is on, when known. */
+  channel?: string | null;
   /** The session's own terminal, on its machine. */
   href: string;
   /** Only a build Loki started can be paused: the pause is kept on its run. */
@@ -46,7 +49,11 @@ export function PrdSessionControls({
   const send = async (words: string, what: string) => {
     setState({ kind: "sending" });
     try {
-      const res = await postJson("/api/control/tab-inject", { tab, prompt: words });
+      const res = await postJson("/api/control/tab-inject", {
+        tab,
+        prompt: words,
+        ...(channel ? { channel } : {}),
+      });
       const body = (await res.json().catch(() => null)) as {
         error?: string;
         commandId?: string;
@@ -190,10 +197,12 @@ export function PrdPauseAll({
       } | null;
       if (!res.ok) return setState({ failed: body?.error ?? copy.pauseFailed });
       const prompt = paused ? GO_ON_NOTE : PAUSE_NOTE;
-      await Promise.all(
+      const told = await Promise.all(
         (body?.tabs ?? []).map((tab) => postJson("/api/control/tab-inject", { tab, prompt })),
       );
-      setState({ said: paused ? copy.allGoOn : copy.allPaused });
+      // The pause is kept either way; a session that could not be told is said.
+      if (told.some((r) => !r.ok)) setState({ failed: copy.someNotTold });
+      else setState({ said: paused ? copy.allGoOn : copy.allPaused });
       onChanged?.();
     } catch {
       setState({ failed: copy.pauseFailed });

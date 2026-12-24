@@ -3,7 +3,7 @@
 import { WhereFrom } from "@/components/ui/where-from";
 import type { NumberSourceId } from "@/config/number-sources";
 import { meterTone } from "@/lib/compute/page-now";
-import { cn } from "@/lib/utils";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 /** A labelled reading with its unit and a bar. Warns at 80% used. */
 export function ComputeMeter({
@@ -34,25 +34,17 @@ export function ComputeMeter({
       ) : (
         <span className="truncate text-sm text-text-tertiary">Not reported</span>
       )}
-      <span
-        className={cn("ui-mrow-bar", used === null && "ui-mrow-bar-missing")}
-        role={used === null ? undefined : "meter"}
-        aria-label={used === null ? undefined : `${label} used`}
-        aria-valuemin={used === null ? undefined : 0}
-        aria-valuemax={used === null ? undefined : 100}
-        aria-valuenow={used === null ? undefined : Math.round(used * 100)}
-      >
-        {used !== null && (
-          <span
-            className={cn(
-              "ui-mrow-bar-fill",
-              tone === "warn" && "ui-mrow-bar-warn",
-              tone === "bad" && "ui-mrow-bar-bad",
-            )}
-            style={{ inlineSize: `${Math.min(100, Math.max(2, Math.round(used * 100)))}%` }}
-          />
-        )}
-      </span>
+      {used === null ? (
+        <span className="ui-mrow-bar ui-mrow-bar-missing" />
+      ) : (
+        <ProgressBar
+          label={`${label} used`}
+          className="ui-mrow-bar"
+          value={used * 100}
+          minPercent={2}
+          tone={tone === "neutral" ? "neutral" : "warning"}
+        />
+      )}
     </span>
   );
 }

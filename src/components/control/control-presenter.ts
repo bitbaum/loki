@@ -85,7 +85,7 @@ export function isCurrentPromptStale(project: ProjectState, nowS: number): boole
   // real /proc scan backs `agentRunning` here — it is authoritative. We wait
   // out AGENT_ABSENT_GRACE_S first so a freshly-dispatched prompt isn't killed
   // before its agent has had time to appear in /proc. Sentinels held by the
-  // cloud runner (source "runner") are intentionally exempt: there is no local
+  // Loki Cloud (source "runner") are intentionally exempt: there is no local
   // /proc scan to trust, and the runner clears its own sentinel. This is the
   // fix for the stale "Working 20m" on an idle shell where a queued/never-
   // delivered dispatch left an "inject" sentinel with no agent behind it.
@@ -379,7 +379,7 @@ export function deriveFleetPulse(input: {
       return {
         key: "stalled",
         label: "Waiting for this computer",
-        detail: `${n} dispatch${plural} queued ${mins}m for this computer${who}, which is offline. The cloud runner is online and can take it now.`,
+        detail: `${n} dispatch${plural} queued ${mins}m for this computer${who}, which is offline. Loki Cloud is online and can take it now.`,
         action: "run_in_cloud",
       };
     }
@@ -391,12 +391,12 @@ export function deriveFleetPulse(input: {
     const holder =
       (stall.cloudQueued ?? 0) > 0 && (stall.localQueued ?? 0) === 0
         ? input.cloudOnline === false
-          ? "for the cloud runner, which is offline"
-          : "for the cloud runner, which is connected but has not picked " + them + " up"
+          ? "for Loki Cloud, which is offline"
+          : "for Loki Cloud, which is connected but has not picked " + them + " up"
         : (stall.localQueued ?? 0) > 0 && (stall.cloudQueued ?? 0) === 0
           ? input.localOnline
             ? "for this computer, which is connected but has not picked " + them + " up"
-            : "for this computer, which is offline — and so is the cloud runner"
+            : "for this computer, which is offline, and so is Loki Cloud"
           : "and no runner has picked " + them + " up";
     return {
       key: "stalled",
@@ -417,7 +417,7 @@ export function deriveFleetPulse(input: {
       label: "Building",
       detail:
         stalling >= 2
-          ? `Working now — but the last run on ${stalling} project${stalling === 1 ? "" : "s"} only got part-way. Worth checking what it left behind.`
+          ? `Working now, but the last run on ${stalling} project${stalling === 1 ? "" : "s"} only got part-way. Worth checking what it left behind.`
           : null,
     };
   }
@@ -461,7 +461,7 @@ export function deriveFleetPulse(input: {
     return {
       key: "partial",
       label: "Half-finished",
-      detail: `The last run on ${partial} project${partial === 1 ? "" : "s"} stopped part-way — it delivered something, but not what was asked. Open the project to see what is missing.`,
+      detail: `The last run on ${partial} project${partial === 1 ? "" : "s"} stopped part-way. It delivered something, but not what was asked. Open the project to see what is missing.`,
     };
   }
   if ((input.waitingCount ?? 0) > 0) {
@@ -469,7 +469,7 @@ export function deriveFleetPulse(input: {
     return {
       key: "waiting",
       label: "Waiting on you",
-      detail: `${n} project${n === 1 ? "" : "s"} awaiting your input — autopilot doesn't interrupt a session that's waiting on you.`,
+      detail: `${n} project${n === 1 ? "" : "s"} awaiting your input. Autopilot doesn't interrupt a session that's waiting on you.`,
     };
   }
   // Ranked LAST among the states that say something is up, and deliberately so:
@@ -486,7 +486,7 @@ export function deriveFleetPulse(input: {
         // The queue renders directly ABOVE this card, titled "To review". This
         // used to send the reader to a "Needs you" panel "below" — wrong name,
         // wrong direction, restating the list they had just scrolled past.
-        `No agent is blocked — ${inbox.count} small thing${inbox.count === 1 ? "" : "s"} ` +
+        `No agent is blocked: ${inbox.count} small thing${inbox.count === 1 ? "" : "s"} ` +
         `in “${NEEDS_YOU_LABELS.review}” above.`,
     };
   }
@@ -497,7 +497,7 @@ export function deriveFleetPulse(input: {
       detail: "Couldn’t read the review queue, so this is not a claim that nothing needs you.",
     };
   }
-  return { key: "waiting", label: "Idle — nothing queued", detail: null };
+  return { key: "waiting", label: "Idle, nothing queued", detail: null };
 }
 
 export type AttentionItem = {
@@ -587,7 +587,7 @@ export function getTabActivityText(
   // into the UI as "Saved handoff: ..." prefixes that exposed internal agent
   // bookkeeping to the user. Activity text is the running prompt's label
   // only; handoff content belongs in a per-project expand/tooltip.
-  if (!project) return "Tab open — not registered in fleet";
+  if (!project) return "Tab open, not registered in fleet";
   if (display?.isRunning && project.currentPrompt?.label) {
     return project.currentPrompt.label;
   }
@@ -755,7 +755,7 @@ export function getProjectDisplayState(
     };
   }
   // Track active work from a fresh current-prompt sentinel. Do not require
-  // agentRunning — cloud runner may hold a Loki-dispatched prompt while
+  // agentRunning — Loki Cloud may hold a Loki-dispatched prompt while
   // /proc scan misses Cursor Agent or IDE-side Composer activity.
   const stale = isCurrentPromptStale(project, nowS);
   const currentPrompt = project.currentPrompt && !stale ? project.currentPrompt : null;

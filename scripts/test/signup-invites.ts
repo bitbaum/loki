@@ -535,15 +535,18 @@ async function main() {
 
   // ── The invitations API ────────────────────────────────────────────────
   const src = readFileSync("src/app/api/invitations/route.ts", "utf8");
+  // Making and mailing one is lib/auth/invite-wave; the route only calls it.
+  const send = readFileSync("src/lib/auth/invite-wave.ts", "utf8");
   await check("invitations API: operator only (isOperatorId on every method)", () => {
     assert.match(src, /if \(!isOperatorId\(userId\)\)/);
     for (const m of ["GET", "POST", "PATCH"])
       assert.match(src, new RegExp(`export async function ${m}[\\s\\S]*?await operatorOnly\\(\\)`));
   });
   await check("invitations API: the link is mailed, never in the answer", () => {
-    assert.match(src, /sendEmail\(body\.email/);
-    assert.match(src, /return NextResponse\.json\(invitation, \{ status: 201 \}\)/);
-    assert.doesNotMatch(src, /rawToken[^\n]*NextResponse\.json/);
+    assert.match(send, /sendEmail\(email/);
+    assert.match(send, /return \{ ok: true, invitation \}/);
+    assert.match(src, /NextResponse\.json\(made\.invitation, \{ status: 201 \}\)/);
+    assert.doesNotMatch(src, /rawToken/);
     const q = readFileSync("src/db/queries/invitations.ts", "utf8");
     assert.doesNotMatch(
       q.match(/const viewColumns = \{[\s\S]*?\};/)![0],
@@ -554,7 +557,7 @@ async function main() {
   await check(
     "invitations API: creation is rate-limited in the database; an address is required",
     () => {
-      assert.match(src, /hitActionRateLimit\(\s*inviteCreateRateKey\(userId\)/);
+      assert.match(send, /hitActionRateLimit\(\s*inviteCreateRateKey\(operatorId\)/);
       assert.match(src, /email: z\.string\(\)\.trim\(\)\.toLowerCase\(\)\.email\(\)/);
     },
   );

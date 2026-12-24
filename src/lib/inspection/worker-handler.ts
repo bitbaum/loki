@@ -98,6 +98,7 @@ export async function handleReviewWorker(
       }
       try {
         const result = await analyzeImages({
+          payer: "caller-books",
           prompt: `Review this viewport of ${event.frame.url}, width ${event.frame.width}, scroll ${event.frame.scrollY}.`,
           images: [{ mimeType: "image/jpeg", dataBase64: event.frame.image.split(",")[1]! }],
           systemPrompt: REVIEW_VISION_SYSTEM,

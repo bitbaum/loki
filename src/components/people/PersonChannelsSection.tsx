@@ -57,11 +57,11 @@ export function ChannelsSection({
         delete next[key];
         onUpdate(next);
       } else {
-        setSaveError("Failed to remove — try again");
+        setSaveError("Failed to remove. Try again.");
         setTimeout(() => setSaveError(null), TOAST_SHORT_MS);
       }
     } catch {
-      setSaveError("Network error — try again");
+      setSaveError("Network error. Try again.");
       setTimeout(() => setSaveError(null), TOAST_SHORT_MS);
     } finally {
       setDeletingKey(null);

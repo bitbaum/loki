@@ -50,6 +50,7 @@ export function TerminalSessionMiss({
    *  stayed "open" and a refresh attached to it again. */
   sessions?: readonly {
     tab: string | null;
+    machine?: string;
     projectKey?: string;
     title?: string | null;
     folder?: string | null;
@@ -177,6 +178,7 @@ export function TerminalSessionMiss({
             setResumeNote(null);
             void resumeSession({
               tab: match.tab,
+              machine: match.machine,
               projectKey: match.projectKey ?? projectKey,
               title: match.title ?? null,
               folder: match.folder ?? null,
@@ -229,7 +231,7 @@ function KickoffInProgress({ run, tab }: { run: KickoffRun; tab: string }) {
   } else {
     title = "The agent has not been started";
     body = run.interrupted
-      ? "Loki restarted mid-setup. Everything done so far is saved — open the project to pick up where it left off."
+      ? "Loki restarted mid-setup. Everything done so far is saved. Open the project to pick up where it left off."
       : "A setup step did not complete. The project page says which one and has Try again.";
   }
 

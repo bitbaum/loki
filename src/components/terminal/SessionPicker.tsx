@@ -72,7 +72,7 @@ export function SessionPicker({
             <span className="min-w-0 flex-1 text-left">
               Keys
               <span className="block text-micro text-text-muted">
-                Arrows, Esc, Tab, Ctrl — what a phone keyboard lacks.
+                Arrows, Esc, Tab, Ctrl: what a phone keyboard lacks.
               </span>
             </span>
           </button>
@@ -86,7 +86,7 @@ export function SessionPicker({
               <span className="block text-micro text-text-muted">
                 {feedbackEmpty
                   ? "Loki holds none yet."
-                  : "From Loki — the agent cannot see them otherwise."}
+                  : "From Loki, the agent cannot see them otherwise."}
               </span>
             </span>
           </button>

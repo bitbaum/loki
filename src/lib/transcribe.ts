@@ -94,8 +94,7 @@ function groqFailure(err: unknown): TranscribeAttempt {
       ok: false,
       recoverable: true,
       status: 502,
-      error:
-        "Groq API key invalid — rotate it at https://console.groq.com and update GROQ_API_KEY.",
+      error: "Groq API key invalid: rotate it at https://console.groq.com and update GROQ_API_KEY.",
       detail: msg,
     };
   }
@@ -174,7 +173,7 @@ async function transcribeLong(buf: Buffer): Promise<TranscribeAttempt> {
         status: missing ? 503 : 422,
         error: missing
           ? "This recording is too large to send directly and this server cannot compress it (no ffmpeg)."
-          : "Could not decode this recording — the file may be corrupt or not audio.",
+          : "Could not decode this recording. The file may be corrupt or not audio.",
         detail: e.stderr?.trim() || e.message,
       };
     }

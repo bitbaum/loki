@@ -56,9 +56,11 @@ assert.equal(lands("/chat"), "/loki");
 assert.equal(lands("/home"), "/inbox");
 assert.equal(lands("/control"), "/inbox");
 assert.equal(lands("/welcome"), "/onboarding");
+assert.equal(lands("/control/workspace"), "/terminal");
 // An address that still has its own page is left alone (its redirect waits).
-const waiting = REDIRECTS.find((row) => row.waitsFor)!;
-assert.equal(lands(waiting.from), waiting.from);
+for (const waiting of REDIRECTS.filter((row) => row.waitsFor)) {
+  assert.equal(lands(waiting.from), waiting.from);
+}
 
 // The old spellings are served as addresses too, and none hops twice.
 for (const from of ["/chat", "/login", "/signin", "/signup", "/register", "/welcome"]) {

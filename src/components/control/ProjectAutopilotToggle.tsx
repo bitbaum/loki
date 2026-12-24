@@ -18,7 +18,7 @@
 import { useProjectAutopilot } from "@/hooks/use-project-autopilot";
 import { useState } from "react";
 import { Loader2, Pause, Play } from "lucide-react";
-import { patchJson } from "@/lib/api/fetch";
+import { patchJson, statusWords } from "@/lib/api/fetch";
 import { LOKI_REFRESH_EVENT } from "@/lib/client-events";
 import type { AutoInjectMode } from "@/config/beacon";
 import { cn } from "@/lib/utils";
@@ -74,7 +74,7 @@ export function ProjectAutopilotToggle({
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? `HTTP ${res.status}`);
+        setError(body.error ?? statusWords(res.status));
         setLocalOverride(previous);
         onOverrideChange?.(previous);
         return;

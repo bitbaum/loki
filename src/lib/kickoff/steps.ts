@@ -5,7 +5,7 @@ import { z } from "zod";
 import { upsertWidgetToken } from "@/db/queries/widget-tokens";
 import { appUrl } from "@/lib/email";
 import { planSiteCd } from "@/lib/site-cd";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
 import { isSiteOperator } from "@/db/queries/users";
 import {
@@ -45,6 +45,7 @@ import {
   PROVISION_TEMPLATE_IDS,
   inferProvisionTemplate,
 } from "@/config/project-templates";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 import { extractProjectProfile, applyProjectProfile, extractRoadmap } from "@/lib/project-brief";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
 import { pastedText } from "@/lib/api/pasted-text";
@@ -88,7 +89,7 @@ const json = (body: Record<string, unknown>, status = 200): StepResult => ({ sta
 // ── brief: free-form text → saved description + model-filled profile ─────────
 
 export const BriefBody = z.object({
-  text: pastedText("Tell us a bit more — at least a sentence."),
+  text: pastedText("Tell us a bit more, at least a sentence."),
   // Defaults to false so kickoff can fill attrs from the brief. Description is
   // always the operator's exact text (see below) — onlyMissing still protects
   // attrs the health worklist must not overwrite.
@@ -118,7 +119,7 @@ export async function briefStep(
 
   let profile;
   try {
-    profile = await extractProjectProfile(project.name, input.text);
+    profile = await extractProjectProfile(userId, project.name, input.text);
   } catch (e) {
     console.error("[brief] profile extraction failed:", e instanceof Error ? e.message : e);
     return json(
@@ -148,7 +149,7 @@ export async function briefStep(
     return json(
       {
         error: input.onlyMissing
-          ? "Nothing to fill — every field the brief could answer is already written."
+          ? "Nothing to fill. Every field the brief could answer is already written."
           : "The text didn't contain anything to fill the profile with.",
       },
       422,
@@ -160,7 +161,7 @@ export async function briefStep(
 // ── roadmap: spec → milestones created as project goals ──────────────────────
 
 export const RoadmapBody = z.object({
-  text: pastedText("Paste the spec — at least a sentence."),
+  text: pastedText("Paste the spec, at least a sentence."),
 });
 
 export async function roadmapStep(
@@ -173,8 +174,10 @@ export async function roadmapStep(
 
   let roadmap;
   try {
-    roadmap = await extractRoadmap(project.name, input.text);
+    roadmap = await extractRoadmap(userId, project.name, input.text);
   } catch (e) {
+    const spent = aiShareSpent(e);
+    if (spent) return json({ error: spent }, 429);
     return json(
       {
         error: "Could not extract a roadmap from that text. Try again in a moment.",
@@ -279,9 +282,7 @@ export async function provisionStep(
   const upBefore = await getUserProjectByEntityId(userId, id);
   const gitUrlBefore = project.gitUrl ?? upBefore?.gitUrl ?? null;
   const write = await getRepoWriteToken(userId, {
-    lokiKept:
-      gitUrlBefore !== null &&
-      lokiKeepsCode({ gitUrl: gitUrlBefore, codeCustody: upBefore?.codeCustody ?? null }),
+    lokiKept: lokiKeepsRepo(gitUrlBefore, upBefore),
   });
   if (!write) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
@@ -325,7 +326,7 @@ export async function provisionStep(
       ? !(await repoHasStarterFiles(token, linked.owner, linked.repo, template))
       : false;
   if (project.gitUrl && !reseed) {
-    return json({ error: "Already provisioned — this project already has a repo linked." }, 409);
+    return json({ error: "Already provisioned. This project already has a repo linked." }, 409);
   }
 
   // The starter carries its own project-scoped feedback embed from first ship.
@@ -475,19 +476,23 @@ export async function registerCdStep(
   // (the provision step reads both the same way).
   const gitUrl = project.gitUrl ?? up?.gitUrl ?? null;
   if (!gitUrl) {
-    return json({ error: "No repository linked — provision a repo first." }, 400);
+    return json({ error: "No repository yet. Create one first." }, 400);
   }
 
   const parsed = parseGithubRepoUrl(gitUrl);
   if (!parsed) {
-    return json({ error: "Linked repo is not a GitHub URL — cannot register bitbaum CD." }, 400);
+    return json(
+      { error: "The linked repository is not on GitHub, so Loki cannot put its website online." },
+      400,
+    );
   }
 
   if (!up) {
-    return json({ error: "No user_projects row for this entity — cannot record liveUrl." }, 400);
+    return json({ error: "This project has no settings to save the website address in." }, 400);
   }
 
-  const token = (await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(up) }))?.token ?? null;
+  const token =
+    (await getRepoWriteToken(userId, { lokiKept: lokiKeepsRepo(gitUrl, up) }))?.token ?? null;
   if (!token) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
   }

@@ -15,11 +15,10 @@ import { readJsonBody, jsonOk, jsonError, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { denyDemoInHandler } from "@/lib/demo-guard";
 import { getUserById, isSiteOperator, updateUserBilling } from "@/db/queries/users";
-import { recordOcBillingGrant } from "@/db/queries/billing-grants";
+import { grantPass, MANUAL_GRANT_PREFIX } from "@/lib/billing/grant-pass";
 import { logDebug } from "@/db/queries/debug-logs";
 import { PLAN_VALUES } from "@/db/schema/users";
-import { DAY_MS } from "@/lib/constants/time";
-import { endPlanEngine, grantPlanEngine } from "@/lib/plan-engine/grant";
+import { endPlanEngine } from "@/lib/plan-engine/grant";
 
 const Body = z.object({
   userId: z.string().uuid(),
@@ -64,27 +63,19 @@ export async function POST(req: NextRequest) {
     return jsonOk({ plan: "free", expiresAt: null });
   }
 
-  // Extending a live pass counts from its current end, not from today.
-  const base =
-    user.plan === plan && user.planExpiresAt && user.planExpiresAt.getTime() > Date.now()
-      ? user.planExpiresAt.getTime()
-      : Date.now();
-  const expiresAt = new Date(base + days * DAY_MS);
-  const externalId = `manual:${crypto.randomUUID()}`;
-  await recordOcBillingGrant({
+  // The same path a settled payment takes (lib/billing/grant-pass): extending
+  // a live pass counts from its current end, and the form says whether the AI
+  // time could be given.
+  const granted = await grantPass({
     userId,
-    externalId,
+    externalId: `${MANUAL_GRANT_PREFIX}${crypto.randomUUID()}`,
     plan,
     periodDays: days,
-    expiresAt,
     amountBtc: null,
+    engineWanted: engine,
   });
-  await updateUserBilling(userId, { plan, planStatus: "active", planExpiresAt: expiresAt });
-  // Never fails the grant: the plan is recorded either way, and the form says
-  // which of the two happened.
-  const key = engine
-    ? await grantPlanEngine({ userId, plan, grantId: externalId, expiresAt })
-    : null;
+  if (!granted) return jsonError("The plan could not be granted. Try again.", 500);
+  const { expiresAt, engine: key } = granted;
   const engineNote = !key
     ? null
     : key.ok

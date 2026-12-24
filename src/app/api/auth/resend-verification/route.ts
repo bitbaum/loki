@@ -3,6 +3,7 @@ import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { getUserByEmail } from "@/db/queries/users";
 import { createEmailVerificationToken } from "@/db/queries/emailVerification";
 import { sendEmailFire, verifyEmailTemplate, appUrl } from "@/lib/email";
+import { mayMail } from "@/lib/auth/mail-allowance";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { RATE_LIMIT_WINDOW_SHORT_MS } from "@/lib/constants/time";
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
   // Always return 200 — don't reveal whether the account exists
   const user = await getUserByEmail(email);
   if (!user || user.emailVerified) return NextResponse.json({ ok: true });
+  if (!(await mayMail("verify", email))) return NextResponse.json({ ok: true });
 
   try {
     const token = await createEmailVerificationToken(user.id);

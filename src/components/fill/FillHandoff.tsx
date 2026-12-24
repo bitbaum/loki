@@ -91,7 +91,7 @@ export function FillHandoff({
       tone: "info",
       text:
         where === "here" && filler === "extension"
-          ? `Opened ${task.host} in a new tab. Loki is filling it — check it, then press ${button}. If it asks you to sign in, sign in; Loki carries on.`
+          ? `Opened ${task.host} in a new tab. Loki is filling it. Check it, then press ${button}. If it asks you to sign in, sign in; Loki carries on.`
           : filler === "fleet-runner"
             ? `Opening in Loki's browser window. Check it, then press ${button}.`
             : `Sent to Loki Desktop on your computer. It opens filled, waiting for you to press ${button}.`,
@@ -160,7 +160,7 @@ export function FillHandoff({
           <div className="mt-6 border-t border-border-subtle pt-4">
             <p className="text-sm md:text-base font-medium">Want Loki to fill it right here?</p>
             <p className="text-xs md:text-sm text-text-secondary mt-1">
-              A web page can&apos;t type into another site — browsers forbid it, so no site can fill
+              A web page can&apos;t type into another site. Browsers forbid it, so no site can fill
               your bank&apos;s forms. The Loki extension for Firefox (Android and desktop) can, and
               stops at the final button the same way.
               {BROWSER_EXTENSION_LISTING_URL

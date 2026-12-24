@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { FetchErrorState } from "@/components/ui/fetch-error-state";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import {
   type FlightItem,
   type InFlight,
@@ -55,7 +55,7 @@ export function InFlightBoard() {
     try {
       const res = await fetch(`/api/in-flight${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(body?.error ?? statusWords(res.status));
       setData(body as InFlight);
       setError(null);
       // A stale answer (served at once while the server re-reads) is followed
@@ -655,7 +655,7 @@ function explain(i: FlightItem): string {
     case "green":
       return "All checks passed. Merging it is the only step left before it can go live.";
     case "no_checks":
-      return "This repository runs no automatic checks, so nothing stands in the way — and nothing tested it either.";
+      return "This repository runs no automatic checks, so nothing stands in the way, and nothing tested it either.";
     case "behind_live":
       return i.detail ?? "Main has changes the site does not serve yet.";
   }
@@ -679,11 +679,11 @@ async function dispatch(
       ok: true,
       message:
         body.mode === "queued"
-          ? "Queued — it starts when a builder is free."
+          ? "Queued. It starts when a builder is free."
           : "An agent is on it. Its result shows up in the Inbox.",
     };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Could not send it" };
+  } catch {
+    return { ok: false, message: "Not sent. Check your connection and try again." };
   }
 }
 

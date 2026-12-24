@@ -97,6 +97,7 @@ export async function generateDigest({
   });
   const markdown = await callGroqText(userPrompt, {
     feature: "activity-digest",
+    payer: { userId },
     systemPrompt: DIGEST_SYSTEM_PROMPT,
     maxTokens: 900,
     temperature: 0.3,

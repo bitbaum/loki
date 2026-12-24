@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MessageCircle, X, Check, Loader2, Search } from "lucide-react";
 import { CHANNEL_NAMES } from "@/config/channels";
-import { getJson, postJson, throwApiError } from "@/lib/api/fetch";
+import { getJson, postJson, throwApiError, ApiStatusError } from "@/lib/api/fetch";
 import { toLocalDateStr } from "@/lib/dates";
 import { INTERACTION_DIRECTION, SORT_MODE } from "@/lib/constants/statuses";
 
@@ -59,7 +59,7 @@ export function LogConversationButton() {
         if ((err as { name?: string }).name === "AbortError") return;
         // The private zone is locked: People answers 403, and "No results"
         // was a wrong answer with no way forward (2026-11-12).
-        if (err instanceof Error && err.message === "HTTP 403") {
+        if (err instanceof ApiStatusError && err.status === 403) {
           setResults([]);
           setLocked(true);
           return;

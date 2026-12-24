@@ -37,7 +37,7 @@ export function attentionWords(input: AttentionWordsInput): string {
   if (input.blockReason?.trim()) return `Stuck: ${firstSentence(input.blockReason)}`;
   // "Nothing queued" is the agent saying there is no next step — not a step.
   const said = input.next?.trim() ?? "";
-  const next = said && !/^nothing\b/i.test(said) ? ` — next: ${firstSentence(said)}` : "";
+  const next = said && !/^nothing\b/i.test(said) ? `. Next: ${firstSentence(said)}` : "";
   switch (input.outcome) {
     case "failed":
       return `The last run failed${next}`;
