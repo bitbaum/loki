@@ -229,15 +229,13 @@ async function gatherFacts(userId: string, now: number, { strangers = true } = {
 type Facts = Awaited<ReturnType<typeof gatherFacts>>;
 
 async function stampSiteRead(projectId: string, at: Date) {
-  const [row] = await db
-    .select({ metadata: entities.metadata })
-    .from(entities)
-    .where(eq(entities.id, projectId))
-    .limit(1);
+  // Merged in the database: reading the whole of `metadata` and writing it back
+  // would undo anything recorded in between (a site just closed, say).
+  const patch = JSON.stringify({ lastSiteReadAt: at.toISOString() });
   await db
     .update(entities)
     .set({
-      metadata: { ...(row?.metadata ?? {}), lastSiteReadAt: at.toISOString() },
+      metadata: sql`coalesce(${entities.metadata}, '{}'::jsonb) || ${patch}::jsonb`,
       updatedAt: at,
     })
     .where(eq(entities.id, projectId));

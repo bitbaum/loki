@@ -16,12 +16,27 @@ export function hasPlaceForCode(p: { dirPath?: string | null; gitUrl?: string | 
 /** The code a refused dispatch carries, for a caller that offers its own next step. */
 export const NO_PLACE_FOR_CODE = "no-place-for-code";
 
+/** The site was closed ("Not interested", lib/previews/standing): nothing is built on it. */
+export const SITE_IS_CLOSED = "site-is-closed";
+
+export function closedSiteRefusal(name: string, projectId: string): NoPlaceRefusal {
+  return {
+    status: 422,
+    body: {
+      ok: false,
+      error: `${name} is closed, so nothing is built on it. Open it again on its Site tab first.`,
+      code: SITE_IS_CLOSED,
+      nextUrl: `${APP_URL}/projects/${projectId}#site`,
+    },
+  };
+}
+
 export type NoPlaceRefusal = {
   status: 422;
   body: {
     ok: false;
     error: string;
-    code: typeof NO_PLACE_FOR_CODE;
+    code: typeof NO_PLACE_FOR_CODE | typeof SITE_IS_CLOSED;
     /** The project's page: it offers both ways forward the sentence names. */
     nextUrl: string;
   };

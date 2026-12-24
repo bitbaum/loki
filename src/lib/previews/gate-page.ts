@@ -61,9 +61,15 @@ export function previewGatePage(opts: { postUrl: string; error?: string }): stri
 (function(){
   var form=document.getElementById("gate"),input=document.getElementById("code"),btn=document.getElementById("go"),msg=document.getElementById("msg");
   var hash=new URLSearchParams(location.hash.slice(1)),given=hash.get("code");
+  // The owner looking at their own site is not "they opened it" (lib/previews/standing).
+  function isOwner(){
+    if(hash.get("loki-owner"))return true;
+    try{for(var i=0;i<localStorage.length;i++){if((localStorage.key(i)||"").indexOf("loki-owner:")===0)return true;}}catch(e){}
+    return false;
+  }
   function send(){
     btn.disabled=true;msg.className="msg";msg.textContent="Opening…";
-    fetch(form.action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:input.value}),credentials:"same-origin"})
+    fetch(form.action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:input.value,owner:isOwner()}),credentials:"same-origin"})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(b){return {ok:r.ok,b:b};});})
       .then(function(res){
         if(res.ok){location.reload();return;}

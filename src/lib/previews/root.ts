@@ -56,3 +56,16 @@ export function isPreviewDir(dirPath: string | null | undefined): boolean {
   const rel = path.relative(root, dirPath);
   return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel) && isPreviewSlug(rel);
 }
+
+/**
+ * The folder a project's site is served from: its own directory, or, once the
+ * project points at a repository's checkout, the folder on its record
+ * (lib/previews/standing.ts). Null for every project that is not a folder site.
+ */
+export function folderDirOf(
+  dirPath: string | null | undefined,
+  facts: { dir: string | null },
+): string | null {
+  if (dirPath && isPreviewDir(dirPath)) return dirPath;
+  return facts.dir && isPreviewDir(facts.dir) ? facts.dir : null;
+}

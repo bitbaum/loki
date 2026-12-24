@@ -6,7 +6,15 @@ import { filterByQuery, type SearchSpec } from "@/lib/search";
 import { projectListLine, type ProjectRunNow } from "@/lib/project-list-line";
 
 export type ProjectsPageFilter =
-  null | "working" | "attention" | "live" | "next-step" | "team" | "needs-plan" | "reported-done";
+  | null
+  | "working"
+  | "attention"
+  | "live"
+  | "client-sites"
+  | "next-step"
+  | "team"
+  | "needs-plan"
+  | "reported-done";
 
 /**
  * Where a project is against its goals, as Missions read it (lib/missions/
@@ -30,8 +38,12 @@ export function projectIsWorking(p: Pick<ProjectGridRow, "id">, facts: ProjectRo
   return now === "building" || now === "queued";
 }
 
-/** It has a live address, and the last look did not find it down. */
-export function projectIsLive(p: Pick<ProjectGridRow, "liveUrl" | "siteOk">): boolean {
+/** It has a live address, and the last look did not find it down. A site that
+ *  is still behind its code is not live yet. */
+export function projectIsLive(
+  p: Pick<ProjectGridRow, "liveUrl" | "siteOk" | "folderSite">,
+): boolean {
+  if (p.folderSite && p.folderSite.standing !== "yes") return false;
   return Boolean(p.liveUrl) && p.siteOk !== false;
 }
 
@@ -202,6 +214,7 @@ export function filterProjects(
     if (pageFilter === "team" && !p.readonly) return false;
     if (pageFilter === "working" && !projectIsWorking(p, facts)) return false;
     if (pageFilter === "live" && !projectIsLive(p)) return false;
+    if (pageFilter === "client-sites" && !p.folderSite) return false;
     if (pageFilter === "attention" && !projectRowWantsYou(p, facts)) return false;
     if (pageFilter === "next-step" && !hasAnswer(p.attrs[PROJECT_ATTR.NEXT_STEP])) return false;
     if (pageFilter === "needs-plan" && facts.planByProject?.[p.id] !== "needs-plan") return false;

@@ -11,6 +11,7 @@ import { FleetProjectRoute } from "@/components/projects/FleetProjectRoute";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { PreviewShareCard } from "@/components/projects/PreviewShareCard";
 import { beforeAfterUrl } from "@/config/preview-brief";
+import { getFolderSiteFacts } from "@/db/queries/folder-sites";
 import { getProjectPreviewCode } from "@/db/queries/preview-code";
 import { createOwnerPass, ownerSiteUrl } from "@/lib/feedback/owner-pass";
 import { readPreviewSource } from "@/lib/previews/folder";
@@ -40,7 +41,11 @@ export default async function ProjectWatchPage({
   // tour exists for a preview made from a live site (the folder says which).
   const isOwner = executionUserId === userId;
   const preview =
-    isOwner && registered?.liveUrl && isPreviewDir(registered.dirPath)
+    isOwner &&
+    registered?.liveUrl &&
+    isPreviewDir(registered.dirPath) &&
+    // Online, there is no private link to hand over any more.
+    !(await getFolderSiteFacts(id)).publishedAt
       ? {
           previewUrl: registered.liveUrl,
           ownerUrl: ownerSiteUrl(registered.liveUrl, createOwnerPass(id, userId)),

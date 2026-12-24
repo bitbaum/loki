@@ -1,3 +1,4 @@
+import type { FolderSiteStanding } from "@/lib/previews/standing";
 import type { SiteCheck } from "@/lib/site-down";
 
 /** The list-page project shape — entity row + attrs + runtime meta. Lived in
@@ -29,6 +30,8 @@ export type ProjectGridRow = {
   siteOk?: boolean | null;
   /** What that probe looked at, when, and what came back. */
   siteCheck?: SiteCheck | null;
+  /** A site kept as a folder: where it stands (lib/previews/standing). */
+  folderSite?: { standing: FolderSiteStanding; notes: number } | null;
   /** Entity creation time; a project created moments ago sorts to the top. */
   createdAt?: Date | string | null;
 };

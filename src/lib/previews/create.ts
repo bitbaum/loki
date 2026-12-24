@@ -13,7 +13,7 @@ import { existsSync } from "fs";
 import { mkdir, rm, writeFile } from "fs/promises";
 import path from "path";
 import { promisify } from "util";
-import { previewEntryPath } from "@/config/previews";
+import { PREVIEWS, previewEntryPath } from "@/config/previews";
 import { previewBuildPrompt } from "@/config/preview-brief";
 import { getPreviewCode, setPreviewCode, setProjectPreviewCode } from "@/db/queries/preview-code";
 import { createUserProject } from "@/db/queries/user-projects";
@@ -70,7 +70,7 @@ const PLACEHOLDER = (name: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${name.replace(/[<&>"]/g, "")}</title></head>
 <body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:0 16px">
-<p>This preview is being built. Check back in a few minutes.</p>
+<p>${PREVIEWS.placeholderText} Check back in a few minutes.</p>
 </body></html>
 `;
 

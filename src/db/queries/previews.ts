@@ -1,7 +1,8 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { entities, userProjects } from "@/db/schema";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { readFolderSiteFacts, type FolderSiteFacts } from "@/lib/previews/standing";
 
 export type PreviewProject = {
   userId: string;
@@ -9,6 +10,9 @@ export type PreviewProject = {
   name: string;
   /** entities.id — what widget tokens and owner passes are keyed by. */
   entityProjectId: string | null;
+  liveUrl: string | null;
+  /** What is recorded about the site: online, closed, its own domain. */
+  facts: FolderSiteFacts;
 };
 
 /**
@@ -26,13 +30,24 @@ export async function findPreviewProject(dirPath: string): Promise<PreviewProjec
       userId: userProjects.userId,
       name: userProjects.name,
       entityProjectId: userProjects.entityProjectId,
+      liveUrl: userProjects.liveUrl,
+      metadata: entities.metadata,
     })
     .from(userProjects)
-    .where(eq(userProjects.dirPath, dirPath))
+    .leftJoin(entities, eq(entities.id, userProjects.entityProjectId))
+    // A site that became an app points at its repository's checkout; the
+    // folder it is still served from is on its record.
+    .where(
+      or(
+        eq(userProjects.dirPath, dirPath),
+        sql`${entities.metadata}->'folderSite'->>'dir' = ${dirPath}`,
+      ),
+    )
     .orderBy(asc(userProjects.createdAt))
     .limit(10);
-  for (const row of rows) {
-    if (await isFleetInfrastructureAllowed(row.userId).catch(() => false)) return row;
+  for (const { metadata, ...row } of rows) {
+    if (await isFleetInfrastructureAllowed(row.userId).catch(() => false))
+      return { ...row, facts: readFolderSiteFacts(metadata) };
   }
   return null;
 }

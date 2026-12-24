@@ -64,6 +64,14 @@ export async function movePreview(
   const project = await findPreviewProject(fromDir);
   if (!project || project.userId !== userId || !existsSync(fromDir))
     return { ok: false, status: 404, error: "No such preview of yours." };
+  if (project.facts.closedAt)
+    return { ok: false, status: 409, error: "This site is closed. Open it again first." };
+  if (to !== from && (project.facts.domain || project.facts.dir))
+    return {
+      ok: false,
+      status: 409,
+      error: "This site has its own domain or its own repository now, so its free address stays.",
+    };
   if (to !== from && existsSync(toDir))
     return { ok: false, status: 409, error: `${to} is already taken. Pick another address.` };
 
@@ -88,7 +96,7 @@ export async function movePreview(
   }
 
   // The widget runs on the new address; the old one no longer serves it.
-  if (project.entityProjectId)
+  if (project.entityProjectId && to !== from)
     await upsertWidgetToken(userId, project.entityProjectId, {
       origins: [new URL(appUrl()).origin, new URL(host.url).origin],
     });

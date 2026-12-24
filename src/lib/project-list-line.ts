@@ -3,6 +3,7 @@ import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_STAGE, resolveProjectStage } from "@/lib/constants/statuses";
 import { signalIsLive } from "@/lib/project-signals";
+import { folderSiteWords } from "@/lib/previews/standing";
 import { shortTimeAgo } from "@/lib/dates";
 import { buildingNowLine, type WorkingSession } from "@/lib/project-working-session";
 
@@ -42,7 +43,10 @@ const SIGNAL_WORDS: Record<string, string> = {
 };
 
 export function projectListLine(
-  project: Pick<ProjectGridRow, "attrs" | "attrMeta" | "liveUrl" | "siteOk" | "siteCheck">,
+  project: Pick<
+    ProjectGridRow,
+    "attrs" | "attrMeta" | "liveUrl" | "siteOk" | "siteCheck" | "folderSite"
+  >,
   {
     lastRunAt,
     newNotes = 0,
@@ -61,6 +65,8 @@ export function projectListLine(
     place?: string | null;
   } = {},
 ): ProjectListLine {
+  const { folderSite } = project;
+  if (folderSite?.standing === "no") return { text: folderSiteWords("no"), tone: null };
   if (project.liveUrl && project.siteOk === false)
     return { text: siteDownLine(project.siteCheck), tone: "negative" };
 
@@ -88,6 +94,8 @@ export function projectListLine(
   // ago … 1d" read as a stutter on the first screenshot).
   const stage = resolveProjectStage(project.attrs.status);
   if (stage === PROJECT_STAGE.PAUSED) return { text: "Paused", tone: null };
+  if (folderSite)
+    return { text: folderSiteWords(folderSite.standing, folderSite.notes), tone: null };
   if (project.liveUrl) return { text: siteUpLine(project.siteCheck), tone: null };
   if (lastRunAt && Number.isFinite(Date.parse(lastRunAt)))
     return { text: "Not live yet", tone: null };
@@ -111,7 +119,11 @@ export function projectListTrailing(
  * "Xhiva" beside the real one. Folded, never deleted: the data stays, and the
  * project still opens.
  */
-export function isArchivedProject(project: Pick<ProjectGridRow, "name" | "attrs">): boolean {
+export function isArchivedProject(
+  project: Pick<ProjectGridRow, "name" | "attrs" | "folderSite">,
+): boolean {
+  // Not interested: out of the way, and found again under "Client sites".
+  if (project.folderSite?.standing === "no") return true;
   if (resolveProjectStage(project.attrs.status) === PROJECT_STAGE.ARCHIVED) return true;
   return isEarlierCopy(project.name);
 }

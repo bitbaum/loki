@@ -25,24 +25,52 @@ export async function detachPreviewHost(
   label: string,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const ran = await runPreviewHostScript([label, "--detach"]);
-  return ran.ok ? { ok: true } : ran;
+  return ran.ok ? { ok: true } : { ok: false, reason: ran.reason };
+}
+
+export type FolderAddressRun =
+  | { ok: true; url: string; certificatePending: boolean }
+  | { ok: false; notPointing: boolean; reason: string };
+
+/**
+ * The domain its owner bought becomes a folder site's address, or (null) the
+ * free one is its address again. The script checks where the domain points and
+ * refuses one that anything else on the server answers for.
+ */
+export async function setPreviewDomain(
+  label: string,
+  domain: string | null,
+): Promise<FolderAddressRun> {
+  const ran = await runPreviewHostScript(domain ? [label, "--domain", domain] : [label, "--free"]);
+  if (!ran.ok) return { ok: false, notPointing: ran.code === 3, reason: ran.reason };
+  const url = ran.liveUrl ?? (domain ? `https://${domain}/` : previewHostUrl(label));
+  return { ok: true, url, certificatePending: ran.code === 4 };
 }
 
 async function runPreviewHostScript(
   args: string[],
-): Promise<{ ok: true; liveUrl: string | null } | { ok: false; reason: string }> {
+): Promise<
+  | { ok: true; liveUrl: string | null; code: number }
+  | { ok: false; reason: string; code: number | null }
+> {
   const probe = probeRegisterSiteLocally();
   if (!probe.ok || !probe.scriptPath || !probe.deployKeyPath) {
     return {
       ok: false,
+      code: null,
       reason: probe.reason ?? "This server cannot change site addresses itself.",
     };
   }
   const script = path.join(path.dirname(probe.scriptPath), "attach-preview-host.sh");
   const ran = await runAttachScript(script, probe.deployKeyPath, args);
-  if (ran.code !== 0)
-    return { ok: false, reason: ran.output.trim().slice(-300) || "the address script failed" };
-  return { ok: true, liveUrl: ran.liveUrl };
+  // 4: the address changed and its certificate is still on its way.
+  if (ran.code !== 0 && ran.code !== 4)
+    return {
+      ok: false,
+      code: ran.code,
+      reason: ran.output.trim().slice(-300) || "the address script failed",
+    };
+  return { ok: true, liveUrl: ran.liveUrl, code: ran.code };
 }
 
 /**
