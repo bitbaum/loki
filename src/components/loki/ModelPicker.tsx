@@ -6,6 +6,7 @@ import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { Modal } from "@/components/ui/modal";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getJson } from "@/lib/api/fetch";
+import { cn } from "@/lib/utils";
 import type { BudgetView } from "@/lib/ai/budget-view";
 import {
   describeChatModel,
@@ -333,9 +334,13 @@ export function ModelPicker({
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span
-          className={
-            countLabel ? "ui-loki-model-name ui-loki-model-name-counted" : "ui-loki-model-name"
-          }
+          className={cn(
+            "ui-loki-model-name",
+            countLabel && "ui-loki-model-name-counted",
+            // "Auto" with nothing to count was squeezed to "A" on a phone; the
+            // mark alone says it, and the button's own name does in full.
+            !value && !countLabel && "max-sm:hidden",
+          )}
         >
           {current}
         </span>

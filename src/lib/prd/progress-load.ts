@@ -38,7 +38,7 @@ async function progressOf(
     done: counts.built + counts.verified + counts.live,
     verified: counts.verified + counts.live,
     total: counts.total,
-    next: next ? `${next.id} ${next.title}` : null,
+    next: next?.title ?? null,
   };
 }
 
