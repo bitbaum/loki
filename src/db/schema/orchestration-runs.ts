@@ -183,6 +183,8 @@ export type OrchestrationRunPayload = {
   /** With `blocked`: the agent's question, or why it stopped, as the runner
    *  read it off the screen (stampRunProgress). */
   blockedQuestion?: string | null;
+  /** The question the person was last told about (claimRunQuestion). */
+  questionTold?: string;
   /** What the agent was doing at the last beat that could read its log
    *  (lib/run-step) — the line a Control job card shows. */
   lastStep?: { text: string; at: string };
