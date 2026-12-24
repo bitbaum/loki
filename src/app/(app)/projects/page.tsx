@@ -119,7 +119,7 @@ export default async function ProjectsPage({
   ]);
 
   // The page's one primary action (design reset rule 5): a `+` that asks
-  // "Build a site" or "Add an existing project". The empty list offers the
+  // how the project comes in (NewProjectChooser). The empty list offers the
   // same choice as a plain button.
   const chooser = (variant: "page-action" | "button") => (
     <NewProjectChooser

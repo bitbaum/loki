@@ -69,11 +69,11 @@ async function main() {
       assert.deepEqual(stageErrors(page), []);
       if (WALK_DIR)
         await page.screenshot({ path: path.join(WALK_DIR, `new-project-${view.name}.png`) });
-      // From scratch opens the form that names the project.
-      if (view.width === 390) {
-        await dialog.getByRole("button", { name: /From scratch/ }).click();
-        await page.getByRole("dialog").getByRole("textbox").first().waitFor();
-      }
+      // From scratch opens the page that asks what to build.
+      assert.equal(
+        await dialog.getByRole("link", { name: /From scratch/ }).getAttribute("href"),
+        "/control/new-from-scratch",
+      );
       await page.close();
     }
   } finally {
