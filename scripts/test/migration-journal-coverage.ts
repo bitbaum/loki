@@ -27,6 +27,7 @@
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const MIG_DIR = "drizzle";
 const JOURNAL = "drizzle/meta/_journal.json";
@@ -74,6 +75,23 @@ for (let i = 1; i < idxs.length; i++) {
       ` removed by hand; rebuild with --write-journal.`,
   );
 }
+
+// A constraint is found by what it does, never dropped by the name drizzle would
+// give it. CI's database is made from the schema today, so the name always fits
+// there; production's older tables were named by Postgres, and the first drop by
+// name stopped a deploy (0165, 24 Dec 2026). `IF EXISTS` is no way out: the old
+// rule would then stay, unsaid.
+const FIRST_CHECKED = "0162";
+const droppedByName = fileTags
+  .filter((t) => t >= FIRST_CHECKED)
+  .filter((t) =>
+    /DROP CONSTRAINT\s+(IF EXISTS\s+)?"/i.test(readFileSync(join(MIG_DIR, `${t}.sql`), "utf8")),
+  );
+assert.deepEqual(
+  droppedByName,
+  [],
+  `drop the constraint by looking it up in pg_constraint, as 0165 does: ${droppedByName.join(", ")}`,
+);
 
 console.log(
   `✓ migration journal: ${fileTags.length} files, ${journalTags.length} journal entries, idx contiguous`,
