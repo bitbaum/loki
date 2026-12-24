@@ -80,6 +80,7 @@ import { assembleInjectPrompt } from "@/lib/inject-prompt";
 import { getOpenEscalationBlock } from "@/db/queries/run-escalations";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { findInjectProject } from "@/lib/inject-project";
+import { refuseWithoutPlace } from "@/lib/no-place-check";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { isOperatorId } from "@/lib/auth/operator";
 import { DEMO_DENIAL_COPY } from "@/config/demo";
@@ -1083,6 +1084,15 @@ async function injectPromptOnce(
       status: 409,
       body: { ok: false, error: "Choose a builder with CLI sessions before assigning an agent." },
     };
+  }
+
+  // Nowhere to work: said before a run is opened, not ten minutes into one.
+  // A close or a stop acts on a session that exists, never on a folder.
+  if (promptKey !== "close_session" && promptKey !== "hard_stop") {
+    const refusal = await refuseWithoutPlace(userId, dbMatch, {
+      fresh: params.session === "fresh",
+    });
+    if (refusal) return refusal;
   }
 
   // Is this project backed by a live Loki-owned PTY (server-side launch)?

@@ -127,7 +127,9 @@ export async function POST(req: NextRequest) {
   }).catch(() => {});
 
   if (!result.ok) {
-    return NextResponse.json({ ...result, detail: result.error }, { status: result.status });
+    // OrangeCat shows `detail` alone, so the way forward is said in it.
+    const detail = result.nextUrl ? `${result.error} ${result.nextUrl}` : result.error;
+    return NextResponse.json({ ...result, detail }, { status: result.status });
   }
   return NextResponse.json(result, { status: 200 });
 }

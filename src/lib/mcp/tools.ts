@@ -466,8 +466,10 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         );
       }
       if (status >= 400 || body.ok === false) {
-        const next = typeof body.nextAction === "string" ? ` ${body.nextAction}` : "";
-        return toolError(`${String(body.error ?? `Dispatch failed (${status})`)}.${next}`);
+        const said = String(body.error ?? `Dispatch failed (${status})`);
+        const next = [body.nextAction, body.nextUrl].filter((n) => typeof n === "string" && n);
+        // Most refusals are whole sentences already: one full stop, not two.
+        return toolError([/[.!?]$/.test(said) ? said : `${said}.`, ...next].join(" "));
       }
       const where =
         body.hostedDispatchId !== undefined

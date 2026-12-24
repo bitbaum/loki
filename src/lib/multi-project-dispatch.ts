@@ -10,13 +10,16 @@
  * two of its three repositories is worse than one that reaches none: the two
  * agents are told a third is handling its part, and nobody is. So an unknown
  * name refuses the whole task, and the refusal lists the names that would
- * have worked — the caller fixes one word instead of guessing.
+ * have worked — the caller fixes one word instead of guessing. A project with
+ * no place for code refuses the whole task for the same reason.
  */
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import { isProjectBusy } from "@/db/queries/orchestration-runs";
 import type { RunnerChannel } from "@/db/schema/pending-commands";
 import { APP_URL } from "@/config/brand";
 import { injectPrompt } from "@/lib/inject-core";
+import { refuseWithoutPlace } from "@/lib/no-place-check";
+import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
 import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 import type { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
 import {
@@ -43,12 +46,17 @@ export type MultiDispatchResult =
   | { ok: true; status: 200; results: ProjectTaskOutcome[]; sent: number; failed: number }
   | {
       ok: false;
-      status: 400 | 404 | 409;
+      status: 400 | 404 | 409 | 422;
       error: string;
       unknown?: string[];
       available?: string[];
       /** On 409: the projects that already have an open run. */
       busy?: string[];
+      /** On 422: the named projects have no folder and no repository. */
+      code?: typeof NO_PLACE_FOR_CODE;
+      noPlaceForCode?: string[];
+      /** Where the person can put that right. */
+      nextUrl?: string;
     };
 
 export type MultiDispatchInput = {
@@ -126,12 +134,14 @@ export async function dispatchToProjects(
     ensureUserProjectEntityLinks(userId).catch(() => []),
     getOrgProjects(userId).catch(() => []),
   ]);
-  const byKey = new Map<string, string>();
-  for (const p of [...team, ...own]) byKey.set(p.name.toLowerCase(), p.name);
+  const byKey = new Map<string, (typeof own)[number]>();
+  for (const p of [...team, ...own]) byKey.set(p.name.toLowerCase(), p);
 
   const unknown = requested.filter((name) => !byKey.has(name.toLowerCase()));
   if (unknown.length > 0) {
-    const available = [...new Set(byKey.values())].sort((a, b) => a.localeCompare(b));
+    const available = [...new Set([...byKey.values()].map((p) => p.name))].sort((a, b) =>
+      a.localeCompare(b),
+    );
     return {
       ok: false,
       status: 404,
@@ -143,7 +153,31 @@ export async function dispatchToProjects(
 
   // Canonical spelling from here on, so the preamble names projects the way
   // the agents and the Control rail do.
-  const canonical = requested.map((name) => byKey.get(name.toLowerCase()) as string);
+  const targets = requested.map((name) => byKey.get(name.toLowerCase())!);
+  const canonical = targets.map((p) => p.name);
+
+  const refusals = (
+    await Promise.all(
+      targets.map(async (project) => ({
+        project: project.name,
+        refusal: await refuseWithoutPlace(userId, project, { fresh: input.session === "fresh" }),
+      })),
+    )
+  ).flatMap((r) => (r.refusal ? [{ project: r.project, body: r.refusal.body }] : []));
+  if (refusals.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      error: [
+        ...refusals.map((r) => r.body.error),
+        // Named together with a project that could have taken it.
+        ...(canonical.length > 1 ? ["Nothing was sent to any of them."] : []),
+      ].join(" "),
+      code: NO_PLACE_FOR_CODE,
+      noPlaceForCode: refusals.map((r) => r.project),
+      nextUrl: refusals.length === 1 ? refusals[0].body.nextUrl : `${APP_URL}/projects`,
+    };
+  }
 
   // A fresh session never touches the project's open run, so a busy project
   // is no reason to refuse it.

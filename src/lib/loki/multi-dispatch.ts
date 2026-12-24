@@ -83,7 +83,7 @@ export async function dispatchCommandToProjects(
       reason: ok
         ? undefined
         : typeof inject.body.error === "string"
-          ? inject.body.error
+          ? [inject.body.error, inject.body.nextUrl].filter(Boolean).join(" ")
           : inject.body.blocked
             ? "blocked"
             : "dispatch failed",
