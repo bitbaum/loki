@@ -32,7 +32,7 @@ export default async function FillPage({
 
   if (!task) {
     return (
-      <PageLayout title="Fill a form" subtitle="Loki fills it and stops at the final button">
+      <PageLayout title="Fill a form">
         {/* It said "ask Loki again" with no way to (2026-11-12). */}
         <div className="ui-pcols">
           <Section title="This link names no form Loki knows">

@@ -323,9 +323,7 @@ function Piece({
             {STATUS_WORDS[path.status]}
             {path.item ? ` · ${P.requirement(path.item)}` : ""}
           </p>
-          <h1 className="text-text-primary text-2xl font-semibold tracking-tight text-balance">
-            {path.title}
-          </h1>
+          <h1 className="ui-page-title text-balance">{path.title}</h1>
           {from && (from.from === "evidence" || from.why !== "no-item") && (
             <p className="text-text-tertiary max-w-prose text-xs" data-walk-from={from.from}>
               {from.from === "evidence"
@@ -710,7 +708,7 @@ export function WalkthroughView({
       <div className="flex max-w-prose flex-col gap-3" data-walk-empty="idea">
         {back}
         <p className="text-text-tertiary text-xs">{projectName}</p>
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">{C.idea.title}</h1>
+        <h1 className="ui-page-title">{C.idea.title}</h1>
         <p className="text-text-secondary text-sm">{C.idea.body}</p>
         <DrawIdea projectId={projectId} brief={data.draw.brief} onDrawn={setData} />
       </div>
@@ -731,9 +729,7 @@ export function WalkthroughView({
     return (
       <div className="flex max-w-prose flex-col gap-3" data-walk-empty={data.state}>
         {back}
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">
-          {data.state === "none" ? C.none.title : P.name}
-        </h1>
+        <h1 className="ui-page-title">{data.state === "none" ? C.none.title : P.name}</h1>
         {picker}
         <p className="text-text-secondary text-sm">{words}</p>
         {canDraw &&
@@ -821,7 +817,7 @@ export function WalkthroughView({
       <header className="flex flex-col gap-2">
         {back}
         <p className="text-text-tertiary text-xs">{projectName}</p>
-        <h1 className="text-text-primary text-3xl font-semibold tracking-tight">{P.name}</h1>
+        <h1 className="ui-page-title">{P.name}</h1>
         <p className="text-text-secondary max-w-prose text-sm">{P.sub}</p>
         {picker}
       </header>

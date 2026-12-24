@@ -64,9 +64,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
     <article className="space-y-6">
       <header className="space-y-2">
         <p className="ui-public-eyebrow">{task.fromName} is asking</p>
-        <h1 className="text-2xl font-semibold leading-tight text-text-primary sm:text-3xl">
-          {task.title}
-        </h1>
+        <h1 className="ui-page-title">{task.title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-text-tertiary">
           <span className={`ui-tag ui-tag-${HUMAN_TASK_STATUS_TONE[task.status]}`}>
             {HUMAN_TASK_STATUS_LABEL[task.status]}

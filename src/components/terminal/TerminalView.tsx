@@ -297,7 +297,7 @@ function PaneOverlay({
       <TerminalStalledOverlay
         message={
           stalledHint ??
-          "Connected, but no output arrived. The session may be unresponsive. Reopen it, or restart the executor."
+          "Connected, but no output arrived. Reopen the session, or restart Loki on that computer."
         }
       />
     );

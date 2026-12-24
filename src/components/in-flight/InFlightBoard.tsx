@@ -682,8 +682,8 @@ async function dispatch(
           ? "Queued. It starts when a builder is free."
           : "An agent is on it. Its result shows up in the Inbox.",
     };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Could not send it" };
+  } catch {
+    return { ok: false, message: "Not sent. Check your connection and try again." };
   }
 }
 
