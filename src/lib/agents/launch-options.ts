@@ -124,6 +124,8 @@ export function buildLaunchMachine(input: {
   snapshot: LaunchSnapshot | null;
   connected: boolean;
   allowed: boolean;
+  /** What it is called (lib/machines/names); absent: its own host name. */
+  name?: string;
   turnedOn: readonly string[];
   now?: number;
   /** The person's own zone, for the times it says. */
@@ -158,9 +160,10 @@ export function buildLaunchMachine(input: {
       ? input.snapshot.machine.memTotalMb
       : null;
   const name =
-    input.id === "cloud"
+    input.name ??
+    (input.id === "cloud"
       ? LOKI_CLOUD_NAME
-      : input.snapshot?.machine?.hostname?.trim() || UNNAMED_COMPUTER;
+      : input.snapshot?.machine?.hostname?.trim() || UNNAMED_COMPUTER);
   const hold = input.snapshot?.machine?.newSessionHold;
   let disabledReason: string | null = null;
   if (input.id === "cloud" && !input.allowed) {

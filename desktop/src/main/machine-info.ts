@@ -34,6 +34,7 @@ import { withFileLimits } from '@/lib/capacity/limits-file'
 import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
+import { batteryNow, machineProfile } from './machine-profile'
 import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
 import { quietExec } from '@/lib/quiet-exec'
 
@@ -159,6 +160,8 @@ export async function readMachineInfo(): Promise<MachineInfo> {
   const healCheck = await fact('heal check', lastHealCheck)
   const work = await fact('work queue', readWorkQueue)
   const restartWaiting = await fact('restart', restartWaitingOn)
+  const profile = await fact('profile', machineProfile)
+  const battery = await fact('battery', batteryNow)
   const load = os.loadavg()[0]
   return {
     hostname: os.hostname(),
@@ -176,6 +179,8 @@ export async function readMachineInfo(): Promise<MachineInfo> {
       providerProbeSeconds: providerProbeIntervalMs() / 1000,
       injectPickupSeconds: injectPickupMs() / 1000,
     })),
+    ...(profile ? { profile } : {}),
+    ...(battery ? { battery } : {}),
     ...(await fact('disk', readDisk)),
     ...(await fact('swap', readSwap)),
     productSwap: await fact('swap per product', () =>

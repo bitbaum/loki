@@ -17,6 +17,12 @@ import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import type { CapacitySnapshot } from "@/lib/capacity/schema";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
+import {
+  sanitizeBattery,
+  sanitizeProfile,
+  type BatteryNow,
+  type MachineProfile,
+} from "@/lib/machines/profile";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
 export type MachineGpu = {
@@ -83,6 +89,11 @@ export type MachineInfo = {
   memTotalMb: number;
   memAvailableMb: number;
   gpus: MachineGpu[];
+  /** What it is made of, read once (lib/machines/profile). Absent from an
+   *  older runner, and from one that could read nothing. */
+  profile?: MachineProfile;
+  /** The battery now; absent on a machine without one. */
+  battery?: BatteryNow;
   /**
    * The disk that holds the machine's home folder, and its swap, as the
    * runner measured them (redesign PRD 7.3.1). Absent from a runner that does
@@ -240,6 +251,8 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
   if (!hostname || cpus === null || memTotalMb === null || memAvailableMb === null) return null;
   const software = sanitizeSoftware(r.software);
   const sessions = sanitizeCensus(r.sessions);
+  const profile = sanitizeProfile(r.profile);
+  const battery = sanitizeBattery(r.battery);
   const gpus = Array.isArray(r.gpus)
     ? r.gpus
         .slice(0, 16)
@@ -259,6 +272,8 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     memTotalMb,
     memAvailableMb: Math.min(memAvailableMb, memTotalMb),
     gpus,
+    ...(profile ? { profile } : {}),
+    ...(battery ? { battery } : {}),
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),

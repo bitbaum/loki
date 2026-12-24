@@ -6,7 +6,7 @@
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isStopNotice, warnedLaneSentence, type WarnedLane } from "@/lib/agent-execution/box-watch";
 import { stallAfterMs } from "@/lib/session-activity";
-import { healCheckWords, type HealCheck } from "@/lib/heal-check";
+import { healCheckDidNotRun, healCheckWords, type HealCheck } from "@/lib/heal-check";
 import type { StalledSession } from "@/lib/session-stall";
 import { projectTitle } from "@/lib/project-display";
 import { spokenSessionName } from "@/lib/session-list-display";
@@ -29,7 +29,13 @@ export type SessionNotice = {
 
 /** A deploy after which sessions no longer come back is told once. */
 export function healCheckNotice(check: HealCheck | null | undefined, now: number): SessionNotice[] {
-  if (!check || check.ok || now - Date.parse(check.at) > HEAL_CHECK_FRESH_MS) return [];
+  if (
+    !check ||
+    check.ok ||
+    healCheckDidNotRun(check) ||
+    now - Date.parse(check.at) > HEAL_CHECK_FRESH_MS
+  )
+    return [];
   return [
     {
       tab: "",

@@ -81,6 +81,7 @@ export async function loadProjectPrd(input: {
       slug,
       aiToolNames: AI_TOOL_NAMES,
       machineName,
+      names,
       machineOnline: presence
         ? (channel) => (channel === "cloud" ? presence.cloud : presence.local)
         : undefined,

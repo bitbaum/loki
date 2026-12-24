@@ -1,55 +1,84 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { Bot, KeyRound, Laptop, Tag } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { MACHINES_COPY as C } from "@/config/machines";
-import type { MachinesResponse } from "@/app/api/machines/route";
+import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
+import { NameNewMachine } from "@/components/compute/machine/NameMachine";
+import { APP_DOMAIN } from "@/config/brand";
 import { ConnectHetzner } from "@/components/machines/HetznerAccount";
 
-/** Four doors: a computer you own, a server you rent, more power, a robot. */
+/**
+ * Add a computer: three steps, and it stays open until the new computer shows
+ * up and asks what it is called. The other ways to get more stand below.
+ */
 export function AddMachineDrawer({
   onClose,
   servers,
+  machines,
   keyFirst = false,
   onServersChange,
 }: {
   onClose: () => void;
   /** Absent when the machines could not be read; connecting still works. */
   servers?: MachinesResponse["servers"];
+  /** The machines there now: one that was not there on opening is the new one. */
+  machines: MachineCard[];
   /** Opened to replace a key Hetzner no longer accepts: the field is ready. */
   keyFirst?: boolean;
   onServersChange: () => void;
 }) {
   const titleId = useId();
+  const [before] = useState(() => new Set(machines.map((m) => m.about.key)));
+  const added = machines.find((m) => !before.has(m.about.key) && m.about.isNew && m.online);
 
   return (
     <Modal onClose={onClose} position="bottom-mobile" size="lg" labelledBy={titleId}>
       <h2 id={titleId} className="text-base font-semibold text-text-primary">
-        Add a machine
+        {C.add.title}
       </h2>
-      <p className="text-sm text-text-secondary">
-        Every door is optional. Loki Cloud is always there.
-      </p>
 
       <div className="ui-madd">
         <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-medium text-text-primary">Connect a computer you own</p>
-          <p className="text-sm text-text-secondary">
-            Install Loki Desktop on a laptop or desktop. It appears here within a minute and works
-            while it is on.
+          <ol className="ui-msteps">
+            {C.add.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="mt-3 text-sm text-text-secondary">
+            Loki Desktop is at{" "}
+            <Link href="/download" className="font-medium text-text-primary underline">
+              {APP_DOMAIN}/download
+            </Link>
           </p>
-          <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
-            Get Loki Desktop
-          </Link>
+          <div className="mt-3" role="status">
+            {added ? (
+              <>
+                <p className="mb-2 font-medium text-status-positive">{C.add.found}</p>
+                <NameNewMachine
+                  machine={added}
+                  onSaved={() => {
+                    onServersChange();
+                    onClose();
+                  }}
+                />
+              </>
+            ) : (
+              <p className="text-sm text-text-tertiary">{C.add.waiting}</p>
+            )}
+          </div>
           <p className="mt-2 text-sm text-text-secondary">
             On Tlonix it is built in: switch on tlonix.loki.enable, then run{" "}
             <code>tlonix-loki sign-in</code>.
           </p>
         </div>
       </div>
+
+      <h3 className="ui-machine-engines-title">{C.add.more}</h3>
 
       <div className="ui-madd">
         <KeyRound className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />

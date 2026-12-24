@@ -1,4 +1,5 @@
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
+import { namesOfMachines, type NamedRow } from "@/lib/machines/names";
 
 /**
  * A machine's own identity (PRD compute-continuity R914).
@@ -36,8 +37,10 @@ export const MACHINE_ONLINE_MS = RUNNER_OFFLINE_THRESHOLD_MS;
 export type KnownMachine = {
   id: string;
   channel: string;
-  /** The machine's own name, or null when its runner sends none. */
-  name: string | null;
+  /** What it is called (lib/machines/names): never a second machine's name. */
+  name: string;
+  /** The name it gives itself, or null when its runner sends none. */
+  host: string | null;
   runnerVersion: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
@@ -54,14 +57,10 @@ export type KnownMachine = {
   diskFreeMb: number | null;
 };
 
-type Row = {
-  machineId: string;
-  channel: string;
-  name: string | null;
+type Row = Omit<NamedRow, "info"> & {
   runnerVersion: string | null;
-  firstSeenAt: Date;
-  lastSeenAt: Date;
   info: {
+    capacity?: { kind?: string } | null;
     cpus?: number;
     memTotalMb?: number;
     platform?: string;
@@ -72,20 +71,46 @@ type Row = {
   } | null;
 };
 
+const onAt = (row: Pick<Row, "lastSeenAt">, now: number) =>
+  now - row.lastSeenAt.getTime() <= MACHINE_ONLINE_MS;
+
 /**
- * The machines of an account, the ones on now first, then most recently seen.
- * A legacy row is left out once a runner on the same channel sends its own id
- * and the legacy one has gone quiet: it is the same computer, updated.
+ * The rows that are machines of their own. An older runner's row goes once it
+ * is quiet and the same computer sends its own id: it was updated. A second
+ * computer that is only off keeps its row: a new laptop used to hide the old
+ * one, because any id on the channel counted as the update.
  */
+export function currentRows<R extends Pick<Row, "machineId" | "channel" | "name" | "lastSeenAt">>(
+  rows: readonly R[],
+  now: number,
+): R[] {
+  const host = (r: R) => r.name?.trim().toLowerCase() || null;
+  return rows.filter(
+    (row) =>
+      !isLegacyMachineId(row.machineId) ||
+      onAt(row, now) ||
+      !rows.some(
+        (r) =>
+          !isLegacyMachineId(r.machineId) &&
+          r.channel === row.channel &&
+          (host(row) === null || host(r) === host(row)),
+      ),
+  );
+}
+
+/** The machines of an account, the ones on now first, then most recently seen. */
 export function knownMachines(rows: readonly Row[], now: number): KnownMachine[] {
-  const all = rows.map((r): KnownMachine => ({
+  const kept = currentRows(rows, now);
+  const names = namesOfMachines(kept);
+  const all = kept.map((r): KnownMachine => ({
     id: r.machineId,
     channel: r.channel,
-    name: r.name,
+    name: names.byId[r.machineId]!,
+    host: r.name,
     runnerVersion: r.runnerVersion,
     firstSeenAt: r.firstSeenAt.toISOString(),
     lastSeenAt: r.lastSeenAt.toISOString(),
-    online: now - r.lastSeenAt.getTime() <= MACHINE_ONLINE_MS,
+    online: onAt(r, now),
     legacy: isLegacyMachineId(r.machineId),
     cpus: r.info?.cpus ?? null,
     memTotalMb: r.info?.memTotalMb ?? null,
@@ -95,25 +120,24 @@ export function knownMachines(rows: readonly Row[], now: number): KnownMachine[]
     diskFreeMb: r.info?.diskFreeMb ?? null,
     ...(r.info?.gpus ? { gpus: r.info.gpus.map((gpu) => gpu.name) } : {}),
   }));
-  const named = new Set(all.filter((m) => !m.legacy).map((m) => m.channel));
-  return all
-    .filter((m) => !(m.legacy && !m.online && named.has(m.channel)))
-    .sort(
-      (a, b) =>
-        Number(b.online) - Number(a.online) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
-    );
+  return all.sort(
+    (a, b) =>
+      Number(b.online) - Number(a.online) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
+  );
 }
 
 /**
- * Which of an account's computers the full report came from. The report names
- * no id, only the computer's own name; two of one name are told apart by who
- * spoke last, which is whose report it is.
+ * Which of an account's computers the full report came from: the id in it,
+ * when its runner sends one. Without, the computer's host name; two of one
+ * name are told apart by who spoke last, which is whose report it is.
  */
 export function mainMachine(
   known: readonly KnownMachine[],
-  reportedName: string | null,
+  reported: { hostname: string | null; id?: string | null },
 ): KnownMachine | null {
-  const same = known.filter((m) => m.name !== null && m.name === reportedName);
+  const byId = reported.id ? known.find((m) => m.id === reported.id) : undefined;
+  if (byId) return byId;
+  const same = known.filter((m) => m.host !== null && m.host === reported.hostname);
   return (
     [...same].sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))[0] ??
     known.find((m) => m.legacy) ??
