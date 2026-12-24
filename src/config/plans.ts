@@ -16,6 +16,7 @@
 // as provisional.
 
 import type { Plan } from "@/db/schema/users";
+import { priceInForce } from "@/lib/owner-settings/live";
 import { WELCOME_BUILDS, WELCOME_BUILDS_RULE } from "@/config/welcome-changes";
 import { PLAN_LIMITS, approxFrontierAnswers, isUnlimitedProjects, planEngineUsd } from "@/lib/plan";
 
@@ -69,6 +70,12 @@ const engineLabel = (plan: Plan): string =>
 export const PRICING_PROMISE =
   "Never charged past your plan. When AI time runs out, Loki says so, the free models are one tap away and your own keys keep working. Nothing renews by itself.";
 
+/**
+ * The plans. A paid plan's price and the lines about its AI time are read when
+ * they are asked for, so a change the owner makes in Business (lib/owner-settings)
+ * reaches every reader at once; the numbers written here are what stands until
+ * then. Never copy one into a constant: it would keep the old figure.
+ */
 export const PRICING_PLANS: PricingPlan[] = [
   {
     key: "free",
@@ -87,44 +94,56 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     key: "personal",
     name: "Personal",
-    priceMonthly: 15,
+    get priceMonthly() {
+      return priceInForce("personal", 15);
+    },
     tagline: "For one person who uses Loki every day.",
-    highlights: [
-      engineLabel("personal"),
-      projectLimitLabel("personal"),
-      aiAllowanceLabel("personal"),
-      buildsLabel("personal"),
-      "Everything in Free",
-    ],
+    get highlights() {
+      return [
+        engineLabel("personal"),
+        projectLimitLabel("personal"),
+        aiAllowanceLabel("personal"),
+        buildsLabel("personal"),
+        "Everything in Free",
+      ];
+    },
     cta: "Choose Personal",
   },
   {
     key: "pro",
     name: "Pro",
-    priceMonthly: 40,
+    get priceMonthly() {
+      return priceInForce("pro", 40);
+    },
     tagline: "For people running many projects at once.",
-    highlights: [
-      engineLabel("pro"),
-      projectLimitLabel("pro"),
-      aiAllowanceLabel("pro"),
-      buildsLabel("pro"),
-      "Everything in Personal",
-    ],
+    get highlights() {
+      return [
+        engineLabel("pro"),
+        projectLimitLabel("pro"),
+        aiAllowanceLabel("pro"),
+        buildsLabel("pro"),
+        "Everything in Personal",
+      ];
+    },
     cta: "Choose Pro",
   },
   {
     key: "team",
     name: "Team",
-    priceMonthly: 90,
+    get priceMonthly() {
+      return priceInForce("team", 90);
+    },
     tagline: "For a studio: shared projects everyone can see.",
-    highlights: [
-      `${engineLabel("team")}, shared by the team`,
-      projectLimitLabel("team"),
-      aiAllowanceLabel("team"),
-      buildsLabel("team"),
-      "Everything in Pro",
-      "Shared projects, roles, and team visibility",
-    ],
+    get highlights() {
+      return [
+        `${engineLabel("team")}, shared by the team`,
+        projectLimitLabel("team"),
+        aiAllowanceLabel("team"),
+        buildsLabel("team"),
+        "Everything in Pro",
+        "Shared projects, roles, and team visibility",
+      ];
+    },
     cta: "Choose Team",
   },
 ];
@@ -172,13 +191,19 @@ const perPlan = (f: (p: Plan) => string): Record<Plan, string> =>
 export const PRICING_COMPARISON: { label: string; values: Record<Plan, string> }[] = [
   {
     label: "Frontier AI time a month",
-    values: perPlan((p) => (planEngineUsd(p) > 0 ? `$${planEngineUsd(p)}` : "—")),
+    get values() {
+      return perPlan((p) => (planEngineUsd(p) > 0 ? `$${planEngineUsd(p)}` : "—"));
+    },
   },
   {
     label: "About that many Sonnet-class answers",
-    values: perPlan((p) =>
-      planEngineUsd(p) > 0 ? approxFrontierAnswers(planEngineUsd(p)).toLocaleString("en-US") : "—",
-    ),
+    get values() {
+      return perPlan((p) =>
+        planEngineUsd(p) > 0
+          ? approxFrontierAnswers(planEngineUsd(p)).toLocaleString("en-US")
+          : "—",
+      );
+    },
   },
   {
     label: "Projects",

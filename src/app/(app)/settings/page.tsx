@@ -118,6 +118,9 @@ export default async function SettingsPage() {
             amountBtc: g.amountBtc,
           })),
           payUrls,
+          prices: PRICING_PLANS.flatMap(({ key, name, priceMonthly }) =>
+            priceMonthly ? [{ key, name, priceMonthly }] : [],
+          ),
           reservedPlan: reservation?.plan ?? null,
           engine,
         }}

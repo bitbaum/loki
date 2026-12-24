@@ -19,9 +19,8 @@ import type { Plan } from "@/db/schema/users";
  * shown revenue that was never paid.
  */
 // A to-be-announced price (null) contributes 0 MRR — nothing is being charged.
-const PRICE_BY_PLAN = Object.fromEntries(
-  PRICING_PLANS.map((p) => [p.key, p.priceMonthly ?? 0]),
-) as Record<Plan, number>;
+const priceOf = (plan: Plan): number =>
+  PRICING_PLANS.find((p) => p.key === plan)?.priceMonthly ?? 0;
 
 export type RevenueByPlan = { plan: Plan; count: number; monthly: number };
 
@@ -96,7 +95,7 @@ export async function getRevenueSummary(now = new Date()): Promise<RevenueSummar
     .map((r) => ({
       plan: r.plan,
       count: r.count,
-      monthly: r.count * (PRICE_BY_PLAN[r.plan] ?? 0),
+      monthly: r.count * priceOf(r.plan),
     }))
     .sort((a, b) => b.monthly - a.monthly);
 
@@ -107,7 +106,7 @@ export async function getRevenueSummary(now = new Date()): Promise<RevenueSummar
     freeUsers: freeRow[0]?.count ?? 0,
     granted: grantedRow[0]?.count ?? 0,
     reserved: reservations
-      .map((r) => ({ ...r, monthly: r.count * (PRICE_BY_PLAN[r.plan] ?? 0) }))
+      .map((r) => ({ ...r, monthly: r.count * priceOf(r.plan) }))
       .sort((a, b) => b.monthly - a.monthly),
     byPlan,
     btcGrantCount: grantAgg[0]?.count ?? 0,

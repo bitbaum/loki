@@ -1,9 +1,13 @@
 /**
  * Does this deployment take NEW accounts?
  *
- * Fail closed: only the exact string "true" in LOKI_SIGNUPS_OPEN opens it.
- * Unset, empty, "1", "TRUE", "yes" and anything else keep it shut, and
- * nothing a request carries (a query, a body, a header) is ever consulted.
+ * The owner's own choice (Business › People, lib/owner-settings) wins. Where
+ * none was made, only the exact string "true" in LOKI_SIGNUPS_OPEN opens it:
+ * unset, empty, "1", "TRUE", "yes" and anything else keep it shut.
+ *
+ * Fail closed: a choice that cannot be read, or was not read yet on a running
+ * server, is "paused". Nothing a request carries (a query, a body, a header)
+ * is ever consulted.
  *
  * Closed means: no path creates a person who did not exist before, except
  * with an invitation the operator sent to that person's address
@@ -22,10 +26,14 @@
  * sign-in (./orangecat-store.ts), X (db/queries/oauth-x.ts), the register
  * route, and both invitation accepts.
  */
+import { ownerSettings } from "@/lib/owner-settings/live";
 
-/** The flag, read where it is used: a restart is all it takes to flip it. */
+/** Read where it is used, so a change holds from the next request on. */
 export function signupsOpen(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.LOKI_SIGNUPS_OPEN === "true";
+  const owner = ownerSettings();
+  if (!owner) return process.env.NODE_ENV !== "production" && env.LOKI_SIGNUPS_OPEN === "true";
+  if (owner.signups === null) return env.LOKI_SIGNUPS_OPEN === "true";
+  return owner.signups === true;
 }
 
 /** Where a person who cannot sign up yet can leave their address instead. */

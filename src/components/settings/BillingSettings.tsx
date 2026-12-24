@@ -34,6 +34,8 @@ export type BillingView = {
   grants: BillingGrantView[];
   /** Bitcoin checkout per priced plan, when the OrangeCat pass exists. */
   payUrls: Partial<Record<Plan, string>>;
+  /** What each paid plan costs now. From the page: a browser has no owner's changes. */
+  prices: { key: Plan; name: string; priceMonthly: number }[];
   /** The plan this person reserved while payments are not open, if any. */
   reservedPlan: Plan | null;
   /** Engine time left on the plan's capped key, as OpenRouter counts it; null without one. */
@@ -71,6 +73,7 @@ export function BillingSettings({
   planExpiresAt,
   grants,
   payUrls,
+  prices: priced,
   reservedPlan,
   engine = null,
   operator = false,
@@ -80,7 +83,6 @@ export function BillingSettings({
    *  opposite of Settings → Projects, which shows no limit. */
   operator?: boolean;
 }) {
-  const priced = PRICING_PLANS.filter((p) => p.priceMonthly !== null && p.priceMonthly > 0);
   const buyable = priced.filter((p) => payUrls[p.key]);
   const expiry = planExpiresAt ? new Date(planExpiresAt) : null;
   const daysLeft = passDaysLeft(expiry);
