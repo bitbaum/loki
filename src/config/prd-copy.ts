@@ -232,7 +232,7 @@ export const PRD_COPY = {
     button: "Start a session for this item",
     starting: "Starting…",
     means:
-      "One session builds this item and nothing else, as a draft. If it stalls, Loki resumes it; nothing is merged.",
+      "One session builds this item and nothing else, and opens a pull request that waits for a yes. If it stalls, Loki resumes it.",
     started: "A session was started for this item.",
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",

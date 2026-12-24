@@ -173,6 +173,8 @@ jobs:
         run: |
           psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
           npx drizzle-kit push --force
+          psql postgresql://postgres:postgres@127.0.0.1:5432/template1 \
+            -c 'CREATE DATABASE scratch TEMPLATE postgres'
 
       # The queue's SQL decides which agent may start and which run is dead.
       # It has put two prompts into one agent session and dropped queued work
@@ -181,6 +183,13 @@ jobs:
       # Postgres and used it for nothing — so this is where that SQL is tested.
       - name: Database tests
         run: pnpm run test:db
+
+      # Tests that write made-up people refuse any database not named scratch.
+      # They get a copy of the migrated one, made before anything wrote to it.
+      - name: Database tests that need a scratch database
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/scratch
+        run: pnpm run test:db:scratch
 
       # scripts/site-template is bitbaum/fleet templates/app at the commit pinned
       # in its .fleet-source. Hand edits here would fork the starter every new

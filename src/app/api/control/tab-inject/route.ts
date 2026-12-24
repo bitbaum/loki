@@ -67,7 +67,7 @@ const Body = z.object({
   runId: z.string().uuid().optional(),
   /**
    * The run builds one item of a handed-over PRD (redesign PRD 0A): it ships
-   * as a draft into `next`, never merges, and if it stops it is resumed by
+   * as a held pull request into `main`, never merges, and if it stops it is resumed by
    * the watchdog instead of being closed (lib/prd-build/watch-run).
    */
   prd: z
@@ -288,7 +288,7 @@ export async function POST(req: NextRequest) {
       })
     : null;
   const assembledPrompt = assembled?.ok ? assembled.prompt : promptWithAttachments;
-  // A PRD build is told how it ships: a draft into `main`, never a merge.
+  // A PRD build is told how it ships: a held pull request, never a merge.
   const promptToSend = prdBuild ? `${assembledPrompt}\n\n${prdBuildClosing()}` : assembledPrompt;
   // The LABEL stays the words the human typed. An attachment can add thousands
   // of characters of machine-written description, and labelling the dispatch
