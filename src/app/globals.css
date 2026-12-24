@@ -6043,9 +6043,6 @@
   .ui-auth-link {
     @apply text-text-secondary underline-offset-2 hover:underline;
   }
-  .ui-auth-inline-code {
-    @apply rounded bg-surface-raised px-1 py-0.5 text-xs text-text-secondary;
-  }
   .ui-auth-inset-panel {
     @apply rounded-xl border border-border-subtle bg-surface-raised p-3;
   }

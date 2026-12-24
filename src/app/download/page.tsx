@@ -4,6 +4,9 @@ import { DesktopDownload } from "@/components/public/DesktopDownload";
 import { DESKTOP_DOWNLOAD } from "@/config/marketing-content";
 import { isFleetRunnerRequest } from "@/lib/fleet-runner";
 import { ROUTES } from "@/config/auth";
+import { auth } from "@/auth";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction, storyLink } from "@/lib/public-story";
 
 export const metadata = {
   title: "Download Loki Desktop",
@@ -37,9 +40,16 @@ export default async function DownloadPage() {
     );
   }
 
+  // The one story (lib/public-story): on a phone the way on is Loki for
+  // someone signed in, and the waitlist while sign-ups are paused.
+  const open = signupsOpen();
+  const start = storyLink(startAction(true), {
+    signedIn: Boolean((await auth())?.user),
+    signupsAreOpen: open,
+  });
   return (
     <PublicPage title={DESKTOP_DOWNLOAD.hero.title} lede={DESKTOP_DOWNLOAD.hero.lede}>
-      <DesktopDownload />
+      <DesktopDownload start={start} />
     </PublicPage>
   );
 }
