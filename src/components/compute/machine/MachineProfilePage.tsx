@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -45,6 +45,14 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [editing, setEditing] = useState(false);
   const machine = data && machineAt(data, machineKey);
+  const read = Boolean(machine);
+
+  // A link to a section (#sharing) arrives before the section does: the page
+  // is empty until the machine is read, so the browser has nothing to jump to.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (read && id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [read]);
 
   if (!machine) {
     if (loading && !data)
