@@ -46,6 +46,21 @@ const status = (panes: Panes, runs: OpenRunRow[] = [], more: Partial<Status> = {
 const idlePane = { tab: "loki", agentCli: "claude", lastOutputAt: ago(45).toISOString() };
 const busyPane = { tab: "loki", agentCli: "claude", lastOutputAt: ago(1).toISOString() };
 
+// A pane is called by the first words of its request: the name is enough, and
+// the project is not said twice.
+assert.equal(
+  workNow(
+    status([
+      {
+        ...busyPane,
+        tab: "tlonix~1a2b3c4d",
+        label: "Tlonix site translations (queued item DT-3). Repo bitbaum/tlonix, site source in",
+      },
+    ]),
+  ).working[0]?.title,
+  "Site translations",
+);
+
 // The live disagreement: a run left open on a session that sits idle. One page
 // said "Working now: Loki", another "Nothing is running anywhere".
 for (const quiet of [
