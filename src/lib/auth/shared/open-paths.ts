@@ -9,6 +9,8 @@
  * - the second factor: turn it on or off (password-checked) and answer it at
  *   sign-in with a code or a backup code;
  * - the sign-in link: ask for one by email, and open it;
+ * - another address: asked for by a freshly signed-in person, and changed by
+ *   the link sent to it (./email-change-plugin.ts);
  * - a link minted with an agent's token, opened once (lib/auth/token-session.ts).
  *
  * `/sign-in/email` is already open in the compat layer; the sign-in screen
@@ -30,6 +32,8 @@ export const OPEN_SHARED_PATHS: ReadonlySet<string> = new Set([
   "/two-factor/generate-backup-codes",
   "/sign-in/magic-link",
   "/magic-link/verify",
+  "/change-email",
+  "/verify-email",
   "/loki/token-session",
 ]);
 

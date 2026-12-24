@@ -1,4 +1,4 @@
-import { siteDownLine } from "@/lib/site-down";
+import { siteDownLine, siteUpLine } from "@/lib/site-down";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_STAGE, resolveProjectStage } from "@/lib/constants/statuses";
@@ -48,6 +48,7 @@ export function projectListLine(
     newNotes = 0,
     runNow = null,
     working = null,
+    place = null,
   }: {
     /** ISO of the newest agent run on this project; null = never. */
     lastRunAt?: string | null;
@@ -56,6 +57,8 @@ export function projectListLine(
     runNow?: ProjectRunNow | null;
     /** Who is building it now: its AI tool and machine, as far as recorded. */
     working?: WorkingSession | null;
+    /** Its place among the starts that wait, in words ("2nd in line"). */
+    place?: string | null;
   } = {},
 ): ProjectListLine {
   if (project.liveUrl && project.siteOk === false)
@@ -67,11 +70,12 @@ export function projectListLine(
   }
 
   if (runNow === "building") return { text: buildingNowLine(working), tone: "positive" };
-  if (runNow === "queued") return { text: "Waiting to start", tone: "positive" };
+  if (runNow === "queued")
+    return { text: place ? `Waiting to start · ${place}` : "Waiting to start", tone: null };
   if (runNow === "needs_you") return { text: "Needs you: the agent is waiting", tone: "warning" };
   // Its AI tool got the request and then said nothing: that did start.
   if (runNow === "quiet") return { text: "Went quiet: look at its session", tone: "warning" };
-  if (runNow === "stalled") return { text: "Didn't start — try again", tone: "warning" };
+  if (runNow === "stalled") return { text: "It did not start", tone: "warning" };
 
   if (newNotes > 0)
     return {
@@ -84,7 +88,7 @@ export function projectListLine(
   // ago … 1d" read as a stutter on the first screenshot).
   const stage = resolveProjectStage(project.attrs.status);
   if (stage === PROJECT_STAGE.PAUSED) return { text: "Paused", tone: null };
-  if (project.liveUrl) return { text: "Live", tone: null };
+  if (project.liveUrl) return { text: siteUpLine(project.siteCheck), tone: null };
   if (lastRunAt && Number.isFinite(Date.parse(lastRunAt)))
     return { text: "Not live yet", tone: null };
   return { text: "Not started yet", tone: null };

@@ -127,7 +127,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (ctx instanceof NextResponse) return ctx;
 
   const kept = await listPrdItemRevisions(ctx.where);
-  const prd = await loadPrdPage({ gitUrl: ctx.gitUrl, viewerId: ctx.where.userId, slug: body.slug, keptFor: async () => kept });
+  const prd = await loadPrdPage({
+    gitUrl: ctx.gitUrl,
+    viewerId: ctx.where.userId,
+    slug: body.slug,
+    keptFor: async () => kept,
+  });
   if (prd.state !== "ready") return jsonError("Not found", 404, { code: "not-found" });
   const items = prd.data.phases.flatMap((p) => p.items);
 

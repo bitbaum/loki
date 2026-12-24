@@ -121,6 +121,7 @@ export async function upsertEntityAttribute(
   entityId: string,
   key: string,
   value: string,
+  source: string = SOURCE_LOKI_UI,
 ): Promise<boolean> {
   const [owner] = await db
     .select({ id: entities.id, type: entities.type })
@@ -138,11 +139,13 @@ export async function upsertEntityAttribute(
       entityId,
       key: normalizedKey,
       value,
-      source: SOURCE_LOKI_UI,
+      source,
     })
     .onConflictDoUpdate({
       target: [attributes.userId, attributes.entityId, attributes.key],
-      set: { value, updatedAt: new Date() },
+      // Whoever saves it last is who said it: that is how a person confirms an
+      // imported or a proposed value (lib/project-signals).
+      set: { value, source, updatedAt: new Date() },
     });
   return true;
 }

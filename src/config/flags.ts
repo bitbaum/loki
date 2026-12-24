@@ -381,6 +381,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_IMPROVE_APP",
+    kind: "switch",
+    owner: "Business",
+    default: "off",
+    changes:
+      "Shows the owner the button Improve this app in Business. Each press starts one session that examines the app and leaves a draft pull request; it uses the owner's own AI plan.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1" },
+  },
+  {
     name: "LOKI_INJECT_PICKUP_SECONDS",
     kind: "setting",
     owner: "Sessions",
@@ -748,7 +758,7 @@ export const FLAGS = [
     owner: "Accounts",
     default: "off",
     changes:
-      "Lets new people create an account; off means only someone the operator invited can join. Only the exact value true opens it.",
+      "Lets new people create an account; off means only someone the operator invited can join. Only the exact value true opens it. What the owner chose in Business wins over it.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "true" },
@@ -936,3 +946,6 @@ export function flagState(name: string, env: FlagEnv = process.env): FlagState {
   const on = flag.kind === "switch" ? (flag.onWhen ? switchIsOn(flag.onWhen, raw) : false) : null;
   return { name: flag.name, kind: flag.kind, set, on };
 }
+
+/** The sign-ups row: Business has its own switch, so its state is asked of the door. */
+export const SIGNUPS_FLAG = "LOKI_SIGNUPS_OPEN";

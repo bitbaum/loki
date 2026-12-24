@@ -80,6 +80,7 @@ export const APP_ADDRESSES: readonly string[] = [
   "thoughts",
   "u",
   "unlock",
+  "unsubscribe",
   "verify-email",
   "voice",
   "w",

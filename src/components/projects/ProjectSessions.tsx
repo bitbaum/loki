@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useSessionIndex } from "@/components/terminal/use-session-index";
 import { useMachineNames } from "@/hooks/use-machine-names";
-import { AI_TOOL_NAMES, projectSessionRows } from "@/lib/project-sessions";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { Section } from "@/components/ui/section-heading";
+import { AI_TOOL_NAMES, projectSessionRows, type ProjectSessionRow } from "@/lib/project-sessions";
 import { cn } from "@/lib/utils";
 
 const DOT = {
@@ -13,6 +16,9 @@ const DOT = {
   bad: "ui-dot-negative",
   quiet: "ui-dot-neutral",
 } as const;
+
+/** Earlier sessions shown before "Show all": enough to find yesterday's. */
+const EARLIER_SHOWN = 8;
 
 /**
  * A project's sessions (redesign PRD 6.4): each with what it was for, its
@@ -23,12 +29,17 @@ const DOT = {
 export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
   const { sessions, loading } = useSessionIndex();
   const machineNames = useMachineNames();
+  const timeZone = useSessionTimeZone();
+  const [all, setAll] = useState(false);
   const rows = projectSessionRows({
     sessions,
     projectKeys,
     aiToolNames: AI_TOOL_NAMES,
     machineNames,
+    timeZone,
   });
+  const open = rows.filter((r) => r.live);
+  const earlier = rows.filter((r) => !r.live);
 
   if (loading) {
     return (
@@ -53,47 +64,64 @@ export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
     );
   }
   return (
-    <section className="ui-psess" aria-label="Sessions">
-      <p className="text-sm text-text-secondary">
-        Select a session to see it in the Terminal. Each name says what the session was for.
-      </p>
-      <ul className="ui-psess-rows">
-        {rows.map((row) => {
-          const body = (
-            <>
-              <span className={cn("ui-dot", DOT[row.tone])} aria-hidden="true" />
-              <span className="ui-psess-name">{row.name}</span>
-              <span className="ui-psess-state">
-                {row.state}
-                {row.stopped ? <span className="ui-psess-stopped"> · {row.stopped}</span> : null}
-              </span>
-              <span className="ui-psess-where">{row.where}</span>
-              <span className="ui-psess-when">{row.when}</span>
-              {row.href ? (
-                <ChevronRight className="h-4 w-4 text-text-tertiary" aria-hidden="true" />
-              ) : (
-                // Keeps the columns in line with the rows that open.
-                <span className="ui-psess-chev h-4 w-4" aria-hidden="true" />
-              )}
-            </>
-          );
-          return (
-            <li key={row.id}>
-              {row.href ? (
-                <Link
-                  href={row.href}
-                  className="ui-psess-row"
-                  aria-label={`${row.name}: ${row.state}. Open in the Terminal`}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className="ui-psess-row">{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="ui-psess">
+      {open.length > 0 && (
+        <Section title="Open now">
+          <Rows rows={open} />
+        </Section>
+      )}
+      {earlier.length > 0 && (
+        <Section title="Earlier">
+          <Rows rows={all ? earlier : earlier.slice(0, EARLIER_SHOWN)} />
+          {!all && earlier.length > EARLIER_SHOWN && (
+            <button type="button" className="ui-btn-ghost min-h-11" onClick={() => setAll(true)}>
+              Show all {earlier.length}
+            </button>
+          )}
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function Rows({ rows }: { rows: ProjectSessionRow[] }) {
+  return (
+    <ul className="ui-psess-rows">
+      {rows.map((row) => {
+        const body = (
+          <>
+            <span className={cn("ui-dot", DOT[row.tone])} aria-hidden="true" />
+            <span className="ui-psess-name">{row.name}</span>
+            <span className="ui-psess-state">
+              {row.state}
+              {row.stopped ? <span className="ui-psess-stopped"> · {row.stopped}</span> : null}
+            </span>
+            <span className="ui-psess-where">{row.where}</span>
+            <span className="ui-psess-when">{row.when}</span>
+            {row.href ? (
+              <ChevronRight className="h-4 w-4 text-text-tertiary" aria-hidden="true" />
+            ) : (
+              // Keeps the columns in line with the rows that open.
+              <span className="ui-psess-chev h-4 w-4" aria-hidden="true" />
+            )}
+          </>
+        );
+        return (
+          <li key={row.id}>
+            {row.href ? (
+              <Link
+                href={row.href}
+                className="ui-psess-row"
+                aria-label={`${row.name}: ${row.state}. Open in the Terminal`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className="ui-psess-row">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

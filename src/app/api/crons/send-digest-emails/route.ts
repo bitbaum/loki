@@ -20,6 +20,7 @@ import { logDebug } from "@/db/queries/debug-logs";
 import { getUsersDueForDigest, markDigestSent } from "@/db/queries/notification-preferences";
 import { getProjectDigest } from "@/db/queries/digests";
 import { appUrl, digestEmailTemplate, sendEmail } from "@/lib/email";
+import { unsubscribeFor } from "@/lib/mail/unsubscribe";
 import { activityHeadline, summarizeActivity } from "@/lib/activity-summary";
 import { ensureOwnerWeeklyDigest } from "@/lib/email-owner-digest";
 import { DIGEST_CADENCE_COPY } from "@/config/comms";
@@ -66,7 +67,9 @@ export async function GET(req: NextRequest) {
       // Same numbers the Activity page leads with, so the email and the page
       // cannot tell different stories about the same window.
       const summary = summarizeActivity(digest.events);
+      const stop = unsubscribeFor(row.userId, "digest", appUrl());
       const { subject, html, text } = digestEmailTemplate({
+        unsubscribeUrl: stop?.page,
         markdown: `**Headline:** ${activityHeadline(summary)}\n\nThe full report is on the Activity page — ask Loki to write it up there.`,
         cadenceLabel: row.cadence,
         windowLabel,
@@ -82,6 +85,7 @@ export async function GET(req: NextRequest) {
       // cannot double-send — Resend dedupes shared keys for 24h.
       await sendEmail(row.email, subject, html, text, {
         idempotencyKey: `digest-${row.userId}-${row.cadence}-${startedAt.toISOString().slice(0, 10)}`,
+        ...(stop ? { headers: stop.headers } : {}),
       });
       await markDigestSent(row.userId, startedAt);
       results.push({ userId: row.userId, status: "sent" });

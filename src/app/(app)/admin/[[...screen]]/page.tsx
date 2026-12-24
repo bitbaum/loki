@@ -2,15 +2,19 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
+import { OwnerChanges } from "@/components/admin/OwnerChanges";
+import { PlanEditor } from "@/components/admin/PlanEditor";
+import { ImproveButton } from "@/components/admin/ImproveButton";
+import { latestImproveRun } from "@/db/queries/improve-runs";
+import { improveOn } from "@/lib/improve/brief";
+import { SignupsSwitch } from "@/components/admin/SignupsSwitch";
+import { AiFleetSettings } from "@/components/settings/AiFleetSettings";
+import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
+import { listOwnerChanges, readPlanChanges } from "@/db/queries/owner-settings";
+import { lokiBusiness } from "@/lib/admin/adapter";
 import { FinancialModel } from "@/components/business/FinancialModel";
 import { Writeup } from "@/components/business/Writeup";
-import { lokiWriteup } from "@/lib/admin/business-writeup";
-import { deckFigures } from "@/lib/admin/deck-figures";
-import { paymentsOpen } from "@/lib/oc-pay";
-import { PRESENTATIONS } from "@/config/presentations";
 import { deckLine } from "@/lib/business/deck";
-import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
-import { loadBusinessModel } from "@/lib/admin/business-model";
 import { defineBackOffice, mayOpen, screenOf } from "@bitbaum/adminkit";
 import { numbersScreen, usageReport } from "@bitbaum/adminkit/numbers";
 import { Numbers } from "@bitbaum/adminkit/numbers/react";
@@ -23,18 +27,14 @@ import { CardSkeleton } from "@/components/ui/card";
 import { RevenueCard } from "@/components/system/RevenueCard";
 import { PlansCard } from "@/components/system/PlansCard";
 import { PrivateBuildersCard } from "@/components/system/PrivateBuildersCard";
-import { GUARDED_FLAGS, flagState } from "@/config/flags";
+import { GUARDED_FLAGS, flagState, SIGNUPS_FLAG } from "@/config/flags";
 import { getUserById, listPeopleForOperator } from "@/db/queries/users";
 import { isMailConfigured } from "@bitbaum/mail-kit";
 import { readiness } from "@/lib/admin/readiness";
 import { ReadinessList } from "@/components/admin/ReadinessList";
 import { PeopleList } from "@/components/admin/PeopleList";
 import { loadUsageFacts } from "@/db/queries/usage-facts";
-import { waitlistCounts } from "@/db/queries/waitlist";
 import { businessFigures, nowCards } from "@/lib/admin/overview";
-import { loadAdminMetrics } from "@/lib/admin-metrics/load";
-import { isOperatorUser } from "@/lib/auth/operator";
-import { signupsOpen } from "@/lib/auth/signup-gate";
 import { requirePageUserId } from "@/lib/session";
 
 export const metadata = { title: "Business", robots: { index: false } };
@@ -44,9 +44,9 @@ const DAY = 24 * 3_600_000;
 
 /** The five screens every product has, then Loki's own (fleet AGENTS.md, "The back office"). */
 const OFFICE = defineBackOffice({
-  product: "Loki",
+  product: lokiBusiness.product,
   screens: [
-    numbersScreen("Loki"),
+    numbersScreen(lokiBusiness.product),
     {
       id: "presentations",
       title: "Presentations",
@@ -62,15 +62,17 @@ const OFFICE = defineBackOffice({
  * Anyone else, an invited or a client account included, gets the same answer
  * as an address that does not exist.
  *
- * It reads, with two exceptions: granting a plan by hand (PlansCard) and
- * answering studio requests. Every figure says where it comes from, and what
+ * It reads, with five exceptions, each of which asks first: starting the run that
+ * improves the app (while its switch is on), opening or pausing
+ * sign-ups, a plan's price and AI time, granting a plan by hand (PlansCard)
+ * and answering studio requests. Every figure says where it comes from, and what
  * Loki does not record says so instead of showing a zero. A screen reads only
  * what it shows.
  */
 export default async function BusinessPage({ params }: { params: Promise<{ screen?: string[] }> }) {
   const userId = await requirePageUserId();
   const viewer = await getUserById(userId).catch(() => null);
-  if (!isOperatorUser(viewer)) notFound();
+  if (!lokiBusiness.mayOpen(viewer)) notFound();
 
   const screen = screenOf((await params).screen);
   if (!screen || !mayOpen(OFFICE, screen, "admin")) notFound();
@@ -102,27 +104,42 @@ const LEADS: Record<string, string> = {
 };
 
 const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
-  overview: async () => {
-    const [metrics, waitlist] = await Promise.all([
+  overview: async (userId) => {
+    const [metrics, waitlist, improving] = await Promise.all([
       metricsOfLastMonth(),
-      waitlistCounts().catch(() => null),
+      lokiBusiness.waitlist().catch(() => null),
+      improveOn() ? latestImproveRun(userId, lokiBusiness.improve.project).catch(() => null) : null,
     ]);
-    const cards = nowCards({ metrics, signupsOpen: signupsOpen(), waitlist });
+    const cards = nowCards({
+      metrics,
+      signupsOpen: lokiBusiness.signupsOpen(),
+      waitlist,
+      finance: lokiBusiness.finance(),
+    });
     return (
       <>
         <BusinessOverview cards={cards} figures={businessFigures(metrics)} />
+        {improveOn() && (
+          <ImproveButton
+            app={lokiBusiness.improve.app}
+            going={improving?.open ? improving.href : null}
+          />
+        )}
         <section
           id="not-built"
           aria-labelledby="notbuilt-title"
           className="ui-biz-section scroll-mt-24"
         >
           <h2 id="notbuilt-title" className="ui-biz-heading">
-            Not built yet
+            Not live yet
           </h2>
           <ul className="ui-biz-notbuilt">
             <li>
-              <strong>Sharing a presentation.</strong> A personal link that opens a deck for one
-              named person, with who opened what.
+              <strong>What AI costs, in francs.</strong> Loki counts answers and tokens, not money,
+              so cost by person, by plan and by model is not shown.
+            </li>
+            <li>
+              <strong>Loki Cloud hours sold.</strong> Nothing is on sale, so nothing is counted.
             </li>
           </ul>
         </section>
@@ -145,11 +162,11 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
     );
   },
 
-  people: async () => {
-    const open = signupsOpen();
-    const [waitlist, people] = await Promise.all([
-      waitlistCounts().catch(() => null),
+  people: async (userId) => {
+    const [waitlist, people, changes] = await Promise.all([
+      lokiBusiness.waitlist().catch(() => null),
       listPeopleForOperator(200, new Date()).catch(() => null),
+      listOwnerChanges(userId).catch(() => []),
     ]);
     return (
       <>
@@ -161,16 +178,8 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
           <h2 id="signups-title" className="ui-biz-heading">
             Sign-ups
           </h2>
-          <p className="text-base text-text-primary">
-            {open ? "Sign-ups are open." : "Sign-ups are paused."}
-          </p>
-          <p className="text-sm text-text-secondary">
-            {open
-              ? "Anyone can make an account."
-              : "Nobody new can make an account; a new person is offered the waitlist."}{" "}
-            This is set on the server (LOKI_SIGNUPS_OPEN) and changed with the &ldquo;Loki
-            switches&rdquo; workflow on GitHub, not from this page.
-          </p>
+          <SignupsSwitch />
+          <OwnerChanges changes={changes.filter((c) => c.action === "signups")} />
           <p className="text-sm text-text-secondary">
             {waitlist === null
               ? "The waitlist could not be read just now."
@@ -221,12 +230,14 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
           </h2>
           <ul className="ui-biz-switches">
             {GUARDED_FLAGS.map((flag) => {
-              const state = flagState(flag.name);
+              // Sign-ups are switched in Business, so the door itself is asked.
+              const on =
+                flag.name === SIGNUPS_FLAG ? lokiBusiness.signupsOpen() : flagState(flag.name).on;
               return (
                 <li key={flag.name}>
                   <span className="font-mono text-xs text-text-secondary">{flag.name}</span>
-                  <span className={state.on ? "text-status-warning" : "text-text-tertiary"}>
-                    {flag.plannedOnly ? "not built yet" : state.on ? "on" : "off"}
+                  <span className={on ? "text-status-warning" : "text-text-tertiary"}>
+                    {flag.plannedOnly ? "not built yet" : on ? "on" : "off"}
                   </span>
                   <span className="ui-biz-source">{flag.changes}</span>
                 </li>
@@ -234,19 +245,38 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
             })}
           </ul>
         </section>
+        <section aria-label="AI use on this server" className="ui-biz-section">
+          <AiFleetSettings />
+          <AiQuotaSettings />
+        </section>
       </>
     );
   },
 
-  money: async () => {
-    const metrics = await metricsOfLastMonth();
-    const finance = loadBusinessModel();
+  money: async (userId) => {
+    const [metrics, changed, changes] = await Promise.all([
+      metricsOfLastMonth(),
+      readPlanChanges().catch(() => ({})),
+      listOwnerChanges(userId).catch(() => []),
+    ]);
+    const finance = lokiBusiness.finance();
     return (
       <>
         <section id="plans" aria-labelledby="plans-title" className="ui-biz-section scroll-mt-24">
           <h2 id="plans-title" className="ui-biz-heading">
             Plans and revenue
           </h2>
+          <PlanEditor
+            currency={lokiBusiness.currency}
+            plans={lokiBusiness
+              .plans()
+              .flatMap((p) =>
+                p.key === "personal" || p.key === "pro" || p.key === "team"
+                  ? [{ ...p, key: p.key, changed: p.key in changed }]
+                  : [],
+              )}
+          />
+          <OwnerChanges changes={changes.filter((c) => c.action === "plan")} />
           <div className="flex flex-col gap-6">
             <Suspense fallback={<CardSkeleton />}>
               <RevenueCard />
@@ -269,16 +299,10 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
           </h2>
           <p className="ui-biz-source">
             Nothing here is typed twice. The words are the ones Pricing shows, the plans are
-            Pricing&apos;s, and the figures are read now from their sources; to change a sentence or
-            a price, change it where it lives.
+            Pricing&apos;s, and the figures are read now from their sources; to change a price, use
+            the list above.
           </p>
-          <Writeup
-            sections={lokiWriteup({
-              figures: deckFigures({ metrics, finance }),
-              finance,
-              paymentsOpen: paymentsOpen(),
-            })}
-          />
+          <Writeup sections={lokiBusiness.writeup(metrics)} />
         </section>
         <section id="model" aria-labelledby="model-title" className="ui-biz-section scroll-mt-24">
           <h2 id="model-title" className="ui-biz-heading">
@@ -300,9 +324,10 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
               </p>
               <p className="text-sm text-text-secondary">
                 The costs, fees and rules are the company&apos;s and are kept out of the repository.
-                Put Finance&apos;s inputs on the server as JSON and name the file in
-                LOKI_BUSINESS_INPUTS_FILE. Until then no figure is shown here: the cost ledger, what
-                a sale costs at most, break-even and the checks all come from that file.
+                Until they are here, no cost, break-even or check is shown.{" "}
+                <Link href="/admin/health#ready" className="underline">
+                  See what it needs
+                </Link>
               </p>
             </>
           ) : (
@@ -333,7 +358,7 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
         Presentations
       </h2>
       <ul className="ui-biz-decks">
-        {PRESENTATIONS.map((deck) => (
+        {lokiBusiness.decks.map((deck) => (
           <li key={deck.slug}>
             <span className="min-w-0 flex-1">
               <span className="block font-medium text-text-primary">{deck.title}</span>
@@ -351,11 +376,11 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
       </p>
       <p className="text-sm text-text-secondary">
         Sharing a deck by a personal link, seeing who opened what and turning a link off happen in
-        the project&apos;s room on OrangeCat. Loki keeps no second count. A deck cannot be opened
-        from such a link here yet: that needs the room to hand the link to Loki.
+        the project&apos;s room on OrangeCat. Loki keeps no second count. A shared link does not
+        open the deck here yet.
       </p>
       <a
-        href={ECOSYSTEM_LINKS.loki}
+        href={lokiBusiness.room}
         target="_blank"
         rel="noreferrer"
         className="ui-btn-secondary min-h-11 self-start"
@@ -368,5 +393,5 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
 
 function metricsOfLastMonth() {
   const now = new Date();
-  return loadAdminMetrics({ from: new Date(now.getTime() - 30 * DAY), to: now, now });
+  return lokiBusiness.metrics({ from: new Date(now.getTime() - 30 * DAY), to: now, now });
 }

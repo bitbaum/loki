@@ -72,12 +72,12 @@ export function NewProjectButton({
 
   return (
     <ModalForm
-      title="Add an existing project"
-      submitLabel="Add project"
+      title="New project"
+      submitLabel="Create project"
       trigger={open === undefined ? "button" : "none"}
       open={open}
       onOpenChange={onOpenChange}
-      savingLabel="Adding…"
+      savingLabel="Creating…"
       defaultOpen={autoOpen}
       canSubmit={!!form.text("name").trim()}
       saving={saving}

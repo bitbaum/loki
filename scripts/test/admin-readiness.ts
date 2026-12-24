@@ -64,6 +64,11 @@ assert.ok(!all.includes("https://x"), "a checkout address leaked into the checkl
 const page = readFileSync("src/app/(app)/admin/[[...screen]]/page.tsx", "utf8");
 assert.match(page, /<ReadinessList rails=\{rails\} \/>/);
 assert.match(page, /<PeopleList people=\{people\} \/>/);
-assert.match(page, /isOperatorUser\(viewer\)\) notFound\(\)/, "still operator-only");
+assert.match(page, /lokiBusiness\.mayOpen\(viewer\)\) notFound\(\)/, "still operator-only");
+assert.match(
+  readFileSync("src/lib/admin/adapter.ts", "utf8"),
+  /mayOpen: \(viewer\) => isOperatorUser\(viewer\)/,
+  "and the operator is who that is",
+);
 
 console.log("admin-readiness: ok");

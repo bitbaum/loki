@@ -15,7 +15,7 @@ CREATE TABLE "machine_shares" (
 --> statement-breakpoint
 ALTER TABLE "machine_shares" ADD CONSTRAINT "machine_shares_owner_user_id_users_id_fk" FOREIGN KEY ("owner_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "machine_shares" ADD CONSTRAINT "machine_shares_guest_user_id_users_id_fk" FOREIGN KEY ("guest_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "machine_shares" ADD CONSTRAINT "machine_shares_guest_user_id_users_id_fk" FOREIGN KEY ("guest_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
 CREATE INDEX "idx_machine_shares_owner" ON "machine_shares" USING btree ("owner_user_id","machine_id");
 --> statement-breakpoint

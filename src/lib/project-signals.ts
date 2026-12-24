@@ -41,7 +41,15 @@ export function signalHasExpired(
  * something used to say, not a fact anyone has checked in Loki. Re-saving the
  * note in the UI changes the source, and that is the confirmation.
  */
-export const UNCHECKED_IMPORT_SOURCES = new Set(["knowledge.sqlite"]);
+const UNCHECKED_IMPORT_SOURCES: ReadonlySet<string> = new Set(["knowledge.sqlite"]);
+
+/** An AI model wrote it from a description or from the code. */
+export const SOURCE_MODEL = "model";
+/** It came with a project handed over from OrangeCat. */
+export const SOURCE_ORANGECAT = "orangecat";
+
+/** Written for the owner, not by them: a proposal until they confirm it. */
+export const PROPOSED_SOURCES: ReadonlySet<string> = new Set([SOURCE_MODEL, SOURCE_ORANGECAT]);
 
 /**
  * Sentences that used to be true of a product and are not.
@@ -88,7 +96,7 @@ export function withoutRetiredClaims(text: string): string {
 /**
  * May this sentence be handed to an agent as a fact?
  *
- * An unchecked import is memory. A retired claim is a finished argument.
+ * An unchecked import is memory. A proposal waits for its owner. A retired claim is a finished argument.
  * Neither is a task. A note someone wrote in Loki, with no expiry, still is —
  * including an old one. Age alone is not a reason to hide a security note.
  */
@@ -98,7 +106,9 @@ export function factReachesAgent(
 ): boolean {
   const v = value?.trim();
   if (!v) return false;
-  if (source && UNCHECKED_IMPORT_SOURCES.has(source)) return false;
+  if (source && (UNCHECKED_IMPORT_SOURCES.has(source) || PROPOSED_SOURCES.has(source))) {
+    return false;
+  }
   if (isRetiredSystemClaim(v)) return false;
   return true;
 }

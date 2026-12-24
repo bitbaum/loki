@@ -22,7 +22,7 @@ export const machineShares = pgTable(
     /** ask, idle or trusted (lib/machines/shares SHARE_MODES). */
     mode: text("mode").notNull().default("ask"),
     tokenHash: text("token_hash").notNull().unique(),
-    guestUserId: uuid("guest_user_id").references(() => users.id, { onDelete: "set null" }),
+    guestUserId: uuid("guest_user_id").references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),

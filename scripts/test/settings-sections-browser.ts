@@ -23,8 +23,6 @@ const PANELS = [
   "LocationSettings",
   "VoiceSettings",
   "AiBudgetSettings",
-  "AiQuotaSettings",
-  "AiFleetSettings",
   "OwnModelSettings",
   "BuildEngineChoice",
   "ProviderOrderSettings",
@@ -48,7 +46,10 @@ async function settings(operator: boolean) {
     entry: `import{SettingsTabs}from'./src/components/settings/SettingsTabs';
             const user={id:'u1',name:'Fixture Owner',username:'fixture',image:'',email:'owner@fixture.invalid',hasPassword:true,plan:'free',cloudBuilder:true,operator:${operator}};
             window.stage={settings:()=><SettingsTabs user={user} billing={{}} userPrefs={{}} projects={[]} teamProjects={[]} projectLimit={3} invitations={[]} orangecatEnabled={false}/>};`,
-    modules: Object.fromEntries(PANELS.map((name) => [`./${name}`, stand(name)])),
+    modules: {
+      ...Object.fromEntries(PANELS.map((name) => [`./${name}`, stand(name)])),
+      "@/components/admin/SignupsSwitch": stand("SignupsSwitch"),
+    },
   });
 }
 
@@ -114,7 +115,7 @@ async function main() {
     assert.deepEqual(await open("Projects and automation"), ["ProjectsSettings", "BeaconSettings"]);
     assert.deepEqual(await open("Team and plan"), ["BillingSettings", "TeamSettings"]);
     assert.deepEqual(await open("Developer"), ["AgentTokenSettings"]);
-    assert.deepEqual(await open("Admin"), ["AiFleetSettings", "AiQuotaSettings"]);
+    assert.deepEqual(await open("Admin"), ["SignupsSwitch"]);
     // Admin keeps a row to the Business area (PRD 9.2).
     assert.equal(
       await page.getByRole("link", { name: /Open Business/ }).getAttribute("href"),
@@ -195,7 +196,7 @@ async function main() {
     });
     await page.waitForTimeout(300);
     const shown = await visiblePanels(page);
-    assert.ok(!shown.includes("AiFleetSettings") && !shown.includes("AiQuotaSettings"));
+    assert.ok(!shown.includes("SignupsSwitch"));
     assert.ok(shown.includes("AppearanceSettings"), "it shows You");
   } finally {
     await member.close();

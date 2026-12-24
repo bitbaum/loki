@@ -118,7 +118,12 @@ export function YouSettings({
         {open === "signin" && (
           <div className="mt-4">
             <AccountSettings
-              user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
+              user={{
+                email: user.email,
+                username: user.username,
+                hasPassword: user.hasPassword,
+                name: user.name,
+              }}
               orangecatEnabled={orangecatEnabled}
               security={security}
             />

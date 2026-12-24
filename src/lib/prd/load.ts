@@ -50,7 +50,6 @@ import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionInfo, type SessionStateRow } from "./sessions";
 import { mergeOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
 
-
 export type PrdLoadResult =
   | { state: "ready"; data: PrdPageData }
   /** The project has no repository Loki can read. */
@@ -135,7 +134,9 @@ export async function listProjectPrds(
 ): Promise<string[]> {
   const repoPath = githubRepoPath(gitUrl);
   if (!repoPath) return [];
-  const privateSlugs = readPrivatePrds(privateRootOf(reader), repoPath.split("/")[1]).map((prd) => prd.slug);
+  const privateSlugs = readPrivatePrds(privateRootOf(reader), repoPath.split("/")[1]).map(
+    (prd) => prd.slug,
+  );
   const [batch, published] = await Promise.all([
     readBatchBranch(repoPath, fetcher),
     readDefaultBranch(repoPath, fetcher),
@@ -336,7 +337,10 @@ export async function loadPrdPage(input: {
     cache.set(cacheKey, { at: now.getTime(), result: mirrored });
     // Shown without being named: the next reads name it.
     if (mirrored.state === "ready")
-      cache.set(keyOf(repoPath, root, mirrored.chosen.slug), { at: now.getTime(), result: mirrored });
+      cache.set(keyOf(repoPath, root, mirrored.chosen.slug), {
+        at: now.getTime(),
+        result: mirrored,
+      });
   }
   if (mirrored.state !== "ready") return mirrored;
 

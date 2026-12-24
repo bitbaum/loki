@@ -82,7 +82,7 @@ export function TeamSettings({ invitations: initial, canInvite }: Props) {
                 avatar={(m.name ?? m.email ?? "?").charAt(0).toUpperCase()}
                 title={m.name ?? m.email ?? "Unknown"}
                 secondary={m.username ? `@${m.username}` : undefined}
-                trailing={m.role}
+                trailing={m.role.charAt(0).toUpperCase() + m.role.slice(1)}
               />
             ))}
           </List>

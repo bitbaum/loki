@@ -6,9 +6,9 @@ import { listQueuedBuilds } from "@/db/queries/queued-builds";
 import { takeOverQueuedProject } from "@/lib/kickoff/take-over";
 
 /** Owner-only: projects saved for Loki to start, and the one-tap take-over. */
-async function operatorOr401(): Promise<{ id: string } | NextResponse> {
+async function operatorOr404(): Promise<{ id: string } | NextResponse> {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!userId) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!(await isFleetInfrastructureAllowed(userId))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -16,7 +16,7 @@ async function operatorOr401(): Promise<{ id: string } | NextResponse> {
 }
 
 export async function GET() {
-  const op = await operatorOr401();
+  const op = await operatorOr404();
   if (op instanceof NextResponse) return op;
   return NextResponse.json({ ok: true, builds: await listQueuedBuilds() });
 }
@@ -26,7 +26,7 @@ const Body = z.object({ projectId: z.string().uuid() });
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
-  const op = await operatorOr401();
+  const op = await operatorOr404();
   if (op instanceof NextResponse) return op;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad request" }, { status: 400 });

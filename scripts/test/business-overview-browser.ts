@@ -43,7 +43,12 @@ const metrics = buildExport({
   callsByProvider: null,
 });
 const props = {
-  cards: nowCards({ metrics, signupsOpen: false, waitlist: { waiting: 7, confirmed: 5 } }),
+  cards: nowCards({
+    metrics,
+    signupsOpen: false,
+    waitlist: { waiting: 7, confirmed: 5 },
+    finance: { state: "not-set" },
+  }),
   figures: businessFigures(metrics),
 };
 

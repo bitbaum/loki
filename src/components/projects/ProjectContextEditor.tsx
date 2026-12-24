@@ -1,12 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ProjectBriefFill } from "./ProjectBriefFill";
 import { ProjectDocSync } from "./ProjectDocSync";
 import { ProjectResources } from "./ProjectResources";
 import { BusinessPlanSection } from "./BusinessPlanSection";
+import { ProposedField } from "./ProposedField";
+import { Fold } from "@/components/ui/fold";
+import {
+  PROPOSABLE_KEYS,
+  isProposalKey,
+  memberProposal,
+  unconfirmedValue,
+} from "@/lib/project-proposals";
 import { AddAttrInline, AttrRow } from "./project-overview-helpers";
 import { getProjectLinks, type ProjectResource } from "./project-detail-types";
 import {
@@ -32,153 +40,169 @@ export function ProjectContextEditor({
   projectId,
   projectName,
   attrs,
+  attrMeta,
   gitUrl,
   resources,
   readonly,
+  mayPropose = false,
 }: {
   projectId: string;
   projectName: string;
   attrs: Record<string, string>;
+  /** Who wrote each field: a proposal is shown as one. */
+  attrMeta?: Record<string, { value: string; source: string | null }>;
   gitUrl: string | null;
   resources: ProjectResource[];
   readonly: boolean;
+  /** A member who may suggest the mission and vision; the owner confirms. */
+  mayPropose?: boolean;
 }) {
   const router = useRouter();
   const [addingKey, setAddingKey] = useState<string | null>(null);
   const editable = !readonly;
   const refresh = () => router.refresh();
-  const fieldCount = CONTEXT_GROUPS.reduce((total, group) => total + group.fields.length, 0);
-  const filledCount = CONTEXT_GROUPS.reduce(
-    (total, group) => total + group.fields.filter((field) => hasAnswer(attrs[field.key])).length,
-    0,
-  );
   const extraAttrs = useMemo(
     () =>
       Object.entries(attrs).filter(
-        ([key, value]) => value?.trim() && !CONTEXT_KEYS.has(key) && !NON_CONTEXT_KEYS.has(key),
+        ([key, value]) =>
+          value?.trim() &&
+          !CONTEXT_KEYS.has(key) &&
+          !NON_CONTEXT_KEYS.has(key) &&
+          !isProposalKey(key),
       ),
     [attrs],
   );
   const hasRepo = getProjectLinks(attrs, gitUrl).repo !== null;
 
-  return (
-    <section className="ui-project-section" aria-labelledby="project-context-title">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          {/* Every request an agent gets is briefed from these answers, so
-              this is where the owner tells the project. Said plainly, with
-              how much is told — not "Agent context · 5/9 core fields". */}
-          <h2 id="project-context-title" className="ui-project-section-title">
-            The story
-          </h2>
-          <p className="mt-0.5 text-sm text-text-tertiary">
-            {filledCount} of {fieldCount} answered
-          </p>
-        </div>
-        {editable && (
-          <div className="flex flex-wrap items-center gap-2">
-            <ProjectBriefFill projectId={projectId} hasRepo={hasRepo} onReload={refresh} />
-            <ProjectDocSync projectId={projectId} onReload={refresh} />
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-7 lg:grid-cols-2">
-        {CONTEXT_GROUPS.map((group) => (
-          <section key={group.id} className={group.id === "build" ? "lg:col-span-2" : undefined}>
-            <h3 className="ui-projects-section-label mb-1">{group.title}</h3>
-            <div className="border-y border-border-subtle">
-              {group.fields.map((field) => {
-                const value = answer(attrs[field.key]);
-                if (value) {
-                  return (
-                    <AttrRow
-                      key={field.key}
-                      label={field.label}
-                      value={value}
-                      projectId={projectId}
-                      attrKey={field.key}
-                      placeholder={field.placeholder}
-                      editable={editable}
-                      onReload={refresh}
-                    />
-                  );
-                }
-                if (!editable) return null;
-                return (
-                  <div key={field.key} className="border-b border-border-subtle py-2 last:border-0">
-                    {addingKey === field.key ? (
-                      <AddAttrInline
-                        projectId={projectId}
-                        presetKey={field.key}
-                        presetPlaceholder={field.placeholder}
-                        onSaved={() => {
-                          setAddingKey(null);
-                          refresh();
-                        }}
-                        onCancel={() => setAddingKey(null)}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAddingKey(field.key)}
-                        className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-text-tertiary transition-colors hover:text-text-primary"
-                      >
-                        <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="font-medium">{field.label}</span>
-                        <span className="hidden truncate text-text-muted sm:inline">
-                          {field.placeholder}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      {extraAttrs.length > 0 && (
-        <details className="mt-6 border-y border-border-subtle">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-text-secondary">
-            Additional context ({extraAttrs.length})
-          </summary>
-          <div className="border-t border-border-subtle pb-1">
-            {extraAttrs.map(([key, value]) => (
-              <AttrRow
-                key={key}
-                label={humanizeAttrKey(key)}
-                value={value}
+  const renderField = (field: (typeof CONTEXT_GROUPS)[number]["fields"][number]) => {
+    const value = answer(attrs[field.key]);
+    const unconfirmed = value ? unconfirmedValue(field.key, attrMeta) : null;
+    const fromMember = memberProposal(field.key, attrMeta);
+    const mayWrite = editable || (mayPropose && !fromMember && PROPOSABLE_KEYS.includes(field.key));
+    return (
+      <Fragment key={field.key}>
+        {unconfirmed ? (
+          <ProposedField
+            projectId={projectId}
+            attrKey={field.key}
+            label={field.label}
+            proposal={unconfirmed}
+            mayDecide={editable}
+            onReload={refresh}
+          />
+        ) : value ? (
+          <AttrRow
+            label={field.label}
+            value={value}
+            projectId={projectId}
+            attrKey={field.key}
+            placeholder={field.placeholder}
+            editable={mayWrite}
+            removable={editable}
+            onReload={refresh}
+          />
+        ) : mayWrite ? (
+          <div className="border-b border-border-subtle py-2 last:border-0">
+            {addingKey === field.key ? (
+              <AddAttrInline
                 projectId={projectId}
-                attrKey={key}
-                editable={editable}
-                onReload={refresh}
+                presetKey={field.key}
+                presetPlaceholder={field.placeholder}
+                onSaved={() => {
+                  setAddingKey(null);
+                  refresh();
+                }}
+                onCancel={() => setAddingKey(null)}
               />
-            ))}
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingKey(field.key)}
+                className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-text-tertiary transition-colors hover:text-text-primary"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="font-medium">{field.label}</span>
+                <span className="hidden truncate text-text-muted sm:inline">
+                  {field.placeholder}
+                </span>
+              </button>
+            )}
           </div>
-        </details>
+        ) : null}
+        {fromMember && (
+          <ProposedField
+            projectId={projectId}
+            attrKey={field.key}
+            label={field.label}
+            proposal={fromMember}
+            mayDecide={editable}
+            onReload={refresh}
+          />
+        )}
+      </Fragment>
+    );
+  };
+
+  return (
+    <section className="ui-project-section" aria-label="What this project is for">
+      {editable && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ProjectBriefFill projectId={projectId} hasRepo={hasRepo} onReload={refresh} />
+          <ProjectDocSync projectId={projectId} onReload={refresh} />
+        </div>
       )}
 
-      <div className="mt-7">
+      {/* Why it exists is read at once; the rest is one tap away. Every field
+          open made this page several screens long on a phone. */}
+      {CONTEXT_GROUPS.map((group, i) => {
+        const answered = group.fields.filter((field) => hasAnswer(attrs[field.key])).length;
+        const rows = <div>{group.fields.map((field) => renderField(field))}</div>;
+        if (i === 0) return <div key={group.id}>{rows}</div>;
+        if (!editable && answered === 0) return null;
+        return (
+          <Fold
+            key={group.id}
+            title={group.title}
+            note={`${answered} of ${group.fields.length} answered`}
+          >
+            {rows}
+          </Fold>
+        );
+      })}
+
+      {extraAttrs.length > 0 && (
+        <Fold title="Additional context" note={String(extraAttrs.length)}>
+          {extraAttrs.map(([key, value]) => (
+            <AttrRow
+              key={key}
+              label={humanizeAttrKey(key)}
+              value={value}
+              projectId={projectId}
+              attrKey={key}
+              editable={editable}
+              onReload={refresh}
+            />
+          ))}
+        </Fold>
+      )}
+
+      <Fold title="Resources" note={resources.length ? String(resources.length) : "None yet"}>
         <ProjectResources
           projectId={projectId}
           resources={resources}
           editable={editable}
           onReload={refresh}
         />
-      </div>
+      </Fold>
 
-      <div className="mt-7">
-        <BusinessPlanSection
-          attrs={attrs}
-          projectId={projectId}
-          projectName={projectName}
-          editable={editable}
-          onReload={refresh}
-          showMarketLens={false}
-        />
-      </div>
+      <BusinessPlanSection
+        attrs={attrs}
+        projectId={projectId}
+        projectName={projectName}
+        editable={editable}
+        onReload={refresh}
+        showMarketLens={false}
+      />
     </section>
   );
 }

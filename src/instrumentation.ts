@@ -49,6 +49,15 @@ export async function register() {
     console.warn("[instrumentation] usage log not adopted:", e);
   }
 
+  // The owner's own changes (sign-ups, plans), before the first request. Until
+  // they are read, sign-ups are paused (lib/auth/signup-gate).
+  try {
+    const { startOwnerSettings } = await import("@/lib/owner-settings/load");
+    await startOwnerSettings();
+  } catch (e) {
+    console.warn("[instrumentation] owner settings not loaded:", e);
+  }
+
   const { setupNotifyTrigger } = await import("@/db/setup-notify-trigger");
   await setupNotifyTrigger().catch((e) =>
     console.warn("[instrumentation] trigger setup failed:", e),

@@ -31,7 +31,7 @@ export function AiFleetSettings() {
     void (async () => {
       try {
         const res = await fetch(`/api/ai/fleet?days=${days}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw new Error("That did not work. Try again.");
         const body = (await res.json()) as FleetResponse;
         if (!alive) return;
         setData(body);

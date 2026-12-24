@@ -1,4 +1,4 @@
-import type { SiteCheck } from "@/lib/site-down";
+import { siteOkOf, type SiteCheck } from "@/lib/site-down";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { db } from "@/db";
 import {
@@ -37,6 +37,7 @@ import { z } from "zod";
 import { AUTO_INJECT_MODE_VALUES, type AutoInjectMode } from "@/config/beacon";
 import { deriveBuildStatus, runWaits } from "@/lib/project-build-status";
 import { listWaitingStarts } from "@/db/queries/queue-wait";
+import { placeInLine } from "@/lib/queue-wait";
 import type { ProjectRunNow } from "@/lib/project-list-line";
 import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -356,7 +357,7 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
         builderPref: r.builderPref,
         userProjectId: r.userProjectId,
         liveUrl: r.liveUrl,
-        siteOk: r.siteOk,
+        siteOk: siteOkOf(r.siteOk, r.siteError),
         siteCheck: r.siteCheckedAt
           ? {
               url: r.siteUrl ?? r.liveUrl ?? "",
@@ -471,6 +472,8 @@ export async function getProjectsRunNow(
   runNow: Record<string, ProjectRunNow>;
   /** For a project that is building: the AI tool and machine of its open run. */
   working: Record<string, WorkingSession>;
+  /** For a project that waits to start: "2nd in line", when it stands in one. */
+  place: Record<string, string>;
 }> {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000);
   const [runs, states, starts] = await Promise.all([
@@ -517,6 +520,7 @@ export async function getProjectsRunNow(
   for (const r of runs) if (r.projectId) ids.add(r.projectId);
   for (const s of states) if (s.projectId) ids.add(s.projectId);
   const out: Record<string, ProjectRunNow> = {};
+  const place: Record<string, string> = {};
   for (const id of ids) {
     const status = deriveBuildStatus({
       state: states.find((s) => s.projectId === id) ?? null,
@@ -525,19 +529,29 @@ export async function getProjectsRunNow(
       waits,
       nowMs,
     });
-    if (status.kind !== "idle")
-      out[id] = status.kind === "stalled" && status.delivered ? "quiet" : status.kind;
+    if (status.kind === "idle") continue;
+    // A start a computer took and never opened will not begin by itself: the
+    // project's page says it did not start, and so does its row.
+    const wait = status.kind === "queued" ? status.wait : undefined;
+    out[id] = wait?.stuck
+      ? "stalled"
+      : status.kind === "stalled" && status.delivered
+        ? "quiet"
+        : status.kind;
+    const inLine = wait && !wait.stuck ? placeInLine(wait.position) : null;
+    if (inLine) place[id] = inLine;
   }
   // Who is building, only where the row says "Building now": the open run's
   // AI tool, and the machine that took it when that was recorded.
-  const open = workingSessions(runs, {
+  const started = runs.filter((r) => !waits[r.id]);
+  const open = workingSessions(started, {
     aiTools: Object.fromEntries(PROVIDERS.map((p) => [p.id, p.label])),
     cloud: LOKI_CLOUD,
   });
   const working: Record<string, WorkingSession> = {};
   for (const [id, session] of Object.entries(open))
     if (out[id] === "building") working[id] = session;
-  return { runNow: out, working };
+  return { runNow: out, working, place };
 }
 
 /** Returns entity-level project profiles belonging to org peers (read-only for the viewer). */

@@ -4,7 +4,7 @@ import {
   type NewOcBillingGrant,
   type OcBillingGrant,
 } from "@/db/schema/billing-grants";
-import { and, lt, ne, eq } from "drizzle-orm";
+import { and, eq, gte, lt, ne } from "drizzle-orm";
 import { users } from "@/db/schema";
 
 /**
@@ -49,4 +49,20 @@ export async function listOcBillingGrants(userId: string) {
     .from(ocBillingGrants)
     .where(eq(ocBillingGrants.userId, userId))
     .orderBy(ocBillingGrants.createdAt);
+}
+
+/** Passes in force whose end lies in [from, to), with who holds them. */
+export async function listPassesEndingBefore(from: Date, to: Date) {
+  const rows = await db
+    .select({
+      userId: users.id,
+      email: users.email,
+      plan: users.plan,
+      expiresAt: users.planExpiresAt,
+    })
+    .from(users)
+    .where(
+      and(ne(users.plan, "free"), gte(users.planExpiresAt, from), lt(users.planExpiresAt, to)),
+    );
+  return rows.flatMap((r) => (r.expiresAt ? [{ ...r, expiresAt: r.expiresAt }] : []));
 }

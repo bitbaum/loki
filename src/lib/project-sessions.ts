@@ -11,6 +11,9 @@ import { machineNameFor, type MachineNames } from "@/lib/machine-name";
 import type { SessionActivity } from "@/lib/session-activity";
 import type { SessionRecord } from "@/lib/session-index";
 import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
+import { SESSION_DISPLAY_TZ } from "@/lib/session-end";
+import { humanSessionTitle, untitledSessionTitle } from "@/lib/session-list-display";
+import { sessionStateWord } from "@/lib/session-row";
 
 /** The AI tools by the id a session records, as a person names them. */
 export const AI_TOOL_NAMES: Readonly<Record<string, string>> = {
@@ -28,14 +31,15 @@ export type ProjectSessionRow = {
   id: string;
   /** The project it works in, as the index records it. */
   project: string;
-  /** What the session was for. Its task's name; never the prompt's first words. */
+  /** What the session was for, in the few words the Terminal's lists use. */
   name: string;
-  /** "Working", "Asking you", "Open", "Finished", "Failed", "Queued", "Ended". */
+  /** The Terminal's own words ("Working", "Waiting for your approval"), and
+   *  for a quiet one how long: "Idle for 40 min". */
   state: string;
   tone: "working" | "attention" | "quiet" | "bad";
   /** "Claude Code · fable · g-latitudee7470". */
   where: string;
-  /** "now", "12 min ago", "Wed 21:45". */
+  /** "now", "12 min ago", "Wed 21:45"; empty where the state says it. */
   when: string;
   /** Why Loki stopped it itself, when it did. */
   stopped: string | null;
@@ -44,28 +48,34 @@ export type ProjectSessionRow = {
   href: string | null;
 };
 
-const STATE_WORD: Record<SessionRecord["state"], string> = {
-  working: "Working",
-  waiting: "Asking you",
-  idle: "Open",
-  done: "Finished",
-  failed: "Failed",
-  queued: "Queued",
-};
+/** Quiet for less than this is between two answers, not idle. */
+const IDLE_FROM_MS = 90_000;
 
-function whenWords(iso: string | null, now: number, live: boolean): string {
+function minutesOrHours(ms: number): string {
+  if (ms < 3_600_000) return `${Math.max(1, Math.round(ms / 60_000))} min`;
+  if (ms < 48 * 3_600_000) return `${Math.round(ms / 3_600_000)} h`;
+  return `${Math.round(ms / (24 * 3_600_000))} days`;
+}
+
+/** How long an open session has had nothing to do, or null. */
+function idleFor(s: SessionInput, now: number): string | null {
+  if (s.liveness !== "live_pty" || s.state !== "idle") return null;
+  const ms = now - Date.parse(s.lastActivityAt ?? "");
+  return ms >= IDLE_FROM_MS ? `Idle for ${minutesOrHours(ms)}` : null;
+}
+
+function whenWords(iso: string | null, now: number, live: boolean, timeZone: string): string {
   if (!iso) return "time not recorded";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "time not recorded";
   const ms = Math.max(0, now - t);
   if (live && ms < 90_000) return "now";
-  if (ms < 3_600_000) return `${Math.max(1, Math.round(ms / 60_000))} min ago`;
-  if (ms < 24 * 3_600_000) return `${Math.round(ms / 3_600_000)} h ago`;
+  if (ms < 24 * 3_600_000) return `${minutesOrHours(ms)} ago`;
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "Europe/Zurich",
+    timeZone,
   }).format(new Date(t));
 }
 
@@ -82,26 +92,34 @@ type SessionInput = Pick<
   | "liveness"
   | "lastActivityAt"
   | "stopped"
+  | "waitingReason"
 > & { openUrl?: string | null; activity?: SessionActivity | null };
 
 function toRow(
   s: SessionInput,
-  input: { aiToolNames: Readonly<Record<string, string>>; machineNames: MachineNames; now: number },
+  input: {
+    aiToolNames: Readonly<Record<string, string>>;
+    machineNames: MachineNames;
+    now: number;
+    timeZone?: string;
+  },
 ): ProjectSessionRow {
+  const timeZone = input.timeZone ?? SESSION_DISPLAY_TZ;
   const live = s.liveness === "live_pty";
   const ended = !live && s.state !== "done" && s.state !== "failed" && s.state !== "queued";
+  const idle = idleFor(s, input.now);
   const aiTool = s.provider
     ? (input.aiToolNames[s.provider] ?? s.provider)
     : "AI tool not recorded";
   return {
     id: s.id,
     project: s.projectKey,
-    name: s.title?.trim() || "Session with no name recorded",
-    state: ended ? "Ended" : STATE_WORD[s.state],
+    name: humanSessionTitle(s.title, untitledSessionTitle(s.lastActivityAt, timeZone)),
+    state: ended ? "Ended" : (idle ?? sessionStateWord(s)),
     tone:
       s.state === "failed"
         ? "bad"
-        : s.state === "waiting" && live
+        : live && (s.state === "waiting" || s.activity?.stalled)
           ? "attention"
           : s.state === "working" && live
             ? "working"
@@ -109,7 +127,7 @@ function toRow(
     where: [aiTool, s.model && modelLabel(s.model), machineNameFor(input.machineNames, s.machine)]
       .filter(Boolean)
       .join(" · "),
-    when: whenWords(s.lastActivityAt, input.now, live),
+    when: idle ? "" : whenWords(s.lastActivityAt, input.now, live, timeZone),
     stopped: s.stopped ? stoppedLaneShort(s.stopped) : null,
     live,
     href: s.openUrl ?? null,
@@ -125,6 +143,8 @@ export function projectSessionRows(input: {
   machineNames: MachineNames;
   /** The clock ages are measured against; now, unless a test says otherwise. */
   now?: number;
+  /** The reader's time zone. */
+  timeZone?: string;
 }): ProjectSessionRow[] {
   const now = input.now ?? Date.now();
   const keys = new Set(input.projectKeys.map((k) => k.toLowerCase()));

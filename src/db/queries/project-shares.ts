@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { entities, projectShares, type ProjectShare } from "@/db/schema";
+import { shareSettings } from "@/lib/project-share-settings";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 
 export type ProjectShareInput = Partial<
@@ -53,15 +54,8 @@ export async function upsertProjectShare(
   if (!project) return null;
 
   const existing = await getActiveProjectShare(userId, projectId);
-  const patch = {
-    audience: input.audience ?? "advisor",
-    includeRoadmap: input.includeRoadmap ?? true,
-    includeChangelog: input.includeChangelog ?? true,
-    includeResources: input.includeResources ?? true,
-    includeRepo: input.includeRepo ?? false,
-    includeLiveUrl: input.includeLiveUrl ?? true,
-    updatedAt: new Date(),
-  };
+  // What a share that exists already shows stays, unless this changes it.
+  const patch = { ...shareSettings(input, existing), updatedAt: new Date() };
 
   if (existing) {
     const [updated] = await db

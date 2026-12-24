@@ -12,7 +12,8 @@
  */
 
 import { decodeEntities } from "@/lib/escape-html";
-import { fetchPublicUrl, type PublicFetchDeps } from "@/lib/public-fetch";
+import { fetchPublicUrl, PublicFetchRefused, type PublicFetchDeps } from "@/lib/public-fetch";
+import { notCheckedError } from "@/lib/site-down";
 
 export type ParsedSite = {
   title: string | null;
@@ -223,6 +224,16 @@ export async function verifyPreviewImage(
 }
 
 /**
+ * Does this answer mean the site is up? 401 is a site that asks for its access
+ * code, as every private preview does; 403 and 429 are a site that will not
+ * talk to a robot. All three are running. Calling a 401 down put three working
+ * sites at the top of Projects in red (24 Dec 2026).
+ */
+export function isUpStatus(status: number): boolean {
+  return status < 400 || status === 401 || status === 403 || status === 429;
+}
+
+/**
  * Probe a URL someone saved. Public addresses only, every redirect re-checked
  * (lib/public-fetch.ts): a private, loopback or metadata target is refused
  * before anything is fetched, and reported as the probe's error.
@@ -257,10 +268,14 @@ export async function probeSite(url: string, deps: PublicFetchDeps = {}): Promis
       deps,
     ));
   } catch (e) {
+    const error = e instanceof Error ? e.message : "fetch failed";
+    // Loki's own guard would not connect: the site was never asked, so this
+    // says nothing about whether it is up.
+    const neverAsked = e instanceof PublicFetchRefused && e.kind === "guard";
     return {
       ...base,
       responseMs: Date.now() - started,
-      error: e instanceof Error ? e.message : "fetch failed",
+      error: neverAsked ? notCheckedError(error) : error,
     };
   }
 
@@ -268,10 +283,7 @@ export async function probeSite(url: string, deps: PublicFetchDeps = {}): Promis
     ...base,
     finalUrl,
     statusCode: response.status,
-    // 401 is a site that answered and asked for its access code: every private
-    // preview does. It is up. Calling it down put three working sites at the
-    // top of Projects in red (24 Dec 2026).
-    ok: response.status < 400 || response.status === 401,
+    ok: isUpStatus(response.status),
     responseMs: Date.now() - started,
   };
 

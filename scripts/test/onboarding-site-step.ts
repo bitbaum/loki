@@ -59,7 +59,7 @@ assert.match(
 );
 assert.match(
   page,
-  /steps=\{site \? 4 : 3\}/,
+  /steps=\{site \? 5 : 4\}/,
   "the progress bar counts the step only when it exists",
 );
 

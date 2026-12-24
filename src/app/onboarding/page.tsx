@@ -24,10 +24,13 @@ import {
 } from "@/components/auth/AuthShell";
 import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ConnectMachineStep } from "@/components/onboarding/ConnectMachineStep";
+import { InstallHelpCard } from "@/components/settings/InstallHelpCard";
+import { PhonePushCard } from "@/components/settings/PhonePushCard";
+import { TelegramSettings } from "@/components/settings/TelegramSettings";
 import { RepoPicker } from "@/components/onboarding/RepoPicker";
 import type { GitHubRepo } from "@/app/api/github/repos/route";
 
-type OnboardingStep = "username" | "project" | "site" | "connect";
+type OnboardingStep = "username" | "project" | "site" | "connect" | "reach";
 
 /** What the site step shows: the snippet, and the way onto the site. */
 type SiteSetup = {
@@ -50,7 +53,7 @@ function stepIndex(step: OnboardingStep, withSite: boolean): number {
   if (step === "username") return 0;
   if (step === "project") return 1;
   if (step === "site") return 2;
-  return withSite ? 3 : 2;
+  return (withSite ? 3 : 2) + (step === "reach" ? 1 : 0);
 }
 
 export default function OnboardingPage() {
@@ -317,7 +320,7 @@ export default function OnboardingPage() {
     <AuthPage>
       {/* The welcome is not a step: the steps start after it. */}
       {!onWelcome && (
-        <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 4 : 3} />
+        <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 5 : 4} />
       )}
 
       {onWelcome ? (
@@ -515,6 +518,26 @@ export default function OnboardingPage() {
             </div>
           </AuthCard>
         </>
+      ) : step === "reach" ? (
+        <>
+          <AuthHeading
+            title="Hear when Loki needs you"
+            description="Choose one, or none. You can change this in Settings at any time."
+          />
+          <InstallHelpCard />
+          <PhonePushCard />
+          <TelegramSettings operator={false} />
+          <AuthCard>
+            {error && <p className="ui-error">{error}</p>}
+            <AuthSubmitButton
+              loading={saving}
+              disabled={false}
+              label="Open Loki"
+              loadingLabel="Opening…"
+              onClick={() => void finishOnboarding()}
+            />
+          </AuthCard>
+        </>
       ) : (
         <>
           <AuthHeading
@@ -528,8 +551,8 @@ export default function OnboardingPage() {
           <AuthCard>
             <ConnectMachineStep
               saving={saving}
-              onComplete={finishOnboarding}
-              onSkip={finishOnboarding}
+              onComplete={() => setStep("reach")}
+              onSkip={() => setStep("reach")}
             />
             {error && <p className="ui-error mt-3">{error}</p>}
           </AuthCard>

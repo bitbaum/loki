@@ -17,6 +17,7 @@ import { ProjectPublishingSettings } from "./ProjectPublishingSettings";
 import { ProjectTabs } from "./ProjectTabs";
 import { PrdTab } from "@/components/prd/PrdTab";
 import { PRD_COPY } from "@/config/prd-copy";
+import { Fold } from "@/components/ui/fold";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
@@ -413,9 +414,11 @@ export function ProjectWorkspaceView({
                         projectId={project.id}
                         projectName={workspaceKey}
                         attrs={attrs}
+                        attrMeta={detail.attrMeta}
                         gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
                         resources={detail.resources ?? []}
                         readonly={dossier.readonly}
+                        mayPropose={dossier.viewerRole === "editor"}
                       />
                       <div className="mt-7">
                         <ProjectBuiltFrom
@@ -442,13 +445,19 @@ export function ProjectWorkspaceView({
                           />
                         </div>
                       )}
-                      <div className="mt-7">
-                        <ProjectFlags
-                          projectId={project.id}
-                          attrs={attrs}
-                          attrMeta={detail.attrMeta}
-                          readonly={dossier.readonly}
-                        />
+                      <div className="mt-3">
+                        <Fold
+                          title="Flags"
+                          note={healthSignals.length ? String(healthSignals.length) : "None raised"}
+                          open={healthSignals.length > 0}
+                        >
+                          <ProjectFlags
+                            projectId={project.id}
+                            attrs={attrs}
+                            attrMeta={detail.attrMeta}
+                            readonly={dossier.readonly}
+                          />
+                        </Fold>
                       </div>
                     </div>
                     <div id="plan" className="ui-ptab-part order-4">
@@ -475,6 +484,7 @@ export function ProjectWorkspaceView({
                             ? undefined
                             : (runId) => `/projects/${project.id}/watch?run=${runId}`
                         }
+                        planHref="#prd"
                       />
                       <ProjectHandoffs entries={handoffs} />
                     </div>

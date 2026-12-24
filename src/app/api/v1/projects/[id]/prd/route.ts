@@ -47,7 +47,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // `?catalog=progress`: the same list with each plan's version and progress.
   if (query.get("catalog") === "progress")
     return jsonOk({ plans: await loadPrdPlans({ gitUrl, viewerId: userId, build }) });
-  if (query.get("catalog") === "1") return jsonOk({ slugs: await listProjectPrds(gitUrl, fetch, { viewerId: userId }) });
+  if (query.get("catalog") === "1")
+    return jsonOk({ slugs: await listProjectPrds(gitUrl, fetch, { viewerId: userId }) });
   // `&version=<file>`: the same, of an earlier version kept beside the PRD.
   const version = query.get("version") ?? undefined;
   if (version !== undefined && !/^(?:versions\/)?[\w.-]{1,150}$/.test(version))

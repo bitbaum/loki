@@ -91,13 +91,13 @@ const round = (n: number, digits: number) => {
   return Math.round(n * f) / f;
 };
 
-export function buildExport(facts: AdminMetricsFacts): AdminMetricsExport {
+export function buildExport(facts: AdminMetricsFacts, app = "loki"): AdminMetricsExport {
   // Revenue in another currency is not converted here: a rate nobody chose
   // would be an invented number. It is left null.
   const chf = facts.currency === "CHF";
   return {
     schema: ADMIN_METRICS_SCHEMA,
-    app: "loki",
+    app,
     generated_at: facts.now.toISOString(),
     currency: "CHF",
     period: { from: facts.from.toISOString(), to: facts.to.toISOString() },
