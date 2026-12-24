@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { navItemForPath } from "@/config/navigation";
+import { navItemForPath, pageNameOf } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,15 +14,19 @@ import { cn } from "@/lib/utils";
  * bar sees this h1 in <main> and draws its name as plain text, not a second
  * h1. A title that is NOT the nav label ("Start a new project", an essay) is
  * drawn at every width, because the top bar shows the parent's name.
+ *
+ * A page that is one tab of a place carries the place's name (pageNameOf): its
+ * own name is on the tab. Robots drew a second big title under "Compute".
  */
 export function PageTitle({ title }: { title: string }) {
+  const name = pageNameOf(usePathname(), title);
   const duplicatesTopBar = useDuplicatesTopBar(title);
-  return <h1 className={cn("ui-page-title", duplicatesTopBar && "max-md:sr-only")}>{title}</h1>;
+  return <h1 className={cn("ui-page-title", duplicatesTopBar && "max-md:sr-only")}>{name}</h1>;
 }
 
 function useDuplicatesTopBar(title: string): boolean {
   const pathname = usePathname();
-  return navItemForPath(pathname)?.label === title;
+  return navItemForPath(pathname)?.label === pageNameOf(pathname, title);
 }
 
 /**

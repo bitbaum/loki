@@ -4760,51 +4760,16 @@
   .ui-psite-row {
     @apply flex min-h-11 items-center gap-3 py-2;
   }
-  .ui-psess-empty {
-    @apply flex flex-col gap-2;
+  /* A session's row: its state and why on one line, the AI tool and machine
+     on the next. */
+  .ui-psess-row .ui-listrow-secondary {
+    @apply items-baseline;
   }
-  .ui-psess-rows > li {
-    @apply border-t border-border-subtle;
-  }
-  .ui-psess-row {
-    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-2 py-2 text-sm hover:bg-surface-raised;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "dot name when chev"
-      ". state state state"
-      ". where where where";
-  }
-  @media (min-width: 64rem) {
-    .ui-psess-row {
-      grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem auto;
-      grid-template-areas: "dot name state where when chev";
-    }
-  }
-  .ui-psess-row > .ui-dot {
-    grid-area: dot;
-  }
-  .ui-psess-name {
-    grid-area: name;
-    @apply truncate font-medium text-text-primary;
-  }
-  .ui-psess-state {
-    grid-area: state;
-    @apply min-w-0 text-text-secondary;
-  }
-  .ui-psess-stopped {
-    @apply text-text-tertiary;
+  .ui-psess-row .ui-listrow-secondary-text {
+    @apply whitespace-normal;
   }
   .ui-psess-where {
-    grid-area: where;
-    @apply min-w-0 truncate text-text-tertiary;
-  }
-  .ui-psess-when {
-    grid-area: when;
-    @apply text-right text-xs text-text-tertiary;
-  }
-  .ui-psess-row > svg,
-  .ui-psess-chev {
-    grid-area: chev;
+    @apply block truncate text-text-tertiary;
   }
 
   /* Profile fields that may be stale, each with its three plain actions
@@ -4848,7 +4813,8 @@
      A few lines, one sentence each; the label, the sentence, and where it
      opens. On a phone the label sits above the sentence. */
   .ui-brief {
-    @apply rounded-xl border border-border-subtle bg-surface-raised;
+    background: var(--surface-group);
+    @apply overflow-clip rounded-2xl;
   }
   .ui-brief-head {
     @apply flex flex-wrap items-baseline gap-x-3 px-4 pb-2 pt-3;
@@ -4860,7 +4826,7 @@
     @apply text-sm text-text-tertiary;
   }
   .ui-brief-line {
-    @apply grid min-h-11 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-base;
+    @apply grid min-h-15 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-raised;
     grid-template-columns: minmax(0, 1fr) auto;
   }
   @media (min-width: 64rem) {
@@ -4874,8 +4840,9 @@
   .ui-brief-text {
     @apply min-w-0 text-base leading-snug text-text-primary md:text-sm;
   }
+  /* A phone shows the fact; the rest is on the page the line opens. */
   .ui-brief-aside {
-    @apply text-text-tertiary;
+    @apply text-text-tertiary max-md:hidden;
   }
   .ui-brief-where {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-tertiary;

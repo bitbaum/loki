@@ -128,10 +128,10 @@ async function main() {
       assert.doesNotMatch(text, /Your computer|This computer|engine/i);
       // A session that can be opened opens in the Terminal.
       assert.equal(
-        await page.locator("a.ui-psess-row").first().getAttribute("href"),
+        await page.locator(".ui-psess-row a").first().getAttribute("href"),
         "/terminal?source=machine&tab=loki~b",
       );
-      assert.deepEqual(await smallTapTargets(page, "a.ui-psess-row"), []);
+      assert.deepEqual(await smallTapTargets(page, ".ui-psess-row"), []);
       assert.ok(
         (await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -152,7 +152,7 @@ async function main() {
   if (empty) {
     const page = await empty.page({ width: 390, height: 844, theme: "dark" });
     await empty.mount(page, "tab");
-    await page.getByText("No session has run for this project yet.").waitFor();
+    await page.getByText("No session has run for this project yet").waitFor();
     if (WALK_DIR)
       await page.screenshot({ path: path.join(WALK_DIR, "sessions-none-390-dark.png") });
     await empty.close();

@@ -27,7 +27,7 @@ export const FIRST_SITE = {
 } as const;
 
 export const FIRST_SITE_COPY = {
-  title: "Your first website, built by Loki",
+  title: "New website",
   lead: "Say what it is for. Loki writes it while you watch, and you can change anything by saying so.",
   free: "Your first site is free.",
   wordsLabel: "What is it, and who is it for?",

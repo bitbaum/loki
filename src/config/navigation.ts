@@ -530,6 +530,11 @@ export function pageGroupOf(pathname: string): PageGroup | null {
   return PAGE_GROUPS.find((g) => g.tabs.some((t) => t.href === pathname)) ?? null;
 }
 
+/** The title a page draws: its place's name when it is one of the place's tabs, else its own. */
+export function pageNameOf(pathname: string, title: string): string {
+  return pageGroupOf(pathname)?.title ?? title;
+}
+
 /**
  * The name a page goes by in the top bar: its place's name when it is one of
  * the place's tabs, else the nearest page above it that the navigation knows.
