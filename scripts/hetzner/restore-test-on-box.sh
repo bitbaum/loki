@@ -36,7 +36,9 @@ free_kb="$(df -Pk "$PG_DATA" | awk 'NR==2 {print $4}')"
 trap 'as_pg dropdb --if-exists "$SCRATCH" && echo "scratch database dropped"' EXIT
 started="$(date +%s)"
 as_pg createdb "$SCRATCH"
-nice -n 15 sudo -u postgres pg_restore --no-owner --no-acl --exit-on-error -d "$SCRATCH" < "$dump"
+# A failed COPY quotes the row it stopped at, and this log is public.
+nice -n 15 sudo -u postgres pg_restore --no-owner --no-acl --exit-on-error -d "$SCRATCH" < "$dump" 2> /dev/null ||
+  { echo "FAIL: the backup does not restore"; exit 1; }
 echo "restored in $(( $(date +%s) - started )) s"
 
 for table in users user_projects orchestration_runs site_feedback _deploy_schema_history; do

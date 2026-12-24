@@ -24,7 +24,7 @@ function run(opts: { ageHours?: number; restore?: "ok" | "fails"; rows?: "t" | "
   for (const name of ["createdb", "dropdb"]) stub(name, `echo "${name} $*" >> "${log}"`);
   stub(
     "pg_restore",
-    `echo "pg_restore $*" >> "${log}"; cat > /dev/null; exit ${opts.restore === "fails" ? 1 : 0}`,
+    `echo "pg_restore $*" >> "${log}"; cat > /dev/null; echo "a row: secret@example.com" >&2; exit ${opts.restore === "fails" ? 1 : 0}`,
   );
   stub("psql", `echo "psql $*" >> "${log}"; echo ${opts.rows ?? "t"}`);
   // Another database's dump beside it, newer: it is not Loki's.
@@ -59,6 +59,7 @@ assert.match(names(good.calls)[0]!, SCRATCH);
 for (const bad of [run({ ageHours: 5, restore: "fails" }), run({ ageHours: 5, rows: "f" })]) {
   assert.notEqual(bad.status, 0);
   assert.doesNotMatch(bad.out, /PASS/);
+  assert.doesNotMatch(bad.out, /secret@example/, "the log is public: no row in it");
   assert.match(bad.calls.at(-1)!, /^dropdb --if-exists loki_restore_test_/);
 }
 
