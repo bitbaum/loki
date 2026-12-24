@@ -488,7 +488,7 @@ check("a bare folder name is replaced by the project's real path", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -505,7 +505,7 @@ check("a known project folder is used even when the stored path was empty", () =
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });
@@ -522,7 +522,7 @@ check("a row with no folder takes the project's own folder", () => {
         liveness: "ended_resumable",
       },
     ],
-    { substrata: "/home/ubuntu/dev/substrata" },
+    { cloud: { substrata: "/home/ubuntu/dev/substrata" } },
   );
   assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
 });

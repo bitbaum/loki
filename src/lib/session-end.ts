@@ -335,6 +335,35 @@ function recoverWords(
     : "";
 }
 
+/** How every message Loki itself writes to a session it reopens ends. */
+const RESUME_ASK =
+  "Continue the same work from the files in this folder. First say in two lines where things stand.";
+const RESUME_OPENS =
+  /^(?:Stopped by Loki|Stopped: out of memory|Closed by Loki|Loki stopped (?:the previous|this) session|The (?:previous )?session (?:stopped|ended|was closed)|The builder restarted|Loki Desktop was closed)/;
+const RESUME_SAYS =
+  /^(?:Stopped|Closed) by Loki\b|The worktree is still at |The task was: |Continue the same work|Loki resumed this session|Loki handed the work to you/;
+
+/**
+ * What the session is for, out of words that may be Loki's own. Resuming
+ * sends the AI tool a message written by Loki; taken for the person's
+ * request, it became the session's name ("Stopped by Loki: memory 4.9 GB
+ * of"). Such a message gives the task it quotes, or null when it quotes none;
+ * a person's own words come back as they are.
+ */
+export function taskNotResumeWords(text: string | null | undefined): string | null {
+  let words = text?.trim() ?? "";
+  // A task can itself be a resume message, from before this was sorted out.
+  for (let depth = 0; depth < 4; depth++) {
+    if (!words) return null;
+    if (!RESUME_OPENS.test(words) || !RESUME_SAYS.test(words)) return words;
+    words =
+      /The task was: ([\s\S]*?)(?= Its uncommitted files could| A copy of its uncommitted files| Continue the same work| The worktree is still at|\n|$)/
+        .exec(words)?.[1]
+        ?.trim() ?? "";
+  }
+  return null;
+}
+
 export function resumeAfterEndPrompt(
   end: Pick<
     SessionEnd,
@@ -342,9 +371,10 @@ export function resumeAfterEndPrompt(
   >,
 ): string {
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
-  const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
+  const asked = taskNotResumeWords(end.task);
+  const task = asked ? ` The task was: ${asked}` : "";
   const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
-  return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  return `${cause}${where}${task}${recoverWords(end)} ${RESUME_ASK}`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {
@@ -430,4 +460,16 @@ export function endsToAnnounce(
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
   // A session Loki already brought back is live again, and still worth saying.
   return recentEnds(ends, now).filter((e) => e.resumedAt || !live.has(e.tab.toLowerCase()));
+}
+
+/** Of these ends, the ones an earlier alert was already about: the same
+ *  session, stopped at the same moment. */
+export function endsToldAlready(
+  ends: readonly SessionEnd[],
+  told: ReadonlyArray<{ tab?: unknown; at?: unknown } | null>,
+): Set<SessionEnd> {
+  const key = (tab: unknown, at: unknown) =>
+    typeof tab === "string" && typeof at === "string" ? `${tab.toLowerCase()} ${at}` : "";
+  const before = new Set(told.map((m) => key(m?.tab, m?.at)));
+  return new Set(ends.filter((e) => before.has(key(e.tab, e.at))));
 }

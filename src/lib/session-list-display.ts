@@ -17,8 +17,10 @@ import {
   SESSION_DISPLAY_TZ,
   sessionEndAction,
   sessionEndReason,
+  taskNotResumeWords,
   type SessionEnd,
 } from "@/lib/session-end";
+import { projectTitle } from "@/lib/project-display";
 
 export { earlierDayLabel, earlierWhen, SESSION_DISPLAY_TZ } from "@/lib/session-end";
 
@@ -239,6 +241,21 @@ export function sessionTask(project: string, rawTitle: string | null | undefined
     : human;
 }
 
+/** "Heidi · drills and verb forms", or just the project when nobody has said
+ *  what the session is for: its name in a sentence, a notice or a push. */
+export function sessionDisplayTitleOrProject(
+  project: string,
+  rawTitle: string | null | undefined,
+): string {
+  const task = sessionTask(project, taskNotResumeWords(rawTitle));
+  return task ? `${project} · ${task}` : project;
+}
+
+/** The same from a session's tab, whose key ("loki~1a2b3c4d") no person reads. */
+export function spokenSessionName(tab: string, rawTitle?: string | null): string {
+  return sessionDisplayTitleOrProject(projectTitle({ name: tab }), rawTitle);
+}
+
 /** "Heidi · drills and verb forms" — project, then the short human title.
  *  With no task, its branch says which one it is; with neither, its day does:
  *  a bare project name on two rows tells nobody them apart (R125). */
@@ -307,7 +324,8 @@ export function earlierDistinguisher(folder: string | null | undefined): string 
   if (!folder) return null;
   const parts = folder.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : parts.join("/");
+  // A short path is whole, so it keeps the slash it starts with.
+  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : folder.replace(/\/+$/, "");
 }
 
 /** Every Earlier row gets a folder line, or the honest "folder unknown". */

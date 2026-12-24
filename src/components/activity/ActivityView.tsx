@@ -1,4 +1,6 @@
 import { listWatchdogEvents } from "@/db/queries/run-events";
+import { listMachineMoves } from "@/db/queries/control-audit-events";
+import { machineNamesFrom } from "@/lib/machine-name";
 import { listLaunches } from "@/db/queries/waiting-starts";
 import { systemLines } from "@/lib/activity-system-lines";
 import { readStatus } from "@/lib/status/read";
@@ -74,15 +76,18 @@ export async function ActivityView({
   );
   const attentionEvents = digest.summaryEvents.filter(eventNeedsAttention);
   const sinceMs = Date.parse(digest.since);
-  const [watchdog, machineStatus, launches] = await Promise.all([
+  const [watchdog, machineStatus, launches, moves] = await Promise.all([
     listWatchdogEvents(userId, new Date(sinceMs)).catch(() => []),
     readStatus(userId).catch(() => null),
     listLaunches(userId, new Date(sinceMs)).catch(() => []),
+    listMachineMoves(userId, new Date(sinceMs)).catch(() => []),
   ]);
   const selfLines = systemLines({
     watchdog,
     machines: machineStatus?.machines ?? [],
     launches,
+    moves,
+    names: machineNamesFrom(machineStatus?.machines),
     sinceMs,
   });
   const context = [

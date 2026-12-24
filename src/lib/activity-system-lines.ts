@@ -3,8 +3,7 @@
  * watchdog resuming or pausing a PRD build, and a machine stopping a session
  * whose box froze or held too much memory. Each names the machine by its own
  * name. A cleanup a person confirmed on Compute is here too, with the space it
- * freed. Moving work between machines has its kind (`machine_move`); nothing
- * records it yet, so none is listed.
+ * freed, and so is work that moved to another machine.
  */
 import {
   stoppedLaneShort,
@@ -14,12 +13,14 @@ import {
 } from "@/lib/agent-execution/box-watch";
 
 import { cleanupWords, type CleanupRecord } from "@/lib/machines/cleanup-record";
+import { DEFAULT_MACHINE_NAMES, type MachineNames } from "@/lib/machine-name";
+import { projectTitle } from "@/lib/project-display";
 
 export type SystemLineKind =
   | "watchdog"
   | "machine_stop"
   | "machine_warn"
-  /** Reserved: written when work is moved between machines (R12). */
+  /** Work moved to another machine (R12). */
   | "machine_move"
   /** A machine was cleaned up (R12, R74, 7.4). */
   | "machine_cleanup"
@@ -73,6 +74,16 @@ function launchLines(l: LaunchFacts): SystemLine[] {
   return out;
 }
 
+/** Work that went to another machine, as it was written down. */
+export type MoveFacts = {
+  id: string;
+  at: Date;
+  tab: string;
+  title: string;
+  from: "cloud" | "local";
+  to: "cloud" | "local";
+};
+
 export type SystemLine = {
   id: string;
   kind: SystemLineKind;
@@ -94,12 +105,27 @@ export function systemLines(input: {
   }>;
   /** New session starts, newest first. */
   launches?: readonly LaunchFacts[];
+  moves?: readonly MoveFacts[];
+  /** What the machines are called, for the moves. */
+  names?: MachineNames;
   /** Only what happened at or after this time. */
   sinceMs: number;
 }): SystemLine[] {
   const lines: SystemLine[] = (input.launches ?? [])
     .flatMap(launchLines)
     .filter((line) => Date.parse(line.at) >= input.sinceMs);
+  const names = input.names ?? DEFAULT_MACHINE_NAMES;
+  for (const move of input.moves ?? []) {
+    if (move.at.getTime() < input.sinceMs) continue;
+    lines.push({
+      id: `move:${move.id}`,
+      kind: "machine_move",
+      at: move.at.toISOString(),
+      text: `“${move.title}” moved from ${names[move.from]} to ${names[move.to]}.`,
+      href: `/terminal?tab=${encodeURIComponent(move.tab)}&source=${move.to === "local" ? "machine" : "cloud"}`,
+      tone: "neutral",
+    });
+  }
   for (const event of input.watchdog) {
     if (!event.text || event.at.getTime() < input.sinceMs) continue;
     lines.push({
@@ -119,7 +145,11 @@ export function systemLines(input: {
         id: `stop:${machine.name ?? "machine"}:${stop.tab}:${stop.at}`,
         kind: "machine_stop",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop)} (${stop.tab}). Its work is kept; Resume opens it in the same folder.`,
+        text: `${projectTitle({ name: stop.tab })} on ${machine.name ?? "a machine"}. ${stoppedLaneShort(stop)}. ${
+          stop.filesKept === false
+            ? "Its uncommitted files could not be copied first, so check them when you resume it."
+            : "Its work is kept; Resume opens it in the same folder."
+        }`,
         href: `/terminal?tab=${encodeURIComponent(stop.tab)}`,
         tone: "warning",
       });
@@ -142,7 +172,7 @@ export function systemLines(input: {
         id: `warn:${machine.name ?? "machine"}:${warn.tab}:${warn.at}`,
         kind: "machine_warn",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${warnedLaneSentence(warn)} (${warn.tab}).`,
+        text: `${projectTitle({ name: warn.tab })} on ${machine.name ?? "a machine"}. ${warnedLaneSentence(warn)}`,
         href: `/terminal?tab=${encodeURIComponent(warn.tab)}`,
         tone: "warning",
       });

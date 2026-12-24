@@ -26,7 +26,8 @@ import { itemIdsIn } from "@/lib/prd/sessions";
 import { preferredProviderOrder, parseProviderOrder } from "@/lib/provider-switch";
 import { pushToUser } from "@/lib/push-fanout";
 import { baseProjectKey } from "@/lib/run-tab";
-import type { SessionEnd } from "@/lib/session-end";
+import { taskNotResumeWords, type SessionEnd } from "@/lib/session-end";
+import { spokenSessionName } from "@/lib/session-list-display";
 import { formatReset } from "@/lib/tool-state-label";
 import {
   handoffContext,
@@ -84,7 +85,8 @@ async function requestOf(userId: string, tab: string): Promise<string | null> {
     .where(and(eq(promptHistory.userId, userId), eq(promptHistory.runId, run.id)))
     .orderBy(desc(promptHistory.dispatchedAt))
     .limit(1);
-  return row?.text?.trim() || null;
+  // A resume is Loki's own message: what counts is the task it quotes.
+  return taskNotResumeWords(row?.text);
 }
 
 /** Start the next tool on the work. The runner refuses when it works again. */
@@ -111,7 +113,8 @@ export async function startHandoff(
   const dir = project
     ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
     : null;
-  if (!project || !dir) return { ok: false, error: `Loki does not know the folder of ${tab}.` };
+  if (!project || !dir)
+    return { ok: false, error: `Loki does not know the folder of ${spokenSessionName(tab)}.` };
   const moves = fromChannel !== toChannel;
   const from = snapshots.find((s) => s.channel === fromChannel);
   const branch = from?.panes?.find((p) => p.tab === tab)?.branch;
@@ -165,6 +168,11 @@ export async function handOffStoppedWork(input: {
   for (const s of due) {
     const reset = resetOf(s.tool);
     const from = providerLabel(s.tool);
+    const name = spokenSessionName(
+      s.tab,
+      input.ends.find((e) => e.tab.toLowerCase() === s.tab.toLowerCase())?.task ??
+        input.panes.find((p) => p.tab.toLowerCase() === s.tab.toLowerCase())?.label,
+    );
     const back = formatReset(reset, getActiveTimezone(prefs));
     const plan = planHandoff({
       fromTool: s.tool,
@@ -198,7 +206,7 @@ export async function handOffStoppedWork(input: {
 
     if (plan.kind === "none") {
       await say(
-        `${s.tab} waits: ${from} ran out`,
+        `${name} waits: ${from} ran out`,
         `${ranOut} ${plan.why} Connect another AI tool under Compute, or resume it then.`,
         true,
       );
@@ -218,16 +226,16 @@ export async function handOffStoppedWork(input: {
       : `${target.toolName} goes on with it in the same folder, with the request and the progress so far.`;
     if (plan.kind === "automatic") {
       // Remembered first: a crash in between must not start it twice.
-      await say(`${s.tab} goes on with ${target.toolName}`, `${ranOut} ${what}`, true);
+      await say(`${name} goes on with ${target.toolName}`, `${ranOut} ${what}`, true);
       const sent = await startHandoff(userId, payload);
-      if (!sent.ok) await say(`${s.tab} was not handed on`, `${ranOut} ${sent.error}`, true);
+      if (!sent.ok) await say(`${name} was not handed on`, `${ranOut} ${sent.error}`, true);
       continue;
     }
     await enqueueAction(
       userId,
       {
         type: ACTION_TYPE.OTHER,
-        title: `Let ${target.toolName} go on with ${s.tab}`,
+        title: `Let ${target.toolName} go on with ${name}`,
         description: `${ranOut} ${what} It uses your ${target.toolName} plan; ${from} is not started again.`,
         reasoning: plan.why,
         payload,
@@ -236,7 +244,7 @@ export async function handOffStoppedWork(input: {
       { origin: "loki" },
     );
     await say(
-      `Let ${target.toolName} go on with ${s.tab}?`,
+      `Let ${target.toolName} go on with ${name}?`,
       `${ranOut} It waits for your yes.`,
       false,
     );
