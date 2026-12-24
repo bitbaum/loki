@@ -74,6 +74,7 @@ export * from "./package-update-requests";
 export * from "./package-release-pauses";
 export * from "./npm-publish-keys";
 export * from "./hetzner-keys";
+export * from "./own-servers";
 
 export * from "./site-reviews";
 export * from "./build-requests";

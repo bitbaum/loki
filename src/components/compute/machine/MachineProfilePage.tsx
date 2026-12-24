@@ -13,6 +13,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { usePoll } from "@/hooks/use-poll";
+import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
 import { MachineFacts, MachineSeen } from "./MachineFacts";
 import { MachineNow } from "./MachineNow";
@@ -20,6 +21,7 @@ import { MachineUpkeep } from "./MachineUpkeep";
 import { MachineRuns, MachineTools } from "./MachineWork";
 import { EditMachine } from "./NameMachine";
 import { RemoveMachine } from "./RemoveMachine";
+import { RentedAs, ServerProfilePage } from "./ServerProfilePage";
 
 /** Its own chunk: most computers are shared with nobody. */
 const MachineSharing = dynamic(() => import("@/components/redesign/compute/MachineSharing"));
@@ -30,6 +32,11 @@ const BACK = { href: "/compute", label: MACHINES_COPY.title };
 /** The machine at this address: its own id, or "cloud". */
 const machineAt = (data: MachinesResponse, key: string): MachineCard | null =>
   [data.computer, data.loki, ...(data.others ?? [])].find((m) => m?.about.key === key) ?? null;
+
+const serversOf = (data: MachinesResponse): ServerView[] => [
+  ...(data.servers.connected && data.servers.ok ? data.servers.list : []),
+  ...(data.typedServers ?? []),
+];
 
 /** What it is, unless that is already its name. */
 const modelOf = (m: MachineCard): string | null => {
@@ -44,7 +51,10 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
   const router = useRouter();
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [editing, setEditing] = useState(false);
-  const machine = data && machineAt(data, machineKey);
+  const servers = data ? serversOf(data) : [];
+  const server = servers.find((s) => s.key === machineKey);
+  // A rented server Loki works on is one machine, whichever address opened it.
+  const machine = data && machineAt(data, server?.machineKey ?? machineKey);
   const read = Boolean(machine);
 
   // A link to a section (#sharing) arrives before the section does: the page
@@ -55,6 +65,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
   }, [read]);
 
   if (!machine) {
+    if (server) return <ServerProfilePage server={server} onChange={refetch} />;
     if (loading && !data)
       return (
         <PageLayout title={MACHINES_COPY.title} back={BACK} pushed>
@@ -146,6 +157,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
         </div>
         <div className="ui-compute-side">
           <MachineFacts machine={machine} />
+          <RentedAs server={servers.find((s) => s.machineKey === about.key)} />
           <MachineSeen machine={machine} />
           {machine.shareable && (
             <div id="sharing">

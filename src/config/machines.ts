@@ -258,6 +258,50 @@ export const MACHINES_COPY = {
     ],
   },
 
+  /** A rented server's page, and one typed in by hand. */
+  ownServer: {
+    add: "Add a server somewhere else",
+    addWhy: "For a server at any other company. You write down what it is, so it stands here too.",
+    addTitle: "A server somewhere else",
+    edit: "Edit",
+    save: "Save",
+    saveNew: "Add server",
+    name: "Name",
+    nameHint: "Leave it empty and it keeps the name it has at Hetzner.",
+    company: "Company",
+    place: "Place",
+    cores: "Cores",
+    memory: "Memory (GB)",
+    disk: "Disk (GB)",
+    graphics: "Graphics card",
+    price: "Price a month",
+    currency: "Currency",
+    optional: "Only the name is needed.",
+    rented: "Rented server",
+    from: (company: string) => `Rented server · ${company}`,
+    unseen: "Loki cannot see if it is on",
+    states: { running: "On", off: "Off", busy: "Changing" },
+    does: "What Loki does here",
+    watch: "Watch only",
+    watchWhy:
+      "Loki reads its size, place, price and whether it is on from Hetzner. It never starts, stops or changes it, and none of your work runs here.",
+    typed: "Written down by you",
+    typedWhy:
+      "What stands here is what you wrote. Loki is not connected to this server and none of your work runs on it.",
+    works: "Loki works here",
+    worksWhy: "Your sessions run on this server.",
+    connectWhy: "Loki can work on a Linux server that is always on.",
+    connect: "Let Loki work here",
+    facts: "What it is",
+    rent: "What you rent",
+    remove: "Remove this server",
+    removeAsk: (name: string) => `Remove ${name} from Loki?`,
+    removeWhy:
+      "Loki forgets what you wrote about it. The server itself is not touched: it keeps running, and you keep paying for it until you end it with the company.",
+    notYours: "That server is not on this account.",
+    tooMany: (max: number) => `That is more than ${max} servers. Remove one first.`,
+  },
+
   servers: {
     connect: "Connect Hetzner",
     steps: [

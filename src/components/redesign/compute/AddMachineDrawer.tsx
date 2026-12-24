@@ -9,6 +9,7 @@ import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
 import { APP_DOMAIN } from "@/config/brand";
 import { ConnectHetzner } from "@/components/machines/HetznerAccount";
+import { AddServer } from "@/components/compute/machine/ServerForm";
 
 /**
  * Add a computer: three steps, and it stays open until the new computer shows
@@ -85,6 +86,7 @@ export function AddMachineDrawer({
         <div className="min-w-0 flex-1">
           <p className="font-medium text-text-primary">Connect a server you rent</p>
           <p className="text-sm text-text-secondary">{C.add.server.why}</p>
+          {/* Pairing by code stands here, in place of the token below. */}
           <p className="mt-1 text-sm text-text-secondary">
             To let Loki work on one,{" "}
             <Link href="/settings#agent" className="underline underline-offset-2" onClick={onClose}>
@@ -105,6 +107,12 @@ export function AddMachineDrawer({
               }}
             />
           )}
+          <AddServer
+            onSaved={() => {
+              onServersChange();
+              onClose();
+            }}
+          />
         </div>
       </div>
 

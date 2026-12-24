@@ -118,8 +118,9 @@ const sources = {
   },
   servers: {
     label: "Servers",
-    means: "Loki Cloud, and the servers in the hosting account you connected, with their price.",
-    from: "Servers, sizes and prices are read from Hetzner with the key you gave.",
+    means:
+      "Loki Cloud, the servers in the hosting account you connected, and those you wrote down yourself.",
+    from: "Hetzner's are read with the key you gave. The others say what you wrote.",
     link: { href: "https://console.hetzner.cloud", label: "Hetzner's console" },
   },
   "whitepaper-figures": {

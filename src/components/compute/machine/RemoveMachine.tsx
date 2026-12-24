@@ -11,10 +11,14 @@ export function RemoveMachine({
   machineKey,
   name,
   onRemoved,
+  url = `/api/machines/${encodeURIComponent(machineKey)}`,
+  words = C,
 }: {
   machineKey: string;
   name: string;
   onRemoved: () => void;
+  url?: string;
+  words?: { remove: string; removeAsk: (name: string) => string; removeWhy: string };
 }) {
   const [step, setStep] = useState<"closed" | "asking" | "removing" | "failed">("closed");
   if (step === "closed")
@@ -24,21 +28,19 @@ export function RemoveMachine({
         className="ui-btn-ghost min-h-11 self-start text-status-negative"
         onClick={() => setStep("asking")}
       >
-        {C.remove}
+        {words.remove}
       </button>
     );
   const remove = async () => {
     setStep("removing");
-    const res = await deleteJson(`/api/machines/${encodeURIComponent(machineKey)}`).catch(
-      () => null,
-    );
+    const res = await deleteJson(url).catch(() => null);
     if (res?.ok) onRemoved();
     else setStep("failed");
   };
   return (
-    <section className="ui-mrow gap-3 p-4" aria-label={C.remove}>
-      <p className="font-medium text-text-primary">{C.removeAsk(name)}</p>
-      <p className="text-sm text-text-secondary">{C.removeWhy}</p>
+    <section className="ui-mrow gap-3 p-4" aria-label={words.remove}>
+      <p className="font-medium text-text-primary">{words.removeAsk(name)}</p>
+      <p className="text-sm text-text-secondary">{words.removeWhy}</p>
       {step === "failed" && (
         <p className="ui-error" role="alert">
           {C.removeFailed}

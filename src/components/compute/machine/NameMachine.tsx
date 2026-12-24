@@ -12,16 +12,16 @@ const C = MACHINES_COPY.profile;
 
 type Change = { name?: string | null; note?: string | null };
 
+const machineUrl = (key: string) => `/api/machines/${encodeURIComponent(key)}`;
+
 /** Saves a name or note; says what is wrong in the answer's own words. */
-function useDescribe(key: string, onSaved: () => void) {
+function useDescribe(url: string, onSaved: () => void) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (change: Change) => {
     setSaving(true);
     setError(null);
-    const res = await patchJson(`/api/machines/${encodeURIComponent(key)}`, change).catch(
-      () => null,
-    );
+    const res = await patchJson(url, change).catch(() => null);
     if (res?.ok) onSaved();
     else {
       const body = (await res?.json().catch(() => null)) as { error?: string } | null;
@@ -41,7 +41,7 @@ export function NameNewMachine({
   onSaved: () => void;
 }) {
   const [name, setName] = useState("");
-  const { saving, error, save } = useDescribe(machine.about.key, onSaved);
+  const { saving, error, save } = useDescribe(machineUrl(machine.about.key), onSaved);
   return (
     <form
       className="ui-mrow gap-3 p-4"
@@ -79,14 +79,18 @@ export function EditMachine({
   machine,
   onSaved,
   onCancel,
+  url = machineUrl(machine.about.key),
+  nameHint = C.nameHint,
 }: {
-  machine: Pick<MachineCard, "name" | "about">;
+  machine: { name: string; about: Pick<MachineCard["about"], "key" | "chosen" | "note"> };
   onSaved: () => void;
   onCancel: () => void;
+  url?: string;
+  nameHint?: string;
 }) {
   const [name, setName] = useState(machine.about.chosen ?? "");
   const [note, setNote] = useState(machine.about.note ?? "");
-  const { saving, error, save } = useDescribe(machine.about.key, onSaved);
+  const { saving, error, save } = useDescribe(url, onSaved);
   return (
     <form
       className="flex flex-col gap-4"
@@ -106,7 +110,7 @@ export function EditMachine({
           autoComplete="off"
           autoFocus
         />
-        <span className="text-text-tertiary">{C.nameHint}</span>
+        <span className="text-text-tertiary">{nameHint}</span>
       </label>
       <DictationField
         name="note"
