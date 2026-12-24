@@ -18,6 +18,9 @@ import {
 import { registeredProjectDomains } from "@/lib/project-domains";
 import { fillProfileFromHandoff } from "@/lib/integrations/orangecat-handoff-profile";
 
+const BAD_LINK =
+  "This link has expired or was changed. Open the project on OrangeCat and press “Build it with Loki” again.";
+
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -28,23 +31,20 @@ export async function POST(request: Request) {
     replaceExistingOrigin?: boolean;
   };
   if (!body.token || body.token.length > 20_000) {
-    return NextResponse.json({ error: "Invalid build handoff" }, { status: 400 });
+    return NextResponse.json({ error: BAD_LINK }, { status: 400 });
   }
 
   let intent;
   try {
     intent = verifyOrangeCatBuildIntent(body.token, await registeredProjectDomains());
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Invalid build handoff" },
-      { status: 400 },
-    );
+  } catch {
+    return NextResponse.json({ error: BAD_LINK }, { status: 400 });
   }
 
   const orangeCat = await getOrangeCatLink(userId);
   if (!orangeCat || orangeCat.actorId !== intent.sub) {
     return NextResponse.json(
-      { error: "Sign in with the OrangeCat account that owns this entity." },
+      { error: "Sign in with the OrangeCat account this project belongs to." },
       { status: 403 },
     );
   }

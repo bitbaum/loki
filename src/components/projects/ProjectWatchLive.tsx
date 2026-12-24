@@ -64,6 +64,8 @@ export function ProjectWatchLive({
   /** What to say before Loki has narrated anything — the agent's own step. */
   fallbackHeadline: string;
   tab: string | null;
+  /** The computer it runs on, so a message goes there and nowhere else. */
+  channel?: string | null;
   terminalHref: string | null;
   autopilot: { override: AutoInjectMode | null; inherited: AutoInjectMode } | null;
   track: RunTrackData | null;

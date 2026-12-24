@@ -298,7 +298,7 @@ export async function executeAction(
             // The drain needs to know an auto-approved row must still announce
             // itself when it books — it is not in this process, and 'approved'
             // alone does not say who approved it.
-            reason: "calendar runtime offline — awaiting local runtime to book via gog",
+            reason: "calendar runtime offline, waiting for a computer to book it",
             meta: { autoApproved: opts.autoApproved === true },
           });
           return { executed: false, deferred: true };
@@ -384,8 +384,7 @@ export async function executeAction(
       case ACTION_TYPE.SEND_MESSAGE:
       case ACTION_TYPE.SEND_EMAIL: {
         await recordActionAuditEvent(userId, action, "deferred", {
-          reason:
-            "outbound send frozen — profiles first, no messages while the book is being built",
+          reason: "sending is paused: profiles first, no messages while the book is being built",
         });
         return { executed: false, deferred: true };
       }

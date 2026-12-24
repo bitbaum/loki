@@ -313,7 +313,7 @@ function freePool(input: BudgetInput, hasOwnKeys: boolean): FreePoolBudget {
       answersToday,
       unlocksIn: null,
       short: "0 left",
-      line: `The free models are used up for everyone today${poolBack ? ` — back ${poolBack}` : ""}. Not just you: every free model.`,
+      line: `The free models are used up for everyone today${poolBack ? `, back ${poolBack}` : ""}. Not just you: every free model.`,
       consequence: lever,
     };
   }
@@ -368,7 +368,7 @@ function freePool(input: BudgetInput, hasOwnKeys: boolean): FreePoolBudget {
       unlocksIn,
       nextAt,
       short: nextAt ? `next ${nextAt.replace(/^at /, "")}` : `${count(answersToday)} left`,
-      line: `${plural(answersToday, "free answer")} left today — the next one ${nextAt ?? "soon"}.`,
+      line: `${plural(answersToday, "free answer")} left today. The next one ${nextAt ?? "soon"}.`,
       consequence: `They free up through the day, so whoever comes later still gets some. ${lever}`,
     };
   }
@@ -399,7 +399,7 @@ function ownKey(k: BudgetInput["ownKeys"][number]): OwnKeyBudget {
   // The vendor's own word for its cap carries its article ("a monthly spending
   // limit", config/model-vendors.ts), so the sentence does not add one: "set a
   // a monthly spending limit" shipped on 2026-10-21.
-  const cap = k.limit ? ` — set ${k.limit} there and it protects you whatever Loki does` : "";
+  const cap = k.limit ? `. Set ${k.limit} there and it protects you whatever Loki does` : "";
   return {
     kind: "own-key",
     vendor: k.vendor,
@@ -411,7 +411,7 @@ function ownKey(k: BudgetInput["ownKeys"][number]): OwnKeyBudget {
     calls30d: u?.calls30d ?? 0,
     line,
     left: ownKeyLeft(k.quota ?? [], k.label, k.model),
-    consequence: `No limit from Loki — ${k.label} bills you directly${cap}.`,
+    consequence: `No limit from Loki. ${k.label} bills you directly${cap}.`,
     billingUrl: k.billingUrl,
   };
 }
@@ -421,13 +421,13 @@ export function headroomNote(row: QuotaRowView): string | null {
   switch (row.state) {
     case "exhausted":
       return row.shortfall
-        ? `Too low for another answer${row.refills ? `, refills ${row.refills}` : ""} — Auto moves past it`
-        : `Out of free budget${row.refills ? `, back ${row.refills}` : ""} — Auto moves past it`;
+        ? `Too low for another answer${row.refills ? `, refills ${row.refills}` : ""}. Auto moves past it`
+        : `Out of free budget${row.refills ? `, back ${row.refills}` : ""}. Auto moves past it`;
     case "skipped":
       return "Last request was too large for this model";
     case "known":
       if (!row.urgent || row.answers === null) return null;
-      return `Running low — about ${plural(row.answers, row.unitNoun?.replace(/s$/, "") ?? "answer")} left${row.refills ? `, refills ${row.refills}` : ""}`;
+      return `Running low: about ${plural(row.answers, row.unitNoun?.replace(/s$/, "") ?? "answer")} left${row.refills ? `, refills ${row.refills}` : ""}`;
     case "unknown":
       return null;
   }
@@ -441,7 +441,7 @@ function headline(pool: FreePoolBudget, ownKeys: OwnKeyBudget[]): string {
         : pool.state === "pool-spent" || pool.state === "spent"
           ? "no free answers left behind them today"
           : `${plural(pool.answersToday, "free answer")} behind them today`;
-    return `Your own keys answer first, with no daily limit from Loki — ${behind}.`;
+    return `Your own keys answer first, with no daily limit from Loki: ${behind}.`;
   }
   return pool.line;
 }
@@ -449,7 +449,7 @@ function headline(pool: FreePoolBudget, ownKeys: OwnKeyBudget[]): string {
 /** What is left on one free model, for its row — always a sentence, never blank. */
 export function modelLeft(pool: FreePoolBudget, row: QuotaRowView | null): string {
   if (row?.state === "exhausted") {
-    return row.refills ? `None left right now — back ${row.refills}` : "None left right now";
+    return row.refills ? `None left right now, back ${row.refills}` : "None left right now";
   }
   switch (pool.state) {
     case "none":
@@ -473,7 +473,7 @@ export function modelLeft(pool: FreePoolBudget, row: QuotaRowView | null): strin
           ? row.answers
           : null;
       return low !== null
-        ? `Running low — about ${count(low)} left${row?.refills ? `, more ${row.refills}` : ""}`
+        ? `Running low: about ${count(low)} left${row?.refills ? `, more ${row.refills}` : ""}`
         : `${count(pool.answersToday)} left today`;
     }
   }
@@ -490,7 +490,10 @@ function paceLine(input: BudgetInput, pool: FreePoolBudget): string | null {
   if (pool.turnsToday < MEASURED_AFTER_TURNS) return null;
   return phrasePace(
     paceForecast({ used: pool.spentTokens, limit: pool.shareTokens, now: input.now, minUsed: 0 }),
-    { subject: "your daily count", then: " — waits get longer before that, they do not stop you" },
+    {
+      subject: "your daily count",
+      then: ": the waits get longer before that, but they do not stop you",
+    },
   );
 }
 
@@ -525,7 +528,7 @@ function meaningOf(
     actions.push({
       id: "wait",
       label: `Next one ${pool.nextAt ?? pool.unlocksIn}`,
-      why: "Waiting is enough — you still have free answers today, the next one is just not ready yet.",
+      why: "Waiting is enough. You still have free answers today, the next one is just not ready yet.",
     });
   }
   if (ownKeys.length === 0 && pool.state !== "none") {
@@ -582,7 +585,7 @@ function meaningOf(
       title: "Your keys",
       body:
         "A turn on your key never touches the pool. Loki counts its tokens so you can check the " +
-        "vendor's invoice — it does not hold their price lists, so it never guesses a franc.",
+        "vendor's invoice. It does not hold their price lists, so it never guesses a franc.",
     });
   }
 
@@ -632,5 +635,5 @@ function planLine(p: NonNullable<BudgetInput["plan"]>): string {
   const left = Math.max(0, p.answersLeft);
   return left > 0
     ? `Your ${p.name} plan: ${count(left)} of ${count(p.answersMonthly)} answers left this month, past the daily free share.`
-    : `Your ${p.name} plan's ${count(p.answersMonthly)} answers for this month are used — the free share still applies, and the allowance starts over on the 1st.`;
+    : `Your ${p.name} plan's ${count(p.answersMonthly)} answers for this month are used. The free share still applies, and the allowance starts over on the 1st.`;
 }

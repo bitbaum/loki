@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { getEnabledAuthProviders } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 import { getProjectLimit, isUnlimitedProjects } from "@/lib/plan";
-import { openPlanCheckout } from "@/lib/plan-reservation";
+import { openPlanCheckout } from "@/lib/plan-checkout";
 import { PRICING_PLANS } from "@/config/plans";
 import type { Plan } from "@/db/schema/users";
 import { ROUTES } from "@/config/auth";

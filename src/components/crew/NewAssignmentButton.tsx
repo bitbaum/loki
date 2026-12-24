@@ -141,7 +141,7 @@ export function NewAssignmentButton({
             {crew.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.name}
-                {member.role ? ` — ${member.role}` : ""}
+                {member.role ? `: ${member.role}` : ""}
               </option>
             ))}
           </select>

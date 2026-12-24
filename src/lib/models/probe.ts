@@ -55,7 +55,7 @@ export async function probeOwnKey(
     return fail(
       null,
       vendor.id === CUSTOM_VENDOR_ID
-        ? `Couldn't reach your endpoint${read.error ? ` — ${read.error}` : ""}.`
+        ? `Couldn't reach your endpoint${read.error ? `: ${read.error}` : ""}.`
         : `Couldn't reach ${label} to check the key. Try again in a moment.`,
     );
   }
@@ -81,7 +81,7 @@ export async function probeOwnKey(
     status: read.status,
     message:
       ranked.length > 0
-        ? `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`} — ${ranked.length} model${ranked.length === 1 ? "" : "s"} available.`
+        ? `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`}: ${ranked.length} model${ranked.length === 1 ? "" : "s"} available.`
         : `${label === "Your endpoint" ? "Your endpoint answers" : `Your ${label} key works`}. Type the model you want to use.`,
     models: ranked,
     suggested: ranked[0] ?? null,

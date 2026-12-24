@@ -36,7 +36,7 @@ export async function decideAction(
   const [action] = await approveAction(id, userId);
   if (!action) return { found: false };
   const result = await finalizeApproved(userId, action, {
-    recoverEvent: recoverEventPayloadFor(userId),
+    recoverEvent: recoverEventPayloadFor({ userId }),
   });
   return { found: true, id: action.id, status: action.status, result };
 }

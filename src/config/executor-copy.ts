@@ -66,7 +66,7 @@ export const EXECUTOR_COPY = {
     building: "Building",
     setupOptional: "Browser only",
     uncertain: "Status uncertain",
-    staleSync: "Cached value, runner hasn't pushed fresh state",
+    staleSync: "Last known state. Nothing newer has arrived",
     versionPrefix: "runner",
   },
 

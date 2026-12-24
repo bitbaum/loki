@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const [approved] = await approveAction(idOrResp, access.userId);
   if (!approved) return NextResponse.json({ error: "Already reviewed" }, { status: 409 });
   const result = await executeAction(access.userId, approved, {
-    recoverEvent: recoverEventPayloadFor(access.userId),
+    recoverEvent: recoverEventPayloadFor({ userId: access.userId }),
   });
   return NextResponse.json({ ok: result.executed, ...result });
 }

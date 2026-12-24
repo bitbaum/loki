@@ -115,6 +115,10 @@ async function main() {
       await stage.mount(page, "tab");
       await page.locator(".ui-psess-row").first().waitFor();
       await page.getByText("g-latitudee7470").first().waitFor();
+      // What did not finish stays closed until it is wanted.
+      const folded = page.locator(".ui-psess details");
+      assert.equal(await folded.getAttribute("open"), null);
+      await folded.locator("summary").click();
       const text = (await page.locator(".ui-psess").innerText()).replace(/\s+/g, " ");
       // This project's sessions only, the working one first.
       assert.equal(await page.locator(".ui-psess-row").count(), 3);

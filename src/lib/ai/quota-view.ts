@@ -174,7 +174,7 @@ export function describeQuota(
       model: row.model,
       state: "skipped",
       answers: null,
-      detail: row.note ?? "skipped without being called — the prompt exceeded its budget",
+      detail: row.note ?? "skipped without being called. The prompt exceeded its budget.",
       refills: null,
       // The consequence is not "wait": waiting changes nothing. Say what would.
       consequence: "shorten the prompt or raise its budget, or this vendor is never used",
@@ -205,7 +205,7 @@ export function describeQuota(
 
   const consequence = opts.nextProvider
     ? `then it moves to ${opts.nextProvider}`
-    : "this is the last link — after it, answers wait for the reset";
+    : "this is the last one, after it answers wait for the reset";
 
   // A per-minute counter read five minutes ago says nothing about now. Reporting
   // it as current is how a dashboard ends up confidently wrong.
@@ -218,10 +218,10 @@ export function describeQuota(
       state: "unknown",
       answers: null,
       detail: resetReached
-        ? "reset time reached — waiting for a fresh reading"
+        ? "reset time reached, waiting for a fresh reading"
         : dayStale
-          ? "not measured today — the daily counter has started over since"
-          : "not measured recently — this counter refills every minute",
+          ? "not measured today. The daily counter has started over since."
+          : "not measured recently. This counter refills every minute.",
       refills: null,
       consequence,
       level: null,
@@ -236,7 +236,7 @@ export function describeQuota(
   // differently: a minute window with 3,984 left refills in seconds.
   const shortfall = !empty && row.scope === "tokens" && answers === 0;
   const exhausted = empty || shortfall;
-  const shortfallDetail = shortfall ? `${detail} — under one answer's worth` : detail;
+  const shortfallDetail = shortfall ? `${detail}, under one answer's worth` : detail;
   const level =
     row.quotaLimit && row.quotaLimit > 0
       ? Math.max(0, Math.min(1, row.remaining / row.quotaLimit))
@@ -407,7 +407,7 @@ export function summarise(rows: QuotaRowView[]): string {
     parts.push(`${tooLow.length} too low for another answer${back ? `, back ${back}` : ""}`);
   }
   if (skipped.length > 0) {
-    parts.push(`${skipped.length} never reached — prompts exceed their budget`);
+    parts.push(`${skipped.length} never reached, prompts are too long for it`);
   }
   if (unknown.length > 0) parts.push(`${unknown.length} not measured yet`);
 

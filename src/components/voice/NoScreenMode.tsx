@@ -403,7 +403,7 @@ export function NoScreenMode({
     // and its "Watching" pill sat on top of it (owner, 2026-10-20). Here it
     // is the slim handle on the side edge instead, still one tap away.
     <div className="ui-voice" data-fc-place="tab">
-      <h1 className="ui-voice-title">Voice</h1>
+      <h2 className="ui-voice-title">Voice</h2>
       {/* Scrolls rather than pushing End off a short screen when the
           studio-voice notice is showing; centred only while it fits. */}
       <div className="ui-voice-stage ui-voice-stage-scroll">

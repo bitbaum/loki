@@ -168,6 +168,7 @@
   --color-surface-page: var(--surface-page);
   --color-surface-base: var(--surface-base);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-group: var(--surface-group);
   --color-surface-overlay: var(--surface-overlay);
   --color-border-subtle: var(--border-subtle);
   --color-border-default: var(--border-default);

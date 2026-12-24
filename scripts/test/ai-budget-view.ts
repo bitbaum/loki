@@ -141,7 +141,7 @@ check("'answers now' is zero exactly when the gate would refuse", () => {
   // 28k left today: one at the 5k reserve, then 23k at 2.4k → 1 + 9.
   assert(p.answersToday === 10, `today ${p.answersToday}`);
   assert(typeof p.unlocksIn === "string" && /^in /.test(p.unlocksIn), `unlocks ${p.unlocksIn}`);
-  assert(/^10 free answers left today — the next one at \d\d:\d\d\.$/.test(p.line), p.line);
+  assert(/^10 free answers left today. The next one at \d\d:\d\d\.$/.test(p.line), p.line);
   assert(p.nextAt !== null && /^at \d\d:\d\d$/.test(p.nextAt), `${p.nextAt}`);
   assert(p.short === `next ${p.nextAt!.slice(3)}`, `${p.short}`);
   // Right at the edge the next turn is admitted and counts as one.
@@ -194,9 +194,9 @@ check("per-model headroom speaks only when there is something to act on", () => 
   assert(headroomNote(row({})) === null, "a healthy counter is silent");
   assert(headroomNote(row({ state: "unknown", answers: null })) === null, "unknown is silent");
   const low = headroomNote(row({ answers: 3, urgent: true, refills: "in 40 minutes" }));
-  assert(low === "Running low — about 3 answers left, refills in 40 minutes", `${low}`);
+  assert(low === "Running low: about 3 answers left, refills in 40 minutes", `${low}`);
   const out = headroomNote(row({ state: "exhausted", answers: 0, refills: "in 3 hours" }));
-  assert(out === "Out of free budget, back in 3 hours — Auto moves past it", `${out}`);
+  assert(out === "Out of free budget, back in 3 hours. Auto moves past it", `${out}`);
   const skip = headroomNote(row({ state: "skipped", answers: null }));
   assert(skip === "Last request was too large for this model", `${skip}`);
   const v = userBudgetView(input({ vendorRows: [row({ answers: 3, urgent: true })] }));
@@ -215,7 +215,7 @@ check("every free model says what is left on it — not only the one about to ru
     input({ vendorRows: [row({ answers: 3, urgent: true, refills: "in 40 minutes" })] }),
   );
   assert(
-    low.models[0]!.left === "Running low — about 3 left, more in 40 minutes",
+    low.models[0]!.left === "Running low: about 3 left, more in 40 minutes",
     low.models[0]!.left,
   );
   const out = userBudgetView(
@@ -223,7 +223,7 @@ check("every free model says what is left on it — not only the one about to ru
       vendorRows: [row({ state: "exhausted", answers: 0, refills: "in 3 hours", urgent: true })],
     }),
   );
-  assert(out.models[0]!.left === "None left right now — back in 3 hours", out.models[0]!.left);
+  assert(out.models[0]!.left === "None left right now, back in 3 hours", out.models[0]!.left);
   assert(
     out.models[1]!.left === `${today} left today`,
     "the other model still has the day's count",
@@ -278,7 +278,7 @@ check("own keys: their own line, no Loki cap, and the pool becomes the fallback"
     a!.line,
   );
   assert(
-    /No limit from Loki — Anthropic bills you directly — set a spend limit there/.test(
+    /No limit from Loki. Anthropic bills you directly. Set a spend limit there/.test(
       a!.consequence,
     ),
     a!.consequence,

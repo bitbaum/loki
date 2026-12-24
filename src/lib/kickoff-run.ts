@@ -105,7 +105,7 @@ function markLost(run: KickoffRun): KickoffRun {
     interrupted: true,
     steps: run.steps.map((s) =>
       s.state === "running" || s.state === "pending"
-        ? { ...s, state: "failed", note: "Stopped — Loki restarted before this step finished." }
+        ? { ...s, state: "failed", note: "Stopped. Loki restarted before this step finished." }
         : s,
     ),
   };
@@ -286,7 +286,7 @@ export async function startKickoff(
           ? {
               ...s,
               state: "failed",
-              note: reason ?? "Couldn't reach Loki — check your connection and try again.",
+              note: reason ?? "Couldn't reach Loki. Check your connection and try again.",
             }
           : s,
       ),

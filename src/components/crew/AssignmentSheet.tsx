@@ -257,7 +257,7 @@ export function AssignmentSheet({
                   {entry.actor === TASK_ACTOR.ASSIGNEE ? (current.assigneeName ?? "They") : "You"}
                   {": "}
                   {entry.status ? HUMAN_TASK_STATUS_LABEL[entry.status].toLowerCase() : entry.kind}
-                  {entry.note ? ` — ${entry.note}` : ""}
+                  {entry.note ? `: ${entry.note}` : ""}
                 </span>
                 <span className="shrink-0 text-meta text-text-tertiary">
                   {formatViewerDate(entry.createdAt)}

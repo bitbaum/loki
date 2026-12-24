@@ -215,7 +215,7 @@ const quota = {
       detail:
         "served 7 calls today (19,042 tokens) — this vendor publishes no limits, so there is nothing left to measure",
       refills: null,
-      consequence: "this is the last link — after it, answers wait for the reset",
+      consequence: "this is the last one, after it answers wait for the reset",
       level: null,
       urgent: false,
       observedAt: null,

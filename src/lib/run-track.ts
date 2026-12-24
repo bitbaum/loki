@@ -763,7 +763,7 @@ function savedLiveTrack(f: Facts, builder: TrackStage, work: TrackStage): RunTra
     [...stages].reverse().find((s) => s.state === "done")?.id ??
     "asked";
   const summary = f.finishedWell
-    ? `Live on ${site} — ${f.provider} saved the change, and the address serves it.`
+    ? `Live on ${site}. ${f.provider} saved the change, and the address serves it.`
     : summaryOf(f, builder, work);
   return {
     stages,

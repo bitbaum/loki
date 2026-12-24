@@ -249,7 +249,7 @@ function fallbackEvidence(
       : `No AI budget was left to read the page, and ${pictureFailed ?? "no picture could be taken"}.`;
   if (!pageRead) return "The live page could not be read.";
   if (kept)
-    return "Text could not settle it, and no vision model read the picture — it is here for you.";
+    return "Text could not settle it, and no vision model read the picture. It is here for you.";
   if (pictureFailed) return `Text could not settle it, and ${pictureFailed}.`;
   return "The page text did not settle it.";
 }

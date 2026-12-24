@@ -98,7 +98,7 @@ export const PILLARS: ReadonlyArray<{ slug: string; layer: MapLayer; role: strin
   {
     slug: "loki",
     layer: "execution",
-    role: "Get the work done: a captain over a fleet of agents, with verification and approval built in — and the people, commitments and spending the work runs on.",
+    role: "Get the work done: a captain over a fleet of agents, with verification and approval built in, and the people, commitments and spending the work runs on.",
   },
   {
     slug: "solon",

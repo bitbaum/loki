@@ -434,7 +434,7 @@ function AskStatus({
   if (!pending) return null;
   return (
     <p className="ui-sheet-hint" role="status">
-      {`Switching to ${cap(pending)} — ${agentName} confirms here in a moment.`}
+      {`Switching to ${cap(pending)}. ${agentName} confirms here in a moment.`}
     </p>
   );
 }

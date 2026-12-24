@@ -33,7 +33,7 @@ export function ExecutorHonestyChip({
   return (
     <span
       className={cn(KIND_CLASS[honesty.kind], "ui-executor-honesty-compact", className)}
-      title={`${honesty.label} — ${honesty.title}`}
+      title={`${honesty.label}: ${honesty.title}`}
     >
       <span className="ui-executor-honesty-dot" aria-hidden />
       <span className="max-sm:sr-only">{honesty.label}</span>

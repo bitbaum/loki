@@ -249,7 +249,7 @@ export default async function LandingPage({
               </h2>
               <p className="ui-public-section-lede mt-3">
                 Real notes left through the Loki button on a site, fixed by an agent and put online
-                {shipped.resolvedCount > 0 && ` — ${shipped.resolvedCount} so far`}.
+                {shipped.resolvedCount > 0 && `, ${shipped.resolvedCount} so far`}.
               </p>
               <ul className="ui-public-section-gap ui-public-rows">
                 {shipped.entries.map((entry) => (

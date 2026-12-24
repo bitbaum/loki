@@ -103,7 +103,7 @@ function headlineFor(verdict: Verdict, signals: ActionSignals, project: string):
   const p = project || "the project";
   switch (verdict.recommendation) {
     case RECOMMENDATION.DISPATCH:
-      return `Dispatch it — ${signals.credibleReports} independent reports, no noise.`;
+      return `Dispatch it: ${signals.credibleReports} independent reports, no noise.`;
     case RECOMMENDATION.DISPATCH_TRIMMED:
       return `Dispatch the ${signals.credibleReports === 1 ? "one real report" : `${signals.credibleReports} real reports`}, drop ${signals.droppedReports === 1 ? "the test submission" : `${signals.droppedReports} test submissions`}.`;
     case RECOMMENDATION.SKIP:

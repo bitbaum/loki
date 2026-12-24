@@ -210,7 +210,7 @@ export function WebsiteChangeBrief({
   const copy = WEBSITE_MODES[mode];
   const action =
     chosen.length > 0
-      ? `${copy.action} — ${chosen.length} ${chosen.length === 1 ? "fix" : "fixes"}`
+      ? `${copy.action}: ${chosen.length} ${chosen.length === 1 ? "fix" : "fixes"}`
       : copy.action;
   // What the instant preview draws: their own words when they gave any — a
   // page of SEO fixes beside "make it warmer" would drown the one thing they

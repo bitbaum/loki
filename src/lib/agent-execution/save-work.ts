@@ -50,7 +50,7 @@ export function saveWorkToBranch(tab: string, dir: string, now = Date.now()): Sa
   try {
     const head = git(["rev-parse", "--verify", "HEAD"]);
     for (const key of git(["config", "--list", "--name-only", "-z"]).split("\0")) {
-      const filter = /^(filter\..+)\.(?:clean|smudge|process|required)$/s.exec(key)?.[1];
+      const filter = /^(filter\.[\s\S]+)\.(?:clean|smudge|process|required)$/.exec(key)?.[1];
       // A name with "=" cannot be switched off this way, so nothing is run.
       if (filter?.includes("=")) throw new Error("unusable filter name");
       if (filter) quiet.push(`${filter}.clean=`, `${filter}.process=`, `${filter}.required=false`);

@@ -18,7 +18,7 @@ async function main() {
     await import("@/lib/billing/grant-pass");
   const { grantPlanEngine, planCanBeDelivered, planEngineFunded } =
     await import("@/lib/plan-engine/grant");
-  const { openPlanCheckout } = await import("@/lib/plan-reservation");
+  const { openPlanCheckout } = await import("@/lib/plan-checkout");
   const { PRICING_PLANS } = await import("@/config/plans");
   type Step = NonNullable<Parameters<typeof giveDueEngineTime>[3]>;
   type Grant = Parameters<typeof giveDueEngineTime>[0];

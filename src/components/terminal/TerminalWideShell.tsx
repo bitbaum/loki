@@ -230,7 +230,7 @@ export function WideSessionHeader({
   return (
     <div className="flex min-w-0 items-center gap-3">
       <div className="min-w-0">
-        <h1 className="truncate text-sm font-medium text-text-primary">{title}</h1>
+        <h2 className="truncate text-sm font-medium text-text-primary">{title}</h2>
         {where && <p className="ui-term-where">{where}</p>}
       </div>
       {LIVE_WORD[state] && (

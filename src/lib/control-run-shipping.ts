@@ -87,13 +87,13 @@ export function describeRunShipping(fix: RunShipping | undefined | null): string
   const pr = fix.prNumber ? `#${fix.prNumber}` : "the change";
   switch (fix.state) {
     case FIX_SHIP_STATE.PR_OPEN:
-      return `${pr} open — not live yet`;
+      return `${pr} open, not live yet`;
     case FIX_SHIP_STATE.PR_CLOSED:
       return `${pr} closed without merging`;
     case FIX_SHIP_STATE.MERGED:
-      return `${pr} merged — no deploy ran on the merge commit`;
+      return `${pr} merged, but no deploy ran on the merge commit`;
     case FIX_SHIP_STATE.DEPLOYING:
-      return `${pr} merged — ${fix.deployName ?? "the deploy"} is running`;
+      return `${pr} merged: ${fix.deployName ?? "the deploy"} is running`;
     case FIX_SHIP_STATE.DEPLOY_FAILED:
       return `${pr} merged, but ${fix.deployName ?? "the deploy"} failed`;
     case FIX_SHIP_STATE.DEPLOYED:

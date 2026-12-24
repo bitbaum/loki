@@ -158,7 +158,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
         state: "ready" as const,
         usage: {
           state: "out" as const,
-          note: "Claude hit a limit 12 min ago — it may still be spent.",
+          note: "Claude hit a limit 12 min ago : it may still be spent.",
         },
       },
     ],
@@ -171,7 +171,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   });
   const line = toolOut.find((l) => l.id === "machines")!;
   assert.equal(line.text, "Claude Code on g-latitudee7470 is out for now.");
-  assert.equal(line.aside, "Claude hit a limit 12 min ago — it may still be spent.");
+  assert.equal(line.aside, "Claude hit a limit 12 min ago : it may still be spent.");
   assert.equal(line.href, "/compute");
 }
 

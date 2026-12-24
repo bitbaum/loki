@@ -104,7 +104,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
     }
 
     case FEEDBACK_WORK_PHASE.WORKING: {
-      const elapsed = work.since ? ` — ${elapsedWords(work.since, now)} so far` : "";
+      const elapsed = work.since ? `, ${elapsedWords(work.since, now)} so far` : "";
       return {
         headline: `An agent is working on it${elapsed}.`,
         next:
@@ -190,7 +190,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
           const how = seen?.via === "picture" ? "Loki looked" : "Loki read it";
           if (seen?.verdict === "looks_fixed")
             return {
-              headline: `The fix is live on ${pageWord(input.page)} — ${how}.`,
+              headline: `The fix is live on ${pageWord(input.page)}: ${how}.`,
               next: `${seen.evidence} Close it, or look yourself first.`,
               tone: "you",
             };

@@ -159,7 +159,7 @@ export function fillBrowserForm(task: BrowserTask): BrowserFillResult {
   if (missing.length > 0 || !handoff) {
     if (!handoff) missing.push(task.handoff.button);
     banner(
-      "Loki is filling this form. If the site asks you to sign in, sign in — Loki carries on.",
+      "Loki is filling this form. If the site asks you to sign in, sign in. Loki carries on.",
       "wait",
     );
     return { state: "waiting", missing };

@@ -107,7 +107,7 @@ export function StatusBadge({ value }: { value: string }) {
       className={`ui-projects-badge max-w-[180px] overflow-hidden ${cls}`}
       title={
         stage
-          ? `Stage: ${PROJECT_STAGE_WORD[stage]} — ${PROJECT_STAGE_MEANING[stage]}${
+          ? `Stage: ${PROJECT_STAGE_WORD[stage]}. ${PROJECT_STAGE_MEANING[stage]}${
               stage !== value.trim().toLowerCase() ? `\n\nStored as: "${value}"` : ""
             }`
           : `"${value}" is not one of Loki's stages (${PROJECT_STAGES.join(", ")}). Set a stage on the project to make this meaningful.`

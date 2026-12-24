@@ -393,8 +393,8 @@ export function spentProviders(
     if (!Number.isFinite(at) || nowMs - at > windowMs) continue;
     const ago = minutesAgo(nowMs - at);
     out[run.adapter] = capacity
-      ? `${providerLabel(run.adapter)} hit a limit ${ago} — it may still be spent.`
-      : `${providerLabel(run.adapter)} opened but never answered ${ago} — it may still be stuck.`;
+      ? `${providerLabel(run.adapter)} hit a limit ${ago}: it may still be spent.`
+      : `${providerLabel(run.adapter)} opened but never answered ${ago}: it may still be stuck.`;
   }
   return out;
 }

@@ -9,6 +9,7 @@
  * an argv element through `runToolArgs` (execFile, no shell), never interpolated
  * into a shell string. See lib/tools.ts.
  */
+import type { AiPayer } from "@/lib/ai-budget/payer";
 import { usableChatChain } from "@/config/chat-models";
 import type { ActionPayload } from "@/db/schema/actions";
 import { runToolArgs } from "@/lib/tools";
@@ -157,7 +158,7 @@ export type EventRecovery = (
  *  standing rule executes from a cron tick with nobody asking, and a model call
  *  there would spend the box's shared free tier (2026-09-25). */
 export const recoverEventPayloadFor =
-  (userId: string): EventRecovery =>
+  (payer: AiPayer): EventRecovery =>
   async (payload, fallbackTitle, context) => {
     // The call walks the whole free chain, not Groq alone.
     if (usableChatChain().length === 0) return payload;
@@ -174,7 +175,7 @@ Resolve relative/human/German dates against the current time; output absolute va
     try {
       raw = await callGroqText(`Current time: ${new Date().toISOString()}\n\nText:\n${text}`, {
         feature: "calendar-extract",
-        payer: { userId },
+        payer,
         systemPrompt: system,
         model: GROQ_FAST_MODEL,
         maxTokens: 300,

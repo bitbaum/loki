@@ -475,15 +475,15 @@ function cardPhase(input: {
 function rerouteSentence(provider: NonNullable<WatchPayload["provider"]>): string {
   const from = provider.reroutedFromLabel ?? "the agent it was meant for";
   if (provider.reroutedWhy === "not-installed")
-    return `Sent to ${provider.currentLabel} — ${from} is not installed on the runner this project uses.`;
+    return `Sent to ${provider.currentLabel}, because ${from} is not installed on the runner this project uses.`;
   if (provider.reroutedWhy === "spent")
-    return `Sent to ${provider.currentLabel} — ${from} was out of usage.`;
+    return `Sent to ${provider.currentLabel}, because ${from} was out of usage.`;
   if (provider.reroutedWhy === "signed-out")
-    return `Sent to ${provider.currentLabel} — ${from} was signed out.`;
+    return `Sent to ${provider.currentLabel}, because ${from} was signed out.`;
   if (provider.reroutedWhy === "failing")
-    return `Sent to ${provider.currentLabel} — ${from} did not answer its last check.`;
+    return `Sent to ${provider.currentLabel}, because ${from} did not answer its last check.`;
   if (provider.reroutedWhy === "off")
-    return `Sent to ${provider.currentLabel} — ${from} was turned off.`;
+    return `Sent to ${provider.currentLabel}, because ${from} was turned off.`;
   // Older runs did not record why; the only claim on record is the switch.
   return `Sent to ${provider.currentLabel} instead of ${from}.`;
 }

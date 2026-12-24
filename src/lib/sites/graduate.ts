@@ -105,7 +105,7 @@ export async function graduateSite(
   type Repo = { name: string; owner: { login: string }; html_url: string; default_branch: string };
   const made = await call<Repo>("POST", "/user/repos", token, {
     name: site.slug,
-    description: `${project.name} — made with Loki`,
+    description: `${project.name}, made with Loki`,
     private: true,
     auto_init: true,
   });

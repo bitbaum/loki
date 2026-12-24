@@ -39,7 +39,7 @@ export function chatRunShippedMessage(input: {
   const live = input.announcement === "live";
   const pr = input.fix.pr?.url ? `What changed: ${input.fix.pr.url}` : null;
   if (live) {
-    const lines = [`🟢 **${input.projectKey}** — it is live.`];
+    const lines = [`🟢 **${input.projectKey}**: it is live.`];
     if (input.liveUrl) lines.push("", `The site: ${input.liveUrl}`);
     if (pr) lines.push(input.liveUrl ? pr : `\n${pr}`);
     return {
@@ -50,7 +50,7 @@ export function chatRunShippedMessage(input: {
   }
   const failed = input.fix.deploy?.url ? `The failed deploy: ${input.fix.deploy.url}` : null;
   const lines = [
-    `🔴 **${input.projectKey}** — merged, but the deploy failed.`,
+    `🔴 **${input.projectKey}**: merged, but the deploy failed.`,
     "",
     "The site still shows the old version. The next deploy that succeeds ships this change with it; Loki says so here when it does.",
   ];
@@ -134,7 +134,7 @@ export function chatRunBlockedMessage(input: {
     : `${count}: ${named}${more > 0 ? ` and ${more} more` : ""}.`;
   return {
     content: [
-      `🔴 **${projectKey}** — the pull request cannot merge yet.`,
+      `🔴 **${projectKey}**: the pull request cannot merge yet.`,
       "",
       what,
       `The pull request: ${prUrl}`,

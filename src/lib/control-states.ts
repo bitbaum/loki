@@ -95,19 +95,19 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   offline: {
     label: "Offline",
     description:
-      "The runner hasn't pushed fresh state for this project. We don't know what's happening right now.",
+      "This project's computer has not reported lately, so Loki does not know what is happening there.",
     dotClass: "bg-status-warning",
     tagClass: "ui-tag ui-tag-warning",
     counterCategory: "offline",
     problem: {
-      hint: "Press Start building or send it from Home. The cloud runner or desktop app will pick it up.",
+      hint: "Press Start building, or send it from Ask Loki. Loki Cloud or Loki Desktop takes it from there.",
       ctaLabel: "Get desktop app",
       ctaHref: "/download",
     },
   },
   not_running: {
     label: "Not running",
-    description: "No agent process and no terminal tab detected for this project.",
+    description: "No AI tool is running for this project.",
     dotClass: "bg-border-default",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -122,7 +122,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   recently_active: {
     label: "Active recently",
     description:
-      "No live agent process is visible to Loki, but a dispatch or run landed for this project recently. Work likely happened in a terminal Loki can't observe.",
+      "Loki sees no AI tool running now, but work was done here recently, probably in a terminal Loki cannot see.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -130,8 +130,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   tab_open: {
     label: "Tab open",
-    description:
-      "Terminal workspace exists for this project but no agent process is running in it.",
+    description: "A terminal is open for this project, but no AI tool is running in it.",
     dotClass: "bg-border-default",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -140,7 +139,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   open_idle: {
     label: "Agent idle",
     description:
-      "Agent process detected but no recent lifecycle signal. It may be at a prompt, stalled, or simply quiet; Loki has no evidence that it asked you a question.",
+      "An AI tool is open but quiet. It may be waiting or stuck; it has not asked you anything that Loki knows of.",
     dotClass: "bg-border-default",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -148,7 +147,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   working: {
     label: "Working",
-    description: "Agent is mid-turn: actively reading files, calling tools, or writing.",
+    description: "The agent is working: reading, running something or writing.",
     dotClass: "bg-accent-primary animate-pulse",
     tagClass: "ui-tag ui-tag-accent",
     counterCategory: "working",
@@ -157,7 +156,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   ready: {
     label: "Ready for next step",
     description:
-      "Stop hook fired recently. The agent finished a turn and is ready for the next instruction. The handoff lists the suggested next move.",
+      "The agent has finished and is ready for the next task. Its notes suggest what to do next.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-positive",
     counterCategory: "waiting",
@@ -171,8 +170,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   // yours", invisible on Control for over an hour).
   awaiting_you: {
     label: "Waiting for you",
-    description:
-      "The agent stopped and handed control back. Its session reports it is blocked on you. It will not continue until you reply.",
+    description: "The agent stopped and needs an answer from you. It goes on when you reply.",
     dotClass: "bg-status-warning",
     tagClass: "ui-tag ui-tag-warning",
     counterCategory: "waiting",
@@ -181,7 +179,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   orchestration_ready: {
     label: "Ready for next step",
     description:
-      "Latest orchestration run completed and produced a result. Pick the next intent or accept the suggested next-best.",
+      "The last run finished with a result. Choose what comes next, or take the suggestion.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-positive",
     counterCategory: "waiting",
@@ -189,7 +187,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   closing: {
     label: "Closing",
-    description: "Closing hook fired. The agent process is shutting down.",
+    description: "The agent is closing.",
     dotClass: "bg-border-default",
     tagClass: "ui-tag ui-tag-neutral",
     counterCategory: "idle",
@@ -197,7 +195,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
   },
   completed: {
     label: "Completed",
-    description: "Closed hook fired. The agent exited cleanly.",
+    description: "The agent finished and closed.",
     dotClass: "bg-status-positive",
     tagClass: "ui-tag ui-tag-positive",
     counterCategory: "idle",

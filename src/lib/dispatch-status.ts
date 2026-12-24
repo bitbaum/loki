@@ -165,7 +165,7 @@ export function dispatchStatusLabel(input: DispatchStatusInput): { label: string
     return {
       label:
         on && from
-          ? `With ${on} — ${from} is offline`
+          ? `With ${on}, because ${from} is offline`
           : on
             ? `With ${on}: starting shortly`
             : EXECUTOR_COPY.queuedWithBuilderOnline,
@@ -200,10 +200,10 @@ export function dispatchAssistantContent(projectKey: string, input: DispatchStat
     // Say what happened and that nothing is needed. The stored preference is
     // unchanged; the next dispatch asks the same question again.
     if (on && from) {
-      return `Dispatched **${projectKey}** to ${on} — ${from} is offline, so ${on} took it. Nothing to do.`;
+      return `Dispatched **${projectKey}** to ${on}. ${from} is offline, so ${on} took it. Nothing to do.`;
     }
     return on
-      ? `Dispatched **${projectKey}** to ${on} — ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`
+      ? `Dispatched **${projectKey}** to ${on}: ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`
       : `Dispatched **${projectKey}**: ${EXECUTOR_COPY.queuedWithBuilderOnlineLong}`;
   }
   if (warn) {
@@ -583,7 +583,7 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
   }
   if (started.length < total) {
     return {
-      label: `Started ${started.length} of ${total} — ${total - started.length} skipped`,
+      label: `Started ${started.length} of ${total}, ${total - started.length} skipped`,
       tone: "warning",
       primaryProject,
     };

@@ -86,7 +86,7 @@ export type ExecutionStatus = {
 };
 
 const QUEUED_LINE =
-  "Loki will start this for you. Your request is saved — you do not need to do anything.";
+  "Loki will start this for you. Your request is saved. You do not need to do anything.";
 
 export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
   "queued-for-loki": {

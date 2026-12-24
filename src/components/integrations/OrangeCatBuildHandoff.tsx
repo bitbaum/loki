@@ -100,70 +100,25 @@ export function OrangeCatBuildHandoff({
 
   return (
     <>
-      {/*
-        Say what this page IS before asking anything of the reader. They arrive
-        from a button on another product, and the page opened by naming a
-        project and demanding a choice — so someone who has not been told how
-        OrangeCat and Loki relate has no way to answer it.
-      */}
       <header className="mb-8">
         <div className="ui-public-eyebrow">OrangeCat → Loki</div>
         <h1 className="ui-public-page-title mt-3">Bring “{intent.entity.title}” into Loki</h1>
         <p className="ui-public-lede mt-4 max-w-2xl">
-          You came from a “Build it with Loki” button on OrangeCat. OrangeCat is where a project is
-          made public, financed, and (in its Studio) where video, music, writing and artwork get
-          made; Loki is where software gets built. This link carries the title and description
-          across so you do not retype them.
-        </p>
-        <ul className="mt-5 space-y-2 text-sm text-text-secondary">
           {autoBuilding ? (
-            <li className="flex gap-2.5">
-              <span aria-hidden>—</span>
-              <span>
-                <strong className="font-medium text-text-primary">
-                  Start with a website preview.
-                </strong>{" "}
-                Review the brief, add details if you like, then build a private website preview.{" "}
-                <a href={reviewHref} className="ui-public-link">
-                  Prefer to choose where it lands first?
-                </a>
-              </span>
-            </li>
-          ) : (
             <>
-              <li className="flex gap-2.5">
-                <span aria-hidden>—</span>
-                <span>
-                  <strong className="font-medium text-text-primary">Nothing starts running.</strong>{" "}
-                  No agent is dispatched, no money moves, and nothing is published.
-                </span>
-              </li>
-              <li className="flex gap-2.5">
-                <span aria-hidden>—</span>
-                <span>
-                  <strong className="font-medium text-text-primary">
-                    You choose where it lands
-                  </strong>
-                  : a new Loki project, or one you already have.
-                </span>
-              </li>
+              You check the description first; then Loki makes a private website preview.{" "}
+              <a href={reviewHref} className="ui-public-link">
+                Choose where it goes first
+              </a>
             </>
+          ) : (
+            "Its title and description come with it. Nothing runs, costs money or goes public yet."
           )}
-          <li className="flex gap-2.5">
-            <span aria-hidden>—</span>
-            <span>
-              <strong className="font-medium text-text-primary">
-                The link is signed by OrangeCat
-              </strong>
-              , can be used once, and expires ten minutes after it was created. If it expires, click
-              the button on OrangeCat again.
-            </span>
-          </li>
-        </ul>
+        </p>
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface-base p-6">
+        <section className="min-w-0 rounded-2xl bg-surface-group p-4 sm:p-6">
           <div className="flex items-center gap-3">
             <Bot className="h-5 w-5 text-accent-text" aria-hidden />
             <span className="ui-public-eyebrow">What comes across</span>
@@ -184,7 +139,7 @@ export function OrangeCatBuildHandoff({
           </a>
 
           <div className="mt-8 border-t border-border-subtle pt-6">
-            <h2 className="font-medium text-text-primary">Loki’s proposed starting plan</h2>
+            <h2 className="font-medium text-text-primary">The plan to start with</h2>
             <ol className="mt-4 space-y-3">
               {intent.suggestedHandoff.map((step, index) => (
                 <li key={step} className="flex gap-3 text-sm leading-relaxed text-text-secondary">
@@ -195,14 +150,10 @@ export function OrangeCatBuildHandoff({
                 </li>
               ))}
             </ol>
-            <p className="mt-5 text-xs text-text-muted">
-              This creates context and a proposed plan. It does not dispatch agents or make
-              real-world commitments.
-            </p>
           </div>
         </section>
 
-        <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface-base p-6">
+        <section className="min-w-0 rounded-2xl bg-surface-group p-4 sm:p-6">
           {connected ? (
             // Nothing to decide. Asking "where should this live?" of a project
             // that already lives somewhere is a question with one answer, and
@@ -230,14 +181,12 @@ export function OrangeCatBuildHandoff({
             <>
               <h2 className="text-lg font-semibold text-text-primary">Where should this live?</h2>
               <p className="mt-2 text-sm text-text-secondary">
-                In a <strong className="font-medium text-text-primary">Loki project</strong>: the
-                workspace that briefs, tasks and agents hang off. It is not a code repository, but
-                it can point at one, at a folder on your machine, and at a live site.
+                In a new Loki project, or in one you already have.
               </p>
 
               <div className="mt-5 space-y-3">
                 {exactMatch && (
-                  <label className="flex cursor-pointer gap-3 rounded-xl border border-border-subtle p-4">
+                  <label className="flex cursor-pointer gap-3 rounded-xl bg-surface-raised p-4">
                     <input
                       type="radio"
                       checked={mode === "existing"}
@@ -262,7 +211,7 @@ export function OrangeCatBuildHandoff({
                 )}
 
                 {(showPicker || !exactMatch) && projects.length > 0 && (
-                  <label className="flex cursor-pointer gap-3 rounded-xl border border-border-subtle p-4">
+                  <label className="flex cursor-pointer gap-3 rounded-xl bg-surface-raised p-4">
                     <input
                       type="radio"
                       checked={mode === "existing"}
@@ -299,7 +248,7 @@ export function OrangeCatBuildHandoff({
                   </label>
                 )}
 
-                <label className="flex cursor-pointer gap-3 rounded-xl border border-border-subtle p-4">
+                <label className="flex cursor-pointer gap-3 rounded-xl bg-surface-raised p-4">
                   <input
                     type="radio"
                     checked={mode === "new"}
@@ -311,9 +260,7 @@ export function OrangeCatBuildHandoff({
                       Create a new project
                     </span>
                     <span className="mt-1 block text-sm text-text-secondary">
-                      Starts with the title, brief, OrangeCat origin and Loki’s plan. No code
-                      repository and no folder on your machine are attached. You connect those on
-                      the project page afterwards.
+                      It starts with the title, the description and the plan. Add your code later.
                     </span>
                   </span>
                 </label>
@@ -405,7 +352,7 @@ function ProjectConnections({
     {
       label: "Folder on your machine",
       text: project.dirPath ?? undefined,
-      missing: "Not set (cloud only)",
+      missing: "Not set",
     },
     {
       label: "Live website",
@@ -445,10 +392,9 @@ function ProjectConnections({
               </span>
             ) : (
               <span className="text-text-muted">
-                {row.missing}
-                {" — "}
+                {row.missing}.{" "}
                 <a href={project.lokiPath} className="ui-public-link">
-                  add it
+                  Add it
                 </a>
               </span>
             )}

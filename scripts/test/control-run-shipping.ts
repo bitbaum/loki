@@ -41,7 +41,7 @@ function runTests(): void {
 
   check("an open PR is reported as not live yet", () => {
     const line = describeRunShipping({ state: FIX_SHIP_STATE.PR_OPEN, prNumber: 12 });
-    assert(line === "#12 open — not live yet", `got "${line}"`);
+    assert(line === "#12 open, not live yet", `got "${line}"`);
   });
 
   check("a failed deploy is not silently read as merged-and-done", () => {

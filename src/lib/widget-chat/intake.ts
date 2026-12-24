@@ -215,10 +215,10 @@ export function decideReady(input: {
  *  honest, specific to the door, and still a question that moves the brief. */
 export function fallbackIntakeReply(purpose: IntakePurpose, visitorTurns: number): string {
   if (visitorTurns >= 2)
-    return "Thank you — that helps. Is there anything else the studio should know, such as a deadline or a budget band? Or say “send it” and it goes as it is.";
+    return "Thank you. That helps. Is there anything else the studio should know, such as a deadline or a budget band? Or say “send it” and it goes as it is.";
   return purpose === "partner"
     ? "Thank you. So the studio can judge it: what do you build, and where can your work be seen (a link)?"
-    : "Thank you. So the studio can judge it: what exists today — a website address or a codebase — and what has to work when it is done?";
+    : "Thank you. So the studio can judge it: what exists today (a website address or a codebase) and what has to work when it is done?";
 }
 
 /** The visitor's pictures, read by a vision model, as text the intake model

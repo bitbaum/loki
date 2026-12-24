@@ -197,7 +197,7 @@ export function lifeCandidates(inputs: LifeInputs, now: Date = new Date()): Sugg
       label: g.title,
       why:
         days < 0
-          ? `${g.progress}% done · was due ${when}${stale ? " — still the goal?" : ""}`
+          ? `${g.progress}% done · was due ${when}${stale ? ": still the goal?" : ""}`
           : `${g.progress}% done · due ${when}`,
       prompt: `My goal "${clip(g.title, 200)}" is at ${g.progress}% and due ${when}. Say what still stands between here and done, pick the piece that moves it most this week, and give me the line that starts it.`,
       project: null,

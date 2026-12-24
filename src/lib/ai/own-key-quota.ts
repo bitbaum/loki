@@ -41,7 +41,7 @@ export function ownKeyLeft(rows: QuotaRowView[], label: string, model: string): 
     const back = spent.refills ? ` · refills ${spent.refills}` : "";
     return {
       line: `Your ${label} account is refusing for now: ${spent.detail}${back}.`,
-      short: `None left on your account${spent.refills ? ` — back ${spent.refills}` : ""}`,
+      short: `None left on your account${spent.refills ? `, back ${spent.refills}` : ""}`,
       spent: true,
     };
   }

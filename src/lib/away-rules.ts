@@ -66,7 +66,7 @@ export function awayLines(s: AwaySummary): AwayLine[] {
   }
   if (s.reports.live > 0) {
     lines.push({
-      text: `${s.reports.live} ${s.reports.live === 1 ? "fix is" : "fixes are"} live — check ${s.reports.live === 1 ? "it" : "them"}`,
+      text: `${s.reports.live} ${s.reports.live === 1 ? "fix is" : "fixes are"} live. Check ${s.reports.live === 1 ? "it" : "them"}`,
       href: "/inbox/reports",
     });
   }

@@ -81,8 +81,8 @@ export function ProjectFlags({
   return (
     <section aria-label="Flags">
       <p className="mt-1 text-sm text-text-secondary">
-        A flag is a note that you or an agent wrote; nothing scans the project. Mark a problem you
-        know about: it sorts to the top of Projects and takes a point off its setup score.
+        A flag is a note someone wrote, you or an agent; nothing scans the project. Mark a problem
+        you know about: it sorts to the top of Projects and takes a point off its setup score.
       </p>
 
       <div className="mt-4 divide-y divide-border-subtle border-y border-border-subtle">

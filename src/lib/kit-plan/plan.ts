@@ -137,8 +137,8 @@ export function kitPlanSentence(plan: KitPlan): string | null {
   const parts = plainList(plan.kits.map((kit) => kit.plain));
   const shared =
     plan.sharedWith > 0
-      ? ` — parts already running on ${plan.sharedWith} other site${plan.sharedWith === 1 ? "" : "s"}, kept up to date automatically`
-      : " — shared parts, kept up to date automatically";
+      ? `: parts already running on ${plan.sharedWith} other site${plan.sharedWith === 1 ? "" : "s"}, kept up to date automatically`
+      : ": shared parts, kept up to date automatically";
   return `Your site will use ${parts}${shared}.`;
 }
 

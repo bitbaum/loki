@@ -52,6 +52,9 @@ const payment = getTableConfig(schema.ocBillingGrants).columns.map((c) => c.name
 assert.deepEqual(payment.sort(), [
   "amount_btc",
   "created_at",
+  // How many months of AI time the pass has given: a count, not a person.
+  "engine_periods_given",
+  "engine_wanted",
   "expires_at",
   "external_id",
   "id",

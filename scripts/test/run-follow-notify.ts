@@ -89,7 +89,7 @@ const said = chatRunShippedMessage({
   fix: live,
   liveUrl: "https://loki.orangecat.ch",
 });
-assert.match(said.content, /\*\*loki\*\* — it is live\./);
+assert.match(said.content, /\*\*loki\*\*: it is live\./);
 assert.match(said.content, /The site: https:\/\/loki\.orangecat\.ch/);
 assert.match(said.content, /What changed: https:\/\/github\.com\/bitbaum\/loki\/pull\/1663/);
 assert.doesNotMatch(said.content, /walkthrough|Watch the fix/i);
@@ -216,7 +216,7 @@ const blockedSaid = chatRunBlockedMessage({
   prUrl: "https://github.com/bitbaum/orangecat/pull/1664",
   prNumber: 1664,
 });
-assert.match(blockedSaid.content, /\*\*orangecat\*\* — the pull request cannot merge yet\./);
+assert.match(blockedSaid.content, /\*\*orangecat\*\*: the pull request cannot merge yet\./);
 assert.match(blockedSaid.content, /2 checks failed: check, e2e\./);
 assert.match(
   blockedSaid.content,

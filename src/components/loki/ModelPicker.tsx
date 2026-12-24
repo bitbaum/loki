@@ -327,7 +327,7 @@ export function ModelPicker({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Loki answers with: ${current}${budget ? ` — ${budget.headline}` : ""}`}
+        aria-label={`Loki answers with: ${current}${budget ? `. ${budget.headline}` : ""}`}
         title={
           budget ? budget.headline : value ? `Starts at ${current}` : "Auto: best available model"
         }

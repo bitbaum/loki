@@ -31,7 +31,7 @@ export async function handleApprove(id: string): Promise<ExecuteActionResult> {
   if (!action) return { executed: false, error: "not-found" };
   // Caller refreshes when the result is on screen. Immediate revalidate
   // deletes the card before the operator sees where the work went.
-  return finalizeApproved(userId, action, { recoverEvent: recoverEventPayloadFor(userId) });
+  return finalizeApproved(userId, action, { recoverEvent: recoverEventPayloadFor({ userId }) });
 }
 
 export async function handleApproveAll(ids: string[]): Promise<{ count: number }> {
@@ -40,7 +40,7 @@ export async function handleApproveAll(ids: string[]): Promise<{ count: number }
   const approved = results.flat();
   await Promise.all(
     approved.map((action) =>
-      finalizeApproved(userId, action, { recoverEvent: recoverEventPayloadFor(userId) }),
+      finalizeApproved(userId, action, { recoverEvent: recoverEventPayloadFor({ userId }) }),
     ),
   );
   return { count: approved.length };

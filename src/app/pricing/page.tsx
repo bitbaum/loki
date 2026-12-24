@@ -3,7 +3,8 @@ import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
 import { PublicPage } from "@/components/public/PublicPage";
-import { openPlanCheckout, planCheckoutPath } from "@/lib/plan-reservation";
+import { openPlanCheckout } from "@/lib/plan-checkout";
+import { planCheckoutPath } from "@/lib/plan-reservation";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 import {

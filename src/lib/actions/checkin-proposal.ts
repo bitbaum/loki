@@ -49,9 +49,9 @@ export function buildCheckinProposal(contact: CheckinCandidate, nowMs: number): 
   return {
     type: ACTION_TYPE.CREATE_COMMITMENT,
     title: `${CHECKIN_TITLE_PREFIX}${contact.name}`,
-    description: `Reach out to ${contact.name} — no interaction in ${sincePhrase}.`,
+    description: `Reach out to ${contact.name}: no interaction in ${sincePhrase}.`,
     payload: { commitment: `Reach out to ${contact.name}`, dueDate },
-    reasoning: `No interaction in ${sincePhrase} — keep the relationship warm.`,
+    reasoning: `No interaction in ${sincePhrase}. Keep the relationship warm.`,
     entityId: contact.id,
   };
 }

@@ -44,8 +44,8 @@ const brief = {
     {
       id: "machines",
       label: "Compute",
-      text: "g-latitudee7470: Disk 97% full, 6.7 GB free · read 08:55.",
-      aside: null,
+      text: "g-latitudee7470: Disk 97% full, 6.7 GB free",
+      aside: "Read 08:55.",
       href: "/compute",
       where: "Compute",
       tone: "bad",
@@ -84,7 +84,13 @@ async function main() {
         [...order].sort((a, b) => a - b),
         order,
       );
-      assert.match(text, /Nothing is being built right now\. Checked 08:55\./);
+      // On a phone a line is the fact alone; what follows it is for a wide screen.
+      if (view.width < 1024) {
+        assert.match(text, /Nothing is being built right now\./);
+        assert.doesNotMatch(text, /Checked 08:55|Read 08:55/);
+      } else {
+        assert.match(text, /Nothing is being built right now\. Checked 08:55\./);
+      }
       // Each line opens the place where you act.
       assert.deepEqual(
         await page
