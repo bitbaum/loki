@@ -209,7 +209,11 @@ check("a Cursor lane Loki stopped stays resumable, so Earlier still lists it", (
 check("what asks the person comes first; filters and pages have no cap", () => {
   assert.equal(rows[0]!.id, "cloud:Heidi~8ff7d94e");
   assert.equal(filterSessionIndex(rows, { live: true }).length, 2);
-  assert.equal(filterSessionIndex(rows, { machine: "local" }).length, 1);
+  assert.equal(
+    filterSessionIndex(rows, { machine: "local" }).length,
+    2,
+    "one of them on the computer that went quiet",
+  );
   assert.equal(filterSessionIndex(rows, { project: "heidi" }).length, 4);
   const many = Array.from({ length: 130 }, (_, i) => ({ ...rows[0]!, id: `cloud:t${i}` }));
   const first = pageSessionIndex(many, null);

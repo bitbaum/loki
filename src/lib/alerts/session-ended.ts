@@ -21,7 +21,7 @@ import {
 } from "@/lib/session-end";
 import { spokenSessionName } from "@/lib/session-list-display";
 
-const TYPE = "session_ended_unexpectedly";
+const ALERT_TYPE = "session_ended_unexpectedly";
 
 /** What the bell and the phone say about one end. */
 export function sessionEndTitle(
@@ -45,7 +45,7 @@ export async function alertUnexpectedSessionEnds(input: {
   const due = endsToAnnounce(input.ends, input.liveTabs, now);
   const told = await listRecentAlertsOfType(
     input.userId,
-    TYPE,
+    ALERT_TYPE,
     new Date(now - SESSION_END_LISTED_MS),
   );
   // Open again because the person resumed it: nothing left to say.
@@ -76,7 +76,7 @@ export async function alertUnexpectedSessionEnds(input: {
     const { created: raised } = await refreshOrInsertActiveAlert(
       {
         userId: input.userId,
-        type: TYPE,
+        type: ALERT_TYPE,
         severity: end.unexpected && !end.resumedAt ? "urgent" : "warning",
         title,
         description: end.resumedAt
