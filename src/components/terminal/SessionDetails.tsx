@@ -15,7 +15,7 @@ import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
 import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
 import { SessionNowLine } from "./SessionNowLine";
-import { STATE_DOT, STATE_WORD } from "./session-state";
+import { STATE_DOT, sessionStateWord } from "./session-state";
 import { sessionHref } from "./use-session-link";
 
 /** This session's own address, to reopen it or send it to another device. */
@@ -105,7 +105,7 @@ export function SessionDetails({
             className={session.activity?.stalled ? "ui-dot-warning" : STATE_DOT[session.state]}
             aria-hidden="true"
           />
-          {session.activity?.stalled ? "Stalled" : STATE_WORD[session.state]}
+          {sessionStateWord(session)}
         </span>
       </header>
       <SessionNowLine session={session} />

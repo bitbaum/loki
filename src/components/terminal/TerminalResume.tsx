@@ -116,11 +116,7 @@ export function TerminalResume({
               label={`${verb} ${name}`}
               avatar={<RowInitial name={name} />}
               title={name}
-              secondary={
-                verb === "Resume"
-                  ? `${labelOf(agent)} · where you left off`
-                  : `${labelOf(agent)} · a new session`
-              }
+              secondary={labelOf(agent)}
               trailing={<span className="ui-term-resume-go">{verb}</span>}
             />
           );

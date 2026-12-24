@@ -61,6 +61,9 @@ async function pull(store: Store) {
     store.loading = false;
     store.inflight = false;
     emit(store);
+    // One clock: a refresh between two polls replaces the waiting one.
+    if (store.timer) clearTimeout(store.timer);
+    store.timer = null;
     if (store.listeners.size > 0) {
       store.timer = setTimeout(() => void pull(store), POLL_MS);
     }

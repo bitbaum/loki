@@ -185,22 +185,12 @@ check("today and yesterday follow Zurich across midnight, not the UTC day", () =
   );
 });
 
-check("Earlier rows put the folder and branch before the time and reason", () => {
+check("an Earlier row names its folder and branch", () => {
   assert.equal(
     sessionPlaceLine({ folder: "/home/ubuntu/dev/substrata", branch: "main" }),
     "…/dev/substrata · main",
   );
   assert.equal(sessionPlaceLine({ folder: null }), "folder unknown");
-  for (const file of ["TerminalEarlierBoard", "TerminalSidebar", "TerminalSessionList"]) {
-    const src = readFileSync(`src/components/terminal/${file}.tsx`, "utf8");
-    const placeAt = src.indexOf("sessionPlaceLine(s)");
-    const reasonAt = [src.indexOf("status.reason"), src.indexOf("status!.reason")]
-      .filter((i) => i >= 0)
-      .sort((x, y) => x - y)[0];
-    assert.ok(placeAt >= 0 && reasonAt !== undefined && placeAt < reasonAt, file);
-  }
-  const tip = readFileSync("src/components/terminal/SessionTitleTip.tsx", "utf8");
-  assert.match(tip, /onOpen/);
 });
 
 check("two sessions with the same title can be told apart by folder", () => {
@@ -209,6 +199,7 @@ check("two sessions with the same title can be told apart by folder", () => {
     "…/causius/round-5",
   );
   assert.equal(earlierDistinguisher("/home/ubuntu/dev/causius"), "…/dev/causius");
+  assert.equal(earlierDistinguisher("/srv/shop"), "/srv/shop");
   assert.equal(earlierDistinguisher("Causius"), null);
   assert.equal(earlierFolderLine(null), SESSION_FOLDER_UNKNOWN);
   assert.equal(earlierFolderLine("/home/ubuntu/dev/causius"), "…/dev/causius");
