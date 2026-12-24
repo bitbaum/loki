@@ -27,27 +27,12 @@
 import type { TranscriptItem } from "@/lib/claude-transcript";
 import { fenceUntrusted } from "@/lib/feedback/untrusted";
 
+export { handoffBranch } from "@/lib/handoff/branch";
+
 /** How long the cloud agent waits for the laptop's push before going on. */
 export const HANDOFF_WAIT_MINUTES = 10;
 /** The conversation excerpt handed to the cloud agent, at most this long. */
 export const EXCERPT_CHARS = 6_000;
-
-/** A branch name git accepts, unique per hand-off: `loki/continue/<tab>-<utc>`. */
-export function handoffBranch(tab: string, now: Date): string {
-  const slug =
-    tab
-      .toLowerCase()
-      .replace(/~[0-9a-f]+$/, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "session";
-  const stamp = now
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d+Z$/, "")
-    .replace("T", "-");
-  return `loki/continue/${slug}-${stamp}`;
-}
 
 /** What the agent on this computer is asked to do before it stops. */
 export function localHandoffPrompt(branch: string): string {

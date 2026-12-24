@@ -109,6 +109,11 @@ export type TabPayload = {
   /** With `close_tab`, a person's: first put what is not committed on a branch
    *  (lib/agent-execution/save-work). If that fails the session stays open. */
   saveWork?: boolean;
+  /** With `close_tab`: its work goes on on another machine. All of it is sent
+   *  to this branch first (lib/agent-execution/send-work). */
+  sendTo?: string;
+  /** Whose session it is: a project set to one computer is asked of that one. */
+  projectKey?: string;
 };
 
 /** A plain shell (lib/shell-session.ts). The tab is minted by the server. */

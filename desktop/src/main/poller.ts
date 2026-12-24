@@ -34,6 +34,7 @@ import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/l
 import { executor } from '@/lib/agent-execution'
 import { SESSION_KEEP_LINE } from '@/lib/session-keep'
 import { savedWorkLine, saveWorkToBranch } from '@/lib/agent-execution/save-work'
+import { sendWork } from '@/lib/agent-execution/send-work'
 import { resolveRunnerWorkspaceDir, workspaceReferenceKey } from '@/lib/agent-execution/box-workspace-path'
 import {
   readClaudeLiveSessions,
@@ -658,7 +659,19 @@ async function handleCommand(
         break
       }
       case 'close_tab': {
-        const { tab, auto, saveWork } = validation.command.payload
+        const { tab, auto, saveWork, sendTo } = validation.command.payload
+        if (sendTo) {
+          // Its work goes on on another machine: all of it is sent first, and
+          // the session closes only when it got there.
+          const folder = handoffFolder(tab)
+          const sent = folder
+            ? await sendWork({ tab, dir: folder, branch: sendTo, source: await fetchWorkspaceSource(baseProjectKey(tab)) })
+            : { ok: false as const, why: 'Its folder is no longer on this computer.' }
+          if (!sent.ok) {
+            error = sent.why
+            break
+          }
+        }
         const workDir = saveWork && isPtyBacked(tab) ? ptyDirForTab(tab) : null
         // Asked to keep the work: nothing is closed until it is on a branch.
         const saved = workDir && isSessionWorktree(workDir) ? saveWorkToBranch(tab, workDir) : null

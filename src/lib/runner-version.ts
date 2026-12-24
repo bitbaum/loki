@@ -59,6 +59,12 @@ function compare(a: string, b: string): number {
   return 0;
 }
 
+/** Does this runner have what came with `version`? A runner that did not say is asked for nothing new. */
+export function runnerHas(reported: string | null | undefined, version: string): boolean {
+  const own = normalizeRunnerVersion(reported);
+  return own !== null && compare(own, version) >= 0;
+}
+
 export function runnerVersionStatus(
   reported: string | null | undefined,
   releases: readonly { version: string }[] = FLEET_RUNNER_RELEASES,

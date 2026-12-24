@@ -149,7 +149,13 @@ function CarryOnSheet({
                 key={`${o.machine}:${o.tool}`}
                 icon={Bot}
                 title={`${o.toolName} on ${o.machineName}`}
-                secondary={o.moves ? "Only what was pushed goes along" : "Same folder, same files"}
+                secondary={
+                  !o.moves
+                    ? "Same folder, same files"
+                    : o.sends
+                      ? "All its files go along"
+                      : "Only what was pushed goes along"
+                }
                 onClick={() => void start(o)}
               />
             ))}

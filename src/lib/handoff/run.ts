@@ -11,7 +11,7 @@ import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { insertAlert, listRecentAlertsOfType } from "@/db/queries/alerts";
 import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
-import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
+import { enqueueLaunchAgentCommand, enqueueTabCommand } from "@/db/queries/pending-commands";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { getProjectContext } from "@/db/queries/project-context";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -37,6 +37,9 @@ import { findSession } from "@/lib/session-index-load";
 import { taskNotResumeWords, type SessionEnd } from "@/lib/session-end";
 import { spokenSessionName } from "@/lib/session-list-display";
 import { formatReset } from "@/lib/tool-state-label";
+import { isCloneableGitUrl } from "@/lib/git-url";
+import { runnerHas } from "@/lib/runner-version";
+import { SENDS_WORK_FROM, handoffBranch } from "./branch";
 import { handoffPacket } from "./packet";
 import {
   handoffContext,
@@ -45,6 +48,7 @@ import {
   type HandoffMachine,
   type HandoffPayload,
 } from "./plan";
+import { rememberedOf } from "./remembered";
 
 const TYPE = "session_handoff";
 const REMEMBER_MS = 8 * 24 * 60 * 60_000;
@@ -109,6 +113,19 @@ export function projectDirOn(
   return coldStartWorkspaceDir(project.name, project.gitUrl);
 }
 
+/** Can this machine send all of a session's work, or is only what was pushed left? */
+export function canSendWork(
+  project: { gitUrl?: string | null },
+  online: boolean | undefined,
+  report: { runnerVersion?: string | null } | undefined,
+): boolean {
+  return (
+    online === true &&
+    runnerHas(report?.runnerVersion, SENDS_WORK_FROM) &&
+    isCloneableGitUrl(project.gitUrl)
+  );
+}
+
 /** Start the next tool on the work. The runner refuses when it works again. */
 export async function startHandoff(
   userId: string,
@@ -139,7 +156,17 @@ export async function startHandoff(
     };
   const moves = fromChannel !== toChannel;
   const from = snapshots.find((s) => s.channel === fromChannel);
-  const branch = from?.panes?.find((p) => p.tab === tab)?.branch ?? session?.branch;
+  const pane = from?.panes?.find((p) => p.tab.toLowerCase() === tab.toLowerCase());
+  const branch = pane?.branch ?? session?.branch;
+  // Asked a while ago, and its tool answers again: two would do the same work.
+  const open = from?.openTabs?.some((t) => t.toLowerCase() === tab.toLowerCase());
+  if (moves && open && pane && pane.waiting !== "limit")
+    return { ok: false, error: `${spokenSessionName(tab)} is working again, so it stays there.` };
+  // Everything in its folder goes along, when that machine is there to send it.
+  const sentTo =
+    moves && canSendWork(project, machines.find((m) => m.id === fromChannel)?.online, from)
+      ? handoffBranch(tab, new Date())
+      : null;
   // Another session has this name on the other machine: this one gets its own.
   const taken = snapshots
     .find((s) => s.channel === toChannel)
@@ -154,6 +181,8 @@ export async function startHandoff(
     moves,
     fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
     branch,
+    sentTo,
+    remembered: moves ? rememberedOf(userId, tab, fromChannel) : null,
   };
   const initialPrompt =
     process.env.LOKI_CONTEXT_PACKET === "1"
@@ -166,6 +195,7 @@ export async function startHandoff(
   const commandId = await enqueueLaunchAgentCommand(userId, {
     tab: nextTab,
     channel: toChannel,
+    ...(toChannel === "local" && project.machinePref ? { machineId: project.machinePref } : {}),
     dir,
     agent: toTool,
     ...(nextTab === tab ? { takeOverFrom: fromTool } : {}),
@@ -174,6 +204,13 @@ export async function startHandoff(
     ...(permission ? { permission } : {}),
     initialPrompt,
   });
+  if (sentTo)
+    await enqueueTabCommand(userId, "close_tab", {
+      tab,
+      channel: fromChannel,
+      sendTo: sentTo,
+      projectKey: project.name,
+    });
   if (moves)
     await recordMachineMove(userId, {
       tab: nextTab,
@@ -269,7 +306,7 @@ export async function handOffStoppedWork(input: {
       toChannel: target.machine,
     };
     const what = target.moves
-      ? `${target.toolName} goes on with it on ${target.machineName}, from what was pushed.`
+      ? `${target.toolName} goes on with it on ${target.machineName}, with its files, the request and the end of the conversation.`
       : `${target.toolName} goes on with it in the same folder, with the request and the progress so far.`;
     if (plan.kind === "automatic") {
       // Remembered first: a crash in between must not start it twice.
