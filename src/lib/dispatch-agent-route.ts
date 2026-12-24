@@ -16,7 +16,8 @@ export { agentRerouteSentence, type AgentReroute, type ToolHold } from "@/lib/ag
  * usage balance exhausted"), and every chat message to it failed in fifteen
  * seconds while Claude Code, on the same builder, answered.
  *
- * It switches by itself only to a tool the person set to automatic (R70, R89).
+ * It switches by itself only to a tool the person set to automatic (R70, R89),
+ * and never to one that charges for each use.
  * Any other is offered: the work is held until they choose, or until the tool
  * they chose is back (lib/runs/tool-choice).
  *
@@ -37,7 +38,9 @@ export async function agentAvoidingSpent(
   if (!choice) return stay;
   const because = choice.wall?.because ?? choice.currentMissing ?? choice.spent[preferred];
   if (!because) return stay;
-  const allowed = choice.options.filter((o) => maySwitchAutomatically(policy, { tool: o.id }));
+  const allowed = choice.options.filter((o) =>
+    maySwitchAutomatically(policy, { tool: o.id, billed: o.billed }),
+  );
   const decided = routeAroundSpent({
     preferred,
     spent: choice.spent,
@@ -56,6 +59,7 @@ export async function agentAvoidingSpent(
       },
     };
   }
+  const room = allowed.find((o) => o.id === decided.agent)?.room;
   return {
     agent: decided.agent,
     rerouted: {
@@ -63,6 +67,7 @@ export async function agentAvoidingSpent(
       to: decided.agent,
       because: decided.rerouted.because,
       why: decided.rerouted.why,
+      ...(room ? { room } : {}),
     },
     hold: null,
   };

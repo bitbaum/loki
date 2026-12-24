@@ -2,12 +2,19 @@ import { providerLabel } from "@/config/quota-alternatives";
 import type { RerouteWhy } from "@/lib/provider-switch";
 
 /** A dispatch that went to another agent than the project's (lib/dispatch-agent-route). */
-export type AgentReroute = { from: string; to: string; because: string; why: RerouteWhy };
+export type AgentReroute = {
+  from: string;
+  to: string;
+  because: string;
+  why: RerouteWhy;
+  /** Why that one: "62% of its limit left". */
+  room?: string;
+};
 
 /** One sentence for the thread: which agent took the task, and why. */
 export function agentRerouteSentence(r: AgentReroute): string {
   const from = providerLabel(r.from);
-  const to = providerLabel(r.to);
+  const to = `${providerLabel(r.to)}${r.room ? ` (${r.room})` : ""}`;
   if (r.why !== "spent" && r.why !== "not-installed")
     return `${r.because.replace(/\.?$/, "")}, so ${to} took this one, as your switching policy allows. The project's agent is unchanged.`;
   return r.why === "not-installed"

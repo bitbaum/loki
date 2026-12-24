@@ -8,22 +8,34 @@ import { ACTION_TYPE } from "@/lib/constants/statuses";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { projectTitle } from "@/lib/project-display";
 import { retryProjectRun } from "@/lib/project-retry";
-import { parseProviderOrder, preferredProviderOrder } from "@/lib/provider-switch";
+import { savedProviderOrder } from "@/lib/provider-switch";
 import { offerHeldStarts } from "@/lib/reroute-queue";
 import { releaseHeldJobs } from "./tool-choice";
-import { planFollowUp, runsToFollowUp, type RunFollowUp, type RunRetryPayload } from "./follow-up";
+import {
+  TOO_LATE_LINE,
+  planFollowUp,
+  runsMissed,
+  runsToFollowUp,
+  type RunFollowUp,
+  type RunRetryPayload,
+} from "./follow-up";
 
 const LOOK_BACK_MS = 24 * 60 * 60_000;
 
 export async function followUpFailedRuns(userId: string, now = Date.now()): Promise<number> {
-  const due = runsToFollowUp(await listFailedRunFacts(userId, LOOK_BACK_MS), now);
+  const failed = await listFailedRunFacts(userId, LOOK_BACK_MS);
+  for (const run of runsMissed(failed, now))
+    await mergeRunPayload(run.id, {
+      followUp: { at: new Date(now).toISOString(), kind: "stopped", line: TOO_LATE_LINE },
+    });
+  const due = runsToFollowUp(failed, now);
   if (due.length === 0) return 0;
   const [{ machines }, policy, prefs] = await Promise.all([
     loadLaunchMachines(userId),
     readSwitchPolicy(userId),
     getUserPreferences(userId).catch(() => null),
   ]);
-  const order = preferredProviderOrder(parseProviderOrder(prefs?.agentOrder ?? null));
+  const order = savedProviderOrder(prefs?.agentOrder);
   for (const run of due) {
     const project = projectTitle({ name: run.projectKey });
     const plan = planFollowUp({ run, machines, order, policy, toolName: providerLabel });

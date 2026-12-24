@@ -29,7 +29,7 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { resolveLaunchPermission } from "@/lib/permission-level";
 import { itemIdsIn } from "@/lib/prd/sessions";
-import { preferredProviderOrder, parseProviderOrder } from "@/lib/provider-switch";
+import { savedProviderOrder } from "@/lib/provider-switch";
 import { pushToUser } from "@/lib/push-fanout";
 import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
 import { findSession } from "@/lib/session-index-load";
@@ -200,7 +200,7 @@ export async function handOffStoppedWork(input: {
     readSwitchPolicy(userId),
     getUserPreferences(userId).catch(() => null),
   ]);
-  const order = preferredProviderOrder(parseProviderOrder(prefs?.agentOrder ?? null));
+  const order = savedProviderOrder(prefs?.agentOrder);
   for (const s of due) {
     const reset = resetOf(s.tool);
     const from = providerLabel(s.tool);
@@ -272,7 +272,9 @@ export async function handOffStoppedWork(input: {
       {
         type: ACTION_TYPE.OTHER,
         title: `Let ${target.toolName} go on with ${name}`,
-        description: `${ranOut} ${what} It uses your ${target.toolName} plan; ${from} is not started again.`,
+        description: `${ranOut} ${what} ${
+          target.billed ? plan.why : `It uses your ${target.toolName} plan.`
+        } ${from} is not started again.`,
         reasoning: plan.why,
         payload,
         expiresAt: reset && reset > now ? new Date(reset) : null,

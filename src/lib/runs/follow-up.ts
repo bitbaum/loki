@@ -40,13 +40,26 @@ const FAILED = new Set(["error", "timeout", "hang"]);
 /** Older failures are listed, not started again hours later out of nowhere. */
 export const FOLLOW_UP_WINDOW_MS = 3 * 60 * 60_000;
 
+/** What a run gets when nobody could follow it up in time: no machine
+ *  reported, or Loki itself was away. Silence would read as "being handled". */
+export const TOO_LATE_LINE =
+  "Loki did not get to it in time, and does not start old work by itself. Run it again if you still want it.";
+
 /** The failed automated runs nobody has followed up yet, newest first. */
 export function runsToFollowUp(runs: readonly FailedRun[], now: number): FailedRun[] {
+  return unanswered(runs).filter((r) => now - r.finishedAt!.getTime() <= FOLLOW_UP_WINDOW_MS);
+}
+
+/** The ones it is too late for: they get TOO_LATE_LINE, never a new start. */
+export function runsMissed(runs: readonly FailedRun[], now: number): FailedRun[] {
+  return unanswered(runs).filter((r) => now - r.finishedAt!.getTime() > FOLLOW_UP_WINDOW_MS);
+}
+
+function unanswered(runs: readonly FailedRun[]): FailedRun[] {
   return runs.filter((r) => {
     const ended = r.finishedAt?.getTime();
     if (!r.outcome || !FAILED.has(r.outcome) || !ended || r.followUp || r.sentByPerson)
       return false;
-    if (now - ended > FOLLOW_UP_WINDOW_MS) return false;
     // Something newer runs or ran on the project: that is the answer to it.
     return !runs.some(
       (o) =>
@@ -63,7 +76,7 @@ export type FollowUpPlan =
 export function planFollowUp(input: {
   run: Pick<FailedRun, "adapter" | "error" | "outcome" | "priorRunId">;
   machines: readonly HandoffMachine[];
-  order: readonly string[];
+  order: readonly string[] | null;
   policy: SwitchPolicy;
   toolName: (id: string) => string;
 }): FollowUpPlan {

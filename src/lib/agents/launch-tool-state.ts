@@ -12,6 +12,7 @@ import { toolBudgetAdvice } from "@/lib/budget-advice";
 import { limitName, quotaFromText } from "@/lib/quota-reading";
 import { formatReset } from "@/lib/tool-state-label";
 import { tightestWindow, toolQuotaOf } from "./tool-limits";
+import { BILLED_WORDS, billsByUse } from "./tool-order";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
 
 const SWITCHABLE = new Set<string>(SWITCHABLE_AI_TOOLS);
@@ -53,6 +54,8 @@ export type LaunchToolView = {
   budget: string | null;
   /** Share of its tightest limit still left, 0 to 1; null when not read. */
   left?: number | null;
+  /** It charges for each use on this machine. */
+  billed?: boolean;
 };
 
 function modelsOf(
@@ -204,6 +207,7 @@ export function launchToolState(input: {
     };
   }
   const now = input.now ?? Date.now();
+  const billed = billsByUse(entry);
   const quota = entry.limits ? toolQuotaOf(entry, now) : null;
   const left = quota?.remaining ?? null;
   // It answered after that reading (extra credits, say): it can be started.
@@ -228,6 +232,7 @@ export function launchToolState(input: {
     if (resetAt !== null && resetAt <= now) {
       return {
         ...base,
+        ...(billed ? { billed } : {}),
         state: "ready",
         reason: "Its limit started again. Not checked since.",
         action: null,
@@ -256,7 +261,13 @@ export function launchToolState(input: {
     budget: budget?.kind === "warn" ? budget.line : null,
     left,
     state: "ready",
-    reason: spec.lastResort ? "Ready. Last resort: pick it yourself." : "Ready.",
+    ...(billed ? { billed } : {}),
+    reason: [
+      spec.lastResort ? "Ready. Last resort: pick it yourself." : "Ready.",
+      billed ? BILLED_WORDS : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     action: null,
     actionLabel: null,
     startable: true,

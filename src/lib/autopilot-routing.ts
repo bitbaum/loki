@@ -15,6 +15,7 @@ import {
   type WorkClass,
 } from "@/lib/auto-mode/router";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+import { billsByUse } from "@/lib/agents/tool-order";
 import { toolQuotaOf, type ToolLimits } from "@/lib/agents/tool-limits";
 
 export type JobProfile = {
@@ -96,6 +97,8 @@ export type RouteInput = {
   evidence?: Evidence[];
   policy: SwitchPolicy;
   now: number;
+  /** The AI tools this account has off: never used, whatever is installed. */
+  off?: readonly string[];
   contextTokens?: number;
   /** The model whose attempt at this job failed: only a stronger one of the
    *  same tool, or the same one thinking harder, is an answer to that. */
@@ -112,15 +115,13 @@ export function routeJob(input: RouteInput): RouteDecision {
   const profile = profileJob(input.text, input.weight);
   const escalated = input.failedOn ? strongerThan(input.candidates, input.failedOn) : null;
   const rules: OwnerRules = {
-    neverTools: [],
+    neverTools: [...(input.off ?? [])],
     // Grok stays a candidate so it can be offered. Approval is decided after
     // the choice: it is never applied automatically.
     needsYes: {},
     paidUsageAllowed: false,
     reserve: {},
   };
-  // Grok stays a candidate so it can be offered, but needsYes keeps it from
-  // being chosen until the person says yes.
   const decision = chooseForItem({
     itemId: input.itemId,
     workClass: profile.workClass,
@@ -138,6 +139,7 @@ export function routeJob(input: RouteInput): RouteDecision {
         tool: chosen.aiTool,
         model: chosen.model,
         machine: chosen.machine,
+        billed: chosen.paidBy !== "subscription" && chosen.paidBy !== "free_pool",
       })
     : false;
   const grok = chosen ? NEVER_AUTOMATIC.has(chosen.aiTool.toLowerCase()) : false;
@@ -232,6 +234,8 @@ export function candidatesFromInventory(
     id: string;
     installed: boolean;
     auth: string;
+    authVia?: string | null;
+    authMode?: string | null;
     healthy: boolean;
     models?: string[];
     disabled?: boolean;
@@ -258,7 +262,7 @@ export function candidatesFromInventory(
           machine,
           installed: true,
           signedIn: tool.auth !== "none" || tool.healthy,
-          paidBy: "subscription",
+          paidBy: billsByUse(tool) ? "own_key" : "subscription",
           quota: toolQuotaOf(tool, now),
           contextWindow: null,
           strength,

@@ -3,7 +3,7 @@
  *
  * Each model or provider, and each machine, is either automatic or ask.
  * Grok and Grok Bot are never automatic, whatever the stored policy says.
- * An installer never turns a tool on.
+ * A tool that charges for each use is asked about every time.
  */
 export type SwitchMode = "automatic" | "ask";
 
@@ -35,13 +35,19 @@ export function policyFromFleetSettings(settings: unknown): SwitchPolicy {
   return parseSwitchPolicy(raw);
 }
 
-/** Grok is never automatic. Anything else defaults to ask until the person chooses. */
-export function switchModeFor(
-  policy: SwitchPolicy,
-  target: { tool?: string | null; model?: string | null; machine?: string | null },
-): SwitchMode {
+export type SwitchTarget = {
+  tool?: string | null;
+  model?: string | null;
+  machine?: string | null;
+  /** It charges for each use there (lib/agents/tool-order billsByUse). */
+  billed?: boolean;
+};
+
+/** Grok is never automatic, nor is what costs money by the use. Anything else
+ *  defaults to ask until the person chooses. */
+export function switchModeFor(policy: SwitchPolicy, target: SwitchTarget): SwitchMode {
   const tool = target.tool?.toLowerCase() ?? "";
-  if (NEVER_AUTOMATIC.has(tool)) return "ask";
+  if (NEVER_AUTOMATIC.has(tool) || target.billed) return "ask";
   if (target.model && policy.models[target.model.toLowerCase()]) {
     return policy.models[target.model.toLowerCase()]!;
   }
@@ -52,14 +58,6 @@ export function switchModeFor(
   return "ask";
 }
 
-export function maySwitchAutomatically(
-  policy: SwitchPolicy,
-  target: { tool?: string | null; model?: string | null; machine?: string | null },
-): boolean {
+export function maySwitchAutomatically(policy: SwitchPolicy, target: SwitchTarget): boolean {
   return switchModeFor(policy, target) === "automatic";
-}
-
-/** An installer never turns a tool on. The Off switch stays as the person set it. */
-export function toolOnAfterInstall(currentlyOn: boolean): boolean {
-  return currentlyOn;
 }

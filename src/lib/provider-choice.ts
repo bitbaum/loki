@@ -155,6 +155,7 @@ export async function providerChoiceFor(
     installed,
     walls,
     spent,
+    room: Object.fromEntries((tools ?? []).map((t) => [t.id, t])),
   });
 
   const currentMissing =

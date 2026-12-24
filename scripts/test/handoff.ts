@@ -135,6 +135,29 @@ assert.equal(
   assert.match(moved, /say what is missing/);
 }
 
+// ── Nobody set an order: the most of its limit left, and never a bill ───────
+{
+  const roomy = (id: string, left: number, billed = false) =>
+    ({ ...tool(id), left, ...(billed ? { billed } : {}) }) as LaunchToolView;
+  const plan = (tools: LaunchToolView[], order: string[] | null = null) =>
+    planHandoff({
+      ...base,
+      order,
+      machines: [machine("cloud", tools)],
+      policy: policy({ tools: { claude: "automatic", gemini: "automatic" } }),
+    });
+  const most = plan([roomy("claude", 0.1), roomy("gemini", 0.8)]);
+  assert.ok(most.kind === "automatic" && most.target.tool === "gemini");
+  const own = plan([roomy("claude", 0.1), roomy("gemini", 0.8)], ["claude", "gemini"]);
+  assert.ok(own.kind === "automatic" && own.target.tool === "claude", "the person's order wins");
+  const spared = plan([roomy("claude", 0.1), roomy("gemini", 0.8, true)]);
+  assert.ok(spared.kind === "automatic" && spared.target.tool === "claude");
+  const billed = plan([roomy("gemini", 0.8, true)]);
+  assert.ok(
+    billed.kind === "ask" && billed.target.billed && /charges for each use/.test(billed.why),
+  );
+}
+
 // ── Once per wall ───────────────────────────────────────────────────────────
 const reset = Date.parse("2026-12-26T22:20:00Z");
 assert.equal(
