@@ -2,12 +2,13 @@
 
 import type { SignInMethods } from "@bitbaum/accountkit/auth";
 import { LokiAccountPanel } from "@/components/auth/AccountKitAuth";
-import { sharedAuthClient } from "@/lib/auth/shared/client";
+import { deletionConfirmWord } from "@/lib/account/deletion";
+import { ChangeEmail } from "./ChangeEmail";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn, signOut } from "next-auth/react";
 import { Loader2, GitBranch, X as XIcon, Globe, Trash2, Cat } from "lucide-react";
-import { patchJson, postJson, deleteJson } from "@/lib/api/fetch";
+import { patchJson, postJson, deleteJson, throwApiError } from "@/lib/api/fetch";
 import { Modal } from "@/components/ui/modal";
 import { useFetch } from "@/hooks/use-fetch";
 import { TOAST_MEDIUM_MS } from "@/lib/constants/timings";
@@ -307,7 +308,7 @@ export type AccountSecurity = {
 };
 
 type Props = {
-  user: { email: string | null; hasPassword: boolean; name?: string };
+  user: { email: string | null; username?: string; hasPassword: boolean; name?: string };
   security?: AccountSecurity | null;
   /** Whether the OrangeCat OIDC provider is mounted (env-gated, server-derived). */
   orangecatEnabled: boolean;
@@ -332,17 +333,17 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
     try {
       const res = await deleteJson("/api/me", { confirm: deleteConfirm.trim() });
       if (!res.ok) {
-        const j = await res.json().catch(() => null);
-        throw new Error(j?.error ?? `Delete failed (${res.status})`);
+        await throwApiError(res, "Your account was not deleted. Try again.");
       }
       // Deletion is scheduled — end this session and land on the homepage.
       await signOut({ callbackUrl: "/" });
     } catch (e) {
-      setDeleteError(e instanceof Error ? e.message : "Delete failed");
+      setDeleteError(e instanceof Error ? e.message : "Your account was not deleted. Try again.");
       setDeleting(false);
     }
   };
 
+  const confirmWord = deletionConfirmWord(user);
   const pwdMismatch = confirmPwd.length > 0 && newPwd !== confirmPwd;
   const canSavePwd = !!currentPwd && newPwd.length > 0 && newPwd === confirmPwd;
 
@@ -351,25 +352,13 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
     setPwdError("");
     setPwdSaved(false);
     try {
-      if (security) {
-        // AccountKit holds the credential: its own change, which keeps this
-        // session and ends the others.
-        const { error } = await sharedAuthClient.changePassword({
-          currentPassword: currentPwd,
-          newPassword: newPwd,
-          revokeOtherSessions: true,
-        });
-        if (error) throw new Error(error.message ?? "Failed to change password");
-      } else {
-        const res = await patchJson("/api/me/password", {
-          currentPassword: currentPwd,
-          newPassword: newPwd,
-        });
-        if (!res.ok) {
-          const data = (await res.json()) as { error?: string };
-          throw new Error(data.error ?? "Failed to change password");
-        }
-      }
+      // One writer for the password on either runtime. AccountKit's own change
+      // is closed to the browser (lib/auth/shared/open-paths.ts) and answered 404.
+      const res = await patchJson("/api/me/password", {
+        currentPassword: currentPwd,
+        newPassword: newPwd,
+      });
+      if (!res.ok) await throwApiError(res, "The password was not changed. Try again.");
       setPwdSaved(true);
       setCurrentPwd("");
       setNewPwd("");
@@ -384,26 +373,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
 
   return (
     <section className="ui-settings-section">
-      {/* Email.
-
-          "Read-only" was the entire explanation, which is a dead end wearing a
-          status badge: true, but it tells you neither why nor what to do. There
-          is genuinely no way to change it — nothing in the codebase writes
-          users.email, the only write to that table is emailVerified — so the
-          honest move is to say where it came from and what the alternative is,
-          not to leave the operator wondering whether they missed a button. */}
-      <div className="space-y-1.5">
-        <label className="ui-kicker">Email address</label>
-        <div className="flex items-center gap-2 rounded-lg border border-border-default bg-surface-raised px-3 py-2.5">
-          <span className="flex-1 text-sm text-text-secondary">{user.email ?? "No email set"}</span>
-          <span className="text-xs text-text-muted">Cannot be changed</span>
-        </div>
-        <p className="text-xs text-text-muted">
-          This is the address from the account you first signed in with. Loki has no way to change
-          it — the only route to a different address is a new account. Sign-in links below are
-          separate: adding one does not move your email.
-        </p>
-      </div>
+      <ChangeEmail email={user.email} mayChange={!!security} />
 
       {/* Connected OAuth accounts. On AccountKit the panel below owns the ways
           to sign in; this keeps only what Loki works through on your behalf. */}
@@ -536,17 +506,18 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <Modal onClose={() => !deleting && setDeleteOpen(false)} disableClose={deleting}>
           <h3 className="text-base font-semibold text-status-negative">Delete account</h3>
           <p className="text-sm text-text-secondary">
-            You will be signed out everywhere at once and Loki Desktop disconnected. After 30 days
-            your account and everything it owns is deleted for good. Sign in again before then and
-            nothing is lost. Type{" "}
-            <span className="font-mono text-text-primary">{user.email ?? "your email"}</span> to
-            confirm.
+            At once: you are signed out everywhere, Loki Desktop is disconnected and the sites you
+            published here go offline. After 30 days your account and everything it owns is deleted
+            for good; only records of payments stay, without your name. Sign in again before then
+            and nothing is lost. Type{" "}
+            <span className="font-mono text-text-primary">{confirmWord}</span> to confirm.
           </p>
           <input
             type="text"
             value={deleteConfirm}
             onChange={(e) => setDeleteConfirm(e.target.value)}
-            placeholder={user.email ?? "you@example.com"}
+            placeholder={confirmWord}
+            aria-label={`Type ${confirmWord} to confirm`}
             className="ui-input w-full"
             autoComplete="off"
           />
@@ -562,7 +533,9 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
             <button
               onClick={handleDeleteAccount}
               disabled={
-                deleting || deleteConfirm.trim().toLowerCase() !== (user.email ?? "").toLowerCase()
+                deleting ||
+                !confirmWord ||
+                deleteConfirm.trim().toLowerCase() !== confirmWord.toLowerCase()
               }
               className="ui-btn-danger"
             >

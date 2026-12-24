@@ -6,14 +6,37 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { getOrgMembershipCount, createPersonalOrg } from "@/db/queries/orgs";
+import { cancelAccountDeletion } from "@/db/queries/account-deletion";
+import { insertNotice } from "@/db/queries/notices";
+import { ACCOUNT_BACK } from "@/lib/account/deletion";
 import { getUserById } from "@/db/queries/users";
 import { healReturningUserOnboarding } from "@/lib/onboarding-heal";
+
+/**
+ * Signing in is how a person takes back the deletion of their account (PRD
+ * 6.12). Asking for it ended every session, so only a new sign-in gets here.
+ */
+async function keepTheirAccount(userId: string): Promise<void> {
+  try {
+    if (!(await cancelAccountDeletion(userId))) return;
+    await insertNotice({
+      userId,
+      type: "account",
+      severity: "info",
+      title: ACCOUNT_BACK.title,
+      description: ACCOUNT_BACK.body,
+    });
+  } catch (e) {
+    console.error(`[auth] could not take back a deletion: ${(e as Error).name}`);
+  }
+}
 
 export async function bootstrapAfterSignIn(user: {
   id: string;
   name?: string | null;
   email?: string | null;
 }): Promise<void> {
+  await keepTheirAccount(user.id);
   try {
     const existing = await getUserById(user.id);
     if (existing) await healReturningUserOnboarding(existing);

@@ -9,6 +9,33 @@
 export const DELETION_GRACE_DAYS = 30;
 const DAY_MS = 24 * 3_600_000;
 
+/**
+ * How long the record of a payment is kept after its account is gone, with no
+ * name, address or account on it. ASSUMED: ten years; the owner's lawyer has
+ * the say, and this is the one place to change it.
+ */
+export const PAYMENT_RECORDS_KEPT_YEARS = 10;
+
+/** Records of payments older than this, whose account is gone, are deleted too. */
+export function paymentRecordsCutoff(now: Date): Date {
+  const cut = new Date(now);
+  cut.setUTCFullYear(cut.getUTCFullYear() - PAYMENT_RECORDS_KEPT_YEARS);
+  return cut;
+}
+
+/** What the person types to confirm: their handle, or their address without one. */
+export function deletionConfirmWord(user: {
+  username?: string | null;
+  email?: string | null;
+}): string {
+  return user.username?.trim() || user.email?.trim() || "";
+}
+
+export const ACCOUNT_BACK = {
+  title: "Your account is back",
+  body: "You signed in again, so nothing is deleted. Your sites are online again. Connect Loki Desktop once more if you use it.",
+} as const;
+
 /** The moment a scheduled account is deleted for good. */
 export function purgeAt(scheduledAt: Date): Date {
   return new Date(scheduledAt.getTime() + DELETION_GRACE_DAYS * DAY_MS);

@@ -22,6 +22,7 @@ export const MAIL_KINDS = [
   "build_request",
   "waitlist_confirm",
   "signup_invite",
+  "email_change",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -101,6 +102,8 @@ export function mailSubject(kind: MailKind, extra?: string): string {
       return `Confirm your place on the ${APP_NAME} waitlist`;
     case "signup_invite":
       return `You're invited to ${APP_NAME}`;
+    case "email_change":
+      return `Someone asked to change your ${APP_NAME} email`;
     case "build_request":
       // The subject is the status's own (config/build-requests).
       return (

@@ -244,6 +244,21 @@ export function feedbackShippedTemplate(input: {
   return { subject, html, text };
 }
 
+/** To the address in use now, when another one is asked for. */
+export function emailChangeAskedTemplate() {
+  const subject = mailSubject("email_change");
+  const line = `Someone signed in to your ${APP_NAME} account asked to use another email address. It changes once the link sent to that address is opened.`;
+  const alarm = "If this was not you, change your password now: that signs everyone else out.";
+  const url = `${appUrl()}/settings`;
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">Changing your email</h2>
+    ${p(line)}
+    ${p(alarm)}
+    <div style="text-align:center;">${btn(url, "Open Settings")}</div>
+  `);
+  return { subject, html, text: `${line}\n\n${alarm}\n\n${url}` };
+}
+
 /**
  * A visitor left their email with a note: the one link back to it, since
  * they have no account. Everything they wrote is escaped, as above.

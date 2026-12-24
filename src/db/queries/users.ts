@@ -3,7 +3,7 @@ import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
 import { accountPrefixes } from "@/lib/media/objects";
 import { forgetMedia } from "@/lib/media/r2";
-import { users, invitations, sites, userProjects } from "@/db/schema";
+import { users, invitations, sites, userProjects, waitlistEntries } from "@/db/schema";
 import { eq, count, desc, sql, inArray } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
@@ -285,7 +285,15 @@ export async function deleteUserAccount(userId: string): Promise<void> {
             .where(eq(userProjects.userId, userId)),
         ),
       );
-    await tx.delete(users).where(eq(users.id, userId));
+    // Their place on the waitlist is kept by address, not by account.
+    const [gone] = await tx.delete(users).where(eq(users.id, userId)).returning({
+      email: users.email,
+    });
+    if (gone?.email) {
+      await tx
+        .delete(waitlistEntries)
+        .where(eq(waitlistEntries.email, gone.email.trim().toLowerCase()));
+    }
   });
   // Their pictures in the bucket (chat, reports' screenshots, commands') go
   // with them, by prefix: no row is left to name them.

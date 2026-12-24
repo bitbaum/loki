@@ -6,7 +6,7 @@ import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { toClientUser } from "@/lib/user-client-view";
 import { getUserById, getUserByUsername, updateUser } from "@/db/queries/users";
 import { scheduleAccountDeletion } from "@/db/queries/account-deletion";
-import { deletionSentence, purgeAt } from "@/lib/account/deletion";
+import { deletionConfirmWord, deletionSentence, purgeAt } from "@/lib/account/deletion";
 
 const PatchBody = z.object({
   username: z
@@ -54,8 +54,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 const DeleteBody = z.object({
-  // The user must type their exact email (or username) — a deliberate,
-  // unambiguous confirmation for an irreversible action.
+  // Their handle, typed: a deliberate yes to something that ends for good.
   confirm: z.string().trim().min(1).max(200),
 });
 
@@ -69,15 +68,9 @@ export async function DELETE(req: NextRequest) {
   const user = await getUserById(userId);
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const typed = dataOrResp.confirm.toLowerCase();
-  const matches =
-    (user.email && typed === user.email.toLowerCase()) ||
-    (user.username && typed === user.username.toLowerCase());
-  if (!matches) {
-    return NextResponse.json(
-      { error: "Confirmation does not match your email or username" },
-      { status: 400 },
-    );
+  const word = deletionConfirmWord(user);
+  if (!word || dataOrResp.confirm.toLowerCase() !== word.toLowerCase()) {
+    return NextResponse.json({ error: `Type ${word} to confirm.` }, { status: 400 });
   }
 
   // The platform's seeded default user is load-bearing (owns shared fixtures);
