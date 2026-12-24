@@ -81,7 +81,7 @@ export function GoalDetail({
   };
 
   return (
-    <PageLayout title={g.displayTitle} back={back} maxWidth="max-w-2xl">
+    <PageLayout title={g.displayTitle} back={back}>
       <div className="space-y-3">
         {g.titleEdit.editing && (
           <input
@@ -310,7 +310,7 @@ export function GoalDetail({
           <DeleteButton
             onDelete={async () => {
               const res = await deleteGoal(goal.id);
-              if (!res.ok) throw new Error("Could not delete — try again");
+              if (!res.ok) throw new Error("Could not delete. Try again.");
               router.push(back.href);
               router.refresh();
             }}

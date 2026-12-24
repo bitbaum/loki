@@ -11,13 +11,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isScratchDatabase } from "../src/lib/prd-build/scratch";
+import { usesScratchDatabase } from "./test/lib/skipped";
 
 /** Needs more than the database, so it cannot run here. */
 const ELSEWHERE: Record<string, string> = {
   "must-keep-working-live.ts": "needs the running app (LIVE_BASE) on the same database",
 };
-/** The rules of the guard itself: names scratch databases, uses none. */
-const NOT_A_USER = new Set(["prd-scratch.ts"]);
 
 const target = process.env.TEST_DATABASE_URL;
 if (!target || !isScratchDatabase(target)) {
@@ -28,8 +27,8 @@ if (!target || !isScratchDatabase(target)) {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "scripts", "test");
 const files = readdirSync(dir)
-  .filter((file) => file.endsWith(".ts") && !NOT_A_USER.has(file))
-  .filter((file) => /\bisScratchDatabase\(/.test(readFileSync(join(dir, file), "utf8")))
+  .filter((file) => file.endsWith(".ts"))
+  .filter((file) => usesScratchDatabase(readFileSync(join(dir, file), "utf8")))
   .sort();
 
 const failed: string[] = [];
@@ -56,4 +55,5 @@ if (failed.length > 0) {
   console.error(`\n${failed.length} failed: ${failed.join(", ")}`);
   process.exit(1);
 }
-console.log(`\n${files.length} files found, all that can run here passed.`);
+const notHere = files.filter((file) => ELSEWHERE[file]).length;
+console.log(`\n${files.length - notHere} passed, ${notHere} not run here (not counted as passed).`);

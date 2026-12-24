@@ -17,6 +17,9 @@ export const FIRST_SITE = {
   /** Builds (first sites and changes) across every account in a day: the
    *  ceiling on what a burst of sign-ups can cost. */
   buildsPerDay: 150,
+  /** Of those, at most this many for one account: a first site and all its
+   *  changes fit, and nobody can use up everyone's day. */
+  buildsPerAccountPerDay: 20,
   /** At most this many pages in a site Loki writes. */
   maxPages: 4,
   /** What a person may type: long enough for a real description. */
@@ -27,7 +30,7 @@ export const FIRST_SITE = {
 } as const;
 
 export const FIRST_SITE_COPY = {
-  title: "Your first website, built by Loki",
+  title: "New website",
   lead: "Say what it is for. Loki writes it while you watch, and you can change anything by saying so.",
   free: "Your first site is free.",
   wordsLabel: "What is it, and who is it for?",
@@ -146,6 +149,8 @@ export const FIRST_SITE_COPY = {
     "This account already has its free site. Open it to keep changing it, or make it its own project.",
   limitDay:
     "Loki has reached its limit on what it spends on websites in one day. Try again tomorrow with the same words.",
+  limitAccountDay:
+    "You have asked Loki for a lot of building today. It goes on tomorrow. Your words are kept on this page.",
   spendLimit:
     "Loki has used up what it may spend on AI for now. Your words are kept. Try again later today or tomorrow.",
   noModel: "No AI answered just now. Your words are kept. Try again in a minute.",

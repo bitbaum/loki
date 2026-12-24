@@ -34,7 +34,7 @@ export function ReadBlock({
             <Loader2 className="ui-spinner-xs" /> Loki is reading it…
           </>
         ) : (
-          "Loki could not read this one — the report is below."
+          "Loki could not read this one. The report is below."
         )}
       </p>
     );

@@ -60,7 +60,7 @@ export function ProgressUpdateCard({
                   {update.considered.map((c) => (
                     <li key={c.option}>
                       <span className="ui-loki-update-alt-option">{c.option}</span>
-                      {c.whyNot ? ` — ${c.whyNot}` : null}
+                      {c.whyNot ? `: ${c.whyNot}` : null}
                     </li>
                   ))}
                 </ul>

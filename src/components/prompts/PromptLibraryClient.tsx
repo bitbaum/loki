@@ -100,7 +100,6 @@ export function PromptLibraryClient({
   return (
     <PageLayout
       title={NAV.prompts.label}
-      maxWidth="max-w-2xl"
       action={
         <PageActionButton
           label="New prompt"

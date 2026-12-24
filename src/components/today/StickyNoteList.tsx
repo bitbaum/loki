@@ -58,7 +58,7 @@ export function StickyNoteList({ initial, hiddenCount }: { initial: Item[]; hidd
     <div className="space-y-2">
       {items.length === 0 ? (
         <p className="py-2 text-sm text-text-tertiary">
-          Nothing on your note. Tell Loki &ldquo;add … to my list&rdquo; — or type it here.
+          Nothing on your note. Tell Loki &ldquo;add … to my list&rdquo;, or type it here.
         </p>
       ) : (
         <ul className="space-y-1">

@@ -29,6 +29,7 @@ import {
   type WatchdogChoice,
 } from "./watchdog";
 import { choicesFromStatus, type WatchdogChoices } from "./choices";
+import { machineNameFor } from "@/lib/machine-name";
 
 export type PrdRunFacts = {
   runId: string;
@@ -54,12 +55,18 @@ export type PrdSessionFacts = {
 export type PrdWatchPlan =
   /** Nothing is wrong, or a planned action is not due yet. */
   | { kind: "none"; clearPlan: boolean }
+  /** Its session asks the owner something: noted when first seen, and said
+   *  once more when it has waited ASK_AGAIN_MS. */
+  | { kind: "asks"; first: boolean; text: string }
   /** A stall was just noticed: write down what will happen and when. */
   | { kind: "plan"; nextAt: number; text: string }
   /** The planned resume is due: do it now. */
   | { kind: "resume"; attempt: number; prompt: string; text: string; stall: Stall }
   /** Nothing can continue: tell the owner (once) and look again at `nextAt`. */
   | { kind: "pause"; nextAt: number; tellOwner: boolean; message: string; text: string };
+
+/** A question nobody answered for this long is said once more, and only once. */
+export const ASK_AGAIN_MS = 60 * 60_000;
 
 export function planPrdWatch(input: {
   run: PrdRunFacts;
@@ -91,6 +98,16 @@ export function planPrdWatch(input: {
     startedAt: run.startedAt,
     repeatedFailure: null,
   };
+  if (session?.live && session.waiting && input.machineOn) {
+    if (!mark.askedAt)
+      return { kind: "asks", first: true, text: `${mark.item}: the session asks you something.` };
+    if (!mark.askedAgainAt && now - mark.askedAt >= ASK_AGAIN_MS)
+      return {
+        kind: "asks",
+        first: false,
+        text: `${mark.item} still waits for your answer. Work that does not depend on it goes on.`,
+      };
+  }
   const stall = detectStall(observation, now);
   if (!stall) return { kind: "none", clearPlan: Boolean(mark.nextAt) };
 
@@ -167,6 +184,8 @@ export function markAfterResume(mark: PrdBuildMark, now: number): PrdBuildMark {
     nextAt: null,
     nextWhy: null,
     toldOwnerAt: null,
+    askedAt: null,
+    askedAgainAt: null,
   };
 }
 
@@ -177,6 +196,8 @@ export type PrdWatchReport = {
   planned: string[];
   resumed: string[];
   paused: string[];
+  /** A question first seen, or said once more. */
+  asking: string[];
   failed: string[];
 };
 
@@ -189,22 +210,33 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
     await import("@/db/queries/orchestration-runs");
   const { emitRunEvent } = await import("@/db/queries/run-events");
   const { loadSessionIndex } = await import("@/lib/session-index-load");
+  const { loadMachineNames } = await import("@/lib/machine-names-load");
   const { readStatus } = await import("@/lib/status/read");
   const { getUserProjects } = await import("@/db/queries/user-projects");
   const { resumeLane } = await import("@/lib/lane-resume");
   const { prdBuildClosing } = await import("@/lib/project-dispatch-prompt");
   const { insertActiveAlertOnce } = await import("@/db/queries/alerts");
   const { baseProjectKey } = await import("@/lib/run-tab");
+  const { notifyPerson } = await import("@/lib/notify/person");
+  const { APP_URL } = await import("@/config/brand");
 
-  const report: PrdWatchReport = { watched: 0, planned: [], resumed: [], paused: [], failed: [] };
+  const report: PrdWatchReport = {
+    watched: 0,
+    planned: [],
+    resumed: [],
+    paused: [],
+    asking: [],
+    failed: [],
+  };
   const runs = (await listOpenRuns(0)).filter((r) => r.payload?.prdBuild);
   const byUser = new Map<string, typeof runs>();
   for (const r of runs) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
 
   for (const [userId, mine] of byUser) {
-    const [sessions, status] = await Promise.all([
+    const [sessions, status, names] = await Promise.all([
       loadSessionIndex(userId, now).catch(() => []),
       readStatus(userId, new Date(now)).catch(() => null),
+      loadMachineNames(userId),
     ]);
     for (const row of mine) {
       report.watched += 1;
@@ -214,6 +246,13 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
         const session = sessions.find((s) => s.tab?.toLowerCase() === mark.tab.toLowerCase());
         const channel = session?.machine ?? row.payload?.oneOffChannel ?? "cloud";
         const machine = status?.machines.find((m) => m.channel === channel) ?? null;
+        const asksNow = session?.state === "waiting" && session.liveness === "live_pty";
+        if (mark.askedAt && session && !asksNow) {
+          // Answered: the item is at work again, and its next question is a new one.
+          mark.askedAt = null;
+          mark.askedAgainAt = null;
+          await mergeRunPayload(row.id, { prdBuild: mark });
+        }
         const plan = planPrdWatch({
           run: {
             runId: row.id,
@@ -224,7 +263,7 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
               : null,
             aiTool: session?.provider ?? row.adapter ?? "claude",
             model: session?.model ?? row.payload?.model ?? null,
-            machine: machine?.name ?? (channel === "cloud" ? "Loki Cloud" : "the computer"),
+            machine: machine?.name ?? machineNameFor(names, channel),
           },
           session: session
             ? {
@@ -245,6 +284,30 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
         if (plan.kind === "none") {
           if (plan.clearPlan)
             await mergeRunPayload(row.id, { prdBuild: { ...mark, nextAt: null, nextWhy: null } });
+          continue;
+        }
+        if (plan.kind === "asks") {
+          await mergeRunPayload(row.id, {
+            prdBuild: { ...mark, ...(plan.first ? { askedAt: now } : { askedAgainAt: now }) },
+          });
+          void emitRunEvent(row.id, userId, "watchdog", { action: "asks", text: plan.text });
+          report.asking.push(label);
+          // The first time its machine tells them within a minute (alerts/session-asks).
+          if (!plan.first)
+            await notifyPerson(userId, {
+              source: "prd-build",
+              category: "results",
+              text: plan.text,
+              buttons: [
+                [
+                  {
+                    text: "Answer",
+                    url: `${APP_URL}/terminal?tab=${encodeURIComponent(mark.tab)}`,
+                  },
+                ],
+              ],
+              key: `prd-asks:${row.id}:${mark.askedAt}`,
+            });
           continue;
         }
         if (plan.kind === "plan") {

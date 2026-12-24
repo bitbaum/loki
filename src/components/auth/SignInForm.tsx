@@ -157,7 +157,7 @@ function FormInner({
     });
     setDemoLoading(false);
     if (signInSucceeded(res)) goAfterSignIn(router.push, safeCallback);
-    else setDemoError("The demo is being reset — try again in a moment.");
+    else setDemoError("The demo is being reset. Try again in a moment.");
   }
 
   function switchMode(next: Mode) {
@@ -340,7 +340,7 @@ function FormInner({
           </AuthSecondaryButton>
           {demoError && <p className="ui-error">{demoError}</p>}
           <p className="ui-auth-demo-note">
-            No account needed. A sample workspace with real history — starting agents and sending
+            No account needed. A sample workspace with real history: starting agents and sending
             messages are switched off. It resets every night.
           </p>
         </div>

@@ -80,7 +80,7 @@ export const HUMAN_TASK_STATUS_HINT: Record<HumanTaskStatus, string> = {
   [HUMAN_TASK_STATUS.ASSIGNED]: "Sent. Waiting on their answer.",
   [HUMAN_TASK_STATUS.ACCEPTED]: "They said yes and are on it.",
   [HUMAN_TASK_STATUS.DECLINED]: "They said no. Reassign or drop it.",
-  [HUMAN_TASK_STATUS.DELIVERED]: "They say it is done — your turn to check.",
+  [HUMAN_TASK_STATUS.DELIVERED]: "They say it is done, your turn to check.",
   [HUMAN_TASK_STATUS.DONE]: "You accepted the work.",
   [HUMAN_TASK_STATUS.CANCELLED]: "Called off.",
 };

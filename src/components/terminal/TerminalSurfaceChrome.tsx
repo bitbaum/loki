@@ -45,7 +45,7 @@ export function terminalHonesty(input: {
     source === "machine" ? presence.builderPresence?.local : presence.builderPresence?.cloud;
   const runnerConnected = channelOnline ?? tabs.length > 0;
   // This account's own private builder is off; the fleet's runner may well be
-  // up, and "Cloud runner offline" said otherwise (lib/cloud-builder-scope).
+  // up, and "Loki Cloud offline" said otherwise (lib/cloud-builder-scope).
   if (source === "cloud" && !runnerConnected && presence.cloudScope === "private") {
     return {
       kind: "needs-builder",
@@ -61,7 +61,7 @@ export function terminalHonesty(input: {
 }
 
 /**
- * A builder that is up is the normal case: nothing to say. "Cloud runner
+ * A builder that is up is the normal case: nothing to say. "Loki Cloud
  * online" beside the sign-in chip's "Ready" said healthy twice and wrapped the
  * phone's toolbar onto a second line (walk, 2026-12-06).
  */

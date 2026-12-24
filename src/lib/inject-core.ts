@@ -504,7 +504,7 @@ async function dispatchToHostedBuilder(
       source: "hosted-runner",
       adapter: "hermes" as AdapterId,
       intent: ctx.eventIntent,
-      detail: "Routed to the hosted runner (Hermes) — project pinned to the hosted runner",
+      detail: "Routed to the hosted runner (Hermes): project pinned to the hosted runner",
       happenedAt: new Date(ctx.nowS * 1000),
     },
     `hosted-dispatch:${hostedId}`,
@@ -799,7 +799,7 @@ async function routeToHostedFallback(
         source: "hosted-runner",
         adapter: "hermes" as AdapterId,
         intent: ctx.eventIntent,
-        detail: "Auto-routed to hosted runner (Hermes) — local runner offline",
+        detail: "Auto-routed to hosted runner (Hermes): local runner offline",
         happenedAt: new Date(),
       },
       `hosted-dispatch:${hostedDispatchId}`,
@@ -984,7 +984,7 @@ async function executeAndReport(
         ok: false,
         error: "No runner is online to run this.",
         nextAction:
-          "Cloud runner is offline. Ensure loki-box-runner is active on Loki Cloud, or open Loki Desktop — then choose Implement again.",
+          "Loki Cloud is offline. Open Loki Desktop on a computer, or try again when Loki Cloud is back.",
         code: "builder-offline",
         warning: "runner-offline",
         channel,
@@ -997,7 +997,7 @@ async function executeAndReport(
   // Queued in the project's own session behind its open run (not given a
   // lane of its own): the claim gate holds it until that run has closed.
   const queuedBehind = result.mode === "queued" && projectBusy && !queued?.parallelTab;
-  // Queued for a cloud runner that is behind the deploy: it holds new work
+  // Queued for Loki Cloud that is behind the deploy: it holds new work
   // until it has restarted (lib/runner-update-hold). Say so now, with the
   // bound, instead of "starting shortly" over a task that sits for minutes.
   // What it waits behind, said with the run, its start and its last work.

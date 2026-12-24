@@ -113,7 +113,7 @@ const received = feedbackReceivedTemplate({
   trackUrl: "https://loki.example/claim-feedback?token=a",
 });
 assert.doesNotMatch(received.html, /<script>/, "visitor words are escaped");
-assert.match(received.text, /no account needed: https:\/\/loki\.example\/claim-feedback/);
+assert.match(received.text, /No account needed: https:\/\/loki\.example\/claim-feedback/);
 assert.match(
   feedbackShippedTemplate({ site: "Bakery", excerpt: "x", trackUrl: "https://t.example" }).text,
   /Your report: https:\/\/t\.example/,

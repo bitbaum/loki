@@ -26,6 +26,7 @@ import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
+import { useSessionSeen } from "./SessionGoingOn";
 import { SessionMemoryNotice } from "./SessionMemory";
 import { SessionRanOut } from "./SessionRanOut";
 import { SessionSignIn } from "./SessionSignIn";
@@ -235,6 +236,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   } = phoneHeader(front, activeStrip?.label, hs);
   const activity = activeSession?.activity ?? null;
   const activityLabel = useSessionActivityLabel(activity, headerState);
+  useSessionSeen(channel, rawTab ? null : activeTab);
   const sessionName = isHome ? "Home terminal" : headerTitle;
   useOnDesk(rawTab ? null : activeTab, source, view, sessionName);
   const fixTarget = useFixTarget(activeTab && sessionName, sendReported);

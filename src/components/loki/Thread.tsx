@@ -189,7 +189,7 @@ export function Thread({
               that vanishes on the next reload. */}
           {stopped && !live && (
             <p className="ui-loki-stopped" role="status">
-              Stopped. Nothing was saved — send it again to retry.
+              Stopped. Nothing was saved. Send it again to retry.
             </p>
           )}
 

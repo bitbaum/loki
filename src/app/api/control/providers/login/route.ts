@@ -6,14 +6,20 @@ import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import { ComputerId, NOT_YOUR_COMPUTER, commandTarget } from "@/lib/machines/command-target";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { loginPlan } from "@/lib/agents/provider-auth";
+import { flagState } from "@/config/flags";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Start a provider sign-in. Owner/admin only. Grok is locked: no plan, no
- * start; Cursor only where the account turned it on. `dryRun` returns the plan and stops before any vendor call.
- * A real start queues `provider_login` for the cloud runner (which runs it as
- * its own user); the answer is read at resultUrl: only a user code and a link.
+ * Start an AI tool's own sign-in on a machine. Who may: a signed-in person, on
+ * a computer of their own; on Loki Cloud only the operator. That is checked
+ * here on every call, so LOKI_PROVIDER_LOGIN opens nothing to anyone: it is on
+ * unless set to off, which stops every sign-in from the page.
+ *
+ * Grok is locked: no plan, no start; Cursor only where the account turned it
+ * on. `dryRun` returns the plan and stops before any vendor call. A real start
+ * queues `provider_login` for that machine's runner; the answer is read at
+ * resultUrl: only a user code and a link.
  */
 export async function POST(req: Request) {
   const userId = await getSessionUserId();
@@ -48,13 +54,7 @@ export async function POST(req: Request) {
       command: plan.argv.join(" "),
       unsetEnv: plan.unsetEnv,
     });
-  // The runner handler ships with a runner release, not this web deploy. Until
-  // that release is on the cloud runner, an older runner would never claim the
-  // command, so say so instead of leaving a button that spins. Switched on with
-  // LOKI_PROVIDER_LOGIN=on once the runner carries `provider_login`.
-  // (Both runners have carried the handler since 5 Dec 2026: checked on the
-  // box and on Loki Desktop 0.8.77, 15 Dec.)
-  if (process.env.LOKI_PROVIDER_LOGIN === "off")
+  if (!flagState("LOKI_PROVIDER_LOGIN").on)
     return NextResponse.json(
       {
         error:

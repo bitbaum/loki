@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "@/db";
 import { promoteDevLogEntry } from "@/lib/integrations/orangecat-publish";
 import {
@@ -9,7 +21,7 @@ import {
   type NewUserProject,
   type UserProject,
 } from "@/db/schema";
-import type { DevLogEntry } from "@/db/schema/user-projects";
+import type { CodeCustody, DevLogEntry } from "@/db/schema/user-projects";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { getOrgPeerIds } from "./utils";
 import { findProjectEntityByName } from "./project-merge";
@@ -412,6 +424,19 @@ export async function createUserProject(
   return row;
 }
 
+/**
+ * What a row's custody is once its repository address is set to `gitUrl`: the
+ * same repository keeps it, any other address clears it. Custody is a fact
+ * about one repository, so it never travels to the next address typed in.
+ */
+export function custodyForRepo(gitUrl: string | null | undefined): SQL<CodeCustody | null> {
+  const same = (gitUrl ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/(\.git)?\/*$/, "");
+  return sql<CodeCustody | null>`case when regexp_replace(lower(${userProjects.gitUrl}), '(\\.git)?/*$', '') = ${same} then ${userProjects.codeCustody} else null end`;
+}
+
 export async function upsertLocalUserProject(
   data: Pick<NewUserProject, "userId" | "name" | "dirPath"> &
     Partial<Pick<NewUserProject, "gitUrl" | "description" | "agentPref" | "modelPref">>,
@@ -447,6 +472,7 @@ export async function upsertLocalUserProject(
       set: {
         dirPath: values.dirPath,
         gitUrl: values.gitUrl,
+        codeCustody: custodyForRepo(values.gitUrl),
         description: values.description,
         entityProjectId,
         orgId,
@@ -484,7 +510,13 @@ export async function updateUserProject(
 ): Promise<UserProject | null> {
   const [row] = await db
     .update(userProjects)
-    .set({ ...data, updatedAt: new Date() })
+    .set({
+      ...data,
+      ...(data.gitUrl !== undefined && data.codeCustody === undefined
+        ? { codeCustody: custodyForRepo(data.gitUrl) }
+        : {}),
+      updatedAt: new Date(),
+    })
     .where(and(eq(userProjects.id, id), eq(userProjects.userId, userId)))
     .returning();
   return row ?? null;

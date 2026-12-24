@@ -7,8 +7,8 @@
  *   older-check   an older run of a check still goes on while a newer run of
  *                 the same check on the same branch decides
  *   repeat-check  a check runs again on exactly the files it already passed
- *   full-machine  a computer is at full load, work waits behind it, and Loki
- *                 Cloud could take that work
+ *   full-machine  a computer is off or at full load, work waits for it, and
+ *                 Loki Cloud could take that work
  *
  * Nothing here ever offers to stop something that may be a release: the
  * default branch and workflows named after a release are left alone.
@@ -145,17 +145,21 @@ export function wastedChecks(input: {
   return found;
 }
 
-/** A computer at full load with work waiting behind it that could run elsewhere. */
+/** A computer that is off, or at full load, with work waiting for it that could run elsewhere. */
 export function fullMachine(input: {
-  machine: { name: string; load1: number | null; cores: number | null };
+  machine: { name: string; on?: boolean; load1: number | null; cores: number | null };
   /** Starts waiting for it that Loki Cloud could take now, oldest first. */
   waiting: ReadonlyArray<{ id: string; askedAt: string }>;
   now: number;
 }): Waste | null {
   const { machine, waiting } = input;
   const oldest = waiting[0];
-  if (!oldest || machine.load1 === null || !machine.cores) return null;
-  if (machine.load1 < machine.cores * MACHINE_THRESHOLDS.load.perCore) return null;
+  if (!oldest) return null;
+  const off = machine.on === false;
+  if (!off) {
+    if (machine.load1 === null || !machine.cores) return null;
+    if (machine.load1 < machine.cores * MACHINE_THRESHOLDS.load.perCore) return null;
+  }
   const lost = input.now - ms(oldest.askedAt);
   if (!(lost >= START_WAIT_MS)) return null;
   const n = waiting.length;
@@ -163,7 +167,7 @@ export function fullMachine(input: {
     key: `full-machine:${oldest.id}`,
     source: "machines",
     projectKey: null,
-    title: `${machine.name} is at full load and ${n === 1 ? "1 start waits" : `${n} starts wait`} behind it: ${lostWords(lost)} so far.`,
+    title: `${machine.name} is ${off ? "off" : "at full load"} and ${n === 1 ? "1 start waits" : `${n} starts wait`} ${off ? "for" : "behind"} it: ${lostWords(lost)} so far.`,
     why: "Loki Cloud is online and can start the same work now.",
     act: { do: "move-starts", commandIds: waiting.map((w) => w.id) },
   };

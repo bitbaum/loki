@@ -340,7 +340,7 @@ export async function proposeNightFor(
   const row = queued.action;
   if (!verdict.auto) {
     await pushToUser(userId, {
-      title: "Tonight's plan — your yes?",
+      title: "Tonight's plan. Your yes?",
       body,
       url: `${APP_URL}/inbox`,
       tag: "autopilot-plan",

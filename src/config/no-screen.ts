@@ -184,7 +184,7 @@ export const NO_SCREEN_PAGE: NoScreenPageCopy = {
   ],
   demoCta: "Hear twenty seconds of it",
   demoNote:
-    "Your phone's own voice reads this sample; signed in, Loki speaks with a studio voice. The music and the tones are made by the phone as you listen — nothing is downloaded.",
+    "Your phone's own voice reads this sample; signed in, Loki speaks with a studio voice. The music and the tones are made by the phone as you listen. Nothing is downloaded.",
   /** The sample the public page plays: a tone, then a sentence, in the
    *  order a real session would say them. Sentences are the composer's. */
   demo: [
@@ -224,7 +224,7 @@ export const NO_SCREEN_PAGE: NoScreenPageCopy = {
   listen: [
     {
       title: "A voice you can live with.",
-      body: "Signed in, Loki reads with a studio voice — six to pick from — in pieces short enough to sound like speech, not a text box being read out. No voice configured on your box, or no signal? The phone's own voice takes over mid-sentence.",
+      body: "Signed in, Loki reads with a studio voice (six to pick from) in pieces short enough to sound like speech, not a text box being read out. No voice configured on your box, or no signal? The phone's own voice takes over mid-sentence.",
     },
     {
       title: "Music the phone makes itself.",

@@ -8,13 +8,5 @@ export default function MoneyError(props: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <RouteError
-      route="money"
-      title="Money"
-      subtitle="Subscriptions, bills, and financial commitments"
-      cardTitle="Money data unavailable"
-      {...props}
-    />
-  );
+  return <RouteError route="money" title="Money" cardTitle="Money data unavailable" {...props} />;
 }

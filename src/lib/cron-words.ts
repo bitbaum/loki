@@ -149,7 +149,7 @@ function fieldProblem(part: string, field: (typeof FIELDS)[number]): string | nu
     const b = hi === undefined ? a : fieldValue(hi, field);
     if (a === null || b === null) return bad;
     if (a < field.min || b > field.max || a > b)
-      return `The ${field.name} must be between ${field.min} and ${field.max} — “${part}” is not.`;
+      return `The ${field.name} must be between ${field.min} and ${field.max}: “${part}” is not.`;
   }
   return null;
 }
@@ -161,7 +161,7 @@ function fieldProblem(part: string, field: (typeof FIELDS)[number]): string | nu
 export function cronProblem(expr: string): string | null {
   const parts = expr.trim().split(/\s+/).filter(Boolean);
   if (parts.length !== 5)
-    return "A schedule line has five parts: minute, hour, day of the month, month, day of the week — e.g. “0 9 * * 1”.";
+    return "A schedule line has five parts: minute, hour, day of the month, month, day of the week. Example: “0 9 * * 1”.";
   for (let i = 0; i < 5; i++) {
     const problem = fieldProblem(parts[i]!, FIELDS[i]!);
     if (problem) return problem;

@@ -49,7 +49,7 @@ export const PROBLEMS_SECTION = {
   /** The homepage's link to the whole list. `{n}` is the number of problems. */
   all: { label: "All {n} problems Loki solves", href: "/why#solves" },
   closer: {
-    text: "Don’t see yours? Describe it when you start a project — Loki asks a few short questions, and every one of them can be skipped.",
+    text: "Don’t see yours? Describe it when you start a project. Loki asks a few short questions, and every one of them can be skipped.",
     /** Honest about who has the cloud builder today — see WHERE_IT_RUNS. */
     note: `During the beta the agents work on ${PUBLIC_WHERE.cloud} for invited accounts, or on ${PUBLIC_WHERE.local} with the free Loki Desktop app.`,
   },
@@ -65,7 +65,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         id: "idea-no-code",
         problem: "“I know exactly what I want built, but I can’t write code.”",
         solution:
-          "Describe it in a sentence or two. Loki sets up the project, puts an AI coding agent on it and publishes the result — a website gets its own address, like yourname.orangecat.ch.",
+          "Describe it in a sentence or two. Loki sets up the project, puts an AI coding agent on it and publishes the result. A website gets its own address, like yourname.orangecat.ch.",
         link: { label: "Start a project", href: ROUTES.SIGN_UP },
       },
       {
@@ -73,7 +73,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         id: "outdated-site",
         problem: "“My website is out of date, and the person who built it moved on.”",
         solution:
-          "Give Loki the address and say what should be different — typed or spoken. An agent builds a new version. Your live site is not touched — you review the new version first.",
+          "Give Loki the address and say what should be different, typed or spoken. An agent builds a new version. Your live site is not touched: you review the new version first.",
         link: { label: "Start from your website", href: COMMISSION.path },
       },
       {
@@ -95,7 +95,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
       {
         // Crew: config/crew.ts (draft → hand over), app/share/task/[token] (no account)
         id: "needs-a-person",
-        problem: "“Part of the job needs a person — a phone call, a signature, a visit.”",
+        problem: "“Part of the job needs a person: a phone call, a signature, a visit.”",
         solution:
           "Write the task down and hand it to someone with a link. They accept, decline or deliver from that link, no account needed, and any fee is written on the task so both of you see the terms.",
         link: { label: "Start a project", href: ROUTES.SIGN_UP },
@@ -135,7 +135,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
       {
         // .github/workflows/selfhost-deploy.yml, scripts/hetzner/page-check.mjs
         id: "broken-on-phones",
-        problem: "Sites quietly break on phones — and many people only have a phone to reach them.",
+        problem: "Sites quietly break on phones, and many people only have a phone to reach them.",
         solution:
           "Every site Loki puts online is opened on a phone-sized screen before and after each change. If the page got worse, the previous version goes back and Loki says why.",
         link: { label: "How changes ship", href: howItWorks("shipping") },
@@ -153,7 +153,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         id: "ai-without-oversight",
         problem: "AI that acts on its own, with nobody answering for what it did.",
         solution:
-          "Autopilot is a switch per project, and one switch pauses everything. Anything that needs a decision waits for a person in Approvals — from a phone — and every change is a recorded pull request, not a silent edit.",
+          "Autopilot is a switch per project, and one switch pauses everything. Anything that needs a decision waits for a person in Approvals, from a phone, and every change is a recorded pull request, not a silent edit.",
         link: { label: "Staying in charge", href: howItWorks("control") },
       },
       {

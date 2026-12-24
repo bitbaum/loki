@@ -111,7 +111,7 @@ export function ProfileSettings({ user }: Props) {
           <p id="profile-username-rule" className="text-xs text-text-tertiary">
             {tooShort ? (
               <span className="text-status-negative">
-                Too short — a username needs at least 2 characters.
+                Too short: a username needs at least 2 characters.
               </span>
             ) : willRename ? (
               <>
@@ -129,7 +129,7 @@ export function ProfileSettings({ user }: Props) {
               className="ui-tap inline-flex items-center gap-1 text-xs text-accent-text hover:text-accent-hover transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
-              View public profile
+              Open your page
             </Link>
           )}
         </div>

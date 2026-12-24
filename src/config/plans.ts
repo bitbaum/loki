@@ -158,7 +158,7 @@ const PRICING_ANNOUNCED = PRICING_PLANS.some((p) => p.priceMonthly !== null && p
 // renews by itself (BillingSettings). Until the passes exist, a paid plan can
 // only be reserved — and the note says so, under every price.
 export const PRICING_BILLING_NOTE = PRICING_ANNOUNCED
-  ? "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself. Reserve a plan today and nothing is charged until checkout opens for your account — you hear from us the day it does. Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's AI within your plan's builds a month."
+  ? "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself. Reserve a plan today and nothing is charged until checkout opens for your account. You hear from us the day it does. Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's AI within your plan's builds a month."
   : "Loki is free while prices are not announced. Nothing is charged until they are, and every feature below is on every plan.";
 
 // Available on EVERY plan (all shipped today). Listed once, honestly, instead of
@@ -171,15 +171,15 @@ export const PRICING_BILLING_NOTE = PRICING_ANNOUNCED
 // was removed 2026-09-25, see lib/orchestration/dod-gate.ts) and OpenClaw in
 // the agent list (it is a system gateway, not an agent anyone picks).
 export const PRICING_INCLUDED: string[] = [
-  "One assistant — Loki — over the agents you already use: Claude, Codex, Cursor, Antigravity and Grok",
-  "A feedback button for every site you run — what visitors report becomes work you can hand to an agent, and the visitor hears back when it is fixed",
+  "One assistant (Loki) over the agents you already use: Claude, Codex, Cursor, Antigravity and Grok",
+  "A feedback button for every site you run: what visitors report becomes work you can hand to an agent, and the visitor hears back when it is fixed",
   "One overview of every project and what its agents are doing",
   "Agents work on your own computer with the free Loki Desktop app, or in a private space of your own on Loki Cloud",
-  "Whoever asks for a change pays for it their own way — nobody's request runs on another person's subscription",
+  "Whoever asks for a change pays for it their own way: nobody's request runs on another person's subscription",
   "Give a project a definition of done, and a run is checked against it before it counts as done",
-  "Loki keeps your project's code for you, free — no GitHub account needed; take it to your own GitHub whenever you want",
+  "Loki keeps your project's code for you, free, and no GitHub account is needed; take it to your own GitHub whenever you want",
   "Memory across projects, autopilot, and the prompt library",
-  "Loki's own chat on a key from any AI company you choose — the AI company bills you, Loki never does",
+  "Loki's own chat on a key from any AI company you choose: the AI company bills you, Loki never does",
 ];
 
 /**

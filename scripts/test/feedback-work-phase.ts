@@ -359,7 +359,7 @@ for (const prompt of [
   );
   assert.equal(cloudCanTake.phase, FEEDBACK_WORK_PHASE.STUCK);
   assert.equal(cloudCanTake.rerouteTo, "cloud");
-  assert.match(cloudCanTake.detail ?? "", /cloud runner can take it/);
+  assert.match(cloudCanTake.detail ?? "", /Loki Cloud can take it/);
   // Locked to the laptop: no offer, the honest ask stays.
   const locked = deriveFeedbackWork(
     FEEDBACK_STATUS.DISPATCHED,
@@ -398,7 +398,7 @@ for (const prompt of [
     now,
   );
   // Names the cloud builder in the operator's words, not the process name.
-  assert.match(stalledCloudOffline.detail ?? "", /cloud runner is offline/);
+  assert.match(stalledCloudOffline.detail ?? "", /Loki Cloud is offline/);
 
   // Delivered and no heartbeat yet: Starting (Queued), never fake Working.
   const fresh = deriveFeedbackWork(
@@ -562,7 +562,7 @@ for (const prompt of [
 // The runner stamps executedAt on its inject-ack, so a claimed command is
 // "delivered" for nearly the whole run. Gating the offline branch on
 // `!deliveredAt` made it unreachable in practice: a laptop closed one minute
-// into a run read "Starting", then "Open Terminal — or Restart Loki Desktop",
+// into a run read "Starting", then "Open Terminal, or Restart Loki Desktop",
 // pointing the operator at a machine that was off. Pinned here because nothing
 // pinned it before, which is how the guard drifted into dead code.
 {

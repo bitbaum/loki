@@ -28,10 +28,7 @@ export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (body.channel === "cloud" && !(await getExecutionAccess(userId)).cloudBuilderAllowed) {
-    return NextResponse.json(
-      { error: "Cloud runner is private for this account." },
-      { status: 403 },
-    );
+    return NextResponse.json({ error: "Loki Cloud is private for this account." }, { status: 403 });
   }
   const session = (await loadSessionIndex(userId)).find(
     (s) => s.tab?.toLowerCase() === body.tab.toLowerCase() && s.machine === body.channel,

@@ -21,6 +21,7 @@ import { siteFeedback } from "@/db/schema";
 import { decisionNoticeFor } from "@/lib/feedback/notify-new";
 import { retryHeldDecisions, syncAllNoChannelAlerts } from "@/lib/notify/decision";
 import { followChatRuns } from "@/lib/run-follow-notify";
+import { closeLiveSessions } from "@/lib/finished-session-close";
 import { closeLostSiteBuilds } from "@/lib/sites/first-site";
 
 export async function GET(req: NextRequest) {
@@ -41,8 +42,11 @@ export async function GET(req: NextRequest) {
   // card stayed open (lib/run-follow-notify). GitHub and the site's release
   // receipt only; no model.
   const followed = await followChatRuns().catch(() => ({ looked: 0, announced: 0 }));
+  // And a session whose change is live has nothing left to do (R151).
+  const closed = await closeLiveSessions().catch(() => 0);
   const lostSites = await closeLostSiteBuilds().catch(() => 0);
   const didSomething =
+    closed > 0 ||
     lostSites > 0 ||
     held.retried > 0 ||
     retry.retried > 0 ||
@@ -54,7 +58,7 @@ export async function GET(req: NextRequest) {
     source: "crons/check-feedback-needs-you",
     level: didSomething ? "warn" : "info",
     message: `users ${result.users}: raised ${result.raised}, pinged ${result.pinged}, cleared ${result.cleared}`,
-    meta: { ...result, retry, held, followed, lostSites },
+    meta: { ...result, retry, held, followed, closed, lostSites },
   });
-  return NextResponse.json({ ok: true, ...result, retry, held, followed, lostSites });
+  return NextResponse.json({ ok: true, ...result, retry, held, followed, closed, lostSites });
 }

@@ -56,11 +56,7 @@ export default async function ProjectWatchPage({
   // One title (the page's), the project it belongs to as the way back — the
   // PageLayout every page uses, not a hand-rolled back link and h1.
   return (
-    <PageLayout
-      title="Watch it work"
-      back={{ href: `/projects/${id}`, label: title }}
-      maxWidth="max-w-2xl"
-    >
+    <PageLayout title="Watch it work" back={{ href: `/projects/${id}`, label: title }}>
       <FleetProjectRoute
         pathname={`/projects/${id}/watch`}
         project={registered?.name ?? project.name}

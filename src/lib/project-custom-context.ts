@@ -1,4 +1,5 @@
 import { humanizeAttrKey, projectFieldByKey } from "@/config/project-attrs";
+import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import { isProposalKey } from "@/lib/project-proposals";
 import { datedLine, type Dated } from "@/lib/context-packet/dated";
 
@@ -39,6 +40,7 @@ export function operatorAddedContextLines(
   /** When each field was changed and reviewed (R21.1); a field without one says so. */
   dates: Readonly<Record<string, Dated>> = {},
   now = Date.now(),
+  timeZone: string = DEFAULT_TIMEZONE,
 ): string[] {
   const custom = Object.entries(attrs)
     .filter(([key, value]) => value?.trim() && !projectFieldByKey.has(key) && !isProposalKey(key))
@@ -48,7 +50,7 @@ export function operatorAddedContextLines(
   const lines = [CUSTOM_CONTEXT_HEADING];
   for (const [key, value] of custom.slice(0, MAX_CUSTOM_CONTEXT_FIELDS)) {
     const dated = dates[key] ?? { changedAt: null, reviewedAt: null };
-    lines.push(datedLine(humanizeAttrKey(key), value, dated, now));
+    lines.push(datedLine(humanizeAttrKey(key), value, dated, now, timeZone));
   }
 
   // Values are never clipped — half a sentence of context is worse than a

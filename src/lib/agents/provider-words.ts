@@ -4,7 +4,7 @@
  * The runner reports a `nextAction` meant for whoever administers the machine:
  * env var names, server paths, install commands and the provider's own error
  * output, ANSI colour codes included. Shown as the row's line, the owner read
- * "add OPENROUTER_API_KEY to the cloud runner's env (/opt/loki/runner/.env)"
+ * "add OPENROUTER_API_KEY to Loki Cloud's env (/opt/loki/runner/.env)"
  * and "␛[91mError: ␛[0mInvalid API Key" with nothing they could act on.
  *
  * So the row's line is derived here from the measured FACTS (installed, signed

@@ -13,7 +13,7 @@ import { StateCard } from "@/components/auth/StateCard";
 
 export const metadata = {
   title: "Build from OrangeCat",
-  description: "Review an OrangeCat entity and turn it into a supervised Loki project.",
+  description: "Bring a project from OrangeCat into Loki.",
 };
 
 export default async function OrangeCatBuildPage({
@@ -23,7 +23,7 @@ export default async function OrangeCatBuildPage({
 }) {
   const { intent: token, review } = await searchParams;
   if (!token || token.length > 20_000) {
-    return <InvalidHandoff message="This OrangeCat build handoff is missing or invalid." />;
+    return <InvalidHandoff message="The address is not complete. Open the project on OrangeCat and press “Build it with Loki” again." />;
   }
 
   const session = await auth();
@@ -35,18 +35,17 @@ export default async function OrangeCatBuildPage({
   let intent;
   try {
     intent = verifyOrangeCatBuildIntent(token, await registeredProjectDomains());
-  } catch (error) {
+  } catch {
+    // Expired is by far the usual case: a link lives ten minutes and works once.
     return (
-      <InvalidHandoff
-        message={error instanceof Error ? error.message : "This build handoff is invalid."}
-      />
+      <InvalidHandoff message="It has expired or was changed. Open the project on OrangeCat and press “Build it with Loki” again." />
     );
   }
 
   const link = await getOrangeCatLink(session.user.id);
   if (!link || link.actorId !== intent.sub) {
     return (
-      <InvalidHandoff message="Sign in with the OrangeCat account that owns this entity." />
+      <InvalidHandoff message="You are signed in with another account. Sign in with the OrangeCat account this project belongs to." />
     );
   }
 

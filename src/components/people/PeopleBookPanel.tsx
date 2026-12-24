@@ -219,7 +219,7 @@ export function PeopleBookPanel({
         <p className="text-base text-text-secondary">
           {ASSISTANT_STACK.loki.name} is the book and the assistant that talks to it.{" "}
           {ASSISTANT_STACK.openclaw.name} is the WhatsApp/Telegram workspace that filled most of
-          these names. {ASSISTANT_STACK.hermes.name} is a task CLI — not a contact book. Nothing is
+          these names. {ASSISTANT_STACK.hermes.name} is a task CLI, not a contact book. Nothing is
           sent.
         </p>
       )}
@@ -234,7 +234,7 @@ export function PeopleBookPanel({
           phone rather than leaving the reader to work out why the steps do not
           exist on their device. */}
       <p className="text-sm text-text-tertiary sm:hidden">
-        The Google and Apple exports need a computer — do those there, then pick the file up here.
+        The Google and Apple exports need a computer. Do those there, then pick the file up here.
         {openClaw ? ` Syncing ${ASSISTANT_STACK.openclaw.name} works from this phone.` : ""}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

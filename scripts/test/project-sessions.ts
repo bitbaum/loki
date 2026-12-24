@@ -1,7 +1,11 @@
 // A project's Sessions tab (lib/project-sessions; redesign PRD 6.4): the
 // true state, the AI tool, the model and the machine by its own name. Pure.
 import assert from "node:assert/strict";
-import { projectSessionRows, projectSessionsBadge } from "../../src/lib/project-sessions";
+import {
+  foldRepeats,
+  projectSessionRows,
+  projectSessionsBadge,
+} from "../../src/lib/project-sessions";
 
 const now = Date.parse("2026-12-10T21:45:00Z");
 const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -101,7 +105,7 @@ assert.equal(rows[0]!.when, "5 min ago");
 assert.equal(rows[2]!.when, "40 min ago");
 assert.match(rows[3]!.when, /^\w{3} \d\d:\d\d$/);
 // A session Loki stopped itself says why.
-assert.equal(rows[2]!.stopped, "Stopped by Loki: it had stopped answering");
+assert.equal(rows[2]!.why, "Stopped by Loki: it had stopped answering");
 assert.equal(rows[2]!.live, false);
 assert.equal(rows[1]!.href, "/terminal?source=machine&tab=loki~b");
 for (const r of rows)
@@ -140,6 +144,24 @@ assert.equal(one({ state: "waiting", waitingReason: "limit" }).state, "AI usage 
 assert.doesNotMatch(
   one({ title: "Causius round 5. Read /home/ubuntu/.loki/briefs/causius-v2" }).name,
   /\//,
+);
+
+// A failed one says why, not only that it failed.
+const failed = one({
+  state: "failed",
+  liveness: "ended_resumable",
+  ended: { tab: "loki~e", why: "crash", at: ago(60_000), outOfMemory: true, unexpected: true },
+});
+assert.equal(failed.tone, "bad");
+assert.equal(failed.why, "ran out of memory");
+// The same task ending the same way again is one row with a count.
+const again = foldRepeats([failed, { ...failed, id: "x" }, { ...failed, id: "y", name: "Other" }]);
+assert.deepEqual(
+  again.map((r) => [r.id, r.times]),
+  [
+    [failed.id, 2],
+    ["y", 1],
+  ],
 );
 
 assert.equal(projectSessionsBadge(rows), "1 asking you");

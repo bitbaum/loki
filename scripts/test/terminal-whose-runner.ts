@@ -2,7 +2,7 @@
  * /terminal says whose cloud builder is off.
  *
  * QA's seat (2026-11-12) read "Cloud sessions are offline", and at 1366
- * "Cloud runner offline", while the fleet's runner was up. Presence is read
+ * "Loki Cloud offline", while the fleet's runner was up. Presence is read
  * per account (docs/architecture/private-builders.md): the seat's own cloud
  * builder was what was off. The words now say which: this account's own
  * builder, or a runner this account cannot see at all.
@@ -32,8 +32,8 @@ assert.match(
   /^Loki Cloud is not part of your account yet\./,
 );
 assert.match(EXECUTOR_COPY.terminal.cloudNotYoursHint, /Loki Desktop/);
-assert.doesNotMatch(EXECUTOR_COPY.terminal.cloudNotYoursHint, /offline|cloud runner/i);
-assert.doesNotMatch(EXECUTOR_COPY.builder.ownCloudOffline, /^Cloud runner offline$/);
+assert.doesNotMatch(EXECUTOR_COPY.terminal.cloudNotYoursHint, /offline/i);
+assert.doesNotMatch(EXECUTOR_COPY.builder.ownCloudOffline, /^Loki Cloud offline$/);
 
 const read = (p: string) => fs.readFileSync(p, "utf8");
 const presence = read("src/app/api/builder/presence/route.ts");

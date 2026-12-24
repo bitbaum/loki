@@ -4,7 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { SystemBlock, SystemBlockHeader } from "./SystemBlock";
 import { FetchErrorState } from "@/components/ui/fetch-error-state";
-import { getJson, postJson } from "@/lib/api/fetch";
+import { getJson, postJson, statusWords } from "@/lib/api/fetch";
 import { useFetch } from "@/hooks/use-fetch";
 import { REFRESH_CADENCE } from "@/config/refresh";
 
@@ -30,7 +30,7 @@ export function GlobalAutoContinueCard() {
     setMessage(null);
     try {
       const res = await postJson("/api/control/auto-continue", { all: true, enabled });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(statusWords(res.status));
       const json = await getJson<GlobalAutoContinue>("/api/control/auto-continue?all=1");
       setMessage(
         `${enabled ? "Carrying on in" : "Paused"} ${json.total} project${json.total === 1 ? "" : "s"}.`,

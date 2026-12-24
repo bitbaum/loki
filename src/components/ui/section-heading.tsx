@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * A section's heading — design reset rule 4
- * (docs/development/design-reset-2026-10.md): plain sentence case, 15px
- * semibold, the same ink as the content. Not letter-spaced capitals (that was
+ * (docs/development/design-reset-2026-10.md): plain sentence case, the
+ * section size (--text-section), the same ink as the content. Not letter-spaced capitals (that was
  * `ui-kicker`, which is now only for labels the size of a tag).
  *
  *   <SectionHeading title="Recently added" link={{ href: "/memory/all", label: "See all" }} />

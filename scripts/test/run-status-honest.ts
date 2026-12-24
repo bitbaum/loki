@@ -226,7 +226,7 @@ const open: RunTrackInput = {
   stalled: false,
   lastProgressAt: "2026-11-19T12:10:00Z",
   needsYou: "It is asking: permission to run a tool",
-  builderLabel: "the cloud runner",
+  builderLabel: "Loki Cloud",
   evidence: null,
   fix: null,
   liveUrl: null,

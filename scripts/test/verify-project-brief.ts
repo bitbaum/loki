@@ -39,7 +39,7 @@ TypeScript, Tailwind 4, Drizzle, Postgres 17. Currently in production at
 loki.orangecat.ch. Next step: make project profiles self-filling from
 free-form text and repos so the fleet always has full context.`;
 
-  const profile = await extractProjectProfile(project.name, brief);
+  const profile = await extractProjectProfile(project.userId, project.name, brief);
   console.log("extracted:", JSON.stringify(profile, null, 2));
 
   const applied = await applyProjectProfile(project.userId, project.id, profile);

@@ -14,9 +14,7 @@ window.fetch = async (input) => {
       ? { alerts: [] }
       : url.includes("/api/user-projects")
         ? []
-        : url.includes("/api/sessions/snapshot")
-          ? { sessions: [], projects: [], working: [] }
-          : null;
+        : null;
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 };
 const params = new URLSearchParams(window.location.search);

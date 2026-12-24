@@ -61,7 +61,7 @@ assert.equal(
   "Replaced by a newer request.",
 );
 // An unknown cause is never printed raw.
-assert.equal(said("ENOENT /var/x --flag"), "It failed — open it to see why.");
+assert.equal(said("ENOENT /var/x --flag"), "It failed. Open it to see why.");
 // Nothing technical leaks through for the known causes.
 for (const line of [said("x (pty) + injected, but Loki could not verify generation.")]) {
   assert.ok(!/pty|inject/i.test(line));

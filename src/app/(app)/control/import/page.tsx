@@ -57,7 +57,6 @@ export default function ImportFromGithubPage() {
   return (
     <NewProjectPage
       way="github"
-      subtitle="Choose the code you want Loki to look after"
       next={[
         "Each repository you choose becomes a project.",
         "Loki reads it, and the project opens with what it found.",
@@ -79,6 +78,7 @@ export default function ImportFromGithubPage() {
 
         <input
           type="search"
+          aria-label="Filter your repositories"
           placeholder="Filter by name or description…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}

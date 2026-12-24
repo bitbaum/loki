@@ -15,6 +15,8 @@
 import { claudeModelArg, defaultClaudeModel } from "@/lib/agents/claude-models";
 import { modelOfTool } from "@/lib/agents/model-family";
 import { taskNotResumeWords } from "@/lib/session-end";
+import { taskTitle } from "@/lib/task-title";
+import { UNTRUSTED_PREAMBLE } from "@/lib/feedback/untrusted";
 
 export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
 
@@ -123,6 +125,9 @@ export function sessionTitleFor(input: {
   };
   const given = clean(input.title);
   if (given) return given;
+  // A report from a site is named by what it asks for: its first line is what
+  // Loki tells the agent, the same sentence on every one of them.
+  if (input.request?.includes(UNTRUSTED_PREAMBLE)) return clean(taskTitle(input.request));
   // Loki's own words for resuming are not what a session is for (R36).
   const firstLine = taskNotResumeWords(input.request)
     ?.split("\n")

@@ -867,6 +867,7 @@ export async function POST(req: NextRequest) {
   // they were turned into does.
   if (request.intent === "custom" && request.customInstructions) {
     request.customInstructions = await foldAttachmentsIntoPrompt(
+      userId,
       request.customInstructions,
       dataOrResp.attachments,
     );

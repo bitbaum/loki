@@ -4,6 +4,8 @@
  *   GET   — the operator's list (never a token)
  *   POST  {email}       — invite one address: the link is MAILED, never
  *                          returned, so the raw token exists only in the mail
+ *   POST  {waitlist: n} — invite the n people who have waited longest;
+ *                          answers with counts, never an address
  *   PATCH {id, revoke}  — withdraw an unused invitation
  *
  * Operator only (lib/auth/operator.ts), from a person's own session (a ck_
@@ -13,20 +15,17 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
-import { createInvitation, listInvitations, revokeInvitation } from "@/db/queries/invitations";
+import { listInvitations, revokeInvitation } from "@/db/queries/invitations";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { isOperatorId, OPERATOR_ONLY_REFUSAL } from "@/lib/auth/operator";
-import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
-import {
-  INVITE_CREATE_LIMIT,
-  INVITE_RATE_WINDOW_MS,
-  SIGNUP_INVITE_TTL_HOURS,
-  inviteCreateRateKey,
-} from "@/lib/auth/signup-invites";
-import { appUrl, sendEmail, signupInviteTemplate } from "@/lib/email";
+import { INVITE_CREATE_LIMIT } from "@/lib/auth/signup-invites";
+import { inviteAddress, inviteFromWaitlist } from "@/lib/auth/invite-wave";
 import { isMailConfigured } from "@bitbaum/mail-kit";
 
-const InviteBody = z.object({ email: z.string().trim().toLowerCase().email() });
+const InviteBody = z.object({
+  email: z.string().trim().toLowerCase().email().optional(),
+  waitlist: z.number().int().min(1).max(INVITE_CREATE_LIMIT).optional(),
+});
 const RevokeBody = z.object({ id: z.string().uuid(), revoke: z.literal(true) });
 
 async function operatorOnly(): Promise<string | NextResponse> {
@@ -53,35 +52,22 @@ export async function POST(req: NextRequest) {
       { error: "Mail is not set up on this server, so an invitation cannot be sent." },
       { status: 503 },
     );
-  if (
-    !(await hitActionRateLimit(
-      inviteCreateRateKey(userId),
-      INVITE_CREATE_LIMIT,
-      INVITE_RATE_WINDOW_MS,
-    ))
-  )
-    return NextResponse.json(
-      { error: "That's a lot of invitations in one hour. Try again a little later." },
-      { status: 429 },
-    );
+  if (body.waitlist !== undefined)
+    return NextResponse.json(await inviteFromWaitlist(userId, body.waitlist), { status: 201 });
 
-  const { invitation, rawToken } = await createInvitation(userId, body.email);
-  const link = `${appUrl()}/invite/${rawToken}`;
-  try {
-    const { subject, html, text } = signupInviteTemplate({
-      inviteUrl: link,
-      expiresHours: SIGNUP_INVITE_TTL_HOURS,
-    });
-    await sendEmail(body.email, subject, html, text);
-  } catch {
-    // Not sent: the invitation must not stay usable by a link nobody has.
-    await revokeInvitation(invitation.id, userId).catch(() => false);
-    return NextResponse.json(
-      { error: "The invitation could not be sent. Nothing was kept; try again." },
-      { status: 502 },
-    );
-  }
-  return NextResponse.json(invitation, { status: 201 });
+  if (!body.email)
+    return NextResponse.json({ error: "An email address is required." }, { status: 400 });
+  const made = await inviteAddress(userId, body.email);
+  if (made.ok) return NextResponse.json(made.invitation, { status: 201 });
+  return made.reason === "too-many"
+    ? NextResponse.json(
+        { error: "That's a lot of invitations in one hour. Try again a little later." },
+        { status: 429 },
+      )
+    : NextResponse.json(
+        { error: "The invitation could not be sent. Nothing was kept; try again." },
+        { status: 502 },
+      );
 }
 
 export async function PATCH(req: NextRequest) {

@@ -14,6 +14,7 @@ import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { logDebug } from "@/db/queries/debug-logs";
 import { isSpeechConfigured, SERVER_VOICES, synthesizeSpeech, TtsError } from "@/lib/voice/tts";
+import { voiceRefusal } from "@/lib/voice/voice-allowance";
 import { ttsFailure, type TtsFailure } from "@/lib/voice/tts-failure";
 
 const Body = z.object({
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest) {
 
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
+  if (await voiceRefusal(userId, "speak")) return refused(ttsFailure("limit"), 429);
 
   try {
     const wav = await synthesizeSpeech(

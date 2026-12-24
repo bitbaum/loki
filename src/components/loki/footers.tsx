@@ -32,7 +32,7 @@ import {
 } from "@/lib/dispatch-card";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
 import { isBuilderChannel } from "@/lib/constants/statuses";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, statusWords } from "@/lib/api/fetch";
 import { RunTrack } from "@/components/projects/RunTrack";
 import { RunLook } from "@/components/projects/RunLook";
 import { FollowUpRows } from "./FollowUps";
@@ -190,7 +190,7 @@ export function DispatchFooter({
         skipped?: { reason: string }[];
       };
       if (!res.ok) {
-        setMoveError(body.error ?? `Could not move it (HTTP ${res.status})`);
+        setMoveError(body.error ?? statusWords(res.status));
         setMoved("idle");
         return;
       }
@@ -393,7 +393,7 @@ export function NeedsProjectPicker({
           onClick={() => onAnswerAnyway(pendingText)}
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Just answer — don’t run anything
+          Just answer, don’t run anything
         </button>
       )}
     </div>
@@ -453,7 +453,7 @@ export function RunOnProjectOffer({
       >
         <TerminalSquare className="h-3.5 w-3.5" aria-hidden="true" />
         {unknown
-          ? `No project called “${unknown}” — run this on another…`
+          ? `No project called “${unknown}”. Run this on another…`
           : "Run this on a project…"}
       </button>
       {open && <NeedsProjectPicker meta={{ ...meta, needsProject: true }} onPick={onPick} />}

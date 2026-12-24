@@ -32,7 +32,7 @@ export function SuggestionChips({
 }) {
   if (suggestions.length === 0 && !onExplain && !actions?.length) return null;
   return (
-    <ul className="ui-term-suggests" aria-label="Next steps — each one sends when chosen">
+    <ul className="ui-term-suggests" aria-label="Next steps: each one sends when chosen">
       {onExplain && (
         <li>
           <button
@@ -89,7 +89,7 @@ export function ReplySteps({
 }) {
   if (steps.length === 0) return null;
   return (
-    <ul className="ui-reply-steps" aria-label="Replies — each one sends when chosen">
+    <ul className="ui-reply-steps" aria-label="Replies: each one sends when chosen">
       {steps.map((s) => (
         <li key={s}>
           <button type="button" className="ui-reply-step" onClick={() => onPick(s)}>

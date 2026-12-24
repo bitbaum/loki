@@ -2,7 +2,7 @@ import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { stopWaitingOnStalledCommands } from "@/db/queries/pending-commands";
 import { closeRunUndelivered } from "@/db/queries/orchestration-runs";
-import { listWaitingStarts } from "@/db/queries/queue-wait";
+import { explainWaitingStarts } from "@/db/queries/queue-wait";
 
 // GET /api/control/stop-waiting
 // What there is to stop: the sessions and runs asked for that no computer has
@@ -11,7 +11,7 @@ export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return jsonError("Unauthorized", 401);
   return jsonOk(
-    { starts: await listWaitingStarts(userId) },
+    { starts: await explainWaitingStarts(userId) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

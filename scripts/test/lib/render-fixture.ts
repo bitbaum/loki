@@ -23,6 +23,8 @@ export type StageView = {
   theme: "dark" | "light";
   /** Text direction of the page; `rtl` checks the mirrored layout. */
   dir?: "ltr" | "rtl";
+  /** The reader's time zone; the machine's own when absent. */
+  timeZone?: string;
 };
 
 export type Stage = {
@@ -157,6 +159,7 @@ export async function openStage(input: {
         // Nothing moves while it is measured: a 44 px button inside a sheet
         // that is still sliding in reads as 43.99997 (two false alarms, 24 Dec).
         reducedMotion: input.moves ? "no-preference" : "reduce",
+        ...(view.timeZone ? { timezoneId: view.timeZone } : {}),
       });
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));

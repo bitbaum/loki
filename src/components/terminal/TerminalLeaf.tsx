@@ -1,5 +1,6 @@
 "use client";
 
+import { statusWords } from "@/lib/api/fetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Columns2, Rows2, X, Loader2, RotateCw } from "lucide-react";
 import { TerminalView } from "./TerminalView";
@@ -87,7 +88,7 @@ export function TerminalLeaf({
         if (!alive) return;
         if (!res.ok) {
           setState("error");
-          setError(body?.error ?? `Failed to start shell (HTTP ${res.status})`);
+          setError(body?.error ?? `The shell did not start. ${statusWords(res.status)}`);
           return;
         }
         provisionedRef.current = body.workspace.id as string;
@@ -189,7 +190,7 @@ export function TerminalLeaf({
                WHERE the silent shell is. */
             stalledHint={
               where
-                ? `Connected, but nothing has come back from ${shortPath(where, homeDir)} — the shell may not have started.`
+                ? `Connected, but nothing has come back from ${shortPath(where, homeDir)}. The shell may not have started.`
                 : undefined
             }
             className="h-full w-full"

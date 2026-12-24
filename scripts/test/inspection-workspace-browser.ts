@@ -91,6 +91,7 @@ async function main() {
         ],
       };
       const inputs: Array<Record<string, unknown>> = [];
+      const started: Array<{ mode: string; paths: string[] }> = [];
       const events: Array<Record<string, unknown>> = [
         {
           id: eventId,
@@ -116,11 +117,13 @@ async function main() {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith("/frame"))
           return route.fulfill({ contentType: "image/jpeg", body: image });
-        if (url.pathname === `/api/projects/${id}/reviews`)
+        if (url.pathname === `/api/projects/${id}/reviews`) {
+          started.push(route.request().postDataJSON());
           return route.fulfill({
             contentType: "application/json",
             body: JSON.stringify({ review }),
           });
+        }
         if (url.pathname === `/api/reviews/${reviewId}`) {
           if (route.request().method() === "POST") {
             const body = route.request().postDataJSON();
@@ -253,6 +256,10 @@ async function main() {
       await page.getByRole("button", { name: "Fix requested", exact: true }).waitFor();
       await page.getByRole("link", { name: "Watch the fix →" }).waitFor();
       await page.getByText("Review stopped · progress saved", { exact: true }).waitFor();
+      // The same walk again, on the page the fix was about (R11).
+      await page.getByRole("button", { name: "Look again after the fix" }).click();
+      await page.waitForTimeout(300);
+      assert.deepEqual(started.at(-1), { mode: "full", paths: ["/"] });
       assert.deepEqual(errors, []);
       await page.close();
       console.log(

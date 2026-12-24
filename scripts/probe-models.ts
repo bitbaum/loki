@@ -139,6 +139,7 @@ async function main() {
   for (const { provider, model } of chain) {
     try {
       const r = await analyzeImages({
+        payer: "loki",
         prompt: "What colour fills this image? Answer with one word.",
         images: [{ mimeType: "image/png", dataBase64: RED_2X2 }],
         maxTokens: 30,

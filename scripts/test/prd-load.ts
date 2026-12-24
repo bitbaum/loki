@@ -3,7 +3,7 @@
 // evidence is read, statuses follow it, and what cannot be read is said.
 // Run: npx tsx scripts/test/prd-load.ts
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { privateRootFor } from "@/lib/prd/private-root";
@@ -289,8 +289,8 @@ async function main() {
     assert.deepEqual(onMain, { state: "no-prd", batchBranch: "main" });
   }
 
-  // Two plans and none asked for: the one a session is building, else the one
-  // changed last (R48). Evidence comes from the repository for a private one too.
+  // Two plans of one size and none asked for: the one a session is building,
+  // else the one changed last (R48). Evidence comes from the repository for a private one too.
   clearPrdCache();
   {
     const root = mkdtempSync(join(tmpdir(), "prd-private-"));
@@ -351,6 +351,15 @@ async function main() {
     };
     const inWork = await loadPrdPage({ ...input, building: ["corner-shop"] });
     assert.equal(inWork.state === "ready" && inWork.data.slug, "corner-shop");
+    // A side plan never opens before the main one, also while it is built.
+    mkdirSync(join(root, "shop", "side-plan"));
+    writeFileSync(join(root, "shop", "side-plan", "PLAN-PRD.md"), "# Side plan\n\nNo items yet.\n");
+    utimesSync(join(root, "shop", "side-plan", "PLAN-PRD.md"), late, new Date("2027-07-01"));
+    clearPrdCache();
+    const main = await loadPrdPage({ ...input, building: ["side-plan"] });
+    assert.equal(main.state === "ready" && main.data.slug, "secret-plan");
+    rmSync(join(root, "shop", "side-plan"), { recursive: true });
+    clearPrdCache();
     // An earlier version is read whole; only one the plan's folder lists.
     const old = await loadPrdSections({
       ...input,

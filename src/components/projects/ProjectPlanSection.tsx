@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import { GoalEditor } from "./GoalEditor";
 import { AddAttrInline, AttrRow } from "./project-overview-helpers";
+import { Fold } from "@/components/ui/fold";
 import { GoalProgressBar } from "@/components/shared/GoalProgressBar";
 import { answer } from "@/lib/project-display";
 
@@ -39,80 +40,51 @@ export function ProjectPlanSection({
   );
   const doneCount = roadmap.filter((g) => (g.progress ?? 0) >= 100).length;
   const nextGoalId = roadmap.find((g) => (g.progress ?? 0) < 100)?.id ?? null;
+  const numbered = roadmap.map((goal, i) => ({ goal, n: i + 1 }));
+  const open = numbered.filter(({ goal }) => (goal.progress ?? 0) < 100);
+  const finished = numbered.filter(({ goal }) => (goal.progress ?? 0) >= 100);
 
   return (
     <section className="ui-project-section" aria-labelledby="project-plan-title">
       {/* The roadmap first. It was the last block on this tab, under an empty
           "Next action" and a "Completion contract" — the plan itself, the thing
           a person opens Plan to see, was the one part you had to scroll for.
-          Its heading is the section's: the tab already says "Plan". */}
+          Its heading ("Goals") is the page's; this line says how far it is. */}
       <section>
         <div className="ui-section-head">
-          <h2 id="project-plan-title" className="ui-project-section-title">
-            Roadmap
-            {roadmap.length > 0 && (
-              <span className="ml-2 font-normal text-text-tertiary">
-                {doneCount} of {roadmap.length} done
-              </span>
-            )}
-          </h2>
+          <h3 id="project-plan-title" className="ui-project-subhead">
+            {roadmap.length > 0 ? `${doneCount} of ${roadmap.length} done` : "The plan"}
+          </h3>
           <Link href="/goals" className="ui-section-link">
             Edit in Goals
           </Link>
         </div>
         {roadmap.length > 0 ? (
-          <ol className="divide-y divide-border-subtle">
-            {roadmap.map((goal, i) => {
-              const openMilestones = Array.isArray(goal.milestones)
-                ? goal.milestones.filter((milestone) => !milestone.done).slice(0, 3)
-                : [];
-              const done = (goal.progress ?? 0) >= 100;
-              return (
-                <li key={goal.id} className="py-4">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h4
-                      className={
-                        done
-                          ? "text-sm font-medium text-text-tertiary"
-                          : "text-sm font-medium text-text-primary"
-                      }
-                    >
-                      <span className="mr-2 tabular-nums text-text-muted">{i + 1}.</span>
+          <>
+            {/* What is still open is the plan; what is done is one tap away. */}
+            {open.length > 0 && (
+              <ol className="divide-y divide-border-subtle">
+                {open.map(({ goal, n }) => (
+                  <OpenGoal key={goal.id} goal={goal} n={n} isNext={goal.id === nextGoalId} />
+                ))}
+              </ol>
+            )}
+            {finished.length > 0 && (
+              <Fold title="Done" note={String(finished.length)}>
+                <ol className="space-y-2 text-sm text-text-secondary">
+                  {finished.map(({ goal, n }) => (
+                    <li key={goal.id}>
+                      <span className="mr-2 tabular-nums text-text-tertiary">{n}.</span>
                       {goal.title}
-                      {goal.id === nextGoalId && (
-                        <span className="ui-tag ui-tag-neutral ml-2 align-middle">Next</span>
-                      )}
-                    </h4>
-                    <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                      {done ? "Done" : `${goal.progress ?? 0}%`}
-                    </span>
-                  </div>
-                  {goal.description && !done && (
-                    <p className="mt-1 text-sm leading-relaxed text-text-secondary">
-                      {goal.description}
-                    </p>
-                  )}
-                  {!done && (
-                    <div className="mt-2">
-                      <GoalProgressBar value={goal.progress ?? 0} />
-                    </div>
-                  )}
-                  {openMilestones.length > 0 && (
-                    <ul className="mt-2 space-y-1 text-xs text-text-tertiary">
-                      {openMilestones.map((milestone) => (
-                        <li key={`${milestone.title}:${milestone.date ?? ""}`}>
-                          • {milestone.title}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+                    </li>
+                  ))}
+                </ol>
+              </Fold>
+            )}
+          </>
         ) : (
           <p className="py-4 text-sm text-text-muted">
-            No roadmap yet. Make it happen writes one from the brief.
+            No goals yet. “Make it happen” writes them from the brief.
           </p>
         )}
       </section>
@@ -181,5 +153,40 @@ export function ProjectPlanSection({
         </section>
       </div>
     </section>
+  );
+}
+
+function OpenGoal({ goal, n, isNext }: { goal: LinkedGoal; n: number; isNext: boolean }) {
+  const openMilestones = Array.isArray(goal.milestones)
+    ? goal.milestones.filter((milestone) => !milestone.done).slice(0, 3)
+    : [];
+  return (
+    <li className="py-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 className="text-base font-medium text-text-primary">
+          <span className="mr-2 tabular-nums text-text-tertiary">{n}.</span>
+          {goal.title}
+          {isNext && <span className="ui-tag ui-tag-neutral ml-2 align-middle">Next</span>}
+        </h4>
+        <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
+          {goal.progress ?? 0}%
+        </span>
+      </div>
+      {goal.description && (
+        <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-text-secondary">
+          {goal.description}
+        </p>
+      )}
+      <div className="mt-2">
+        <GoalProgressBar value={goal.progress ?? 0} />
+      </div>
+      {openMilestones.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-text-secondary">
+          {openMilestones.map((milestone) => (
+            <li key={`${milestone.title}:${milestone.date ?? ""}`}>{milestone.title}</li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

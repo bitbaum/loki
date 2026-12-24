@@ -149,7 +149,7 @@ async function main() {
           status: 409,
           body: {
             error:
-              "Loki will start this for you. Your request is saved — you do not need to do anything.",
+              "Loki will start this for you. Your request is saved. You do not need to do anything.",
             code: "queued-for-loki",
             label: "Queued for Loki",
           },

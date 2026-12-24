@@ -111,7 +111,7 @@ export function evaluateInviteAcceptance(
       ok: false,
       reason: "own",
       message:
-        "This is your project, so the link does nothing for you. Send it to the person you want to invite — it works once, for whoever opens it first.",
+        "This is your project, so the link does nothing for you. Send it to the person you want to invite. It works once, for whoever opens it first.",
     };
   // An open link: the first signed-in person may take it.
   if (invite.email === null) return { ok: true };

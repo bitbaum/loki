@@ -10,7 +10,16 @@ import { MESSAGE_MAX_CHARS, tooLongMessage } from "@/lib/message-length";
  * or (`waiting`) into the task it will start with. The words stay in the box
  * until they are taken.
  */
-export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: boolean }) {
+export function SteerBox({
+  tab,
+  channel = null,
+  waiting = false,
+}: {
+  tab: string;
+  /** The machine the session is on, when known. */
+  channel?: string | null;
+  waiting?: boolean;
+}) {
   const [text, setText] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -26,13 +35,13 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
     setError(null);
     const sending = waiting
       ? postJson("/api/control/chat-send", { tab, text: prompt })
-      : postJson("/api/control/tab-inject", { tab, prompt });
+      : postJson("/api/control/tab-inject", { tab, prompt, ...(channel ? { channel } : {}) });
     sending
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { error?: string; blocked?: boolean };
         if (!res.ok) throw new Error(body.error ?? "That was not sent. Try again.");
         if (body.blocked)
-          throw new Error("Someone is typing in that session — try again in a moment.");
+          throw new Error("Someone is typing in that session. Try again in a moment.");
         setText("");
         setState("sent");
       })
@@ -61,7 +70,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
           placeholder={
             waiting
               ? "Add something before it starts"
-              : "Tell it something — “make the header green”"
+              : "Tell it something: “make the header green”"
           }
           aria-label={waiting ? "Add to the task before it starts" : "Tell the agent something"}
           className="ui-watch-steer-input"
@@ -81,7 +90,7 @@ export function SteerBox({ tab, waiting = false }: { tab: string; waiting?: bool
       </form>
       {state === "sent" && (
         <p className="text-xs text-text-secondary">
-          {waiting ? "Added — it starts with this." : "Sent — it reads it at its next step."}
+          {waiting ? "Added. It starts with this." : "Sent. It reads it at its next step."}
         </p>
       )}
       {error && (

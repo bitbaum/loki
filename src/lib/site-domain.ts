@@ -130,7 +130,7 @@ export function dnsVerdict(
     return {
       ready: false,
       reason: "ipv6-elsewhere",
-      detail: `${domain} also has an IPv6 (AAAA) record pointing elsewhere (${stray6.join(", ")}). Remove it — the certificate check would go there.`,
+      detail: `${domain} also has an IPv6 (AAAA) record pointing elsewhere (${stray6.join(", ")}). Remove it. The certificate check would go there.`,
     };
   }
   return { ready: true };

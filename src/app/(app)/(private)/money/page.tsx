@@ -86,7 +86,7 @@ export default async function MoneyPage() {
   const isFounder = isOperatorUser(viewer);
 
   return (
-    <PageLayout title="Money" maxWidth="max-w-2xl" action={<NewSubscriptionButton />}>
+    <PageLayout title="Money" action={<NewSubscriptionButton />}>
       {visibleSubs.length === 0 && cancelledSubs.length === 0 ? (
         <EmptyState
           icon={CreditCard}

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { removeAttr, setAttr } from "@/lib/api/attrs";
 import { patchJson } from "@/lib/api/fetch";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { datedNote } from "@/lib/context-packet/dated";
 import { staleCountWords, type StaleField } from "@/lib/context-packet/stale-fields";
 
 /**
@@ -16,10 +18,14 @@ import { staleCountWords, type StaleField } from "@/lib/context-packet/stale-fie
 export function ProjectStaleFields({
   projectId,
   fields,
+  now,
 }: {
   projectId: string;
   fields: StaleField[];
+  /** The clock the fields were judged against. */
+  now: number;
 }) {
+  const timeZone = useSessionTimeZone();
   const router = useRouter();
   const base = `/api/projects/${projectId}`;
   // Decided here and now, before the page's own data catches up.
@@ -129,7 +135,7 @@ export function ProjectStaleFields({
         {shown.map((field) => (
           <li key={field.key} className="ui-stale-item">
             <p className="ui-stale-label">
-              {field.label} <span>{field.note}</span>
+              {field.label} <span>{datedNote(field.dated, now, timeZone)}</span>
             </p>
             {editing === field.key ? (
               <>

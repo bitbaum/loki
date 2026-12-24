@@ -31,6 +31,12 @@ export function lokiPlanKeys(env: NodeJS.ProcessEnv = process.env): PlanKeyConfi
   return { managementKey: env[MANAGEMENT_KEY_VAR], app: "loki" };
 }
 
+/** Why a pass got no key: the vendor's reasons, and Loki's own. */
+export type EngineOutcome =
+  | PlanKeyOutcome
+  /** The prepaid balance does not cover this pass on top of those already sold. */
+  | { ok: false; reason: "underfunded"; detail: string };
+
 type Create = (input: {
   userId: string;
   grantId: string;
@@ -57,16 +63,26 @@ export async function grantPlanEngine(
     store?: (userId: string, key: string) => Promise<void>;
     /** USD still unspent on the live plan key: an early renewal keeps what was paid for. */
     leftover?: (userId: string) => Promise<number>;
+    /** Is there prepaid balance for `usd` on top of every live plan key? */
+    funded?: (usd: number) => Promise<boolean>;
     /** After a key is made: warn when engine time sold exceeds the prepaid balance. */
     checkFunding?: () => Promise<void>;
   } = {},
-): Promise<PlanKeyOutcome> {
+): Promise<EngineOutcome> {
   const create = deps.create ?? createDefault;
   const retire = deps.retire ?? retireDefault;
   const store = deps.store ?? storePlanKey;
   const leftover = deps.leftover ?? leftoverOnPlanKey;
   const checkFunding = deps.checkFunding ?? warnIfUnderfunded;
   const included = planEngineUsd(input.plan);
+  // What was left on the old key is already among the promises; only the new
+  // time needs new money. Asked first: a key beyond the balance would run dry
+  // for whoever spends last, not for this person.
+  if (included > 0 && !(await (deps.funded ?? planEngineFunded)(included).catch(() => false))) {
+    const detail = `The prepaid AI balance does not cover another $${included}.`;
+    console.error(`[plan-engine] no engine key for ${input.userId}: ${detail}`);
+    return { ok: false, reason: "underfunded", detail };
+  }
   // Carried only onto a plan that includes engine time: a pass with none gets no key at all.
   const carried = included > 0 ? await leftover(input.userId).catch(() => 0) : 0;
   const made = await create({
@@ -97,6 +113,35 @@ export async function grantPlanEngine(
   if ("error" in old) console.error(`[plan-engine] older keys not retired: ${old.error}`);
   await checkFunding().catch(() => undefined);
   return made;
+}
+
+/**
+ * Does the prepaid balance cover `usd` more, on top of what every live plan
+ * key may still spend? A balance that cannot be read is a no: selling against
+ * an unknown balance is how a buyer ends up with a key that is refused.
+ * Without a management key there is nothing to check here; the grant itself
+ * then answers "not configured".
+ */
+export async function planEngineFunded(usd: number): Promise<boolean> {
+  const cfg = lokiPlanKeys();
+  if (!cfg.managementKey?.trim()) return true;
+  const f = await planFunding(cfg);
+  if ("error" in f) return false;
+  return f.balanceUsd - f.promisedUsd >= usd;
+}
+
+const SELLABLE_FOR_MS = 5 * 60_000;
+const sellable = new Map<Plan, { ok: boolean; at: number }>();
+
+/** May this plan be sold right now: can the AI time it includes be given? */
+export async function planCanBeDelivered(plan: Plan, now = Date.now()): Promise<boolean> {
+  const usd = planEngineUsd(plan);
+  if (usd <= 0) return true;
+  const known = sellable.get(plan);
+  if (known && now - known.at < SELLABLE_FOR_MS) return known.ok;
+  const ok = Boolean(lokiPlanKeys().managementKey?.trim()) && (await planEngineFunded(usd));
+  sellable.set(plan, { ok, at: now });
+  return ok;
 }
 
 /** A pass lapsed: no plan key stays live, and the provider row goes. */

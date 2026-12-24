@@ -40,7 +40,7 @@ const noKey: ProviderFacts = {
   ...base,
   kind: "gateway",
   auth: "none",
-  nextAction: "add OPENROUTER_API_KEY to the cloud runner's env (/opt/loki/runner/.env)",
+  nextAction: "add OPENROUTER_API_KEY to Loki Cloud's env (/opt/loki/runner/.env)",
 };
 check(
   "no key on cloud names no env var",

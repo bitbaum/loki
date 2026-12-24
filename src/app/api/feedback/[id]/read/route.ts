@@ -52,6 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }),
       {
         feature: "feedback-read",
+        payer: "caller-books",
         systemPrompt: READ_SYSTEM,
         maxTokens: 500,
         temperature: 0.2,

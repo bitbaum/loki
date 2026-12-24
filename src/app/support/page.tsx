@@ -7,7 +7,7 @@ import { INVESTOR_DETAILS } from "@/config/marketing-content";
 export const metadata = {
   title: "Support",
   description:
-    "Get help with Loki — the docs, a report from any page, email — or fund the work directly.",
+    "Get help with Loki (the docs, a report from any page, email) or fund the work directly.",
 };
 
 // The nav says "Support", so getting help comes first. Funding the work is a

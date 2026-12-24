@@ -120,7 +120,6 @@ export function EventsList({
   return (
     <PageLayout
       title="Events"
-      subtitle="Deadlines and opportunities."
       action={
         <NewEventButton onCreated={onCreated} existingTypes={kinds} triggerLabel="Add an event" />
       }

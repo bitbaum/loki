@@ -40,7 +40,7 @@ export function PreviewShareCard({
     `Here is the new version of ${name}: ${previewUrl}`,
     code ? `Access code: ${code}` : null,
     tourUrl ? `Before and after, page by page: ${tourUrl}` : null,
-    "Tell me what you think — you can leave notes right on the page.",
+    "Tell me what you think. You can leave notes right on the page.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -52,7 +52,7 @@ export function PreviewShareCard({
         <div className="min-w-0 flex-1 space-y-1">
           <p className="font-medium text-text-primary">A private link, ready to show</p>
           <p className="text-sm text-text-secondary">
-            No repository and nothing public yet — the client opens this link
+            No repository and nothing public yet. The client opens this link.
             {code ? " with the code" : ""}, sees the new version and leaves notes on it. Their notes
             come to you. To let them make changes themselves, invite them as Client.
           </p>
@@ -83,7 +83,7 @@ export function PreviewShareCard({
           ) : (
             <Copy className="h-4 w-4" aria-hidden />
           )}
-          {copied ? "Copied — paste it to them" : "Copy message for your client"}
+          {copied ? "Copied. Paste it to them." : "Copy message for your client"}
         </button>
         <a href={`/projects/${projectId}#people`} className="ui-btn-secondary min-h-11">
           <UserPlus className="h-4 w-4" aria-hidden /> Invite them as Client

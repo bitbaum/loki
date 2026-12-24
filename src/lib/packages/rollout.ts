@@ -156,5 +156,5 @@ export function buildRollout(input: {
 export function redFlag(row: Pick<RolloutRow, "version" | "red">): string | null {
   const n = row.red.length;
   if (n === 0) return null;
-  return `Red in ${n} ${n === 1 ? "project" : "projects"} — ${n === 1 ? "its" : "their"} tests fail on v${row.version}`;
+  return `Red in ${n} ${n === 1 ? "project" : "projects"}: ${n === 1 ? "its" : "their"} tests fail on v${row.version}`;
 }

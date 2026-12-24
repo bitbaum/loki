@@ -137,6 +137,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       walkthrough,
       liveUrl: up?.liveUrl ?? null,
       tab: ownerView ? tab : undefined,
+      // The machine it runs on, so a message goes to this session and not to
+      // one of the same name elsewhere.
+      channel: ownerView
+        ? (loaded.snap?.builderChannel ?? run.payload?.oneOffChannel ?? null)
+        : undefined,
       provider: {
         current: run.adapter,
         currentLabel: provider,

@@ -548,7 +548,7 @@ export function buildInFlight(input: {
       id: "behind",
       kind: "behind",
       headline: `${plural(behindItems.length, "site")} run${behindItems.length === 1 ? "s" : ""} older code than main.`,
-      because: "What was merged has not reached the server yet — merged is not live.",
+      because: "What was merged has not reached the server yet. Merged is not live.",
       itemIds: behindItems.map((i) => i.id),
       unblocks: behindItems.length,
       action: { type: "filter", lane: "merged", label: "Show them" },
@@ -602,7 +602,7 @@ export function buildInFlight(input: {
       ...(input.gaps ?? []),
       ...(staleRecords.length
         ? [
-            `${staleRecords.join(", ")}: GitHub's last deployment record is older than the last changes on main. Either deploys stopped, or they no longer record there — the site itself can settle it by publishing /.well-known/fleet-release.json.`,
+            `${staleRecords.join(", ")}: GitHub's last deployment record is older than the last changes on main. Either deploys stopped, or they no longer record there. The site itself can settle it by publishing /.well-known/fleet-release.json.`,
           ]
         : []),
       ...(unplaced.length

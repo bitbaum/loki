@@ -747,7 +747,7 @@ async function main() {
       ],
       [1, 1, 1, 1, 1, 1],
     );
-    assert.equal(redFlag(v030), "Red in 1 project — its tests fail on v0.3.0");
+    assert.equal(redFlag(v030), "Red in 1 project: its tests fail on v0.3.0");
     assert.equal(v030.red[0]!.prUrl, "https://github.com/bitbaum/b/pull/5");
     const v022 = rows[1]!;
     assert.deepEqual([v022.counts.on, v022.counts.newer, v022.counts.behind], [3, 1, 1]);
@@ -789,7 +789,7 @@ async function main() {
       const owner = withRouter(
         createElement(PackageRollout, { slug: "searchkit", rows, owner: true }),
       );
-      assert.match(owner, /Red in 2 projects — their tests fail on v0\.3\.0/);
+      assert.match(owner, /Red in 2 projects: their tests fail on v0\.3\.0/);
       assert.match(owner, /bitbaum\/c\/pull\/6/);
       assert.match(owner, /Paused by the package owner/);
       assert.match(owner, /Resume v0\.3\.0/);

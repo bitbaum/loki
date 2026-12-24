@@ -1,7 +1,7 @@
 /**
  * The auth canary only fails a run on THIS run's evidence.
  *
- * 2026-11-12: a fresh `solon` tab on the cloud runner was failed as "claude is
+ * 2026-11-12: a fresh `solon` tab on Loki Cloud was failed as "claude is
  * not authenticated" because the newest Claude transcript in that folder was a
  * two-day-old session ending "Please run /login". A Grok run a minute later was
  * failed with the same Claude text, because the canary read Claude's folder for

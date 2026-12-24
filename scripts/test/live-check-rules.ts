@@ -93,6 +93,8 @@ const view = controlView({
   inbox: [
     { id: "a", group: "x", who: "Shop", text: "t", at: at(1), action: "Open", href: "/a" },
     { id: "b", group: "x", who: "Other", text: "t", at: at(1), action: "Open", href: "/b" },
+    // Loki about the account, on a project that is called Loki too.
+    { id: "c", who: "Shop", account: true, text: "t", at: at(1), action: "Open", href: "/c" },
   ] as unknown as Parameters<typeof controlView>[0]["inbox"],
   plan: { phases: [{ items: [item, second, open] }], queue: [] } as unknown as PrdPageData,
   checks: [check({ ok: false, notes: ["Broken."], at: at(13) }), check({ item: "R2" })],

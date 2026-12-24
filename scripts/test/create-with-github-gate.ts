@@ -185,7 +185,7 @@ async function main() {
     "kickoff provision: a NEW repo never gets the org token by 'Loki keeps it'; rate-limited",
     () => {
       const src = readFileSync("src/lib/kickoff/steps.ts", "utf8");
-      assert.match(src, /lokiKept:\s*gitUrlBefore !== null &&/);
+      assert.match(src, /lokiKept: lokiKeepsRepo\(gitUrlBefore, upBefore\)/);
       const limit = src.indexOf("hitActionRateLimit(repoCreateKey(userId)");
       const create = src.indexOf("await provisionGithubRepo(token");
       assert.ok(limit > 0 && limit < create, "the limit is checked before the repository is made");
@@ -193,13 +193,16 @@ async function main() {
   );
 
   await check("org token: a non-operator gets it only for a repo Loki already keeps", async () => {
-    const { mayUseOrgToken, lokiKeepsCode } = await import("@/lib/github-org-token");
+    const { mayUseOrgToken, lokiKeepsRepo } = await import("@/lib/github-org-token");
     // What provisionStep now passes for a project with no repository yet.
     const newRepoScope = { lokiKept: false };
     assert.equal(mayUseOrgToken(false, newRepoScope), false, "tenant: own GitHub or nothing");
     assert.equal(mayUseOrgToken(true, newRepoScope), true, "operator: entitled");
     const kept = {
-      lokiKept: lokiKeepsCode({ gitUrl: "https://github.com/org/x", codeCustody: "loki" }),
+      lokiKept: lokiKeepsRepo("https://github.com/org/x", {
+        gitUrl: "https://github.com/org/x",
+        codeCustody: "loki",
+      }),
     };
     assert.equal(mayUseOrgToken(false, kept), true, "acting on a repo Loki keeps is unchanged");
   });

@@ -12,7 +12,7 @@ import { longDate } from "@/lib/dates";
 export const metadata = {
   title: "Compare",
   description:
-    "How Loki sits next to Claude Code, Codex, Cursor, Copilot, Devin, Lovable, Replit, v0 and open agents — where the work runs, how you hand it over, and what goes online.",
+    "How Loki sits next to Claude Code, Codex, Cursor, Copilot, Devin, Lovable, Replit, v0 and open agents: where the work runs, how you hand it over, and what goes online.",
 };
 
 const COLUMNS = [
@@ -27,7 +27,7 @@ export default function ComparePage() {
   return (
     <PublicPage
       title={<>Loki runs the agents. It isn&rsquo;t one.</>}
-      lede="Most tools on this page are a single company’s AI that writes code, or a website builder with its own hosting. Loki is the place where those agents do your work — from a description to a site that is online and keeps improving."
+      lede="Most tools on this page are a single company’s AI that writes code, or a website builder with its own hosting. Loki is the place where those agents do your work: from a description to a site that is online and keeps improving."
       after={<FinalCta />}
     >
       <section id="difference" data-stack>
@@ -44,7 +44,7 @@ export default function ComparePage() {
       <section id="side-by-side" data-stack>
         <h2>Side by side</h2>
         <p className="ui-public-meta">
-          As of {longDate(COMPARE_CHECKED_ON)}, from each company&rsquo;s own pages (linked). “—”
+          As of {longDate(COMPARE_CHECKED_ON)}, from each company&rsquo;s own pages (linked). “: ”
           means their page does not say. Prices change too often to list.
         </p>
         <div className="ui-public-compare-wrap" data-wide>

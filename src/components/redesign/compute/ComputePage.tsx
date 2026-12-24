@@ -137,7 +137,6 @@ export function ComputePage() {
     <PageLayout
       title={C.title}
       // What runs is the first line of "Right now", not said twice.
-      subtitle={empty ? "The computers your work runs on." : undefined}
       action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
     >
       {empty ? (

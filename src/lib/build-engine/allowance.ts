@@ -37,6 +37,9 @@ export type BuildAllowanceInput = {
   account: { plan: Plan; planStatus: PlanStatus | null; planExpiresAt: Date | null };
   /** Welcome builds this account has run, ever. */
   welcomeUsed: number;
+  /** Somebody answers for this account: a confirmed address, or an OrangeCat
+   *  sign-in. Without it, welcome builds would be there for any made-up one. */
+  confirmed: boolean;
   /** Is a free model, on a key that cannot spend, there to run them on? */
   free: FreeBuildEngine["state"];
   /** The account holds its plan's own key, capped at what the pass includes. */
@@ -80,13 +83,15 @@ export function buildAllowance(input: BuildAllowanceInput): BuildAllowance {
 
   if (planLeft > 0 && !capReached)
     return { engine: RUN_ENGINE.LOKI_PLAN, welcomeLeft, planLeft, reason: null };
-  if (welcomeLeft > 0 && input.free === "ready")
+  if (welcomeLeft > 0 && input.confirmed && input.free === "ready")
     return { engine: RUN_ENGINE.FREE_WELCOME, welcomeLeft, planLeft, reason: null };
 
   const reason = (): string => {
     if (planLeft > 0) return LOKI_KEY_CAP_REACHED_MESSAGE;
     if (subscriber && !input.planKey)
       return `Your plan has no AI time for builds on it. ${OWN_WAY}.`;
+    if (welcomeLeft > 0 && !input.confirmed)
+      return `Confirm your email address first: the link is in the mail Loki sent you. Then your welcome builds can start. ${OWN_WAY} to start now.`;
     if (welcomeLeft > 0 && input.free === "unknown")
       return `The free models could not be checked just now, so nothing was started. Try again in a minute. ${OWN_WAY} to start now.`;
     if (welcomeLeft > 0)

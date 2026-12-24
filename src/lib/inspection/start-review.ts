@@ -32,7 +32,7 @@ export async function queueReviewWorker(input: {
   if (!channel) {
     throw new Error(
       access?.cloudBuilderAllowed
-        ? "The Loki Cloud runner is not answering, so the review cannot start. Try again when Compute shows the runner online."
+        ? "Loki Cloud is not answering, so the review cannot start. Try again when Compute shows the runner online."
         : "No builder is online to open the review browser. Connect a machine or wait for Loki Cloud.",
     );
   }

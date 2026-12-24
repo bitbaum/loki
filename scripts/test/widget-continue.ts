@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { continueUrl, HANDOFF_MAX, handoffText } from "../../widget/continue";
 import type { ThreadItem } from "../../widget/thread";
-import { CONTINUE_TEXT_MAX, CONTINUE_VIEWS, continueHref } from "@/lib/widget/continue";
+import { CONTINUE_TEXT_MAX, CONTINUE_VIEWS, continueHref, walkHref } from "@/lib/widget/continue";
 
 const page = {
   title: "Im Treppehuus — Wo Sie s bruuched · Heidi",
@@ -108,7 +108,13 @@ const page = {
 }
 
 // ---- where it lands, inside Loki ----
-assert.deepEqual([...CONTINUE_VIEWS], ["chat", "terminal"]);
+assert.deepEqual([...CONTINUE_VIEWS], ["chat", "terminal", "walk"]);
+assert.equal(
+  walkHref("p1", "https://heidi.test/gsw/situations?x=1#a"),
+  "/projects/p1/review?page=%2Fgsw%2Fsituations",
+  "the walk opens on the page the person was on",
+);
+assert.equal(walkHref("p1", "not an address"), "/projects/p1/review");
 assert.ok(CONTINUE_TEXT_MAX >= HANDOFF_MAX, "the route accepts what the widget sends");
 assert.equal(continueHref("Heidi", "chat", "Me: hello"), "/loki?project=Heidi&q=Me%3A%20hello");
 assert.equal(continueHref("Heidi", "chat", "  "), "/loki?project=Heidi", "nothing to prefill");
@@ -153,13 +159,19 @@ assert.match(
 assert.match(route, /ownerReturnUrl\(/, "a stranger goes back to the site they came from");
 assert.match(route, /OWNER_DENIED_HASH/, "— with a word about why");
 assert.match(route, /getWidgetProjectKey\(/, "the token becomes a project here, not in the widget");
-assert.match(route, /continueHref\(key, view, text\)/);
+assert.match(route, /continueHref\(key, view === "walk" \? "chat" : view, text\)/);
+assert.match(
+  route,
+  /view === "walk" && access\.ownerUserId === userId/,
+  "the review page is the owner's: nobody else is sent to it",
+);
 
 // ---- the widget side ----
 const row = readFileSync("widget/continue-row.ts", "utf8");
 assert.match(row, /"Continue in Loki"/, "the row exists");
 assert.match(row, /"Chat →"/);
 assert.match(row, /"Terminal →"/);
+assert.match(row, /"Let Loki walk it →"/);
 assert.match(
   row,
   /This is my site — continue in Loki →/,

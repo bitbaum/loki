@@ -17,22 +17,16 @@ const WAYS = [
  */
 export function NewProjectPage({
   way,
-  subtitle,
   next,
   children,
 }: {
   way: (typeof WAYS)[number]["id"];
-  subtitle: string;
   /** What Loki does then, one step a line. */
   next: readonly React.ReactNode[];
   children: React.ReactNode;
 }) {
   return (
-    <PageLayout
-      title="New project"
-      subtitle={subtitle}
-      back={{ href: NAV.projects.href, label: NAV.projects.label }}
-    >
+    <PageLayout title="New project" back={{ href: NAV.projects.href, label: NAV.projects.label }}>
       <nav aria-label="Ways to start a project" className="ui-project-tabs">
         {WAYS.map((w) => (
           <Link

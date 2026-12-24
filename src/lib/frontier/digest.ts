@@ -94,6 +94,7 @@ export async function generateFrontierDigest(
   try {
     const completion = await callTextDetailed(buildUserPrompt(candidates), {
       feature: "frontier-digest",
+      payer: "loki",
       systemPrompt: SYSTEM_PROMPT,
       maxTokens: 1100,
       temperature: 0.3,

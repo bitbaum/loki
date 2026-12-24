@@ -35,7 +35,7 @@ export function AddAttrInline({
       if (!presetKey) setKey("");
       onSaved();
     } catch {
-      setError("Failed to save — try again");
+      setError("Failed to save. Try again.");
     } finally {
       setSaving(false);
     }

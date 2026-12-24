@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   if (runnerChannel === "cloud" && !shell) {
     const access = await getExecutionAccess(userId);
     if (!access.cloudBuilderAllowed) {
-      return new Response(JSON.stringify({ error: "Cloud runner is private for this account." }), {
+      return new Response(JSON.stringify({ error: "Loki Cloud is private for this account." }), {
         status: 403,
         headers: { "Content-Type": "application/json" },
       });
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest) {
   if (channel === "cloud" && !isShellTab(tab)) {
     const access = await getExecutionAccess(userId);
     if (!access.cloudBuilderAllowed) {
-      return jsonError("Cloud runner is private for this account.", 403);
+      return jsonError("Loki Cloud is private for this account.", 403);
     }
   }
   await publishFastLaneEvent({

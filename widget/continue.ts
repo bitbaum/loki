@@ -21,7 +21,7 @@ import type { ThreadItem } from "./thread";
 export const HANDOFF_MAX = 1800;
 const LOKI_TURN_MAX = 280;
 
-export type ContinueView = "chat" | "terminal";
+export type ContinueView = "chat" | "terminal" | "walk";
 
 function line(item: ThreadItem): string {
   const clip = (t: string) => (t.length > LOKI_TURN_MAX ? `${t.slice(0, LOKI_TURN_MAX - 1)}…` : t);

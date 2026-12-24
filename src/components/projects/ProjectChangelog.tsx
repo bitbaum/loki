@@ -59,46 +59,41 @@ export function ProjectChangelog({
       </p>
     );
   }
+  const row = (entry: (typeof entries)[number]) => {
+    const body = (
+      <>
+        <span className="ui-pchange-when">{DAY.format(new Date(entry.at))}</span>
+        <span className="ui-pchange-text">
+          {entry.text}
+          {planHref && entry.items.length > 0 && (
+            <a href={planHref} className="ui-section-link ml-2">
+              {entry.items.join(", ")}
+            </a>
+          )}
+        </span>
+        {entry.by && <span className="ui-pchange-by">{entry.by}</span>}
+      </>
+    );
+    return (
+      <li key={entry.key} id={entry.pr ? changeAnchor(entry.pr) : undefined}>
+        {entry.runId && runHref ? (
+          <Link href={runHref(entry.runId)} className="ui-pchange-row hover:bg-surface-raised">
+            {body}
+          </Link>
+        ) : (
+          <div className="ui-pchange-row">{body}</div>
+        )}
+      </li>
+    );
+  };
   return (
-    <>
-      <ul className="ui-pchange">
-        {entries.map((entry) => {
-          const body = (
-            <>
-              <span className="ui-pchange-when">{DAY.format(new Date(entry.at))}</span>
-              <span className="ui-pchange-text">
-                {entry.text}
-                {planHref && entry.items.length > 0 && (
-                  <a href={planHref} className="ui-section-link ml-2">
-                    {entry.items.join(", ")}
-                  </a>
-                )}
-              </span>
-              {entry.by && <span className="ui-pchange-by">{entry.by}</span>}
-            </>
-          );
-          return (
-            <li key={entry.key} id={entry.pr ? changeAnchor(entry.pr) : undefined}>
-              {entry.runId && runHref ? (
-                <Link
-                  href={runHref(entry.runId)}
-                  className="ui-pchange-row hover:bg-surface-raised"
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className="ui-pchange-row">{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+    <div className="space-y-3">
+      <ul className="ui-pchange">{entries.map(row)}</ul>
       {more > 0 && (
-        <p className="mt-2 text-xs text-text-tertiary">
-          {more} earlier {more === 1 ? "change" : "changes"} not shown. Everything that happened is
-          on the Sessions tab.
+        <p className="text-xs text-text-tertiary">
+          {more} earlier. Everything that happened is on the Sessions tab.
         </p>
       )}
-    </>
+    </div>
   );
 }

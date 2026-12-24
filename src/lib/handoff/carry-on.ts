@@ -2,7 +2,8 @@
  * "Use another AI tool or computer" on an ended session: the person's own
  * version of the handoff Loki does when a tool runs out (lib/handoff/run).
  * The machine that has the session's folder starts the next tool in it, with a
- * note of where things stood; another machine goes on from what was pushed.
+ * note of where things stood; another machine gets the work sent to it, or goes
+ * on from what was pushed when the first one is off.
  */
 import { getUserPreferences } from "@/db/queries/user-preferences";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -11,7 +12,7 @@ import { savedProviderOrder } from "@/lib/provider-switch";
 import { baseProjectKey } from "@/lib/run-tab";
 import { findSession } from "@/lib/session-index-load";
 import { handoffOptions, type HandoffMachine, type HandoffTarget } from "./plan";
-import { projectDirOn, startHandoff } from "./run";
+import { canSendWork, projectDirOn, startHandoff } from "./run";
 
 type Refused = { ok: false; status: 404 | 409; error: string };
 
@@ -40,7 +41,7 @@ export async function carryOnOptions(
 ): Promise<{ ok: true; options: HandoffTarget[] } | Refused> {
   const session = await endedSession(userId, tab);
   if (!session.ok) return session;
-  const [{ machines }, projects, prefs] = await Promise.all([
+  const [{ machines, snapshots }, projects, prefs] = await Promise.all([
     loadLaunchMachines(userId),
     getUserProjects(userId),
     getUserPreferences(userId).catch(() => null),
@@ -55,7 +56,17 @@ export async function carryOnOptions(
     order: savedProviderOrder(prefs?.agentOrder),
     sameTool: true,
   });
-  return { ok: true, options: options.map((o) => o.target) };
+  const sends =
+    project !== undefined &&
+    canSendWork(
+      project,
+      machines.find((m) => m.id === session.machine)?.online,
+      snapshots.find((s) => s.channel === session.machine),
+    );
+  return {
+    ok: true,
+    options: options.map((o) => (o.target.moves ? { ...o.target, sends } : o.target)),
+  };
 }
 
 export async function carryOn(

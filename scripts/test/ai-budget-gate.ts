@@ -175,7 +175,7 @@ async function main() {
     // "so everyone gets a turn" is the difference between a reason a person
     // accepts and an unexplained refusal that reads as breakage.
     assert(/through the day/i.test(v.message), `message does not explain the wait: ${v.message}`);
-    assert(/the next one is ready at \d\d:\d\d/.test(v.message), `no clock time: ${v.message}`);
+    assert(/The next one is ready at \d\d:\d\d/.test(v.message), `no clock time: ${v.message}`);
     assert(!/share|budget|tops up/i.test(v.message), `jargon in the refusal: ${v.message}`);
   });
 
@@ -196,7 +196,7 @@ async function main() {
     if (v.allowed) return;
     assert(v.retryAfterSeconds === undefined, "offered a retry that cannot succeed today");
     assert(
-      /full again tomorrow at 02:00 \(midnight UTC\)/.test(v.message),
+      /Full again tomorrow at 02:00 \(midnight UTC\)/.test(v.message),
       `message must say when it starts over, on the person's clock: ${v.message}`,
     );
   });

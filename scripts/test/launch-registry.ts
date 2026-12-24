@@ -8,7 +8,8 @@ import { join } from "path";
 import { PROVIDERS, sessionToolSpecs } from "@/lib/agents/provider-specs";
 import { LAUNCH_TOOLS, pickLaunchTool, AUTO_MODEL_LABEL } from "@/lib/agents/launch-registry";
 import { launchToolState, launchToolsForMachine } from "@/lib/agents/launch-tool-state";
-import { recommendLaunch, buildLaunchMachine } from "@/lib/agents/launch-options";
+import { buildLaunchMachine } from "@/lib/agents/launch-options";
+import { recommendLaunch } from "@/lib/agents/launch-recommend";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { parkedNote, parkedWords } from "@/lib/agents/turned-off";
@@ -77,16 +78,16 @@ check("Grok is last and marked last resort", () => {
 check("Grok is never preselected", () => {
   const onlyGrok = pickLaunchTool(
     [
-      { id: "claude", ready: false },
-      { id: "grok", ready: true, lastResort: true },
+      { id: "claude", startable: false },
+      { id: "grok", startable: true, lastResort: true },
     ],
     "grok",
   );
   assert(onlyGrok === "", `expected no auto pick, got ${onlyGrok}`);
   const withClaude = pickLaunchTool(
     [
-      { id: "claude", ready: true },
-      { id: "grok", ready: true, lastResort: true },
+      { id: "claude", startable: true },
+      { id: "grok", startable: true, lastResort: true },
     ],
     "grok",
   );

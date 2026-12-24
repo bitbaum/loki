@@ -94,7 +94,7 @@ export async function askInLoki(input: {
         contentHash,
       });
   const id = bumped ?? created?.id;
-  if (!id) return { ok: false, status: 500, error: "Could not save that — try again." };
+  if (!id) return { ok: false, status: 500, error: "Could not save that. Try again." };
   // The same words again from someone who does not build: it is already
   // with the owner — never a second nudge, never a build.
   if (bumped && !owns)

@@ -44,7 +44,7 @@ const impl: Record<string, (...args: unknown[]) => unknown> = {
   getUserProjectByEntityId: async () => null,
   isSiteOperator: async () => state.operator,
   getRepoWriteToken: async () => state.write,
-  lokiKeepsCode: () => true,
+  lokiKeepsRepo: () => true,
   hitActionRateLimit: async () => true,
   provisionGithubRepo: async () => ({ ok: false, status: 500, error: "stop here", detail: "" }),
   isNameTakenRefusal: () => false,

@@ -1,12 +1,10 @@
-import { renewedPassExpiry } from "@/lib/billing/pass-renewal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { PLAN_VALUES } from "@/db/schema/users";
-import { getUserByOrangeCatActorId, updateUserBilling } from "@/db/queries/users";
-import { recordOcBillingGrant } from "@/db/queries/billing-grants";
+import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
-import { grantPlanEngine } from "@/lib/plan-engine/grant";
+import { grantPass } from "@/lib/billing/grant-pass";
 import { mailPassReceipt } from "@/lib/billing/pass-mails";
 
 /**
@@ -16,8 +14,8 @@ import { mailPassReceipt } from "@/lib/billing/pass-mails";
  * here signed with a shared secret. We verify, map the OC actor → Loki
  * user, and grant the plan with a time-boxed expiry (BTC has no native
  * recurring). The oc_billing_grants ledger makes it idempotent — a retried
- * webhook is a no-op — and the same updateUserBilling write the Stripe webhook
- * uses means a BTC-granted plan is identical to a card-granted one.
+ * webhook is a no-op — and the operator's own grant takes the same path
+ * (lib/billing/grant-pass), so the two cannot come to differ.
  *
  * Fail-closed: no shared secret configured → 503 (can't verify, so refuse).
  * The OC emitter IS built — `src/services/loki/entitlement-notify.ts` in
@@ -52,34 +50,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, granted: false, reason: "no-linked-user" });
     }
 
-    // Renewing early adds the days to the end instead of discarding them.
-    const expiresAt = renewedPassExpiry({ current: user, plan, periodDays, paidAt: new Date() });
-    const grant = await recordOcBillingGrant({
+    // The plan and its ledger row, then the AI time it includes: one path for
+    // this and the operator's own grant (lib/billing/grant-pass).
+    const granted = await grantPass({
       userId: user.id,
       externalId,
       plan: plan as (typeof PLAN_VALUES)[number],
       periodDays,
-      expiresAt,
       amountBtc: amountBtc ?? null,
+      engineWanted: true,
     });
-    if (!grant) {
+    if (!granted) {
       // Duplicate settlement id — already granted. Idempotent no-op.
       return NextResponse.json({ ok: true, granted: false, deduped: true });
     }
 
-    await updateUserBilling(user.id, {
-      plan: plan as (typeof PLAN_VALUES)[number],
-      planStatus: "active",
-      planExpiresAt: expiresAt,
-    });
-    // The pass's engine time, on a key OpenRouter caps (lib/plan-engine).
-    // Never fails the grant: the plan is paid and recorded either way.
-    const engine = await grantPlanEngine({
-      userId: user.id,
-      plan: plan as (typeof PLAN_VALUES)[number],
-      grantId: externalId,
-      expiresAt,
-    });
+    const { expiresAt, engine } = granted;
     await mailPassReceipt(user.email, {
       plan: plan as (typeof PLAN_VALUES)[number],
       expiresAt,
@@ -98,7 +84,7 @@ export async function POST(req: NextRequest) {
         externalId,
         amountBtc: amountBtc ?? null,
         rail: "orangecat-btc",
-        engine: engine.ok ? { limitUsd: engine.limitUsd } : { none: engine.reason },
+        engine: engine?.ok ? { limitUsd: engine.limitUsd } : { none: engine?.reason ?? "not-due" },
       },
     }).catch(() => {});
 

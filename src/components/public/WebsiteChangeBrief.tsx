@@ -210,7 +210,7 @@ export function WebsiteChangeBrief({
   const copy = WEBSITE_MODES[mode];
   const action =
     chosen.length > 0
-      ? `${copy.action} — ${chosen.length} ${chosen.length === 1 ? "fix" : "fixes"}`
+      ? `${copy.action}: ${chosen.length} ${chosen.length === 1 ? "fix" : "fixes"}`
       : copy.action;
   // What the instant preview draws: their own words when they gave any — a
   // page of SEO fixes beside "make it warmer" would drown the one thing they
@@ -248,7 +248,7 @@ export function WebsiteChangeBrief({
           // Signed out, the server's transcriber answers 401: use the browser's.
           voice={signedIn ? true : "visitor"}
           disabled={!ready || sending}
-          hint="Type it, or use the mic and say it — in any language."
+          hint="Type it, or use the mic and say it, in any language."
         />
 
         {refresh && (
@@ -308,7 +308,7 @@ export function WebsiteChangeBrief({
                 Math.max(3, changes.split("\n").length + Math.ceil(changes.length / 40)),
               )}
               placeholder={
-                report ? "e.g. “Add online booking” — or leave it to the fixes above." : undefined
+                report ? "e.g. “Add online booking”, or leave it to the fixes above." : undefined
               }
               maxLength={COMMISSION.maxChanges}
               value={changes}

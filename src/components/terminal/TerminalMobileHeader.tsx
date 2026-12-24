@@ -112,7 +112,7 @@ export function TerminalMobileHeader({
           className="ui-term-mhead-btn"
           onClick={onOpenSheet}
           aria-haspopup="dialog"
-          aria-label={`${title} — ${dotWords}. Other sessions and a new one`}
+          aria-label={`${title}: ${dotWords}. Other sessions and a new one`}
         >
           <span className="ui-term-mhead-name">
             <span

@@ -27,10 +27,12 @@ import {
   summaryPrompt,
   terminalContextAttachment,
 } from "@/lib/terminal-summary";
+import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/hooks/use-live-status";
 import { commandIn } from "@/lib/terminal-commands";
 import { typeCommand } from "@/lib/session-keystrokes";
 import type { SessionIndexRow } from "@/lib/session-index-load";
+import { SessionGoingOn } from "./SessionGoingOn";
 import { SessionNowLine } from "./SessionNowLine";
 import { TerminalComposer } from "./TerminalComposer";
 
@@ -246,7 +248,7 @@ export function TerminalLokiRail({
             type="button"
             onClick={summarize}
             disabled={session.sending}
-            title="What the agent is doing, in plain words — and what you can do next"
+            title="What the agent is doing, in plain words, and what you can do next"
             aria-label="What's going on?"
             className="ui-term-pane-btn"
           >
@@ -270,8 +272,22 @@ export function TerminalLokiRail({
       </header>
 
       {indexed && (
-        <div className="px-3 py-2">
+        <div
+          className={cn(
+            "flex min-h-0 flex-col gap-3 overflow-y-auto px-3 py-2",
+            // Loki's own answer stands under it: both stay in sight.
+            (session.messages.length > 0 || session.live) && "max-h-80 shrink-0",
+          )}
+        >
           <SessionNowLine session={indexed} />
+          {indexed.tab && (
+            <SessionGoingOn
+              key={indexed.id}
+              machine={indexed.machine}
+              tab={indexed.tab}
+              startOpen={sheet}
+            />
+          )}
         </div>
       )}
 

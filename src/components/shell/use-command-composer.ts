@@ -1,5 +1,6 @@
 "use client";
 
+import { statusWords } from "@/lib/api/fetch";
 import { useCallback, useState } from "react";
 
 /**
@@ -49,13 +50,13 @@ export function useCommandComposer(deps: {
         });
         if (!res.ok) {
           const b = (await res.json().catch(() => ({}))) as { error?: string };
-          setNote(b.error ?? `Dispatch failed (HTTP ${res.status})`);
+          setNote(b.error ?? `That was not sent. ${statusWords(res.status)}`);
           return;
         }
         setPending(null);
         onDispatched();
       } catch {
-        setNote("Dispatch failed — check the runner is connected.");
+        setNote("Dispatch failed. Check the runner is connected.");
       } finally {
         setBusy(false);
       }

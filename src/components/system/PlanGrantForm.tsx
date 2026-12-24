@@ -13,6 +13,7 @@ const ENGINE_REFUSAL: Record<string, string> = {
   "not-configured": "OPENROUTER_MANAGEMENT_KEY is not set on this server",
   "no-allowance": "this plan includes none",
   vendor: "OpenRouter refused; see the log",
+  underfunded: "the prepaid balance does not cover it; Loki tries again every day",
 };
 
 /**

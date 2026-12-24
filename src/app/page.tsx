@@ -249,7 +249,7 @@ export default async function LandingPage({
               </h2>
               <p className="ui-public-section-lede mt-3">
                 Real notes left through the Loki button on a site, fixed by an agent and put online
-                {shipped.resolvedCount > 0 && ` — ${shipped.resolvedCount} so far`}.
+                {shipped.resolvedCount > 0 && `, ${shipped.resolvedCount} so far`}.
               </p>
               <ul className="ui-public-section-gap ui-public-rows">
                 {shipped.entries.map((entry) => (
@@ -294,7 +294,7 @@ export default async function LandingPage({
           </summary>
           <div className="ui-public-container">
             <p className="ui-public-section-lede">
-              {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
+              {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do, and
               shows you what they are doing, what they changed, and what went online.
             </p>
             <ul className="ui-public-section-gap ui-public-rows ui-public-rows-2">

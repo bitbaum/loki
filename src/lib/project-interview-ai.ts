@@ -59,6 +59,7 @@ export type InterviewContext = {
  * possibly replaced, so every caller keeps the planner's contract.
  */
 export async function tailorInterviewQuestions(
+  userId: string,
   context: InterviewContext,
   fields: readonly InterviewField[],
 ): Promise<InterviewField[]> {
@@ -81,6 +82,7 @@ export async function tailorInterviewQuestions(
 
     const raw = await callGroqText(prompt, {
       feature: "project-interview",
+      payer: { userId },
       systemPrompt: SYSTEM_PROMPT,
       maxTokens: 500,
       temperature: 0.3,

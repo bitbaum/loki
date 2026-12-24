@@ -455,7 +455,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         .enum(["cloud", "local"])
         .optional()
         .describe(
-          "cloud: the always-on cloud runner; local: the owner's own computer. Omit to use the project's own setting. A project that exists on only one of them always runs there.",
+          "cloud: the always-on Loki Cloud; local: the owner's own computer. Omit to use the project's own setting. A project that exists on only one of them always runs there.",
         ),
       agent: z
         .enum(ORCHESTRATION_ADAPTER_IDS)
@@ -501,10 +501,10 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
       }
       const where =
         body.hostedDispatchId !== undefined
-          ? "the hosted cloud runner"
+          ? "Loki Cloud"
           : body.channel === "local"
             ? "the owner's Loki Desktop"
-            : "the cloud runner";
+            : "Loki Cloud";
       const how =
         body.mode === "queued"
           ? body.session === "fresh"

@@ -275,7 +275,7 @@ function LockedFronts({ avenues }: { avenues: AvenueId[] }) {
       <ListRow
         href="/unlock?next=/suggestions"
         icon={Lock}
-        title={`${listed} — unlock to see`}
+        title={`${listed}: unlock to see`}
         secondary="They are behind your private-zone PIN."
         chevron
       />

@@ -16,7 +16,7 @@
 import { fetchPrHeadRef, findRepoWorkEvidence } from "@/lib/github-evidence";
 import type { RepoWorkEvidence } from "@/lib/repo-evidence";
 import { normalizeRepoWorkEvidence } from "@/lib/repo-evidence";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { findCodeCustodyByGitUrl } from "@/db/queries/user-projects";
 import { replaceRunEvidence, stampRunEvidence } from "@/db/queries/orchestration-runs";
 import { refBelongsToRun, runBranches, runEvidenceUntilMs } from "@/lib/run-branches";
@@ -29,7 +29,7 @@ import { refBelongsToRun, runBranches, runEvidenceUntilMs } from "@/lib/run-bran
 export async function repoTokenFor(userId: string, gitUrl: string): Promise<string | null> {
   const custody = await findCodeCustodyByGitUrl(userId, gitUrl).catch(() => null);
   const picked = await getRepoWriteToken(userId, {
-    lokiKept: lokiKeepsCode({ gitUrl, codeCustody: custody }),
+    lokiKept: lokiKeepsRepo(gitUrl, { gitUrl, codeCustody: custody }),
   }).catch(() => null);
   return picked?.token ?? null;
 }

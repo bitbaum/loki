@@ -21,7 +21,7 @@ export function planCheckoutPath(plan: Plan): string {
 
 export type PlanCheckout = { kind: "pay"; url: string } | { kind: "reserve" } | { kind: "none" };
 
-/** What can happen on a plan's checkout page right now. */
+/** What a plan's button does, by its price and address alone. Pages ask openPlanCheckout. */
 export function planCheckout(plan: PricingPlan): PlanCheckout {
   if (!reservablePlan(plan.key)) return { kind: "none" };
   const url = orangeCatPayUrl(plan.key);

@@ -225,7 +225,7 @@ for (const tone of ["neutral", "accent", "warning", "positive"] satisfies Report
   const deployed = (over: Record<string, unknown> = {}, detail: string | null = null) =>
     ({
       phase: FEEDBACK_WORK_PHASE.NEEDS_VERIFY,
-      label: "Live — check it",
+      label: "Live, check it",
       detail,
       checkLive: true,
       ship: { state: FIX_SHIP_STATE.DEPLOYED, ...over },
@@ -248,7 +248,7 @@ for (const tone of ["neutral", "accent", "warning", "positive"] satisfies Report
   );
   assert.equal(
     reporterStatusFor(
-      deployed({}, "The agent reported only partial success — worth a closer look."),
+      deployed({}, "The agent reported only partial success. It is worth a closer look."),
       live,
     ).label,
     "Partly fixed",

@@ -25,7 +25,6 @@ export default async function ModelsPage() {
       // Opened from Settings → AI ("Compare providers and prices"): the way
       // back is drawn, not left to the bottom bar's "More" (2026-11-12).
       back={{ href: OWN_MODEL_SETTINGS_PATH, label: "AI settings" }}
-      subtitle="Every model worth knowing, what it costs, and who you pay. Loki takes no cut."
     >
       <Suspense
         fallback={

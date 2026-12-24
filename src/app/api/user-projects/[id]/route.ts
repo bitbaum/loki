@@ -5,6 +5,7 @@ import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { readJsonBody, readIdParam, z } from "@/lib/api/route-helpers";
 import { MACHINE_ID_RE } from "@/lib/machines/identity";
 import { listMachines } from "@/db/queries/machines";
+import { projectRefusal } from "@/lib/project-room";
 import { emptyToUndefined } from "@/lib/validation";
 import { getUserProject, updateUserProject, deleteUserProject } from "@/db/queries/user-projects";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
@@ -56,6 +57,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     !(await listMachines(userId)).some((m) => m.machineId === dataOrResp.machinePref)
   )
     return NextResponse.json({ error: "That computer is not on this account." }, { status: 400 });
+  // Bringing a put-away project back takes a place like a new one.
+  if (dataOrResp.isActive === true) {
+    const current = await getUserProject(idOrResp, userId);
+    const full = current && !current.isActive ? await projectRefusal(userId) : null;
+    if (full) return NextResponse.json({ error: full, limitReached: true }, { status: 403 });
+  }
   const updated = await updateUserProject(idOrResp, userId, dataOrResp);
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (updated.entityProjectId)

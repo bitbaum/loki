@@ -96,7 +96,7 @@ export function NewAssignmentButton({
       onSubmit={onSubmit}
       onReset={onReset}
       assist={form}
-      assistPlaceholder="Describe the work in plain language — I'll write the brief…"
+      assistPlaceholder="Describe the work in plain language and I'll write the brief…"
     >
       <Field label="Ask" required aiTouched={form.isAiTouched("title")}>
         <input
@@ -108,7 +108,7 @@ export function NewAssignmentButton({
         />
       </Field>
 
-      <Field label="Brief — what to do, written for them" aiTouched={form.isAiTouched("brief")}>
+      <Field label="Brief: what to do, written for them" aiTouched={form.isAiTouched("brief")}>
         <DictationField
           value={form.text("brief")}
           onValueChange={(next) => form.setValue("brief", next)}
@@ -119,7 +119,7 @@ export function NewAssignmentButton({
         />
       </Field>
 
-      <Field label="Why — the half that earns a yes" aiTouched={form.isAiTouched("reason")}>
+      <Field label="Why: the half that earns a yes" aiTouched={form.isAiTouched("reason")}>
         <DictationField
           value={form.text("reason")}
           onValueChange={(next) => form.setValue("reason", next)}
@@ -141,7 +141,7 @@ export function NewAssignmentButton({
             {crew.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.name}
-                {member.role ? ` — ${member.role}` : ""}
+                {member.role ? `: ${member.role}` : ""}
               </option>
             ))}
           </select>

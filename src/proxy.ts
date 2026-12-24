@@ -5,6 +5,7 @@ import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { compat } from "@/lib/auth/shared/compat";
 import { proxyAnswer } from "@/lib/auth/proxy-answer";
+import { CROSS_SITE_REFUSAL, isCrossSiteWrite } from "@/lib/auth/same-origin";
 import { UNKNOWN_ADDRESS_HEADER, isUnknownAddress } from "@/config/app-addresses";
 
 // Edge-safe auth middleware — uses only the JWT session and the authorized()
@@ -24,17 +25,34 @@ const authJsProxy = NextAuth(authConfig).auth as unknown as (
 ) => Promise<Response>;
 
 /**
+ * Routes that read the session themselves and stay outside the sign-in gate
+ * (the first matcher below), but still take writes from Loki's own pages only.
+ * Each also stands in `config.matcher`, which Next needs as plain strings;
+ * scripts/test/same-origin.ts holds the two together. Kept out:
+ * api/beacon/transcribe, whose recording is larger than the proxy may carry;
+ * its handler asks the same question itself.
+ */
+const ORIGIN_ONLY =
+  /^\/api\/(?:agent\/install-cli$|feedback\/|system\/|crons(?:\/|$)|beacon\/queue\/|beacon-settings$|invitations\/|auth\/pin(?:\/|$))/;
+
+/**
  * With AUTH_RUNTIME=accountkit the session is a database row read through
  * AccountKit (docs/architecture/accountkit-migration.md), and the same
  * authorized() decides; a refusal goes to sign-in with callbackUrl, as Auth.js
  * sends it. Otherwise the Auth.js JWT, exactly as before.
  */
 export default async function proxy(req: NextRequest, ev: NextFetchEvent) {
+  const { pathname } = req.nextUrl;
+  // Pages keep Next's own check on their server actions.
+  if (pathname.startsWith("/api/") && isCrossSiteWrite(req, siteUrl()))
+    return NextResponse.json({ error: CROSS_SITE_REFUSAL }, { status: 403 });
+  if (ORIGIN_ONLY.test(pathname)) return NextResponse.next();
+
   // An address of nothing is the page-not-found page, signed in or not. It is
   // marked, and next.config.ts sends a marked request to an address that has
   // no page before it looks for one: a page missing from the list is hidden
   // and never opened to a stranger.
-  if (isUnknownAddress(req.nextUrl.pathname)) {
+  if (isUnknownAddress(pathname)) {
     const headers = new Headers(req.headers);
     headers.set(UNKNOWN_ADDRESS_HEADER, "1");
     return NextResponse.next({ request: { headers } });
@@ -229,5 +247,14 @@ export const config = {
      *                                so it cannot require one.
      */
     "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|sign-out(?:/|$)|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|fund(?:/|$)|u/|share/project/|share/task/|share/deck/|agent-setup/|a/|f/|w/|p/|s/|site-preview/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/admin/metrics$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|unsubscribe$|api/unsubscribe$|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
+    // ORIGIN_ONLY above: no sign-in here, only "did Loki's own page send this".
+    "/api/agent/install-cli",
+    "/api/feedback/:path+",
+    "/api/system/:path+",
+    "/api/crons/:path*",
+    "/api/beacon/queue/:path+",
+    "/api/beacon-settings",
+    "/api/invitations/:path+",
+    "/api/auth/pin/:path*",
   ],
 };

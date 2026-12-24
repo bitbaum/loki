@@ -12,6 +12,7 @@
  * LOKI_LANE_ADMISSION=off turns the gate off without a deploy.
  */
 import fs from "fs";
+import os from "os";
 import { execFile, execFileSync } from "child_process";
 import path from "path";
 import {
@@ -105,9 +106,17 @@ function judge(lanes: LaneContainer[] | null, now: number): AdmissionVerdict {
   } catch {
     /* not Linux: no memory guard */
   }
+  let disk = null;
+  try {
+    const st = fs.statfsSync(os.homedir());
+    disk = { totalBytes: st.blocks * st.bsize, freeBytes: st.bavail * st.bsize };
+  } catch {
+    /* not reported: no guard */
+  }
   const env = withFileLimits();
   return admitLane({
     lanes,
+    disk,
     stoppingSince,
     session: sessionActivity,
     memory,
@@ -158,7 +167,7 @@ export async function laneAdmission(tab: string, quiet = false): Promise<import(
   if (verdict.admit) return null;
   if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
-  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}), ...(verdict.holding?.length ? { holding: verdict.holding } : {}) };
   if (!quiet) void remedyMemory(hold, lanes ?? [], now);
   return hold;
 }

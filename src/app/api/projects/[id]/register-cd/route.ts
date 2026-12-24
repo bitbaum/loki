@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { NEEDS_GITHUB_FOR_SITE } from "@/config/site-deploy";
 import { getSessionUserId } from "@/lib/session";
 import { readIdParam, readJsonBody } from "@/lib/api/route-helpers";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { parseGithubRepoUrl } from "@/lib/github-provision";
@@ -50,7 +50,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       { error: "Link a GitHub repository to this project first." },
       { status: 400 },
     );
-  const token = (await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(up) }))?.token ?? null;
+  const token =
+    (await getRepoWriteToken(userId, { lokiKept: lokiKeepsRepo(gitUrl, up) }))?.token ?? null;
   // The repository is linked; only the person's own GitHub account is
   // missing. That is a state, not a failure: this check runs whenever the
   // project opens, and it used to answer 400 with "A linked GitHub

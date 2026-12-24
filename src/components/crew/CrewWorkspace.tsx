@@ -106,7 +106,6 @@ export function CrewWorkspace({
   return (
     <PageLayout
       title="Crew"
-      subtitle="People you ask to do what an agent cannot."
       action={
         <NewAssignmentButton
           crew={crew}

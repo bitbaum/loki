@@ -86,6 +86,9 @@ export type FixShipping = {
    * (payload.prBlockerSaid), not here.
    */
   blocked?: PrBlocker;
+  /** Whether any check judged the change before it was merged. Read once, at
+   *  the merge; absent until then, or when GitHub did not say. */
+  checked?: "passed" | "failed" | "none";
   /** ISO — when GitHub was last asked. */
   checkedAt: string;
   /** Loki read the live page once the fix was deployed (feedback/verify-live.ts):
@@ -203,12 +206,17 @@ export type ShipAnnouncement = "live" | "deploy_failed";
  * "done, it merges on its own" for as long as nobody opened GitHub.
  */
 export type PrBlocker = {
-  why: "conflict" | "checks_failed";
+  /** "no_checks": nothing ran on it, so nothing says it works and no merge that
+   *  waits for green will ever come. */
+  why: "conflict" | "checks_failed" | "no_checks";
   /** Names of the failed checks, for the sentence. Empty for a conflict. */
   checks: string[];
   /** The commit this was read at: one notice per commit, not per look. */
   headSha: string | null;
 };
+
+/** A pull request this long without one check will not get one by waiting. */
+export const NO_CHECKS_AFTER_MS = 10 * 60_000;
 
 /** Check conclusions that will not turn green by waiting. `cancelled` is not
  *  one: a superseded run is cancelled and the next one decides. */
@@ -226,6 +234,20 @@ export function isFailedCheckConclusion(conclusion: string | null | undefined): 
   return !!conclusion && FAILED_CHECK_CONCLUSIONS.has(conclusion);
 }
 
+/** Pure: what the checks said about a change that was merged; null: not read. */
+export function checkedBeforeMerge(
+  read: {
+    checkConclusions: readonly (string | null)[];
+    failedChecks: readonly string[];
+    seen: number | null;
+  } | null,
+): FixShipping["checked"] | null {
+  if (!read) return null;
+  if (read.failedChecks.length > 0) return "failed";
+  if (read.checkConclusions.includes("success")) return "passed";
+  return read.seen === 0 ? "none" : null;
+}
+
 /**
  * Pure: is this open pull request blocked? `mergeable` is GitHub's own word
  * and null while it is still computing, which is never read as a conflict.
@@ -235,11 +257,18 @@ export function prBlockerFor(input: {
   mergeable: boolean | null | undefined;
   failedChecks: readonly string[];
   headSha: string | null | undefined;
+  /** How many checks GitHub lists for the commit; null when that was not read. */
+  checksSeen?: number | null;
+  /** How long ago the pull request last moved, ms; null when not known. */
+  quietMs?: number | null;
 }): PrBlocker | null {
   const headSha = input.headSha ?? null;
   if (input.mergeable === false) return { why: "conflict", checks: [], headSha };
   const checks = [...new Set(input.failedChecks.map((n) => n.trim()).filter(Boolean))];
   if (checks.length > 0) return { why: "checks_failed", checks, headSha };
+  // Checks register within a minute of a push; ten leaves room for a slow day.
+  if (input.checksSeen === 0 && (input.quietMs ?? 0) >= NO_CHECKS_AFTER_MS)
+    return { why: "no_checks", checks: [], headSha };
   return null;
 }
 
@@ -419,6 +448,8 @@ export type GithubPrDetail = {
   /** When GitHub says the pull request was opened. The only hard evidence that
    *  ties a pull request to the run that supposedly produced it. */
   createdAt?: string | null;
+  /** When it last moved: a push, a comment. */
+  updatedAt?: string | null;
   /** The branch it merged into (`base.ref`) — whose later deploys carry it. */
   baseRef?: string | null;
   /** The description, read only for its design note (parseFixNote). */

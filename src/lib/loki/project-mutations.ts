@@ -52,7 +52,7 @@ export async function runLokiBusinessPlan(
       return {
         ok: false,
         code: "failed",
-        message: `Plan generation failed for **${project.name}** — try again in a moment.`,
+        message: `Plan generation failed for **${project.name}**. Try again in a moment.`,
       };
     }
 
@@ -141,7 +141,7 @@ export async function proposeLokiProfileUpdate(
     title,
     description: `${fieldLabel}: ${preview}`,
     entityId: project.entityProjectId,
-    reasoning: "Proposed from Loki — approve to write the project profile.",
+    reasoning: "Proposed from Loki. Approve to write the project profile.",
     payload: {
       kind: "profile_update",
       projectKey: project.name,
@@ -172,6 +172,6 @@ export function formatProfileUpdateReply(
   return [
     `Queued a draft to update **${outcome.fieldLabel}** on **${outcome.projectKey}**.`,
     "",
-    "Review in [Approvals](/inbox/approvals) — approve to apply, or edit directly in [Projects](/projects).",
+    "Review in [Approvals](/inbox/approvals) and approve to apply, or edit directly in [Projects](/projects).",
   ].join("\n");
 }

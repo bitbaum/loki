@@ -34,6 +34,8 @@ const TOLD_ELSEWHERE = [
   "approval:",
   "approvals-waiting:",
   "autopilot-tonight:",
+  // The session that asks is a line of its own.
+  "prd-asks:",
   "build-request:",
   "escalation:",
   "feedback:",

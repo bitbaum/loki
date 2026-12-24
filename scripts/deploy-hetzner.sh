@@ -193,6 +193,13 @@ fi
 
 if [ -z "$NO_BUILD" ]; then
   (cd "$PROJECT_DIR" && pnpm -C bridge run build)
+  # The same stop GitHub's build has: a page that grew past its size ships from
+  # nowhere. On 15 Dec 2026 the check failed on GitHub and the server shipped
+  # the change anyway, built here (PRD compute-continuity R929).
+  if ! (cd "$PROJECT_DIR" && pnpm run check:js-budget); then
+    echo "✗ a page grew past its size, so nothing is shipped. Live stays as it is." >&2
+    exit 1
+  fi
 fi
 
 # LOKI_STAGED_ON_BOX=<dir on the box>: the build is already unpacked there (the

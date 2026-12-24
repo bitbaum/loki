@@ -168,6 +168,7 @@
   --color-surface-page: var(--surface-page);
   --color-surface-base: var(--surface-base);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-group: var(--surface-group);
   --color-surface-overlay: var(--surface-overlay);
   --color-border-subtle: var(--border-subtle);
   --color-border-default: var(--border-default);
@@ -785,25 +786,6 @@
        so sticky top is 0. Using the top-bar height pushed the bar down over
        the next line (Activity showed only "20:06."). */
     @apply sticky top-0 z-20 -mx-4 flex gap-2 overflow-x-auto bg-surface-page px-4 py-2 md:mx-0 md:px-0;
-  }
-  .ui-status-chip {
-    @apply inline-flex items-center gap-1.5 text-sm text-text-secondary;
-  }
-  .ui-status-chip-positive {
-    @apply text-text-primary;
-  }
-  .ui-status-chip-warning,
-  .ui-status-chip-negative {
-    @apply text-text-primary;
-  }
-  .ui-data-table {
-    @apply w-full border-collapse text-left text-sm;
-  }
-  .ui-data-table th {
-    @apply border-b border-border-subtle px-3 py-2 font-medium text-text-tertiary;
-  }
-  .ui-data-table td {
-    @apply border-b border-border-subtle px-3 py-2 text-text-primary;
   }
   .ui-list-detail {
     /* minmax(0) on a phone too: one long title must not set the page's width. */
@@ -4226,9 +4208,6 @@
       grid-template-columns: minmax(0, 1fr) minmax(22rem, 30%);
     }
   }
-  .ui-ptab-heading {
-    @apply mb-4 text-lg font-semibold text-text-primary;
-  }
   /* Under the Inbox's list: the way to what the person sent themselves. */
   .ui-dlist-foot {
     @apply mt-2 text-sm;
@@ -4719,7 +4698,7 @@
     @apply bg-text-secondary;
   }
   /* The project's changelog on its Overview: when, what, by which AI tool. */
-  .ui-pchange > li {
+  .ui-pchange > li + li {
     @apply border-t border-border-subtle;
   }
   .ui-pchange-row {
@@ -4735,14 +4714,6 @@
   .ui-pchange-by {
     grid-column: 2;
     @apply text-xs text-text-tertiary;
-  }
-  @media (min-width: 64rem) {
-    .ui-pchange-row {
-      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
-    }
-    .ui-pchange-by {
-      grid-column: 3;
-    }
   }
   /* A project's Site tab: the live address, pages and findings of the last walk. */
   .ui-psite {
@@ -4760,51 +4731,16 @@
   .ui-psite-row {
     @apply flex min-h-11 items-center gap-3 py-2;
   }
-  .ui-psess-empty {
-    @apply flex flex-col gap-2;
+  /* A session's row: its state and why on one line, the AI tool and machine
+     on the next. */
+  .ui-psess-row .ui-listrow-secondary {
+    @apply items-baseline;
   }
-  .ui-psess-rows > li {
-    @apply border-t border-border-subtle;
-  }
-  .ui-psess-row {
-    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-2 py-2 text-sm hover:bg-surface-raised;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "dot name when chev"
-      ". state state state"
-      ". where where where";
-  }
-  @media (min-width: 64rem) {
-    .ui-psess-row {
-      grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem auto;
-      grid-template-areas: "dot name state where when chev";
-    }
-  }
-  .ui-psess-row > .ui-dot {
-    grid-area: dot;
-  }
-  .ui-psess-name {
-    grid-area: name;
-    @apply truncate font-medium text-text-primary;
-  }
-  .ui-psess-state {
-    grid-area: state;
-    @apply min-w-0 text-text-secondary;
-  }
-  .ui-psess-stopped {
-    @apply text-text-tertiary;
+  .ui-psess-row .ui-listrow-secondary-text {
+    @apply whitespace-normal;
   }
   .ui-psess-where {
-    grid-area: where;
-    @apply min-w-0 truncate text-text-tertiary;
-  }
-  .ui-psess-when {
-    grid-area: when;
-    @apply text-right text-xs text-text-tertiary;
-  }
-  .ui-psess-row > svg,
-  .ui-psess-chev {
-    grid-area: chev;
+    @apply block truncate text-text-tertiary;
   }
 
   /* Profile fields that may be stale, each with its three plain actions
@@ -4848,7 +4784,8 @@
      A few lines, one sentence each; the label, the sentence, and where it
      opens. On a phone the label sits above the sentence. */
   .ui-brief {
-    @apply rounded-xl border border-border-subtle bg-surface-raised;
+    background: var(--surface-group);
+    @apply overflow-clip rounded-2xl;
   }
   .ui-brief-head {
     @apply flex flex-wrap items-baseline gap-x-3 px-4 pb-2 pt-3;
@@ -4860,7 +4797,7 @@
     @apply text-sm text-text-tertiary;
   }
   .ui-brief-line {
-    @apply grid min-h-11 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-base;
+    @apply grid min-h-15 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-raised;
     grid-template-columns: minmax(0, 1fr) auto;
   }
   @media (min-width: 64rem) {
@@ -4874,8 +4811,9 @@
   .ui-brief-text {
     @apply min-w-0 text-base leading-snug text-text-primary md:text-sm;
   }
+  /* A phone shows the fact; the rest is on the page the line opens. */
   .ui-brief-aside {
-    @apply text-text-tertiary;
+    @apply text-text-tertiary max-md:hidden;
   }
   .ui-brief-where {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-tertiary;
@@ -5143,8 +5081,7 @@
   .ui-mrow-bar-fill {
     @apply block h-full rounded-full bg-text-secondary;
   }
-  .ui-mrow-bar-warn,
-  .ui-mrow-bar-bad {
+  .ui-mrow-bar-warn {
     @apply bg-status-warning;
   }
   .ui-mrow-line {
@@ -6333,54 +6270,6 @@
   .ui-health-done-toggle {
     @apply mt-3 flex w-full items-center gap-1.5 border-t border-border-subtle pt-3 text-xs text-text-tertiary transition-colors hover:text-text-secondary;
   }
-  /* Three-up stats row (Goals, Habits, Money, Memory). Two columns on a phone
-     so each card can hold its number; the odd card out spans the row instead
-     of sitting half-width beside a gap. See components/ui/stat-row.tsx. */
-  /* ── Summary stats ───────────────────────────────────────────────────────
-     Below `sm` these are ONE scrollable line, not a grid of cards.
-
-     Three cards, each a kicker plus a 2xl number plus a sub-line, measured
-     ~130px tall — and they stack two-up, so /goals spent ~280px of an 844px
-     phone on reference figures ("19 active · 24% avg · 23 total") before the
-     first goal. Nothing on that strip is a decision; you scrolled past all of
-     it to reach the list the page is named after.
-
-     The chip strip is not a new invention: /today's SummaryBar already answers
-     exactly this job — a few counts, one horizontally scrollable line — so
-     this borrows an idiom the app has already proven rather than adding a
-     second way to show the same thing.
-
-     From `sm` up, where the height is free, it stays the card grid it was. */
-  .ui-stat-row {
-    @apply flex gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden;
-    @apply sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-x-visible;
-  }
-  .ui-stat-card {
-    @apply flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full bg-surface-base px-3.5 py-2;
-    @apply sm:block sm:shrink sm:whitespace-normal sm:rounded-2xl sm:p-5 md:p-6;
-    box-shadow: var(--shadow-panel);
-  }
-  /* DOM order is label → value → sub, which is the desktop reading order. The
-     chip reads value-first, so the mobile layout reorders with flex `order`
-     rather than duplicating the markup. */
-  .ui-stat-card-label {
-    @apply order-2 text-xs font-medium normal-case text-text-secondary;
-    @apply sm:order-none sm:block sm:font-semibold;
-    /* Matches .ui-kicker at sm+ — the same 0.75rem and label tracking, stated
-       as CSS rather than an arbitrary `text-[0.75rem]` utility. */
-    @media (min-width: 40rem) {
-      font-size: 0.75rem;
-      letter-spacing: var(--tracking-label);
-    }
-  }
-  .ui-stat-card-value {
-    @apply order-1 text-sm font-semibold text-text-primary;
-    @apply sm:order-none sm:mt-2 sm:block sm:text-2xl sm:font-medium md:text-3xl;
-  }
-  .ui-stat-card-sub {
-    @apply order-3 text-xs text-text-muted;
-    @apply sm:order-none sm:mt-1 sm:block sm:text-sm sm:text-text-secondary;
-  }
   /* Back-to-parent affordance above a flow page's title. -ml-2 so the label
      optically aligns with the title while the tap area still extends left. */
   .ui-page-back {
@@ -6683,12 +6572,6 @@
   .ui-quota-track {
     @apply h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay;
   }
-  .ui-quota-fill {
-    @apply block h-full rounded-full bg-accent-primary;
-  }
-  .ui-quota-fill-spent {
-    @apply block h-full rounded-full bg-status-negative;
-  }
   .ui-quota-detail {
     @apply text-xs text-text-secondary;
     font-variant-numeric: tabular-nums;
@@ -6742,9 +6625,6 @@
   }
   /* A source sits on the raised surface, so its track needs the next tone
      up or an empty track is invisible and a 3% fill reads as a stray dash. */
-  .ui-budget-source .ui-quota-track {
-    @apply bg-surface-overlay;
-  }
   .ui-list-item {
     @apply flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3;
   }
@@ -8516,11 +8396,6 @@
   .ui-project-detail-block {
     @apply space-y-2;
   }
-  .ui-project-section-title {
-    font-size: var(--text-section);
-    letter-spacing: -0.018em;
-    @apply font-semibold leading-snug text-text-primary;
-  }
   /* A small label inside a section ("Saved changes", "Past work"). */
   .ui-project-subhead {
     @apply text-sm font-medium text-text-secondary;
@@ -10038,10 +9913,6 @@
   .ui-store-index {
     @apply inline-block h-1.5 w-16 overflow-hidden rounded-full bg-surface-overlay;
   }
-  .ui-store-index > i {
-    @apply block h-full rounded-full;
-    background-color: var(--accent-primary);
-  }
   /* overflow-x-auto is the backstop: a table wider than its column scrolls
      inside its own box, never the page. */
   .ui-store-table-wrap {
@@ -10407,7 +10278,7 @@
   .ui-section-heading {
     font-size: var(--text-section);
     letter-spacing: -0.018em;
-    @apply min-w-0 truncate font-semibold leading-snug text-text-primary;
+    @apply min-w-0 break-words font-semibold leading-snug text-text-primary;
   }
   /* Inside a card, a panel or a dialog a section is a part, not a place. */
   :is(.ui-card-shell, .ui-panel, .ui-modal-panel, .ui-settings-section) .ui-section-heading {

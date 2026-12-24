@@ -51,7 +51,7 @@ export async function ProjectPlannedKits({
               </Link>
             </span>
           ))}
-          {read ? "." : " — this list fills in once Loki reads the code."}
+          {read ? "." : ". This list fills in once Loki reads the code."}
         </>
       )}
     </p>

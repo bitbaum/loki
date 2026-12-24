@@ -528,7 +528,17 @@ export function createWatchPill(
 .watch-pill .wbtn.primary { border-color: ${theme.accent}; background: ${theme.accentMuted}; color: ${theme.text}; font-weight: 600; }
 .watch-pill .wpoint { padding: 0 8px; color: ${theme.accent}; display: inline-flex; align-items: center; gap: 4px; }
 .watch-pill .wpoint svg { width: 16px; height: 16px; }
+.watch-pill .wopen { display: none; }
 @media (pointer: coarse) { .watch-pill .wbtn { min-height: 32px; } }
+/* On a phone the full bar covered the page's own title. It is a small sign
+   there, and opens when pressed or when Loki has something to say. */
+@media (max-width: 640px) {
+  .watch-pill.small { padding: 0 10px; gap: 6px; opacity: .94; }
+  .watch-pill.small .wtext, .watch-pill.small .wbtn { display: none; }
+  .watch-pill.small .wdot { width: 6px; height: 6px; box-shadow: none; }
+  .watch-pill.small .wopen { display: block; position: relative; min-height: 24px; font-size: 11px; font-weight: 600; }
+  .watch-pill.small .wopen::after { content: ""; position: absolute; inset: -10px -14px -10px -26px; }
+}
 @keyframes wpulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .watch-pill .wdot { animation: none; } }
 `;
@@ -549,8 +559,18 @@ export function createWatchPill(
   pointBtn.addEventListener("click", () => onPoint?.());
   const toggle = h("button", "wbtn");
   toggle.addEventListener("click", onToggle);
-  pill.append(dot, text, showBtn, pointBtn, toggle);
+  const open = h("button", "wopen");
+  open.addEventListener("click", () => openFor());
+  pill.append(dot, open, text, showBtn, pointBtn, toggle);
   root.append(style, pill);
+
+  let folding: ReturnType<typeof setTimeout> | null = null;
+  /** The whole bar for a moment, then the small sign again (phones). */
+  const openFor = (ms = BAR_OPEN_MS) => {
+    if (folding) clearTimeout(folding);
+    pill.classList.remove("small");
+    folding = ms === Infinity ? null : setTimeout(() => pill.classList.add("small"), ms);
+  };
 
   const set = (state: WatchPillState) => {
     const said = state.kind === "watching" && !!state.latest;
@@ -562,6 +582,11 @@ export function createWatchPill(
     text.textContent = "";
     pill.title = "what" in state ? state.what : said ? (state.latest ?? "") : "";
     toggle.textContent = state.kind === "paused" ? "Watch again" : "Stop watching";
+    open.textContent = state.kind === "paused" ? "Not watching" : "Watching";
+    open.setAttribute("aria-label", `${pill.title || open.textContent}. Open Loki's bar`);
+    openFor(
+      said ? BAR_OPEN_MS : state.kind === "watching" || state.kind === "paused" ? 0 : Infinity,
+    );
     showBtn.classList.toggle("primary", said || state.kind === "fixing");
     switch (state.kind) {
       case "watching":
@@ -597,6 +622,9 @@ export function createWatchPill(
     },
   };
 }
+
+/** How long the whole bar stays open on a phone. */
+const BAR_OPEN_MS = 6_000;
 
 /** The ingest's cap on `suggestion` (api/feedback FeedbackBody). */
 const SUGGESTION_MAX = 2000;

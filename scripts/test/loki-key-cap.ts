@@ -186,6 +186,7 @@ async function main() {
   const user = (id: string, over: Record<string, unknown> = {}) => ({
     id,
     buildEngine: "loki",
+    emailVerified: new Date("2026-10-01"),
     plan: "free",
     planStatus: null,
     planExpiresAt: null,
@@ -228,6 +229,18 @@ async function main() {
       assert.ok(r.ok && r.engine === RUN_ENGINE.FREE_WELCOME);
     }
   });
+  await check(
+    "an address nobody confirmed: no welcome build; an OrangeCat sign-in counts",
+    async () => {
+      world(TENANT, 0, { emailVerified: null });
+      let r = await resolveRunEngine(TENANT, new Date(), deps());
+      assert.ok(!r.ok);
+      assert.match(r.message, /Confirm your email/);
+      world(TENANT, 0, { emailVerified: null, orangecatActorId: TENANT });
+      r = await resolveRunEngine(TENANT, new Date(), deps());
+      assert.ok(r.ok && r.engine === RUN_ENGINE.FREE_WELCOME);
+    },
+  );
   await check("not paying and no free model: refused, the way forward named", async () => {
     world(TENANT, 0);
     const r = await resolveRunEngine(TENANT, new Date(), deps({ free: "none" }));

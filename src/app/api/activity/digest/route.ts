@@ -12,6 +12,7 @@ import { getApiUserId } from "@/lib/session";
 import { generateDigest } from "@/lib/digest-generator";
 import { z, readJsonBody } from "@/lib/api/route-helpers";
 import { MINUTE_MS } from "@/lib/constants/time";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 
 const Body = z.object({
   window: z.string().optional(),
@@ -74,6 +75,8 @@ export async function POST(req: NextRequest) {
       cached: false,
     });
   } catch (err) {
+    const spent = aiShareSpent(err);
+    if (spent) return NextResponse.json({ error: spent }, { status: 429 });
     const message = err instanceof Error ? err.message : "groq call failed";
     const friendly = /groq 401/i.test(message)
       ? "Groq API key is invalid or revoked. Rotate it at https://console.groq.com/keys and update GROQ_API_KEY in .env.local."

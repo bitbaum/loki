@@ -111,7 +111,7 @@ export function ShellLockedPanel({ shell }: { shell: PlainShellControl }) {
       <h2 className="ui-section-heading">Shell locked</h2>
       <p className="text-sm text-text-secondary">
         It locked after {shell.status?.idleMinutes ?? 10} minutes without typing. The shell is still
-        running — enter your PIN to carry on.
+        running. Enter your PIN to carry on.
       </p>
       <ShellPinForm idleMinutes={shell.status?.idleMinutes ?? 10} onUnlock={shell.unlock} />
     </div>
@@ -171,7 +171,7 @@ export function ShellEntryRows({ shell, heading }: { shell: PlainShellControl; h
           <ListRow
             icon={SquareTerminal}
             title="Plain shell"
-            secondary="Set a PIN first — the shell is locked behind it"
+            secondary="Set a PIN first. The shell is locked behind it."
             href="/settings#privacy"
             label="Set a PIN in Settings so you can open a shell"
             trailing={<span className="ui-term-resume-go">Set PIN</span>}

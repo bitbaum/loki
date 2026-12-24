@@ -592,7 +592,7 @@ function resolveAgentRuntime(args: {
         }
       : null;
   // Agents without lifecycle callbacks can leave inject sentinels that outlive
-  // the work on local runtime. Cloud runner already applies stale cleanup.
+  // the work on local runtime. Loki Cloud already applies stale cleanup.
   const currentPrompt: CurrentPrompt | null = runtimeAvailable
     ? sessionLifecycleSignals || rawCurrentPrompt?.source === "runner"
       ? rawCurrentPrompt

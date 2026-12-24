@@ -60,6 +60,7 @@ export async function nameThread(
       buildThreadTitlePrompt({ question, answer, project: conversation.projectKeys[0] ?? null }),
       {
         feature: "chat-thread-title",
+        payer: { userId },
         systemPrompt: THREAD_TITLE_SYSTEM_PROMPT,
         model: GROQ_FAST_MODEL,
         // The fast model REASONS before it answers, and that reasoning is

@@ -77,10 +77,10 @@ export function SubscriptionSheet({
         const res = await patchJson(`/api/subscriptions/${sub.id}`, {
           nextDue: advanceDueDate(sub.nextDue, sub.frequency),
         });
-        if (!res.ok) await throwApiError(res, "Could not mark it paid — try again");
+        if (!res.ok) await throwApiError(res, "Could not mark it paid. Try again.");
         setNote("Paid. The next charge moved on by one period.");
       },
-      "Could not mark it paid — try again",
+      "Could not mark it paid. Try again.",
     );
 
   const cancel = () =>
@@ -90,7 +90,7 @@ export function SubscriptionSheet({
         await handleCancelSubscription(sub.id);
         onClose();
       },
-      "Could not mark it cancelled — try again",
+      "Could not mark it cancelled. Try again.",
     );
 
   const reactivate = () =>
@@ -98,10 +98,10 @@ export function SubscriptionSheet({
       "reactivate",
       async () => {
         const res = await postJson(`/api/subscriptions/${sub.id}`, {});
-        if (!res.ok) await throwApiError(res, "Could not reactivate — try again");
+        if (!res.ok) await throwApiError(res, "Could not reactivate. Try again.");
         onClose();
       },
-      "Could not reactivate — try again",
+      "Could not reactivate. Try again.",
     );
 
   const lokiPrompt = [
@@ -134,7 +134,7 @@ export function SubscriptionSheet({
               notes: data.notes || null,
               paymentMethod: data.paymentMethod || null,
             });
-            if (!res.ok) await throwApiError(res, "Could not save — try again");
+            if (!res.ok) await throwApiError(res, "Could not save. Try again.");
             setEditing(false);
             router.refresh();
           }}
@@ -209,7 +209,7 @@ export function SubscriptionSheet({
                 onClick={reactivate}
                 disabled={busy !== null}
               >
-                I still pay for this — reactivate
+                I still pay for this, reactivate
               </SheetAction>
             ) : confirmCancel ? (
               <div className="flex min-h-12 items-center gap-3 px-2">
@@ -238,7 +238,7 @@ export function SubscriptionSheet({
             <DeleteButton
               onDelete={async () => {
                 const res = await deleteJson(`/api/subscriptions/${sub.id}`);
-                if (!res.ok) await throwApiError(res, "Could not delete — try again");
+                if (!res.ok) await throwApiError(res, "Could not delete. Try again.");
                 onClose();
                 router.refresh();
               }}

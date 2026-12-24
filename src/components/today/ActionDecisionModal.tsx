@@ -132,7 +132,7 @@ export function ActionDecisionModal({
         if (live) setAdvice(r.advice);
       })
       .catch(() => {
-        if (live) setError("Could not read this action — decide with the buttons on the card.");
+        if (live) setError("Could not read this action. Decide with the buttons on the card.");
       });
     return () => {
       live = false;
@@ -164,7 +164,7 @@ export function ActionDecisionModal({
         }
         setResult({ kind: "skipped" });
       } catch {
-        setError("Failed to apply — try again.");
+        setError("Failed to apply. Try again.");
         setBusy(false);
       }
     },

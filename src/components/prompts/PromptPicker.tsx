@@ -203,7 +203,7 @@ export function PromptPicker({
               onClose();
             }
           }}
-          placeholder="Search prompts — names or the words in them…"
+          placeholder="Search prompts: names or the words in them…"
           aria-label="Search your prompts and Loki's library"
           className="ui-tap min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none"
         />

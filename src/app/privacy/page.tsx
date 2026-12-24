@@ -44,37 +44,37 @@ export default function PrivacyPage() {
         <h2>What we collect</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Account identity</strong> — GitHub username, email, avatar URL (only what the
+            <strong>Account identity</strong>: GitHub username, email, avatar URL (only what the
             GitHub OAuth scope returns). Stored to identify you across sign-ins.
           </li>
           <li>
-            <strong>Agent tokens</strong> — opaque tokens you generate from Settings → Agent tokens
+            <strong>Agent tokens</strong>: opaque tokens you generate from Settings → Agent tokens
             to authenticate Loki Desktop desktop installs. Stored hashed, not in plaintext.
           </li>
           <li>
-            <strong>Project records you create</strong> — projects, prompts, goals, events, habits,
+            <strong>Project records you create</strong>: projects, prompts, goals, events, habits,
             subscriptions, people, memory entries. These are your data. We process them to render
             your dashboards and route agent dispatch.
           </li>
           <li>
-            <strong>Prompts and commits in your projects</strong> — on a computer that runs Loki,
-            the prompts given to Claude Code and Codex in the folders of your projects, also the
-            ones you typed yourself and earlier ones still in the tools&apos; own logs, with the
-            commits made there. Passwords and keys it recognises are hidden before anything leaves
-            the computer, and what was said in other folders is not sent. Only you see them. Set
+            <strong>Prompts and commits in your projects</strong>: on a computer that runs Loki, the
+            prompts given to Claude Code and Codex in the folders of your projects, also the ones
+            you typed yourself and earlier ones still in the tools&apos; own logs, with the commits
+            made there. Passwords and keys it recognises are hidden before anything leaves the
+            computer, and what was said in other folders is not sent. Only you see them. Set
             LOKI_PROMPT_LOG=off on the computer to send none.
           </li>
           <li>
-            <strong>Agent run metadata</strong> — dispatch timestamps, outcomes, error states. Used
+            <strong>Agent run metadata</strong>: dispatch timestamps, outcomes, error states. Used
             to render the run history view and to recover from crashes.
           </li>
           <li>
-            <strong>Operational logs</strong> — minimal request logs (path, status code, timing). No
+            <strong>Operational logs</strong>: minimal request logs (path, status code, timing). No
             request bodies, no PII beyond the user ID the request was authenticated as. Retained 30
             days for debugging.
           </li>
           <li>
-            <strong>Sign-in and shell addresses</strong> — the IP address a sign-in session and a
+            <strong>Sign-in and shell addresses</strong>: the IP address a sign-in session and a
             shell audit entry came from, for security. Cleared after 90 days: expired sessions are
             deleted, and the audit entry keeps only who and when.
           </li>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <h2>Third parties we rely on</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Hetzner</strong> — provides the server that hosts the web application. Sees
+            <strong>Hetzner</strong>: provides the server that hosts the web application. Sees
             request metadata as any host would.{" "}
             <a
               href="https://www.hetzner.com/legal/privacy-policy"
@@ -112,8 +112,8 @@ export default function PrivacyPage() {
             .
           </li>
           <li>
-            <strong>GitHub</strong> — handles sign-in via OAuth. Sees the fact that you
-            authenticated to Loki.{" "}
+            <strong>GitHub</strong>: handles sign-in via OAuth. Sees the fact that you authenticated
+            to Loki.{" "}
             <a
               href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
               className="ui-public-link"
@@ -125,7 +125,7 @@ export default function PrivacyPage() {
             .
           </li>
           <li>
-            <strong>Postgres</strong> — self-hosted database on our own server. Stores your records.
+            <strong>Postgres</strong>: self-hosted database on our own server. Stores your records.
           </li>
         </ul>
         <p>
@@ -138,18 +138,18 @@ export default function PrivacyPage() {
         <h2>Your rights</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Access</strong> — your dashboard already shows everything we hold about you.
+            <strong>Access</strong>: your dashboard already shows everything we hold about you.
           </li>
           <li>
-            <strong>Export</strong> — open an issue or email and we&apos;ll send your records as
+            <strong>Export</strong>: open an issue or email and we&apos;ll send your records as
             JSON.
           </li>
           <li>
-            <strong>Delete</strong> — Settings → Delete account signs you out at once and purges
-            your records after 30 days. Signing in again before then cancels it.
+            <strong>Delete</strong>: Settings → Delete account signs you out at once and purges your
+            records after 30 days. Signing in again before then cancels it.
           </li>
           <li>
-            <strong>Correct</strong> — edit any field inline in the dashboard.
+            <strong>Correct</strong>: edit any field inline in the dashboard.
           </li>
         </ul>
       </section>

@@ -18,7 +18,7 @@ import { newVersionNote } from "@/lib/prd/controls";
 import type { PrdPageData } from "@/lib/prd/page-data";
 import { itemBrief } from "@/lib/prd/item-brief";
 import { loadProjectPrd } from "@/lib/prd/project-load";
-import { PAUSED_BY_OWNER } from "@/lib/prd/sessions";
+import { ASKED_OWNER, PAUSED_BY_OWNER } from "@/lib/prd/sessions";
 import { prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
 import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { handoverStep, type HandoverNotice } from "./handover-step";
@@ -147,13 +147,16 @@ async function tellNewVersion(row: PrdHandoverRow, data: PrdPageData): Promise<v
         s.version &&
         s.version !== data.version &&
         !s.disconnected &&
-        s.heldReason !== PAUSED_BY_OWNER,
+        s.heldReason !== PAUSED_BY_OWNER &&
+        // Typed now, the note would be taken as the answer to its question.
+        s.heldReason !== ASKED_OWNER,
     );
   if (behind.length === 0) return;
   const runs = await listOpenRuns(0);
   for (const session of behind) {
     const run = runs.find((r) => r.id === session.runId && r.userId === row.userId);
     const mark = run?.payload?.prdBuild;
+    if (mark?.askedAt) continue;
     if (!run || mark?.slug !== data.slug || mark.prdVersion === data.version) continue;
     try {
       await enqueueInjectCommand(row.userId, {

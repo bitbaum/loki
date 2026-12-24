@@ -53,9 +53,9 @@ async function publicHost(target: URL, lookup: LookupLike): Promise<string | nul
   try {
     answers = await lookup(host);
   } catch {
-    return `${host} does not exist — check the spelling.`;
+    return `${host} does not exist. Check the spelling.`;
   }
-  if (!answers.length) return `${host} does not exist — check the spelling.`;
+  if (!answers.length) return `${host} does not exist. Check the spelling.`;
   if (judgePublicAnswers(host, answers, targetOf(target)))
     return "That address points into a private network, so Loki will not open it.";
   return null;
@@ -147,7 +147,7 @@ async function fetchFrom(start: URL, fetchFn: FetchLike, lookup: LookupLike): Pr
           return {
             ok: false,
             requestedUrl,
-            reason: `The site forwards visitors more than ${CONSULT.maxRedirects} times before showing a page — that alone is worth fixing.`,
+            reason: `The site forwards visitors more than ${CONSULT.maxRedirects} times before showing a page. That alone is worth fixing.`,
           };
         target = next;
         continue;

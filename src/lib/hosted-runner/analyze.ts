@@ -90,6 +90,8 @@ const SYSTEM = `You are a senior engineer doing a focused, read-only analysis of
  * Always cleans up the temp checkout. Never writes to the repo.
  */
 export async function analyzeRepo(input: {
+  /** Whose task this is: the report comes out of their free answers. */
+  userId: string;
   gitUrl: string;
   task: string;
   projectContext?: string | null;
@@ -118,6 +120,7 @@ export async function analyzeRepo(input: {
 
     const report = await callGroqText(user, {
       feature: "hosted-runner-analyze",
+      payer: { userId: input.userId },
       systemPrompt: SYSTEM,
       maxTokens: 1200,
       temperature: 0.3,

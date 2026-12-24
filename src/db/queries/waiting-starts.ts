@@ -13,6 +13,7 @@ import { builderSlotWaitLine, executionLineFor, waitingStartLine } from "@/lib/e
 import { providerLabel } from "@/lib/agent-labels";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
+import { waitEstimate } from "@/lib/queue-wait";
 import { sessionTitleFor } from "@/lib/session-model";
 
 const LOOK_BACK_MS = 24 * 60 * 60_000;
@@ -59,6 +60,12 @@ export async function listWaitingStarts(userId: string, now = Date.now()): Promi
     )
     .orderBy(asc(pendingCommands.createdAt))
     .limit(100);
+  const isHeld = (r: (typeof rows)[number]) => {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    return r.claimedAt === null && Boolean(p.heldLane ?? p.heldReason);
+  };
+  // Only asked when something is held: this list is read on every page.
+  const waits = rows.some(isHeld) ? await lastHeldWaits(userId, now).catch(() => []) : [];
   return rows.flatMap((r) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = typeof p.tab === "string" ? p.tab : null;
@@ -85,10 +92,39 @@ export async function listWaitingStarts(userId: string, now = Date.now()): Promi
         starting,
         held: Boolean(reason),
         line:
-          starting && !reason ? "Starting now." : waitingStartLine(reason, placeOf(r, rows) ?? 1),
+          starting && !reason
+            ? "Starting now."
+            : [
+                waitingStartLine(reason, placeOf(r, rows) ?? 1),
+                isHeld(r) ? waitEstimate(waits, now - r.createdAt.getTime()) : null,
+              ]
+                .filter(Boolean)
+                .join(" "),
       },
     ];
   });
+}
+
+/** How long the held starts of the last two weeks waited until a computer took them. */
+async function lastHeldWaits(userId: string, now: number): Promise<number[]> {
+  const rows = await db
+    .select({ createdAt: pendingCommands.createdAt, executedAt: pendingCommands.executedAt })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        inArray(pendingCommands.type, ["dispatch", "launch_agent"]),
+        isNotNull(pendingCommands.executedAt),
+        gt(pendingCommands.createdAt, new Date(now - 14 * LOOK_BACK_MS)),
+        sql`${pendingCommands.payload}->>'heldSince' is not null`,
+        sql`${pendingCommands.result}->>'ok' = 'true'`,
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(15);
+  return rows.flatMap((r) =>
+    r.executedAt ? [r.executedAt.getTime() - r.createdAt.getTime()] : [],
+  );
 }
 
 /** The New session starts of this account since a time, for Activity (R33). */

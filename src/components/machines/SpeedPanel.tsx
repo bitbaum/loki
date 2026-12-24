@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { projectTitle } from "@/lib/project-display";
 import { usePoll } from "@/hooks/use-poll";
 import { span } from "@/lib/analyzer/findings";
 import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { Segmented } from "@/components/ui/segmented";
+import type { PlaceFilter, ProjectAdvice, RunPlace } from "@/lib/compute/adviser";
 import { WhereFrom } from "@/components/ui/where-from";
+import { Findings } from "./SpeedFindings";
 import { SPEED_COPY as C } from "@/config/speed";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 
@@ -23,7 +28,11 @@ const REMEMBER = "loki.speed.project";
 export function SpeedPanel() {
   // The project looked at last is the one opened next.
   const [project, setProjectState] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : window.localStorage.getItem(REMEMBER),
+    typeof window === "undefined"
+      ? null
+      : // A link from a project's own page names it.
+        (new URLSearchParams(window.location.search).get("project") ??
+        window.localStorage.getItem(REMEMBER)),
   );
   const setProject = (id: string) => {
     window.localStorage.setItem(REMEMBER, id);
@@ -95,6 +104,8 @@ export function SpeedPanel() {
             )}
           </section>
 
+          {data.advice && <WhereToRun advice={data.advice} />}
+
           <Findings of={r.findings} />
 
           <details className="text-sm text-text-secondary">
@@ -111,51 +122,59 @@ export function SpeedPanel() {
   );
 }
 
-/** What it cost, worst first, each with its fix; nothing while there is none. */
-function Findings({ of: findings }: { of: AnalysisResponse["waits"] }) {
-  if (findings.length === 0) return null;
+const FILTERS: Array<{ id: PlaceFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "free", label: "Free" },
+  { id: "placeChosen", label: "I pick the country" },
+  { id: "independent", label: "Independent" },
+];
+
+/** What holds the project back, the best place for its checks, and the rest. */
+function WhereToRun({ advice }: { advice: ProjectAdvice }) {
+  const [filter, setFilter] = useState<PlaceFilter>("all");
+  const others = advice.others.filter((p) => filter === "all" || p[filter]);
   return (
-    <section aria-labelledby="speed-findings">
-      <h2 id="speed-findings" className="ui-mgroup-title">
-        {C.findings} <WhereFrom of="speed-finding" />
-      </h2>
-      <ol className="mt-3 flex flex-col gap-2">
-        {findings.map((f) => (
-          <li key={f.id + f.headline} className="ui-card-shell p-4 text-sm" data-finding={f.id}>
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-medium">{f.headline}</p>
-              {f.lostSeconds !== null && (
-                <p className="shrink-0 tabular-nums text-text-secondary">{span(f.lostSeconds)}</p>
-              )}
-            </div>
-            <p className="mt-2">
-              <span className="text-text-secondary">{C.fix} </span>
-              {f.fix}
-            </p>
-            <details className="mt-2">
-              <summary className="cursor-pointer text-text-secondary">{C.why}</summary>
-              <p className="mt-2 text-text-secondary">{f.detail}</p>
-              {f.changes.length > 0 && (
-                <ul className="mt-2 flex flex-col gap-1">
-                  {f.changes.map((c) => (
-                    <li key={c.number}>
-                      <a
-                        className="underline underline-offset-2"
-                        href={c.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        #{c.number}
-                      </a>{" "}
-                      <span className="text-text-secondary">{c.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </details>
-          </li>
-        ))}
-      </ol>
+    <section aria-labelledby="speed-place" className="flex flex-col gap-3" data-advice>
+      <SectionHeading id="speed-place" title={C.place} />
+      <p className="text-sm">
+        {advice.bottleneck} <span className="text-text-secondary">{C.fix}</span> {advice.fix}
+      </p>
+      <p className="text-sm text-text-secondary">{C.best}</p>
+      <Place place={advice.best} main />
+      <p className="text-sm text-text-secondary">{C.other}</p>
+      <Segmented
+        label={C.other}
+        options={FILTERS}
+        value={filter}
+        onChange={(id) => setFilter(id as PlaceFilter)}
+      />
+      {others.length === 0 && <p className="text-sm text-text-secondary">{C.noOther}</p>}
+      {others.map((p) => (
+        <Place key={p.id} place={p} />
+      ))}
     </section>
+  );
+}
+
+function Place({ place, main = false }: { place: RunPlace; main?: boolean }) {
+  const look = `${main ? "ui-btn-primary" : "ui-btn-secondary"} mt-3 min-h-11 self-start`;
+  return (
+    <div className="ui-card-shell flex flex-col p-4 text-sm" data-place={place.id}>
+      <p className="font-medium">{place.title}</p>
+      <p className="mt-1">{place.price}</p>
+      <p className="mt-2 text-text-secondary">Where: {place.where}</p>
+      <p className="text-text-secondary">Who can see the work: {place.whoSees}</p>
+      <p className="text-text-secondary">What is worse: {place.downside}</p>
+      {place.action &&
+        (place.action.external ? (
+          <a className={look} href={place.action.href} target="_blank" rel="noreferrer">
+            {place.action.label}
+          </a>
+        ) : (
+          <Link className={look} href={place.action.href}>
+            {place.action.label}
+          </Link>
+        ))}
+    </div>
   );
 }

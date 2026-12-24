@@ -18,11 +18,7 @@ export default async function StudioRequestsPage({
     getUserProjects(userId),
   ]);
   return (
-    <PageLayout
-      title="Inbox"
-      subtitle="Studio requests: briefs, builder applications and previews."
-      kind="split"
-    >
+    <PageLayout title="Inbox" kind="split">
       <StudioRequests
         initialRequests={requests}
         initialId={requests.some((r) => r.id === request) ? request : undefined}

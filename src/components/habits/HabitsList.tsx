@@ -137,7 +137,7 @@ function HabitRow({
       await patch({ done: next });
     } catch {
       setDoneToday(!next);
-      flash("Could not save — try again");
+      flash("Could not save. Try again.");
     } finally {
       setToggling(false);
     }
@@ -151,7 +151,7 @@ function HabitRow({
       await patch({ frequency: next });
     } catch {
       setFrequency(prev);
-      flash("Could not save — try again");
+      flash("Could not save. Try again.");
     } finally {
       setBusy(null);
     }
@@ -166,7 +166,7 @@ function HabitRow({
       router.refresh();
     } catch {
       setActive(!next);
-      flash("Could not save — try again");
+      flash("Could not save. Try again.");
     } finally {
       setBusy(null);
     }
@@ -184,7 +184,7 @@ function HabitRow({
         setTitle(trimmed);
       })
       .then((saved) => {
-        if (!saved) flash("Could not rename — try again");
+        if (!saved) flash("Could not rename. Try again.");
       });
   };
 
@@ -305,7 +305,7 @@ function HabitRow({
             <DeleteButton
               onDelete={async () => {
                 const res = await deleteJson(`/api/habits/${habit.id}`);
-                if (!res.ok) throw new Error("Could not delete — try again");
+                if (!res.ok) throw new Error("Could not delete. Try again.");
                 onClose();
                 router.refresh();
               }}

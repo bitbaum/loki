@@ -45,6 +45,7 @@ export function ProjectWatchLive({
   screen,
   fallbackHeadline,
   tab,
+  channel = null,
   terminalHref,
   autopilot,
   track,
@@ -63,6 +64,8 @@ export function ProjectWatchLive({
   /** What to say before Loki has narrated anything — the agent's own step. */
   fallbackHeadline: string;
   tab: string | null;
+  /** The computer it runs on, so a message goes there and nowhere else. */
+  channel?: string | null;
   terminalHref: string | null;
   autopilot: { override: AutoInjectMode | null; inherited: AutoInjectMode } | null;
   track: RunTrackData | null;
@@ -175,7 +178,7 @@ export function ProjectWatchLive({
         </ol>
       )}
 
-      {live && tab && <SteerBox tab={tab} />}
+      {live && tab && <SteerBox tab={tab} channel={channel} />}
 
       {live && <RunControls projectId={projectId} startedAt={startedAt} sessionReady={!!tab} />}
 
@@ -190,8 +193,8 @@ export function ProjectWatchLive({
           />
           <p className="min-w-0 flex-1 text-xs text-text-secondary">
             {autopilotOn
-              ? "Autopilot is on — when this is done it picks the next step by itself."
-              : "Autopilot is paused — it finishes this, then waits for you."}
+              ? "Autopilot is on: when this is done it picks the next step by itself."
+              : "Autopilot is paused. It finishes this, then waits for you."}
           </p>
         </div>
       )}
@@ -201,7 +204,7 @@ export function ProjectWatchLive({
           href={`${withTerminalView(terminalHref, "terminal")}&explain=1`}
           className="ui-chat-link"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Look closer — the agent&apos;s
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Look closer: the agent&apos;s
           screen, explained
         </Link>
       )}

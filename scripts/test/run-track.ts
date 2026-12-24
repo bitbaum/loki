@@ -106,7 +106,7 @@ check("a pull request seen on GitHub while the run is live is a done stage with 
   const pr = t.stages.find((s) => s.id === "pr")!;
   assert.equal(pr.href, PR);
   assert.equal(pr.note, "14px", "the headline, without the tool prefix");
-  assert.match(t.summary, /The change is ready — the agent is finishing up/);
+  assert.match(t.summary, /The change is ready. The agent is finishing up/);
   assert.equal(t.settled, false);
 });
 
@@ -270,12 +270,12 @@ check("an agent that never opened could not start — it did not stop", () => {
     eventKinds: ["dispatched", "claimed", "closed"],
     phase: "failed",
     run: { finishedAt: "2026-10-17T10:05:00Z", outcome: "failed" },
-    failure: "Grok is not installed on the cloud runner, so nothing was started.",
+    failure: "Grok is not installed on Loki Cloud, so nothing was started.",
   };
   const t = buildRunTrack(i);
   assert.equal(states(i), "done done failed next next next");
   assert.equal(t.stages[2].label, "Claude Code could not start");
-  assert.equal(t.summary, "Grok is not installed on the cloud runner, so nothing was started.");
+  assert.equal(t.summary, "Grok is not installed on Loki Cloud, so nothing was started.");
 });
 
 check("a run that ended before any runner claimed it fails at the runner stage", () => {
@@ -330,7 +330,7 @@ check("timings: took between dated stages, a clock on the current one, nothing f
       generating: "2026-10-17T09:53:10Z",
     },
     phase: "working",
-    builderLabel: "the cloud runner",
+    builderLabel: "Loki Cloud",
   };
   const t = buildRunTrack(i);
   const now = Date.parse("2026-10-17T09:55:10Z");
@@ -339,8 +339,28 @@ check("timings: took between dated stages, a clock on the current one, nothing f
   assert.equal(timing[1].took, 40, "runner: 40s after the ask");
   assert.equal(timing[2].soFar, 120, "working for two minutes so far");
   assert.equal(timing[3].took, null);
-  assert.equal(t.stages[1].label, "The cloud runner picked it up");
+  assert.equal(t.stages[1].label, "Loki Cloud picked it up");
   assert.ok(t.stages[1].facts.some((f) => f.text.includes("claimed the job")));
+});
+
+check("a merge that nothing tested never reads as tested", () => {
+  const merged = (checked?: "passed" | "failed" | "none") =>
+    buildRunTrack({
+      ...base,
+      run: { finishedAt: "2026-10-17T10:05:00Z", outcome: "success" },
+      phase: "needs_verify",
+      fix: ledger(FIX_SHIP_STATE.MERGED, {
+        prUrl: PR,
+        mergedAt: "2026-10-17T09:59:27Z",
+        ...(checked ? { checked } : {}),
+      }),
+    }).stages.find((s) => s.id === "merged")!;
+  assert.equal(merged("passed").label, "Tested and merged");
+  assert.equal(merged("none").label, "Merged without a test");
+  assert.match(merged("none").note ?? "", /before you count it as done/);
+  assert.equal(merged("failed").label, "Merged with a failed check");
+  assert.equal(merged().label, "Merged", "not read is not a claim");
+  assert.doesNotMatch(JSON.stringify(merged()), /Every check/);
 });
 
 check("timings after live: merged took from the PR, live from the merge", () => {
@@ -422,7 +442,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
     "attention",
     "a red check needs eyes",
   );
-  assert.match(red.summary, /A test failed on the pull request — Claude Code usually fixes it/);
+  assert.match(red.summary, /A test failed on the pull request: Claude Code usually fixes it/);
 
   const green = buildRunTrack({
     ...live,
@@ -430,7 +450,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
     phase: "done",
     repo: { ...live.repo!, pr: { ...live.repo!.pr!, checks: "passed" } },
   });
-  assert.match(green.stages.find((s) => s.id === "merged")!.label, /Tested — merging/);
+  assert.match(green.stages.find((s) => s.id === "merged")!.label, /Tested, merging now/);
   assert.equal(green.settled, false, "merging is still movement");
 
   const branchOnly: RunTrackInput = { ...live, repo: { ...live.repo!, pr: null } };
@@ -441,7 +461,7 @@ check("what the repository shows rides on the track: commits as facts, checks as
   );
   assert.match(
     buildRunTrack(branchOnly).summary,
-    /Pushed to a branch — a pull request usually follows/,
+    /Pushed to a branch. A pull request usually follows/,
   );
 });
 
@@ -457,11 +477,11 @@ check("a run that finished well was picked up, even with no claim on record", ()
       outcome: "success",
     },
     phase: "done",
-    builderLabel: "the cloud runner",
+    builderLabel: "Loki Cloud",
   };
   const t = buildRunTrack(i);
   assert.equal(t.stages[1].state, "done");
-  assert.equal(t.stages[1].label, "The cloud runner picked it up", "a label starts with a capital");
+  assert.equal(t.stages[1].label, "Loki Cloud picked it up", "a label starts with a capital");
   assert.ok(!t.stages.some((s) => s.state === "failed"), "no stage contradicts the finish");
 });
 
@@ -487,16 +507,13 @@ check("past the follow window nothing waits forever: no stage is 'now', the trac
     "a stage nobody follows does not say it is looking",
   );
   assert.equal(t.settled, true, "the page stops asking");
-  assert.match(t.summary, /^Claude Code finished — this ran more than two days ago/);
+  assert.match(t.summary, /^Claude Code finished: this ran more than two days ago/);
 
   const prOpen = buildRunTrack({ ...old, fix: ledger(FIX_SHIP_STATE.PR_OPEN, { prUrl: PR }) });
   assert.equal(prOpen.stages.find((s) => s.id === "pr")!.state, "done", "what is on record stays");
   assert.equal(prOpen.stages.find((s) => s.id === "merged")!.state, "next");
   assert.equal(prOpen.stages.find((s) => s.id === "merged")!.label, "Merge not on record");
-  assert.match(
-    prOpen.summary,
-    /^The change was ready for checks — this ran more than two days ago/,
-  );
+  assert.match(prOpen.summary, /^The change was ready for checks: this ran more than two days ago/);
   assert.equal(prOpen.settled, true);
 
   const live = buildRunTrack({ ...old, fix: ledger(FIX_SHIP_STATE.DEPLOYED, { prUrl: PR }) });
@@ -640,7 +657,7 @@ check(
     const line = waitingStartLine({ reason: "working-full", detail: "2 of 2 working" }, 2);
     assert.equal(
       line,
-      "Waiting for a free place: 2 of 2 working. 1 start is ahead of it. It starts by itself.",
+      "Waiting for a free place: 2 of 2 in use. 1 start is ahead of it. It starts by itself.",
     );
     const i: RunTrackInput = {
       ...base,

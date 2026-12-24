@@ -12,6 +12,7 @@ import { z } from "zod";
 import { getSessionUserId } from "@/lib/session";
 import { SOURCE_LOKI_UI } from "@/lib/constants";
 import { createProject } from "@/db/queries/projects";
+import { projectRoom } from "@/lib/project-room";
 import { getGithubToken } from "@/lib/github-token";
 import type { GitHubRepo } from "@/app/api/github/repos/route";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
@@ -66,10 +67,15 @@ export async function POST(req: NextRequest) {
   const created: { id: string; name: string; repoId: number }[] = [];
   const skipped: { repoId: number; reason: string }[] = [];
 
+  const room = await projectRoom(userId);
   for (const repoId of repoIds) {
     const repo = byId.get(repoId);
     if (!repo) {
       skipped.push({ repoId, reason: "not-found" });
+      continue;
+    }
+    if (created.length >= room.left) {
+      skipped.push({ repoId, reason: room.refusal });
       continue;
     }
     try {

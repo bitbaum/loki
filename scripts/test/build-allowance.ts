@@ -32,6 +32,7 @@ const base = {
   capReached: false,
   free: "ready" as const,
   planKey: true,
+  confirmed: true,
   now,
 };
 
@@ -44,6 +45,15 @@ a = buildAllowance({ ...base, account: free, welcomeUsed: 3 });
 assert.equal(a.engine, null);
 assert.match(a.reason!, /welcome builds are used up/);
 assert.match(a.reason!, /own sign-in or key/, "the way forward is named");
+
+// Nobody answers for the address yet: no welcome build, and the reason says
+// what to do. A subscriber's own builds do not wait for it.
+a = buildAllowance({ ...base, account: free, confirmed: false });
+assert.equal(a.engine, null);
+assert.match(a.reason!, /Confirm your email address first/);
+assert.match(a.reason!, /own sign-in or key/);
+a = buildAllowance({ ...base, account: pro, confirmed: false });
+assert.equal(a.engine, RUN_ENGINE.LOKI_PLAN);
 
 // No free model: refused, never moved to a key that pays.
 for (const state of ["none", "unknown"] as const) {

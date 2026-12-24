@@ -25,8 +25,15 @@ const tool = (
     resetAt,
     left,
   }) as LaunchToolView;
-const machine = (id: "cloud" | "local", name: string, tools: LaunchToolView[], online = true) =>
+const machine = (
+  id: "cloud" | "local",
+  name: string,
+  tools: LaunchToolView[],
+  online = true,
+  wait: string | null = null,
+) =>
   ({
+    wait,
     id,
     name,
     online,
@@ -38,31 +45,38 @@ const extras = (id: "cloud" | "local", over: Partial<CapacityExtras> = {}): Capa
   id,
   gpus: [],
   ollama: null,
-  hold: null,
   ...over,
 });
 
 const back = "2026-12-24T06:00:00Z";
+const full = machine(
+  "cloud",
+  "Loki Cloud",
+  [
+    tool("codex", "ready", null, 0.12),
+    tool("claude", "out_of_limit", back),
+    tool("grok", "turned_off"),
+  ],
+  true,
+  "Waiting for a free place: 2 of 2 in use.",
+);
 const low = capacitySummary({
   machines: [
-    machine("cloud", "Loki Cloud", [
-      tool("codex", "ready", null, 0.12),
-      tool("claude", "out_of_limit", back),
-      tool("grok", "turned_off"),
-    ]),
+    full,
     machine("local", "laptop", [tool("codex", "ready"), tool("cursor", "not_signed_in")]),
   ],
-  extras: [
-    extras("cloud", { hold: "Waiting for a free place: 2 of 2 working." }),
-    extras("local", { gpus: ["RTX"], ollama: { models: ["qwen3:8b"] } }),
-  ],
+  extras: [extras("cloud"), extras("local", { gpus: ["RTX"], ollama: { models: ["qwen3:8b"] } })],
   timeZone: "Europe/Zurich",
 });
 assert.deepEqual(low.works, [{ tool: "codex", where: ["Loki Cloud", "laptop"], left: 0.12 }]);
 assert.deepEqual(low.off, ["grok"], "a tool the person did not allow is shown as off");
 assert.equal(low.out[0]?.tool, "claude");
 assert.match(low.out[0]!.until ?? "", /24 Dec.*07:00/);
-assert.match(low.next, /codex on Loki Cloud\. Waiting for a free place: 2 of 2 working\./);
+assert.match(low.next, /codex on laptop and starts at once/, "not the one that is full");
+assert.match(
+  capacitySummary({ machines: [full], extras: [extras("cloud")] }).next,
+  /codex on Loki Cloud\. Waiting for a free place: 2 of 2 in use\./,
+);
 assert.deepEqual(low.local, [{ machine: "laptop", models: ["qwen3:8b"] }]);
 const offered = low.advice.map((a) => a.label);
 assert.deepEqual(offered, [

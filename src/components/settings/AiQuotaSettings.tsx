@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, Gauge, Loader2 } from "lucide-react";
 import { aiFeatureLabel } from "@/config/ai-feature-labels";
 import type { QuotaRowView } from "@/lib/ai/quota-view";
 import { SettingsRefresh, SettingsSectionHeader } from "./SettingsSectionHeader";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 /**
  * What is left at each AI vendor, and what happens when it runs out — the
@@ -62,9 +63,7 @@ export function AiQuotaSettings() {
         // tell "we could not look" from "there is nothing left" — the whole
         // point of the three states this panel draws.
         if (alive) {
-          setError(
-            "Could not read the AI companies just now — this says nothing about your quota.",
-          );
+          setError("Could not read the AI companies just now. This says nothing about your quota.");
         }
       } finally {
         if (alive) setLoading(false);
@@ -89,7 +88,7 @@ export function AiQuotaSettings() {
       <SettingsSectionHeader
         id="vendors-title"
         title="This server's free vendors"
-        lede="What each free vendor still allows this server today, read from the vendors' own replies, and where today's tokens went. Only you see this — it is the pool everyone's share is cut from."
+        lede="What each free vendor still allows this server today, read from the vendors' own replies, and where today's tokens went. Only you see this. It is the pool everyone's share is cut from."
         action={<SettingsRefresh loading={loading} onClick={reload} />}
       />
 
@@ -172,12 +171,11 @@ function QuotaRow({ row }: { row: QuotaRowView }) {
       {/* A gauge only where there is a ceiling to draw against. An unknown or
           uncapped counter gets no bar rather than a misleading empty one. */}
       {row.level !== null && (
-        <div className="ui-quota-track" role="presentation">
-          <span
-            className={row.state === "exhausted" ? "ui-quota-fill-spent" : "ui-quota-fill"}
-            style={{ width: `${Math.round(row.level * 100)}%` }}
-          />
-        </div>
+        <ProgressBar
+          className="ui-quota-track"
+          value={Math.round(row.level * 100)}
+          tone={row.state === "exhausted" ? "negative" : "accent"}
+        />
       )}
 
       <p className="ui-quota-detail">
@@ -236,7 +234,7 @@ function SpendToday({ spend, total }: { spend: SpendRow[]; total: number }) {
       <div className="ui-settings-subpanel">
         <p className="ui-micro-label">Spent today</p>
         <p className="text-sm text-text-muted">
-          Nothing recorded yet today — this fills as features call a model.
+          Nothing recorded yet today. This fills as features call a model.
         </p>
       </div>
     );
@@ -264,12 +262,11 @@ function SpendToday({ spend, total }: { spend: SpendRow[]; total: number }) {
             {/* Relative to the heaviest feature, not to a quota: these bars
                 compare features with each other, which is the comparison that
                 tells you what to change. */}
-            <div className="ui-quota-track" role="presentation">
-              <span
-                className="ui-quota-fill"
-                style={{ width: `${Math.max(2, Math.round((r.tokens / widest) * 100))}%` }}
-              />
-            </div>
+            <ProgressBar
+              className="ui-quota-track"
+              value={Math.round((r.tokens / widest) * 100)}
+              minPercent={2}
+            />
           </div>
         ))}
       </div>

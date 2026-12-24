@@ -9,6 +9,7 @@ import {
 import { createUserProject, getUserProject } from "@/db/queries/user-projects";
 import { getOrangeCatLinksForProject, linkOrangeCatEntity } from "@/db/queries/orangecat-links";
 import { getSessionUserId } from "@/lib/session";
+import { projectRefusal } from "@/lib/project-room";
 import { getOrangeCatLink } from "@/lib/integrations/orangecat-identity";
 import {
   describeClient,
@@ -16,6 +17,9 @@ import {
 } from "@/lib/integrations/orangecat-build-intent";
 import { registeredProjectDomains } from "@/lib/project-domains";
 import { fillProfileFromHandoff } from "@/lib/integrations/orangecat-handoff-profile";
+
+const BAD_LINK =
+  "This link has expired or was changed. Open the project on OrangeCat and press “Build it with Loki” again.";
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -27,26 +31,27 @@ export async function POST(request: Request) {
     replaceExistingOrigin?: boolean;
   };
   if (!body.token || body.token.length > 20_000) {
-    return NextResponse.json({ error: "Invalid build handoff" }, { status: 400 });
+    return NextResponse.json({ error: BAD_LINK }, { status: 400 });
   }
 
   let intent;
   try {
     intent = verifyOrangeCatBuildIntent(body.token, await registeredProjectDomains());
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Invalid build handoff" },
-      { status: 400 },
-    );
+  } catch {
+    return NextResponse.json({ error: BAD_LINK }, { status: 400 });
   }
 
   const orangeCat = await getOrangeCatLink(userId);
   if (!orangeCat || orangeCat.actorId !== intent.sub) {
     return NextResponse.json(
-      { error: "Sign in with the OrangeCat account that owns this entity." },
+      { error: "Sign in with the OrangeCat account this project belongs to." },
       { status: 403 },
     );
   }
+
+  // Before the handoff is used up, so it still works once there is room.
+  const full = body.projectId ? null : await projectRefusal(userId);
+  if (full) return NextResponse.json({ error: full, limitReached: true }, { status: 403 });
 
   const tokenHash = createHash("sha256").update(body.token).digest("hex");
   const [reservation] = await db

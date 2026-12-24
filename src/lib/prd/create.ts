@@ -68,7 +68,7 @@ const FINDINGS =
 const SHAPE = [
   "Line 3 is the version line, exactly: **Version 1**, <day month year>, <hh:mm> Europe/Zurich: <what this version is>.",
   'The build plan is a section of phases ("### Phase 0: <name>") whose items are bullets that open with a bold ID ("- **R1** …").',
-  'The item index is a table under a heading that starts "Appendix D", with the columns: ID | Phase | Item | Sections it needs | Mockups | Tests and evidence | Stop. One row per item, IDs R1, R2, R2.1 …, unique.',
+  'The item index is a table under a heading that starts "Appendix D", with the columns: ID | Phase | Item | Sections it needs | Mockups | Tests and evidence | Stop. One row per item, IDs R1, R2, R2.1 …, unique. Under Mockups: the picture, or "not drawn".',
   FINDINGS,
   "Decisions for the owner are a table: # | Decision | Recommendation | Why, with IDs D1, D2 …",
 ].join("\n");
@@ -107,6 +107,39 @@ export function createPrdPrompt(input: {
   ].join("\n");
 }
 
+/** What a plan is read for, one after the other, each with its own question. */
+export const REVIEW_PASSES = [
+  "Truth: does each statement about today's product hold in the code and on the live site?",
+  "Gaps: what would a builder have to ask before starting (empty and failed states, a phone, access, money, data)?",
+  "Order: does each item need only what comes before it?",
+  "Proof: can someone else tell from its tests whether it is done?",
+] as const;
+
+/**
+ * A plan read by someone who did not write it (R5.4). What the passes find
+ * comes back as a proposed new version, through the same road as any change.
+ */
+export function reviewPrdPrompt(input: {
+  slug: string;
+  version: string | null;
+  /** What to look at above all, in the person's words; may be empty. */
+  words: string;
+  saidAt: Date;
+  batchBranch: string;
+  keptPrivate?: boolean;
+}): string {
+  const passes = REVIEW_PASSES.map((p, i) => `${i + 1}. ${p}`).join("\n");
+  return changePrdPrompt({
+    ...input,
+    section: null,
+    lead: [
+      `Review the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""} as someone who did not write it. Change only the PRD; do not build anything. Make these passes one after another, each over all of it:`,
+      passes,
+      "Say on the version line how much each pass found, also nothing.",
+    ].join("\n"),
+  });
+}
+
 export function changePrdPrompt(input: {
   slug: string;
   /** The version being changed, as the PRD writes it; null when it names none. */
@@ -118,15 +151,23 @@ export function changePrdPrompt(input: {
   batchBranch: string;
   /** The PRD is kept outside the repository: its text must not reach it. */
   keptPrivate?: boolean;
+  /** What to do, in place of "change it as the owner says". */
+  lead?: string;
 }): string {
+  const said = input.words.trim().length > 0;
   return [
-    `Change the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""}${
-      input.section ? `, in or around its section "${input.section}"` : ""
-    }. Change only the PRD; do not build anything.`,
+    input.lead ??
+      `Change the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""}${
+        input.section ? `, in or around its section "${input.section}"` : ""
+      }. Change only the PRD; do not build anything.`,
     "",
-    `The owner's own words, said ${prdWhen(input.saidAt)}. Quote them in the PRD where the change is made, verbatim, with that time:`,
-    quote(input.words),
-    "",
+    ...(said
+      ? [
+          `The owner's own words, said ${prdWhen(input.saidAt)}. Quote them in the PRD where the change is made, verbatim, with that time:`,
+          quote(input.words),
+          "",
+        ]
+      : []),
     input.keptPrivate
       ? "Make it a new version: raise the number on the version line, say there in a few words what changed, and write the line for PRD-CHANGES.md, with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it."
       : "Make it a new version: keep the earlier file beside it under versions/, raise the number on the version line and say there in a few words what changed, and add one line to PRD-CHANGES.md (newest first), with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it.",

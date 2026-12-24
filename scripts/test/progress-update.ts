@@ -307,7 +307,7 @@ const note = {
   } as never;
   const after = {
     src: "/api/conversations/3f0c7a52-1111-4222-8333-944455556666/images/9a1b2c3d-1111-4222-8333-944455556666",
-    caption: "After — the live page now, on a phone",
+    caption: "After: the live page now, on a phone",
   };
   const base = {
     announcement: "live" as const,
@@ -322,7 +322,7 @@ const note = {
   };
   const u = buildShippedUpdate({ ...base, after });
   assert.deepEqual(
-    u.images.map((i) => i.caption.split(" — ")[0]),
+    u.images.map((i) => i.caption.split(": ")[0]),
     ["Before", "After"],
     "before first, after beside it",
   );

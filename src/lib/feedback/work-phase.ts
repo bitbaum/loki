@@ -244,11 +244,10 @@ export function hasPostPromptGeneration(
  * quiet differ in what already happened, not in what to do about it.
  */
 function builderOfflineAsk(localQueue: boolean, cloudCanTake: boolean): string {
-  if (localQueue && cloudCanTake)
-    return "This computer is offline — the cloud runner can take it now";
+  if (localQueue && cloudCanTake) return "This computer is offline. Loki Cloud can take it now.";
   return localQueue
     ? "Open Loki Desktop on your computer, or use Loki Cloud, then Retry"
-    : "The cloud runner is offline — the work waits and starts when it reconnects, or Retry";
+    : "Loki Cloud is offline. The work waits and starts when it reconnects, or Retry.";
 }
 
 /** The cloud can take this local-queued work right now: online, allowed by
@@ -389,7 +388,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Not running",
-      detail: "The run record is missing — Retry starts it again.",
+      detail: "The run record is missing. Retry starts it again.",
     };
   }
 
@@ -481,10 +480,10 @@ function derivePhase(
       ...(cloudCanTake(run) ? { rerouteTo: "cloud" as const } : {}),
       // watchable filled by withStep (in-flight); no PTY yet → terminalReady false
       diagnostic: run.hostedPending
-        ? "Cloud runner offline; hosted Hermes was queued but has not claimed yet."
+        ? "Loki Cloud offline; hosted Hermes was queued but has not claimed yet."
         : localQueue
-          ? `This computer (Loki Desktop) is offline${claimed ? " and the prompt was already handed to it — no output since" : " — no agent session until it reconnects"}, or switch the project to Cloud.`
-          : `Cloud runner offline${claimed ? " and the prompt was already handed to it — no output since" : " — no agent session will appear until loki-box-runner is online (or Hermes accepts)"}.`,
+          ? `This computer (Loki Desktop) is offline${claimed ? " and the prompt was already handed to it. No output since." : ": no agent session until it reconnects"}, or switch the project to Cloud.`
+          : `Loki Cloud offline${claimed ? " and the prompt was already handed to it. No output since." : ": no agent session will appear until loki-box-runner is online (or Hermes accepts)"}.`,
     };
   }
   // Waiting its turn is not a fault, and must be read BEFORE the age-based
@@ -502,8 +501,8 @@ function derivePhase(
       phase: FEEDBACK_WORK_PHASE.QUEUED,
       label: "Queued",
       detail: ahead
-        ? `Behind “${ahead}” on this project — starts when that run finishes`
-        : "Behind another run on this project — starts when that one finishes",
+        ? `Behind “${ahead}” on this project, starts when that run finishes`
+        : "Behind another run on this project: starts when that one finishes",
       since: run.queuedBehind.startedAt,
     };
   }
@@ -511,7 +510,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Retry — or Open Terminal for why it never started",
+      detail: "Retry, or Open Terminal for why it never started",
     };
   }
   if (!run.deliveredAt) {
@@ -531,7 +530,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Agent stopped",
-      detail: `${run.blockedQuestion?.trim() || "The agent process ended"} before the run finished — Try again`,
+      detail: `${run.blockedQuestion?.trim() || "The agent process ended"} before the run finished. Try again`,
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -541,7 +540,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: `The agent is asking: ${run.blockedQuestion?.trim() || "permission to run a tool"} — answer it on Watch`,
+      detail: `The agent is asking: ${run.blockedQuestion?.trim() || "permission to run a tool"}: answer it on Watch`,
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -567,7 +566,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or switch AI tool / Restart Loki Desktop",
+      detail: "Open Terminal, or switch AI tool / Restart Loki Desktop",
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -624,14 +623,14 @@ function derivePhase(
         // long ago. Whether that work survived on the machine is not something
         // this can see, so it does not say.
         diagnostic: `Worked ${worked}, then the ${
-          localQueue ? "computer with Loki Desktop" : "cloud runner"
-        } went offline — silent ${silent}.`,
+          localQueue ? "computer with Loki Desktop" : "Loki Cloud"
+        } went offline, silent ${silent}.`,
       };
     }
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or Retry",
+      detail: "Open Terminal, or Retry",
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -643,7 +642,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or Restart Loki Desktop",
+      detail: "Open Terminal, or Restart Loki Desktop",
       watchable: true,
       since,
       diagnostic: `Delivered ${workElapsedLabel(run.deliveredAt, now)} ago; not streaming / no generation`,
@@ -712,7 +711,7 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
         ...base,
         label: "Pushed · no PR",
         detail:
-          "A branch was pushed but no pull request opened — open it from the branch, then it can merge and deploy.",
+          "A branch was pushed but no pull request opened. Open it from the branch, then it can merge and deploy.",
       };
     case FIX_SHIP_STATE.PR_OPEN: {
       // Automatic shipping is on but declined: say what it is waiting for,
@@ -723,8 +722,8 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
         ...base,
         label: fix.unverified ? `${pr} · open?` : `${pr} · open`,
         detail: fix.unverified
-          ? "GitHub could not be asked — this is what the agent claimed, unverified."
-          : (held ?? `Not live yet — the page still shows the old version.${partialNote(partial)}`),
+          ? "GitHub could not be asked. This is what the agent claimed, unverified."
+          : (held ?? `Not live yet. The page still shows the old version.${partialNote(partial)}`),
       };
     }
     case FIX_SHIP_STATE.PR_CLOSED:
@@ -733,7 +732,7 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
         phase: FEEDBACK_WORK_PHASE.FAILED,
         label: `${pr} · closed`,
         detail:
-          "The pull request was closed without merging. Nothing shipped — Retry with a note, or Resolve if it was withdrawn on purpose.",
+          "The pull request was closed without merging. Nothing shipped. Retry with a note, or Resolve if it was withdrawn on purpose.",
       };
     case FIX_SHIP_STATE.MERGED:
       return {
@@ -761,15 +760,15 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
       if (fix.liveVia === "later_deploy")
         return {
           ...base,
-          label: "Live — check it",
-          detail: `${fix.ownDeploy?.name ?? "The deploy"} failed on the merge commit; a later deploy shipped it.${partial ? " The agent reported only partial success — worth a closer look." : ""}`,
+          label: "Live, check it",
+          detail: `${fix.ownDeploy?.name ?? "The deploy"} failed on the merge commit; a later deploy shipped it.${partial ? " The agent reported only partial success. It is worth a closer look." : ""}`,
           checkLive: true,
         };
       if (fix.shippedByFleet)
         return {
           ...base,
-          label: "Live — check it",
-          detail: `Loki merged this and the site deployed.${partial ? " The agent reported only partial success — worth a closer look." : ""}`,
+          label: "Live, check it",
+          detail: `Loki merged this and the site deployed.${partial ? " The agent reported only partial success. It is worth a closer look." : ""}`,
           checkLive: true,
         };
       return {
@@ -783,8 +782,10 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
         // (operator, 2026-10-10). A bare green "Live" was tried before that
         // and read as "watch it live" (2026-09-28); the dash and the verb are
         // what make it an instruction.
-        label: "Live — check it",
-        detail: partial ? "The agent reported only partial success — worth a closer look." : null,
+        label: "Live, check it",
+        detail: partial
+          ? "The agent reported only partial success. It is worth a closer look."
+          : null,
         checkLive: true,
       };
   }

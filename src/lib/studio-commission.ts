@@ -65,7 +65,7 @@ export function studioSuggestion(
   contract: StudioCommissionContract,
 ): string {
   return [
-    `Website change request — ${contract.availability.state === "closed" ? "studio waitlist" : "studio review"}`,
+    `Website change request: ${contract.availability.state === "closed" ? "studio waitlist" : "studio review"}`,
     `Engagement: ${contract.offer.name} (${contract.offer.price}; ${contract.offer.shape})`,
     `Website: ${input.website}`,
     "Requested changes:",

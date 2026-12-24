@@ -20,7 +20,7 @@ import { NOTE_NONE, WALKTHROUGH_LABELS as L, type FixNote } from "@/lib/feedback
 
 const SHOWS_WORD: Record<NonNullable<FixNote["shows"]>, string> = {
   page: "You can see it on the page.",
-  behind: "It works behind the scenes — nothing to see, but it is there.",
+  behind: "It works behind the scenes. Nothing to see, but it is there.",
 };
 
 function Row({ label, text }: { label: string; text: string | null }) {
@@ -30,7 +30,7 @@ function Row({ label, text }: { label: string; text: string | null }) {
     <div className="ui-walk-row">
       <dt className="ui-walk-label">{label}</dt>
       <dd className={cn("ui-walk-text", none && "text-text-muted")}>
-        {none ? "None — checked." : text}
+        {none ? "None, checked." : text}
       </dd>
     </div>
   );
@@ -108,7 +108,7 @@ export function Walkthrough({ note, liveUrl }: { note: FixNote; liveUrl: string 
           className="ui-chat-link"
           aria-expanded={more}
         >
-          {more ? "Less" : "The full account — why, trade-offs, costs, proof"}
+          {more ? "Less" : "The full account: why, trade-offs, costs, proof"}
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform", more && "rotate-180")}
             aria-hidden="true"

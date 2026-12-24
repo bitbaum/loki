@@ -45,7 +45,7 @@ export function useGoalCard(goal: GoalWithChildren) {
         setChildError(data.error ?? "Failed to add sub-goal");
       }
     } catch {
-      setChildError("Network error — try again");
+      setChildError("Network error. Try again.");
     } finally {
       setSavingChild(false);
     }
@@ -65,7 +65,7 @@ export function useGoalCard(goal: GoalWithChildren) {
       })
       .then((saved) => {
         if (!saved) {
-          setTitleError("Failed to save — try again");
+          setTitleError("Failed to save. Try again.");
           setTimeout(() => setTitleError(null), TOAST_MEDIUM_MS);
         }
       });
@@ -81,7 +81,7 @@ export function useGoalCard(goal: GoalWithChildren) {
       })
       .then((saved) => {
         if (!saved) {
-          setDescError("Failed to save — try again");
+          setDescError("Failed to save. Try again.");
           setTimeout(() => setDescError(null), TOAST_MEDIUM_MS);
         }
       });
@@ -98,7 +98,7 @@ export function useGoalCard(goal: GoalWithChildren) {
       setStatus(newStatus);
       if (newStatus === GOAL_STATUS.COMPLETED) setProgress(100);
     } catch {
-      setStatusError("Failed to save — try again");
+      setStatusError("Failed to save. Try again.");
       setTimeout(() => setStatusError(null), TOAST_MEDIUM_MS);
     } finally {
       setTogglingStatus(false);
@@ -114,7 +114,7 @@ export function useGoalCard(goal: GoalWithChildren) {
       await patchGoal(goal.id, { status: newStatus });
       setStatus(newStatus);
     } catch {
-      setStatusError("Failed to save — try again");
+      setStatusError("Failed to save. Try again.");
       setTimeout(() => setStatusError(null), TOAST_MEDIUM_MS);
     } finally {
       setAbandoningStatus(false);

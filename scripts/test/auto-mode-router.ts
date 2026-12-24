@@ -72,6 +72,19 @@ const why = (input: RouterInput, model: string, aiTool = "Claude Code") =>
     (c) => c.candidate.model === model && c.candidate.aiTool === aiTool,
   )?.excluded;
 
+// ── The last of a limit is kept (R905) ──────────────────────────────────────
+const nearly = quota({ remaining: 0.05 });
+const lastBit = { ...base, candidates: [cand({ quota: nearly }), codex] };
+assert.match(why(lastBit, "Fable") ?? "", /kept to finish and save/);
+assert.equal(chosen(lastBit), "Codex gpt high");
+assert.equal(
+  why({ ...lastBit, candidates: [cand({ quota: quota({ remaining: 0.06 }) })] }, "Fable"),
+  null,
+);
+assert.equal(why({ ...lastBit, current: fable }, "Fable"), null, "running work goes on");
+const allLow = chooseForItem({ ...base, candidates: [cand({ quota: nearly })] });
+assert.equal(allLow.earliestReset, nearly.resetsAt, "it says when it is back");
+
 // ── Reading quota ───────────────────────────────────────────────────────────
 assert.equal(readQuota(null, now).state, "unknown");
 assert.equal(readQuota(quota(), now).state, "known");

@@ -38,7 +38,7 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/history", to: "/activity", permanent: false },
   { from: "/digests", to: "/activity", permanent: false },
   { from: "/screen", to: "/terminal?view=browser", permanent: false },
-  { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
+  { from: "/control/workspace", to: "/terminal", permanent: false },
   { from: "/system", to: "/compute/health", permanent: false },
   // Machines was renamed Compute on 15 Dec 2026 (computers, servers, graphics
   // cards); robots got their own place. The old address is in mail and

@@ -55,14 +55,6 @@ export function StartSite({
       }}
     >
       <div className="flex min-w-0 flex-col gap-5">
-        <header className="flex flex-col gap-2">
-          <p className="text-text-tertiary flex items-center gap-1.5 text-xs font-medium">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden /> {C.free}
-          </p>
-          <h1 className="ui-birth-title">{C.title}</h1>
-          <p className="text-text-secondary max-w-prose text-base">{C.lead}</p>
-        </header>
-
         <div className="flex flex-col gap-1.5">
           <label htmlFor="site-name" className="text-text-primary text-sm font-medium">
             {C.nameLabel}
@@ -114,7 +106,7 @@ export function StartSite({
         </details>
         {full && <p role="alert">Use no more than {FIRST_SITE.wordsMax} characters.</p>}
         <p className="text-sm text-text-secondary">
-          Loki hosts a private preview. You decide when to put it online.
+          {C.free} The preview is private: you decide when to put it online.
         </p>
 
         <button

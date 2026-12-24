@@ -28,7 +28,7 @@ export const RELEASE_RUN_COPY = {
   failed: (v: string | null, when: string | null) =>
     `Releasing ${v ? `v${v}` : "the last release"} failed${when ? ` ${when}` : ""}. Nothing was tagged.`,
   running: (v: string | null, when: string | null) =>
-    `${v ? `v${v}` : "A release"}${when ? `, started ${when}` : ""} — it appears as the latest version once tagged.`,
+    `${v ? `v${v}` : "A release"}${when ? `, started ${when}` : ""}. It appears as the latest version once tagged.`,
   released: (v: string | null, when: string | null, tagged: boolean) =>
     !v
       ? `Last release finished${when ? ` ${when}` : ""}.`
@@ -96,7 +96,7 @@ export const RELEASE_MESSAGES = {
   noRepo:
     "The register names no GitHub repository for this package, so it cannot be released from here.",
   notOwner:
-    "Only the package's owner can release it — the owner of the Loki project that is this package's repository.",
+    "Only the package's owner can release it: the owner of the Loki project that is this package's repository.",
   connectGithub:
     "Loki has no GitHub access that can write to this package's repository. Connect GitHub with an account that can.",
   cannotPush: "GitHub says your access cannot write to this package's repository.",
@@ -115,8 +115,8 @@ export const RELEASE_MESSAGES = {
   mainRunning: "Checks are still running on the latest change. A release can start when they pass.",
   stale: "Something changed since this page was read. Look at the new suggestion and press again.",
   started:
-    "Release started. The new version appears here once it is tagged — usually within a few minutes.",
-  rateLimited: "Several releases were started in the last hour — wait a while before the next one.",
+    "Release started. The new version appears here once it is tagged, usually within a few minutes.",
+  rateLimited: "Several releases were started in the last hour. Wait a while before the next one.",
 } as const;
 
 /** Said on a paused release, wherever its updates appear. */

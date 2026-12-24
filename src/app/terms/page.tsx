@@ -38,7 +38,7 @@ export default function TermsPage() {
         <h2>Your account</h2>
         <p>
           You authenticate via GitHub OAuth. By signing in you confirm you are the owner of that
-          GitHub account. Don&apos;t share your sign-in credentials or agent tokens — anyone with a
+          GitHub account. Don&apos;t share your sign-in credentials or agent tokens: anyone with a
           valid token can dispatch agents on the machine the token is installed on.
         </p>
       </section>
@@ -52,7 +52,7 @@ export default function TermsPage() {
           </li>
           <li>
             Don&apos;t use Loki to launch agents against systems you don&apos;t have permission to
-            modify — this is a control plane, not an attack platform.
+            modify. This is a control plane, not an attack platform.
           </li>
           <li>
             Don&apos;t abuse the platform by automating it for purposes that break the terms of the
@@ -70,8 +70,8 @@ export default function TermsPage() {
       <section id="what-you-keep">
         <h2>What you keep</h2>
         <p>
-          You own your data — projects, prompts, agent outputs, dashboards, everything you create.
-          We hold it on your behalf so the product can function. You can export or delete it at any
+          You own your data: projects, prompts, agent outputs, dashboards, everything you create. We
+          hold it on your behalf so the product can function. You can export or delete it at any
           time (see{" "}
           <a href="/privacy" className="ui-public-link">
             Privacy
@@ -91,14 +91,14 @@ export default function TermsPage() {
         <h2>No warranty</h2>
         <p>
           The service is provided &ldquo;as is&rdquo; without warranty of any kind, express or
-          implied. The maintainer is not liable for damages arising from use of the service —
+          implied. The maintainer is not liable for damages arising from use of the service,
           including but not limited to lost data, lost time, incorrect agent output, or interactions
           with third-party AI companies. Use it because it&apos;s useful, not because someone
           promised you a service level.
         </p>
         <p>
           Agent dispatch invokes external AI companies using your API keys. Loki is not responsible
-          for charges incurred against those keys — set your own quotas with each AI company.
+          for charges incurred against those keys. Set your own quotas with each AI company.
         </p>
       </section>
 

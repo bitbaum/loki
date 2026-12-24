@@ -49,7 +49,7 @@ function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
   // stops asking when it is left.
   const [ref, open] = useShown<HTMLDivElement>();
   // The plan asked for: the address, else the one last read here, else none,
-  // and the server shows the one in work (R48). Null: not looked up yet.
+  // and the server shows the project's main plan (R48). Null: not looked up yet.
   const [slug, setSlug] = useState<string | null>(inAddress || null);
   // The plan the page really shows.
   const [shown, setShown] = useState<string | null>(null);
@@ -154,7 +154,7 @@ function PrdPanel({
     if (read) onShown(read);
   }, [read, onShown]);
   const copy = PRD_COPY.states;
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState<"new" | "review" | null>(null);
 
   if (loading && !data) return <PrdLoading />;
   const prd = data?.prd;
@@ -237,7 +237,7 @@ function PrdPanel({
               <button
                 type="button"
                 className="ui-btn-primary min-h-11"
-                onClick={() => setComposing(true)}
+                onClick={() => setComposing("new")}
               >
                 {PRD_COPY.compose.createButton}
               </button>
@@ -251,7 +251,7 @@ function PrdPanel({
             mode={{ kind: "create", project: startIn }}
             tab={startIn}
             batchBranch={prd.batchBranch}
-            onClose={() => setComposing(false)}
+            onClose={() => setComposing(null)}
           />
         )}
       </>
@@ -262,20 +262,34 @@ function PrdPanel({
       <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />
       {/* A project can have another plan beside this one (R47). */}
       {startIn && (
-        <button
-          type="button"
-          className="ui-btn-secondary mt-4 min-h-11"
-          onClick={() => setComposing(true)}
-        >
-          {PRD_COPY.compose.another}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            onClick={() => setComposing("review")}
+          >
+            {PRD_COPY.compose.reviewButton}
+          </button>
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            onClick={() => setComposing("new")}
+          >
+            {PRD_COPY.compose.another}
+          </button>
+        </div>
       )}
       {composing && startIn && (
         <PrdCompose
-          mode={{ kind: "create", project: startIn, freeFrom: prd.data.freeFrom }}
+          mode={
+            composing === "review"
+              ? { kind: "review", slug: prd.data.slug, version: prd.data.version }
+              : { kind: "create", project: startIn, freeFrom: prd.data.freeFrom }
+          }
           tab={startIn}
           batchBranch={prd.data.batchBranch}
-          onClose={() => setComposing(false)}
+          keptPrivate={composing === "review" && Boolean(prd.data.private)}
+          onClose={() => setComposing(null)}
         />
       )}
     </>

@@ -109,14 +109,11 @@ function Outcome({
   projectId: string;
 }) {
   return (
-    <PageLayout title="" maxWidth="max-w-md">
+    <PageLayout title={title}>
       <div className="ui-card space-y-4 p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 shrink-0">{icon}</span>
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-base font-medium wrap-anywhere">{title}</h1>
-            <p className="text-sm text-text-secondary">{body}</p>
-          </div>
+          <p className="min-w-0 text-sm text-text-secondary">{body}</p>
         </div>
         <Link href={`/projects/${projectId}`} className="ui-btn-secondary min-h-11">
           Back to the project

@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
   try {
     const composed = await callGroqText(prompt, {
       feature: "today-watch",
+      payer: { userId },
       systemPrompt: SYSTEM_PROMPT,
       maxTokens: 120,
       temperature: 0.3,

@@ -37,8 +37,8 @@ export function BrandVersion() {
 
   const label = desktopVersion ? `Loki Desktop v${desktopVersion}` : `v${VERSION}`;
   const tooltip = desktopVersion
-    ? `Loki Desktop v${desktopVersion} (desktop) · web v${VERSION} · build ${SHA} — view changelog`
-    : `${APP_NAME} v${VERSION} · build ${SHA} — view changelog`;
+    ? `Loki Desktop v${desktopVersion} (desktop) · web v${VERSION} · build ${SHA}: view changelog`
+    : `${APP_NAME} v${VERSION} · build ${SHA}: view changelog`;
 
   return (
     <Link

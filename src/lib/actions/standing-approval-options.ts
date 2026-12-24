@@ -66,7 +66,7 @@ export const STANDING_APPROVAL_OPTIONS: ReadonlyArray<{
     type: ACTION_TYPE.CREATE_EVENT,
     label: "Put appointments in my calendar",
     detail:
-      "Booked as you ask for them, with a message here once it's really in. Events with guests still wait for your yes — those send invitations.",
+      "Booked as you ask for them, with a message here once it's really in. Events with guests still wait for your yes: those send invitations.",
   },
   {
     type: ACTION_TYPE.CREATE_COMMITMENT,

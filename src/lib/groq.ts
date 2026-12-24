@@ -28,6 +28,7 @@ import { readSseChunks } from "@/lib/agent/sse-stream";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota, recordRefusal } from "@/lib/ai/record-quota";
 import { spokenSegments, spokenText, type WhisperVerbose } from "@/lib/voice/whisper-silence";
+import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
 import { retryAfterSeconds as groqRetryAfterSeconds } from "@bitbaum/ai-kit";
 
 /**
@@ -100,6 +101,13 @@ type GroqOptions = {
    * caller must now name itself or fail the build.
    */
   feature: string;
+  /**
+   * WHOSE free answers this one comes out of. REQUIRED for the reason `feature`
+   * is: a default would let the next caller spend the day everyone shares with
+   * no account to show for it. An account whose share is spent gets an
+   * AiShareSpentError before any vendor is called.
+   */
+  payer: AiPayer;
   /**
    * Present when an operator is watching: stream the answer instead of
    * buffering it. A link that fails after emitting calls `reset` so the next
@@ -267,7 +275,10 @@ export async function callTextDetailed(
     fallback = true,
     sink,
     feature,
+    payer,
   } = options;
+
+  await admitPayer(payer);
 
   const chain = chainFrom(model);
   // `chainFrom` returns [] when no vendor key is configured at all, and drops
@@ -323,6 +334,11 @@ export async function callTextDetailed(
       // telemetry must not add latency to an answer someone is waiting for, nor
       // turn a good answer into a failed one.
       recordUsage(link.provider.id, link.model, feature, answered.tokens);
+      await chargePayer(payer, {
+        tokens: answered.tokens,
+        inputChars: prompt.length + (systemPrompt?.length ?? 0),
+        maxTokens,
+      });
       // A fallback that fires SILENTLY hides the very fault it is compensating
       // for: the feature still works, so nothing looks wrong, while the primary
       // is dead. That is how the 2026-08-18 rot survived eight days. Real

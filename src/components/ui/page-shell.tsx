@@ -11,9 +11,6 @@ export type PageShellKind = "list" | "split" | "timeline" | "settings" | "focus"
  * The signed-in page shell. Desktop uses the width beside the sidebar.
  * Phone is one column; a pushed detail hides the tab bar and keeps Back
  * at the top left.
- *
- * `maxWidth` is accepted so older calls still type-check, and ignored:
- * collection pages no longer sit in a phone column on a wide screen.
  */
 export function PageShell({
   title,
@@ -33,7 +30,6 @@ export function PageShell({
   kind?: PageShellKind;
   /** Phone: this page is a detail opened from a list. */
   pushed?: boolean;
-  maxWidth?: string;
   children: React.ReactNode;
 }) {
   const detail = pushed || Boolean(back);

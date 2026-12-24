@@ -6,6 +6,7 @@ import { CUSTOM_VENDOR_ID, vendorById, type VendorId } from "@/config/model-vend
 import { runsVia, valueScore, type RunsVia, type StoreModel } from "@/lib/models/store-catalog";
 import { ownModelAddPath } from "@/lib/own-model-path";
 import { contextLabel, indexLabel, money, releasedLabel } from "./format";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 /**
  * The landscape as a table: one row per model, the numbers the decision is
@@ -117,9 +118,7 @@ function ModelRow({
       <td data-label="Intelligence" className="ui-store-num hidden md:table-cell">
         <span className="flex items-center gap-2">
           <span className="w-6 text-right">{indexLabel(m.index)}</span>
-          <span className="ui-store-index" aria-hidden="true">
-            {m.index !== null && <i style={{ width: `${Math.max(2, Math.round(m.index))}%` }} />}
-          </span>
+          <ProgressBar className="ui-store-index" value={m.index ?? 0} minPercent={2} />
         </span>
         {value !== null && <span className="block text-xs text-text-muted">value {value}</span>}
       </td>

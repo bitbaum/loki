@@ -201,6 +201,8 @@ export const PRD_COPY = {
     allPaused:
       "Paused. Each session finishes the step it is on, commits, and waits. Nothing new starts.",
     allGoOn: "Every session has been told to go on.",
+    someNotTold:
+      "It is recorded, but not every session could be told. Open the ones that still work and tell them.",
     sent: "Sent.",
     again: "Send again",
     pauseFailed: "The pause could not be recorded, so nothing was sent. Try again.",
@@ -368,6 +370,12 @@ export const PRD_COPY = {
       "This PRD is kept privately, so nothing of it goes into the repository. A session in this project writes the new text and gives it to you as its answer; you put it in the file.",
     changeSentPrivate: "A session is writing the change. Its answer is in the session.",
     another: "New PRD",
+    reviewButton: "Have it reviewed",
+    reviewTitle: "Have the PRD reviewed",
+    reviewLabel: "What to look at above all, if anything",
+    reviewMeans:
+      "It is read four times: is it true, what is missing, is the order right, and can each item be proven. Choose another AI tool than the one that wrote it.",
+    review: "Start the review",
     create: "Start writing it",
     change: "Start the change",
     sending: "Starting…",

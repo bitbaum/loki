@@ -101,7 +101,7 @@ export const ENFORCEMENT_NOTES = {
     "Someone put a hold label on this pull request on GitHub; Loki leaves it there. Remove it on GitHub to let the update merge.",
   waitingChecks: "Approved. Loki merges it when its checks pass.",
   redChecks:
-    "Approved, but its checks failed — the project's code needs a change before this update can merge.",
+    "Approved, but its checks failed. The project's code needs a change before this update can merge.",
   noChecks:
     "Approved, but the repository reports no checks, so nothing proves the update is safe. Merge it on GitHub if you are sure.",
   sweepMerges: "Approved. The fleet's auto-merge merges it when its checks pass.",
@@ -282,7 +282,7 @@ export function updateStatus(
       return { label: "staying on this version", tone: "neutral" };
     }
     if (setting === PACKAGE_UPDATE_SETTING.PINNED) {
-      return { label: "held — staying on these versions", tone: "neutral" };
+      return { label: "held, staying on these versions", tone: "neutral" };
     }
     return { label: "held for you", tone: "warning" };
   }

@@ -45,7 +45,7 @@ export async function notifyBuildRequest(operatorId: string, row: BuildRequest):
         type: ALERT_TYPE,
         severity: "info",
         title: headline,
-        description: `“${excerpt}” — approve or decline it.`,
+        description: `“${excerpt}”: approve or decline it.`,
         actionUrl: BUILD_REQUESTS.reviewPath,
       }),
     ]);

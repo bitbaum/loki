@@ -13,9 +13,9 @@ import { findAdapter } from "@/lib/agents";
 import { AGENT_SHELL_PREFLIGHT, shellCheckLine } from "@/lib/agent-execution/shell-preflight";
 
 const cloud = agentNotInstalledMessage("Codex", "cloud");
-assert.match(cloud, /^Codex is not installed on the cloud runner, so nothing was started\./);
+assert.match(cloud, /^Codex is not installed on Loki Cloud, so nothing was started\./);
 assert.match(cloud, /Switch this project to an agent installed there/);
-assert.match(cloud, /or install Codex on the cloud runner/);
+assert.match(cloud, /or install Codex on Loki Cloud/);
 assert.match(agentNotInstalledMessage("Grok", "local"), /not installed on this computer/);
 assert.match(agentNotInstalledMessage("Grok", null), /not installed on this runner/);
 

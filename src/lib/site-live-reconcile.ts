@@ -2,7 +2,7 @@ import { and, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userProjects } from "@/db/schema";
 import { getProjectCore } from "@/db/queries/projects";
-import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { findCodeCustodyByGitUrl } from "@/db/queries/user-projects";
 import { parseGithubRepoUrl } from "@/lib/github-provision";
 import { checkProjectSiteDeployment } from "@/lib/site-cd-register";
@@ -45,7 +45,7 @@ export async function reconcileSiteLiveUrl(
   const token =
     (
       await getRepoWriteToken(userId, {
-        lokiKept: lokiKeepsCode({ gitUrl: project.gitUrl, codeCustody: custody }),
+        lokiKept: lokiKeepsRepo(project.gitUrl, { gitUrl: project.gitUrl, codeCustody: custody }),
       }).catch(() => null)
     )?.token ?? null;
   if (!token) return "skipped";
@@ -77,7 +77,7 @@ async function announceSiteLive(
   const link = ownerSiteUrl(liveUrl, createOwnerPass(entityProjectId, userId));
   await pushToUser(userId, {
     title: `${name} is live`,
-    body: "Open it and say what to change in the widget — it gets built.",
+    body: "Open it and say what to change in the widget. It gets built.",
     url: link,
     tag: `${PUSH_TAG_PREFIX}site-live-${entityProjectId}`,
   }).catch(() => undefined);
@@ -85,7 +85,7 @@ async function announceSiteLive(
   await notifyPerson(userId, {
     source: "sites",
     category: "results",
-    text: `🌐 ${name} is live: ${liveUrl}\nOpen it and say what to change in the widget — it gets built.`,
+    text: `🌐 ${name} is live: ${liveUrl}\nOpen it and say what to change in the widget. It gets built.`,
     buttons: [[{ text: `Open ${name}`.slice(0, 24), url: link }]],
     key: `site-live:${entityProjectId}`,
   }).catch(() => undefined);

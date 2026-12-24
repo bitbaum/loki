@@ -13,7 +13,7 @@ export function SiteDeploymentStatus({ deployment }: { deployment: SiteDeploymen
       <p className="text-xs text-text-secondary">
         {deployment.liveUrl
           ? "Site deployed. Follow the build on this page to see when your brief is implemented."
-          : deployment.reason || "Deployment started — waiting for the site to respond."}
+          : deployment.reason || "Deployment started, waiting for the site to respond."}
       </p>
       {deployment.liveUrl ? (
         <a href={deployment.liveUrl} target="_blank" rel="noreferrer" className="ui-btn-secondary">

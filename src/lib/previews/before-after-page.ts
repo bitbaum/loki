@@ -42,7 +42,7 @@ function shot(side: "before" | "after", i: number, label: string, href: string, 
   return `<figure class="shot">
   <figcaption>${esc(label)}</figcaption>
   <img src="_loki/picture?side=${side}&amp;i=${i}" width="${PICTURE_VIEWPORT.width}" height="${PICTURE_VIEWPORT.height}" loading="lazy" alt="${esc(label)}" onerror="this.parentElement.classList.add('failed')">
-  <div class="none">No picture yet — open the page instead.</div>
+  <div class="none">No picture yet. Open the page instead.</div>
   <a href="${esc(href)}" target="_blank" rel="noopener">${esc(link)}</a>
 </figure>`;
 }
@@ -51,7 +51,7 @@ function fact(label: string, text: string | null | undefined) {
   const value = (text ?? "").trim();
   if (!value) return "";
   const none = value.toLowerCase() === NOTE_NONE.toLowerCase();
-  return `<div><dt>${esc(label)}</dt><dd>${none ? "None — checked." : esc(value)}</dd></div>`;
+  return `<div><dt>${esc(label)}</dt><dd>${none ? "None, checked." : esc(value)}</dd></div>`;
 }
 
 function list(title: string, items: readonly string[]) {
@@ -73,7 +73,7 @@ function walkthrough(note: FixNote | null) {
       ? `<div><dt>${esc(WALKTHROUGH_LABELS.considered)}</dt><dd><ul class="list">${note.considered
           .map(
             (c) =>
-              `<li>${esc(c.option)}${c.whyNot ? ` <span style="opacity:.75">— ${esc(c.whyNot)}</span>` : ""}</li>`,
+              `<li>${esc(c.option)}${c.whyNot ? ` <span style="opacity:.75">: ${esc(c.whyNot)}</span>` : ""}</li>`,
           )
           .join("")}</ul></dd></div>`
       : "",
@@ -127,9 +127,9 @@ export function beforeAfterPage(opts: {
 </section>`;
     })
     .join("\n");
-  const scope = `<p class="scope">Loki takes these pictures itself, on a phone-sized screen (${PICTURE_VIEWPORT.width} px wide), the first time this page is opened — so they show both sites as they are now, not as described. Leave a note on any page of the new site, with the button in the corner, and it starts a change.</p>`;
+  const scope = `<p class="scope">Loki takes these pictures itself, on a phone-sized screen (${PICTURE_VIEWPORT.width} px wide), the first time this page is opened, so they show both sites as they are now, not as described. Leave a note on any page of the new site, with the button in the corner, and it starts a change.</p>`;
   return previewShell(
-    `Before and after — ${name}`,
+    `Before and after: ${name}`,
     [
       top,
       rows,

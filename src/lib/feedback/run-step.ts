@@ -26,7 +26,7 @@ const KIND_SUMMARY: Record<RunEventKind, string> = {
   submitted: "Prompt delivered to agent",
   generating: "Agent is generating",
   progress: "Agent is working",
-  blocked: "Agent blocked — needs input",
+  blocked: "Agent blocked, needs input",
   handoff: "Agent handed off",
   closed: "Run closed",
   reclassified: "Outcome corrected from evidence",
@@ -122,7 +122,7 @@ export function summarizeRunStep(input: {
   if (input.deliveredAt) {
     return {
       kind: "starting",
-      summary: "Starting — waiting for first output",
+      summary: "Starting, waiting for first output",
       detail: "Prompt reached the agent; Terminal opens the PTY once it prints.",
     };
   }
@@ -137,7 +137,7 @@ export function summarizeRunStep(input: {
     return {
       kind: "hosted_queued",
       summary: "Queued on hosted runner (Hermes)",
-      detail: "Cloud runner was offline; Hermes will clone and open a PR when it accepts.",
+      detail: "Loki Cloud was offline; Hermes will clone and open a PR when it accepts.",
     };
   }
   if (input.pendingUnclaimed !== false) {
@@ -152,7 +152,7 @@ export function summarizeRunStep(input: {
         kind: "waiting_builder",
         summary: ahead ? `Waiting its turn behind “${ahead}”` : "Waiting its turn on this project",
         detail:
-          "Loki runs one agent per project at a time. This starts by itself when the run ahead of it finishes — nothing to fix, and Retry would only queue a second one.",
+          "Loki runs one agent per project at a time. This starts by itself when the run ahead of it finishes. Nothing to fix, and Retry would only queue a second one.",
       };
     }
     return waitingBuilderStep(input.channel ?? null, input.localOnline, input.cloudOnline);
@@ -196,9 +196,9 @@ function waitingBuilderStep(
   if (channel === "cloud" && cloudOnline === false && localOnline !== true) {
     return {
       kind: "waiting_builder",
-      summary: "Cloud runner offline",
+      summary: "Loki Cloud offline",
       detail:
-        "This job is on the cloud queue and the cloud runner is offline. Nothing starts until it reconnects; the work is kept and runs the moment it does.",
+        "This job is on the cloud queue and Loki Cloud is offline. Nothing starts until it reconnects; the work is kept and runs the moment it does.",
     };
   }
   if (localOnline === true && cloudOnline !== true) {
@@ -212,16 +212,16 @@ function waitingBuilderStep(
   if (localOnline === true) {
     return {
       kind: "waiting_builder",
-      summary: "Waiting for cloud runner to claim",
+      summary: "Waiting for Loki Cloud to claim",
       detail:
         "This job waits for Loki Cloud. Your computer is on too: set the project to run there if you want Loki Desktop to take it, or wait.",
     };
   }
   return {
     kind: "waiting_builder",
-    summary: "Waiting for cloud runner to claim",
+    summary: "Waiting for Loki Cloud to claim",
     detail:
-      "Command is in the cloud queue. If this stays put, Watch shows why — Telegram when it stalls.",
+      "Command is in the cloud queue. If this stays put, Watch shows why. Telegram when it stalls.",
   };
 }
 

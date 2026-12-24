@@ -18,6 +18,7 @@ import { ExternalLink, Eye, History, Loader2, RotateCcw, Upload } from "lucide-r
 import { postJson } from "@/lib/api/fetch";
 import { compactRelativeDate } from "@/lib/dates";
 import { siteStatusLine, undoTarget, type DataSiteSummary } from "@/lib/sites/summary";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 type Props = {
   site: DataSiteSummary;
@@ -48,7 +49,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
       setDone(success);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reach Loki — try again.");
+      setError(e instanceof Error ? e.message : "Could not reach Loki. Try again.");
     } finally {
       setBusy(null);
     }
@@ -72,9 +73,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
   if (site.state === "deleted") {
     return (
       <section className="ui-project-detail-block" aria-labelledby="site-publish-title">
-        <h2 id="site-publish-title" className="ui-project-section-title">
-          Website
-        </h2>
+        <SectionHeading id="site-publish-title" title="Website" />
         <p className="text-sm text-text-secondary">{siteStatusLine(site)}</p>
       </section>
     );
@@ -83,9 +82,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
   return (
     <section className="ui-project-detail-block space-y-4" aria-labelledby="site-publish-title">
       <div>
-        <h2 id="site-publish-title" className="ui-project-section-title">
-          Website
-        </h2>
+        <SectionHeading id="site-publish-title" title="Website" />
         <p className="mt-1 text-sm text-text-secondary" role="status">
           {siteStatusLine(site)}
         </p>
@@ -125,7 +122,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
             ) : (
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
             )}
-            Undo — back to version {undo}
+            Undo: back to version {undo}
           </button>
         )}
         <a

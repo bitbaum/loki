@@ -23,7 +23,7 @@ const CHIPS: ReadonlyArray<{
   label: string;
   title: string;
 }> = [
-  { key: "open", label: "Open weights", title: "Weights published — can run on your own machine" },
+  { key: "open", label: "Open weights", title: "Weights published, can run on your own machine" },
   { key: "free", label: "Free to try", title: "Free, or has a free variant on OpenRouter" },
   { key: "vision", label: "Sees images", title: "Takes an image as input" },
   { key: "reasoning", label: "Reasoning", title: "Thinks before answering" },

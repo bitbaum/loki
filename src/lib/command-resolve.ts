@@ -17,6 +17,7 @@
  * /api/conversations/[id]/messages route — neither keeps its own copy.
  */
 import { isBareConfirmation } from "@/lib/loki/confirmation";
+import { aiShareSpent } from "@/lib/ai-budget/payer";
 import { callGroqText } from "@/lib/groq";
 import { projectMentionedIn, projectNamedByAddress } from "@/lib/project-mention";
 import { ORCHESTRATION_TASK_INTENT_IDS, type OrchestrationTaskIntentId } from "@/lib/orchestration";
@@ -168,7 +169,7 @@ const BUILD_WORD_RE =
  * summary — not for work on a repository. Found live on 2026-12-08: "Write a
  * three-sentence announcement, for OrangeCat users, that Loki now has paid
  * plans…" matched ACTION_VERB_RE ("write") with a project named in the
- * sentence and was dispatched as a BUILD to OrangeCat's cloud runner, on
+ * sentence and was dispatched as a BUILD to OrangeCat's Loki Cloud, on
  * Claude and on Grok alike; neither answered. Writing is answered in the
  * chat. Narrow like PERSONAL_ACTION_RE: a text noun after the verb, and no
  * build word, so "write tests for the parser" and "write the README page"
@@ -218,9 +219,8 @@ export function isGenericDevelopHandoff(text: string): boolean {
 
 /**
  * Resolve a natural-language input into a routable {@link CommandResolution}.
- * Resolution is currently stateless; the route callers pass userId at the HTTP
- * boundary (auth + scoping) and a future revision can bias by recent/active
- * project, so the param is reserved here without being consumed yet.
+ * Resolution is stateless; `userId` only says whose free answers a model call
+ * comes out of.
  */
 function pickProjectKey(
   projects: string[],
@@ -242,9 +242,10 @@ function pickProjectKey(
 
 export async function resolveCommand(
   { text, projects, selectedProject }: ResolveCommandInput,
+  /** Whose message it is; the model call below comes out of their free answers.
+   *  Without one (a test, a dry run) no model is asked. */
   userId?: string,
 ): Promise<CommandResolution> {
-  void userId; // reserved for per-user biasing; see doc comment.
   // Spacing- and case-tolerant: "Orange Cat" resolves the registered `orangecat`.
   const namedInText = projectMentionedIn(text, projects);
   const namedByAddress = projectNamedByAddress(text, projects);
@@ -312,10 +313,12 @@ export async function resolveCommand(
   }
 
   try {
+    if (!userId) throw new Error("no account to charge");
     const out = await callGroqText(
       `Projects: ${JSON.stringify(projects)}\nCurrently selected project: ${selectedProject ?? "none"}\nInput: ${text}`,
       {
         feature: "command-resolve",
+        payer: { userId },
         systemPrompt: SYSTEM,
         maxTokens: 220,
         temperature: 0,
@@ -354,7 +357,19 @@ export async function resolveCommand(
       needsProject: kind === "command" && !projectKey,
       reason: typeof raw.reason === "string" ? raw.reason.slice(0, 60) : "",
     };
-  } catch {
+  } catch (e) {
+    // No free answer left: the chat path says so (or answers on the person's
+    // own key). Guessing "command" here would start a build out of small talk.
+    if (aiShareSpent(e)) {
+      return {
+        kind: "chat",
+        projectKey: pickProjectKey(projects, namedInText, selectedProject, false, namedByAddress),
+        intentId: null,
+        prompt: text,
+        needsProject: false,
+        reason: "no free answer left",
+      };
+    }
     // LLM unavailable → degrade to a deterministic command: project from the
     // text or the current selection; ask if neither. A question stays a
     // question — queueing an agent to answer "are you able to…?" is the one

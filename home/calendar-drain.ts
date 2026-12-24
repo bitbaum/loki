@@ -39,7 +39,7 @@
 import { APP_URL } from "@/config/brand";
 import {
   bookCalendarEvent,
-  recoverEventPayloadFromText,
+  recoverEventPayloadFor,
   resolveEventTimes,
   buildGogCreateArgs,
 } from "@/lib/actions/calendar-event";
@@ -87,7 +87,8 @@ export async function drainOnce(cfg?: DrainConfig): Promise<{ booked: number; fa
     const result = await bookCalendarEvent(
       ev.payload,
       ev.title,
-      recoverEventPayloadFromText,
+      // The operator's own machine and keys, so no account is charged.
+      recoverEventPayloadFor("loki"),
       ev.description,
     );
     const body = result.ok

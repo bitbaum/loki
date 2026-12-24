@@ -143,7 +143,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
         return {
           kind: RECOMMEND.CLOUD,
           label: "Run it in the cloud",
-          why: "It is waiting for this computer, which is off; the cloud runner is online and nothing is lost by moving it.",
+          why: "It is waiting for this computer, which is off; Loki Cloud is online and nothing is lost by moving it.",
           runs: 1,
           priority: 50,
         };
@@ -161,7 +161,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
         return {
           kind: RECOMMEND.FILE,
           label: "File away",
-          why: "The change was closed without merging — somebody decided against it. Reopen if that was a mistake.",
+          why: "The change was closed without merging, because somebody decided against it. Reopen if that was a mistake.",
           runs: 0,
           priority: 20,
           archiveReason: "Filed away: its pull request was closed without merging.",
@@ -198,7 +198,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
             return {
               kind: RECOMMEND.CONFIRM,
               label: "Close it",
-              why: "Live, behind the scenes — nothing to see on the page.",
+              why: "Live, behind the scenes. Nothing to see on the page.",
               runs: 0,
               priority: 60,
             };
@@ -228,7 +228,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
             kind: RECOMMEND.LOOK,
             label: "See it on the site",
             why: look
-              ? `Live on ${pageWord(input.page)}. Loki could not tell from the page — one look settles it.`
+              ? `Live on ${pageWord(input.page)}. Loki could not tell from the page. One look settles it.`
               : `Live on ${pageWord(input.page)}. One look settles it.`,
             evidence: speakEvidence(look?.evidence),
             runs: 0,
@@ -306,7 +306,7 @@ export function doAllLabel(s: ReturnType<typeof summarizeDecisions>): string {
 /** The line beside "Do all" when some decisions are a person's to make. */
 export function looksLine(s: ReturnType<typeof summarizeDecisions>): string | null {
   if (!s.looks) return null;
-  return `${s.looks} ${s.looks === 1 ? "is" : "are"} live and need${s.looks === 1 ? "s" : ""} your eyes — Loki could not tell from the page.`;
+  return `${s.looks} ${s.looks === 1 ? "is" : "are"} live and need${s.looks === 1 ? "s" : ""} your eyes. Loki could not tell from the page.`;
 }
 
 /** One decision's identity: the item, what Loki recommended, and the run it was about. */

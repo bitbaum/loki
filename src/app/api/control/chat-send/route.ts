@@ -29,6 +29,10 @@ import { addToWaitingStart } from "@/db/queries/stop-run";
 import { runnerTabsFor } from "@/lib/runner-tabs";
 import { tabAlive } from "@/lib/run-status";
 import { sessionEndedResponse } from "@/lib/session-ended";
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { loadMachineNames } from "@/lib/machine-names-load";
+import { projectTitle } from "@/lib/project-display";
+import { machinesWithTab, sessionMachine, whichMachineBody } from "@/lib/session-machine";
 
 const Body = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -42,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { tab, text, attachments, channel } = dataOrResp;
+  const { tab, text, attachments } = dataOrResp;
   const staged = stageAttachmentsForAgent(text, attachments);
   if (!staged.prompt.trim())
     return NextResponse.json({ error: "Nothing to send" }, { status: 400 });
@@ -55,6 +59,20 @@ export async function POST(req: NextRequest) {
     setTimeout(() => executor.write(wsHandle.id, "\r"), 250);
     return jsonOk({ mode: "pty" });
   }
+
+  // The machine named, else the one it is open on; two and no name is asked.
+  const place = sessionMachine({
+    asked: dataOrResp.channel,
+    open: machinesWithTab(tab, await getRuntimeSnapshots(userId).catch(() => []), Date.now()),
+  });
+  if (place.kind === "which") {
+    const title = projectTitle({ name: tab });
+    return NextResponse.json(
+      { ...whichMachineBody(title, place.channels, await loadMachineNames(userId)), tab },
+      { status: 409 },
+    );
+  }
+  const channel = place.kind === "on" ? place.channel : undefined;
 
   const { runner, fresh } = await runnerTabsFor(userId, tab, channel ?? null, Date.now());
   if (tabAlive(tab, runner, fresh) !== true) {

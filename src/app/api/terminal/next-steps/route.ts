@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
       buildNextStepsPrompt(body.context, body.source, body.project ?? null),
       {
         feature: "terminal-next-steps",
+        payer: { userId },
         systemPrompt: nextStepsSystemPrompt(findAdapter(body.agent)?.label ?? null),
         // The larger model: judging what the agent is waiting on is the whole
         // job, and the small one answered "Yes, go ahead." to a request for

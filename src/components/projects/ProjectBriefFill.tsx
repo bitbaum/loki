@@ -75,7 +75,7 @@ export function ProjectBriefFill({
               setAppliedKeys(null);
             }}
             className="ui-btn-chip ui-tap gap-1.5 px-3 text-xs"
-            title="Write what this project is and should become, in your own words — AI fills mission, vision, customers, stack and next step for you."
+            title="Write what this project is and should become, in your own words. AI fills mission, vision, customers, stack and next step for you."
           >
             <Sparkles className="h-3.5 w-3.5" />
             Describe it
@@ -108,7 +108,7 @@ export function ProjectBriefFill({
             autoFocus
             rows={4}
             ariaLabel="What this project is"
-            placeholder="Free form — what is this project, who is it for, what should it become, what's next? Paste notes, dictate, anything. AI sorts it into the profile."
+            placeholder="Free form: what is this project, who is it for, what should it become, what's next? Paste notes, dictate, anything. AI sorts it into the profile."
             voice={LOKI_VOICE}
             onKeyDown={(e) => {
               if (e.key === "Escape") setOpen(false);
@@ -164,8 +164,8 @@ export function ProjectBriefFill({
       )}
       {createdGoals && createdGoals.length > 0 && (
         <p className="text-xs text-status-positive">
-          Created {createdGoals.length} milestone{createdGoals.length === 1 ? "" : "s"} as goals —
-          see the Goals tab.
+          Created {createdGoals.length} milestone{createdGoals.length === 1 ? "" : "s"} as goals.
+          See the Goals tab.
         </p>
       )}
       {error && <p className="ui-error-xs">{error}</p>}

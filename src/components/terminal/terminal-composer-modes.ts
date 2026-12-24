@@ -21,14 +21,14 @@ export function terminalComposerModes(
       out.push({
         id,
         label: "Ask",
-        hint: `A question about ${project} — nothing is sent to the session.`,
+        hint: `A question about ${project}: nothing is sent to the session.`,
       });
     } else if (id === "inject") {
       out.push({
         id,
         label: "Inject",
         hint: tab
-          ? `A task into ${tab}, with the project's context — queued if the runner is offline.`
+          ? `A task into ${tab}, with the project's context. Queued if the runner is offline.`
           : "Open a session to inject into it.",
       });
     }
