@@ -7,6 +7,7 @@ import { getUserByEmail } from "@/db/queries/users";
 import { lokiMayReceivePasswordReset } from "@/lib/auth/reset-eligibility";
 import { createPasswordReset } from "@/db/queries/passwordResets";
 import { sendEmail, resetPasswordEmailTemplate, appUrl } from "@/lib/email";
+import { mayMail } from "@/lib/auth/mail-allowance";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isDemoEmailBlocked } from "@/lib/demo-guard";
 import { RATE_LIMIT_WINDOW_SHORT_MS } from "@/lib/constants/time";
@@ -59,6 +60,8 @@ export async function POST(req: NextRequest) {
   ) {
     return NextResponse.json({ ok: true });
   }
+
+  if (!(await mayMail("reset", email))) return NextResponse.json({ ok: true });
 
   // OAuth-created accounts do not initially have a password hash. Sending a
   // reset link to their stored email lets the account owner establish email

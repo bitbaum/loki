@@ -45,7 +45,7 @@ const none = (reason: string): BuildAllowance => ({
  *   hard stop;
  * - a subscriber: the plan's builds, on their own plan key, which the vendor
  *   caps at what the pass includes, while the month's cap has room;
- * - anyone with welcome builds left: free models, on a key that cannot spend
+ * - anyone with welcome builds left and a confirmed address: free models, on a key that cannot spend
  *   (free-engine.ts). Never Loki's paid key. With none available, refused
  *   with the way forward: their own sign-in or key;
  * - the demo tenant: never Loki's key (config/demo.ts is read-only).
@@ -97,6 +97,7 @@ export async function resolveRunEngine(
       planExpiresAt: user.planExpiresAt ?? null,
     },
     welcomeUsed: welcomeFree + welcomePaid,
+    confirmed: Boolean(user.emailVerified || user.orangecatActorId),
     free: free.state,
     planKey,
     planUsedThisMonth,
