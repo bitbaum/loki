@@ -3,6 +3,7 @@ import { listLiveChecks } from "@/db/queries/live-checks";
 import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
+import { keepAndRefresh } from "@/lib/keep-and-refresh";
 import { buildReaderFor } from "./build-evidence";
 import { loadPrdPage } from "./load";
 import type { ProjectProgress } from "./progress";
@@ -12,12 +13,20 @@ const SHOWN = 5;
 /** A repository that does not answer must not hold up the start screen. */
 const WAIT_MS = 8_000;
 
+/** The start screen shows the last reading at once; a plan that could not be
+ *  read this time keeps the numbers it had. */
+const kept = keepAndRefresh<ProjectProgress["prd"]>({
+  freshMs: 60_000,
+  keepMs: 6 * 3_600_000,
+  max: 500,
+});
+
 async function progressOf(
   userId: string,
   gitUrl: string | null,
   liveUrl: string | null,
   projectId: string,
-): Promise<ProjectProgress["prd"]> {
+): Promise<ProjectProgress["prd"] | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), WAIT_MS);
@@ -34,7 +43,7 @@ async function progressOf(
   ]);
   clearTimeout(timer);
   if (page?.state === "no-prd" || page?.state === "no-repository") return "none";
-  if (page?.state !== "ready") return "unread";
+  if (page?.state !== "ready") return null;
   const { counts, nextItemId, phases } = page.data;
   const next = phases.flatMap((p) => p.items).find((i) => i.id === nextItemId);
   return {
@@ -62,7 +71,10 @@ export async function loadProjectsProgress(
       shown.map(async (p) => ({
         id: p.entityProjectId!,
         name: p.name,
-        prd: await progressOf(userId, p.gitUrl, p.liveUrl, p.entityProjectId!),
+        prd:
+          (await kept(`${userId} ${p.entityProjectId}`, () =>
+            progressOf(userId, p.gitUrl, p.liveUrl, p.entityProjectId!),
+          )) ?? "unread",
       })),
     ),
     total: open.length,
