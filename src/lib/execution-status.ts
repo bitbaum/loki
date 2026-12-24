@@ -13,6 +13,8 @@
  * Do not write a second copy of these sentences, and do not match a failure's
  * text in a component — add a code or a pattern here.
  */
+import { projectTitle } from "@/lib/project-display";
+
 export type ExecutionStatusCode = "queued-for-loki" | "cloud-builder-private" | "builder-full";
 
 export const LANE_HOLD_REASONS = [
@@ -28,7 +30,12 @@ export type LaneHold = {
   detail: string;
   /** Held for memory: the session that holds the most of it. */
   holder?: { tab: string; bytes: number };
+  /** Held for a place: the sessions that have them. */
+  holding?: string[];
 };
+
+/** The most names a hold carries and a sentence lists. */
+const HOLDING_MAX = 5;
 
 export function parseLaneHold(value: unknown): LaneHold | null {
   if (!value || typeof value !== "object") return null;
@@ -40,6 +47,10 @@ export function parseLaneHold(value: unknown): LaneHold | null {
     hold.detail.length > 200
   )
     return null;
+  const listed = (value as { holding?: unknown }).holding;
+  const holding = (Array.isArray(listed) ? listed : [])
+    .filter((tab): tab is string => typeof tab === "string" && !!tab && tab.length <= 200)
+    .slice(0, HOLDING_MAX);
   const holder = (value as { holder?: { tab?: unknown; bytes?: unknown } | null }).holder;
   return {
     reason: hold.reason as LaneHold["reason"],
@@ -50,7 +61,17 @@ export function parseLaneHold(value: unknown): LaneHold | null {
     holder.bytes > 0
       ? { holder: { tab: holder.tab, bytes: holder.bytes } }
       : {}),
+    ...(holding.length > 0 ? { holding } : {}),
   };
+}
+
+/** Only sessions of the person who waits are named: a shared builder also
+ *  carries other people's. */
+export function withOwnPlaces(hold: LaneHold, ownTabs: readonly string[]): LaneHold {
+  const { holding = [], ...rest } = hold;
+  const own = new Set(ownTabs.map((tab) => tab.toLowerCase()));
+  const named = holding.filter((tab) => own.has(tab.toLowerCase()));
+  return named.length > 0 ? { ...rest, holding: named } : rest;
 }
 
 export type ExecutionStatus = {
@@ -152,6 +173,14 @@ const FAILURE_WORDINGS: ReadonlyArray<{
   },
 ];
 
+/** "2 of 2 in use, by Heidi and Loki". A runner before 0.8.95 said "working"
+ *  or "running", which read as sessions at work. */
+function placesInUse(detail: string, holding: readonly string[] = []): string {
+  const names = [...new Set(holding.map((tab) => projectTitle({ name: tab })))];
+  const by = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `${detail.replace(/\b(?:working|running)$/, "in use")}${by ? `, by ${by}` : ""}`;
+}
+
 /** Human-readable details from the lane gate, without runner internals. */
 export function builderSlotWaitLine(reason: unknown): string {
   const hold = parseLaneHold(reason);
@@ -159,7 +188,7 @@ export function builderSlotWaitLine(reason: unknown): string {
     switch (hold.reason) {
       case "working-full":
       case "live-full":
-        return `Waiting for a free place: ${hold.detail}.`;
+        return `Waiting for a free place: ${placesInUse(hold.detail, hold.holding)}.`;
       case "low-memory":
         return `Waiting for the builder to free up memory (${hold.detail}).`;
       case "swap-full":
@@ -171,8 +200,10 @@ export function builderSlotWaitLine(reason: unknown): string {
     }
   }
   if (typeof reason === "string") {
-    const capacity = reason.match(/\((?:working|live)-full: (\d+ of \d+ (?:working|running))\)/);
-    if (capacity) return `Waiting for a free place: ${capacity[1]}.`;
+    const capacity = reason.match(
+      /\((?:working|live)-full: (\d+ of \d+ (?:working|running|in use))\)/,
+    );
+    if (capacity) return `Waiting for a free place: ${placesInUse(capacity[1]!)}.`;
     if (reason.includes("(low-memory:")) return "Waiting for the builder to free up memory.";
     if (reason.includes("(swap-full:"))
       return "Waiting for memory pressure on the builder to ease.";

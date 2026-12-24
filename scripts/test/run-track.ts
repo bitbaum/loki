@@ -640,7 +640,7 @@ check(
     const line = waitingStartLine({ reason: "working-full", detail: "2 of 2 working" }, 2);
     assert.equal(
       line,
-      "Waiting for a free place: 2 of 2 working. 1 start is ahead of it. It starts by itself.",
+      "Waiting for a free place: 2 of 2 in use. 1 start is ahead of it. It starts by itself.",
     );
     const i: RunTrackInput = {
       ...base,

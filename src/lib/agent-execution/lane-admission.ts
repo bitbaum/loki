@@ -209,6 +209,8 @@ export type AdmissionVerdict =
       /** Why, for the log and the queue's words; never shown raw to a person. */
       reason: LaneHold["reason"];
       detail: string;
+      /** All places are taken: the sessions that have them. */
+      holding?: string[];
     };
 
 /**
@@ -251,16 +253,24 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
   if (stuck.length > 0) {
     return { admit: false, reason: "stuck", detail: `${stuck[0]!.name} is still stopping` };
   }
-  const { running, working } = laneOccupancy(input.lanes, input.session, input.now);
+  // A place in use is not a session at work: it is kept for one that printed
+  // a moment ago, or that does not answer.
+  const { running, working, holding } = laneOccupancy(input.lanes, input.session, input.now);
   if (working >= workingMax) {
     return {
       admit: false,
       reason: "working-full",
-      detail: `${working} of ${workingMax} working`,
+      detail: `${working} of ${workingMax} in use`,
+      holding: holding.working,
     };
   }
   if (running >= liveMax) {
-    return { admit: false, reason: "live-full", detail: `${running} of ${liveMax} running` };
+    return {
+      admit: false,
+      reason: "live-full",
+      detail: `${running} of ${liveMax} in use`,
+      holding: holding.running,
+    };
   }
   return { admit: true };
 }
@@ -286,21 +296,27 @@ export function laneOccupancy(
   lanes: LaneContainer[],
   session: AdmissionInput["session"],
   now: number,
-): { running: number; working: number } {
+): { running: number; working: number; holding: { running: string[]; working: string[] } } {
   let running = 0;
   let working = 0;
+  const holding: { running: string[]; working: string[] } = { running: [], working: [] };
+  const take = (place: "running" | "working", tab: string | null) => {
+    if (place === "running") running += 1;
+    else working += 1;
+    if (tab) holding[place].push(tab);
+  };
   for (const lane of lanes) {
     if (!laneIsLive(lane) || isPersonTab(lane.tab)) continue;
     // One that does not answer is the watchdog's to judge (box-watch); until
     // it has, it takes a place.
     if (lane.state === "unanswering") {
-      running += 1;
-      working += 1;
+      take("running", lane.tab);
+      take("working", lane.tab);
       continue;
     }
     const last = (lane.tab ? session.lastOutputAt(lane.tab) : null) ?? lane.startedAt;
     if (last === null) {
-      running += 1;
+      take("running", lane.tab);
       continue;
     }
     const quiet = now - last;
@@ -309,10 +325,10 @@ export function laneOccupancy(
       quiet >= LANE_WORKING_QUIET_MS &&
       quiet < QUIET_COMMAND_MAX_MS &&
       session.kept(lane.tab);
-    if (atWork || quiet < LANE_LIVE_QUIET_MS) running += 1;
-    if (atWork || quiet < LANE_WORKING_QUIET_MS) working += 1;
+    if (atWork || quiet < LANE_LIVE_QUIET_MS) take("running", lane.tab);
+    if (atWork || quiet < LANE_WORKING_QUIET_MS) take("working", lane.tab);
   }
-  return { running, working };
+  return { running, working, holding };
 }
 
 /** Human-readable description of a hold. */

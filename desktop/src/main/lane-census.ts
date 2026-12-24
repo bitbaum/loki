@@ -158,7 +158,7 @@ export async function laneAdmission(tab: string, quiet = false): Promise<import(
   if (verdict.admit) return null;
   if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
-  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}), ...(verdict.holding?.length ? { holding: verdict.holding } : {}) };
   if (!quiet) void remedyMemory(hold, lanes ?? [], now);
   return hold;
 }
