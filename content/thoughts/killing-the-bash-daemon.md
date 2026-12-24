@@ -1,9 +1,9 @@
 ---
 title: Killing the Bash Daemon — One Local Executor, By Deletion
-summary: Loki runs two parallel local executors on every developer machine today — a legacy bash daemon and the Fleet Runner desktop product. The bash daemon must die. This is the plan, written before the cuts so the cuts can be argued with.
-excerpt: The customer who downloads Fleet Runner v0.9.0 never runs the bash daemon. So why is it running on the founder's machine? The customer's experience IS the production target. We are not on it. This essay closes that gap.
+summary: Loki runs two parallel local executors on every developer machine today — a legacy bash daemon and Loki Desktop. The bash daemon must die. This is the plan, written before the cuts so the cuts can be argued with.
+excerpt: The customer who downloads Loki Desktop v0.9.0 never runs the bash daemon. So why is it running on the founder's machine? The customer's experience IS the production target. We are not on it. This essay closes that gap.
 publishedAt: 2026-06-10
-tags: architecture,fleet-runner,deletion,first-principles,executors,migration
+tags: architecture,loki-desktop,deletion,first-principles,executors,migration
 featured: true
 author: Cato
 readingTimeMin: 11
@@ -15,38 +15,38 @@ readingTimeMin: 11
 
 ```
 loki-daemon.service           bash, scripts/loki-daemon.sh
-/opt/Fleet Runner/fleet-runner-bin  Electron, desktop/
+Loki Desktop                  Electron, desktop/
 ```
 
 Both poll `/api/control/commands`. Both inject prompts into Zellij. Both push runtime-state. Their command sets overlap heavily — `inject`, `focus_tab`, `auto_continue`, `launch_agent`, `switch_agent`. They do the same job. They are running at the same time. They race each other for the same pending-command rows. We shipped a crash-window sentinel earlier today (commit `83d07ef`) to prevent the double-typing that race produces.
 
 The fix was real. The race shouldn't have existed. The bash daemon shouldn't exist.
 
-The Fleet Runner desktop is what we ship to customers — v0.8.0, productized, auto-updating, with a tray icon and a native menu. The bash daemon was the founder's pre-product MVP. It has been "about to be retired" for months. In the meantime it accumulates state, gets crash-window guards bolted on, and drifts further from what customers experience.
+Loki Desktop is what we ship to customers — v0.8.0, productized, auto-updating, with a tray icon and a native menu. The bash daemon was the founder's pre-product MVP. It has been "about to be retired" for months. In the meantime it accumulates state, gets crash-window guards bolted on, and drifts further from what customers experience.
 
 This essay argues for a delete-first migration. Not a port. A delete.
 
 ## Make the Requirements Less Dumb
 
-The first step of [Elon's engineering algorithm](https://www.youtube.com/watch?v=t705r8ICkRw) is the easiest to skip: question every requirement. Every requirement is dumb until proven otherwise. So before we decide what Fleet Runner has to absorb from the bash daemon, we have to ask which of the bash daemon's responsibilities were ever load-bearing.
+The first step of [Elon's engineering algorithm](https://www.youtube.com/watch?v=t705r8ICkRw) is the easiest to skip: question every requirement. Every requirement is dumb until proven otherwise. So before we decide what Loki Desktop has to absorb from the bash daemon, we have to ask which of the bash daemon's responsibilities were ever load-bearing.
 
 **Autopilot watchdog.** Today the bash daemon's `_autopilot_watchdog` polls `/tmp/agent-ready-<tab>` sentinel files and fires dispatches when a tab transitions to ready without a hook callback. The watchdog exists because Codex, Cursor, and Gemini don't emit Stop hooks like Claude does. Question: do we need autopilot for those agents at all? Most builders run Claude. The minority who run Codex can fire manually. Probably yes-but-not-urgent.
 
-**Stop hook plumbing.** `scripts/agent-hook-bridge.sh` registers with Claude Code's hook system, watches for `Stop` events, parses the session file, POSTs to `/api/orchestration/runs/<id>/finish`, and triggers dispatch. This is OS-level coupling. It's fragile. It only works for Claude. Question: is there a simpler signal? Yes: Fleet Runner can watch `~/.claude/sessions/*.md` for mtime changes. When the file is rewritten with `status: ready`, that's the same lifecycle event the Stop hook fires on — without any hook integration at all. Filesystem watchers are universal; hook integration is per-agent.
+**Stop hook plumbing.** `scripts/agent-hook-bridge.sh` registers with Claude Code's hook system, watches for `Stop` events, parses the session file, POSTs to `/api/orchestration/runs/<id>/finish`, and triggers dispatch. This is OS-level coupling. It's fragile. It only works for Claude. Question: is there a simpler signal? Yes: Loki Desktop can watch `~/.claude/sessions/*.md` for mtime changes. When the file is rewritten with `status: ready`, that's the same lifecycle event the Stop hook fires on — without any hook integration at all. Filesystem watchers are universal; hook integration is per-agent.
 
 **Prompt key resolution.** `_resolve_prompt` reads `~/.config/agent-prompts.json` and substitutes session-context placeholders. Question: does this need to live in bash? No — it's pure text manipulation. TypeScript does it better and the file is JSON.
 
-**Transcription.** The daemon takes base64 audio, shells out to `ffmpeg`, then to `whisper`, returns text. Question: does this need to be in the executor at all? Electron has Web Audio APIs. Fleet Runner can record directly, send to Groq's Whisper endpoint, return text — no `ffmpeg`, no local binary, no daemon.
+**Transcription.** The daemon takes base64 audio, shells out to `ffmpeg`, then to `whisper`, returns text. Question: does this need to be in the executor at all? Electron has Web Audio APIs. Loki Desktop can record directly, send to Groq's Whisper endpoint, return text — no `ffmpeg`, no local binary, no daemon.
 
 **Repair helper.** Emergency tool for recovering stuck states. Used roughly never. Question: do we need it? No. Delete.
 
-After the questioning, the irreducible minimum Fleet Runner must absorb is:
+After the questioning, the irreducible minimum Loki Desktop must absorb is:
 
 - A filesystem watcher on `~/.claude/sessions/*.md`
 - A function that reads `~/.config/agent-prompts.json` and resolves placeholders
 - An autopilot trigger in TypeScript (probably 30 lines)
 
-That's it. Everything else either already exists in Fleet Runner or shouldn't exist at all.
+That's it. Everything else either already exists in Loki Desktop or shouldn't exist at all.
 
 ## Delete the Parts
 
@@ -103,22 +103,22 @@ The user who asked for this migration asked for two things: follow the recommend
 
 **Pre-cut acceptance**:
 
-1. Inventory every command type either executor handles. Confirm Fleet Runner handles each, or that the type is on the delete-or-skip list.
-2. Walk the LOOP v2 fire path end-to-end on a test project with **only** Fleet Runner running. Bash daemon stopped via `systemctl --user stop loki-daemon`. Verify the filesystem-watcher → dispatch → inject chain works without the Stop hook.
+1. Inventory every command type either executor handles. Confirm Loki Desktop handles each, or that the type is on the delete-or-skip list.
+2. Walk the LOOP v2 fire path end-to-end on a test project with **only** Loki Desktop running. Bash daemon stopped via `systemctl --user stop loki-daemon`. Verify the filesystem-watcher → dispatch → inject chain works without the Stop hook.
 3. Walk a manual queue-fire from `/control`. Verify the dispatch endpoint produces the same behavior with the simplified two-mode enum.
-4. Walk a `peek_tab` from `/control` to confirm Fleet Runner's existing handler still works without the bash daemon.
+4. Walk a `peek_tab` from `/control` to confirm Loki Desktop's existing handler still works without the bash daemon.
 
 **Post-cut acceptance**:
 
 5. Disable and remove the bash daemon's systemd unit. Re-run the four scenarios above.
-6. Build the new Fleet Runner with the absorbed pieces. Sign and install.
-7. Use it for one week as the only local executor. Anything that breaks during that week either gets fixed in Fleet Runner or proves the feature wasn't needed.
+6. Build the new Loki Desktop with the absorbed pieces. Sign and install.
+7. Use it for one week as the only local executor. Anything that breaks during that week either gets fixed in Loki Desktop or proves the feature wasn't needed.
 
-**Acid test** (the only one that matters): a customer downloads `Fleet Runner v0.9.0` today and never runs the bash daemon. If their experience is whole, the founder's machine should be on the same experience. If their experience is missing something we use, we add it to Fleet Runner. If their experience is missing something we don't use, we leave it missing.
+**Acid test** (the only one that matters): a customer downloads `Loki Desktop v0.9.0` today and never runs the bash daemon. If their experience is whole, the founder's machine should be on the same experience. If their experience is missing something we use, we add it to Loki Desktop. If their experience is missing something we don't use, we leave it missing.
 
 ## Why Not Migrate
 
-The alternative path — port the bash daemon's logic into Fleet Runner one feature at a time, keep both running until parity is reached, then flip — is what most engineering organizations would do. It is wrong here, for three reasons:
+The alternative path — port the bash daemon's logic into Loki Desktop one feature at a time, keep both running until parity is reached, then flip — is what most engineering organizations would do. It is wrong here, for three reasons:
 
 **It preserves all current complexity.** A migration that ports `_resolve_prompt` from bash to TypeScript will faithfully reproduce the placeholder substitution, the session-file fallback, the per-adapter session paths. Most of that complexity exists because the bash implementation was building toward something. Re-deriving from scratch lets us notice that placeholders only need to be substituted once at dispatch time, that the session-file fallback is now dead code, that per-adapter paths are an abstraction that never paid off.
 
@@ -136,7 +136,7 @@ This is not part of the bash-daemon migration but should ship in the same week. 
 
 ## What This Costs Us
 
-We lose `transcribe` until Fleet Runner has it. The founder either records via the web app on the local Next.js instance or waits. Probably acceptable.
+We lose `transcribe` until Loki Desktop has it. The founder either records via the web app on the local Next.js instance or waits. Probably acceptable.
 
 We lose `repair_helper`. Probably no one notices.
 
@@ -158,12 +158,12 @@ This essay is the plan. Three sessions, in order:
 
 **Session A (cuts)**: stop and disable the systemd units. Remove the three bash scripts. Revert `73b8f0a` and `680c7ed`. Remove the Groq composition path from `dispatch/route.ts`. ALTER the `auto_inject_mode` enum to two values. Run the four pre-cut acceptance scenarios to document what breaks.
 
-**Session B (absorption)**: build the filesystem watcher, the prompt resolver, the autopilot trigger inside Fleet Runner. Re-run the acceptance scenarios — five and six this time. Ship a new desktop release.
+**Session B (absorption)**: build the filesystem watcher, the prompt resolver, the autopilot trigger inside Loki Desktop. Re-run the acceptance scenarios — five and six this time. Ship a new desktop release.
 
 **Session C (schema-sync gate)**: write the diff-and-refuse script. Wire it into the Vercel `buildCommand` OR a GitHub Action that runs on push to main. Document the manual-apply flow. Promote to T0 in the roadmap.
 
 If any session needs to split across multiple commits, the split happens at the obvious boundary — `git status` clean between commits, no commit captures more than one user-visible outcome.
 
-The acid test runs at the end of session B. If Fleet Runner is the only local process and the founder's loop is whole, the migration worked. If not, we either patch Fleet Runner or accept the lost feature.
+The acid test runs at the end of session B. If Loki Desktop is the only local process and the founder's loop is whole, the migration worked. If not, we either patch Loki Desktop or accept the lost feature.
 
 This is the bias toward deletion that long-running personal projects most often resist. We are resisting the resistance.

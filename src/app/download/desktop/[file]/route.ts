@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
-import { releaseFile } from "@/lib/desktop-releases";
+import { releaseFile, releaseNames, savedAs } from "@/lib/desktop-releases";
 
 export const dynamic = "force-dynamic";
 
@@ -12,23 +12,29 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
   const { file: name } = await ctx.params;
-  const found = releaseFile(name);
-  if (!found) return NextResponse.json({ error: "No such file." }, { status: 404 });
-  let size: number;
-  try {
-    const st = await fs.promises.stat(found.file);
-    if (!st.isFile()) throw new Error("not a file");
-    size = st.size;
-  } catch {
-    return NextResponse.json({ error: "No such file." }, { status: 404 });
+  let found: ReturnType<typeof releaseFile> = null;
+  let size = 0;
+  for (const candidate of releaseNames(name)) {
+    const file = releaseFile(candidate);
+    if (!file) continue;
+    try {
+      const st = await fs.promises.stat(file.file);
+      if (!st.isFile()) continue;
+      found = file;
+      size = st.size;
+      break;
+    } catch {
+      // Not under this name; try the other.
+    }
   }
+  if (!found) return NextResponse.json({ error: "No such file." }, { status: 404 });
   const body = Readable.toWeb(fs.createReadStream(found.file)) as ReadableStream;
   return new Response(body, {
     headers: {
       "Content-Type": found.type,
       "Content-Length": String(size),
       "Cache-Control": found.manifest ? "no-store" : "public, max-age=300",
-      ...(found.manifest ? {} : { "Content-Disposition": `attachment; filename="${name}"` }),
+      ...(found.manifest ? {} : { "Content-Disposition": `attachment; filename="${savedAs(name)}"` }),
     },
   });
 }

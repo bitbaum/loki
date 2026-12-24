@@ -99,7 +99,7 @@ function logSkipOnce(filename: string, reason: string) {
 /**
  * Subscriber called in addition to the JSONL append whenever a registered
  * project's session.md flips to a complete handoff. Lets embedders (desktop
- * Fleet Runner) surface OS notifications without re-tailing the event log.
+ * Loki Desktop) surface OS notifications without re-tailing the event log.
  * Errors in the subscriber are swallowed so a bad callback can't break the
  * event-log path — the log remains the authoritative source.
  */

@@ -26,13 +26,13 @@ next-env.d.ts
 /backups/
 /cockpit.service
 /codex-wrapper
-# Desktop app (Fleet Runner) subproject
+# Desktop app (Loki Desktop) subproject
 desktop/node_modules
 desktop/dist
 desktop/out
 desktop/.vite
 desktop/.turbo
-# AppImage extraction artifact — created by `./Fleet-Runner-*.AppImage
+# AppImage extraction artifact — created by `./Loki-Desktop-*.AppImage
 # --appimage-extract` for debugging. Bulky (~300 MB), never useful to
 # commit, and Next.js's output: "standalone" tracer was bundling it into
 # every serverless function before next.config's outputFileTracingExcludes

@@ -1,7 +1,7 @@
 /**
  * Runs on the hosts recipes fill. Does nothing unless the background holds a
  * task for THIS tab — one Loki opened a moment ago. Then it runs the same
- * filler Fleet Runner runs, every POLL_MS, until the form is ready: through a
+ * filler Loki Desktop runs, every POLL_MS, until the form is ready: through a
  * sign-in page and back (the script is re-injected on each page load and asks
  * again), never pressing the hand-off button.
  */

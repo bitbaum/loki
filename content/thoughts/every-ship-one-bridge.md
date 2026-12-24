@@ -54,7 +54,7 @@ None of those are execution. All of them are command. That is the bridge, and it
 
 ## Honest status
 
-Loki commands two of the three loci today. Dispatch reaches your laptop through Fleet Runner, and it reaches a box you own through the headless runner — the same executor contract behind both, so a project you dispatch doesn't care which machine answers. Laptop shut, the box picks it up. That half is real and in daily use.
+Loki commands two of the three loci today. Dispatch reaches your laptop through Loki Desktop, and it reaches a box you own through the headless runner — the same executor contract behind both, so a project you dispatch doesn't care which machine answers. Laptop shut, the box picks it up. That half is real and in daily use.
 
 The third locus — provider-hosted execution, the Routines and cloud sessions the labs now run themselves — Loki does **not** command yet. Every dispatch today is one it hands to a runtime it launched. Reaching a task that a provider scheduled and ran in its own cloud, and folding that run into the same fleet view, the same verification pass, the same activity log, is an edge of the bridge that isn't built. Naming it here is the point: it's the next span, not a shipped feature, and this essay is not going to pretend otherwise.
 

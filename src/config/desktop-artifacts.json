@@ -2,20 +2,20 @@
   "path": "/download/desktop",
   "linux": {
     "manifest": "latest-linux.yml",
-    "primary": "Fleet-Runner-linux-amd64.deb",
-    "secondary": ["Fleet-Runner-linux-x86_64.AppImage"],
+    "primary": "Loki-Desktop-linux-amd64.deb",
+    "secondary": ["Loki-Desktop-linux-x86_64.AppImage"],
     "blockmaps": []
   },
   "mac": {
     "manifest": "latest-mac.yml",
-    "primary": "Fleet-Runner-mac-arm64.zip",
-    "secondary": ["Fleet-Runner-mac-arm64.dmg"],
-    "blockmaps": ["Fleet-Runner-mac-arm64.zip.blockmap", "Fleet-Runner-mac-arm64.dmg.blockmap"]
+    "primary": "Loki-Desktop-mac-arm64.zip",
+    "secondary": ["Loki-Desktop-mac-arm64.dmg"],
+    "blockmaps": ["Loki-Desktop-mac-arm64.zip.blockmap", "Loki-Desktop-mac-arm64.dmg.blockmap"]
   },
   "win": {
     "manifest": "latest.yml",
-    "primary": "Fleet-Runner-win-x64.exe",
+    "primary": "Loki-Desktop-win-x64.exe",
     "secondary": [],
-    "blockmaps": ["Fleet-Runner-win-x64.exe.blockmap"]
+    "blockmaps": ["Loki-Desktop-win-x64.exe.blockmap"]
   }
 }

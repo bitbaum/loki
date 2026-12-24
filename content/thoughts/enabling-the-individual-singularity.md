@@ -105,6 +105,6 @@ We are building the tools that let individuals participate in causing it — on 
 
 ---
 
-*This is not a product roadmap. It is the deeper "why" behind the architecture and product decisions we are making. The local fleet runner, the remote control plane, the emphasis on autonomy as a user-controlled spectrum, the deliberate support for open and local models — all of it is in service of this direction.*
+*This is not a product roadmap. It is the deeper "why" behind the architecture and product decisions we are making. Loki Desktop, the remote control plane, the emphasis on autonomy as a user-controlled spectrum, the deliberate support for open and local models — all of it is in service of this direction.*
 
 *We will update this piece as the work progresses and the picture becomes clearer.*

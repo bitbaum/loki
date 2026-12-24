@@ -106,7 +106,7 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
   }, HEARTBEAT_MS);
 
   // Connection-based presence: only the runner (client=runner) counts toward
-  // "is the Fleet Runner online" — a browser tab on /control must not flip the
+  // "is Loki Desktop online" — a browser tab on /control must not flip the
   // badge. See docs/architecture/connection-presence.md. Best-effort: a failed
   // presence write never breaks the SSE stream itself. The same two values
   // decide which connections receive fast-lane frames (subscriptions.rawTargets).

@@ -49,6 +49,26 @@ export function releaseFile(
   return { file, type: TYPES[ext], manifest: ext === ".yml" };
 }
 
+/**
+ * The names to look for, in order, when one is asked for. The installers were
+ * called `Fleet-Runner-…` until 0.8.93 and are `Loki-Desktop-…` since. Either
+ * name answers with the newest file: a machine whose updater still asks for
+ * the old name gets today's release, and a link to the new name works on a
+ * server that has only an older release.
+ */
+const OLD_PREFIX = "Fleet-Runner-";
+const NEW_PREFIX = "Loki-Desktop-";
+export function releaseNames(name: string): string[] {
+  if (name.startsWith(OLD_PREFIX)) return [NEW_PREFIX + name.slice(OLD_PREFIX.length), name];
+  if (name.startsWith(NEW_PREFIX)) return [name, OLD_PREFIX + name.slice(NEW_PREFIX.length)];
+  return [name];
+}
+
+/** The name a download is saved under: never the earlier one. */
+export function savedAs(name: string): string {
+  return name.startsWith(OLD_PREFIX) ? NEW_PREFIX + name.slice(OLD_PREFIX.length) : name;
+}
+
 /** The download page's links: latest installer per kind. */
 export const DESKTOP_DOWNLOADS = {
   appImage: `${DESKTOP_RELEASES_PATH}/${artifacts.linux.secondary[0]}`,

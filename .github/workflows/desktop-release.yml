@@ -1,4 +1,4 @@
-# Fleet Runner desktop release — multi-platform build + GitHub Release.
+# Loki Desktop release — multi-platform build + GitHub Release.
 #
 # Trigger: pushing a tag matching `fleet-runner-v*` (e.g. fleet-runner-v0.2.0).
 # Output: installers for macOS (.dmg, .zip), Windows (NSIS .exe), and
@@ -25,7 +25,7 @@
 #           forgot. The job reuses that same script, so there is one
 #           implementation of "how a release is assembled", not two.
 #
-# Why this exists: macOS and Windows users could not download Fleet Runner
+# Why this exists: macOS and Windows users could not download Loki Desktop
 # before — there was only a Linux AppImage produced manually. electron-builder
 # needs to run on the target OS for signed installers, so this workflow uses a
 # build matrix to produce all three from one tag push.
@@ -164,7 +164,7 @@ jobs:
       # job in desktop-linux-sandbox.yml.
       - name: Linux AppImage runs sandboxed
         if: runner.os == 'Linux'
-        run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Fleet-Runner-linux-x86_64.AppImage
+        run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Loki-Desktop-linux-x86_64.AppImage
 
       # These artifacts ARE the release — the mirror job publishes exactly what
       # lands here. `error` (not `warn`) on missing files is the point: a
@@ -229,7 +229,7 @@ jobs:
             exit 1
           fi
           version="${GITHUB_REF_NAME#fleet-runner-v}"
-          echo "publishing Fleet Runner v${version} from run ${GITHUB_RUN_ID}"
+          echo "publishing Loki Desktop v${version} from run ${GITHUB_RUN_ID}"
           scripts/mirror-desktop-release.sh "$version" "$GITHUB_RUN_ID"
 
   serve:

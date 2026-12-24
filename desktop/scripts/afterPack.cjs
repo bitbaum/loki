@@ -34,7 +34,7 @@ exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'linux') return;
 
   // electron-builder copies the Electron binary into appOutDir under the
-  // executable name: "Fleet Runner" becomes "fleet-runner".
+  // executable name, "loki-desktop" (package.json build.executableName).
   const execName = context.packager.executableName;
   const appOutDir = context.appOutDir;
   const realBinaryPath = path.join(appOutDir, execName);

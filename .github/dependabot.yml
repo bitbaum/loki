@@ -1,6 +1,6 @@
 # Boring dependency bumps, automated. Weekly, grouped so routine minor/patch
 # updates arrive as ONE PR (majors stay separate for a human to eyeball).
-# Covers the web app, the desktop (Fleet Runner) app, and the GitHub Actions.
+# Covers the web app, Loki Desktop, and the GitHub Actions.
 version: 2
 updates:
   - package-ecosystem: "npm"

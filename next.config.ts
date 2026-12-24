@@ -11,7 +11,7 @@ import { WIRED_REDIRECTS } from "./src/config/redirects";
 // SHA is the precise build identity; the package version is the marketing
 // semver. Computed once at build; on the box the push-deploy hook builds
 // locally then rsyncs, so the SHA reflects the deployed commit. The desktop
-// (Fleet Runner) version is read separately at runtime from the User-Agent
+// (Loki Desktop) version is read separately at runtime from the User-Agent
 // (`FleetRunner/<ver>`, set in desktop/src/main/index.ts).
 function buildSha(): string {
   if (process.env.LOKI_BUILD_SHA) return process.env.LOKI_BUILD_SHA;
@@ -152,6 +152,13 @@ const nextConfig: NextConfig = {
         destination: "/thoughts/the-levelsio-pattern-productized-who-loki-is-for",
         permanent: true,
       },
+      // The desktop app is Loki Desktop; one essay's address carried its
+      // earlier name (owner, 24 Dec 2026). Same rule: no literal of it here.
+      {
+        source: `/thoughts/the-local-${["fleet", "runner"].join("-")}-and-remote-control-plane-architecture`,
+        destination: "/thoughts/loki-desktop-and-the-remote-control-plane-architecture",
+        permanent: true,
+      },
     ];
   },
   async headers() {
@@ -256,7 +263,7 @@ const nextConfig: NextConfig = {
       // directory keeps its node_modules out of every route bundle. Same
       // lesson as desktop/.
       "./bridge/**",
-      // AppImage extraction artifacts (e.g., from `./Fleet-Runner-*.AppImage
+      // AppImage extraction artifacts (e.g., from `./Loki-Desktop-*.AppImage
       // --appimage-extract`) drop a `squashfs-root/` tree containing the
       // full unpacked Electron app (~300 MB). It also has nothing to do
       // with the web app; tracing was including it whenever a dev had

@@ -111,7 +111,7 @@ GH_TOKEN="${SRC_TOKEN:-${GH_TOKEN:-}}" gh run download "$RUN_ID" --repo "$SRC_RE
 FLAT_DIR="$STAGE_DIR/_flat"
 mkdir -p "$FLAT_DIR"
 find "$STAGE_DIR" -type f \
-  \( -name 'Fleet-Runner-*' -o -name 'latest*.yml' \) \
+  \( -name 'Loki-Desktop-*' -o -name 'latest*.yml' \) \
   -exec cp -n {} "$FLAT_DIR/" \;
 
 ASSET_COUNT=$(find "$FLAT_DIR" -maxdepth 1 -type f | wc -l)
@@ -130,9 +130,9 @@ NOTES=$(cat <<EOF
 Auto-mirrored from $SRC_REPO build pipeline (workflow run $RUN_ID).
 
 ### Downloads
-- **Linux**: \`Fleet-Runner-linux-x86_64.AppImage\` or \`Fleet-Runner-linux-amd64.deb\`
-- **macOS (Apple Silicon)**: \`Fleet-Runner-mac-arm64.dmg\`
-- **Windows (x64)**: \`Fleet-Runner-win-x64.exe\`
+- **Linux**: \`Loki-Desktop-linux-x86_64.AppImage\` or \`Loki-Desktop-linux-amd64.deb\`
+- **macOS (Apple Silicon)**: \`Loki-Desktop-mac-arm64.dmg\`
+- **Windows (x64)**: \`Loki-Desktop-win-x64.exe\`
 
 Marketing URLs use \`/releases/latest/download/...\` and resolve to this release automatically. From Loki Desktop v0.3.0 onward, the desktop app checks this release on launch and auto-applies updates.
 EOF

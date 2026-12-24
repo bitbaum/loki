@@ -67,7 +67,7 @@ Operator (Control / Loki / cron)
   → createOrchestrationRun() + emitRunEvent("dispatched")
   → executeInject() — mode "queued"
   → pending_commands row (Postgres)
-  → box-runner OR Fleet Runner claims (SELECT … FOR UPDATE SKIP LOCKED)
+  → box-runner OR Loki Desktop claims (SELECT … FOR UPDATE SKIP LOCKED)
   → inject into agent CLI (owned PTY or legacy zellij)
   → session handoff closes run → DoD gate → Activity
 ```
@@ -142,7 +142,7 @@ Every Loki turn should end in exactly one of: answer, draft action, queued run, 
 
 ## Forensic: execution — the borrowed ship
 
-[The Captain Needs a Ship](/thoughts/the-captain-needs-a-ship) named the keystone gap precisely: Loki commands a fleet it does not fully run. box-runner on Hetzner (`loki-box-runner.service`) closes much of that for the founder account — 24/7 cloud builder, peek-stream Terminal, queue claim via bridge SSE. Fleet Runner desktop embeds the `home/` watcher/worker library; the standalone Brain on `:3001` was retired.
+[The Captain Needs a Ship](/thoughts/the-captain-needs-a-ship) named the keystone gap precisely: Loki commands a fleet it does not fully run. box-runner on Hetzner (`loki-box-runner.service`) closes much of that for the founder account — 24/7 cloud builder, peek-stream Terminal, queue claim via bridge SSE. Loki Desktop embeds the `home/` watcher/worker library; the standalone Brain on `:3001` was retired.
 
 Still true in August 2026:
 
@@ -193,7 +193,7 @@ The `Executor` interface in `src/lib/agent-execution/types.ts` is the right abst
 
 | Executor | Serves | Status |
 | --- | --- | --- |
-| `LocalRunnerExecutor` | User machine — private repos, local CLIs, `gog` | Shipped as Fleet Runner + partial PTY |
+| `LocalRunnerExecutor` | User machine — private repos, local CLIs, `gog` | Shipped as Loki Desktop + partial PTY |
 | `HostedSandboxExecutor` | Multi-tenant cloud — isolated, metered | Substrate behind env flag; product gated |
 | `BrowserWorkerExecutor` | SaaS automation — LinkedIn, Gmail, Notion | **Not built** — required only if pursuing Grok-class ops |
 
@@ -297,7 +297,7 @@ Upper layers fail if lower layers lie. Same stack as the H2 priority plan: **Exe
 ### Phase 2 — Executor unification (weeks 4–10)
 
 - Default hosted path: owned PTY only; zellij fallback behind explicit `legacy_zellij=1` dev flag.
-- Finish B6: box-runner and Fleet Runner on executor interface exclusively.
+- Finish B6: box-runner and Loki Desktop on executor interface exclusively.
 - Product-gate SandboxExecutor: per-user credentials, metering, onboarding smoke.
 
 **Exit criterion:** New engineer can trace one dispatch without learning zellij tab names.

@@ -371,16 +371,17 @@ export const DESKTOP_DOWNLOAD = {
       ],
       afterDownload:
         // Two steps, said as two: the line only works once the file is in
-        // ~/Downloads. The file keeps Loki Desktop's earlier name, which a
-        // newcomer otherwise reads as the wrong download (walk 2026-12-18).
-        "When the download has finished, open a terminal and paste this line. It installs Loki Desktop and opens it. The file still carries the app’s earlier name, Fleet Runner. If your browser saved it somewhere other than Downloads, change the path:",
-      command: "sudo dpkg -i ~/Downloads/Fleet-Runner-linux-amd64.deb && fleet-runner",
+        // ~/Downloads. It installs and does not launch: the command is
+        // `loki-desktop` only from 0.8.93, and the applications menu opens
+        // every version (owner, 24 Dec 2026).
+        "When the download has finished, open a terminal and paste this line. It installs Loki Desktop; then open Loki Desktop from your applications. If your browser saved the file somewhere other than Downloads, change the path:",
+      command: "sudo dpkg -i ~/Downloads/Loki-Desktop-linux-amd64.deb",
     },
     {
       id: "mac",
       label: "macOS",
       // Shipping since fleet-runner-v0.8.11 (2026-08-04) restored the
-      // three-platform matrix; v0.8.12 carries Fleet-Runner-mac-arm64.dmg and
+      // three-platform matrix; v0.8.12 carries Loki-Desktop-mac-arm64.dmg and
       // .zip. The old "the latest release has no mac asset" comment outlived
       // its truth by ~3 weeks and hid working downloads behind a coming-soon
       // panel — while /releases said the opposite two files away.
@@ -404,12 +405,12 @@ export const DESKTOP_DOWNLOAD = {
       afterDownload:
         'Open Terminal and paste this one line. It puts Loki Desktop in Applications, clears the "damaged" refusal (the build is not yet Apple-signed — the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
       command:
-        'ditto -xk ~/Downloads/Fleet-Runner-mac-arm64.zip /Applications && xattr -cr "/Applications/Loki Desktop.app" && open -a "Loki Desktop"',
+        'ditto -xk ~/Downloads/Loki-Desktop-mac-arm64.zip /Applications && xattr -cr "/Applications/Loki Desktop.app" && open -a "Loki Desktop"',
     },
     {
       id: "win",
       label: "Windows",
-      // Shipping since v0.8.11; v0.8.12 carries Fleet-Runner-win-x64.exe.
+      // Shipping since v0.8.11; v0.8.12 carries Loki-Desktop-win-x64.exe.
       status: "ready" as const,
       primary: {
         label: "Download installer",
@@ -419,7 +420,7 @@ export const DESKTOP_DOWNLOAD = {
       secondary: [],
       afterDownload:
         'Run the .exe. Windows SmartScreen may say "unrecognized app" (we\'re not yet code-signed). Click "More info" → "Run anyway." The installer takes care of the rest:',
-      command: "Fleet-Runner-win-x64.exe",
+      command: "Loki-Desktop-win-x64.exe",
     },
   ],
 

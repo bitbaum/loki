@@ -432,7 +432,7 @@ jobs:
           gh workflow run deploy.yml --ref main
 
   # ---------------------------------------------------------------------------
-  # Mint the Fleet Runner release tag once main is green, so desktop code ships
+  # Mint the Loki Desktop release tag once main is green, so desktop code ships
   # itself the way server code already does.
   #
   # The gap this closes: desktop/ only reaches a machine when a
@@ -472,7 +472,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Tag and release Fleet Runner if the version moved
+      - name: Tag and release Loki Desktop if the version moved
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
