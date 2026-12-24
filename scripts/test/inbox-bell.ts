@@ -38,7 +38,6 @@ const inbox = composeInboxList({
     item("r2", "visitor-reports", "Corner shop", "A link is dead.", 40),
   ],
   now,
-  clock: (t) => new Date(t).toISOString().slice(11, 16),
 });
 
 assert.equal(bellTitle(12), "12 need you");

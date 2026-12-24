@@ -307,7 +307,7 @@ assert.equal(CENSUS_STATE.unknown, "Open");
     workingOn.care.some(
       (c) =>
         c.text ===
-        "2 sessions are working in /home/u/dev/shop at once. They overwrite each other's files and commits: give each a worktree of its own.",
+        "2 sessions are working in the folder shop at once. They overwrite each other's files and commits: give each a worktree of its own.",
     ),
   );
   // A machine that went quiet: what it last said about its sessions is not shown as now.

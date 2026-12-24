@@ -4,7 +4,6 @@
  */
 import { readFileSync } from "node:fs";
 import { EXECUTION_STATUS, describeExecutionStatus } from "@/lib/execution-status";
-import { runnerErrorForPerson } from "@/lib/runner-error-words";
 import {
   decideQueuedExecution,
   offlineFallbackChannel,
@@ -189,8 +188,6 @@ console.log("✓ execution-access offline fallback");
     throw new Error("owner detail leaked to a non-owner");
   if (!describeExecutionStatus("queued-for-loki", { isOwner: true }).detail)
     throw new Error("the owner must get the detail");
-  if (/hung|idle/i.test(runnerErrorForPerson("5s hung or idle")))
-    throw new Error("the stall timer's words must not reach a person");
 }
 console.log("✓ execution-access: one status, owner-only detail");
 

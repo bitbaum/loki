@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Highlight } from "@bitbaum/searchkit/react";
 import { DictationField } from "@bitbaum/chatkit/react";
@@ -11,7 +11,6 @@ import {
   Zap,
   FolderOpen,
   FolderKanban,
-  History as HistoryIcon,
   Inbox,
   Server,
   SquareTerminal,
@@ -19,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
+import { useInbox } from "@/hooks/use-inbox-count";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { useOverlayLock } from "@/hooks/use-overlay-lock";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
@@ -26,18 +26,19 @@ import {
   buildPaletteEntries,
   enterTarget,
   filterPaletteEntries,
+  paletteGroup,
   paletteInboxRows,
   type PaletteEntry,
   type PaletteMachine,
   type PaletteRow,
   type UserProjectLite,
 } from "./palette-entries";
-import type { InboxList } from "@/lib/inbox/list";
 import { useCommandComposer } from "./use-command-composer";
 import {
   PALETTE_RECENT_STORAGE_KEY,
   LEGACY_PALETTE_RECENT_STORAGE_KEY,
 } from "@/config/brand-storage";
+import { searchKeys } from "@/lib/search-keys";
 import { cn } from "@/lib/utils";
 import { DialogFocus } from "@/components/ui/dialog-focus";
 
@@ -141,14 +142,14 @@ export function CommandPalette() {
   const { data: live } = useFetch<{ status?: { machines?: PaletteMachine[] } }>(
     open ? "/api/v1/status" : null,
   );
-  const { data: waiting } = useFetch<{ inbox?: InboxList }>(open ? "/api/v1/inbox" : null);
+  const { inbox: waiting } = useInbox(open);
   const entries = useMemo<PaletteEntry[]>(
     () =>
       buildPaletteEntries({
         agentPrompts,
         projects,
         machines: live?.status?.machines,
-        inbox: paletteInboxRows(waiting?.inbox),
+        inbox: paletteInboxRows(waiting ?? undefined),
       }),
     [agentPrompts, projects, live, waiting],
   );
@@ -206,6 +207,10 @@ export function CommandPalette() {
   };
 
   if (!open) return null;
+
+  // With nothing typed the last ones opened come first, under their own heading.
+  const groupOf = (entry: PaletteRow) =>
+    !query.trim() && !pending && recent.includes(entry.key) ? "Recent" : paletteGroup(entry);
 
   return (
     <div
@@ -272,52 +277,52 @@ export function CommandPalette() {
             <li className="ui-palette-empty">No matches</li>
           ) : (
             filtered.map((entry, i) => (
-              <li
-                key={entry.key}
-                role="option"
-                aria-selected={i === safeHighlight}
-                className={cn("ui-palette-row", i === safeHighlight && "ui-palette-row-active")}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onSelect(entry);
-                }}
-                onMouseEnter={() => setHighlight(i)}
-              >
-                <span className="ui-palette-row-icon" aria-hidden="true">
-                  {entry.kind === "agent-prompt" && (
-                    <span className="text-base leading-none">{entry.icon}</span>
-                  )}
-                  {entry.kind === "prompt-template" && <Zap className="h-3.5 w-3.5" />}
-                  {entry.kind === "nav" && <FolderOpen className="h-3.5 w-3.5" />}
-                  {entry.kind === "project" && <FolderKanban className="h-3.5 w-3.5" />}
-                  {entry.kind === "session" && <SquareTerminal className="h-3.5 w-3.5" />}
-                  {entry.kind === "machine" && <Server className="h-3.5 w-3.5" />}
-                  {entry.kind === "inbox" && <Inbox className="h-3.5 w-3.5" />}
-                  {entry.kind === "run-command" && <Sparkles className="h-3.5 w-3.5" />}
-                  {entry.kind === "pick-project" && <FolderKanban className="h-3.5 w-3.5" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-text-primary">
-                    {entry.labelMatches ? (
-                      <Highlight
-                        text={entry.label}
-                        ranges={entry.labelMatches}
-                        markClassName="ui-search-mark"
-                      />
-                    ) : (
-                      entry.label
-                    )}
-                  </span>
-                  <span className="block truncate text-xs text-text-tertiary">{entry.sub}</span>
-                </span>
-                {recent.includes(entry.key) && !query && (
-                  <span className="ui-palette-row-meta">
-                    <HistoryIcon className="h-3 w-3" aria-hidden="true" />
-                    recent
-                  </span>
+              <Fragment key={entry.key}>
+                {groupOf(entry) !== (i > 0 ? groupOf(filtered[i - 1]!) : null) && (
+                  <li role="presentation" className="px-3 pb-1 pt-3 text-xs text-text-tertiary">
+                    {groupOf(entry)}
+                  </li>
                 )}
-                <ArrowRight className="ui-palette-row-arrow h-3.5 w-3.5" aria-hidden="true" />
-              </li>
+                <li
+                  role="option"
+                  aria-selected={i === safeHighlight}
+                  className={cn("ui-palette-row", i === safeHighlight && "ui-palette-row-active")}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelect(entry);
+                  }}
+                  onMouseEnter={() => setHighlight(i)}
+                >
+                  <span className="ui-palette-row-icon" aria-hidden="true">
+                    {entry.kind === "agent-prompt" && (
+                      <span className="text-base leading-none">{entry.icon}</span>
+                    )}
+                    {entry.kind === "prompt-template" && <Zap className="h-3.5 w-3.5" />}
+                    {entry.kind === "nav" && <FolderOpen className="h-3.5 w-3.5" />}
+                    {entry.kind === "project" && <FolderKanban className="h-3.5 w-3.5" />}
+                    {entry.kind === "session" && <SquareTerminal className="h-3.5 w-3.5" />}
+                    {entry.kind === "machine" && <Server className="h-3.5 w-3.5" />}
+                    {entry.kind === "inbox" && <Inbox className="h-3.5 w-3.5" />}
+                    {entry.kind === "run-command" && <Sparkles className="h-3.5 w-3.5" />}
+                    {entry.kind === "pick-project" && <FolderKanban className="h-3.5 w-3.5" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-text-primary">
+                      {entry.labelMatches ? (
+                        <Highlight
+                          text={entry.label}
+                          ranges={entry.labelMatches}
+                          markClassName="ui-search-mark"
+                        />
+                      ) : (
+                        entry.label
+                      )}
+                    </span>
+                    <span className="block truncate text-xs text-text-tertiary">{entry.sub}</span>
+                  </span>
+                  <ArrowRight className="ui-palette-row-arrow h-3.5 w-3.5" aria-hidden="true" />
+                </li>
+              </Fragment>
             ))
           )}
         </ul>
@@ -332,7 +337,7 @@ export function CommandPalette() {
             <kbd className="ui-palette-kbd">⏎</kbd> open
           </span>
           <span>
-            <kbd className="ui-palette-kbd">⌘K</kbd> toggle
+            <kbd className="ui-palette-kbd">{searchKeys()}</kbd> toggle
           </span>
         </div>
       </DialogFocus>

@@ -1,6 +1,6 @@
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { getSessionUserId } from "@/lib/session";
-import { loadInbox } from "@/lib/inbox/list-load";
+import { INBOX_FRESH_HEADER, readInbox } from "@/lib/inbox/list-shared";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +13,13 @@ export const dynamic = "force-dynamic";
  * Response: `{ ok: true, inbox: LoadedInbox }` (src/lib/inbox/list.ts).
  * `unread` names a group whose source could not be read: the screen says so
  * and never shows that group as empty. `?count=1` answers `{ ok, total,
- * unread }` only. Read-only.
+ * unread }` only. The answer is shared for a few seconds; the `x-loki-fresh`
+ * header, sent after a decision, asks again. Read-only.
  */
 export async function GET(req: Request) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
-  const inbox = await loadInbox(userId);
+  const inbox = await readInbox(userId, { fresh: req.headers.has(INBOX_FRESH_HEADER) });
   // `?count=1`: only the number, for the navigation's badge. The same total
   // the list's first line says, so the two cannot disagree.
   if (new URL(req.url).searchParams.get("count") === "1") {

@@ -120,7 +120,7 @@ export async function kickFleet(userId: string, opts: FleetKickOptions): Promise
       slotsAvailable: 0,
       details,
       skipped,
-      message: "Fleet autopilot is paused — press **Start building** on Control first.",
+      message: "Fleet autopilot is paused — turn autopilot on in Settings first.",
     };
   }
 

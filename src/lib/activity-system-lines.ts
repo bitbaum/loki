@@ -3,7 +3,8 @@
  * watchdog resuming or pausing a PRD build, and a machine stopping a session
  * whose box froze or held too much memory. Each names the machine by its own
  * name. A cleanup a person confirmed on Compute is here too, with the space it
- * freed, and so is work that moved to another machine.
+ * freed, and work that went on elsewhere: on another machine, or with another AI
+ * tool when the first ran out (R12, R13).
  */
 import {
   stoppedLaneShort,
@@ -14,13 +15,15 @@ import {
 
 import { cleanupWords, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { DEFAULT_MACHINE_NAMES, type MachineNames } from "@/lib/machine-name";
+import { plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
+import { baseProjectKey } from "@/lib/run-tab";
 
 export type SystemLineKind =
   | "watchdog"
   | "machine_stop"
   | "machine_warn"
-  /** Work moved to another machine (R12). */
+  /** Work went on with another tool or on another machine (R13). */
   | "machine_move"
   /** A machine was cleaned up (R12, R74, 7.4). */
   | "machine_cleanup"
@@ -40,8 +43,35 @@ export type LaunchFacts = {
   endedAt: Date | null;
   ok: boolean;
   cancelled: boolean;
+  /** Why it could not start, in words; null when only the machine's own text is known. */
   error: string | null;
 };
+
+/** Work another AI tool went on with, when the first one ran out (R13). */
+export type TakeOverFacts = {
+  id: string;
+  tab: string;
+  at: Date;
+  /** The tool that goes on with it, by name. */
+  tool: string;
+  /** The tool that had it, by name. */
+  fromTool: string;
+  /** The machine it goes on on, by name. */
+  machine: string | null;
+};
+
+const projectOf = (tab: string) => projectTitle({ name: baseProjectKey(tab) });
+
+function takeOverLine(m: TakeOverFacts): SystemLine {
+  return {
+    id: `takeover:${m.id}`,
+    kind: "machine_move",
+    at: m.at.toISOString(),
+    text: `${projectOf(m.tab)}: ${m.tool} goes on with it${m.machine ? ` on ${m.machine}` : ""}, after ${m.fromTool}.`,
+    href: `/terminal?tab=${encodeURIComponent(m.tab)}`,
+    tone: "neutral",
+  };
+}
 
 function launchLines(l: LaunchFacts): SystemLine[] {
   const base = {
@@ -67,7 +97,7 @@ function launchLines(l: LaunchFacts): SystemLine[] {
         : l.ok
           ? { text: `“${l.title}” started.` }
           : {
-              text: `“${l.title}” could not start${l.error ? `: ${l.error}` : "."}`,
+              text: `“${l.title}” could not start${l.error ? `: ${l.error}` : ". Open it to see why."}`,
               tone: "warning" as const,
             }),
     });
@@ -106,14 +136,17 @@ export function systemLines(input: {
   /** New session starts, newest first. */
   launches?: readonly LaunchFacts[];
   moves?: readonly MoveFacts[];
+  /** Work another AI tool went on with, newest first. */
+  takeOvers?: readonly TakeOverFacts[];
   /** What the machines are called, for the moves. */
   names?: MachineNames;
   /** Only what happened at or after this time. */
   sinceMs: number;
 }): SystemLine[] {
-  const lines: SystemLine[] = (input.launches ?? [])
-    .flatMap(launchLines)
-    .filter((line) => Date.parse(line.at) >= input.sinceMs);
+  const lines: SystemLine[] = [
+    ...(input.launches ?? []).flatMap(launchLines),
+    ...(input.takeOvers ?? []).map(takeOverLine),
+  ].filter((line) => Date.parse(line.at) >= input.sinceMs);
   const names = input.names ?? DEFAULT_MACHINE_NAMES;
   for (const move of input.moves ?? []) {
     if (move.at.getTime() < input.sinceMs) continue;
@@ -132,7 +165,7 @@ export function systemLines(input: {
       id: `watchdog:${event.id}`,
       kind: "watchdog",
       at: event.at.toISOString(),
-      text: event.text,
+      text: plainText(event.text),
       href: "/inbox",
       tone: event.action === "paused" ? "warning" : "neutral",
     });
@@ -145,7 +178,7 @@ export function systemLines(input: {
         id: `stop:${machine.name ?? "machine"}:${stop.tab}:${stop.at}`,
         kind: "machine_stop",
         at: new Date(at).toISOString(),
-        text: `${projectTitle({ name: stop.tab })} on ${machine.name ?? "a machine"}. ${stoppedLaneShort(stop)}. ${
+        text: `${projectOf(stop.tab)} on ${machine.name ?? "a machine"}. ${stoppedLaneShort(stop)}. ${
           stop.filesKept === false
             ? "Its uncommitted files could not be copied first, so check them when you resume it."
             : "Its work is kept; Resume opens it in the same folder."
@@ -172,7 +205,7 @@ export function systemLines(input: {
         id: `warn:${machine.name ?? "machine"}:${warn.tab}:${warn.at}`,
         kind: "machine_warn",
         at: new Date(at).toISOString(),
-        text: `${projectTitle({ name: warn.tab })} on ${machine.name ?? "a machine"}. ${warnedLaneSentence(warn)}`,
+        text: `${projectOf(warn.tab)} on ${machine.name ?? "a machine"}. ${warnedLaneSentence(warn)}`,
         href: `/terminal?tab=${encodeURIComponent(warn.tab)}`,
         tone: "warning",
       });

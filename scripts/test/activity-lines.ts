@@ -207,4 +207,62 @@ assert.deepEqual(
   assert.match(line!.text, /could not be copied/);
   assert.doesNotMatch(line!.text, /Its work is kept|~/);
 }
+
+// Work another AI tool went on with, and a cleanup (R13).
+{
+  const at = new Date(now - 60_000);
+  const taken = {
+    id: "n",
+    tab: "corner-shop~1a2b3c4d",
+    at,
+    tool: "Codex",
+    fromTool: "Claude",
+    machine: "Loki Cloud",
+  };
+  const lines = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    takeOvers: [taken, { ...taken, id: "old", at: new Date(now - 7_200_000) }],
+  });
+  assert.equal(lines.length, 1, "outside the window is not listed");
+  assert.equal(lines[0]!.kind, "machine_move");
+  assert.match(lines[0]!.text, /: Codex goes on with it on Loki Cloud, after Claude\.$/);
+  assert.doesNotMatch(lines[0]!.text, /~|1a2b3c4d/);
+
+  const [cleaned] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [
+      {
+        name: "my-laptop",
+        stopped: [],
+        lastCleanup: { at: at.toISOString(), removed: 3, left: 0, freedBytes: 5e9 },
+      },
+    ],
+  });
+  assert.equal(cleaned!.kind, "machine_cleanup");
+  assert.match(cleaned!.text, /^my-laptop: /);
+  // A refusal nobody has words for sends the person to the session.
+  const [refused] = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    launches: [
+      {
+        id: "x",
+        tab: "loki",
+        title: "Loki",
+        askedAt: at,
+        heldAt: null,
+        heldLine: null,
+        endedAt: at,
+        ok: false,
+        cancelled: false,
+        error: null,
+      },
+    ],
+  });
+  assert.equal(refused!.text, "“Loki” could not start. Open it to see why.");
+}
 console.log("activity-lines: ok");

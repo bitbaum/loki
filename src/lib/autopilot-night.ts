@@ -279,7 +279,7 @@ function toProposal(night: string, f: Facts): NightProposal {
 }
 
 async function tellOwner(userId: string, title: string, body: string, tag: string) {
-  const url = `${APP_URL}/control`;
+  const url = `${APP_URL}/inbox`;
   await Promise.all([
     pushToUser(userId, { title, body, url, tag }).catch(() => {}),
     (async () => {
@@ -342,7 +342,7 @@ export async function proposeNightFor(
     await pushToUser(userId, {
       title: "Tonight's plan — your yes?",
       body,
-      url: `${APP_URL}/control`,
+      url: `${APP_URL}/inbox`,
       tag: "autopilot-plan",
     }).catch(() => {});
     return { proposal, estimate, outcome: "asked", actionId: row.id };

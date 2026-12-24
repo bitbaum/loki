@@ -2,16 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
-import { postJson } from "@/lib/api/fetch";
+import { canRunAgain, runAgain, type WorkToRepeat } from "@/lib/run-again";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import type { StatusTone } from "@/lib/constants/statuses";
 import type { ActivityEvent } from "@/lib/activity-events";
 import { projectTitle } from "@/lib/project-display";
-
-/** The dispatch pipeline caps a custom prompt at 4000 chars (see the zod
- *  schema on /api/inject). Trim here so a long replay fails visibly at the
- *  edge rather than as a 400 the operator has to decode. */
-const CUSTOM_PROMPT_MAX = 4000;
 
 /**
  * Run the failed work again, from the page where you found out it failed.
@@ -26,14 +21,6 @@ const CUSTOM_PROMPT_MAX = 4000;
  * instruction back through /api/inject (the identical path Control and Loki
  * dispatch on), then poll the real lifecycle so "queued behind an offline
  * builder" never looks like "running".
- *
- * Two replay shapes, and the difference matters:
- *   intent dispatch → send the intent ID and let the pipeline re-assemble the
- *     envelope from current project context. Replaying the stored envelope
- *     would hand the pipeline its own preamble to wrap a second time.
- *   custom prompt   → send the UNWRAPPED, untruncated task (PromptDisplay.task),
- *     never the preview, which is shortened for display and would silently
- *     re-run a truncated instruction.
  */
 export type RetryNote = { tone: StatusTone; text: string };
 
@@ -55,57 +42,29 @@ export function ActivityRetryButton({
   const [message, setMessage] = useState<string | null>(null);
   const live = useDispatchLiveStatus(commandId, runId);
 
-  const isCustom = event.intentId === "custom";
-  const replayTask = event.ask?.task?.trim() ?? "";
-  // A custom dispatch whose prompt text was never recorded cannot be replayed:
-  // there is literally nothing to send. Offering the button anyway would be
-  // the same broken promise in a new place.
-  const canRetry = !event.isLocalChat && (!isCustom || replayTask.length > 0);
+  const work: WorkToRepeat = {
+    projectKey: event.projectKey,
+    intent: event.intentId,
+    task: event.ask?.task ?? "",
+  };
+  // Work whose text was never recorded cannot be replayed: offering the button
+  // anyway would be the same broken promise in a new place.
+  const canRetry = !event.isLocalChat && canRunAgain(work);
 
   const run = async () => {
     setState("sending");
     setMessage(null);
-    try {
-      const res = await postJson("/api/inject", {
-        tab: event.projectKey,
-        ...(isCustom
-          ? { customPrompt: replayTask.slice(0, CUSTOM_PROMPT_MAX) }
-          : { promptKey: event.intentId }),
-      });
-      const body = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        blocked?: boolean;
-        reason?: string;
-        commandId?: string;
-        runId?: string;
-        mode?: string;
-        message?: string;
-      };
-      if (!res.ok) {
-        setState("error");
-        setMessage(body.error ?? `Failed (${res.status})`);
-        return;
-      }
-      // The runner reports "you are typing in this session right now" as a
-      // successful no-op. Saying "Sent" over that would be a lie.
-      if (body.blocked) {
-        setState("error");
-        setMessage(
-          body.reason === "user-typing"
-            ? "Not sent — you're typing in that session right now."
-            : `Not sent — ${body.reason ?? "blocked"}.`,
-        );
-        return;
-      }
-      setCommandId(body.commandId ?? null);
-      setRunId(body.runId ?? null);
-      setState("sent");
-      // A queue with no live builder is the case people most need told.
-      if (body.message) setMessage(body.message);
-    } catch (err) {
+    const answer = await runAgain(work);
+    if (!answer.sent) {
       setState("error");
-      setMessage(err instanceof Error ? err.message : "Network error");
+      setMessage(answer.message);
+      return;
     }
+    setCommandId(answer.commandId);
+    setRunId(answer.runId);
+    setState("sent");
+    // A queue with no live builder is the case people most need told.
+    if (answer.message) setMessage(answer.message);
   };
 
   // Errors and refusals come from the POST itself. Once a dispatch is

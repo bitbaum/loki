@@ -67,7 +67,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   // decides the whole phone. It used to say "hidden" and the button was gone
   // from every page; then nothing, and the owner's wide pill floated over
   // Control's cards (2026-10-18). It says "tab": the slim edge handle with the
-  // same live dot. The account menu holds the one on/off switch.
+  // same live dot. Settings holds the one on/off switch.
   const nav = read("src/components/shell/MobileNav.tsx");
   const menu = read("src/components/shell/AccountMenu.tsx");
   ok(
@@ -83,9 +83,9 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
     "phone nav is only tabs; the launcher lives in the top bar",
   );
   ok(
-    menu.includes("Hide the spiral (feedback) from the top bar") &&
-      menu.includes("Show the spiral (feedback) in the top bar"),
-    "menu offers the feedback button's on/off switch",
+    read("src/components/settings/YouSettings.tsx").includes("<FeedbackButtonSetting />") &&
+      read("src/components/settings/FeedbackButtonSetting.tsx").includes("useFeedbackButton()"),
+    "Settings offers the feedback button's on/off switch",
   );
   const opener = read("src/lib/open-feedback.ts");
   ok(

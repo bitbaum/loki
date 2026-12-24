@@ -4,7 +4,8 @@
  * the Inbox's list, the run ledger. One that fails leaves its line out.
  */
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
-import { loadInbox } from "./list-load";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
+import { readInbox } from "./list-shared";
 import { ownerClock } from "@/lib/status/model";
 import { readStatus } from "@/lib/status/read";
 import {
@@ -14,9 +15,6 @@ import {
   type BriefLine,
   type OvernightFacts,
 } from "./morning-brief";
-
-/** One zone for now: the app has one owner, in Zurich (see ownerClock). */
-const OWNER_ZONE = "Europe/Zurich";
 
 export type MorningBrief = {
   greeting: string;
@@ -28,10 +26,12 @@ export type MorningBrief = {
 };
 
 export async function loadMorningBrief(userId: string, now = new Date()): Promise<MorningBrief> {
-  const window = overnightWindow(now, OWNER_ZONE);
+  // The day, the greeting and "overnight" are the reader's own.
+  const timeZone = getActiveTimezone(await getUserPreferences(userId).catch(() => null));
+  const window = overnightWindow(now, timeZone);
   const [status, inbox, runs] = await Promise.all([
     readStatus(userId, now).catch(() => null),
-    loadInbox(userId, now.getTime()).catch(() => null),
+    readInbox(userId).catch(() => null),
     listRecentRuns(userId, { limit: 50, sinceMs: now.getTime() - window.from + 6 * 3_600_000 })
       .then((rows) => rows)
       .catch(() => null),
@@ -58,7 +58,7 @@ export async function loadMorningBrief(userId: string, now = new Date()): Promis
     new Intl.DateTimeFormat("en-GB", {
       hour: "2-digit",
       hour12: false,
-      timeZone: OWNER_ZONE,
+      timeZone,
     }).format(now),
   );
   return {
@@ -67,9 +67,9 @@ export async function loadMorningBrief(userId: string, now = new Date()): Promis
       weekday: "long",
       day: "numeric",
       month: "long",
-      timeZone: OWNER_ZONE,
+      timeZone,
     }).format(now),
-    day: new Intl.DateTimeFormat("en-CA", { timeZone: OWNER_ZONE }).format(now),
+    day: new Intl.DateTimeFormat("en-CA", { timeZone }).format(now),
     lines: morningBrief({
       overnight,
       needsYou: inbox

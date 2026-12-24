@@ -296,7 +296,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       activityLabel={activityLabel}
       builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
-      backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
+      backHref={fleetSurfaceHref("profile", projectKey ?? fleetProject)}
       onOpenSheet={() => setSheetOpen(true)}
       onOpenMore={() => setMoreOpen(true)}
       moreHasExplain={explainInMore}

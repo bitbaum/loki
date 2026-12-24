@@ -10,6 +10,7 @@ import {
   buildRequestNextAction,
   type BuildRequestStatus,
 } from "@/config/build-requests";
+import { decideRequest } from "@/components/build-requests/decide";
 import { MaskedCode } from "@/components/build-requests/MaskedCode";
 import { compactRelativeDate } from "@/lib/dates";
 import { DictationField } from "@bitbaum/chatkit/react";
@@ -70,15 +71,7 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
     setBusy(decision);
     setError("");
     try {
-      const res = await fetch(`/api/build-requests/${r.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          decision === "approve" ? { decision } : { decision, note: note.trim() || null },
-        ),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "That did not go through. Try again.");
+      await decideRequest(r.id, decision, note);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That did not go through. Try again.");

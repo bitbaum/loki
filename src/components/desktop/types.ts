@@ -2,7 +2,7 @@
  * Shared types for Loki Desktop IPC bridge.
  *
  * The desktop preload (`desktop/src/preload/index.ts`) exposes
- * `window.fleetRunner`; both `FleetRunnerAutoMint` and `FleetRunnerStatusPill`
+ * `window.fleetRunner`; both `FleetRunnerAutoMint` and `useDesktopConnection`
  * read from it. Centralizing the declaration here avoids the conflicting
  * `Window` augmentations the two components would otherwise produce.
  *

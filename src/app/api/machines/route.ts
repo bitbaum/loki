@@ -15,6 +15,7 @@ import {
   machineStatusOf,
   memoryLine,
   ownerClock,
+  machineLine,
   sessionLine,
   swapLine,
   swapMeterLine,
@@ -202,6 +203,8 @@ export type MachineCard = {
   online: boolean;
   /** On and connected, so a new session can start there. */
   takesWork: boolean;
+  /** Its state in the words every screen uses (lib/status/model machineLine). */
+  stateLine: string;
   lastSeen: string | null;
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
@@ -637,6 +640,7 @@ export async function GET() {
       // second fact, and the screen says so instead of calling it Off.
       online: status?.on ?? false,
       takesWork: status?.takesWork ?? false,
+      stateLine: status ? machineLine(status) : "Never connected",
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
       // Loki's computers are shared: the operator sees the server, an

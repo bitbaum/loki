@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { patchJson, postJson, throwApiError } from "@/lib/api/fetch";
+import { refreshInbox } from "@/hooks/use-inbox-count";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 
 /**
@@ -23,6 +24,7 @@ export function useFeedbackActions(refetch: () => void) {
       const res = await run();
       if (!res.ok) await throwApiError(res, fallback);
       refetch();
+      refreshInbox();
     } catch (e) {
       setError(e instanceof Error ? e.message : fallback);
     } finally {

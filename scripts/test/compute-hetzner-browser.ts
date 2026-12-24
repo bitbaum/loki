@@ -24,6 +24,7 @@ const loki = {
   kind: "Server · Falkenstein, Germany",
   online: true,
   takesWork: true,
+  stateLine: "On",
   lastSeen: at,
   version: "1.0.0",
   size: null,

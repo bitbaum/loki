@@ -376,7 +376,6 @@ function WidgetSetupCard({
   const [moreOpen, setMoreOpen] = useState(false);
   const { copied, copy } = useClipboard();
 
-  const controlHref = fleetSurfaceHref("control", projectName);
   const terminalHref = fleetSurfaceHref("terminal", projectName);
   const activityHref = fleetSurfaceHref("activity", projectName);
   const site = token?.lastSeenOrigin ?? token?.origins?.[0] ?? null;
@@ -591,12 +590,6 @@ function WidgetSetupCard({
                     className="inline-flex items-center gap-1 text-accent-text underline-offset-2 hover:underline"
                   >
                     Activity <ExternalLink className="h-3 w-3" />
-                  </Link>
-                  <Link
-                    href={controlHref}
-                    className="inline-flex items-center gap-1 text-accent-text underline-offset-2 hover:underline"
-                  >
-                    Control <ExternalLink className="h-3 w-3" />
                   </Link>
                   <Link
                     href={terminalHref}

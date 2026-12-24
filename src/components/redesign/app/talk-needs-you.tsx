@@ -1,8 +1,7 @@
 "use client";
 
 import { NAV } from "@/config/navigation";
-import { usePoll } from "@/hooks/use-poll";
-import type { LoadedInbox } from "@/lib/inbox/list-load";
+import { useInbox } from "@/hooks/use-inbox-count";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 
@@ -13,8 +12,7 @@ const SHOWN = 4;
  * (sheet u-talk). A line opens where the decision is made.
  */
 export function TalkNeedsYou() {
-  const inboxRead = usePoll<{ inbox: LoadedInbox }>("/api/v1/inbox", 60_000);
-  const inbox = inboxRead.data?.inbox;
+  const { inbox, failed } = useInbox();
   const decisions = inbox ? [...inbox.recent.flatMap((g) => g.rows), ...inbox.older] : [];
 
   return (
@@ -23,10 +21,10 @@ export function TalkNeedsYou() {
       link={{ href: NAV.control.href, label: "Inbox" }}
     >
       {decisions.length === 0 ? (
-        <p className="ui-home-none" role={inbox || inboxRead.loading ? undefined : "alert"}>
+        <p className="ui-home-none" role={inbox || !failed ? undefined : "alert"}>
           {inbox
             ? "Nothing needs you."
-            : inboxRead.loading
+            : !failed
               ? "Looking at what needs you…"
               : "The Inbox could not be read just now."}
         </p>

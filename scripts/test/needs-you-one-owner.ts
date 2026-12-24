@@ -17,7 +17,7 @@ import {
   NEEDS_YOU_LABELS,
   type NeedsYouInputs,
 } from "@/lib/needs-you";
-import { ALERT_TYPE_IDS, alertRestatesListedSource } from "@/config/alert-types";
+import { ALERT_TYPE_IDS, alertDecides, alertRestatesListedSource } from "@/config/alert-types";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -190,17 +190,18 @@ console.log("needs-you-one-owner:");
       (t) => ALERT_TYPE_IDS.includes(t as never) && !alertRestatesListedSource(t),
     ),
   );
-  const server = readFileSync(join(__dirname, "../../src/lib/needs-you-server.ts"), "utf8");
   check(
-    "the front door filters restating alerts out of its rows",
-    /alertRestatesListedSource\(a\.type\)/.test(server),
+    "an alert that restates a listed source is never a decision of its own",
+    ALERT_TYPE_IDS.filter(alertRestatesListedSource).every((t) => !alertDecides(t, "urgent")),
   );
+  const server = readFileSync(join(__dirname, "../../src/lib/needs-you-server.ts"), "utf8");
+  check("only alerts to decide on are lines", /alertDecides\(a\.type, a\.severity\)/.test(server));
 }
 
 // Only the front door may SAY "N things need you"; the others use their own words.
 {
   const root = join(__dirname, "../..");
-  const owners = new Set(["src/components/today/NeedsYouVerdict.tsx", "src/lib/needs-you.ts"]);
+  const owners = new Set(["src/lib/needs-you.ts"]);
   const offenders: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {

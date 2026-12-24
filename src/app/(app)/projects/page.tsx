@@ -12,6 +12,9 @@ import { listFeedbackSummary } from "@/db/queries/site-feedback";
 import { ProjectsWorkspace } from "@/components/projects/ProjectsWorkspace";
 import { NewProjectChooser } from "@/components/projects/NewProjectChooser";
 import { FleetRegisterNote } from "@/components/projects/FleetRegisterNote";
+import { SharedProjectsCard } from "@/components/projects/SharedProjectsCard";
+import { StartMyDay } from "@/components/control/StartMyDay";
+import { listSharedProjects } from "@/db/queries/project-access";
 import type { ProjectGoalLine } from "@/components/projects/ProjectsPane";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { refreshStaleSites } from "@/lib/atlas/refresh";
@@ -57,15 +60,23 @@ export default async function ProjectsPage({
   const prefillName = typeof params.name === "string" ? params.name : undefined;
   const prefillDescription =
     typeof params.description === "string" ? params.description.slice(0, 500) : undefined;
-  const [ownProjects, orgProjects, lastDispatchByProject, feedbackSummary, now, goalTree] =
-    await Promise.all([
-      getProjects(userId),
-      getOrgEntityProjects(userId),
-      getProjectsLastDispatch(userId).catch(() => ({}) as Record<string, string>),
-      listFeedbackSummary(userId).catch(() => []),
-      getProjectsRunNow(userId).catch(() => ({ runNow: {}, working: {} })),
-      getGoals(userId).catch(() => [] as GoalWithChildren[]),
-    ]);
+  const [
+    ownProjects,
+    orgProjects,
+    lastDispatchByProject,
+    feedbackSummary,
+    now,
+    goalTree,
+    sharedProjects,
+  ] = await Promise.all([
+    getProjects(userId),
+    getOrgEntityProjects(userId),
+    getProjectsLastDispatch(userId).catch(() => ({}) as Record<string, string>),
+    listFeedbackSummary(userId).catch(() => []),
+    getProjectsRunNow(userId).catch(() => ({ runNow: {}, working: {} })),
+    getGoals(userId).catch(() => [] as GoalWithChildren[]),
+    listSharedProjects(userId).catch(() => []),
+  ]);
   const projects: ProjectGridRow[] = [...ownProjects, ...orgProjects];
   // Where each project is against its goals: Missions' two lenses ("Needs a
   // plan", "Reported done"), read by Missions' own rule, now filters here.
@@ -136,6 +147,9 @@ export default async function ProjectsPage({
   return (
     <PullToRefresh>
       <PageLayout title="Projects" kind="list" action={chooser("page-action")}>
+        {/* What someone else shared with this account, each with the one thing
+            to do there. Not among the projects below: those are its own. */}
+        <SharedProjectsCard projects={sharedProjects} />
         <Suspense fallback={<CardSkeleton />}>
           <ProjectsWorkspace
             projects={projects}
@@ -148,6 +162,9 @@ export default async function ProjectsPage({
             emptyAction={chooser("button")}
           />
         </Suspense>
+        {/* Start work on several projects at once. Shown only while some of
+            them have a next step waiting. */}
+        <StartMyDay />
         <Suspense fallback={null}>
           <FleetRegisterNote userId={userId} />
         </Suspense>

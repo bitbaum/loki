@@ -17,7 +17,7 @@ import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-stat
 import { APP_URL } from "@/config/brand";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { NAV } from "@/config/navigation";
-import { withTerminalView } from "@/lib/fleet-context";
+import { fleetSurfaceHref, withTerminalView } from "@/lib/fleet-context";
 import { builderWayForward, type CloudBuilderState } from "@/lib/builder-way-forward";
 import type { BuilderChannel, StatusTone } from "@/lib/constants/statuses";
 import {
@@ -110,7 +110,7 @@ export function watchHref(project: string, channel: BuilderChannel | null): stri
 
 const NAV_HOME = NAV.control.label;
 
-const controlHref = (project: string) => `/inbox?focus=${encodeURIComponent(project)}`;
+const projectHref = (project: string) => fleetSurfaceHref("profile", project);
 
 /**
  * A dispatch message's words as a person reads them. Messages saved before
@@ -127,7 +127,7 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   const { live, project, channel } = input;
   const on = channel ? EXECUTOR_COPY.ranOn[channel] : null;
   const watch = project ? { label: "Watch it", href: watchHref(project, channel) } : null;
-  const control = project ? { label: "Open on Home", href: controlHref(project) } : null;
+  const control = project ? { label: "Open the project", href: projectHref(project) } : null;
   const all =
     input.projectCount > 1 ? [{ label: `All ${input.projectCount} in Inbox`, href: "/inbox" }] : [];
   const only = (...links: (DispatchCardLink | null)[]) => [
@@ -167,7 +167,7 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   }
 
   // It did not start. There is nothing to watch, so no "Watch it": the way
-  // on is to try again, and Home has the why (owner audit, 2026-11-12: the
+  // on is to try again, and the project has the why (owner audit, 2026-11-12: the
   // card printed the runner's admin instructions over "Open on Home" and
   // "Watch it").
   if (input.failed || live?.tone === "negative") {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Cloud, Laptop, Server, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachineServer } from "@/app/api/machines/route";
 import { ComputeMeter } from "./ComputeMeter";
+import { MissingAiTools } from "./MissingAiTools";
 import { WhereFrom } from "@/components/ui/where-from";
 import { healCheckWords } from "@/lib/heal-check";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
@@ -71,7 +72,7 @@ export function ComputeMachineCard({
             )}
             aria-hidden="true"
           />
-          {state}
+          {machine.online ? machine.stateLine : machine.lastSeen ? "Off" : "Never connected"}
         </span>
       </button>
       <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row">
@@ -114,6 +115,7 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
+      {machine.id === "local" && <MissingAiTools />}
       {machine.healCheck && (
         <div className="ui-mrow-line py-2">
           <span className="ui-mrow-line-label">Self-check</span>

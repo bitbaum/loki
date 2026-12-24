@@ -49,12 +49,6 @@ export function DispatchedNote({ workspaceKey }: { workspaceKey: string }) {
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-status-positive">
       {EXECUTOR_COPY.honesty.queued}
       <Link
-        href={fleetSurfaceHref("control", workspaceKey)}
-        className="text-accent-text underline-offset-2 hover:underline"
-      >
-        Control
-      </Link>
-      <Link
         href={fleetSurfaceHref("activity", workspaceKey)}
         className="text-accent-text underline-offset-2 hover:underline"
       >
