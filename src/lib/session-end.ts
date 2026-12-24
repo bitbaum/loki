@@ -23,6 +23,7 @@ export const SESSION_END_WHYS = [
   "quota",
   "exit",
   "runner-restart",
+  "app-closed",
   "closed",
 ] as const;
 
@@ -194,10 +195,24 @@ export function settleSessionEnd(previous: SessionEnd | null, next: SessionEnd):
   };
 }
 
+/**
+ * What an AI tool's own exit means. Leaving it (`/exit`, or Ctrl-C twice) ends
+ * the session on purpose: it was called a crash, and Loki brought back what a
+ * person had just left.
+ */
+export function endOfOwnExit(
+  exit: { exitCode?: number | null; signal?: number | null },
+  outOfUsage: boolean,
+): "quota" | "exit" | "crash" {
+  if (outOfUsage) return "quota";
+  const interrupted = exit.signal === 2 || (!exit.signal && exit.exitCode === 130);
+  return interrupted || (!exit.signal && exit.exitCode === 0) ? "exit" : "crash";
+}
+
 /** A session that was working and did not finish: the builder is told. */
 export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): boolean {
   if (!wasWorking) return false;
-  return why !== "closed" && why !== "exit" && why !== "idle";
+  return why !== "closed" && why !== "exit" && why !== "idle" && why !== "app-closed";
 }
 
 /**
@@ -258,6 +273,8 @@ export function sessionEndReason(
         return `The session ended${when}.`;
       case "runner-restart":
         return `The builder restarted${when} and this session ended with it.`;
+      case "app-closed":
+        return `Loki Desktop was closed${when} and this session ended with it.`;
       case "closed":
         return `The session was closed${when}.`;
     }
@@ -451,7 +468,9 @@ export function unexpectedEnds(
   return recentEnds(ends, now).filter((e) => e.unexpected && !live.has(e.tab.toLowerCase()));
 }
 
-/** Every end that is not live again: each one is a bell and Inbox item. */
+/** Every end that is not live again: each one is a bell and Inbox item, but
+ *  for the sessions that closed with Loki Desktop, which is one act of the
+ *  person's own and not five pieces of news. */
 export function endsToAnnounce(
   ends: readonly SessionEnd[],
   liveTabs: readonly string[],
@@ -459,7 +478,9 @@ export function endsToAnnounce(
 ): SessionEnd[] {
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
   // A session Loki already brought back is live again, and still worth saying.
-  return recentEnds(ends, now).filter((e) => e.resumedAt || !live.has(e.tab.toLowerCase()));
+  return recentEnds(ends, now).filter(
+    (e) => e.resumedAt || (e.why !== "app-closed" && !live.has(e.tab.toLowerCase())),
+  );
 }
 
 /** Of these ends, the ones an earlier alert was already about: the same

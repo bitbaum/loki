@@ -10,9 +10,13 @@ import { commandRefusal } from "./command-refusal";
 
 /** Resuming cannot help this one now, or did not: the other way is offered
  *  without opening its details first. */
-export function offersAnotherTool(s: Pick<SessionIndexRow, "ended" | "resuming">): boolean {
+export function offersAnotherTool(
+  s: Pick<SessionIndexRow, "ended" | "resuming" | "unreachableSince">,
+): boolean {
   return (
-    !s.resuming && !s.ended?.resumedAt && Boolean(s.ended?.why === "quota" || s.ended?.notResumed)
+    !s.resuming &&
+    !s.ended?.resumedAt &&
+    Boolean(s.unreachableSince || s.ended?.why === "quota" || s.ended?.notResumed)
   );
 }
 

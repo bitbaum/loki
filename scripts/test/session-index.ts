@@ -132,8 +132,12 @@ check("one row per session: live PTYs, ended lanes, hook sessions; never a shell
       "cloud:Heidi~aaaaaaaa",
       "cloud:Heidi~b1d5bd70",
       "hook:s-laptop",
+      // Open when its computer was last heard from: listed, and said so.
+      "local:old",
     ].sort(),
   );
+  assert.equal(byId("local:old").liveness, "ended_resumable");
+  assert.ok(byId("local:old").unreachableSince);
 });
 
 check("the project tab keeps the name given at launch, not an older run's title", () => {

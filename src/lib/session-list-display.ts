@@ -278,8 +278,20 @@ export type EarlierSessionFacts = {
   resuming?: { line: string } | null;
   ended?: SessionEnd | null;
   stopped?: (StoppedWhy & { at: string }) | null;
+  /** Its machine has not answered since. */
+  unreachableSince?: string | null;
   lastActivityAt?: string | null;
 };
+
+/** What there is to say of a session on a machine that does not answer. */
+export function unreachableLine(
+  since: string,
+  now?: number,
+  timeZone = SESSION_DISPLAY_TZ,
+): string {
+  const at = earlierWhen(since, now, timeZone);
+  return `Its computer has not answered${at ? ` since ${at}` : ""}. The session may still be open there.`;
+}
 
 /**
  * The line under an Earlier title: when it ended and why.
@@ -308,6 +320,9 @@ export function earlierSessionStatus(
       reason: at ? `${why} ${at}` : why,
       action: "Resume",
     };
+  }
+  if (s.unreachableSince) {
+    return { reason: unreachableLine(s.unreachableSince, now, timeZone), action: "Resume" };
   }
   const at = earlierWhen(s.lastActivityAt, now, timeZone);
   return {

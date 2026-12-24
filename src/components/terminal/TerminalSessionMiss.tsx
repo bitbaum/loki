@@ -12,6 +12,7 @@ import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-watch";
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import { unreachableLine } from "@/lib/session-list-display";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { folderTail, resumeSession } from "./TerminalSessionList";
 import { CarryOnButton } from "./CarryOnSheet";
@@ -56,6 +57,7 @@ export function TerminalSessionMiss({
     stopped?: StoppedWhy | null;
     /** How it ended, when the runner wrote that down (a crash too). */
     ended?: SessionEnd | null;
+    unreachableSince?: string | null;
     branch?: string | null;
     /** "a1b2c3d fix: …", read from its folder. */
     lastCommit?: string | null;
@@ -87,7 +89,9 @@ export function TerminalSessionMiss({
     ? sessionEndReason(match.ended, undefined, timeZone)
     : stopped
       ? stoppedLaneSentence(stopped)
-      : null;
+      : match?.unreachableSince
+        ? unreachableLine(match.unreachableSince, undefined, timeZone)
+        : null;
   const place: [string, string][] = match?.folder
     ? [
         ["Worktree", folderTail(match.folder)],

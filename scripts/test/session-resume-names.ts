@@ -14,7 +14,11 @@ import {
 import { resumeAfterStopPrompt } from "@/lib/agent-execution/box-watch";
 import { healBrief } from "@/lib/session-heal";
 import { sessionTitleFor } from "@/lib/session-model";
-import { earlierFolderLine, spokenSessionName } from "@/lib/session-list-display";
+import {
+  earlierFolderLine,
+  earlierSessionStatus,
+  spokenSessionName,
+} from "@/lib/session-list-display";
 import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
 import { buildSessionIndex } from "@/lib/session-index";
 
@@ -119,5 +123,20 @@ const later = { ...end, at: new Date(now).toISOString() };
 const told = endsToldAlready([end, later], [{ tab: "Loki~1a2b3c4d", at: end.at }, null]);
 assert.ok(told.has(end));
 assert.ok(!told.has(later));
+
+// A machine that stopped answering: what was open on it is still listed.
+const seen = new Date(now - 60 * 60_000);
+const [away] = buildSessionIndex({
+  now,
+  snapshots: [{ channel: "local", observedAt: seen, openTabs: ["heidi"], panes: [] }],
+  runs: [],
+});
+assert.equal(away?.tab, "heidi");
+assert.equal(away?.liveness, "ended_resumable");
+assert.equal(away?.unreachableSince, seen.toISOString());
+assert.match(
+  earlierSessionStatus(away!, now).reason,
+  /^Its computer has not answered since .*may still be open there\.$/,
+);
 
 console.log("session-resume-names: ok");

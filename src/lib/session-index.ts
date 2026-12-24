@@ -128,6 +128,8 @@ export type SessionRecord = {
    * held too much memory (lib/agent-execution/box-watch): why, and when.
    */
   stopped?: SessionStopped | null;
+  /** Its machine has not answered since (ISO): the session may still be open there. */
+  unreachableSince?: string | null;
   /** Why the session ended, for any reason, when the runner recorded it. */
   ended?: SessionEnd | null;
   /** On a live session: its last warning about memory, and when (R72). The
@@ -420,6 +422,49 @@ export function buildSessionIndex(input: {
         keptOpen: null,
         ended: end,
         stopped: stoppedByWatchdog(end),
+      });
+    }
+  }
+
+  // Open when its machine was last heard from. A laptop that was shut, or a
+  // builder that is down, took its sessions out of the list, or listed them
+  // as ended for a reason nobody recorded.
+  for (const snap of input.snapshots) {
+    const seen = snap.observedAt;
+    if (!seen || freshMachines.has(snap.channel)) continue;
+    if (now - seen.getTime() > RESUMABLE_FOR_MS) continue;
+    for (const tab of snap.openTabs ?? []) {
+      if (isPersonTab(tab) || liveKeys.has(lower(tab))) continue;
+      const row = out.find((r) => r.tab && lower(r.tab) === lower(tab));
+      if (row) {
+        if (row.machine === snap.channel && !row.ended) row.unreachableSince = iso(seen);
+        continue;
+      }
+      const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
+      out.push({
+        id: sessionIdOf(snap.channel, tab),
+        tab,
+        projectKey: baseProjectKey(tab),
+        machine: snap.channel,
+        folder: pane?.cwd ?? null,
+        provider: pane?.agentCli ?? null,
+        origin: "loki_pty",
+        liveness: "ended_resumable",
+        state: "idle",
+        waitingReason: null,
+        title: pane?.label ?? null,
+        model: pane?.model ?? null,
+        effort: pane?.effort ?? null,
+        branch: pane?.branch ?? null,
+        runId: null,
+        sessionId: pane?.sessionId ?? null,
+        lastActivityAt: pane?.lastOutputAt ?? iso(seen),
+        lastOutputAt: null,
+        children: null,
+        heavyLockSince: null,
+        heavyLockWaitSince: null,
+        keptOpen: null,
+        unreachableSince: iso(seen),
       });
     }
   }
