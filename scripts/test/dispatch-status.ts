@@ -2,6 +2,7 @@
  * Inline tests for dispatch queue status copy.
  * Run: npx tsx scripts/test/dispatch-status.ts
  */
+import assert from "node:assert/strict";
 import {
   deriveDispatchLiveStatus,
   deriveMultiDispatchView,
@@ -13,12 +14,21 @@ import {
 } from "@/lib/dispatch-status";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
+import { RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
 
 const offline = dispatchStatusLabel({
   mode: "queued",
   runnerConnected: false,
   warning: "runner-offline",
 });
+// One limit on waiting: what the person is told is what the queue does.
+{
+  const said = [
+    dispatchAssistantContent("shop", { mode: "queued", runnerConnected: false, channel: "local" }),
+    dispatchAssistantContent("shop", { mode: "queued", runnerConnected: false }),
+  ];
+  for (const line of said) assert.match(line, new RegExp(`up to ${RUN_WAIT_MAX_HOURS} hours`));
+}
 if (!offline.warn || offline.label !== EXECUTOR_COPY.queuedWhenOffline) {
   throw new Error("offline queued label");
 }

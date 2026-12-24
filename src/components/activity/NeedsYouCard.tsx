@@ -1,13 +1,12 @@
-import Link from "next/link";
 import type { ActivityEvent, ActivityFilter } from "@/lib/activity-events";
 import type { DigestWindow } from "@/db/queries/digests";
 import { Section } from "@/components/ui/section-heading";
-import { List, ListRow } from "@/components/ui/list-row";
+import { List } from "@/components/ui/list-row";
 import { NeedsYouRow } from "./NeedsYouRow";
 import { activityHref, titleFor, type ProjectNames } from "./activity-shared";
 import { NEEDS_YOU_LABELS } from "@/lib/needs-you";
 import { groupFailuresByCause } from "@/lib/activity-grouping";
-import { isCapacityFailure, plainFailure, watchHref } from "./activity-words";
+import { plainFailure, watchHref } from "./activity-words";
 
 /** Past this, the list stops being triage and becomes another feed. */
 const MAX_SHOWN = 3;
@@ -65,31 +64,6 @@ export function NeedsYouCard({
           const projects = [...new Set(group.events.map((e) => titleOf(e.projectKey)))];
           const title = projects.join(", ");
           const secondary = `${many ? `${group.events.length} runs · ` : ""}${plainFailure(first)}`;
-          // A full builder is not fixed by sending more to it: the way forward
-          // is to see what is holding it. On 2026-11-12 "8 runs · already as
-          // many as it runs at once" sat next to a "Run again" that resent one.
-          if (isCapacityFailure(first))
-            return (
-              <ListRow
-                key={first.id}
-                href={watchHref(first, names)}
-                status="negative"
-                title={title}
-                secondary={secondary}
-                menu={
-                  <Link
-                    href={activityHref({
-                      window: digestWindow,
-                      project: projectKey,
-                      filter: "running",
-                    })}
-                    className="ui-row-verb"
-                  >
-                    See what&apos;s running
-                  </Link>
-                }
-              />
-            );
           return (
             <NeedsYouRow
               key={first.id}

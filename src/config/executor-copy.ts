@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/config/brand";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import { NAV } from "@/config/navigation";
+import { RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
 
 /**
  * SSOT for user-facing execution copy.
@@ -100,8 +101,7 @@ export const EXECUTOR_COPY = {
 
   queuedWhenOffline: "Queued — runs when the runner is online",
 
-  queuedWhenOfflineLong:
-    "Work stays in the queue and starts when a runner is online (cloud or this computer).",
+  queuedWhenOfflineLong: `Work stays in the queue for up to ${RUN_WAIT_MAX_HOURS} hours and starts when a runner is online (cloud or this computer).`,
 
   /** Cloud web app always queues; this means a live builder will drain it. */
   queuedWithBuilderOnline: "With runner — starting shortly",

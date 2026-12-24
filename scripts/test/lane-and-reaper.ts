@@ -57,6 +57,7 @@ async function main(): Promise<number> {
     await import("@/db/queries/orchestration-runs");
   const { claimNextPendingCommand, findQueueBlockers } =
     await import("@/db/queries/pending-commands");
+  const { RUN_NEVER_STARTED_SENTENCE, runTooLongSentence } = await import("@/lib/run-progress");
   const { planParallelRun, MAX_PARALLEL_LANES_PER_PROJECT } =
     await import("@/lib/orchestration/parallel-run");
 
@@ -214,13 +215,13 @@ async function main(): Promise<number> {
     "a dead run is reaped with a truthful end, and the next run is then claimable",
     async () => {
       const user = await newUser("dead");
-      // Delivered 85 min ago, last output 5 min ago, no live heartbeat: dead.
+      // Delivered 95 min ago, last output 33 min ago, no live heartbeat: dead.
       const a = await openRun({
         user,
         key: "dead",
-        createdAgo: 90,
-        deliveredAgo: 85,
-        lastOutputAgo: 5,
+        createdAgo: 100,
+        deliveredAgo: 95,
+        lastOutputAgo: 33,
         command: "executed",
       });
       const b = await openRun({ user, key: "dead", createdAgo: 80, command: "waiting" });
@@ -230,14 +231,14 @@ async function main(): Promise<number> {
       const ra = await runRow(a.runId);
       assert(
         ra.finished_at !== null,
-        "a run 85 min past delivery with no heartbeat must be reaped",
+        "a run 95 min past delivery with no heartbeat must be reaped",
       );
-      // Truthful end: never before the last output the runner saw (5 min ago),
-      // never after now. The old stamp (created + 60 min) said 30 min ago.
+      // Truthful end: never before the last output the runner saw (33 min ago),
+      // never after now. The old stamp (created + 60 min) said 40 min ago.
       const endAgo = Number(ra.finished_mins_ago);
       assert(
-        endAgo >= 0 && endAgo <= 5.5,
-        `finished_at is ${endAgo.toFixed(1)} min ago; it must not predate the run's last output (5 min ago)`,
+        endAgo >= 0 && endAgo <= 33.5,
+        `finished_at is ${endAgo.toFixed(1)} min ago; it must not predate the run's last output (33 min ago)`,
       );
       assert(
         (await runRow(b.runId)).finished_at === null,
@@ -659,6 +660,133 @@ async function main(): Promise<number> {
     const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
     assert(claimed === null, `claimed behind a run nothing is known about (${claimed?.id})`);
     assert((await runRow(a.runId)).finished_at === null, "an unknown run was closed");
+  });
+
+  // ── waiting is not running (R140, 24 Dec 2026) ─────────────────────────────
+  await check("a run held for a place outlives an hour, and starts when one frees", async () => {
+    const user = await newUser("wait-place");
+    const { commandId, runId } = await openRun({
+      user,
+      key: "wait-place",
+      createdAgo: 9 * 60,
+      command: "waiting",
+    });
+    await db.execute(sql`UPDATE pending_commands SET payload = payload || jsonb_build_object(
+        'heldFor', 'builder-full',
+        'heldSince', to_char((NOW() - INTERVAL '9 hours') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+      WHERE id = ${commandId}`);
+    await cleanupStaleOrchestrationRuns(user);
+    assert((await runRow(runId)).finished_at === null, "closed for waiting nine hours for a place");
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed?.id === commandId, "its command is gone from the queue");
+    // The builder is still full: it goes back in line, not into the failures.
+    const { holdCommandForSlot } = await import("@/db/queries/pending-commands");
+    assert(await holdCommandForSlot(commandId, user, "no place"), "refused after nine hours");
+    assert(
+      (await claimNextPendingCommand([user], ["dispatch"], "local")) === null,
+      "asked again before its next try",
+    );
+    // The hold's moment passes and a place is free: the next check takes it.
+    await db.execute(sql`UPDATE pending_commands
+      SET payload = payload || jsonb_build_object('notBefore', to_char((NOW() - INTERVAL '1 second') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+      WHERE id = ${commandId}`);
+    const again = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(again?.id === commandId, "not taken at the next check");
+  });
+
+  await check("a run for a computer that is off waits a day, then says so", async () => {
+    const user = await newUser("wait-offline");
+    const waits = await openRun({ user, key: "off-a", createdAgo: 23 * 60, command: "waiting" });
+    const over = await openRun({ user, key: "off-b", createdAgo: 25 * 60, command: "waiting" });
+    await cleanupStaleOrchestrationRuns(user);
+    assert((await runRow(waits.runId)).finished_at === null, "closed before its day was over");
+    const ended = await runRow(over.runId);
+    assert(ended.finished_at !== null, "waits for ever");
+    assert(ended.outcome === "error", `recorded as ${ended.outcome}, though nothing ran`);
+    const why = await closeReason(over.runId);
+    assert(why === RUN_NEVER_STARTED_SENTENCE, `the reason is not plain: ${why}`);
+  });
+
+  await check("a younger run never passes one that still waits after twelve hours", async () => {
+    const user = await newUser("wait-order");
+    const first = await openRun({ user, key: "order", createdAgo: 14 * 60, command: "waiting" });
+    const second = await openRun({ user, key: "order", createdAgo: 5, command: "waiting" });
+    const blockers = await findQueueBlockers([second.runId]);
+    assert(
+      blockers.get(second.runId)?.runId === first.runId,
+      "both could start, and both would be typed into one session",
+    );
+  });
+
+  await check("a session started by hand is not dropped while it waits for a place", async () => {
+    const user = await newUser("wait-launch");
+    const [cmd] = await db.execute<{ id: string }>(sql`
+      INSERT INTO pending_commands (user_id, type, payload, created_at)
+      VALUES (${user}, 'launch_agent', jsonb_build_object('tab', 'shop', 'agent', 'claude',
+        'heldFor', 'builder-full',
+        'heldSince', to_char((NOW() - INTERVAL '2 hours') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+        NOW() - INTERVAL '2 hours')
+      RETURNING id`);
+    const claimed = await claimNextPendingCommand([user], ["launch_agent"], "local");
+    assert(claimed?.id === cmd!.id, "deleted from the queue without a word");
+  });
+
+  await check("a run at work in a lane of its own is not closed after an hour", async () => {
+    // No project_states row: that is kept for a project's own tab only.
+    const user = await newUser("lane-work");
+    const run = await openRun({
+      user,
+      key: "lane-work",
+      createdAgo: 200,
+      deliveredAgo: 190,
+      lastOutputAgo: 3,
+      command: "executed",
+    });
+    await db.execute(sql`UPDATE orchestration_runs
+      SET payload = payload || '{"sessionTab":"lane-work~1a2b3c4d"}' WHERE id = ${run.runId}`);
+    await cleanupStaleOrchestrationRuns(user);
+    assert((await runRow(run.runId)).finished_at === null, "stopped while it made progress");
+  });
+
+  await check("a run at the ceiling says how long it worked", async () => {
+    const user = await newUser("ceiling");
+    await liveAgent(user, "ceiling");
+    const run = await openRun({
+      user,
+      key: "ceiling",
+      createdAgo: MAX_RUN_HOURS * 60 + 10,
+      deliveredAgo: MAX_RUN_HOURS * 60 + 5,
+      lastOutputAgo: 1,
+      command: "executed",
+    });
+    await cleanupStaleOrchestrationRuns(user);
+    const why = await closeReason(run.runId);
+    assert(why === runTooLongSentence(MAX_RUN_HOURS), `the reason is not plain: ${why}`);
+  });
+
+  await check("Retry puts a refused run back in line, without its old wait", async () => {
+    const { markCommandExecuted, retryFailedCommand } =
+      await import("@/db/queries/pending-commands");
+    const { closeRunUndelivered } = await import("@/db/queries/orchestration-runs");
+    const user = await newUser("retry");
+    const { commandId, runId } = await openRun({
+      user,
+      key: "retry",
+      createdAgo: 30,
+      command: "waiting",
+    });
+    await db.execute(sql`UPDATE pending_commands
+      SET payload = payload || '{"heldFor":"builder-full","heldSince":"2026-01-01T00:00:00Z","notBefore":"2099-01-01T00:00:00Z"}'
+      WHERE id = ${commandId}`);
+    await markCommandExecuted(commandId, user, { ok: false, error: "builder-full" });
+    await closeRunUndelivered(runId, user, "builder-full");
+    const sent = await retryFailedCommand(user, commandId);
+    assert(sent, "it could not be sent again");
+    assert((await runRow(runId)).finished_at === null, "its run stayed closed");
+    assert((await closeReason(runId)) === "", "it still shows the old failure");
+    assert((await retryFailedCommand(user, commandId)) === sent, "pressed twice, sent twice");
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed?.id === sent, "the queue dropped it at the next check");
   });
 
   // ── who goes first (lib/dispatch-priority, 23 Dec 2026) ─────────────────────

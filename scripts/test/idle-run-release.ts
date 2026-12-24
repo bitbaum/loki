@@ -86,11 +86,7 @@ assert.match(
   /sql`NOT \$\{runIdleSql\("orchestration_runs"\)\}`/,
   "busy agrees with the gate: an idle run does not make its project busy",
 );
-assert.match(
-  runs,
-  /OR \$\{idle\} OR \$\{effectiveStart\} < NOW\(\) - make_interval\(hours/,
-  "no shelter for idle",
-);
+assert.match(runs, /OR \$\{idle\} OR \$\{pastCeiling\}/, "no shelter for idle");
 assert.match(runs, /payload->>'blocked'\) IS NULL/, "a run asking a person keeps its lane");
 assert.match(runs, /payload->>'lastProgressAt'\) IS NOT NULL/, "unknown is not idle");
 
