@@ -17,6 +17,7 @@ import { createRequire } from "module";
 import { spawn, spawnSync } from "child_process";
 import { testEnv } from "./test/lib/test-env";
 import { shardOf } from "./test/lib/shard";
+import { saidSkipped, usesScratchDatabase } from "./test/lib/skipped";
 
 // A hook run from a linked worktree exports an absolute GIT_DIR (and its
 // index and work tree). Every test inherits this environment, and an absolute
@@ -114,6 +115,19 @@ const SKIP_UNLESS_ENV: Record<string, string> = {
 for (const [file, envVar] of Object.entries(SKIP_UNLESS_ENV)) {
   if (!process.env[envVar]) {
     SKIP[file] = `needs ${envVar} — runs in CI against the migrated service DB`;
+  }
+}
+
+// Tests that write made-up people need a scratch database. The unit shards have
+// none, so every one of them printed SKIP, exited 0 and counted as a pass. They
+// run in the check job (pnpm run test:db:scratch, which fails on a skip); here
+// they are listed as what they are: not run.
+if (!process.env.TEST_DATABASE_URL) {
+  for (const file of readdirSync(TEST_DIR).filter((f) => f.endsWith(".ts"))) {
+    if (file in SKIP) continue;
+    if (usesScratchDatabase(readFileSync(join(TEST_DIR, file), "utf8"))) {
+      SKIP[file] = "needs a scratch database: runs in CI as `pnpm run test:db:scratch`";
+    }
   }
 }
 
@@ -309,7 +323,10 @@ function run(file: string): Promise<Result> {
         finish({ file, ok: true, tail, skipped: "needs node-pty, which does not load here" });
         return;
       }
-      finish({ file, ok: code === 0, tail });
+      // A file that stepped aside by itself proved nothing, so it is counted as
+      // skipped, with its own reason, and never as passed.
+      const aside = code === 0 ? saidSkipped(out) : null;
+      finish({ file, ok: code === 0, tail, ...(aside ? { skipped: aside } : {}) });
     });
   });
 }
@@ -367,8 +384,9 @@ async function main(): Promise<number> {
   const ran = results.length - notRun.length;
   console.log(
     `\n${ran - failed.length}/${ran} unit test files passed` +
-      (notRun.length ? `, ${notRun.length} skipped here (node-pty does not load)` : ""),
+      `, ${skipped.length + notRun.length} skipped (not counted as passed)`,
   );
+  for (const r of notRun) console.log(`  ↷ ${r.file}: ${r.skipped}`);
   if (failed.length) console.error(`✗ failed: ${failed.map((r) => r.file).join(", ")}`);
   return failed.length ? 1 : 0;
 }
