@@ -191,6 +191,7 @@ export const MACHINES_COPY = {
     ownDevices:
       "Your own phone, tablet and other computers need no invitation. Sign in to Loki there with this same account.",
     people: "People",
+    invite: "Invite someone",
     noId: "Update Loki Desktop on this computer to share it.",
     nobody: "Shared with nobody.",
     email: "Their email (optional)",

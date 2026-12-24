@@ -81,6 +81,7 @@ export default function MachineSharing({ computer, name }: { computer?: string; 
             data && <p className="text-sm text-text-tertiary">{C.nobody}</p>
           )}
 
+          <SectionHeading as="h3" title={C.invite} />
           {link ? (
             <InviteLink link={link} name={name} />
           ) : (
