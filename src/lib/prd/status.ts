@@ -146,6 +146,8 @@ export type PrdItemStatus = {
   /** The session working on it now, if any. */
   session: PrdSession | null;
   pullRequest: PrdPullRequest | null;
+  /** It was built, and the last look at the live site found it not working. */
+  brokenLive?: true;
 };
 
 const ID_IN_BRACKETS = /\[((?:R-?\d+(?:\.\d+)?[a-z]?|S\d+[a-z]?))\]/g;

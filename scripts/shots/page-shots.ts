@@ -131,6 +131,8 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
       ["robots", "/robots"],
       ["compute-ai", "/compute/ai"],
       ["compute-speed", "/compute/speed"],
+      ["compute-desk", "/compute/desk"],
+      ["ideas", "/inbox/ideas"],
       ["compute-health", "/compute/health"],
       ["models", "/models"],
       ["packages", "/packages"],

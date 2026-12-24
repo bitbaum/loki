@@ -128,22 +128,15 @@ async function main() {
         (await earlier.innerText()).replace(/\s+/g, " "),
         /Receipts by mail.* Claude .* Resume/,
       );
-      // Started outside Loki: closed, listed as reported, nothing to press.
+      // Started outside Loki: closed, listed as reported, and each can be read.
       const outside = list.locator("details");
       assert.equal(await outside.getByText("weekly notes").isVisible(), false);
       await outside.getByText("Started outside Loki · 2").click();
       const theirs = (await outside.innerText()).replace(/\s+/g, " ");
       assert.match(theirs, /weekly notes Claude · model unknown · Working/);
       assert.match(theirs, /Codex · model unknown · Ready/);
-      assert.match(
-        theirs,
-        /Listed as their AI tool reports them\. They cannot be opened here yet\./,
-      );
-      assert.equal(
-        await outside.getByRole("button").count(),
-        0,
-        "no button on a session Loki cannot open",
-      );
+      assert.match(theirs, /Listed as their AI tool reports them\. You can read them here\./);
+      assert.equal(await outside.getByRole("button").count(), 2, "each one opens its conversation");
       // A long folder is cut at its start, so the worktree's own name shows; nothing scrolls sideways.
       assert.equal(
         await page.evaluate(

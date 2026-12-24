@@ -182,7 +182,7 @@ export interface PeekTabCommand {
   payload: {
     tab: string
     /** Read the conversation from the CLI's log instead of the screen. */
-    transcript?: { last: number; provider?: TranscriptProvider; dir?: string }
+    transcript?: { last: number; provider?: TranscriptProvider; dir?: string; sessionId?: string }
   }
 }
 
@@ -338,6 +338,9 @@ function validatePeekTab(payload: Record<string, unknown>): ValidationResult {
             last,
             ...(isTranscriptProvider(w.provider) ? { provider: w.provider } : {}),
             ...(typeof w.dir === 'string' && w.dir.trim() ? { dir: w.dir } : {}),
+            ...(typeof w.sessionId === 'string' && /^[0-9a-f-]{8,64}$/i.test(w.sessionId)
+              ? { sessionId: w.sessionId }
+              : {}),
           },
         },
       },

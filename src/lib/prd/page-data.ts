@@ -10,6 +10,7 @@ import { groupByPhase } from "./phases";
 import type { HandoverOnPage } from "@/lib/prd-build/handover-step";
 import { orderProblem, type SectionIndex } from "./sections";
 import { shippedSince, statesTime, versionMoment, type ShippedSince } from "./shipped";
+import { withLiveCheck, type LiveCheck } from "@/lib/live-check/rules";
 import type { BranchCommit } from "./mirror";
 import { nextInQueue, orderQueue, type QueueEntry } from "./queue";
 import type { PrdSuggestion } from "./suggestions";
@@ -124,6 +125,8 @@ export function buildPrdPage(input: {
   /** What the file lists under "Now" (now-block). */
   nowList?: string[];
   own?: KeptChange[];
+  /** What was seen on the live site, newest first. Left out: not asked. */
+  liveChecks?: readonly LiveCheck[];
   fileChangedAt?: string | null;
   private?: boolean;
   /** The branch production is built from, for what shipped since. */
@@ -135,7 +138,13 @@ export function buildPrdPage(input: {
   const { prd, evidence } = input;
   const titles = new Map(prd.phases.map((p) => [p.key, p.title]));
   const pageOrder = prd.items.map((item): PrdPageItem => {
-    const read = statusOf(item, evidence);
+    const proof = statusOf(item, evidence);
+    const read = input.liveChecks
+      ? withLiveCheck(
+          proof,
+          input.liveChecks.filter((c) => c.item === item.id),
+        )
+      : proof;
     // Two requirements that disagree wait for a decision, not for a session.
     const clash = read.status === "not-started" ? openContradiction(item.body) : null;
     const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;

@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/shell/AppShell";
+import { DeskPresence } from "@/components/desk/DeskPresence";
 import { getEnabledAuthProviders } from "@/lib/auth-providers";
 import { auth } from "@/auth";
 import { ownSitePass } from "@/lib/feedback/own-site-pass";
@@ -39,6 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ownerPass={ownerPass ? { token: widgetToken, pass: ownerPass } : null}
       initialSidebarCollapsed={sidebarCollapsed}
     >
+      {viewerId && <DeskPresence />}
       {children}
     </AppShell>
   );

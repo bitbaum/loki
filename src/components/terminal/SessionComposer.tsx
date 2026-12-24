@@ -6,6 +6,7 @@ import { postJson } from "@/lib/api/fetch";
 import { Composer } from "@/components/composer/Composer";
 import type { Attachment } from "@/components/loki/types";
 import type { BuilderChannel } from "@/lib/event-stream-types";
+import { useDraftSync } from "@/hooks/use-draft-sync";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import { dispatchFailureForPerson, dispatchToneDotClass } from "@/lib/dispatch-status";
 import { commandIn } from "@/lib/terminal-commands";
@@ -131,6 +132,11 @@ export function SessionComposer({
     if (kept) age.restored(draftWrittenAt(draftKey));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
+  // The same unsent words on every device this session is open on (R25).
+  useDraftSync(channel, tab, text, (next) => {
+    setTextState(next);
+    keepDraft(draftKey, next);
+  });
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);

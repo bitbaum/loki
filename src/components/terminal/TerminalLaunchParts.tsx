@@ -1,6 +1,10 @@
 import type { LaunchMachineView } from "@/lib/agents/launch-options";
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 
+/** What tells two choices apart: the computer, or the machine when it has no id. */
+export const launchMachineKey = (m: Pick<LaunchMachineView, "id" | "computer">): string =>
+  m.computer ?? m.id;
+
 /** One question of the form with one answer: a model, an effort, a permission. */
 export function LaunchChoices<T extends string>({
   id,

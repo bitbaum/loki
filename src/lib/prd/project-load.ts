@@ -3,6 +3,7 @@
  * the merged work (load.ts), the project's sessions, and the reader's own
  * changes. The PRD page and the hand-over read the same thing.
  */
+import { listLiveChecks } from "@/db/queries/live-checks";
 import { listOpenRuns } from "@/db/queries/orchestration-runs";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { listProjectSessionStates } from "@/db/queries/project-states";
@@ -95,6 +96,7 @@ export async function loadProjectPrd(input: {
     sessionInfo,
     build: buildReaderFor(input.viewerId, gitUrl, userProject?.liveUrl),
     keptFor: keptChangesOf(input.viewerId, gitUrl),
+    liveChecksFor: (s) => listLiveChecks(project.id, s),
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),
   });

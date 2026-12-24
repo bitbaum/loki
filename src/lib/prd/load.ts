@@ -37,6 +37,7 @@ import {
   readWalks,
   setsOfPlan,
 } from "./mirror";
+import type { LiveCheck } from "@/lib/live-check/rules";
 import type { BuildReader } from "./build-evidence";
 import { privateRootOf, type PrdReader } from "./private-root";
 import { clearHistory, readHistory, type BranchHistory } from "./history";
@@ -319,6 +320,8 @@ export async function loadPrdPage(input: {
   privateRoot?: string;
   /** The reader's own kept changes to this PRD's items (item-layer). */
   keptFor?: (slug: string) => Promise<KeptChange[]>;
+  /** What Loki or a person saw of its items on the live site (live-check). */
+  liveChecksFor?: (slug: string) => Promise<LiveCheck[]>;
   now?: Date;
 }): Promise<PrdLoadResult> {
   const repoPath = githubRepoPath(input.gitUrl);
@@ -371,9 +374,11 @@ export async function loadPrdPage(input: {
       },
     ];
   });
-  const [proof, isLive] = await Promise.all([
+  const [proof, isLive, liveChecks] = await Promise.all([
     readProof(mirrored, prd.items, input.build, fetcher),
     input.isLive ?? readIsLive(mirrored.history, input.build),
+    // Unread is no check at all: nothing is then called seen working.
+    input.liveChecksFor?.(chosen.slug).catch((): LiveCheck[] => []),
   ]);
   const evidence: PrdEvidence = {
     ...mirrored.evidence,
@@ -400,6 +405,7 @@ export async function loadPrdPage(input: {
       changes: parsePrdChanges(chosen.changes ?? ""),
       nowList: nowEntries(chosen.text),
       own: kept,
+      liveChecks,
       sections: sectionIndex(mirrored.sections),
       now,
     }),
