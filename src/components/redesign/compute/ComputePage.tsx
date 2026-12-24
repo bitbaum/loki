@@ -23,6 +23,7 @@ import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
 import { ComputeOpen } from "./ComputeOpen";
+import { SharedWithMe } from "./MachineSharing";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
 import { loadPriceList } from "@/lib/compute/price-list";
@@ -48,8 +49,10 @@ export function ComputePage() {
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
   const [adding, setAdding] = useState<"any" | "key" | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [openAt, setOpenAt] = useState<"tools" | "health">("tools");
+  const [openId, setOpenId] = useState<string | null>(params.get("share") ? "local" : null);
+  const [openAt, setOpenAt] = useState<"tools" | "health" | "share">(
+    params.get("share") ? "share" : "tools",
+  );
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
@@ -137,25 +140,28 @@ export function ComputePage() {
       action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
     >
       {empty ? (
-        <EmptyState
-          title="No machines of your own yet"
-          action={
-            <span className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                className="ui-btn-primary min-h-11"
-                onClick={() => setAdding("any")}
-              >
-                Add a machine
-              </button>
-              <Link href="/compute/more" className="ui-btn-secondary min-h-11">
-                Get more power
-              </Link>
-            </span>
-          }
-        >
-          Add your own computer to work with your files and your own AI tool subscriptions.
-        </EmptyState>
+        <>
+          <EmptyState
+            title="No machines of your own yet"
+            action={
+              <span className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  className="ui-btn-primary min-h-11"
+                  onClick={() => setAdding("any")}
+                >
+                  Add a machine
+                </button>
+                <Link href="/compute/more" className="ui-btn-secondary min-h-11">
+                  Get more power
+                </Link>
+              </span>
+            }
+          >
+            Add your own computer to work with your files and your own AI tool subscriptions.
+          </EmptyState>
+          <SharedWithMe />
+        </>
       ) : (
         <>
           <Answers data={view} />
@@ -278,6 +284,8 @@ export function ComputePage() {
                   </div>
                 )}
               </section>
+
+              <SharedWithMe />
 
               <GpuSection view={view} onOpen={setOpenGpu} />
 

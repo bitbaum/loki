@@ -1,0 +1,70 @@
+/**
+ * Shares of a computer against a real Postgres: taken once, never by the
+ * owner, changed only by the owner, ended by either side, and seen by nobody
+ * else. Needs TEST_DATABASE_URL (a scratch database); skipped without one.
+ */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+async function main(): Promise<void> {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    console.log("machine-shares-db: skipped (no TEST_DATABASE_URL)");
+    return;
+  }
+  process.env.DATABASE_URL = url;
+  const { db } = await import("@/db");
+  const { machines, users } = await import("@/db/schema");
+  const { inArray } = await import("drizzle-orm");
+  const q = await import("@/db/queries/machine-shares");
+  const { getOwnMachine } = await import("@/db/queries/machines");
+  const [owner, guest, third] = [randomUUID(), randomUUID(), randomUUID()];
+  const people = [owner, guest, third];
+  await db.insert(users).values(people.map((id) => ({ id, email: `${id}@example.test` })));
+  try {
+    const machineId = `m-${randomUUID()}`;
+    // The same id on another account is another computer.
+    await db.insert(machines).values([
+      { userId: owner, machineId, channel: "local", name: "desk" },
+      { userId: third, machineId, channel: "local", name: "not-this-one" },
+    ]);
+    assert.equal(await getOwnMachine(guest, machineId), null);
+
+    const { token } = await q.createMachineShare({
+      ownerUserId: owner,
+      machineId,
+      email: null,
+      mode: "ask",
+    });
+    const share = (await q.getMachineShareByToken(token))!.share;
+    assert.notEqual(share.tokenHash, token, "only the hash is kept");
+    assert.equal(await q.acceptMachineShare(share.id, owner), false, "never by its owner");
+    assert.equal(await q.acceptMachineShare(share.id, guest), true);
+    assert.equal(await q.acceptMachineShare(share.id, third), false, "once");
+
+    const seen = await q.listSharesWithGuest(guest);
+    assert.deepEqual(
+      seen.map((s) => s.machineName),
+      ["desk"],
+    );
+    assert.equal((await q.listSharesWithGuest(third)).length, 0);
+    assert.equal((await q.listSharesByOwner(third)).length, 0);
+
+    assert.equal(await q.setMachineShareMode(guest, share.id, "trusted"), false, "owner only");
+    assert.equal(await q.setMachineShareMode(owner, share.id, "idle"), true);
+    assert.equal(await q.endMachineShare(third, share.id), false, "not a stranger's to end");
+    assert.equal(await q.endMachineShare(guest, share.id), true, "the guest may leave");
+    assert.equal((await q.listSharesWithGuest(guest)).length, 0);
+  } finally {
+    await db.delete(users).where(inArray(users.id, people));
+  }
+  console.log("machine-shares-db: ok");
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

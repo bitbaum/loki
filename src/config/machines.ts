@@ -94,6 +94,44 @@ export const MACHINES_COPY = {
     shared: "Shared. Every session runs in its own sealed space.",
   },
 
+  /** Sharing one of your own computers (R12.5, R80). */
+  sharing: {
+    ownDevices:
+      "Your own phone, tablet and other computers need no invitation. Sign in to Loki there with this same account.",
+    notYet:
+      "Nobody else's work runs on this computer yet, whatever you choose here. Loki first has to seal it off from your files.",
+    noId: "Update Loki Desktop on this computer to share it.",
+    nobody: "Shared with nobody.",
+    email: "Their email (optional)",
+    emailWhy: "Without one, the link works once, for the first person who opens it and signs in.",
+    make: "Make an invite link",
+    making: "Making the link…",
+    ready: "Send this link to them. It works once.",
+    failed: "That did not work. Try again.",
+    unread: "Who you share with could not be read.",
+    waiting: "Not accepted yet",
+    active: "Can see this computer",
+    howLabel: "How they may use it",
+    modes: {
+      ask: { label: "Ask me", means: "You are asked before each job." },
+      idle: { label: "When idle", means: "Only while you are not using the computer." },
+      trusted: { label: "Trusted", means: "Their jobs start without asking, never beside yours." },
+    },
+    stop: "Stop sharing",
+    withYou: "Shared with you",
+    leave: "Leave",
+    leaveWhy: "After that you no longer see it here. Its owner can invite you again.",
+    from: (owner: string, online: boolean) => `From ${owner} · ${online ? "On" : "Off"}`,
+    guestGets: [
+      "You see its name and whether it is on.",
+      "You never see its files, its projects or its sessions.",
+      "Your work does not run on it yet. Its owner decides how it may, once Loki can seal it off.",
+      "Its owner sees your name. Either of you can end it at any time.",
+    ],
+    linkNotValid: "This invitation link is not valid.",
+    notAccepted: "The invitation could not be accepted.",
+  },
+
   /** Every computer by its own id (R914), under the one card. */
   known: {
     server: "Your server",

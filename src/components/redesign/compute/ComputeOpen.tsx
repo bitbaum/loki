@@ -14,14 +14,17 @@ import { MACHINES_COPY as C } from "@/config/machines";
 import { describeCron } from "@/lib/cron-words";
 import { healCheckWords } from "@/lib/heal-check";
 import { MachineCare } from "./MachineCare";
+import { MachineSharing } from "./MachineSharing";
 
-type Tab = "tools" | "health" | "scheduled";
+type Tab = "tools" | "health" | "scheduled" | "share";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "tools", label: "AI tools" },
   { id: "health", label: "Health" },
   { id: "scheduled", label: "Scheduled" },
 ];
+/** Only a computer of the person's own: Loki Cloud is not theirs to share. */
+const SHARE_TAB: { id: Tab; label: string } = { id: "share", label: "Share" };
 
 /**
  * One machine, opened from its row: which AI tool works there, when a limit
@@ -40,7 +43,7 @@ export function ComputeOpen({
   jobs: Array<{ id: string; name: string; enabled: boolean; schedule: { expr: string } }>;
   /** The live products on this server, for the account it belongs to. */
   products?: Pick<ComponentProps<typeof LiveProducts>, "swap" | "limits">;
-  startAt?: "tools" | "health";
+  startAt?: "tools" | "health" | "share";
   onClose: () => void;
   onChange: () => void;
 }) {
@@ -61,7 +64,7 @@ export function ComputeOpen({
       <div className="flex flex-col gap-4">
         <Segmented
           label="What to see"
-          options={TABS}
+          options={machine.id === "local" ? [...TABS, SHARE_TAB] : TABS}
           value={tab}
           onChange={(id) => setTab(id as Tab)}
         />
@@ -207,6 +210,8 @@ export function ComputeOpen({
             )}
           </div>
         )}
+
+        {tab === "share" && <MachineSharing computer={machine.computer} name={machine.name} />}
       </div>
     </DetailSheet>
   );
