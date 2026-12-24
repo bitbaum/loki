@@ -15,6 +15,7 @@ import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { baseProjectKey } from "@/lib/run-tab";
 import { cn } from "@/lib/utils";
 import { EarlierAction } from "./EarlierAction";
+import { CarryOnButton, offersAnotherTool } from "./CarryOnSheet";
 import { openName, resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
@@ -319,6 +320,9 @@ export function TerminalSidebar({
                       <span className="ui-term-sidebar-meta-wrap">
                         {[full, sessionPlaceLine(s), status.reason].filter(Boolean).join(" · ")}
                       </span>
+                    ) : null}
+                    {(details === s.id || offersAnotherTool(s)) && s.tab ? (
+                      <CarryOnButton tab={s.tab} name={short} onChanged={onResumed} />
                     ) : null}
                   </span>
                   <span className="ui-term-sidebar-earlier-actions">

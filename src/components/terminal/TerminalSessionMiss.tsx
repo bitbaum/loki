@@ -14,6 +14,7 @@ import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { folderTail, resumeSession } from "./TerminalSessionList";
+import { CarryOnButton } from "./CarryOnSheet";
 import { baseProjectKey } from "@/lib/run-tab";
 import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";
@@ -81,11 +82,11 @@ export function TerminalSessionMiss({
   }
   const match = sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase());
   const stopped = match?.stopped ?? null;
-  // What Loki did itself says more than the end it caused.
-  const reason = stopped
-    ? stoppedLaneSentence(stopped)
-    : match?.ended
-      ? sessionEndReason(match.ended, undefined, timeZone)
+  // The record of its end says when, and whether the files were copied.
+  const reason = match?.ended
+    ? sessionEndReason(match.ended, undefined, timeZone)
+    : stopped
+      ? stoppedLaneSentence(stopped)
       : null;
   const place: [string, string][] = match?.folder
     ? [
@@ -183,6 +184,7 @@ export function TerminalSessionMiss({
           Ask Loki to start it
         </Link>
       )}
+      {laneResume && match?.tab ? <CarryOnButton tab={match.tab} name={name} /> : null}
       {resumeNote && <p className="text-xs text-text-secondary">{resumeNote}</p>}
       {others}
     </div>

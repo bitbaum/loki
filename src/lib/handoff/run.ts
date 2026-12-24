@@ -3,11 +3,13 @@
  * decided by lib/handoff/plan, and either started or filed as an approval.
  * Each session and limit is acted on once.
  */
+import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { promptHistory } from "@/db/schema/prompt-history";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { insertAlert, listRecentAlertsOfType } from "@/db/queries/alerts";
+import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
@@ -18,14 +20,19 @@ import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { providerLabel } from "@/config/quota-alternatives";
 import { ACTION_TYPE } from "@/lib/constants/statuses";
-import { coldStartWorkspaceDir, isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import {
+  coldStartWorkspaceDir,
+  isFleetInfrastructureAllowed,
+  projectChannelLock,
+} from "@/lib/execution-access";
 import { isPersonTab } from "@/lib/home-terminal";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { resolveLaunchPermission } from "@/lib/permission-level";
 import { itemIdsIn } from "@/lib/prd/sessions";
 import { preferredProviderOrder, parseProviderOrder } from "@/lib/provider-switch";
 import { pushToUser } from "@/lib/push-fanout";
-import { baseProjectKey } from "@/lib/run-tab";
+import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
+import { findSession } from "@/lib/session-index-load";
 import { taskNotResumeWords, type SessionEnd } from "@/lib/session-end";
 import { spokenSessionName } from "@/lib/session-list-display";
 import { formatReset } from "@/lib/tool-state-label";
@@ -89,17 +96,29 @@ async function requestOf(userId: string, tab: string): Promise<string | null> {
   return taskNotResumeWords(row?.text);
 }
 
+/** The project's folder on that machine, or null when it cannot be there. */
+export function projectDirOn(
+  channel: "cloud" | "local",
+  project: { name: string; dirPath?: string | null; gitUrl?: string | null },
+): string | null {
+  const lock = projectChannelLock(project);
+  if (lock && lock !== channel) return null;
+  if (channel === "local" || lock === "cloud") return project.dirPath ?? null;
+  return coldStartWorkspaceDir(project.name, project.gitUrl);
+}
+
 /** Start the next tool on the work. The runner refuses when it works again. */
 export async function startHandoff(
   userId: string,
   handoff: HandoffPayload,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; tab: string; commandId: string } | { ok: false; error: string }> {
   const { tab, toTool, fromTool, fromChannel, toChannel } = handoff;
-  const [{ machines, snapshots }, projects, isOwner, request] = await Promise.all([
+  const [{ machines, snapshots }, projects, isOwner, request, session] = await Promise.all([
     loadLaunchMachines(userId),
     getUserProjects(userId),
     isFleetInfrastructureAllowed(userId).catch(() => false),
     requestOf(userId, tab).catch(() => null),
+    findSession(userId, tab).catch(() => null),
   ]);
   const target = machines.find((m) => m.id === toChannel);
   const tool = target?.tools.find((t) => t.id === toTool);
@@ -110,31 +129,48 @@ export async function startHandoff(
     };
   }
   const project = projects.find((p) => p.name.toLowerCase() === baseProjectKey(tab).toLowerCase());
-  const dir = project
-    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
-    : null;
+  const dir = project ? projectDirOn(toChannel, project) : null;
   if (!project || !dir)
-    return { ok: false, error: `Loki does not know the folder of ${spokenSessionName(tab)}.` };
+    return {
+      ok: false,
+      error: `${target.name} does not have the folder of ${spokenSessionName(tab)}.`,
+    };
   const moves = fromChannel !== toChannel;
   const from = snapshots.find((s) => s.channel === fromChannel);
-  const branch = from?.panes?.find((p) => p.tab === tab)?.branch;
+  const branch = from?.panes?.find((p) => p.tab === tab)?.branch ?? session?.branch;
+  // Another session has this name on the other machine: this one gets its own.
+  const taken = snapshots
+    .find((s) => s.channel === toChannel)
+    ?.openTabs?.some((t) => t.toLowerCase() === tab.toLowerCase());
+  const nextTab = moves && taken ? deriveRunTab(project.name, randomUUID()) : tab;
+  // Its own copy of the project, should the machine no longer know the session.
+  const kept = !moves && session?.folder?.includes("/.loki/worktrees/") ? session.folder : null;
   const permission = resolveLaunchPermission({ tool: toTool, asked: undefined, isOwner });
-  await enqueueLaunchAgentCommand(userId, {
-    tab,
+  const commandId = await enqueueLaunchAgentCommand(userId, {
+    tab: nextTab,
     channel: toChannel,
     dir,
     agent: toTool,
-    takeOverFrom: fromTool,
-    ...(moves && branch ? { baseBranch: branch } : {}),
+    ...(nextTab === tab ? { takeOverFrom: fromTool } : {}),
+    ...(kept ? { worktreeDir: kept } : {}),
+    ...(session?.title ? { name: session.title } : {}),
     ...(permission ? { permission } : {}),
     initialPrompt: handoffContext({
-      request,
+      request: request ?? session?.title ?? null,
       itemIds: itemIdsIn(request, null),
       moves,
       fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
+      branch,
     }),
   });
-  return { ok: true };
+  if (moves)
+    await recordMachineMove(userId, {
+      tab: nextTab,
+      title: spokenSessionName(tab, session?.title),
+      from: fromChannel,
+      to: toChannel,
+    });
+  return { ok: true, tab: nextTab, commandId };
 }
 
 export async function handOffStoppedWork(input: {

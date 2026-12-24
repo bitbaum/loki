@@ -2,7 +2,7 @@
 
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
@@ -22,6 +22,7 @@ import { sessionEndReason } from "@/lib/session-end";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
 import { TerminalEarlierBoard } from "./TerminalEarlierBoard";
+import { CarryOnButton } from "./CarryOnSheet";
 import { TerminalTaskBox } from "./TerminalTaskBox";
 
 /**
@@ -66,6 +67,8 @@ export function TerminalNothingOpen({
 }) {
   const names = useMachineNames();
   const timeZone = useSessionTimeZone();
+  const [resuming, setResuming] = useState(false);
+  const [resumeNote, setResumeNote] = useState<string | null>(null);
   // Where there is room the page draws the browser in the column beside this
   // (sessionLayout's browserBeside): the list stays, and the row hides it.
   // Drawn here as well, a wide screen showed two browsers side by side (walk,
@@ -142,13 +145,35 @@ export function TerminalNothingOpen({
       )}
       {wide && onResumed && <TerminalEarlierBoard sessions={sessions} onResumed={onResumed} />}
       {lastEnded?.tab && (
-        <button
-          type="button"
-          className="ui-btn-primary ui-term-cta mt-2 self-start"
-          onClick={() => void resumeSession(lastEnded)}
-        >
-          Resume {sessionLine(lastEnded, timeZone)}
-        </button>
+        <>
+          <button
+            type="button"
+            className="ui-btn-primary ui-term-cta mt-2 self-start"
+            disabled={resuming || Boolean(lastEnded.resuming)}
+            onClick={() => {
+              setResuming(true);
+              setResumeNote(null);
+              void resumeSession(lastEnded).then((r) => {
+                setResumeNote(r.note);
+                setResuming(false);
+                if (r.ok) onResumed?.();
+              });
+            }}
+          >
+            {resuming || lastEnded.resuming ? "Resuming" : "Resume"}{" "}
+            {sessionLine(lastEnded, timeZone)}
+          </button>
+          <CarryOnButton
+            tab={lastEnded.tab}
+            name={sessionLine(lastEnded, timeZone)}
+            onChanged={onResumed}
+          />
+          {(resumeNote ?? lastEnded.resuming?.line) && (
+            <p className="text-xs text-text-secondary" role="status">
+              {resumeNote ?? lastEnded.resuming?.line}
+            </p>
+          )}
+        </>
       )}
       <SectionHeading
         title="Start one where you left off"
