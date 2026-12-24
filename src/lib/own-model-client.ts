@@ -20,6 +20,8 @@ export type OwnModelRow = {
   forOrangecat: boolean;
   orangecatMonthlyCallLimit?: number | null;
   orangecatCallsThisMonth?: number;
+  /** Kept, but not used by anything until it is switched back on. */
+  resting: boolean;
   /** Which CLI it can drive ("Claude Code"), or null when it powers chat only. */
   buildEngine: string | null;
 };

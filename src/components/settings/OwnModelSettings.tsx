@@ -20,6 +20,7 @@ import { OwnModelForm } from "./OwnModelForm";
 import { BuildEngineToggle } from "./BuildEngineToggle";
 import { OrangecatCallLimit } from "./OrangecatCallLimit";
 import { OrangecatToggle } from "./OrangecatToggle";
+import { RestToggle } from "./RestToggle";
 import { SettingsSectionHeader } from "./SettingsSectionHeader";
 
 /**
@@ -64,6 +65,14 @@ const label = (vendor: string) => vendorById(vendor)?.label ?? vendor;
 /** "MacBook Ollama" for an endpoint the person named; the vendor's label otherwise. */
 const rowName = (row: OwnModelRow) =>
   row.vendor === CUSTOM_VENDOR_ID ? (row.label ?? "Your endpoint") : label(row.vendor);
+
+/** The first model Loki may use of these: a key that is kept and not used is passed over. */
+const startsWith = (rows: OwnModelRow[]) => {
+  const first = rows.find((r) => !r.resting);
+  return first
+    ? `${label(first.vendor)} · ${keyModelName(first.vendor, first.model, [])}`
+    : "its free models";
+};
 
 const hostOf = (url: string | null) => {
   try {
@@ -156,6 +165,28 @@ export function OwnModelSettings({
     }
   }
 
+  // "Keep it, but don't use it": the server stops using the key with this one PATCH.
+  async function toggleRest(row: OwnModelRow, resting: boolean) {
+    setBusy(true);
+    try {
+      const data = await ownModelRequest<{ model: OwnModelRow }>("/api/settings/model", "PATCH", {
+        vendor: row.vendor,
+        resting,
+      });
+      setModels((rows) => rows.map((r) => (r.vendor === row.vendor ? data.model : r)));
+      setNote({
+        tone: "ok",
+        text: resting
+          ? `${rowName(row)} is kept and not used.`
+          : `${rowName(row)} is in use again.`,
+      });
+    } catch (e) {
+      setNote({ tone: "warn", text: e instanceof Error ? e.message : "That did not save." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // "Also for building": one PATCH, the row as the server now holds it. The
   // box picks the change up within a minute (scripts/write-tenant-engines.ts).
   async function toggleBuild(row: OwnModelRow, forBuilding: boolean) {
@@ -198,8 +229,7 @@ export function OwnModelSettings({
     void act(
       () => ownModelRequest("/api/settings/model", "PATCH", { order }),
       "Couldn't reorder your models.",
-      (next) =>
-        `Order saved. Loki now starts with ${label(next[0]!.vendor)} · ${keyModelName(next[0]!.vendor, next[0]!.model, [])}.`,
+      (next) => `Order saved. Loki now starts with ${startsWith(next)}.`,
     );
   }
 
@@ -211,10 +241,7 @@ export function OwnModelSettings({
     void act(
       () => ownModelRequest("/api/settings/model", "DELETE", { vendor: row.vendor }),
       "Couldn't remove that key.",
-      (next) =>
-        next.length === 0
-          ? `${label(row.vendor)} key removed. Loki is back on its free models.`
-          : `${label(row.vendor)} key removed. Loki now starts with ${label(next[0]!.vendor)}.`,
+      (next) => `${label(row.vendor)} key removed. Loki now starts with ${startsWith(next)}.`,
     );
   }
 
@@ -243,6 +270,7 @@ export function OwnModelSettings({
     }
   }
 
+  const inUse = models.filter((m) => !m.resting);
   const showForm = loaded && available && (mode.kind !== "list" || models.length === 0);
 
   return (
@@ -301,7 +329,11 @@ export function OwnModelSettings({
                     </span>
                   </p>
                   <p className="text-xs text-text-secondary">
-                    {index === 0 ? "First for Auto" : `Provider ${index + 1}`}
+                    {row.resting
+                      ? "Kept, not used"
+                      : row === inUse[0]
+                        ? "First for Auto"
+                        : `Provider ${inUse.indexOf(row) + 1}`}
                     {row.vendor === CUSTOM_VENDOR_ID && hostOf(row.baseUrl)
                       ? ` · ${hostOf(row.baseUrl)}`
                       : ""}
@@ -323,31 +355,42 @@ export function OwnModelSettings({
                     )}
                   </p>
                   <TestLine result={tests[row.vendor]} />
-                  {cloudBuilder && row.buildEngine && (
-                    <BuildEngineToggle
-                      agent={row.buildEngine}
-                      on={row.forBuilding}
+                  {row.vendor !== PLAN_VENDOR_ID && (
+                    <RestToggle
+                      on={row.resting}
                       busy={busy}
-                      onChange={(next) => void toggleBuild(row, next)}
+                      onChange={(next) => void toggleRest(row, next)}
                     />
                   )}
-                  {row.vendor !== CUSTOM_VENDOR_ID && (
-                    <OrangecatToggle
-                      on={row.forOrangecat}
-                      busy={busy}
-                      onChange={(next) => void toggleOrangecat(row, next)}
-                    />
+                  {!row.resting && (
+                    <>
+                      {cloudBuilder && row.buildEngine && (
+                        <BuildEngineToggle
+                          agent={row.buildEngine}
+                          on={row.forBuilding}
+                          busy={busy}
+                          onChange={(next) => void toggleBuild(row, next)}
+                        />
+                      )}
+                      {row.vendor !== CUSTOM_VENDOR_ID && (
+                        <OrangecatToggle
+                          on={row.forOrangecat}
+                          busy={busy}
+                          onChange={(next) => void toggleOrangecat(row, next)}
+                        />
+                      )}
+                      {row.vendor !== CUSTOM_VENDOR_ID &&
+                        row.vendor !== PLAN_VENDOR_ID &&
+                        row.orangecatCallsThisMonth !== undefined && (
+                          <OrangecatCallLimit
+                            limit={row.orangecatMonthlyCallLimit ?? null}
+                            used={row.orangecatCallsThisMonth}
+                            busy={busy}
+                            onSave={(limit) => void saveOrangecatCallLimit(row, limit)}
+                          />
+                        )}
+                    </>
                   )}
-                  {row.vendor !== CUSTOM_VENDOR_ID &&
-                    row.vendor !== PLAN_VENDOR_ID &&
-                    row.orangecatCallsThisMonth !== undefined && (
-                      <OrangecatCallLimit
-                        limit={row.orangecatMonthlyCallLimit ?? null}
-                        used={row.orangecatCallsThisMonth}
-                        busy={busy}
-                        onSave={(limit) => void saveOrangecatCallLimit(row, limit)}
-                      />
-                    )}
                 </div>
                 {/* The action people repeat stays inline; the rest live behind
                     one trigger, the same on every row. */}
@@ -356,7 +399,7 @@ export function OwnModelSettings({
                     type="button"
                     className="ui-btn-secondary min-h-9 text-xs"
                     onClick={() => void test(row.vendor)}
-                    disabled={busy || tests[row.vendor]?.state === "running"}
+                    disabled={busy || row.resting || tests[row.vendor]?.state === "running"}
                     title="Send one short question on this key and time the answer"
                   >
                     <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Test
@@ -461,6 +504,10 @@ export function OwnModelSettings({
                   });
                   return;
                 }
+                if (row?.resting) {
+                  setNote({ tone: "ok", text: `${name} saved. It is kept and not used.` });
+                  return;
+                }
                 setNote({
                   tone: "ok",
                   text:
@@ -482,17 +529,14 @@ export function OwnModelSettings({
 
       {/* A card of its own, re-mounted whenever the keys change so the picks
           never describe a key that is gone. */}
-      {loaded && available && models.length > 0 && (
+      {loaded && available && inUse.length > 0 && (
         <section className="ui-settings-section" aria-labelledby="auto-picks-title">
           <SettingsSectionHeader
             id="auto-picks-title"
             title="What Auto picks"
             lede="Auto chooses a model for each request. Small requests go to an economical model; your stance sets how much to spend on harder work."
           />
-          <AutoRouting
-            key={models.map((m) => `${m.vendor}:${m.model}`).join("|")}
-            heading={false}
-          />
+          <AutoRouting key={inUse.map((m) => `${m.vendor}:${m.model}`).join("|")} heading={false} />
         </section>
       )}
     </>

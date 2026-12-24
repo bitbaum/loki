@@ -52,6 +52,8 @@ export type OwnModelSummary = {
   forOrangecat: boolean;
   orangecatMonthlyCallLimit: number | null;
   orangecatCallsThisMonth: number;
+  /** Kept, but not used by anything until it is switched back on. */
+  resting: boolean;
 };
 
 /** The two columns only `custom` carries; read for no other vendor. */
@@ -75,6 +77,7 @@ function summaryOf(row: typeof userModelKeys.$inferSelect): OwnModelSummary | nu
     forOrangecat: row.forOrangecat,
     orangecatMonthlyCallLimit: row.orangecatMonthlyCallLimit,
     orangecatCallsThisMonth: row.orangecatCallMonth === utcMonth() ? row.orangecatCalls : 0,
+    resting: row.resting,
     ...endpointOf(row),
   };
 }
@@ -94,9 +97,14 @@ async function rowsFor(userId: string) {
   ];
 }
 
-/** What the user brought, without the keys, in chain order. Empty when nothing. */
-export async function listOwnModels(userId: string): Promise<OwnModelSummary[]> {
+/** Every key the user brought, the resting ones too: for the settings screen only. */
+export async function listKeptModels(userId: string): Promise<OwnModelSummary[]> {
   return (await rowsFor(userId)).flatMap((r) => summaryOf(r) ?? []);
+}
+
+/** What Loki may use, without the keys, in chain order. A resting key is not in it. */
+export async function listOwnModels(userId: string): Promise<OwnModelSummary[]> {
+  return (await listKeptModels(userId)).filter((m) => !m.resting);
 }
 
 /**
@@ -106,13 +114,14 @@ export async function listOwnModels(userId: string): Promise<OwnModelSummary[]> 
  * Empty when nothing is stored or the server has no sealing secret. A value
  * that will not open (a rotated secret) is logged and skipped — a chat turn
  * must not fail because of it; the settings screen asks for the key again.
+ * A resting key is never opened here, so nothing can be asked on it.
  */
 export async function getOwnModels(userId: string): Promise<OwnKeyConfig[]> {
   const secret = ownModelSealSecret();
   if (!secret) return [];
   const out: OwnKeyConfig[] = [];
   for (const row of await rowsFor(userId)) {
-    if (!vendorById(row.vendor)) continue;
+    if (row.resting || !vendorById(row.vendor)) continue;
     // A custom row without a host cannot be called; it is skipped, not thrown.
     if (row.vendor === CUSTOM_VENDOR_ID && !row.baseUrl) continue;
     const endpoint = endpointOf(row);
@@ -188,6 +197,24 @@ export async function setOwnModelChoice(
   return row ? summaryOf(row) : null;
 }
 
+/**
+ * Keep one vendor's key without using it, or use it again. Null when it is not
+ * stored, or is the plan's own: that one is not the person's to spare.
+ */
+export async function setResting(
+  userId: string,
+  vendor: VendorId,
+  resting: boolean,
+): Promise<OwnModelSummary | null> {
+  if (vendor === PLAN_VENDOR_ID) return null;
+  const [row] = await db
+    .update(userModelKeys)
+    .set({ resting, updatedAt: new Date() })
+    .where(and(eq(userModelKeys.userId, userId), eq(userModelKeys.vendor, vendor)))
+    .returning();
+  return row ? summaryOf(row) : null;
+}
+
 /** Mark one vendor's key as also for building, or chat-only again. Null when
  *  that vendor is not stored or cannot drive an agent CLI (config/build-engines.ts). */
 export async function setForBuilding(
@@ -243,6 +270,7 @@ function approvedOrangecatKey(userId: string, vendor: VendorId) {
     eq(userModelKeys.userId, userId),
     eq(userModelKeys.vendor, vendor),
     eq(userModelKeys.forOrangecat, true),
+    eq(userModelKeys.resting, false),
   );
 }
 
@@ -324,6 +352,7 @@ export async function listBuildEngineKeys(
   if (!secret) return [];
   const out: { env: string; value: string }[] = [];
   for (const row of await rowsFor(userId)) {
+    if (row.resting) continue;
     const engine = row.forBuilding ? buildEngineFor(row.vendor) : null;
     if (!engine) continue;
     try {
@@ -341,7 +370,7 @@ export async function reorderOwnModels(
   userId: string,
   vendors: string[],
 ): Promise<OwnModelSummary[]> {
-  const current = await listOwnModels(userId);
+  const current = await listKeptModels(userId);
   const named = vendors.filter((v) => current.some((c) => c.vendor === v));
   const rest = current.map((c) => c.vendor).filter((v) => !named.includes(v));
   const order = [...named, ...rest];
@@ -353,7 +382,7 @@ export async function reorderOwnModels(
         .where(and(eq(userModelKeys.userId, userId), eq(userModelKeys.vendor, vendor))),
     ),
   );
-  return listOwnModels(userId);
+  return listKeptModels(userId);
 }
 
 /** Forget one vendor's key. */

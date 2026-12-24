@@ -134,6 +134,7 @@ const models = empty
         label: null,
         buildEngine: "Grok",
         forBuilding: false,
+        resting: false,
       },
     ];
 

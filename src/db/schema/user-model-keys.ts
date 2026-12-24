@@ -71,6 +71,11 @@ export const userModelKeys = pgTable(
     orangecatMonthlyCallLimit: integer("orangecat_monthly_call_limit"),
     orangecatCallMonth: text("orangecat_call_month"),
     orangecatCalls: integer("orangecat_calls").notNull().default(0),
+    /**
+     * Kept, but not used: no chat turn, bot, build or test is made on this key
+     * until the person switches it back on. Nothing falls back to it either.
+     */
+    resting: boolean("resting").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
