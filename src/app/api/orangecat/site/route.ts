@@ -124,7 +124,11 @@ export async function POST(req: NextRequest) {
 
   const result = await requestNewSite(user.id, { slug, title, kind, status: FORCED_STATUS });
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    // `detail` is the field OrangeCat shows a person.
+    return NextResponse.json(
+      { error: result.error, detail: result.error },
+      { status: result.status },
+    );
   }
 
   // Attribution is recorded rather than inferred: without it, a register row
