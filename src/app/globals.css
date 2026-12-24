@@ -10558,14 +10558,17 @@
    Respect the OS-level `prefers-reduced-motion` for every remaining animation.
    Individual components guard their own entrances above; this backstop covers
    the infinite pulses/waves (fleet-live-pulse, sidebar-tooltip-in) so nothing loops for users who
-   asked the platform to reduce motion. Near-zero (not 0) keeps final states. */
+   asked the platform to reduce motion. An animation runs near-zero (not 0) so
+   its final state holds. A transition is off: a duration here applies to every
+   element, also those that had none, and each change then took an extra frame
+   (a covered terminal stayed visible behind the chat, 24 Dec 2026). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
