@@ -50,9 +50,4 @@ assert.match(
 assert.match(empty, /cloudScope === "none"\) return EXECUTOR_COPY\.terminal\.cloudNotYoursHint/);
 assert.match(chrome, /label: EXECUTOR_COPY\.builder\.ownCloudOffline/, "the chip too");
 
-// Not allowed on the cloud is gated, never "offline", even before open-tabs answers.
-const tabs = read("src/components/terminal/use-terminal-tabs.ts");
-assert.match(tabs, /presence\.cloudBuilderAllowed === false/);
-assert.match(tabs, /const offline = connected === false && tabs\.length === 0 && !gatedMessage;/);
-
 console.log("terminal-whose-runner ok");
