@@ -167,9 +167,11 @@ async function main() {
       if (view.width < 768)
         for (const control of await dialog.locator("button, input, select").all()) {
           const box = await control.boundingBox();
+          // Measured while the sheet slides, 44 px can read as 43.99997.
+          const height = Math.round((box?.height ?? 0) * 10) / 10;
           assert.ok(
-            box && box.height >= 44,
-            `${view.name}: a control in the form is under 44 px high`,
+            height >= 44,
+            `${view.name}: under 44 px high (${height}): ${await control.evaluate((el) => el.outerHTML.slice(0, 160))}`,
           );
         }
       assert.equal(
