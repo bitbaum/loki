@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PRD_CHANGE_COPY as C } from "@/config/prd-copy";
 import { postJson } from "@/lib/api/fetch";
+import { PrdWords } from "./PrdWords";
 
 /**
  * Inside a PRD item: say what should be different and the item is reworded at
@@ -74,20 +75,16 @@ export function ItemChange({
         void change();
       }}
     >
-      <label htmlFor={`prd-change-${item}`} className="ui-prd-sheet-heading">
-        {C.label}
-      </label>
-      <textarea
-        id={`prd-change-${item}`}
+      <PrdWords
+        label={C.label}
         value={words}
-        onChange={(e) => setWords(e.target.value)}
+        onValueChange={setWords}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void change();
         }}
         rows={2}
         maxLength={1000}
         placeholder={C.placeholder}
-        className="ui-assist-input min-h-16 w-full resize-y text-sm"
       />
       <div className="flex flex-wrap items-center gap-2">
         <button

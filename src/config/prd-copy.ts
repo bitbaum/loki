@@ -33,7 +33,7 @@ export const PRD_COPY = {
   /** Why a session saying "done" changes nothing here. */
   verifiedMeans:
     "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
-  ringMeans: "Every ring is a phase, every arc one item, read from the centre outwards.",
+  ringMeans: "Every ring is a part of the plan, every arc one item, read from the centre outwards.",
   /** The cards at the top: what runs, what waits, what comes next (R50). */
   glance: {
     building: (n: number) => (n === 1 ? "Being built now" : `Being built now · ${n} sessions`),
@@ -47,6 +47,9 @@ export const PRD_COPY = {
     last: (ago: string) => `last did something ${ago}`,
     never: "has not reported yet",
     openSession: "Open the session",
+    step: (step: string) => `on: ${step}`,
+    older: (from: string, now: string) => `Started from version ${from}; the PRD is at ${now} now.`,
+    move: "Its machine is not connected. Open the item to go on with it elsewhere.",
   },
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
@@ -83,7 +86,9 @@ export const PRD_COPY = {
     plan: "What the PRD says",
     noPlan:
       "The PRD's build plan has no text for this item. Its row in the item index is all there is.",
+    when: "When",
     needs: "Sections it needs",
+    readSection: (section: string) => `Read section ${section}`,
     mockups: "Mockups",
     tests: "Tests and evidence",
     stop: "Stops for a decision",
@@ -135,6 +140,12 @@ export const PRD_COPY = {
           ? `Loki looked for docs/prd/ on the branch ${branch} and found none. A PRD put there appears here with its checklist.`
           : "Loki looked for docs/prd/ in the repository and found none. A PRD put there appears here with its checklist.",
     },
+    planMissing: {
+      title: "This plan is not there any more",
+      body: (plan: string) =>
+        `Loki looked for "${plan}" in the project's repository and among its private plans and found no PRD by that name. It may have been renamed or removed.`,
+      open: (plan: string) => `Open ${plan}`,
+    },
     fileUnreadable: {
       title: "The PRD file could not be read",
       body: (looked: string) =>
@@ -149,20 +160,30 @@ export const PRD_COPY = {
   },
   count: {
     items: (n: number) => plural(n, "item", "items"),
-    ofVerified: (verified: number, total: number) => `${verified} of ${total} verified`,
     summary: (build: number, signUp: number) =>
       signUp > 0
         ? `${plural(build, "build step", "build steps")} and ${plural(signUp, "sign-up phase", "sign-up phases")}`
         : plural(build, "build step", "build steps"),
     nothingBuilt: "nothing built yet",
   },
-  readFrom: (file: string) => `Read from ${file}`,
+  readFrom: (kept: boolean) =>
+    kept ? "Kept privately, not in the repository" : "From the project's repository",
+  /** Said beside a version line that states no time of day. */
+  fileChanged: (when: string) => `file changed ${when}`,
+  /** What was merged after this version was written (R119). */
+  shipped: {
+    title: (n: number) => `Shipped since this version · ${n}`,
+    since: (when: string, live: number, total: number) =>
+      `Merged after ${when}. ${live === total ? (total === 1 ? "It is live." : "All of it is live.") : `${live} of ${total} live.`}`,
+    pull: (n: number) => `#${n}`,
+    live: (live: boolean | null) => (live === null ? null : live ? "Live" : "Merged, not live yet"),
+    more: (n: number, total: number) => (total > n + 5 ? `${n} more, of ${total}` : `${n} more`),
+  },
   version: (version: string) => `PRD · v${version}`,
   /** The build's own status list, read from its unmerged branch. */
   statusList: {
     title: "What the build's own list says",
-    notChecked:
-      "Written by the build on its branch. Its own account, not checked, and it changes no status.",
+    notChecked: "Written by the build. Its own account, not checked, and it changes no status.",
     from: (branch: string) => `From the branch ${branch}`,
     open: "Read the list",
   },
@@ -175,6 +196,13 @@ export const PRD_COPY = {
     pauseSent:
       "Paused. It finishes the step it is on, commits, and waits. Loki will not resume it by itself.",
     goOnSent: "It has been told to go on.",
+    pauseAll: "Pause the whole build",
+    goOnAll: "Go on with the build",
+    allPaused:
+      "Paused. Each session finishes the step it is on, commits, and waits. Nothing new starts.",
+    allGoOn: "Every session has been told to go on.",
+    sent: "Sent.",
+    again: "Send again",
     pauseFailed: "The pause could not be recorded, so nothing was sent. Try again.",
     noteLabel: "Note to the session",
     notePlaceholder: "Do this item next, or skip that one, or anything it should know",
@@ -220,22 +248,32 @@ export const PRD_COPY = {
   suggestions: {
     title: (n: number) => `Suggestions from the build · ${n}`,
     rule: "None of these changes the PRD. To accept one, change the PRD in a new version. One that is not answered changes nothing and holds nothing up.",
+    accept: "Accept and change the PRD",
+    notThis: "Not this",
+    failed: "Your answer was not kept. Try again.",
     from: (branch: string) => `Written by the build on ${branch}`,
   },
   /** The PRD's versions and whether the build has caught up (R5.8). */
   versions: {
     title: "Versions",
     all: (n: number) => (n === 1 ? "1 version" : `All ${n} versions`),
+    listBehind: (listed: string, now: string) =>
+      `The change list stops at ${listed} and the PRD is at ${now}: what changed in between is not written down there.`,
+    kept: (n: number) => (n === 1 ? "Read an earlier version" : `Read an earlier version · ${n}`),
+    read: (version: string) => `Version ${version}`,
   },
   /** Starting a session for one item. */
   start: {
     button: "Start a session for this item",
     starting: "Starting…",
     means:
-      "One session builds this item and nothing else, as a draft. If it stalls, Loki resumes it; nothing is merged.",
+      "One session builds this item and nothing else, and opens a pull request that waits for a yes. If it stalls, Loki resumes it.",
     started: "A session was started for this item.",
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
+    elsewhere: "Go on with it on another machine",
+    included: "Included in this request",
+    removeNote: "Remove the note",
   },
   /** Which AI tool and model a session starts on (R47). */
   tool: {
@@ -247,8 +285,60 @@ export const PRD_COPY = {
     modelAuto: "The tool's own default",
     fresh: "It works in a new session of its own.",
     unread: "The machines could not be read, so only Auto is offered.",
-    out: (tools: string[]) =>
-      `${tools.join(" and ")} ${tools.length === 1 ? "is" : "are"} out of limit and not offered.`,
+  },
+  /** Questions about the plan (R5.1). */
+  ask: {
+    title: "Ask the plan",
+    item: "Ask about this item",
+    placeholder: "What is stuck, and why?",
+    means: "Answered from what this page knows. It changes nothing.",
+    failed: "No answer came back. Try again.",
+  },
+  /** A version, or a whole plan, that waits to be accepted (R5.6.6). */
+  proposals: {
+    waits: (isNew: boolean) => (isNew ? "A new plan waits for you" : "A new version waits for you"),
+    into: (branch: string) => `goes into ${branch}`,
+    shows: (added: number, removed: number, more: number) =>
+      `What changes: ${plural(added, "line", "lines")} in, ${removed} out${more > 0 ? `, and ${more} more` : ""}`,
+    added: "In:",
+    removed: "Out:",
+    noLines: "The changed lines cannot be shown here. Open it on GitHub to read them.",
+    also: (files: readonly string[]) =>
+      `It also changes ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}. Read ${files.length === 1 ? "that" : "those"} on GitHub.`,
+    accept: "Accept",
+    decline: "Not this",
+    busy: "Asking GitHub…",
+    open: "Open on GitHub",
+    means:
+      "Accept merges it with your GitHub sign-in when its checks have passed. Not this closes it and keeps the PRD as it is.",
+    accepted: "Accepted. The page shows it in a few minutes.",
+    declined: "Closed. The PRD stays as it is.",
+    failed: "GitHub did not answer. Look at it there before you try again.",
+  },
+  /** The one yes to build it all (R5.2). */
+  handover: {
+    button: "Hand over the plan",
+    title: "Hand over the plan",
+    open: "Handed over",
+    done: "The plan is done",
+    given: (when: string, version: string | null) =>
+      [`Since ${when}`, version ? `version ${version}` : null].filter(Boolean).join(" · "),
+    finished: (when: string) => `Finished ${when}`,
+    looking: "Loki looks at it every five minutes.",
+    means: [
+      "Loki starts the next item by itself, one at a time, in the order the page shows.",
+      "Each item ends as a pull request that waits to be merged. Nothing goes live by this.",
+      "An item that needs an answer from you is set aside, and the others go on.",
+      "You hear when a phase is built, when nothing can go on, and when all of it is done.",
+    ],
+    pays: "The sessions run on your own machines and AI accounts and use their limits.",
+    give: "Hand it over",
+    giving: "Handing it over…",
+    failed: "It could not be handed over. Nothing was started.",
+    takeBack: "Take it back",
+    takingBack: "Taking it back…",
+    takenBack: "Taken back. What is being built finishes; nothing new starts.",
+    takeBackFailed: "It could not be taken back just now. Try again.",
   },
   /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
   compose: {
@@ -274,6 +364,10 @@ export const PRD_COPY = {
       `A session in this project writes the PRD: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
     changeMeans: (branch: string) =>
       `A session in this project makes it a new version, keeps the earlier one, and adds a line to the change list. It arrives as a draft pull request into ${branch}; nothing is merged.`,
+    changeMeansPrivate:
+      "This PRD is kept privately, so nothing of it goes into the repository. A session in this project writes the new text and gives it to you as its answer; you put it in the file.",
+    changeSentPrivate: "A session is writing the change. Its answer is in the session.",
+    another: "New PRD",
     create: "Start writing it",
     change: "Start the change",
     sending: "Starting…",
@@ -287,6 +381,9 @@ export const PRD_COPY = {
   document: {
     open: "Read the full PRD",
     title: "The full PRD",
+    earlier: (version: string) => `Version ${version}, an earlier one`,
+    part: "Part",
+    whole: "The whole section",
     sections: (n: number) => plural(n, "section", "sections"),
     pick: "Section",
     loading: "Reading the section",
@@ -302,6 +399,9 @@ export const PRD_COPY = {
 
 /** Changing one item by commenting on it (src/lib/prd/revise-item.ts). */
 export const PRD_CHANGE_COPY = {
+  notCompared:
+    "Added. Loki could not compare it with the rest of the plan just now, so look whether the plan has it already.",
+  ok: "Close",
   label: "Change this item",
   placeholder: "Say what should be different: a word, what it must do, what it must not.",
   send: "Change it",

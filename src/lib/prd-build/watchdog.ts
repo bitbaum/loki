@@ -15,6 +15,7 @@
  * watchdog asks for a new choice (auto mode, PRD 7.10) and is told which
  * choices are possible; a tool or model reported out is never among them.
  */
+import { formatDurationMinutes } from "@/lib/dates";
 import { aiToolName } from "./tool-name";
 
 /** No progress for this long, while not waiting on a question, is idle. */
@@ -223,14 +224,15 @@ export function decideWatchdog(input: WatchdogInput): WatchdogAction {
     .filter((at): at is number => at !== null && at > now);
   const known = resets.length > 0;
   const retryAt = known ? Math.min(...resets) : now + WATCHDOG_RECHECK_MS;
-  const when = new Date(retryAt).toISOString();
+  // The message is stored and read in any time zone, so it says how long, not a clock time.
+  const when = `in ${formatDurationMinutes(Math.max(1, Math.round((retryAt - now) / 60_000)))}`;
   return {
     type: "tell-owner",
     retryAt,
     retryIsKnownReset: known,
     message: known
-      ? `${itemId} is paused: every allowed AI tool and machine is out or failed. ${stall.cause} Loki tries again by itself at ${when}, the earliest reset it knows of.`
-      : `${itemId} is paused: every allowed AI tool and machine is out or failed, and none reports when it is back. ${stall.cause} Loki looks again by itself at ${when}.`,
+      ? `${itemId} is paused: every allowed AI tool and machine is out or failed. ${stall.cause} Loki tries again by itself ${when}, the earliest reset it knows of.`
+      : `${itemId} is paused: every allowed AI tool and machine is out or failed, and none reports when it is back. ${stall.cause} Loki looks again by itself ${when}.`,
     activity: `${itemId}: paused, nothing allowed can continue. Next try ${when}.`,
   };
 }

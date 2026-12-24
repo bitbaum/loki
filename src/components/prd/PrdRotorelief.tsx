@@ -1,4 +1,5 @@
-import { PRD_COPY } from "@/config/prd-copy";
+import type { KeyboardEvent } from "react";
+import { PRD_COPY, PRD_STATUS_LABEL } from "@/config/prd-copy";
 import { rotorelief } from "@/lib/prd/rotorelief";
 import type { PrdPageData } from "@/lib/prd/page-data";
 
@@ -19,13 +20,24 @@ export function PrdRotorelief({
 }) {
   const disc = rotorelief(data.phases, { size });
   const c = disc.size / 2;
+  const titles = new Map(
+    data.phases.flatMap((p) => p.items.map((i) => [i.id, `${i.id} ${i.title}`] as const)),
+  );
   return (
     <svg
       className="ui-prd-ring"
       viewBox={`0 0 ${disc.size} ${disc.size}`}
-      role="img"
+      // An image has no parts to reach; a group lets each arc be one.
+      role={onSelect ? "group" : "img"}
       aria-label={PRD_COPY.ringSummary(data.counts)}
     >
+      <path
+        d={disc.spiral}
+        fill="none"
+        stroke="var(--border-default)"
+        strokeWidth={1}
+        aria-hidden="true"
+      />
       {disc.rings.map((ring) =>
         ring.arcs.map((arc) => (
           <path
@@ -33,9 +45,21 @@ export function PrdRotorelief({
             d={arc.d}
             strokeWidth={disc.stroke}
             className={`ui-prd-arc ui-prd-arc-${arc.status}`}
-            onClick={onSelect ? () => onSelect(arc.id) : undefined}
+            {...(onSelect
+              ? {
+                  role: "button",
+                  tabIndex: 0,
+                  "aria-label": `${titles.get(arc.id) ?? arc.id}: ${PRD_STATUS_LABEL[arc.status]}`,
+                  onClick: () => onSelect(arc.id),
+                  onKeyDown: (e: KeyboardEvent) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    onSelect(arc.id);
+                  },
+                }
+              : {})}
           >
-            <title>{arc.id}</title>
+            <title>{titles.get(arc.id) ?? arc.id}</title>
           </path>
         )),
       )}

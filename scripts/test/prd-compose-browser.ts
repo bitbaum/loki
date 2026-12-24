@@ -106,6 +106,7 @@ async function main() {
                 id: "claude",
                 label: "Claude Code",
                 state: "out_of_limit",
+                reason: "Out of weekly limit.",
                 startable: false,
                 models: [],
               },
@@ -239,8 +240,8 @@ async function main() {
       assert.deepEqual(await tool.locator("option").allInnerTexts(), [
         "Auto",
         "Codex · Loki Cloud",
+        "Claude Code · Loki Cloud: Out of weekly limit",
       ]);
-      await sheet.getByText(/Claude Code is out of limit and not offered\./).waitFor();
       await sheet.getByRole("button", { name: "Start the change" }).click();
       await sheet.getByText("A session is making the change.").waitFor();
       const sentChange = JSON.parse(changed[0]!) as { prompt: string; title: string };

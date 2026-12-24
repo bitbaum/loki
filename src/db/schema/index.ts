@@ -88,6 +88,8 @@ export * from "./action-rate-limits";
 export * from "./loki-key-reservations";
 export * from "./walkthrough-revisions";
 export * from "./prd-item-revisions";
+export * from "./prd-handovers";
+export * from "./prd-suggestion-answers";
 export * from "./left-behind-decisions";
 export * from "./project-plans";
 export * from "./machines";

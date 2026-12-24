@@ -59,6 +59,17 @@ export type PrdPullRequest = {
 export type PrdSession = {
   /** The item the session was started for. */
   itemId: string;
+  /** The plan it was started for; absent when only the session's words say. */
+  plan?: string;
+  /** What the session is called, its run, and the builder it is on. */
+  title?: string | null;
+  runId?: string | null;
+  channel?: "cloud" | "local" | null;
+  /** The step it said it is on. */
+  step?: string | null;
+  /** The PRD's version when it was started, and when that was (ISO). */
+  version?: string | null;
+  startedAt?: string | null;
   tab: string;
   state: "working" | "idle" | "held" | "ended";
   /** Why it is held, in words a person reads. Required for `held` to show. */
@@ -83,7 +94,15 @@ export type PrdTestResult = {
   /** The commit the tests ran on. */
   commit: string;
   passed: boolean;
+  /**
+   * Where they ran: on the commit itself, or on its pull request with exactly
+   * the same files. Absent when the source does not say.
+   */
+  on?: "commit" | "pull-request";
 };
+
+/** Why a merge commit has no test result. Never taken as a pass or a fail. */
+export type PrdTestGap = "running" | "not-run" | "not-connected" | "not-read";
 
 export type PrdEvidence = {
   pullRequests: PrdPullRequest[];
@@ -92,6 +111,10 @@ export type PrdEvidence = {
   walks: Record<string, PrdWalk>;
   /** Results of an item's named tests, by item ID. */
   tests: Record<string, PrdTestResult[]>;
+  /** For a merge commit without a result: why there is none. */
+  testGaps?: Record<string, PrdTestGap>;
+  /** Every pull request seen merged, also those that name no item (R119). */
+  mergedPulls?: number[];
   /**
    * Is this commit in the production build? `null` when the live build could
    * not be read: unknown is never taken as yes.
@@ -177,19 +200,49 @@ export function walkIsSaved(item: Pick<PrdItem, "mockups">, walk: PrdWalk | unde
   );
 }
 
-export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
-  const ids = new Set([item.id, ...item.alsoKnownAs]);
-  const carried = (pr: PrdPullRequest) => itemIdsOf(pr).some((id) => ids.has(id));
-  const linked = (pr: PrdPullRequest) =>
-    pr.state === "merged" && pr.number !== null && (item.linked ?? []).includes(pr.number);
-  const mine = evidence.pullRequests.filter((pr) => carried(pr) || linked(pr));
-  const merged =
-    mine.find(
+const TEST_GAP_LABEL: Record<PrdTestGap, string> = {
+  running: "Tests still running",
+  "not-run": "Tests not run on this commit",
+  "not-connected": "Tests not read: GitHub is not connected",
+  "not-read": "Test result not read just now",
+};
+
+const idsOf = (item: Pick<PrdItem, "id" | "alsoKnownAs">) =>
+  new Set([item.id, ...item.alsoKnownAs]);
+
+const carries = (item: Pick<PrdItem, "id" | "alsoKnownAs">, pr: PrdPullRequest) => {
+  const ids = idsOf(item);
+  return itemIdsOf(pr).some((id) => ids.has(id));
+};
+
+/** The pull requests that count for an item: they carry its ID, or the PRD links them. */
+function pullsOf(item: PrdItem, pullRequests: readonly PrdPullRequest[]): PrdPullRequest[] {
+  return pullRequests.filter(
+    (pr) =>
+      carries(item, pr) ||
+      (pr.state === "merged" && pr.number !== null && (item.linked ?? []).includes(pr.number)),
+  );
+}
+
+/** The merge an item's proof is read on: the newest one that counts for it. */
+export function mergeOf(
+  item: PrdItem,
+  evidence: Pick<PrdEvidence, "pullRequests" | "batchBranch" | "defaultBranch">,
+): PrdPullRequest | null {
+  return (
+    pullsOf(item, evidence.pullRequests).find(
       (pr) =>
         pr.state === "merged" &&
         pr.mergeCommit &&
         (pr.base === evidence.batchBranch || pr.base === evidence.defaultBranch),
-    ) ?? null;
+    ) ?? null
+  );
+}
+
+export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
+  const ids = idsOf(item);
+  const mine = pullsOf(item, evidence.pullRequests);
+  const merged = mergeOf(item, evidence);
   const open = mine.find((pr) => pr.state === "open") ?? null;
   const sessions = evidence.sessions.filter((s) => ids.has(s.itemId));
   const active = sessions.find((s) => s.state === "working" || s.state === "idle") ?? null;
@@ -214,7 +267,7 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
         merged.number === null
           ? `Merged into ${merged.base}`
           : `PR #${merged.number} merged into ${merged.base}${
-              carried(merged) ? "" : " · linked in the PRD"
+              carries(item, merged) ? "" : " · linked in the PRD"
             }`,
       met: true,
       url: merged.url,
@@ -227,7 +280,13 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
     const testsFail = results.some((t) => !t.passed);
     chips.push({
       kind: "tests",
-      label: testsPass ? "Tests pass" : testsFail ? "Tests fail" : "Tests not run on this commit",
+      label: testsPass
+        ? results.some((t) => t.on === "pull-request")
+          ? "Tests pass · run on the same files before the merge"
+          : "Tests pass"
+        : testsFail
+          ? "Tests fail"
+          : TEST_GAP_LABEL[evidence.testGaps?.[commit] ?? "not-run"],
       met: testsPass,
     });
     const walk = walkIsSaved(item, evidence.walks[item.id]);

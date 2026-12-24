@@ -53,7 +53,7 @@ export async function readHandoffs(
       : getProjectState(userId, project.name),
     within(readCheckpoint(project.gitUrl), null),
     // A note on a plan item is filed under the plan's folder name.
-    within(listProjectPrds(project.gitUrl), []),
+    within(listProjectPrds(project.gitUrl, fetch, { viewerId: userId }), []),
   ]);
   return {
     project: project.name,

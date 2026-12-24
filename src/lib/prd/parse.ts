@@ -398,6 +398,7 @@ export function versionWhen(versionDate: string | null): string | null {
   const when = versionDate
     .replace(/\babout\s+/i, "")
     .replace(/\s+[A-Z][A-Za-z]+\/[A-Za-z_]+\b.*$/, "")
+    .replace(/[\s,;]+$/, "")
     .trim();
   return when || null;
 }

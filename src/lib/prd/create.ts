@@ -81,6 +81,8 @@ export function createPrdPrompt(input: {
   saidAt: Date;
   /** The branch pull requests go into. */
   batchBranch: string;
+  /** The first number no other plan of the project uses (R48). */
+  freeFrom?: number;
 }): string {
   const slug = prdSlug(input.title) || prdSlug(input.project) || "prd";
   return [
@@ -95,6 +97,11 @@ export function createPrdPrompt(input: {
     "",
     "Keep this shape, which the PRD page reads:",
     SHAPE,
+    ...(input.freeFrom
+      ? [
+          `The project has other plans: number this one's items from R${input.freeFrom}, so no ID is in two plans.`,
+        ]
+      : []),
     "",
     `Open a draft pull request into ${input.batchBranch} with only that file, titled "[PRD] ${input.title.trim()}". Do not merge it.`,
   ].join("\n");
@@ -109,6 +116,8 @@ export function changePrdPrompt(input: {
   words: string;
   saidAt: Date;
   batchBranch: string;
+  /** The PRD is kept outside the repository: its text must not reach it. */
+  keptPrivate?: boolean;
 }): string {
   return [
     `Change the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""}${
@@ -118,11 +127,15 @@ export function changePrdPrompt(input: {
     `The owner's own words, said ${prdWhen(input.saidAt)}. Quote them in the PRD where the change is made, verbatim, with that time:`,
     quote(input.words),
     "",
-    "Make it a new version: keep the earlier file beside it under versions/, raise the number on the version line and say there in a few words what changed, and add one line to PRD-CHANGES.md (newest first), with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it.",
+    input.keptPrivate
+      ? "Make it a new version: raise the number on the version line, say there in a few words what changed, and write the line for PRD-CHANGES.md, with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it."
+      : "Make it a new version: keep the earlier file beside it under versions/, raise the number on the version line and say there in a few words what changed, and add one line to PRD-CHANGES.md (newest first), with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it.",
     "",
     "Keep the shape the PRD page reads:",
     SHAPE,
     "",
-    `Open a draft pull request into ${input.batchBranch} with only the PRD's files, titled "[PRD] ${input.slug}: <what changed>". Do not merge it.`,
+    input.keptPrivate
+      ? "This PRD is private and is not in the repository. Do not commit, push or put any of its text in a branch, a pull request or an issue. If you cannot read it here, say so and stop. Answer with the new text of each part that changes, with the heading it stands under, so the owner can put it in the file."
+      : `Open a draft pull request into ${input.batchBranch} with only the PRD's files, titled "[PRD] ${input.slug}: <what changed>". Do not merge it.`,
   ].join("\n");
 }

@@ -38,6 +38,8 @@ export type PrdBuildMark = {
   item: string;
   /** The step the handoff names, when it names one. */
   step?: string | null;
+  /** The PRD's version the session was started from, or was told about since (R5.8). */
+  prdVersion?: string | null;
   /** When this item was resumed by the watchdog, epoch ms each. */
   resumes?: number[];
   /** The watchdog's next action is due no earlier than this, epoch ms. */

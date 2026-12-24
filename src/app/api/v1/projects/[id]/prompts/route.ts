@@ -3,13 +3,13 @@ import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listTracedPrompts, setPromptItems, shipStatesOfRuns } from "@/db/queries/prompt-trace";
 import type { WorkCommitRow } from "@/db/schema";
 import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
-import { githubAsk } from "@/lib/ci-checks-read";
+import { githubGraph } from "@/lib/ci-checks-read";
 import { isDemoUserId } from "@/lib/demo-guard";
 import { getGithubToken } from "@/lib/github-token";
 import { loadPrdText } from "@/lib/prd/load";
 import { itemOrigin } from "@/lib/prd/sources";
 import { projectStateKeys } from "@/lib/project-build-status";
-import { readCommitChecks } from "@/lib/prompts/commit-checks";
+import { readCommitTests } from "@/lib/prompts/commit-checks";
 import { parseItemList } from "@/lib/prompts/item-ids";
 import { askedAgain, gradePrompt, outcomeLine, shippedOf } from "@/lib/prompts/outcome";
 import type { CommitView, PromptTraceData } from "@/lib/prompts/view";
@@ -58,15 +58,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   const [found, prd, index, token] = await Promise.all([
     listTracedPrompts(userId, { id: project.id, keys }, { item, before, limit: PAGE + 1 }),
-    item ? loadPrdText({ gitUrl, slug }).catch(() => null) : null,
+    item ? loadPrdText({ gitUrl, viewerId: userId, slug }).catch(() => null) : null,
     loadSessionIndex(userId).catch(() => null),
     getGithubToken(userId).catch(() => null),
   ]);
   const prompts = found.prompts.slice(0, PAGE);
-  const checks = await readCommitChecks(
-    token ? githubAsk(token) : null,
+  const checks = await readCommitTests(
+    token ? githubGraph(token) : null,
     repo,
-    [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => c.sha),
+    [...prompts.flatMap((p) => p.commits), ...found.loose].map((c) => ({ sha: c.sha })),
   );
   const commitView = (c: WorkCommitRow): CommitView => ({
     sha: c.sha,
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     at: c.committedAt.toISOString(),
     items: c.items,
     url: repo ? `https://github.com/${repo}/commit/${c.sha}` : null,
-    checks: checks.get(c.sha) ?? null,
+    checks: checks.get(c.sha)?.state ?? null,
     promptBy: c.promptBy,
   });
   const now = Date.now();

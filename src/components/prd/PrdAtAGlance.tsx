@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PRD_CHANGE_COPY, PRD_COPY } from "@/config/prd-copy";
@@ -12,17 +13,23 @@ import type { QueueEntry } from "@/lib/prd/queue";
  */
 export function PrdAtAGlance({
   building,
+  version = null,
   held,
   next,
   queue,
   onOpen,
+  pauseAll = null,
 }: {
   building: BuildingNow[];
+  /** The PRD's version now. */
+  version?: string | null;
   held: Array<{ id: string; title: string; why: string }>;
   next: QueueEntry | null;
   /** Everything that waits to be built, in its order (R53). */
   queue: QueueEntry[];
   onOpen: (id: string) => void;
+  /** "Pause the whole build", for someone who may steer it. */
+  pauseAll?: ReactNode;
 }) {
   const copy = PRD_COPY.glance;
   return (
@@ -52,6 +59,12 @@ export function PrdAtAGlance({
                         .filter((part, i) => i === 0 || part)
                         .join(" · ")}
                     </span>
+                    {b.state === "disconnected" && (
+                      <span className="ui-prd-now-meta">{copy.move}</span>
+                    )}
+                    {b.startedFrom && version && (
+                      <span className="ui-prd-now-meta">{copy.older(b.startedFrom, version)}</span>
+                    )}
                   </button>
                   <Link href={b.href} className="ui-link-muted min-h-11 shrink-0">
                     {copy.openSession}
@@ -62,6 +75,7 @@ export function PrdAtAGlance({
           </ul>
         </section>
       )}
+      {pauseAll}
       {held.length > 0 && (
         <section className="ui-prd-card" aria-label={copy.held(held.length)}>
           <h3 className="ui-prd-kicker px-4 pt-3">{copy.held(held.length)}</h3>

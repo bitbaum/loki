@@ -12,8 +12,8 @@ const RUNS = new Set<string>(ORCHESTRATION_ADAPTER_IDS);
 
 /**
  * Which AI tool and model writes or builds (R47): Auto, or one that can start
- * now, with the models its own machine reported. A tool that is out of its
- * limit, signed out or turned off is not offered; the note says so.
+ * now, with the models its own machine reported. One that is out of its limit,
+ * signed out or turned off is listed with the reason and cannot be picked.
  */
 export function PrdToolChoice({
   project,
@@ -30,14 +30,15 @@ export function PrdToolChoice({
   disabled?: boolean;
 }) {
   const copy = PRD_COPY.tool;
-  const { data, loading, error } = useFetch<LaunchOptions>(
+  const { data, error } = useFetch<LaunchOptions>(
     `/api/terminal/launch-options?project=${encodeURIComponent(project)}`,
   );
   const known = (data?.machines ?? []).flatMap((m) =>
     m.tools.filter((t) => RUNS.has(t.id)).map((t) => ({ machine: m, tool: t })),
   );
   const offered = known.filter((k) => k.tool.startable && !k.machine.disabledReason);
-  const out = known.filter((k) => k.tool.state === "out_of_limit");
+  // Shown and not pickable, with the reason, so a missing tool explains itself.
+  const cannot = known.filter((k) => !offered.includes(k) && k.tool.state !== "not_installed");
   const picked = value
     ? offered.find((k) => k.tool.id === value.agent && k.machine.id === value.channel)
     : undefined;
@@ -59,6 +60,12 @@ export function PrdToolChoice({
           {offered.map(({ machine, tool }) => (
             <option key={`${machine.id}:${tool.id}`} value={`${machine.id}:${tool.id}`}>
               {tool.label} · {machine.name}
+            </option>
+          ))}
+          {cannot.map(({ machine, tool }) => (
+            <option key={`${machine.id}:${tool.id}`} disabled>
+              {tool.label} · {machine.name}:{" "}
+              {(machine.disabledReason ?? tool.reason).replace(/\.$/, "")}
             </option>
           ))}
         </select>
@@ -87,18 +94,7 @@ export function PrdToolChoice({
         </label>
       )}
       <p className="ui-prd-note">
-        {[
-          value ? copy.fresh : auto,
-          error
-            ? copy.unread
-            : loading
-              ? null
-              : out.length > 0
-                ? copy.out([...new Set(out.map((k) => k.tool.label))])
-                : null,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        {[value ? copy.fresh : auto, error ? copy.unread : null].filter(Boolean).join(" ")}
       </p>
     </div>
   );

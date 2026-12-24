@@ -20,6 +20,8 @@ export function prdItemPrompt(input: {
   item: Pick<PrdItem, "id" | "title" | "sections" | "mockups" | "tests" | "stop" | "body">;
   /** The folder walks are kept in for this PRD's build, when known. */
   walkSet?: string | null;
+  /** The PRD is kept outside the repository. */
+  keptPrivate?: boolean;
   brief?: string;
 }): string {
   const { item } = input;
@@ -44,6 +46,12 @@ export function prdItemPrompt(input: {
     item.stop ? `It stops for a decision: ${item.stop}` : null,
   ].filter((line): line is string => line !== null);
   const tail = [
+    `End every commit message with the line "PRD: ${input.slug} ${item.id}": it says which plan's ${item.id} this is.`,
+    ...(input.keptPrivate
+      ? [
+          "The PRD is private: never put its text in the repository, a commit message, a pull request or an issue.",
+        ]
+      : []),
     `Put ${item.id} in brackets at the start of every commit subject and of the pull request's title ("[${item.id}] …").`,
     `Save the item's evidence (walk pictures at 390 and 1280 where it has a screen, a short README) under docs/walks/${
       input.walkSet ?? "<the build's folder>"
@@ -84,7 +92,10 @@ export function prdItemSessionTitle(item: Pick<PrdItem, "id" | "title">): string
   return `${item.id} · ${item.title}`.slice(0, 80);
 }
 
-/** May a session be started for it from the page? Not when work is already linked. */
-export function prdItemCanStart(status: string): boolean {
-  return status === "not-started" || status === "held";
+/**
+ * May a session be started for it from the page? Not when work is already
+ * linked, unless that work is on a machine that is not connected.
+ */
+export function prdItemCanStart(status: string, disconnected = false): boolean {
+  return status === "not-started" || status === "held" || disconnected;
 }

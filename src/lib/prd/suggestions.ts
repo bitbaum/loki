@@ -23,6 +23,37 @@ export type PrdSuggestion = {
 };
 
 /**
+ * What an answer is kept under: the suggestion's words, not its number, which
+ * moves. Two 32-bit FNV-1a runs; it only has to tell a few hundred apart.
+ */
+export function suggestionKey(s: Pick<PrdSuggestion, "title" | "text">): string {
+  const words = `${s.title}\n${s.text}`.toLowerCase().replace(/\s+/g, " ").trim();
+  const run = (seed: number) => {
+    let h = seed;
+    for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(36);
+  };
+  return `${run(0x811c9dc5)}${run(0x2f0b4c47)}`;
+}
+
+/** The words an accepted suggestion asks the PRD to be changed with. */
+export function acceptWords(s: Pick<PrdSuggestion, "title" | "text">, max: number): string {
+  const words = `Accepted from the build's suggestions: ${s.title}. ${s.text}`.trim();
+  return words.length <= max ? words : `${words.slice(0, max - 1)}…`;
+}
+
+/** The status lists without the suggestions a person has answered. */
+export function withoutAnswered<T extends { suggestions?: PrdSuggestion[] }>(
+  lists: readonly T[],
+  answered: ReadonlySet<string>,
+): T[] {
+  return lists.map((list) => ({
+    ...list,
+    suggestions: list.suggestions?.filter((s) => !answered.has(suggestionKey(s))),
+  }));
+}
+
+/**
  * Reads the numbered list: `1. **Title.** The reason, over as many lines as
  * it takes.` Text before the first number (the file's own introduction) is
  * not a suggestion.

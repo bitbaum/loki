@@ -36,20 +36,19 @@ export type ComposedPrompt = { prompt: string; error?: never } | { prompt?: neve
 /**
  * How a run ships its work.
  *
- * An ordinary dispatch ships by itself: a green pull request merges and
- * deploys. A run that builds a handed-over PRD does not. Its pull requests go
- * into `main` as drafts, behind the hold label, and merge only with green
- * checks and the owner's approval where required. The old `next` branch is
- * retired. Telling such a run to turn on auto-merge would ask it for the one
- * thing it must never do, so that sentence is not given to it.
+ * No run merges. It opens a pull request and leaves it: the project's own
+ * pipeline merges a green one and deploys it. (Runs were told to turn on
+ * automatic merging until 24 Dec 2026, against the org's rule in AGENTS.md.)
+ * A run that builds a handed-over PRD also puts the hold label on, so its pull
+ * request waits until someone takes the label off.
  */
-export type DispatchShipping = "auto-merge" | "prd-build";
+export type DispatchShipping = "ordinary" | "prd-build";
 
-const SHIP_AUTO_MERGE =
-  "Ship it: commit on a branch, push it, open a PR, and enable auto-merge on it (`gh pr merge --auto --squash`) before your run ends — CI is the reviewer, and a green PR merges and deploys without anyone pressing a button. Work left uncommitted in the workspace does not exist.";
+const SHIP_ORDINARY =
+  "Ship it: commit on a branch, push it, and open a pull request that is not a draft before your run ends. Then leave it: do not merge it, by hand or automatically. CI is the reviewer, and the project's own pipeline merges a green pull request and deploys it. Work left uncommitted in the workspace does not exist.";
 
 const SHIP_PRD_BUILD =
-  "Ship it: commit on a branch whose name carries the item's ID, push it, and open a draft pull request into `main` with the ID at the start of its title and the hold label, before your run ends. Group the jobs of one deployable unit into that one pull request, with a separate commit per batch. Do not merge it, do not turn on automatic merging and do not deploy. Work left uncommitted in the workspace does not exist.";
+  "Ship it: commit on a branch whose name carries the item's ID, push it, and open a pull request into `main` that is not a draft, with the ID at the start of its title and the hold label, before your run ends. Group the jobs of one deployable unit into that one pull request, with a separate commit per batch. Do not merge it, do not turn on automatic merging and do not deploy. Work left uncommitted in the workspace does not exist.";
 
 /** The shipping rule for a run that builds a PRD item, for a custom prompt. */
 export function prdBuildClosing(): string {
@@ -64,7 +63,7 @@ export function dispatchClosing(
     dod
       ? `Definition of done: ${dod}`
       : "Verify your work before claiming done — run the relevant tests or exercise the change.",
-    options.shipping === "prd-build" ? SHIP_PRD_BUILD : SHIP_AUTO_MERGE,
+    options.shipping === "prd-build" ? SHIP_PRD_BUILD : SHIP_ORDINARY,
     // The walkthrough is not only for visitor feedback: the owner watching a
     // project run wants the same account an engineer gives — what changed,
     // why, what it helps, what it costs — and Watch plays it from the pull

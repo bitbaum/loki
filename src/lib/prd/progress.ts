@@ -5,6 +5,8 @@
 export type PrdProgress = {
   /** Items built, verified or live: the same three the PRD tab counts. */
   done: number;
+  /** Of those, the ones whose proof is complete. */
+  verified: number;
   total: number;
   /** The next item nothing links to yet. */
   next: string | null;
@@ -21,11 +23,16 @@ export function prdPercent(prd: PrdProgress): number {
   return prd.total > 0 ? Math.round((prd.done / prd.total) * 100) : 0;
 }
 
-/** "12 of 40 PRD items done. Next: R9 Projects page" */
+/** "52 built, 3 verified of 165": the one wording for how far a plan is (R50). */
+export function builtLine(p: { built: number; verified: number; total: number }): string {
+  return `${p.built} built, ${p.verified} verified of ${p.total}`;
+}
+
+/** "12 built, 3 verified of 40. Next: R9 Projects page" */
 export function prdLine(prd: ProjectProgress["prd"]): string {
   if (prd === "none") return "No PRD yet. Write one and Loki builds from it.";
   if (prd === "unread") return "Its PRD could not be read just now.";
-  const done = `${prd.done} of ${prd.total} PRD items done`;
+  const done = builtLine({ ...prd, built: prd.done });
   if (prd.next) return `${done}. Next: ${prd.next}`;
   return done;
 }

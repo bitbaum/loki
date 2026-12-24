@@ -67,7 +67,7 @@ const Body = z.object({
   runId: z.string().uuid().optional(),
   /**
    * The run builds one item of a handed-over PRD (redesign PRD 0A): it ships
-   * as a draft into `next`, never merges, and if it stops it is resumed by
+   * as a held pull request into `main`, never merges, and if it stops it is resumed by
    * the watchdog instead of being closed (lib/prd-build/watch-run).
    */
   prd: z
@@ -75,6 +75,8 @@ const Body = z.object({
       slug: z.string().trim().min(1).max(80),
       item: z.string().trim().min(1).max(20),
       step: z.string().trim().max(200).optional(),
+      /** The PRD's version the session is started from (R5.8). */
+      version: z.string().trim().max(20).optional(),
     })
     .optional(),
 });
@@ -207,7 +209,13 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { tab, prompt, attachments: rawAttachments, model: askedModel, title, prd } = dataOrResp;
   const prdBuild = prd
-    ? { slug: prd.slug, tab, item: prd.item, step: prd.step ?? null }
+    ? {
+        slug: prd.slug,
+        tab,
+        item: prd.item,
+        step: prd.step ?? null,
+        prdVersion: prd.version ?? null,
+      }
     : undefined;
   // A plain shell takes keys from a signed-in, unlocked person only
   // (tab-inject-raw); a prompt for one was queued here, answered 200, and then
@@ -288,7 +296,7 @@ export async function POST(req: NextRequest) {
       })
     : null;
   const assembledPrompt = assembled?.ok ? assembled.prompt : promptWithAttachments;
-  // A PRD build is told how it ships: a draft into `main`, never a merge.
+  // A PRD build is told how it ships: a held pull request, never a merge.
   const promptToSend = prdBuild ? `${assembledPrompt}\n\n${prdBuildClosing()}` : assembledPrompt;
   // The LABEL stays the words the human typed. An attachment can add thousands
   // of characters of machine-written description, and labelling the dispatch

@@ -24,6 +24,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   "merge-prompts": "Combining instructions",
   "own-model-test": "Testing your own models",
   "prd-item-revise": "Rewording a PRD item from a comment",
+  "prd-ask": "Questions about a PRD",
   "prd-finding-check": "Checking a new PRD item",
   "project-brief": "Project briefs",
   "project-interview": "Project interviews",

@@ -528,7 +528,8 @@ export const FLAGS = [
     kind: "setting",
     owner: "PRD",
     default: "unset: no private PRDs are read",
-    changes: "The folder private PRDs are read from, one subfolder for each repository.",
+    changes:
+      "The folder private PRDs are read from, one subfolder for each repository. Only the operator's own account reads them.",
     turnedOnBy: "operator",
   },
   {
