@@ -277,6 +277,19 @@ async function main() {
     await page.keyboard.type("?");
     await page.waitForTimeout(800);
 
+    // On a phone the page has the screen: everything else folds into one bar.
+    const share = (await page.locator(".ui-screen-live").boundingBox())!.height / 844;
+    assert.ok(share > 0.6, `the page takes most of the phone (${Math.round(share * 100)}%)`);
+
+    // The phone's own keyboard comes up from a box behind one button.
+    await page.getByRole("button", { name: "Keyboard", exact: true }).click();
+    assert.ok(
+      await page.getByLabel("Type into the page").evaluate((el) => el === document.activeElement),
+      "the box has the keys at once",
+    );
+    await page.getByRole("button", { name: "Keyboard", exact: true }).click();
+    await page.waitForTimeout(900); // the page fits its pane again
+
     // A native select has no picture: the viewer offers its options.
     const sel = await at(200, 282);
     await page.mouse.click(sel.x, sel.y);

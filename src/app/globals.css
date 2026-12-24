@@ -5142,13 +5142,19 @@
     @apply flex min-h-12 shrink-0 flex-wrap items-center gap-1 rounded-xl border border-border-subtle bg-surface-raised pl-3 pr-0.5;
   }
   /* Back, forward, reload and the page's link: on the address row where there
-     is room, on a row of their own under it in a narrow pane or on a phone. */
+     is room, in the bar under the page in a narrow pane or on a phone. */
   .ui-screen-nav {
     @apply -ml-2 flex shrink-0 items-center;
   }
+  .ui-screen-nav-bar {
+    @apply hidden shrink-0 items-center;
+  }
   @container ui-screen (max-width: 34rem) {
     .ui-screen-nav {
-      @apply order-last w-full border-t border-border-subtle;
+      @apply hidden;
+    }
+    .ui-screen-nav-bar {
+      @apply flex;
     }
   }
   .ui-screen-address {
@@ -5167,6 +5173,9 @@
   }
   .ui-screen-chrome-btn {
     @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:text-text-primary active:bg-surface-overlay;
+  }
+  .ui-screen-chrome-btn-on {
+    @apply bg-surface-overlay text-text-primary;
   }
   .ui-screen-dot,
   .ui-screen-dot-agent,
@@ -5187,6 +5196,10 @@
   .ui-screen-live {
     @apply relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface-raised outline-none;
   }
+  /* A finger drags the page inside the picture, not the app around it. */
+  .ui-screen-live[data-drive] {
+    touch-action: pinch-zoom;
+  }
   /* While you drive, the page has your keyboard: show it, like a focused field. */
   .ui-screen-live:focus-visible,
   .ui-screen-live:focus {
@@ -5205,17 +5218,22 @@
   .ui-screen-caption {
     @apply pointer-events-none absolute inset-x-2 bottom-2 truncate rounded-full bg-surface-overlay px-3 py-1.5 text-xs text-text-secondary shadow-sm;
   }
+  .ui-screen-caption-brief {
+    animation: ui-screen-caption-out 400ms ease-out 5s forwards;
+  }
+  @keyframes ui-screen-caption-out {
+    to {
+      opacity: 0;
+    }
+  }
+  .ui-screen-bar {
+    @apply flex items-center;
+  }
   .ui-screen-tools {
     @apply flex shrink-0 flex-col gap-2;
   }
   .ui-screen-steps {
-    @apply shrink-0 text-sm;
-  }
-  .ui-screen-steps > summary {
-    @apply flex min-h-11 cursor-pointer items-center gap-2 text-text-secondary;
-  }
-  .ui-screen-meta {
-    @apply ml-auto text-xs text-text-tertiary;
+    @apply flex max-h-40 shrink-0 flex-col gap-2 overflow-y-auto rounded-xl border border-border-subtle p-3 text-sm;
   }
   /* The Loki-panel / expand controls in the terminal's status row. */
   .ui-term-pane-btn {

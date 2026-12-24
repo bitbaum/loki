@@ -45,6 +45,9 @@ export const TAKEN_OVER =
 export const PANE_MIN = { width: 320, height: 240 } as const;
 export const PANE_MAX = { width: 2560, height: 1600 } as const;
 
+/** The most one scroll moves a page. */
+export const SCROLL_MAX_PX = 3000;
+
 const PaneSize = z
   .object({
     width: z.number().int().min(PANE_MIN.width).max(PANE_MAX.width),
@@ -87,7 +90,14 @@ export const PersonBrowserAction = z.discriminatedUnion("do", [
     .strict(),
   z.object({ do: z.literal("type"), text: z.string().min(1).max(2000) }).strict(),
   z.object({ do: z.literal("press"), key: z.enum(BOT_BROWSER_KEYS) }).strict(),
-  z.object({ do: z.literal("scroll"), by: z.enum(["down", "up"]) }).strict(),
+  z
+    .object({
+      do: z.literal("scroll"),
+      by: z.enum(["down", "up"]),
+      /** How far, for a finger or a wheel; absent: most of a screen. */
+      px: z.number().int().min(1).max(SCROLL_MAX_PX).optional(),
+    })
+    .strict(),
   z.object({ do: z.literal("back") }).strict(),
   z.object({ do: z.literal("forward") }).strict(),
   z.object({ do: z.literal("reload") }).strict(),
