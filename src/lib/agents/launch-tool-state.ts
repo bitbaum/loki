@@ -11,6 +11,7 @@ import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import { toolBudgetAdvice } from "@/lib/budget-advice";
 import { limitName, quotaFromText } from "@/lib/quota-reading";
 import { formatReset } from "@/lib/tool-state-label";
+import { readQuota } from "@/lib/auto-mode/router";
 import { tightestWindow, toolQuotaOf } from "./tool-limits";
 import { BILLED_WORDS, billsByUse } from "./tool-order";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
@@ -209,7 +210,8 @@ export function launchToolState(input: {
   const now = input.now ?? Date.now();
   const billed = billsByUse(entry);
   const quota = entry.limits ? toolQuotaOf(entry, now) : null;
-  const left = quota?.remaining ?? null;
+  // An old reading is not what is left now (the router's own rule).
+  const left = quota && readQuota(quota, now).state === "known" ? quota.remaining : null;
   // It answered after that reading (extra credits, say): it can be started.
   const answeredSince =
     entry.probe?.ok === true && Date.parse(entry.probe.at) > (quota?.readAt ?? Infinity);
