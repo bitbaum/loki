@@ -37,6 +37,7 @@ import {
   readWalks,
   setsOfPlan,
 } from "./mirror";
+import type { LiveCheck } from "@/lib/live-check/rules";
 import type { BuildReader } from "./build-evidence";
 import { privateRootOf, type PrdReader } from "./private-root";
 import { clearHistory, readHistory, type BranchHistory } from "./history";
@@ -48,7 +49,13 @@ import { nowEntries } from "./now-block";
 import { planName, type PrdPlanSummary } from "./at-a-glance";
 import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionInfo, type SessionStateRow } from "./sessions";
-import { mergeOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
+import {
+  builtPictures,
+  mergeOf,
+  type PrdEvidence,
+  type PrdSession,
+  type PrdTestResult,
+} from "./status";
 
 export type PrdLoadResult =
   | { state: "ready"; data: PrdPageData }
@@ -319,6 +326,8 @@ export async function loadPrdPage(input: {
   privateRoot?: string;
   /** The reader's own kept changes to this PRD's items (item-layer). */
   keptFor?: (slug: string) => Promise<KeptChange[]>;
+  /** What Loki or a person saw of its items on the live site (live-check). */
+  liveChecksFor?: (slug: string) => Promise<LiveCheck[]>;
   now?: Date;
 }): Promise<PrdLoadResult> {
   const repoPath = githubRepoPath(input.gitUrl);
@@ -371,9 +380,11 @@ export async function loadPrdPage(input: {
       },
     ];
   });
-  const [proof, isLive] = await Promise.all([
+  const [proof, isLive, liveChecks] = await Promise.all([
     readProof(mirrored, prd.items, input.build, fetcher),
     input.isLive ?? readIsLive(mirrored.history, input.build),
+    // Unread is no check at all: nothing is then called seen working.
+    input.liveChecksFor?.(chosen.slug).catch((): LiveCheck[] => []),
   ]);
   const evidence: PrdEvidence = {
     ...mirrored.evidence,
@@ -400,6 +411,7 @@ export async function loadPrdPage(input: {
       changes: parsePrdChanges(chosen.changes ?? ""),
       nowList: nowEntries(chosen.text),
       own: kept,
+      liveChecks,
       sections: sectionIndex(mirrored.sections),
       now,
     }),
@@ -673,8 +685,21 @@ async function readMirrored(
     if (walks === null) unread.push("The walk folders could not be read.");
     else
       for (const set of sets)
-        for (const [id, walk] of Object.entries(walks[set]!))
-          evidence.walks[id] = { files: [...(evidence.walks[id]?.files ?? []), ...walk.files] };
+        for (const [id, walk] of Object.entries(walks[set]!)) {
+          const had = evidence.walks[id];
+          const at = ["docs", "walks", set, id].map(encodeURIComponent).join("/");
+          const ref = (defaultBranch ?? batchBranch).split("/").map(encodeURIComponent).join("/");
+          const now = builtPictures(
+            walk.files,
+            (file) =>
+              `${SOURCE_MIRROR}/${repoPath}/raw/branch/${ref}/${at}/${file.split("/").map(encodeURIComponent).join("/")}`,
+          );
+          evidence.walks[id] = {
+            files: [...(had?.files ?? []), ...walk.files],
+            // The newest set that has pictures: an older plan's are of an older page.
+            pictures: now.phone.length + now.wide.length > 0 ? now : had?.pictures,
+          };
+        }
     // The build's own status list and what it suggests: from the branches that
     // carry items, then from the merged one. A set new on a branch counts too.
     const wanted = (set: string) =>

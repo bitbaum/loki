@@ -12,8 +12,9 @@
  */
 import { z } from "zod";
 import { parseModelJson } from "@/lib/ai/model-json";
+import { ITEM_COMMENT_MAX } from "./item-limits";
 
-export const ITEM_COMMENT_MAX = 1000;
+export { ITEM_COMMENT_MAX };
 
 const Answer = z.object({
   title: z.string().trim().min(3).max(160),

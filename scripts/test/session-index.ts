@@ -124,6 +124,21 @@ const rows = buildSessionIndex({
 });
 const byId = (id: string) => rows.find((r) => r.id === id)!;
 
+check("a session heard from after its machine's last list is open, not ended", () => {
+  const listed = new Date(now - 4 * 60_000);
+  const machine = { channel: "local", observedAt: listed, openTabs: [], panes: [] };
+  const heard = (lastProgressAt: Date | null, finishedAt: Date | null = null) =>
+    buildSessionIndex({
+      snapshots: [machine],
+      runs: [run({ sessionTab: "Heidi~8ff7d94e", channel: "local", lastProgressAt, finishedAt })],
+      now,
+    })[0]!.liveness;
+  assert.equal(heard(new Date(now - 30_000)), "live_pty");
+  assert.equal(heard(new Date(now - 5 * 60_000)), "ended_resumable", "listed since, without it");
+  assert.equal(heard(null), "ended_resumable");
+  assert.equal(heard(new Date(now - 30_000), new Date(now - 10_000)), "ended_resumable");
+});
+
 check("one row per session: live PTYs, ended lanes, hook sessions; never a shell", () => {
   assert.deepEqual(
     rows.map((r) => r.id).sort(),

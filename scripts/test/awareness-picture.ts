@@ -117,8 +117,8 @@ check("a CI run names the part that failed and a person's own runner", () => {
   const run = { id: 1, name: "CI", status: "completed", conclusion: "failure" };
   const job = ciJobFromRun("a/b", run, "GitHub Actions")!;
   const parts = [
-    { name: "unit (1/3)", conclusion: "success", runner_name: "GitHub Actions 1000184517" },
-    { name: "unit (2/3)", conclusion: "failure", runner_name: "GitHub Actions 1000184518" },
+    { name: "unit (1/3)", conclusion: "success", runner_name: "GitHub Actions 1000171517" },
+    { name: "unit (2/3)", conclusion: "failure", runner_name: "GitHub Actions 1000171518" },
   ];
   assert.deepEqual(withCiParts(job, parts).failed, ["unit (2/3)"]);
   assert.equal(withCiParts(job, parts).runner, "GitHub Actions");

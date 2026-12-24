@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { FindingToPlan } from "./FindingToPlan";
 import { ReviewBrowser } from "./ReviewBrowser";
 import { useState, useEffect, useRef } from "react";
 import { useLocalNow } from "@/hooks/use-local-now";
@@ -479,13 +480,16 @@ export function InspectionWorkspace({
                         </p>
                         <h3 className="mt-1 text-lg font-medium">{e.finding?.title}</h3>
                       </div>
-                      <button
-                        className="ui-btn-secondary min-h-11"
-                        disabled={!!pending || !!e.fixRequestedAt || !!e.runId}
-                        onClick={() => action("fix", { action: "fix", eventId: e.id })}
-                      >
-                        {e.fixRequestedAt || e.runId ? "Fix requested" : "Request fix"}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className="ui-btn-secondary min-h-11"
+                          disabled={!!pending || !!e.fixRequestedAt || !!e.runId}
+                          onClick={() => action("fix", { action: "fix", eventId: e.id })}
+                        >
+                          {e.fixRequestedAt || e.runId ? "Fix requested" : "Request fix"}
+                        </button>
+                        {e.finding && <FindingToPlan projectId={projectId} finding={e.finding} />}
+                      </div>
                     </div>
                     <p className="max-w-3xl text-base leading-relaxed">{e.finding?.detail}</p>
                     <details>

@@ -536,6 +536,17 @@ function sessionRowsOf(
   }));
 }
 
+/** A machine's last report, as the status model reads it. */
+const readingOf = (s: CardSource) => ({
+  channel: s.channel,
+  observedAt: s.observedAt,
+  runnerVersion: s.runnerVersion,
+  machine: s.machine,
+  powerSource: s.powerSource,
+  panes: s.panes,
+  aiTools: s.providerInventory,
+});
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -567,23 +578,12 @@ export async function GET() {
     // Loki Cloud is shared: its disk and memory are the operator's to see.
     const seesReadings = !cloud || operator;
     const status = snap
-      ? machineStatusOf(
-          {
-            channel: snap.channel,
-            observedAt: snap.observedAt,
-            runnerVersion: snap.runnerVersion,
-            machine: snap.machine,
-            powerSource: snap.powerSource,
-            panes: snap.panes,
-            aiTools: snap.providerInventory,
-          },
-          {
-            // Loki's own link is per kind of machine; another computer is
-            // connected while its own reports keep arriving.
-            connected: other ? other.reporting === true : cloud ? presence.cloud : presence.local,
-            now: new Date(),
-          },
-        )
+      ? machineStatusOf(readingOf(snap), {
+          // Loki's own link is per kind of machine; another computer is
+          // connected while its own reports keep arriving.
+          connected: other ? other.reporting === true : cloud ? presence.cloud : presence.local,
+          now: new Date(),
+        })
       : null;
     // A machine that sent no list has not said a tool is missing: its rows
     // read "Not reported", never "Not installed" (missing is never zero).
@@ -800,18 +800,10 @@ export async function GET() {
   const statuses = snapshots
     .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
     .map((s) =>
-      machineStatusOf(
-        {
-          channel: s.channel,
-          observedAt: s.observedAt,
-          runnerVersion: s.runnerVersion,
-          machine: s.machine,
-          powerSource: s.powerSource,
-          panes: s.panes,
-          aiTools: s.providerInventory,
-        },
-        { connected: s.channel === "cloud" ? presence.cloud : presence.local, now },
-      ),
+      machineStatusOf(readingOf(s), {
+        connected: s.channel === "cloud" ? presence.cloud : presence.local,
+        now,
+      }),
     );
   const placement = advisePlacement(statuses, now.getTime(), {
     hidden: operator ? new Set() : new Set(["cloud"]),

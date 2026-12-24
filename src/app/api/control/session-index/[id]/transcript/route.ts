@@ -50,12 +50,25 @@ function answer(row: NonNullable<Stored>, live: boolean) {
   );
 }
 
+/** Which conversation the builder read. */
+function readId(row: NonNullable<Stored>): string | null {
+  const result = row.result as { ok?: boolean; text?: string } | null;
+  return result?.ok ? (parseTranscriptRead(result.text)?.sessionId ?? null) : null;
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const actor = await getApiActor();
   if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const session = await findSession(actor.userId, decodeURIComponent(id));
-  const tab = session?.tab;
+  // A session started outside Loki has no tab: its read is kept under its own
+  // id. It is the person's own conversation, so only their browser reads it,
+  // never a token (as the home terminal, lib/peek-access).
+  const outside =
+    session && !session.tab && actor.via === "session" && isTranscriptProvider(session.provider)
+      ? session.id
+      : null;
+  const tab = session?.tab ?? outside;
   if (!session || !tab || !mayPeekTab(tab, actor.via)) {
     return NextResponse.json(
       { error: "No such session", code: "session-not-found" },
@@ -64,7 +77,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const last = clampTranscriptLast(new URL(req.url).searchParams.get("last"));
 
-  const newest = await getLatestTranscriptRead(actor.userId, tab, { answeredOnly: true });
+  // An older Loki Desktop answers with the folder's newest conversation, which
+  // can be another one: that is never shown as this one.
+  const isOther = (row: NonNullable<Stored>) =>
+    Boolean(outside && session.sessionId && readId(row) !== session.sessionId);
+  const kept = await getLatestTranscriptRead(actor.userId, tab, { answeredOnly: true });
+  const newest = kept && !isOther(kept) ? kept : null;
   if (newest?.executedAt && Date.now() - newest.executedAt.getTime() < FRESH_MS) {
     const fresh = answer(newest, session.liveness === "live_pty");
     if (fresh) return fresh;
@@ -83,6 +101,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         last,
         ...(provider ? { provider } : {}),
         ...(session.folder ? { dir: session.folder } : {}),
+        ...(outside && session.sessionId ? { sessionId: session.sessionId } : {}),
       },
     },
   });
@@ -91,14 +110,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     await new Promise((r) => setTimeout(r, POLL_MS));
     const cmd = await getCommandById(commandId);
     if (!cmd?.executedAt) continue;
+    if (isOther(cmd)) {
+      return NextResponse.json(
+        {
+          error: "This conversation cannot be read yet. Update Loki Desktop on that computer.",
+          code: "transcript-other",
+        },
+        { status: 409, ...noStore },
+      );
+    }
     const done = answer(cmd, session.liveness === "live_pty");
     if (done) return done;
     break;
   }
   // The builder did not answer in time (or is an older one that sends the
   // screen instead): the last copy kept, said as such.
-  const kept = newest ? answer(newest, false) : null;
-  if (kept) return kept;
+  const older = newest ? answer(newest, false) : null;
+  if (older) return older;
   return NextResponse.json(
     {
       status: "pending",

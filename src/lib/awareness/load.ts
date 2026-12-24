@@ -1,4 +1,5 @@
 /** The live picture of one account (R92), read now from its own records. */
+import { listLiveChecks } from "@/db/queries/live-checks";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -30,11 +31,13 @@ const unreadPlan = (key: string, why: string, readAt: string | null): ProjectFac
 async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts> {
   if (!p.gitUrl) return unreadPlan(p.name, "it has no repository", null);
   const now = new Date().toISOString();
+  const projectId = p.entityProjectId;
   const page = await loadPrdPage({
     gitUrl: p.gitUrl,
     keptFor: keptChangesOf(userId, p.gitUrl),
     build: buildReaderFor(userId, p.gitUrl, p.liveUrl),
     viewerId: userId,
+    ...(projectId ? { liveChecksFor: (slug: string) => listLiveChecks(projectId, slug) } : {}),
   }).catch(() => null);
   if (page?.state === "no-prd") return unreadPlan(p.name, "it has no PRD yet", now);
   if (page?.state !== "ready") {

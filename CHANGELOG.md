@@ -8,6 +8,19 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-24 — A plan you can check off
 
+- **Work that runs for nothing is said while it runs.** {#waste-now}
+  The same check running twice, a check repeating one that passed on the same
+  files, or a computer at full load with work behind it: one line in the Inbox
+  says how long so far, and one press stops it or moves it to Loki Cloud.
+- **Choose where a project's checks run.** {#checks-place}
+  In a project's Settings: GitHub, any computer, or one computer by name. Loki
+  opens a pull request with the change, and you merge it.
+- **One list of what was left behind.** {#left-behind-everywhere}
+  Branches, drawings and plans nobody has touched for 14 days, on all your
+  projects, oldest first. One line in the Inbox tells you, so you need not look.
+- **A drawing says which numbers are real.** {#drawn-numbers}
+  A measured number has its source under the drawing; any other says "example"
+  beside it. A piece that is built shows pictures of the real page as well.
 - **It is Loki Desktop, everywhere.** {#loki-desktop-name}
   The app's earlier name is gone from the pages, the release notes and the
   essays. From 0.8.93 the installer files are `Loki-Desktop-…` and the program

@@ -9,7 +9,13 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { SessionAnswer } from "./SessionAnswer";
 import { StallAnswer } from "./StallAnswer";
 import { WhatHappened } from "./WhatHappened";
-import { DismissDecision, FailedRunsDecision, ReportDecision, RequestDecision } from "./decisions";
+import {
+  DismissDecision,
+  FailedRunsDecision,
+  ReportDecision,
+  RequestDecision,
+  WasteDecision,
+} from "./decisions";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
@@ -152,6 +158,7 @@ function Decide({ row, onDone }: { row: InboxRow; onDone: () => void }) {
   if (row.requestId) {
     return <RequestDecision requestId={row.requestId} href={row.href} onDone={onDone} />;
   }
+  if (row.waste) return <WasteDecision waste={row.waste} onDone={onDone} />;
   if (row.dismiss) {
     return (
       <DismissDecision dismiss={row.dismiss} href={row.href} action={row.action} onDone={onDone} />

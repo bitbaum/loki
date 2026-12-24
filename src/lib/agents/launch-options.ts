@@ -16,6 +16,11 @@ export type LaunchMachineId = "cloud" | "local";
 
 export type LaunchMachineView = {
   id: LaunchMachineId;
+  /** Which of the person's computers, when they have more than one. */
+  computer?: string;
+  /** Its short report: open sessions are counted, not named, and the folders
+   *  ended sessions left there are not listed. */
+  brief?: boolean;
   name: string;
   online: boolean;
   lastSeen: string | null;

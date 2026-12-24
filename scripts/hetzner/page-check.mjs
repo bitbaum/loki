@@ -45,6 +45,8 @@ const DEADLINE_MS = 90_000;
 
 /** How many error texts the reading keeps; the count stays exact. */
 const MAX_ERROR_TEXTS = 5;
+/** How long past its own Retry-After a "one moment" page gets to turn into the page. */
+const MOMENT_GRACE_MS = 15_000;
 const deadline = setTimeout(() => {
   console.error(`page-check: gave up on ${url} after ${DEADLINE_MS / 1000}s`);
   finish();
@@ -91,13 +93,36 @@ try {
     const where = m.location()?.url;
     note(where && !m.text().includes(where) ? `${m.text()} (${where})` : m.text());
   });
+  // The page's own latest answer, not only its first. A site under load may
+  // send a new browser a small "one moment" page (503 with Retry-After) that
+  // reloads into the real one by itself. Reading only the first answer rolled
+  // back a solon deploy whose page then loaded in full (2026-12-24, 9,870
+  // characters on screen and "no longer loads (HTTP 503)").
+  let answer = null;
+  page.on("response", (r) => {
+    const request = r.request();
+    if (!request.isNavigationRequest() || r.frame() !== page.mainFrame()) return;
+    if (r.status() >= 300 && r.status() < 400) return;
+    if (answer) {
+      // What went wrong on the page before this one is not this page's fault.
+      errors = 0;
+      texts.length = 0;
+    }
+    answer = r;
+  });
   // Loaded and quiet are two questions. A page that keeps a connection open
   // never goes quiet; asking goto for both recorded it as "did not load" with
   // its text on screen (heidi, 2026-12-14), and would have rolled it back.
-  const response = await page.goto(url, { waitUntil: "load", timeout: 45_000 }).catch(() => null);
+  await page.goto(url, { waitUntil: "load", timeout: 45_000 }).catch(() => null);
+  const retryAfter = Number(answer?.headers()["retry-after"]);
+  if (answer?.status() === 503 && retryAfter > 0) {
+    const until = Date.now() + Math.min(retryAfter * 1000, 15_000) + MOMENT_GRACE_MS;
+    while (answer.status() === 503 && Date.now() < until) await page.waitForTimeout(250);
+    await page.waitForLoadState("load", { timeout: 20_000 }).catch(() => undefined);
+  }
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
-  result.status = response?.status() ?? null;
-  result.gated = Boolean(response?.headers()["x-access-gate"]);
+  result.status = answer?.status() ?? null;
+  result.gated = Boolean(answer?.headers()["x-access-gate"]);
   // Let late scripts and images settle; errors they raise belong to the page.
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(() => ({

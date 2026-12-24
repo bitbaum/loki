@@ -62,7 +62,9 @@ export async function planParallelRun(
   if (!runId) return null;
   if (!oneOff && !PARALLEL_DISPATCH_ENABLED) return null;
 
-  const open = await countOpenParallelLanes(userId, ctx.projectKey, runId).catch(() => Infinity);
+  const open = await countOpenParallelLanes(userId, ctx.projectKey, runId, oneOff?.channel).catch(
+    () => Infinity,
+  );
   if (open >= MAX_PARALLEL_LANES_PER_PROJECT) return null;
 
   const tab = deriveRunTab(ctx.projectKey, runId);

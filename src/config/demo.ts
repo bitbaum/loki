@@ -106,6 +106,10 @@ export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
  */
 export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
   ["/api/studio-review", "content"],
+  // A person's devices and unsent words: visitors of one shared account must
+  // not see each other's, or open pages on each other's screens.
+  ["/api/v1/desk", "tenancy"],
+  ["/api/v1/ideas", "tenancy"],
   // The operator's own lists (queued builds of other accounts): never a shared demo's.
   ["/api/admin", "tenancy"],
   // A data site's Publish puts a page on <slug>.orangecat.ch, the studio's
@@ -266,6 +270,8 @@ export const DEMO_WRITE_CARVEOUTS: readonly string[] = [
  * the read itself causes the effect (generates a digest, calls a model).
  */
 export const DEMO_DENIED_GET_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
+  ["/api/v1/desk", "tenancy"],
+  ["/api/v1/ideas", "tenancy"],
   // Opening the stream queues screen_start for the computer.
   ["/api/screen", "dispatch"],
   ["/api/frontier", "spend"],
@@ -291,6 +297,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "studio-recover", // Public write under the fixed studio owner; query rejects a demo owner; mails only the address a request already holds.
   "activity",
   "v1", // The versioned API (redesign PRD 2.6.1). Today one read: a project's PRD with its build evidence, for a project the caller is on; it reads the public source mirror and writes nothing. Classify each new /api/v1 route here or under a denied prefix when it is added.
+  "left-behind", // Read-only: old unfinished work on the caller's own projects.
   "awareness", // Read-only: the caller's own projects, sessions and quota picture.
   "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",

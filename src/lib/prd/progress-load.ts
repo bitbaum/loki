@@ -1,4 +1,5 @@
 /** Reads what lib/prd/progress describes, from the same loader as the PRD tab. */
+import { listLiveChecks } from "@/db/queries/live-checks";
 import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -15,6 +16,7 @@ async function progressOf(
   userId: string,
   gitUrl: string | null,
   liveUrl: string | null,
+  projectId: string,
 ): Promise<ProjectProgress["prd"]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
@@ -26,6 +28,7 @@ async function progressOf(
       viewerId: userId,
       keptFor: keptChangesOf(userId, gitUrl),
       build: buildReaderFor(userId, gitUrl, liveUrl),
+      liveChecksFor: (slug) => listLiveChecks(projectId, slug),
     }).catch(() => null),
     late,
   ]);
@@ -59,7 +62,7 @@ export async function loadProjectsProgress(
       shown.map(async (p) => ({
         id: p.entityProjectId!,
         name: p.name,
-        prd: await progressOf(userId, p.gitUrl, p.liveUrl),
+        prd: await progressOf(userId, p.gitUrl, p.liveUrl, p.entityProjectId!),
       })),
     ),
     total: open.length,

@@ -170,6 +170,9 @@ const PAGES = [
   "/compute/more",
   "/compute/ai",
   "/compute/speed",
+  "/compute/desk",
+  "/inbox/ideas",
+  "/projects/left",
   "/thoughts",
   "/settings",
   "/models",
@@ -307,6 +310,7 @@ export const NOT_MEASURED = {
     "needs an owned project id; the page's component is measured at 390 and 1280 in walkthrough-browser.ts (no sideways scroll, no mock-up spilling its frame)",
   "/projects/[id]/workbench":
     "needs an owned project id from the audited environment's database; checked by hand at 390, 720, 1000, 1440 and 1920px on 2026-10-30 with no horizontal scroll, and at 900px as a one-pane window",
+  "/projects/[id]/control": "needs an owned project id from the audited environment's database",
   "/atlas/[projectId]": "needs a project id from the audited environment's database",
   "/people/[id]": "needs a person id from the private zone",
   "/goals/[id]": "needs a goal id from the private zone",

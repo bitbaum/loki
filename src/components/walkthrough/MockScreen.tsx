@@ -1,3 +1,5 @@
+import { WALK_COPY } from "@/config/walkthrough";
+import { isExample } from "@/lib/walkthrough/figures";
 import type { Block, Leaf, Screen, Tone } from "@/lib/walkthrough/model";
 
 /**
@@ -13,25 +15,39 @@ const TONE: Record<Tone, string> = {
 };
 
 function LeafView({ b }: { b: Leaf }) {
+  // R953: a number nobody measured says so where it stands.
+  const example = isExample(b) ? (
+    <span className="text-text-tertiary ms-1 text-xs font-normal tracking-normal" data-example>
+      {WALK_COPY.plan.numbers.example}
+    </span>
+  ) : null;
   switch (b.kind) {
     case "title":
-      return <p className="text-text-primary text-base font-semibold tracking-tight">{b.text}</p>;
+      return (
+        <p className="text-text-primary text-base font-semibold tracking-tight">
+          {b.text}
+          {example}
+        </p>
+      );
     case "big":
       return (
         <p className="text-text-primary text-xl leading-tight font-semibold tracking-tight">
           {b.text}
+          {example}
         </p>
       );
     case "text":
       return (
         <p className={`text-xs leading-snug ${b.tone ? TONE[b.tone] : "text-text-secondary"}`}>
           {b.text}
+          {example}
         </p>
       );
     case "code":
       return (
         <p className="text-text-primary text-base font-semibold tracking-[0.14em] tabular-nums">
           {b.text}
+          {example}
         </p>
       );
     case "tabs":
@@ -47,6 +63,7 @@ function LeafView({ b }: { b: Leaf }) {
               {it}
             </span>
           ))}
+          {example}
         </div>
       );
     case "row":
@@ -59,6 +76,7 @@ function LeafView({ b }: { b: Leaf }) {
                 {b.value}
               </span>
             )}
+            {example}
             {b.action && (
               <span className="border-border bg-muted text-text-primary rounded-md border px-2.5 py-1 text-xs font-medium">
                 {b.action}
@@ -77,6 +95,7 @@ function LeafView({ b }: { b: Leaf }) {
       return (
         <span className={`self-start rounded-md border px-3 py-1.5 text-xs font-medium ${style}`}>
           {b.label}
+          {example}
         </span>
       );
     }
@@ -87,14 +106,20 @@ function LeafView({ b }: { b: Leaf }) {
             b.selected ? "border-foreground" : "border-border"
           }`}
         >
-          <span className="text-text-primary text-sm font-medium">{b.label}</span>
+          <span className="text-text-primary text-sm font-medium">
+            {b.label}
+            {example}
+          </span>
           {b.detail && <span className="text-text-secondary text-xs">{b.detail}</span>}
         </div>
       );
     case "switch":
       return (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-text-primary min-w-0 text-sm font-medium">{b.label}</span>
+          <span className="text-text-primary min-w-0 text-sm font-medium">
+            {b.label}
+            {example}
+          </span>
           <span
             className={`relative h-5 w-9 shrink-0 rounded-full ${b.on ? "bg-foreground" : "bg-border"}`}
           >

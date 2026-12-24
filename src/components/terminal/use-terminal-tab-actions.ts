@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api/fetch";
+import { localNamesKey } from "@/components/desk/move-names";
+import { nameOnDesk, useDesk } from "@/hooks/use-desk";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { isShellTab } from "@/lib/shell-session";
 import type { BuilderChannel } from "@/lib/event-stream-types";
@@ -14,17 +16,20 @@ import { EMPTY_LAYOUT, parseTabLayout, type TabLayout } from "./terminal-tab-ord
  *
  * Tab names are the operator's to choose while the session id never changes, so
  * they are kept per builder: "docs" on this computer is not renamed on the cloud
- * one. A failed action used to vanish (`catch {}`), which made a dead control
- * and a working one look identical; the error is held here so it can be shown.
+ * one. They are kept on the account, so a phone shows the same ones. A failed
+ * action used to vanish (`catch {}`), which made a dead control and a working
+ * one look identical; the error is held here so it can be shown.
  */
-/** The names a person gave this builder's tabs. */
+/** The names a person gave this builder's tabs, the same on every device. What
+ *  this browser remembers is shown until the account's have been read. */
 export function useTabAliases(channel: BuilderChannel): TabAliases {
-  return useLocalStorageState<TabAliases>(
-    `loki:terminal-tab-names:${channel}`,
+  const [remembered] = useLocalStorageState<TabAliases>(
+    localNamesKey(channel),
     NO_ALIASES,
     (v) => JSON.stringify(v),
     parseTabAliases,
-  )[0];
+  );
+  return useDesk().names?.[channel] ?? remembered;
 }
 const NO_ALIASES: TabAliases = {};
 
@@ -36,12 +41,7 @@ export function useTerminalTabActions(
   active: { tab: string | null; dir: string | null; activeAgentId: string | null },
 ) {
   const { tab: activeTab, dir: activeDir, activeAgentId } = active;
-  const [aliases, setAliases] = useLocalStorageState<TabAliases>(
-    `loki:terminal-tab-names:${channel}`,
-    {},
-    (v) => JSON.stringify(v),
-    parseTabAliases,
-  );
+  const aliases = useTabAliases(channel);
   // Order, pins and grouping: a view preference, kept per builder like names.
   const [layout, setLayout] = useLocalStorageState<TabLayout>(
     `loki:terminal-tab-layout:${channel}`,
@@ -53,9 +53,14 @@ export function useTerminalTabActions(
   const [launchOpen, setLaunchOpen] = useState(false);
 
   const rename = useCallback(
-    (tab: string, name: string, original: string) =>
-      setAliases((prev) => withTabAlias(prev, tab, name, original)),
-    [setAliases],
+    (tab: string, name: string, original: string) => {
+      const next = withTabAlias({}, tab, name, original)[tab] ?? null;
+      setActionError(null);
+      void nameOnDesk(channel, tab, next).then((kept) => {
+        if (!kept) setActionError("The name was not kept. Check your connection and try again.");
+      });
+    },
+    [channel],
   );
 
   const [switchingAgent, setSwitchingAgent] = useState(false);

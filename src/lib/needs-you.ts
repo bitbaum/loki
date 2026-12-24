@@ -93,6 +93,8 @@ export type NeedsYouAlert = {
   about?: string[];
   /** The project it names, as its producer recorded it. */
   projectKey?: string;
+  /** Work running for nothing: the one press that ends it (lib/waste). */
+  press?: { go: string; going: string };
 };
 
 export type NeedsYouInputs = {

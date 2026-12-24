@@ -24,6 +24,7 @@ import {
   Newspaper,
   Inbox,
   MessagesSquare,
+  MonitorSmartphone,
   Handshake,
   LayoutGrid,
   Lightbulb,
@@ -52,6 +53,15 @@ export type NavItem = {
 // both consume the same source. Never duplicate an entry.
 
 export const NAV = {
+  ideas: {
+    id: "ideas",
+    label: en.nav.ideas,
+    description: en.navDescription.ideas,
+    href: "/inbox/ideas",
+    icon: Lightbulb,
+    active: true,
+    mobile: false,
+  },
   suggestions: {
     id: "suggestions",
     label: en.nav.suggestions,
@@ -146,6 +156,15 @@ export const NAV = {
     description: en.navDescription["compute-speed"],
     href: "/compute/speed",
     icon: Server,
+    active: true,
+    mobile: false,
+  },
+  computeDesk: {
+    id: "compute-desk",
+    label: en.nav["compute-desk"],
+    description: en.navDescription["compute-desk"],
+    href: "/compute/desk",
+    icon: MonitorSmartphone,
     active: true,
     mobile: false,
   },
@@ -467,6 +486,7 @@ export const PAGE_GROUPS: PageGroup[] = [
       { label: NAV.approvals.label, href: NAV.approvals.href },
       { label: en.pageTabs.reports, href: NAV.feedback.href },
       { label: NAV.suggestions.label, href: NAV.suggestions.href },
+      { label: NAV.ideas.label, href: NAV.ideas.href },
       { label: en.pageTabs.sent, href: NAV.myFeedback.href },
     ],
   },
@@ -476,6 +496,7 @@ export const PAGE_GROUPS: PageGroup[] = [
     tabs: [
       { label: en.pageTabs.machines, href: NAV.compute.href },
       { label: en.pageTabs["ai-tools"], href: NAV.computeAi.href },
+      { label: en.pageTabs.desk, href: NAV.computeDesk.href },
       { label: en.pageTabs.speed, href: NAV.computeSpeed.href },
       { label: en.pageTabs.health, href: NAV.system.href },
       { label: NAV.robots.label, href: NAV.robots.href },

@@ -74,16 +74,17 @@ export function plainLine(text: string, max = 140): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
+/** What a run is about, the way Home titles it (lib/task-title) — never the raw
+ *  instructions sent to the agent, flags and URLs included (2026-11-12). */
+export const askTitle = (event: ActivityEvent): string =>
+  taskTitle(event.ask?.task ?? event.ask?.preview, event.intentId);
+
 /** One line for a row in the feed: how it went, then what came of it. */
 export function eventLine(event: ActivityEvent): string {
   const outcome = event.outcomeLabel;
   if (event.status === "negative")
     return [`${outcome} · ${plainFailure(event)}`, event.followUp].filter(Boolean).join(" ");
-  // What it is, the way Home titles it (lib/task-title) — never the raw
-  // instructions sent to the agent, flags and URLs included (2026-11-12).
-  const what = event.done
-    ? plainLine(event.done) || taskTitle(event.ask?.task ?? event.ask?.preview, event.intentId)
-    : taskTitle(event.ask?.task ?? event.ask?.preview, event.intentId);
+  const what = (event.done && plainLine(event.done)) || askTitle(event);
   return what ? `${outcome} · ${what}` : outcome;
 }
 

@@ -97,7 +97,12 @@ export function parseWalk(
 }
 
 /** What is wrong with a loaded page, as sentences. Pure. */
-export function judgePage(facts: PageFacts, expect: readonly string[]): string[] {
+export function judgePage(
+  facts: PageFacts,
+  expect: readonly string[],
+  /** The screen it was opened at. */
+  where = "on a phone",
+): string[] {
   const problems: string[] = [];
   const text = norm(facts.text);
   if (!text) problems.push("The page loaded with nothing a visitor can read.");
@@ -106,7 +111,7 @@ export function judgePage(facts: PageFacts, expect: readonly string[]): string[]
   }
   if (facts.scrollWidth > facts.innerWidth + 1) {
     problems.push(
-      `The page scrolls sideways on a phone: it is ${facts.scrollWidth}px wide on a ${facts.innerWidth}px screen.`,
+      `The page scrolls sideways ${where}: it is ${facts.scrollWidth}px wide on a ${facts.innerWidth}px screen.`,
     );
   }
   if (facts.brokenImages.length) {
@@ -121,7 +126,7 @@ export function judgePage(facts: PageFacts, expect: readonly string[]): string[]
 }
 
 /** Read the facts off the page the browser has open. */
-async function readFacts(page: import("playwright").Page): Promise<PageFacts> {
+export async function readFacts(page: import("playwright").Page): Promise<PageFacts> {
   return page.evaluate(() => ({
     title: document.title,
     text: document.body?.innerText ?? "",

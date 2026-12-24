@@ -201,7 +201,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: plain(a.title),
       ...(a.description ? { detail: plain(a.description.split(/\n\s*\n/)[0]!.trim()) } : {}),
       at: a.at ?? new Date(now).toISOString(),
-      action: "Open",
+      action: a.press?.go ?? "Open",
       // One that only points back here opens its project, or what happened.
       href:
         a.href && a.href !== "/inbox"
@@ -210,6 +210,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
             ? projectHref(a.projectKey)
             : "/activity",
       dismiss: { kind: "alert", id: a.id },
+      ...(a.press ? { waste: { id: a.id, ...a.press } } : {}),
       ...(a.about?.length ? { about: a.about } : {}),
       ...(a.stall ? { stall: a.stall } : {}),
       ...(a.urgent ? { urgent: true } : {}),

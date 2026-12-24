@@ -11,6 +11,7 @@
  *
  * Pure: the words sent and the check on what comes back.
  */
+import { keepSources } from "./figures";
 import { PathSchema, WalkthroughSchema, type WalkPath, type Walkthrough } from "./model";
 
 export const BRIEF_MIN = 12;
@@ -118,7 +119,7 @@ export function parseDraft(answer: string): Draft {
     }
     if (seen.has(parsed.data.id)) continue;
     seen.add(parsed.data.id);
-    paths.push(parsed.data);
+    paths.push(keepSources(null, parsed.data));
   }
   if (paths.length < PATHS_MIN)
     return { ok: false, reason: firstProblem ?? "The plan had too few screens." };

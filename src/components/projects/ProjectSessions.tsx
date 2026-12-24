@@ -26,7 +26,14 @@ const EARLIER_SHOWN = 8;
  * when. A row opens the session in the Terminal. Read from the one session
  * index, so this tab, the Terminal and Machines say the same.
  */
-export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
+export function ProjectSessions({
+  projectKeys,
+  buildHref,
+}: {
+  projectKeys: string[];
+  /** The whole build on one screen (R55), when this person may open it. */
+  buildHref?: string | null;
+}) {
   const { sessions, loading } = useSessionIndex();
   const machineNames = useMachineNames();
   const timeZone = useSessionTimeZone();
@@ -40,6 +47,12 @@ export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
   });
   const open = rows.filter((r) => r.live);
   const earlier = rows.filter((r) => !r.live);
+
+  const build = buildHref ? (
+    <Link href={buildHref} className="ui-btn-secondary min-h-11 self-start">
+      See the whole build
+    </Link>
+  ) : null;
 
   if (loading) {
     return (
@@ -60,11 +73,13 @@ export function ProjectSessions({ projectKeys }: { projectKeys: string[] }) {
         <Link href="/terminal" className="ui-btn-secondary min-h-11 self-start">
           Open the Terminal
         </Link>
+        {build}
       </div>
     );
   }
   return (
     <div className="ui-psess">
+      {build}
       {open.length > 0 && (
         <Section title="Open now">
           <Rows rows={open} />

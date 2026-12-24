@@ -25,6 +25,20 @@ const TAKEN_OUT: readonly RegExp[] = [
   /(?<![\w/.-])(?:[\w.@-]+\/)+[\w@.-]+\.(?:tsx?|jsx?|mjs|cjs|py|md|json|css|sql|sh|ya?ml)\b/g,
 ];
 
+/** "Read ~/briefs/shop-v2-brief.md and follow it fully": the file is the task. */
+const READ_BRIEF = /^Read (?:the )?`?(?:[^\s`]*\/)?([\w-]+)\.md`?,? and (?:follow|do|carry)\b/i;
+
+/** What a prompt that only points at a written brief is about; null for any other. */
+export function briefTitle(text: string): string | null {
+  const file = READ_BRIEF.exec(text.trim())?.[1];
+  const words = file
+    ?.replace(/[_-]+/g, " ")
+    .replace(/\b(?:brief|prompt|task)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : null;
+}
+
 /** "loki~1a2b3c4d" is another session of loki: the mark is Loki's own. */
 const LANE = /\b([\w.-]+)~[0-9a-z]{4,12}\b/gi;
 const SETTING = /\b(?:(?:[Tt]he|[Aa]n?) )?[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g;

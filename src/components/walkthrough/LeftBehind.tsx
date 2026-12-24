@@ -8,6 +8,7 @@ import { postJson } from "@/lib/api/fetch";
 import { continueBranchPrompt, type LeftThing } from "@/lib/left-behind/model";
 
 const L = C.left;
+const leftUrl = (projectId: string) => `/api/v1/projects/${projectId}/left-behind`;
 
 /**
  * Nothing is abandoned silently (PRD compute-continuity R941): what nobody has
@@ -16,7 +17,7 @@ const L = C.left;
  * read and nothing can be pressed.
  */
 export function LeftBehind({ projectId, startIn }: { projectId: string; startIn: string | null }) {
-  const url = `/api/v1/projects/${projectId}/left-behind`;
+  const url = leftUrl(projectId);
   const [data, setData] = useState<LeftBehindResponse | null>(null);
   const load = useCallback(async () => {
     const res = await fetch(url).catch(() => null);
@@ -45,10 +46,9 @@ export function LeftBehind({ projectId, startIn }: { projectId: string; startIn:
       </p>
     );
   const row = (t: LeftThing) => (
-    <Row
+    <LeftRow
       key={`${t.kind}/${t.ref}`}
       thing={t}
-      url={url}
       projectId={projectId}
       startIn={startIn}
       onDone={load}
@@ -89,19 +89,21 @@ export function LeftBehind({ projectId, startIn }: { projectId: string; startIn:
   );
 }
 
-function Row({
+/** One thing left behind with its three presses. `project` is said on the list of all projects. */
+export function LeftRow({
   thing: t,
-  url,
+  project,
   projectId,
   startIn,
   onDone,
 }: {
   thing: LeftThing;
-  url: string;
+  project?: string;
   projectId: string;
   startIn: string | null;
   onDone: () => Promise<void>;
 }) {
+  const url = leftUrl(projectId);
   const [mode, setMode] = useState<"idle" | "park" | "drop">("idle");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -150,9 +152,14 @@ function Row({
       setBusy(false);
     }
   };
-  // A drawing's ref is "<prd slug>/<path id>": Continue opens it, where it is changed and built.
-  const pieceHref =
-    t.kind === "piece" ? `/projects/${projectId}/walkthrough#${t.ref.split("/").pop()}` : null;
+  // A drawing's ref is "<prd slug>/<path id>", a plan's its slug: Continue opens
+  // it, where it is changed and built.
+  const openHref =
+    t.kind === "piece"
+      ? `/projects/${projectId}/walkthrough#${t.ref.split("/").pop()}`
+      : t.kind === "plan"
+        ? `/projects/${projectId}?prd=${encodeURIComponent(t.ref)}#prd`
+        : null;
 
   return (
     <li
@@ -162,8 +169,9 @@ function Row({
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="text-text-tertiary text-xs">
-          {t.kind === "branch" ? L.branch : L.piece} · {L.age(t.days)}
-          {t.items.length > 0 ? ` · ${L.carries(t.items)}` : ""}
+          {project ? `${project} · ` : ""}
+          {t.kind === "plan" ? L.plan(t.items.length) : L[t.kind]} · {L.age(t.days)}
+          {t.kind === "branch" && t.items.length > 0 ? ` · ${L.carries(t.items)}` : ""}
         </p>
         <p className="text-text-primary text-sm font-medium break-words">{t.title}</p>
         {t.kind === "branch" && t.title !== t.ref && (
@@ -193,8 +201,8 @@ function Row({
                 </Link>
               )}
             </span>
-          ) : pieceHref ? (
-            <Link href={pieceHref} className="ui-btn-primary ui-btn-sm">
+          ) : openHref ? (
+            <Link href={openHref} className="ui-btn-primary ui-btn-sm">
               {L.openPiece}
             </Link>
           ) : (
@@ -251,7 +259,9 @@ function Row({
       )}
       {mode === "drop" && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-text-secondary w-full text-xs">{L.dropNote}</p>
+          <p className="text-text-secondary w-full text-xs">
+            {t.kind === "branch" ? L.dropNote : L.dropKept}
+          </p>
           <button
             type="button"
             disabled={busy}

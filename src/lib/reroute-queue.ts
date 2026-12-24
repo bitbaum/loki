@@ -40,7 +40,7 @@ export type RerouteResult =
  */
 export async function rerouteQueuedToCloud(
   userId: string,
-  options: { commandId?: string | null } = {},
+  options: { commandId?: string | null; commandIds?: readonly string[] } = {},
 ): Promise<RerouteResult> {
   const access = await getExecutionAccess(userId);
   if (!access.cloudBuilderAllowed) {
@@ -53,71 +53,107 @@ export async function rerouteQueuedToCloud(
     listUnclaimedForChannel(userId, "local"),
     ensureUserProjectEntityLinks(userId).catch(() => []),
   ]);
-  const wanted = options.commandId ? rows.filter((r) => r.id === options.commandId) : rows;
+  const only = options.commandId ? [options.commandId] : options.commandIds;
+  const wanted = only ? rows.filter((r) => only.includes(r.id)) : rows;
   let rerouted = 0;
   const skipped: { projectKey: string; reason: string }[] = [];
   for (const row of wanted) {
-    const payload = row.payload as Partial<InjectPayload & DispatchPayload> & {
-      machineId?: string;
-    };
-    const key = payload.projectKey ?? payload.tab ?? "";
-    if (payload.machineId) {
-      skipped.push({ projectKey: key, reason: "assigned to a specific computer" });
+    const move = cloudMove(row, projects);
+    if (!move.ok) {
+      skipped.push({ projectKey: move.projectKey, reason: move.reason });
       continue;
     }
-    const project =
-      projects.find((p) => p.id === payload.projectId) ??
-      projects.find((p) => p.name.toLowerCase() === key.toLowerCase());
-    if (!project) {
-      skipped.push({ projectKey: key, reason: "not one of your projects" });
-      continue;
-    }
-    if (offlineFallbackChannel(project) !== "cloud") {
-      skipped.push({ projectKey: key, reason: "only this computer has this project's files" });
-      continue;
-    }
-    const dir = coldStartWorkspaceDir(project.name, project.gitUrl);
-    if (!dir || !payload.prompt || !payload.tab) {
-      skipped.push({ projectKey: key, reason: "nothing the cloud could run" });
-      continue;
-    }
-    if (row.type !== "inject" && row.type !== "dispatch") {
-      skipped.push({ projectKey: key, reason: "acts on a session on this computer" });
-      continue;
-    }
-    const next: DispatchPayload = {
-      tab: payload.tab,
-      channel: "cloud",
-      dir,
-      agent: payload.agent ?? payload.adapter ?? DEFAULT_ADAPTER_ID,
-      prompt: payload.prompt,
-      ...(payload.attachments ? { attachments: payload.attachments } : {}),
-      ...(payload.model ? { model: payload.model } : {}),
-      ...(payload.promptKey ? { promptKey: payload.promptKey } : {}),
-      ...(payload.promptLabel ? { promptLabel: payload.promptLabel } : {}),
-      ...(payload.projectKey ? { projectKey: payload.projectKey } : {}),
-      ...(payload.runId ? { runId: payload.runId } : {}),
-      ...(payload.sessionId ? { sessionId: payload.sessionId } : {}),
-      // Restart the stall clock: the cloud has had this row for no time at
-      // all, and must not be blamed for the minutes the laptop ignored it.
-      reroutedAt: new Date().toISOString(),
-    };
     const moved = await retargetUnclaimedCommand(userId, row.id, "local", {
       type: "dispatch",
-      payload: next as unknown as Record<string, unknown>,
+      payload: move.next as unknown as Record<string, unknown>,
     });
     if (moved) {
       rerouted++;
       await recordMachineMove(userId, {
-        tab: payload.tab,
-        title: moveTitle(project, payload),
+        tab: move.next.tab,
+        title: moveTitle(move.project, move.payload),
         from: "local",
         to: "cloud",
       });
     } else
-      skipped.push({ projectKey: key, reason: "the command changed while Loki was moving it" });
+      skipped.push({
+        projectKey: move.projectKey,
+        reason: "the command changed while Loki was moving it",
+      });
   }
   return { ok: true, rerouted, skipped };
+}
+
+type QueuedRow = Awaited<ReturnType<typeof listUnclaimedForChannel>>[number];
+type LinkedProject = Awaited<ReturnType<typeof ensureUserProjectEntityLinks>>[number];
+type QueuedPayload = Partial<InjectPayload & DispatchPayload> & { machineId?: string };
+
+/** What a row waiting for this computer becomes on Loki Cloud, or why it stays. */
+function cloudMove(
+  row: QueuedRow,
+  projects: readonly LinkedProject[],
+):
+  | {
+      ok: true;
+      projectKey: string;
+      project: LinkedProject;
+      payload: QueuedPayload;
+      next: DispatchPayload;
+    }
+  | { ok: false; projectKey: string; reason: string } {
+  const payload = row.payload as QueuedPayload;
+  const key = payload.projectKey ?? payload.tab ?? "";
+  const stays = (reason: string) => ({ ok: false as const, projectKey: key, reason });
+  if (payload.machineId) return stays("assigned to a specific computer");
+  const project =
+    projects.find((p) => p.id === payload.projectId) ??
+    projects.find((p) => p.name.toLowerCase() === key.toLowerCase());
+  if (!project) return stays("not one of your projects");
+  if (offlineFallbackChannel(project) !== "cloud")
+    return stays("only this computer has this project's files");
+  const dir = coldStartWorkspaceDir(project.name, project.gitUrl);
+  if (!dir || !payload.prompt || !payload.tab) return stays("nothing the cloud could run");
+  if (row.type !== "inject" && row.type !== "dispatch")
+    return stays("acts on a session on this computer");
+  const next: DispatchPayload = {
+    tab: payload.tab,
+    channel: "cloud",
+    dir,
+    agent: payload.agent ?? payload.adapter ?? DEFAULT_ADAPTER_ID,
+    prompt: payload.prompt,
+    ...(payload.attachments ? { attachments: payload.attachments } : {}),
+    ...(payload.model ? { model: payload.model } : {}),
+    ...(payload.promptKey ? { promptKey: payload.promptKey } : {}),
+    ...(payload.promptLabel ? { promptLabel: payload.promptLabel } : {}),
+    ...(payload.projectKey ? { projectKey: payload.projectKey } : {}),
+    ...(payload.runId ? { runId: payload.runId } : {}),
+    ...(payload.sessionId ? { sessionId: payload.sessionId } : {}),
+    // Restart the stall clock: the cloud has had this row for no time at
+    // all, and must not be blamed for the minutes the laptop ignored it.
+    reroutedAt: new Date().toISOString(),
+  };
+  return { ok: true, projectKey: key, project, payload, next };
+}
+
+/**
+ * The starts waiting for this computer that Loki Cloud could take now, oldest
+ * first: by the same rule that moves them, so nothing is offered that would
+ * then be refused. A message into an open session is not a start: it waits for
+ * that session, not for the computer.
+ */
+export async function startsCloudCouldTake(
+  userId: string,
+): Promise<Array<{ id: string; askedAt: string }>> {
+  const access = await getExecutionAccess(userId);
+  if (!access.cloudBuilderAllowed || !access.presence.cloud) return [];
+  const rows = (await listUnclaimedForChannel(userId, "local")).filter(
+    (r) => r.type === "dispatch",
+  );
+  if (rows.length === 0) return [];
+  const projects = await ensureUserProjectEntityLinks(userId).catch(() => []);
+  return rows
+    .filter((r) => cloudMove(r, projects).ok)
+    .map((r) => ({ id: r.id, askedAt: r.createdAt.toISOString() }));
 }
 
 /** What the moved work is called: its session's name, else what was asked. */
