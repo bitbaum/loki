@@ -12,7 +12,7 @@
  *
  * A pass of several months gets its AI time a month at a time: the first at
  * payment, the rest as they fall due. The holder gets everything that was paid
- * for, and no single key ever holds a year of it.
+ * for, and Loki never owes a year of it to the vendor on the first day.
  */
 import type { Plan } from "@/db/schema/users";
 import type { OcBillingGrant } from "@/db/schema/billing-grants";

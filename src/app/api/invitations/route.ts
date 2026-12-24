@@ -22,10 +22,10 @@ import { INVITE_CREATE_LIMIT } from "@/lib/auth/signup-invites";
 import { inviteAddress, inviteFromWaitlist } from "@/lib/auth/invite-wave";
 import { isMailConfigured } from "@bitbaum/mail-kit";
 
-const InviteBody = z.union([
-  z.object({ email: z.string().trim().toLowerCase().email() }),
-  z.object({ waitlist: z.number().int().min(1).max(INVITE_CREATE_LIMIT) }),
-]);
+const InviteBody = z.object({
+  email: z.string().trim().toLowerCase().email().optional(),
+  waitlist: z.number().int().min(1).max(INVITE_CREATE_LIMIT).optional(),
+});
 const RevokeBody = z.object({ id: z.string().uuid(), revoke: z.literal(true) });
 
 async function operatorOnly(): Promise<string | NextResponse> {
@@ -52,9 +52,11 @@ export async function POST(req: NextRequest) {
       { error: "Mail is not set up on this server, so an invitation cannot be sent." },
       { status: 503 },
     );
-  if ("waitlist" in body)
+  if (body.waitlist !== undefined)
     return NextResponse.json(await inviteFromWaitlist(userId, body.waitlist), { status: 201 });
 
+  if (!body.email)
+    return NextResponse.json({ error: "An email address is required." }, { status: 400 });
   const made = await inviteAddress(userId, body.email);
   if (made.ok) return NextResponse.json(made.invitation, { status: 201 });
   return made.reason === "too-many"
