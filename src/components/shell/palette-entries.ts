@@ -1,6 +1,7 @@
 import { NAV_ITEMS, PRIVATE_NAV_ITEMS, SIDEBAR_PLACES, type NavItem } from "@/config/navigation";
 import { CATEGORY_META, PROMPT_TEMPLATES, type PromptTemplate } from "@/config/prompt-library";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
+import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { projectTitle } from "@/lib/project-display";
 import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
 import { AI_TOOL_NAMES } from "@/lib/project-sessions";
@@ -79,8 +80,6 @@ function siteHost(url: string | null | undefined): string | null {
  * A project row says what a person knows it by (its title, its site), not
  * the server folder it lives in. Switching a project's agent is not here:
  * it is done on the project's own screen, where the agent is visible.
- * The project href uses /control?focus=<tab>, which ControlPanel's
- * deep-link handler picks up.
  */
 export function buildPaletteEntries(input: {
   agentPrompts: AgentPrompt[] | null | undefined;
@@ -98,7 +97,7 @@ export function buildPaletteEntries(input: {
       label: p.label,
       sub: `Prompt · ${p.category}`,
       icon: p.icon,
-      href: `/inbox?prompt=${encodeURIComponent(p.key)}`,
+      href: `/prompts?template=${encodeURIComponent(p.key)}`,
     }));
   const templates = PROMPT_TEMPLATES.map<PaletteEntry>((t: PromptTemplate) => ({
     kind: "prompt-template",
@@ -125,7 +124,7 @@ export function buildPaletteEntries(input: {
       label: projectTitle(p),
       sub: host ? `Project · ${host}` : "Project",
       icon: null,
-      href: `/inbox?focus=${encodeURIComponent(p.name)}`,
+      href: fleetSurfaceHref("profile", p.name),
     };
   });
   return [
@@ -314,7 +313,34 @@ export function filterPaletteEntries(input: {
     icon: null,
     href: null,
   };
-  return [...matches, askRow];
+  return [...groupedByKind(matches), askRow];
+}
+
+const GROUP_LABEL: Record<PaletteEntry["kind"], string> = {
+  nav: "Pages",
+  project: "Projects",
+  session: "Sessions",
+  machine: "Compute",
+  inbox: "Inbox",
+  "agent-prompt": "Prompts",
+  "prompt-template": "Prompts",
+  "run-command": "Ask Loki",
+  "pick-project": "Projects",
+};
+
+/** What kind of thing a row is, as the heading over its group says it. */
+export const paletteGroup = (row: PaletteRow): string => GROUP_LABEL[row.kind];
+
+/** The same kind together, the kind of the best match first and best first
+ *  inside each: the first row, which Enter opens, stays the best match. */
+function groupedByKind(rows: PaletteRow[]): PaletteRow[] {
+  const groups = new Map<string, PaletteRow[]>();
+  for (const row of rows) {
+    const group = groups.get(paletteGroup(row));
+    if (group) group.push(row);
+    else groups.set(paletteGroup(row), [row]);
+  }
+  return [...groups.values()].flat();
 }
 
 /**

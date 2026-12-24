@@ -103,6 +103,9 @@ import {
   formatStickyAddReply,
   formatStickyListReply,
 } from "@/lib/loki/sticky-note";
+import { projectTitle } from "@/lib/project-display";
+import { keepIdea } from "@/db/queries/ideas";
+import { saysIdea } from "@/lib/ideas/rules";
 import { createCapture, listCaptures, countCaptures } from "@/db/queries/captures";
 import { NO_PLACE_FOR_CODE } from "@/lib/no-place-for-code";
 import { sseResponse } from "@/lib/api/sse";
@@ -367,6 +370,19 @@ const stickyNoteTurn: TurnHandler = async (ctx) => {
   });
 };
 
+/** "Idea: …" is kept in the person's own words, never sent to an agent (R30). */
+const ideaTurn: TurnHandler = async (ctx) => {
+  if (ctx.chatOnly || !saysIdea(ctx.text)) return null;
+  const idea = await keepIdea({ userId: ctx.userId, words: ctx.text.trim(), source: "chat" });
+  const project = ctx.projects.find((p) => p.entityProjectId === idea.projectId);
+  return addMessage(ctx.conversationId, {
+    role: "assistant",
+    kind: "chat",
+    content: `Kept as an idea${project && idea.projectId ? ` for ${projectTitle(project)}` : ""}, in your words. See it in [Ideas](/inbox/ideas).`,
+    meta: { source: "idea" },
+  });
+};
+
 const createProjectTurn: TurnHandler = async (ctx) => {
   const createReq = ctx.chatOnly ? null : parseCreateProjectRequest(ctx.text);
   if (!createReq) return null;
@@ -576,6 +592,7 @@ const screenshotTurn: TurnHandler = async (ctx) => {
 const FAST_PATHS: TurnHandler[] = [
   listProjectsTurn,
   stickyNoteTurn,
+  ideaTurn,
   createProjectTurn,
   developAllFleetTurn,
   moveForwardTurn,

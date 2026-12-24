@@ -88,13 +88,13 @@ export function BusinessPlanSection({
       const res = await postJson(`/api/projects/${projectId}/business-plan`, {});
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error ?? `HTTP ${res.status}`);
+        setError(json.error ?? "That did not work. Try again.");
         return;
       }
       setOpen(true);
       onReload();
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setGenerating(false);
     }
@@ -118,13 +118,13 @@ export function BusinessPlanSection({
         setQueueError(
           res.status === 409
             ? "Queue changed elsewhere — try again"
-            : `Queue failed (HTTP ${res.status})`,
+            : "That was not added. Try again.",
         );
         return;
       }
       setQueuedTitles((prev) => new Set(prev).add(action.title));
     } catch {
-      setQueueError("Network error — try again");
+      setQueueError("No connection. Try again.");
     }
   }
 

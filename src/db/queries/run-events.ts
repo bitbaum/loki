@@ -1,7 +1,9 @@
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { runEvents, type NewRunEvent, type RunEventKind } from "@/db/schema/run-events";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
+import type { LedgerRun } from "@/lib/analyzer/waits";
+import { RUN_TAB_SEPARATOR } from "@/lib/run-tab";
 import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
 // Dedup/plumbing acks that aren't a real cause — a re-claim of an already-done
@@ -136,5 +138,61 @@ export async function listWatchdogEvents(
     action: typeof r.detail?.action === "string" ? r.detail.action : "",
     text: typeof r.detail?.text === "string" ? r.detail.text : "",
     projectKey: r.projectKey ?? null,
+  }));
+}
+
+/** A project's runs since a time, each with its ledger, for the time report
+ *  (lib/analyzer/waits). Its extra sessions count as the project's. */
+export async function listLedgerRuns(
+  userId: string,
+  projectName: string,
+  since: Date,
+): Promise<LedgerRun[]> {
+  const runs = await db
+    .select({
+      id: orchestrationRuns.id,
+      startedAt: orchestrationRuns.startedAt,
+      finishedAt: orchestrationRuns.finishedAt,
+    })
+    .from(orchestrationRuns)
+    .where(
+      and(
+        eq(orchestrationRuns.userId, userId),
+        gt(orchestrationRuns.startedAt, since),
+        sql`split_part(lower(${orchestrationRuns.projectKey}), ${RUN_TAB_SEPARATOR}, 1) = lower(${projectName})`,
+      ),
+    )
+    .orderBy(desc(orchestrationRuns.startedAt))
+    .limit(300);
+  if (runs.length === 0) return [];
+  const events = await db
+    .select({
+      runId: runEvents.runId,
+      kind: runEvents.kind,
+      at: runEvents.createdAt,
+      reason: sql<string | null>`${runEvents.detail}->>'reason'`,
+    })
+    .from(runEvents)
+    .where(
+      and(
+        eq(runEvents.userId, userId),
+        inArray(
+          runEvents.runId,
+          runs.map((r) => r.id),
+        ),
+      ),
+    )
+    .orderBy(asc(runEvents.createdAt));
+  const byRun = new Map<string, LedgerRun["events"][number][]>();
+  for (const { runId, at, ...e } of events) {
+    const list = byRun.get(runId) ?? [];
+    list.push({ ...e, at: at.getTime() });
+    byRun.set(runId, list);
+  }
+  return runs.map((r) => ({
+    id: r.id,
+    startedAt: r.startedAt.getTime(),
+    finishedAt: r.finishedAt?.getTime() ?? null,
+    events: byRun.get(r.id) ?? [],
   }));
 }

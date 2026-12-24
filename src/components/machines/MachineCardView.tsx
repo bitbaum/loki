@@ -262,7 +262,12 @@ export function MachineCardView({
         ))}
 
       {m.lastCleanup !== undefined && (
-        <CleanupPanel machineId={m.id} last={m.lastCleanup} onDone={onChange} />
+        <CleanupPanel
+          machineId={m.id}
+          computer={m.computer}
+          last={m.lastCleanup}
+          onDone={onChange}
+        />
       )}
 
       {m.queue && <QueueView queue={m.queue} readAt={m.lastSeen} />}
@@ -283,6 +288,7 @@ export function MachineCardView({
                 onChange={onChange}
                 terminalHref={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
                 machineId={m.id}
+                computer={m.computer}
               />
             ))}
           </ul>
@@ -304,7 +310,12 @@ export function MachineCardView({
         >
           Open its terminal
         </Link>
-        <CheckAiToolsButton machineId={m.id} lastSeen={m.lastSeen} onDone={onChange} />
+        <CheckAiToolsButton
+          machineId={m.id}
+          computer={m.computer}
+          lastSeen={m.lastSeen}
+          onDone={onChange}
+        />
       </div>
     </section>
   );
@@ -317,10 +328,13 @@ export function MachineCardView({
  */
 export function CheckAiToolsButton({
   machineId,
+  computer,
   lastSeen,
   onDone,
 }: {
   machineId: "cloud" | "local";
+  /** Which of the person's computers is asked; no other one answers. */
+  computer?: string;
   lastSeen: string | null;
   onDone: () => void;
 }) {
@@ -332,13 +346,16 @@ export function CheckAiToolsButton({
     setError(null);
     const started = Date.now();
     try {
-      const r = await postJson("/api/machines/ai-tools/check", { machine: machineId });
-      const j = (await r.json().catch(() => null)) as {
+      const r = await postJson("/api/machines/ai-tools/check", {
+        machine: machineId,
+        ...(computer ? { computer } : {}),
+      }).catch(() => null);
+      const j = (await r?.json().catch(() => null)) as {
         ok?: boolean;
         resultUrl?: string;
         error?: string;
       } | null;
-      if (!r.ok || !j?.resultUrl) {
+      if (!r?.ok || !j?.resultUrl) {
         setError(j?.error ?? C.tools.checkNoAnswer);
         return;
       }
@@ -382,7 +399,7 @@ export function CheckAiToolsButton({
 }
 
 /** What runs on this machine now and what waits, oldest first. */
-function QueueView({
+export function QueueView({
   queue,
   readAt,
 }: {
@@ -429,16 +446,19 @@ export function ToolRow({
   onChange,
   terminalHref,
   machineId,
+  computer,
 }: {
   t: MachineTool;
   onChange: () => void;
   /** Which machine the sign-in runs on. Without it the row offers none. */
   machineId?: "cloud" | "local";
+  /** Which of the person's computers, when it is one of several. */
+  computer?: string;
   /** Where this machine's terminal opens: the place a tool is installed or signed in. */
   terminalHref?: string;
 }) {
   // Every state that is not "working" ends in something to press.
-  const signIn = useToolSignIn(t.id, machineId, onChange);
+  const signIn = useToolSignIn(t.id, machineId, onChange, computer);
   const offersSignIn = Boolean(machineId && t.signIn);
   const needsTerminal =
     terminalHref &&
@@ -500,7 +520,7 @@ export function ToolRow({
         {offersSignIn && !signIn.link && (
           <button
             type="button"
-            className="ui-btn-secondary min-h-9 px-3 text-xs"
+            className="ui-btn-secondary min-h-11 px-3 text-xs"
             onClick={signIn.start}
             disabled={signIn.busy}
             aria-label={`${t.signIn} ${t.label}`}
@@ -511,7 +531,7 @@ export function ToolRow({
         {t.switchable && (
           <button
             type="button"
-            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            className="ui-btn-ghost min-h-11 px-2 text-xs"
             onClick={flip}
             disabled={busy}
             aria-label={`${t.on ? C.tools.turnOff : C.tools.turnOn} ${t.label}`}
@@ -522,7 +542,7 @@ export function ToolRow({
         {needsTerminal && (
           <Link
             href={terminalHref}
-            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            className="ui-btn-ghost min-h-11 px-2 text-xs"
             aria-label={`${C.tools.openTerminal}: ${t.label}`}
           >
             {C.tools.openTerminal}

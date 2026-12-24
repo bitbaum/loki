@@ -19,6 +19,7 @@ import { shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, parseTomlStringField } from "./helpers";
 import { connectorApprovals } from "./connector-approvals";
 import { isModelId, type ToolModelCatalog } from "./model-catalog";
+import { modelCanBe } from "./model-family";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 function codexHome(): string {
@@ -60,9 +61,6 @@ function readModelCatalog(): ToolModelCatalog | null {
   }
 }
 
-/** Names Codex itself uses. Another tool's model never reaches the command (R34). */
-const CODEX_FAMILY = /^(?:gpt-|o[0-9]|codex)/i;
-
 /**
  * The model the person chose for Codex. A Codex model stays even when this
  * computer's list does not name it: dropping it would start a different model
@@ -74,7 +72,7 @@ export function codexModelOverride(model?: string | null): string | undefined {
   if (!isModelId(requested)) return undefined;
   const catalog = readModelCatalog();
   if (requested === readConfiguredModel() || catalog?.models.includes(requested)) return requested;
-  return CODEX_FAMILY.test(requested) ? requested : undefined;
+  return modelCanBe("codex", requested) ? requested : undefined;
 }
 
 /** Said when the chosen Codex model is not the one this computer's Codex lists. */

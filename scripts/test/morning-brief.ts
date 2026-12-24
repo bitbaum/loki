@@ -114,6 +114,15 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   );
 }
 
+// Nine runs that all failed did not "finish 9 runs: 9 failed".
+{
+  const said = (overnight: { succeeded: number; failed: number; other: number }) =>
+    morningBrief({ overnight, needsYou: null, status: null, clock })[0]!.text;
+  assert.equal(said({ succeeded: 0, failed: 9, other: 0 }), "All 9 runs failed.");
+  assert.equal(said({ succeeded: 0, failed: 1, other: 0 }), "The one run failed.");
+  assert.equal(said({ succeeded: 3, failed: 0, other: 0 }), "Loki finished 3 runs.");
+}
+
 // A line with no data is never shown.
 {
   assert.deepEqual(morningBrief({ overnight: null, needsYou: null, status: null, clock }), []);

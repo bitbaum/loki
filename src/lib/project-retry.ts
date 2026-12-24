@@ -121,7 +121,8 @@ export async function retryProjectRun(
     // A tool the person did not set to automatic is theirs to pick, on the
     // chooser beside this message (R70).
     const to = decided.rerouted ? decided.agent : null;
-    if (to && !maySwitchAutomatically(await readSwitchPolicy(userId), { tool: to })) {
+    const billed = choice?.options.find((o) => o.id === to)?.billed;
+    if (to && !maySwitchAutomatically(await readSwitchPolicy(userId), { tool: to, billed })) {
       return {
         ok: false,
         status: 409,

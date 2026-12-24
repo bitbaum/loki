@@ -32,7 +32,7 @@ assert.match(
 );
 
 const page = readFileSync("src/app/onboarding/page.tsx", "utf8");
-assert.match(page, /"username" \| "project" \| "site" \| "connect"/, "the step exists");
+assert.match(page, /"username" \| "want" \| "project" \| "site" \| "connect"/, "the step exists");
 assert.match(
   page,
   /htmlFor="onboarding-live-url"/,
@@ -54,12 +54,12 @@ assert.match(page, /Let an agent add it/, "an agent adds the line when there is 
 assert.match(page, /Open your site with Loki →/, "and the site opens with Loki on it");
 assert.match(
   page,
-  /router\.push\(site \? `\/projects\/\$\{site\.entityProjectId\}` : "\/inbox"\)/,
-  "someone with a site lands on it, not on the Inbox",
+  /router\.push\(site \? `\/projects\/\$\{site\.entityProjectId\}` : ROUTES\.APP_HOME\)/,
+  "someone with a site lands on it, everyone else on Ask Loki",
 );
 assert.match(
   page,
-  /steps=\{site \? 4 : 3\}/,
+  /steps=\{site \? 5 : 4\}/,
   "the progress bar counts the step only when it exists",
 );
 

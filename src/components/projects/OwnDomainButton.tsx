@@ -59,7 +59,7 @@ export function OwnDomainButton({
             ? await postJson(`/api/projects/${projectId}/domain`, { domain })
             : await deleteJson(`/api/projects/${projectId}/domain`);
       const json = (await res.json().catch(() => ({}))) as Reply;
-      setReply(res.ok ? json : { ...json, error: json.error ?? `HTTP ${res.status}` });
+      setReply(res.ok ? json : { ...json, error: json.error ?? "That did not work. Try again." });
       if (json.status === "attached" || json.status === "detached") router.refresh();
     } catch {
       setReply({ error: "Network error — check your connection and try again." });

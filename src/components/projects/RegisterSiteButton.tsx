@@ -36,7 +36,7 @@ export function RegisterSiteButton({
       const res = await postJson(`/api/projects/${projectId}/register-cd`, { template });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(typeof json.error === "string" ? json.error : `HTTP ${res.status}`);
+        setError(typeof json.error === "string" ? json.error : "That did not work. Try again.");
         return;
       }
       setDeployment(json);

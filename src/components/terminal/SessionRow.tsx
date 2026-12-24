@@ -7,6 +7,7 @@ import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { machineNameFor } from "@/lib/machine-name";
 import type { SessionIndexRow } from "@/lib/session-index-load";
+import { sessionPlaceLine } from "@/lib/session-list-display";
 import { isEndedRow, sessionRowWords } from "@/lib/session-row";
 import { cn } from "@/lib/utils";
 import { CarryOnButton, offersAnotherTool } from "./CarryOnSheet";
@@ -65,6 +66,21 @@ export function SessionRow({
   const { meta, note } = sessionRowWords(s, timeZone);
   const ended = isEndedRow(s);
 
+  // Beside a button the reason had a third of a phone's width and ran to five
+  // lines, so there it takes the row under both.
+  const beside = ended && Boolean(resuming);
+  const noteLine = note && (
+    <span
+      className={cn(
+        "ui-term-sidebar-meta-wrap",
+        beside && "ui-term-sidebar-under",
+        !details && "line-clamp-2",
+      )}
+    >
+      {note}
+    </span>
+  );
+
   const words = (title: ReactNode) => (
     <>
       <span className="ui-term-sidebar-mark" aria-hidden="true">
@@ -72,9 +88,12 @@ export function SessionRow({
       </span>
       <span className="min-w-0 flex-1">
         {title}
-        <span className="ui-term-sidebar-meta-wrap">{meta}</span>
-        {note && <span className="ui-term-sidebar-meta-wrap">{note}</span>}
+        {meta && <span className="ui-term-sidebar-meta-wrap">{meta}</span>}
+        {!beside && noteLine}
         {details && full !== short && <span className="ui-term-sidebar-meta-wrap">{full}</span>}
+        {details && ended && (
+          <span className="ui-term-sidebar-meta-wrap break-words">{sessionPlaceLine(s)}</span>
+        )}
         {ended && s.tab && (details || offersAnotherTool(s)) && (
           <CarryOnButton tab={s.tab} name={short} onChanged={onChanged} />
         )}
@@ -130,6 +149,7 @@ export function SessionRow({
           />
         )}
       </span>
+      {beside && noteLine}
     </li>
   );
 }

@@ -232,6 +232,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_COMPUTER_SHARING",
+    kind: "switch",
+    owner: "Machines",
+    default: "off",
+    changes:
+      "Lets a person invite others to a computer of their own. It stays off until a guest's work runs sealed off from the owner's files there.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1" },
+  },
+  {
     name: "LOKI_COMPUTE_SALES_OPEN",
     kind: "switch",
     owner: "Billing",
@@ -248,9 +258,8 @@ export const FLAGS = [
     owner: "Sessions",
     default: "off",
     changes:
-      "Planned (D36): gives a session a context packet when it starts, for Loki's own project first. No code reads it yet.",
+      "When an AI tool takes work over from another one, it also gets what Loki knows about the project, dated and within a size limit. Other starts are unchanged.",
     turnedOnBy: "operator",
-    plannedOnly: true,
     onWhen: { is: "1" },
   },
   {
@@ -370,6 +379,16 @@ export const FLAGS = [
     changes:
       "Loki's own helper services on the server, by name: when memory runs short, one of these is named as the first thing to stop.",
     turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_IMPROVE_APP",
+    kind: "switch",
+    owner: "Business",
+    default: "off",
+    changes:
+      "Shows the owner the button Improve this app in Business. Each press starts one session that examines the app and leaves a draft pull request; it uses the owner's own AI plan.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1" },
   },
   {
     name: "LOKI_INJECT_PICKUP_SECONDS",
@@ -519,7 +538,8 @@ export const FLAGS = [
     kind: "setting",
     owner: "PRD",
     default: "unset: no private PRDs are read",
-    changes: "The folder private PRDs are read from, one subfolder for each repository.",
+    changes:
+      "The folder private PRDs are read from, one subfolder for each repository. Only the operator's own account reads them.",
     turnedOnBy: "operator",
   },
   {
@@ -738,7 +758,7 @@ export const FLAGS = [
     owner: "Accounts",
     default: "off",
     changes:
-      "Lets new people create an account; off means only someone the operator invited can join. Only the exact value true opens it.",
+      "Lets new people create an account; off means only someone the operator invited can join. Only the exact value true opens it. What the owner chose in Business wins over it.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "true" },
@@ -926,3 +946,6 @@ export function flagState(name: string, env: FlagEnv = process.env): FlagState {
   const on = flag.kind === "switch" ? (flag.onWhen ? switchIsOn(flag.onWhen, raw) : false) : null;
   return { name: flag.name, kind: flag.kind, set, on };
 }
+
+/** The sign-ups row: Business has its own switch, so its state is asked of the door. */
+export const SIGNUPS_FLAG = "LOKI_SIGNUPS_OPEN";

@@ -1,7 +1,6 @@
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TerminalOfflineActions } from "../../src/components/terminal/TerminalOfflineActions";
-import { RunnerStatusBanner } from "../../src/components/control/RunnerStatusBanner";
 Object.assign(globalThis, { React });
 /**
  * The way forward from "nothing is running this work", per account.
@@ -63,25 +62,6 @@ check("…not while the cloud is merely down", !downloadIsTheWayForward("wait-fo
 check("…not before we know", !downloadIsTheWayForward("unknown"));
 
 for (const cloud of ["unknown", "online", "offline", "private"] as const) {
-  const banner = renderToStaticMarkup(
-    createElement(RunnerStatusBanner, {
-      runnerNeverSeen: true,
-      runnerOffline: false,
-      runnerLastPushedAt: null,
-      cloud,
-    }),
-  );
-  check(
-    // Home shows a never-connected private builder as ONE row that names the
-    // desktop app and opens the full setup; nobody else is told to install.
-    `banner ${cloud}: the desktop app only for private access`,
-    banner.includes("desktop app") === (cloud === "private"),
-  );
-  if (cloud === "unknown")
-    check(
-      "unknown banner checks connection without install guidance",
-      !banner.includes("/download"),
-    );
   const actions = renderToStaticMarkup(
     createElement(TerminalOfflineActions, {
       source: "machine",

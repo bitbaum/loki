@@ -158,14 +158,19 @@ export async function getPubliclyListedProjects(): Promise<UserProject[]> {
 export type ShowcaseProject = UserProject & {
   /** Who built it. Null only when the account has neither handle nor name —
    *  the surface then shows no byline rather than inventing one. */
-  owner: { username: string | null; name: string | null };
+  owner: { username: string | null; name: string | null; profilePublic: boolean };
 };
 
 export async function getShowcaseProjects(limit = SHOWCASE_LIMIT): Promise<ShowcaseProject[]> {
   // Joined, not fetched per row: four hero rows would otherwise be four extra
   // round trips on the busiest uncached page in the product.
   const rows = await db
-    .select({ project: userProjects, username: users.username, name: users.name })
+    .select({
+      project: userProjects,
+      username: users.username,
+      name: users.name,
+      profilePublic: users.profilePublic,
+    })
     .from(userProjects)
     .innerJoin(users, eq(users.id, userProjects.userId))
     .where(PUBLIC_SHOWCASE_WHERE)
@@ -174,7 +179,10 @@ export async function getShowcaseProjects(limit = SHOWCASE_LIMIT): Promise<Showc
   return withoutPrivateClientWork(
     rows
       .filter((r) => !isPublicTestArtifact(r.project.name))
-      .map((r) => ({ ...r.project, owner: { username: r.username, name: r.name } })),
+      .map((r) => ({
+        ...r.project,
+        owner: { username: r.username, name: r.name, profilePublic: r.profilePublic },
+      })),
   );
 }
 

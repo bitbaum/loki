@@ -62,8 +62,9 @@ export function NeedsYouCard({
           const first = group.events[0]!;
           const many = group.events.length > 1;
           const projects = [...new Set(group.events.map((e) => titleOf(e.projectKey)))];
-          const title = projects.join(", ");
-          const secondary = `${many ? `${group.events.length} runs · ` : ""}${plainFailure(first)}`;
+          // What happened leads: on a phone a list of projects was cut before it.
+          const title = plainFailure(first).replace(/\.$/, "");
+          const secondary = `${many ? `${group.events.length} runs · ` : ""}${projects.join(", ")}`;
           return (
             <NeedsYouRow
               key={first.id}

@@ -11,12 +11,24 @@ import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
 import { aiToolsOnPage } from "@/lib/prd/visuals";
 import { handoverPlan } from "@/lib/prd/handover";
-import { buildingNow, heldNow } from "@/lib/prd/at-a-glance";
+import { buildingNow, heldNow, sessionHref } from "@/lib/prd/at-a-glance";
+import { builtLine } from "@/lib/prd/progress";
+import { findCited } from "@/lib/prd/sections";
+import { formatViewerDateTime } from "@/lib/dates";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { PrdAsk } from "./PrdAsk";
 import { PrdAtAGlance } from "./PrdAtAGlance";
+import { PrdHandover } from "./PrdHandover";
 import { PrdVisuals } from "./PrdVisuals";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
-import { PrdSessionControls } from "./PrdSessionControls";
+import { PrdPauseAll, PrdSessionControls } from "./PrdSessionControls";
+import { PrdProposals } from "./PrdProposals";
+import { PrdShipped } from "./PrdShipped";
+import { PrdSuggestions } from "./PrdSuggestions";
+import { PRD_WORDS_MAX } from "@/lib/prd/create";
+import { acceptWords, suggestionKey } from "@/lib/prd/suggestions";
+import { PrdVersions } from "./PrdVersions";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
@@ -37,10 +49,10 @@ const ItemScreen = dynamic(
 );
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
-import { ADDED_ITEM_BRIEF, CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
+import { itemBrief } from "@/lib/prd/item-brief";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
-import { AddItem, ItemArrange, ItemOrder, PrdOwnChanges } from "./PrdOwnChanges";
+import { AddItem, ItemArrange, ItemOrder } from "./PrdOwnChanges";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -49,7 +61,11 @@ type PrdStart = {
   version: string | null;
   versionWhen: string | null;
   walkSet: string | null;
+  keptPrivate?: boolean;
 };
+
+const isBuilt = (status: PrdPageItem["status"]) =>
+  status === "built" || status === "verified" || status === "live";
 
 const FILTERS: PrdFilter[] = ["all", "open", "needs-proof", "held"];
 
@@ -100,7 +116,7 @@ function SessionReport({
         </span>
         <span className="ui-prd-report-meta">
           {[
-            report.tab,
+            report.title ?? report.tab,
             report.aiTool,
             ago ? copy.wrote(ago) : copy.neverWrote,
             report.state === "held" ? report.heldReason : null,
@@ -132,20 +148,14 @@ function SessionReport({
       {/* Watch, a note, ask it to stop: the same on a phone and a computer,
           wherever the session runs (redesign PRD 0A.5). */}
       {control && canControl(report.state) && (
-        <PrdSessionControls tab={report.tab} paused={paused} />
+        <PrdSessionControls
+          tab={report.tab}
+          href={sessionHref(report)}
+          paused={paused}
+          canPause={Boolean(report.builds)}
+        />
       )}
     </div>
-  );
-}
-
-function VersionLine({ change }: { change: PrdPageData["changes"][number] }) {
-  return (
-    <p className="ui-prd-sheet-text">
-      <strong className="font-medium text-text-primary">
-        {change.version} · {change.when}
-      </strong>{" "}
-      {change.text}
-    </p>
   );
 }
 
@@ -179,15 +189,15 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           versionWhen: start.versionWhen,
           item,
           walkSet: start.walkSet,
-          brief: [
-            brief,
-            item.added ? ADDED_ITEM_BRIEF : item.yourChanges?.length ? CHANGED_ITEM_BRIEF : "",
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
+          keptPrivate: start.keptPrivate,
+          brief: [brief, itemBrief(item, start.keptPrivate)].filter(Boolean).join("\n\n"),
         }),
         title: prdItemSessionTitle(item),
-        prd: { slug: start.slug, item: item.id },
+        prd: {
+          slug: start.slug,
+          item: item.id,
+          ...(start.version ? { version: start.version } : {}),
+        },
       });
       const body = (await res.json().catch(() => null)) as {
         openUrl?: string;
@@ -216,10 +226,10 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
       <WorkNotes project={start.slug} item={item.id} title={item.title} select={setBrief} />
       {brief && (
         <section>
-          <h3>Included in this request</h3>
+          <h3>{copy.included}</h3>
           <p className="whitespace-pre-wrap break-words">{brief}</p>
           <button className="ui-btn-secondary" onClick={() => setBrief("")}>
-            Remove note
+            {copy.removeNote}
           </button>
         </section>
       )}
@@ -236,7 +246,11 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
         onClick={() => void begin()}
         disabled={state.kind === "starting"}
       >
-        {state.kind === "starting" ? copy.starting : copy.button}
+        {state.kind === "starting"
+          ? copy.starting
+          : item.session?.disconnected
+            ? copy.elsewhere
+            : copy.button}
       </button>
       <p className="ui-prd-note">{copy.means}</p>
       {state.kind === "failed" && (
@@ -257,6 +271,7 @@ function ItemSheet({
   screenOf,
   onChanged,
   onRead,
+  sections,
 }: {
   item: PrdPageItem;
   /** Where it stands in its phase, for Move up and Move down. */
@@ -268,13 +283,16 @@ function ItemSheet({
   /** Reload the PRD after the item was changed by a comment. */
   onChanged?: () => void;
   /** Read the PRD at the section the item is written in. */
-  onRead: (section: number) => void;
+  onRead: (section: number, part?: string) => void;
+  /** The PRD's sections, for opening the ones the item cites. */
+  sections: PrdPageData["sections"];
   /** Where the item's screen is read from: the project and the PRD's slug. */
   screenOf: { projectId: string; slug: string } | null;
 }) {
   const copy = PRD_COPY.item;
   const facts: Array<[string, string | null]> = [
-    [copy.needs, item.sections.length > 0 ? item.sections.join(", ") : null],
+    // A phase is on the heading; "next (right after R85)" says more than "Next".
+    [copy.when, /^\d+$/.test(item.phase) ? null : item.phase],
     [copy.mockups, item.mockups],
     [copy.tests, item.tests],
     [copy.stop, item.stop],
@@ -342,10 +360,10 @@ function ItemSheet({
             />
           </section>
         )}
-        {start && !prdItemCanStart(item.status) && (
+        {start && !prdItemCanStart(item.status, item.session?.disconnected) && (
           <WorkNotes key={item.id} project={start.slug} item={item.id} title={item.title} />
         )}
-        {start && prdItemCanStart(item.status) && (
+        {start && prdItemCanStart(item.status, item.session?.disconnected) && (
           <section>
             <StartItem key={item.id} item={item} start={start} />
           </section>
@@ -354,8 +372,19 @@ function ItemSheet({
           <section>
             <h3 className="ui-prd-sheet-heading">{copy.session}</h3>
             <p className="ui-prd-sheet-text">
-              {[session.aiTool, session.model, session.machine].filter(Boolean).join(" · ")}
+              {[
+                session.title,
+                session.aiTool,
+                session.model,
+                session.machine,
+                session.step ? PRD_COPY.glance.step(session.step) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
+            <Link href={sessionHref(session)} className="ui-btn-secondary min-h-11 self-start">
+              {PRD_COPY.glance.openSession}
+            </Link>
           </section>
         )}
         <section>
@@ -369,6 +398,29 @@ function ItemSheet({
           )}
         </section>
         <dl className="ui-prd-facts">
+          {item.sections.length > 0 && (
+            <div className="ui-prd-fact">
+              <dt>{copy.needs}</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                {item.sections.map((cited, i) => {
+                  const at = screenOf ? findCited(sections, cited) : null;
+                  return at ? (
+                    <button
+                      key={i}
+                      type="button"
+                      className="ui-btn-secondary min-h-11"
+                      aria-label={copy.readSection(cited)}
+                      onClick={() => onRead(at.section, at.part)}
+                    >
+                      {cited}
+                    </button>
+                  ) : (
+                    <span key={i}>{cited}</span>
+                  );
+                })}
+              </dd>
+            </div>
+          )}
           {facts
             .filter((fact): fact is [string, string] => fact[1] !== null)
             .map(([label, value]) => (
@@ -380,6 +432,7 @@ function ItemSheet({
               </div>
             ))}
         </dl>
+        {screenOf && <PrdAsk projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />}
       </div>
     </DetailSheet>
   );
@@ -418,10 +471,19 @@ export function PrdView({
   const [tool, setTool] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   // The PRD to read, open at one of its sections; null: closed.
-  const [reading, setReading] = useState<{ section?: number } | null>(null);
+  const [reading, setReading] = useState<{
+    section?: number;
+    part?: string;
+    version?: string;
+  } | null>(null);
   const [ringFull, setRingFull] = useState(false);
   // Changing the PRD: for the whole of it, or the section being read (R5.7).
-  const [changing, setChanging] = useState<{ section: string | null; words?: string } | null>(null);
+  const [changing, setChanging] = useState<{
+    section: string | null;
+    words?: string;
+    /** The build's suggestion this change accepts. */
+    suggestion?: string;
+  } | null>(null);
   const [adding, setAdding] = useState(false);
   const canEdit = Boolean(projectId && startIn && onChanged);
 
@@ -441,8 +503,13 @@ export function PrdView({
   );
   const next = data.queue.find((q) => q.id === data.nextItemId) ?? null;
   const build = items.filter((i) => i.track === "build").length;
-  const building = useMemo(() => buildingNow(items, Date.parse(data.readAt)), [items, data.readAt]);
+  const building = useMemo(
+    () => buildingNow(items, Date.parse(data.readAt), data.version),
+    [items, data.readAt, data.version],
+  );
   const held = useMemo(() => heldNow(items), [items]);
+  const timeZone = useSessionTimeZone();
+  const built = data.counts.built + data.counts.verified + data.counts.live;
   const nothingBuilt = data.counts["not-started"] === data.counts.total;
 
   return (
@@ -454,18 +521,29 @@ export function PrdView({
             <span className="ui-prd-version">
               {/* The date with its time: a PRD can change several times in an
                   evening, and the time is what tells two versions apart. */}
-              {[PRD_COPY.version(data.version), data.versionWhen].filter(Boolean).join(" · ")}
+              {[
+                PRD_COPY.version(data.version),
+                data.versionWhen,
+                data.fileChangedAt
+                  ? PRD_COPY.fileChanged(formatViewerDateTime(data.fileChangedAt, timeZone))
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </div>
         <p className="ui-prd-sub">
           {[
-            PRD_COPY.readFrom(data.file),
+            PRD_COPY.readFrom(Boolean(data.private)),
             PRD_COPY.count.summary(build, items.length - build),
             nothingBuilt
               ? PRD_COPY.count.nothingBuilt
-              : PRD_COPY.count.ofVerified(data.verified, data.counts.total),
-          ].join(" · ")}
+              : builtLine({ built, verified: data.verified, total: data.counts.total }),
+            nothingBuilt ? null : `${Math.round((built / data.counts.total) * 100)}%`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         <div className="flex flex-wrap gap-2">
           {projectId && data.sections.length > 0 && (
@@ -504,9 +582,11 @@ export function PrdView({
           slug={data.slug}
           sections={data.sections}
           startAt={reading.section}
+          part={reading.part}
+          version={reading.version}
           onClose={() => setReading(null)}
           onChange={
-            startIn
+            startIn && !reading.version
               ? (section) => {
                   setReading(null);
                   setChanging({ section });
@@ -525,7 +605,21 @@ export function PrdView({
           }}
           tab={startIn}
           batchBranch={data.batchBranch}
+          keptPrivate={Boolean(data.private)}
           startWords={changing.words}
+          onSent={
+            changing.suggestion && projectId
+              ? () =>
+                  void postJson(`/api/v1/projects/${projectId}/prd/suggestions`, {
+                    slug: data.slug,
+                    key: changing.suggestion,
+                    answer: "accepted",
+                  }).then(
+                    () => onChanged?.(),
+                    () => undefined,
+                  )
+              : undefined
+          }
           onClose={() => setChanging(null)}
         />
       )}
@@ -581,13 +675,41 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
+          {startIn && projectId && (
+            <PrdProposals projectId={projectId} slug={data.slug} onChanged={onChanged} />
+          )}
+          {data.handover && projectId && (
+            <PrdHandover
+              projectId={projectId}
+              slug={data.slug}
+              version={data.version}
+              handover={data.handover}
+              tab={startIn}
+              canStart={next !== null}
+              onChanged={onChanged}
+            />
+          )}
           <PrdAtAGlance
             building={building}
+            version={data.version}
             held={held}
             next={next}
             queue={data.queue}
             onOpen={setOpenId}
+            pauseAll={
+              startIn && building.some((b) => b.marked) ? (
+                <PrdPauseAll
+                  slug={data.slug}
+                  project={startIn}
+                  paused={false}
+                  onChanged={onChanged}
+                />
+              ) : startIn && items.some((i) => i.session?.heldReason === PAUSED_BY_OWNER) ? (
+                <PrdPauseAll slug={data.slug} project={startIn} paused onChanged={onChanged} />
+              ) : null
+            }
           />
+          {projectId && <PrdAsk projectId={projectId} slug={data.slug} />}
           {building.length === 0 && held.length === 0 && !next && (
             <p className="ui-prd-card ui-prd-note">
               {data.queue.length > 0 ? PRD_COPY.allWait : PRD_COPY.nothingNext}
@@ -626,48 +748,16 @@ export function PrdView({
             </section>
           )}
 
-          {(data.changes.length > 0 || data.buildVersion || data.own?.length) && (
-            <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.versions.title}>
-              <h3 className="ui-prd-kicker">{PRD_COPY.versions.title}</h3>
-              {/* Whether the build has read the PRD as it is now. A PRD may
-                  change while a build runs; a build that has not caught up
-                  is building from an older text. */}
-              {data.buildVersion && (
-                <p
-                  className={cn(
-                    "ui-prd-sheet-text",
-                    !data.buildVersion.caughtUp && "text-status-warning",
-                  )}
-                  role="status"
-                >
-                  {data.buildVersion.text}
-                </p>
-              )}
-              {data.own?.length && projectId && onChanged ? (
-                <PrdOwnChanges
-                  projectId={projectId}
-                  slug={data.slug}
-                  changes={data.own}
-                  forFile={startIn ? (data.ownForFile ?? null) : null}
-                  onChanged={onChanged}
-                  onWrite={() => setChanging({ section: null, words: data.ownForFile?.words })}
-                />
-              ) : null}
-              {data.changes.length > 0 && (
-                <>
-                  <VersionLine change={data.changes[0]} />
-                  {data.changes.length > 1 && (
-                    <details className="ui-prd-report-more">
-                      <summary>{PRD_COPY.versions.all(data.changes.length)}</summary>
-                      {data.changes.slice(1).map((change) => (
-                        <VersionLine key={change.version} change={change} />
-                      ))}
-                    </details>
-                  )}
-                </>
-              )}
-            </section>
-          )}
+          {data.shipped && <PrdShipped shipped={data.shipped} />}
+
+          <PrdVersions
+            data={data}
+            projectId={projectId}
+            canWrite={Boolean(startIn)}
+            onChanged={onChanged}
+            onWrite={() => setChanging({ section: null, words: data.ownForFile?.words })}
+            onRead={(version) => setReading({ version })}
+          />
 
           {data.statusLists.map((list) => (
             <section
@@ -686,34 +776,24 @@ export function PrdView({
             </section>
           ))}
 
-          {/* What the build suggests the PRD should say (9A.3). The owner
-              decides; nothing here changes the PRD. */}
-          {data.statusLists
-            .filter((list) => (list.suggestions?.length ?? 0) > 0)
-            .map((list) => (
-              <section
-                key={`suggestions:${list.branch}:${list.set}`}
-                className="ui-prd-card ui-prd-reports"
-                aria-label={PRD_COPY.suggestions.title(list.suggestions!.length)}
-              >
-                <h3 className="ui-prd-kicker">
-                  {PRD_COPY.suggestions.title(list.suggestions!.length)}
-                </h3>
-                <p className="ui-prd-note">
-                  {PRD_COPY.suggestions.rule} {PRD_COPY.suggestions.from(list.branch)}.
-                </p>
-                <ol className="ui-prd-suggestions">
-                  {list.suggestions!.map((s) => (
-                    <li key={s.n}>
-                      <details>
-                        <summary>{s.title}</summary>
-                        <p className="ui-prd-sheet-text">{s.text}</p>
-                      </details>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            ))}
+          {data.statusLists.map((list) => (
+            <PrdSuggestions
+              key={`suggestions:${list.branch}:${list.set}`}
+              list={list}
+              projectId={projectId}
+              slug={data.slug}
+              onAccept={
+                startIn
+                  ? (s) =>
+                      setChanging({
+                        section: null,
+                        words: acceptWords(s, PRD_WORDS_MAX),
+                        suggestion: suggestionKey(s),
+                      })
+                  : null
+              }
+            />
+          ))}
 
           <PrdVisuals data={data} items={items} onSelect={setOpenId} />
 
@@ -786,7 +866,11 @@ export function PrdView({
                   <div className="ui-prd-phase">
                     <span>{phase.label}</span>
                     <span className="ui-prd-phase-count">
-                      {PRD_COPY.count.ofVerified(phase.verified, phase.items.length)}
+                      {builtLine({
+                        built: phase.items.filter((i) => isBuilt(i.status)).length,
+                        verified: phase.verified,
+                        total: phase.items.length,
+                      })}
                     </span>
                   </div>
                   <ul>
@@ -868,9 +952,10 @@ export function PrdView({
         <ItemSheet
           screenOf={projectId ? { projectId, slug: data.slug } : null}
           onChanged={onChanged}
-          onRead={(section) => {
+          sections={data.sections}
+          onRead={(section, part) => {
             setOpenId(null);
-            setReading({ section });
+            setReading({ section, part });
           }}
           item={open}
           at={standsAt(data.phases, open.id)}
@@ -883,8 +968,8 @@ export function PrdView({
                   slug: data.slug,
                   version: data.version,
                   versionWhen: data.versionWhen,
-                  // The folder the build keeps its evidence in, when it has one.
-                  walkSet: data.statusLists[0]?.set ?? null,
+                  walkSet: data.walkSet ?? data.statusLists[0]?.set ?? null,
+                  keptPrivate: data.private,
                 }
               : null
           }

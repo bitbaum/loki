@@ -9,6 +9,7 @@
  * exactly like one that stalled. With the mark, the watchdog leaves it alone
  * until its owner says go on.
  */
+import { baseProjectKey } from "@/lib/run-tab";
 import type { PrdBuildMark } from "@/db/schema/orchestration-runs";
 
 export function markPausedByOwner(mark: PrdBuildMark, now: number): PrdBuildMark {
@@ -18,6 +19,21 @@ export function markPausedByOwner(mark: PrdBuildMark, now: number): PrdBuildMark
 
 export function markGoOn(mark: PrdBuildMark): PrdBuildMark {
   return { ...mark, pausedByOwnerAt: null };
+}
+
+type BuildRun<R> = R & { payload: { prdBuild: PrdBuildMark } };
+
+/** Every open build of one project's PRD, among one person's open runs: "Pause the whole build". */
+export function buildRunsOfPrd<R extends { payload: { prdBuild?: PrdBuildMark } | null }>(
+  runs: readonly R[],
+  slug: string,
+  project: string,
+): BuildRun<R>[] {
+  const key = project.trim().toLowerCase();
+  return runs.filter((r): r is BuildRun<R> => {
+    const mark = r.payload?.prdBuild;
+    return mark?.slug === slug && baseProjectKey(mark.tab).toLowerCase() === key;
+  });
 }
 
 /** The open PRD build in a tab, among one person's open runs; null when there is none. */

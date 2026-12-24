@@ -34,6 +34,7 @@ const userRow = {
   image: null,
   username: "g",
   isDefault: false,
+  profilePublic: false,
   privateBuilder: false,
   buildEngine: "own",
   onboardedAt: null,

@@ -56,7 +56,8 @@ export async function POST(req: NextRequest) {
     const payload = {
       title: title ?? defaultTitle(kind, projectName),
       body: body ?? defaultBody(kind, next),
-      url: `/inbox?focus=${encodeURIComponent(tab)}`,
+      // The session that sent it: that is where the person answers.
+      url: `/terminal?tab=${encodeURIComponent(tab)}`,
       tag: `${PUSH_TAG_PREFIX}${tab}`,
     };
 

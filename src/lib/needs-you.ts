@@ -46,6 +46,11 @@ export type NeedsYouProject = {
   fullReason?: string;
   /** A security hole or a site that is down: act before anything else. */
   urgent?: boolean;
+  /** When it became so, ISO. Null when nothing recorded it. */
+  since?: string | null;
+  /** Set when its AGENT is blocked: the catalogue name of the work, which a
+   *  failed run or a waiting session of the same project already covers. */
+  blockedWork?: string;
 };
 
 /**
@@ -84,6 +89,12 @@ export type NeedsYouAlert = {
   urgent: boolean;
   /** A session that went quiet, which the Inbox can nudge or unstick. */
   stall?: StalledSession;
+  /** What it is about, so another line about the same thing replaces it. */
+  about?: string[];
+  /** The project it names, as its producer recorded it. */
+  projectKey?: string;
+  /** Work running for nothing: the one press that ends it (lib/waste). */
+  press?: { go: string; going: string };
 };
 
 export type NeedsYouInputs = {

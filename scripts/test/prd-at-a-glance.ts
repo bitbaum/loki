@@ -88,10 +88,10 @@ assert.deepEqual(
 );
 
 assert.equal(planName("corner-shop"), "Corner shop");
-const plan = { slug: "a", title: null, version: "v5.32", verified: 12, total: 138 };
+const plan = { slug: "a", title: null, version: "v5.32", built: 40, verified: 12, total: 138 };
 assert.equal(
   planLine({ ...plan, inProgress: 3, held: 0 }),
-  "v5.32 · 12 of 138 verified · 3 in progress",
+  "v5.32 · 40 built, 12 verified of 138 · 3 in progress",
 );
 assert.equal(
   planLine({ ...plan, version: null, total: 0, inProgress: 0, held: 0 }),

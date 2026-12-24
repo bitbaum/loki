@@ -90,6 +90,11 @@ export const WAITLIST_COPY = {
   confirmedTitle: "You're on the list",
   confirmedBody:
     "We'll email you when sign-up reopens. Until then, that's the only email you'll get.",
+  /** On the landing, for a browser that already did it (lib/visitor-memory). */
+  askedBody: "Click the link we sent you, and you're on the list.",
+  otherEmail: "Use another email",
+  welcomeBack: "Welcome back",
+  welcomeBackBody: "Sign in to go on where you stopped.",
   confirmFailedTitle: "This link no longer works",
   confirmFailedBody:
     "It may have expired, or the address was deleted from the waitlist. You can join again in a few seconds.",

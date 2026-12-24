@@ -4,11 +4,10 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { NAV } from "@/config/navigation";
 import { useFetch } from "@/hooks/use-fetch";
-import { usePoll } from "@/hooks/use-poll";
+import { useInbox } from "@/hooks/use-inbox-count";
 import { useStatus } from "@/hooks/use-status";
 import { shortTimeAgo } from "@/lib/dates";
 import { INBOX_GROUPS } from "@/lib/inbox/list";
-import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { nextAction } from "@/lib/loki/next-action";
 import { prdLine, prdPercent, type ProjectProgress } from "@/lib/prd/progress";
 import { projectTitle } from "@/lib/project-display";
@@ -44,7 +43,7 @@ const localClock = (ms: number) =>
  */
 export function StartToday({ dayLabel }: { dayLabel: string }) {
   const { status, loading: statusLoading } = useStatus();
-  const inboxRead = usePoll<{ inbox: LoadedInbox }>("/api/v1/inbox", 60_000);
+  const inboxRead = useInbox();
   const progress = useFetch<{ projects: ProjectProgress[]; total: number }>(
     "/api/v1/projects/progress",
     { timeoutMs: 20_000 },
@@ -53,7 +52,7 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
   const work = workNow(status);
   // What holds you up first, then what works, then what waits its turn.
   const now = [...work.waiting, ...work.silent, ...work.working, ...work.queued];
-  const inbox = inboxRead.data?.inbox;
+  const { inbox } = inboxRead;
   const decisions = inbox ? [...inbox.recent.flatMap((g) => g.rows), ...inbox.older] : [];
   const projects = progress.data?.projects ?? null;
   const asking = [...work.waiting, ...work.silent].find((e) => e.tab !== null);

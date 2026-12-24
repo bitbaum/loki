@@ -15,9 +15,9 @@ export const ocBillingGrants = pgTable(
   "oc_billing_grants",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    /** Null once the account is deleted: the payment stays on record without
+     *  its person (lib/account/deletion, PAYMENT_RECORDS_KEPT_YEARS). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     /** OC-side settlement id (payment/order id). Idempotency SSOT. */
     externalId: text("external_id").notNull().unique(),
     plan: text("plan").$type<Plan>().notNull(),

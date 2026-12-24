@@ -5,7 +5,8 @@
  * Pure: read from the page's items and the time the evidence was read.
  */
 import { WORKING_WINDOW_MS } from "@/lib/status/model";
-import { terminalHref } from "@/lib/dispatch-card";
+import { sessionOpenUrl } from "@/lib/dispatch-card";
+import { builtLine } from "./progress";
 import type { PrdPageItem } from "./page-data";
 import type { PrdSession } from "./status";
 
@@ -15,13 +16,23 @@ export type BuildingNow = {
   id: string;
   title: string;
   state: BuildingState;
-  /** "Claude Code · opus · Loki Cloud". */
+  /** "Shop checkout · Claude Code · opus · Loki Cloud". */
   who: string;
   /** When it last reported, ISO; null when it never did. */
   since: string | null;
   /** Its own terminal. */
   href: string;
+  /** It was started from an older version than the PRD has now (R5.8). */
+  startedFrom: string | null;
+  /** Started from this page, so the whole build can be paused. */
+  marked: boolean;
 };
+
+/** The session's own terminal, on the machine that holds it. */
+export function sessionHref(s: Pick<PrdSession, "tab" | "channel" | "runId">): string {
+  const url = new URL(sessionOpenUrl(s.tab, s.channel ?? null, s.runId ?? null), "http://loki");
+  return `${url.pathname}${url.search}`;
+}
 
 type Item = Pick<PrdPageItem, "id" | "title" | "status" | "session" | "reason">;
 
@@ -37,7 +48,12 @@ export function buildingState(session: PrdSession, now: number): BuildingState {
 
 const ORDER: Record<BuildingState, number> = { working: 0, open: 1, stalled: 2, disconnected: 3 };
 
-export function buildingNow(items: readonly Item[], now: number): BuildingNow[] {
+export function buildingNow(
+  items: readonly Item[],
+  now: number,
+  /** The PRD's version now. */
+  version: string | null = null,
+): BuildingNow[] {
   return items
     .flatMap((item) => {
       const s = item.session;
@@ -47,9 +63,19 @@ export function buildingNow(items: readonly Item[], now: number): BuildingNow[] 
           id: item.id,
           title: item.title,
           state: buildingState(s, now),
-          who: [s.aiTool, s.model, s.machine].filter(Boolean).join(" · "),
+          who: [
+            // The page starts a session under its item's name; that is above it.
+            s.title && !s.title.startsWith(item.id) ? s.title : null,
+            s.aiTool,
+            s.model,
+            s.machine,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           since: s.lastProgressAt,
-          href: terminalHref(s.tab, null),
+          href: sessionHref(s),
+          startedFrom: s.version && version && s.version !== version ? s.version : null,
+          marked: Boolean(s.plan),
         },
       ];
     })
@@ -72,6 +98,7 @@ export type PrdPlanSummary = {
   slug: string;
   title: string | null;
   version: string | null;
+  built: number;
   verified: number;
   total: number;
   inProgress: number;
@@ -82,11 +109,11 @@ export function planName(slug: string, title?: string | null): string {
   return title ?? slug.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase());
 }
 
-/** "v5.32 · 12 of 138 verified · 3 in progress · 1 held". */
+/** "v5.32 · 40 built, 12 verified of 138 · 3 in progress · 1 held". */
 export function planLine(plan: PrdPlanSummary): string {
   return [
     plan.version ? `v${plan.version.replace(/^v/i, "")}` : null,
-    plan.total > 0 ? `${plan.verified} of ${plan.total} verified` : "no items yet",
+    plan.total > 0 ? builtLine(plan) : "no items yet",
     plan.inProgress > 0 ? `${plan.inProgress} in progress` : null,
     plan.held > 0 ? `${plan.held} held` : null,
   ]

@@ -40,6 +40,7 @@
  * serve, is refused. When the config cannot be read, nothing is allowed.
  */
 import {
+  HostUnresolved,
   LOCAL_NAME,
   assertPublicHost,
   guardedDispatcher,
@@ -136,7 +137,10 @@ export function targetOf(url: URL): ConnectTarget {
   };
 }
 
-export type PublicUrlVerdict = { ok: true; url: URL } | { ok: false; reason: string };
+export type PublicUrlVerdict =
+  | { ok: true; url: URL }
+  /** `unresolved`: the name has no address, so there was nothing to refuse. */
+  | { ok: false; reason: string; unresolved?: boolean };
 
 function effectivePort(url: URL): number {
   if (url.port) return Number(url.port);
@@ -196,7 +200,11 @@ export async function vetPublicUrl(
     try {
       await assertPublicHost(host, deps.lookup, judgePublicAnswers, targetOf(verdict.url));
     } catch (error) {
-      return { ok: false, reason: (error as Error).message };
+      return {
+        ok: false,
+        reason: (error as Error).message,
+        unresolved: error instanceof HostUnresolved,
+      };
     }
   }
   return verdict;
@@ -218,8 +226,18 @@ export async function publicTransport(url: string, init: RequestInit): Promise<R
   return res as unknown as Response;
 }
 
+/**
+ * Why nothing came back: `guard` when Loki would not connect (so the site was
+ * never asked), `unresolved` when the name has no address, `redirects` when
+ * the site kept sending the request on.
+ */
+export type RefusalKind = "guard" | "unresolved" | "redirects";
+
 export class PublicFetchRefused extends Error {
-  constructor(reason: string) {
+  constructor(
+    reason: string,
+    readonly kind: RefusalKind = "guard",
+  ) {
     super(reason);
     this.name = "PublicFetchRefused";
   }
@@ -240,7 +258,9 @@ export async function fetchPublicUrl(
   let current = input;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const verdict = await vetPublicUrl(current, deps);
-    if (!verdict.ok) throw new PublicFetchRefused(verdict.reason);
+    if (!verdict.ok) {
+      throw new PublicFetchRefused(verdict.reason, verdict.unresolved ? "unresolved" : "guard");
+    }
     const response = await doFetch(verdict.url.toString(), { ...init, redirect: "manual" });
     const location = response.headers.get("location");
     if (!deps.returnRedirects && response.status >= 300 && response.status < 400 && location) {
@@ -250,5 +270,5 @@ export async function fetchPublicUrl(
     }
     return { response, url: verdict.url.toString() };
   }
-  throw new PublicFetchRefused("Too many redirects.");
+  throw new PublicFetchRefused("Too many redirects.", "redirects");
 }

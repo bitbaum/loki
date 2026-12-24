@@ -3,7 +3,9 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import { PRICING_BILLING_NOTE, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
-import { passDaysLeft } from "@/lib/plan-pass";
+import { currentPassNotice, passDaysLeft } from "@/lib/plan-pass";
+import { aiTimeLeft } from "@/lib/plan-notice";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { planCheckoutPath } from "@/lib/plan-reservation";
 import type { Plan } from "@/db/schema/users";
 import { formatViewerDate } from "@/lib/dates";
@@ -32,13 +34,20 @@ export type BillingView = {
   grants: BillingGrantView[];
   /** Bitcoin checkout per priced plan, when the OrangeCat pass exists. */
   payUrls: Partial<Record<Plan, string>>;
+  /** What each paid plan costs now. From the page: a browser has no owner's changes. */
+  prices: { key: Plan; name: string; priceMonthly: number }[];
   /** The plan this person reserved while payments are not open, if any. */
   reservedPlan: Plan | null;
   /** Engine time left on the plan's capped key, as OpenRouter counts it; null without one. */
   engine?: { limitUsd: number; remainingUsd: number; expiresAt: string | null } | null;
 };
 
-const usd = (n: number) => `$${n.toFixed(2)}`;
+/** What a team will see here. Said as not live, never with a made-up figure. */
+const NOT_LIVE_YET = [
+  { title: "Hours on Loki Cloud", secondary: "How long your sessions ran there this month" },
+  { title: "Seats", secondary: "Who is on the plan, and what each may do" },
+  { title: "Shared AI time", secondary: "One amount for the team, with a cap for each person" },
+];
 
 /**
  * What plan you are on, how long it runs, how to buy more, and the record.
@@ -64,6 +73,7 @@ export function BillingSettings({
   planExpiresAt,
   grants,
   payUrls,
+  prices: priced,
   reservedPlan,
   engine = null,
   operator = false,
@@ -73,10 +83,11 @@ export function BillingSettings({
    *  opposite of Settings → Projects, which shows no limit. */
   operator?: boolean;
 }) {
-  const priced = PRICING_PLANS.filter((p) => p.priceMonthly !== null && p.priceMonthly > 0);
   const buyable = priced.filter((p) => payUrls[p.key]);
   const expiry = planExpiresAt ? new Date(planExpiresAt) : null;
   const daysLeft = passDaysLeft(expiry);
+  const notice = operator ? null : currentPassNotice({ plan, planExpiresAt, passes: grants });
+  const time = engine ? aiTimeLeft(engine) : null;
 
   const planLine = (
     <>
@@ -100,20 +111,45 @@ export function BillingSettings({
         <p className="ui-settings-lede">
           {operator ? "You run this Loki. No limits apply." : <>You are on {planLine}</>}
         </p>
-        {engine && (
-          <p className="ui-settings-lede">
-            AI time:{" "}
-            <span className="font-medium text-text-primary">{usd(engine.remainingUsd)}</span> left
-            of {usd(engine.limitUsd)}. It stops there, never past it: the free models and your own
-            keys carry on.
-          </p>
+        {notice && (
+          <div className="ui-callout-warning flex-col" role="status">
+            <p>
+              Your {PLAN_LABEL[notice.plan]} pass {notice.kind === "ending" ? "ends" : "ended"} on{" "}
+              {formatViewerDate(notice.on)}.{" "}
+              {notice.kind === "ending"
+                ? "Then you are on Free, and everything you made stays."
+                : "You are on Free now. Everything you made is still here."}
+            </p>
+            <a
+              href={payUrls[notice.plan] ?? planCheckoutPath(notice.plan)}
+              className="ui-btn-primary min-h-11"
+            >
+              {payUrls[notice.plan] ? "Get another month" : `Reserve ${PLAN_LABEL[notice.plan]}`}
+            </a>
+          </div>
+        )}
+        {time && (
+          <div>
+            <p className="ui-settings-lede">
+              AI time in your pass:{" "}
+              <span className="font-medium text-text-primary">{time.line}</span>
+            </p>
+            <ProgressBar
+              value={time.percent}
+              tone={time.percent <= 10 ? "warning" : "accent"}
+              className="my-2 h-2"
+            />
+            <p className="ui-settings-lede">
+              It stops at zero, never past it. The free models and your own keys carry on.
+            </p>
+          </div>
         )}
         <List aria-label="Your plan">
           <ListRow
             href={OWN_MODEL_SETTINGS_PATH}
             icon={KeyRound}
             title="Use your own key"
-            secondary="A stronger model, paid to the AI company"
+            secondary="A stronger model, paid to the AI company. Loki never charges for it"
             chevron
           />
           {!operator && <ListRow href="/pricing" icon={ListChecks} title="See plans" chevron />}
@@ -169,6 +205,14 @@ export function BillingSettings({
           )}
         </Section>
       )}
+
+      <Section title="For teams">
+        <List aria-label="For teams">
+          {NOT_LIVE_YET.map((row) => (
+            <ListRow key={row.title} {...row} trailing="Not live yet" />
+          ))}
+        </List>
+      </Section>
 
       {grants.length > 0 && (
         <Section title="Passes">

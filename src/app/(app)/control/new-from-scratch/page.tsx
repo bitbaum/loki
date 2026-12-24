@@ -1,26 +1,23 @@
 "use client";
 
-// "Start a new project from scratch" without local runtime.
-// Makes a place for the code (a repository Loki keeps, in the fleet's
-// organisation) + the Loki project record in one shot. No GitHub account is
-// needed; a person who has one can `git clone` it on any machine afterwards.
-//
-// Companion to BootstrapModal which does the full local stack scaffold but
-// only works when the local runner is running.
+// "New project, from scratch": a name and what to build. Loki makes a place
+// for the code and the project, and opens the project, whose page starts the
+// first version. No GitHub account is needed.
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2, GitBranch, Check, Copy } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { NewProjectPage } from "@/components/projects/NewProjectPage";
-import { PageLayout } from "@/components/ui/page-layout";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { Field } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 // The light half only: the starters' file bodies (the fleet starter is ~0.5 MB)
 // must never reach a client bundle.
 import {
   PROVISION_TEMPLATES,
   type ProvisionTemplateId as TemplateId,
 } from "@/config/project-templates";
-import { setDraft } from "@/lib/draft-storage";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 import { PROJECT_BRIEF_MAX } from "@/config/project-brief";
 import { DictationField } from "@bitbaum/chatkit/react";
@@ -28,27 +25,9 @@ import { LOKI_VOICE } from "@/components/composer/voice";
 
 type CreateResponse = {
   ok: boolean;
-  project?: { id: string; name: string };
-  repo?: {
-    name: string;
-    full_name: string;
-    gitUrl: string;
-    sshUrl: string;
-    cloneUrl: string;
-    private: boolean;
-  };
-  template?: TemplateId;
-  templateSeeded?: boolean;
-  infra?: string[];
-  firstTask?: string;
-  cloneCmd?: string;
-  cloneHttpsCmd?: string;
+  project?: { id: string };
   error?: string;
-  detail?: string;
   hasGithub?: boolean;
-  /** False when the repository is private and the person holds no credential
-   *  that opens it — Loki keeps it for them; a link would 404. */
-  viewerCanOpenRepo?: boolean;
 };
 
 /**
@@ -84,19 +63,8 @@ function NewFromScratchForm() {
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [template, setTemplate] = useState<TemplateId>("bare");
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<CreateResponse | null>(null);
   const [error, setError] = useState("");
   const [needsGithub, setNeedsGithub] = useState(false);
-  const [copied, setCopied] = useState<"ssh" | "https" | "task" | null>(null);
-
-  function startBuilding(firstTask: string, projectName: string) {
-    // Prime the project's dispatch box via the same per-tab draft store the
-    // ProjectCard reads on mount (getDraft) — so when the project appears in
-    // Control (once a runner has cloned it), its box is already filled with the
-    // setup task. One less copy-paste; zero new plumbing.
-    setDraft(projectName, firstTask);
-    router.push("/inbox");
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -116,230 +84,22 @@ function NewFromScratchForm() {
           template,
         }),
       });
-      const body = (await res.json()) as CreateResponse;
-      if (!res.ok || !body.ok) {
-        const msg = body.error
-          ? body.detail
-            ? `${body.error} — ${body.detail}`
-            : body.error
-          : `Failed (HTTP ${res.status})`;
-        setError(msg);
+      const body = (await res.json().catch(() => null)) as CreateResponse | null;
+      if (!res.ok || !body?.ok || !body.project) {
+        setError(body?.error ?? "The project was not made. Try again.");
         // No GitHub linked: the fix is one button that returns here, not a
         // sentence naming another page to go and find.
-        setNeedsGithub(body.hasGithub === false);
+        setNeedsGithub(body?.hasGithub === false);
         setSubmitting(false);
         return;
       }
-      setResult(body);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
+      // The project's own page has the next step on it.
+      router.push(`/projects/${body.project.id}`);
+    } catch {
+      setError("Loki could not be reached. Check your connection and try again.");
       setSubmitting(false);
     }
   }
-
-  async function copy(text: string, kind: "ssh" | "https" | "task") {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(kind);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      // ignore
-    }
-  }
-
-  // ── Result view ─────────────────────────────────────────────────────────
-
-  if (result?.ok && result.repo && result.project) {
-    const seededLabel =
-      result.template && result.template !== "bare" && result.templateSeeded
-        ? (PROVISION_TEMPLATES.find((t) => t.id === result.template)?.label ?? null)
-        : null;
-    const infra = result.infra ?? [];
-    const firstTask = result.firstTask ?? "";
-    return (
-      <PageLayout title="Project ready" back={{ href: "/projects", label: "Projects" }}>
-        <div className="space-y-6">
-          <div className="ui-card-shell space-y-5 p-5 sm:p-6">
-            {/* What Loki already did, automatically */}
-            <div>
-              <h2 className="ui-page-subtitle">{result.project.name}</h2>
-              <p className="text-sm text-text-muted mt-1">Loki set these up for you:</p>
-              <ul className="mt-3 space-y-1.5">
-                <li className="flex items-start gap-2 text-sm text-text-secondary">
-                  <Check className="h-4 w-4 mt-0.5 shrink-0 text-status-positive" />
-                  <span>
-                    <GitBranch className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />A{" "}
-                    {result.repo.private ? "private" : "public"} place for the code, kept by Loki
-                    {result.viewerCanOpenRepo === false ? "" : " — "}
-                    {result.viewerCanOpenRepo !== false && (
-                      <a
-                        href={result.repo.gitUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-accent-text underline break-all"
-                      >
-                        {result.repo.full_name}
-                      </a>
-                    )}
-                  </span>
-                </li>
-                {seededLabel && (
-                  <li className="flex items-start gap-2 text-sm text-text-secondary">
-                    <Check className="h-4 w-4 mt-0.5 shrink-0 text-status-positive" />
-                    <span>
-                      <strong>{seededLabel}</strong> starter scaffolded into it
-                    </span>
-                  </li>
-                )}
-                {result.template && result.template !== "bare" && !result.templateSeeded && (
-                  <li className="flex items-start gap-2 text-sm text-status-warning">
-                    <span>
-                      The starter could not be added, so the agent builds from an empty project.
-                    </span>
-                  </li>
-                )}
-                <li className="flex items-start gap-2 text-sm text-text-secondary">
-                  <Check className="h-4 w-4 mt-0.5 shrink-0 text-status-positive" />
-                  <span>Registered as a Loki project (it&apos;s in your Inbox now)</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* The bridge: start building it on autopilot */}
-            <div className="pt-4 border-t border-border-subtle space-y-3">
-              <div>
-                <div className="text-sm font-medium text-text-primary">
-                  Now build it on autopilot
-                </div>
-                <p className="text-sm text-text-muted mt-1">
-                  Dispatch the first task and an agent takes it from scaffold to running — setting
-                  up
-                  {infra.length > 0 ? " " : " everything it needs"}
-                  {infra.length > 0 && (
-                    <span className="inline-flex flex-wrap gap-1.5 align-middle ml-1">
-                      {infra.map((i) => (
-                        <span key={i} className="ui-tag text-xs">
-                          {i}
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                  .
-                </p>
-              </div>
-
-              {firstTask && (
-                <div className="relative">
-                  <div className="text-xs text-text-tertiary mb-1">The agent&apos;s first task</div>
-                  <pre className="ui-card-shell p-3 pr-10 overflow-x-auto whitespace-pre-wrap text-xs text-text-secondary">
-                    <code>{firstTask}</code>
-                  </pre>
-                  <button
-                    type="button"
-                    onClick={() => copy(firstTask, "task")}
-                    className="absolute top-7 right-2 ui-btn-icon"
-                    title="Copy first task"
-                  >
-                    {copied === "task" ? (
-                      <Check className="h-3.5 w-3.5 text-status-positive" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-              )}
-
-              <div className="ui-card-shell p-3 text-xs text-text-muted">
-                The one thing Loki can&apos;t do for you: run code on your machine.{" "}
-                <Link href="/download" className="text-accent-text underline">
-                  Connect Loki Desktop
-                </Link>{" "}
-                on the machine you&apos;ll build from — it fetches the code and runs this task
-                automatically. No runner yet? The task queues until one connects.
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResult(null);
-                    setName("");
-                    setDescription("");
-                  }}
-                  className="ui-btn-ghost"
-                >
-                  Create another
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startBuilding(firstTask, result.project!.name)}
-                  className="ui-btn-primary"
-                >
-                  Open in Inbox
-                </button>
-              </div>
-            </div>
-
-            {/* Escape hatch for local-first builders */}
-            <details className="text-xs text-text-tertiary pt-2 border-t border-border-subtle">
-              <summary className="cursor-pointer">Prefer to set it up by hand?</summary>
-              <div className="mt-3 space-y-3">
-                <div className="relative">
-                  <div className="text-text-muted mb-1">Clone it yourself</div>
-                  <pre className="ui-card-shell p-3 pr-10 overflow-x-auto text-text-secondary">
-                    <code>{result.cloneCmd}</code>
-                  </pre>
-                  <button
-                    type="button"
-                    onClick={() => copy(result.cloneCmd ?? "", "ssh")}
-                    className="absolute top-7 right-2 ui-btn-icon"
-                  >
-                    {copied === "ssh" ? (
-                      <Check className="h-3.5 w-3.5 text-status-positive" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                  <div className="relative mt-2">
-                    <pre className="ui-card-shell p-3 pr-10 overflow-x-auto text-text-secondary">
-                      <code>{result.cloneHttpsCmd}</code>
-                    </pre>
-                    <button
-                      type="button"
-                      onClick={() => copy(result.cloneHttpsCmd ?? "", "https")}
-                      className="absolute top-2 right-2 ui-btn-icon"
-                    >
-                      {copied === "https" ? (
-                        <Check className="h-3.5 w-3.5 text-status-positive" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    href={`cursor://file/${encodeURIComponent("~/dev/" + result.repo.name)}`}
-                    className="ui-btn-secondary text-xs"
-                  >
-                    Open in Cursor
-                  </a>
-                  <a
-                    href={`vscode://file/${encodeURIComponent("~/dev/" + result.repo.name)}`}
-                    className="ui-btn-secondary text-xs"
-                  >
-                    Open in VS Code
-                  </a>
-                </div>
-              </div>
-            </details>
-          </div>
-        </div>
-      </PageLayout>
-    );
-  }
-
-  // ── Form view ───────────────────────────────────────────────────────────
 
   return (
     <NewProjectPage
@@ -352,24 +112,24 @@ function NewFromScratchForm() {
       ]}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">Project name</label>
+        <Field label="Project name" required>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="catsitting-marketplace"
+            aria-label="Project name"
             autoFocus
             required
             maxLength={80}
             className="ui-input w-full"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">
-            What do you want to build?
-          </label>
+        <Field
+          label="What do you want to build?"
+          hint="In your own words. Loki uses this to choose how to build it and to make the first version."
+        >
           <DictationField
             value={description}
             onValueChange={setDescription}
@@ -380,79 +140,43 @@ function NewFromScratchForm() {
             className="w-full"
             voice={LOKI_VOICE}
           />
-          <p className="text-xs text-text-tertiary mt-1">
-            In your own words. Loki uses this to choose how to build it and to make the first
-            version.
-          </p>
-        </div>
+        </Field>
 
-        {/* Advanced — collapsed by default so a non-technical user never has to
-                choose a stack. Defaults: private repo + agent picks the stack. */}
-        <details className="ui-card-shell px-3 py-2">
-          <summary className="cursor-pointer text-sm font-medium text-text-secondary">
-            Advanced — choose the starter and who can see the code
+        {/* Closed: nobody has to choose a starter. The defaults are a private
+            place for the code, and Loki picks what fits. */}
+        <details>
+          <summary className="ui-link-muted min-h-11 cursor-pointer content-center">
+            More choices
           </summary>
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="text-sm font-medium text-text-primary mb-1">Visibility</div>
-              <div className="flex gap-2">
-                <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="private"
-                    checked={visibility === "private"}
-                    onChange={() => setVisibility("private")}
-                  />
-                  <div>
-                    <div className="text-sm font-medium">Private</div>
-                    <div className="text-xs text-text-muted">Only you can see the code.</div>
-                  </div>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="public"
-                    checked={visibility === "public"}
-                    onChange={() => setVisibility("public")}
-                  />
-                  <div>
-                    <div className="text-sm font-medium">Public</div>
-                    <div className="text-xs text-text-muted">Anyone can find and read it.</div>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-sm font-medium text-text-primary mb-1">Starter</div>
-              <p className="text-xs text-text-tertiary mb-2">
-                Leave on <strong>Let Loki choose</strong> (recommended) and Loki picks what fits
-                your idea.
-              </p>
-              <div className="space-y-2">
-                {PROVISION_TEMPLATES.map((t) => (
-                  <label
-                    key={t.id}
-                    className="flex items-start gap-2 cursor-pointer ui-card-shell p-3"
-                  >
-                    <input
-                      type="radio"
-                      name="template"
-                      value={t.id}
-                      checked={template === t.id}
-                      onChange={() => setTemplate(t.id)}
-                      className="mt-1"
-                    />
-                    <div>
-                      <div className="text-sm font-medium">{t.label}</div>
-                      <div className="text-xs text-text-muted">{t.description}</div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            </div>
+          <div className="mt-2 space-y-4">
+            <Field label="Who can see the code">
+              <Segmented
+                label="Who can see the code"
+                options={[
+                  { id: "private", label: "Only you" },
+                  { id: "public", label: "Anyone" },
+                ]}
+                value={visibility}
+                onChange={(id) => setVisibility(id === "public" ? "public" : "private")}
+              />
+            </Field>
+            <Field
+              label="Start from"
+              hint={PROVISION_TEMPLATES.find((t) => t.id === template)?.description}
+            >
+              <ChoiceMenu<TemplateId>
+                label="Start from"
+                bare
+                align="start"
+                value={template}
+                options={PROVISION_TEMPLATES.map((t) => ({
+                  value: t.id,
+                  label: t.label,
+                  hint: t.description,
+                }))}
+                onChange={setTemplate}
+              />
+            </Field>
           </div>
         </details>
 
@@ -466,7 +190,7 @@ function NewFromScratchForm() {
         )}
         {needsGithub && <LinkGithubButton callbackUrl="/control/new-from-scratch" />}
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-          <Link href="/inbox" className="ui-btn-ghost">
+          <Link href="/projects" className="ui-btn-ghost">
             Cancel
           </Link>
           <button
@@ -480,7 +204,7 @@ function NewFromScratchForm() {
                 Creating…
               </>
             ) : (
-              <>Create project →</>
+              <>Create project</>
             )}
           </button>
         </div>

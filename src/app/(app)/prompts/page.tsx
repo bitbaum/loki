@@ -9,7 +9,11 @@ import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-prefere
 
 export const metadata = { title: "Prompts" };
 
-export default async function PromptsPage() {
+export default async function PromptsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ template?: string | string[] }>;
+}) {
   const userId = await requirePageUserId();
   const [ownProjects, orgProjects, userPromptRows, prefs] = await Promise.all([
     getProjects(userId),
@@ -30,6 +34,9 @@ export default async function PromptsPage() {
       ...("readonly" in p && p.readonly ? { readonly: true } : {}),
     }))
     .sort((a, b) => a.title.localeCompare(b.title));
+  // A search result or an old link names one prompt: its sheet opens at once.
+  const { template: named } = await searchParams;
+  const opened = PROMPT_TEMPLATES.find((t) => t.id === named || t.agentKey === named);
   // The zone scheduled jobs run in when none is given (api/crons), so the
   // Schedule dialog can say "09:00, Zurich time" and mean it.
   const timeZone = getActiveTimezone(prefs);
@@ -63,6 +70,7 @@ export default async function PromptsPage() {
       projects={projects}
       userPrompts={userPrompts}
       timeZone={timeZone}
+      openedId={opened?.id}
     />
   );
 }

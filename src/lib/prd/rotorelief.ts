@@ -22,19 +22,47 @@ export type Rotorelief = {
   stroke: number;
   /** Radius left free in the centre for the count. */
   hole: number;
+  /** SVG path of the centre spiral. */
+  spiral: string;
 };
 
 const point = (cx: number, cy: number, r: number, angle: number) =>
   `${(cx + r * Math.cos(angle)).toFixed(2)} ${(cy + r * Math.sin(angle)).toFixed(2)}`;
 
+/** More rings than this are too thin to tell apart. */
+const RINGS_MAX = 9;
+
+type RingPhase = { key: string; items: Array<{ id: string; status: PrdStatus }> };
+
+/** A ring per numbered phase, Now, Next and Later; the rest share the last ring. */
+function ringsOf(phases: readonly RingPhase[]): RingPhase[] {
+  const filled = phases.filter((p) => p.items.length > 0);
+  if (filled.length <= RINGS_MAX) return filled;
+  const own = filled.filter((p) => /^(?:\d+|now|next|later)$/.test(p.key)).slice(0, RINGS_MAX - 1);
+  const rest = filled.filter((p) => !own.includes(p)).flatMap((p) => p.items);
+  return [...own, { key: "others", items: rest }];
+}
+
+/** The faint line from the centre to the first ring that makes the disc turn. */
+function spiral(c: number, hole: number): string {
+  const turns = 2.25;
+  const steps = 54;
+  // From half the hole outwards: the count stands in the middle.
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const r = hole * (0.78 + 0.2 * t);
+    return `${i === 0 ? "M" : "L"} ${point(c, c, r, -Math.PI / 2 + t * turns * Math.PI * 2)}`;
+  }).join(" ");
+}
+
 export function rotorelief(
-  phases: Array<{ key: string; items: Array<{ id: string; status: PrdStatus }> }>,
+  phases: readonly RingPhase[],
   options: { size?: number; hole?: number } = {},
 ): Rotorelief {
   const size = options.size ?? 280;
   const hole = options.hole ?? size * 0.2;
   const outer = size / 2 - 2;
-  const rings = phases.filter((p) => p.items.length > 0);
+  const rings = ringsOf(phases);
   const band = rings.length > 0 ? (outer - hole) / rings.length : 0;
   const stroke = Math.max(2, band * 0.62);
   const c = size / 2;
@@ -43,6 +71,7 @@ export function rotorelief(
     size,
     stroke,
     hole,
+    spiral: spiral(c, hole),
     rings: rings.map((phase, ringIndex) => {
       const radius = hole + band * (ringIndex + 0.5);
       const n = phase.items.length;

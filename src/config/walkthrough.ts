@@ -69,8 +69,20 @@ export const WALK_COPY = {
         "no-item": "This piece names no PRD item, so its state is the word in the file.",
         "item-not-in-prd":
           "The PRD has no item with this piece's number, so its state is the word in the file.",
-        "prd-unread": "The PRD could not be read just now, so the state is the word in the file.",
+        "prd-unread": "The PRD could not be read just now, so what is built is not known.",
       },
+    },
+    numbers: {
+      example: "example",
+      heading: "Where the numbers come from",
+      from: (period: string, read: string) => `${period}, read ${read}`,
+    },
+    /** The drawing beside the built page (R954). */
+    built: {
+      heading: "The page as it was built",
+      picture: (title: string, i: number) => `${title}, built, picture ${i}`,
+      none: "No picture of the built page at this width is saved yet.",
+      open: "Open full size",
     },
     undrawn: {
       heading: (n: number) =>
@@ -141,6 +153,8 @@ export const WALK_COPY = {
     why: "Each one leaves this list only when you continue it, park it with a reason, or drop it. Oldest first.",
     branch: "Branch",
     piece: "Drawing you changed",
+    plan: (n: number) =>
+      n === 1 ? "Plan with 1 piece not started" : `Plan with ${n} pieces not started`,
     age: (days: number) => `${days} days`,
     carries: (items: string[]) => `Carries ${items.join(", ")}`,
     maybeMerged:
@@ -159,12 +173,24 @@ export const WALK_COPY = {
     drop: "Drop",
     dropSure: "Drop it",
     dropNote: "Loki records that it is dropped. The branch itself is not deleted.",
+    dropKept: "Loki records that it is dropped. Nothing is deleted.",
     cancel: "Cancel",
     back: "Bring back",
     failed: "That did not go through.",
     parked: (n: number) => `Parked · ${n}`,
     dropped: (n: number) => `Dropped · ${n}`,
     none: (days: number) => `Nothing has been left untouched for ${days} days.`,
+    /** All projects in one list. */
+    everywhere: {
+      title: "Left behind",
+      sub: (days: number) =>
+        `What nobody has touched for ${days} days, on all your projects. Oldest first.`,
+      reading: "Reading your projects. This can take half a minute.",
+      failed: "Your projects could not be read just now.",
+      retry: "Try again",
+      unread: (names: string[]) => `Not read just now: ${names.join(", ")}.`,
+      more: (n: number) => `Show ${n} more`,
+    },
     unreachable: "The project's branches could not be read just now.",
   },
   inItem: {

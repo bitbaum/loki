@@ -55,6 +55,12 @@ export function clearFirstWords(): void {
   }
 }
 
+/** Where a website somebody described gets written: Loki does it on its own
+ *  server, so it needs no repository and no computer. It only prefills. */
+export function firstSiteHref(text: string): string {
+  return `/sites/new?words=${encodeURIComponent(text.trim().slice(0, MAX))}`;
+}
+
 /** Where a carried sentence lands: the new-project form, with the brief
  *  filled in. That form only prefills; nothing is created until its button. */
 export function firstWordsHref(text: string): string {

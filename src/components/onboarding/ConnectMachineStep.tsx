@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Globe, Laptop, Wifi } from "lucide-react";
+import { Globe, Laptop, Wifi } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 
 type Props = {
   saving: boolean;
   onComplete: () => void;
-  onSkip: () => void;
 };
 
 type OnboardingStatus = {
   runnerConnected: boolean;
-  runnerLastPushedAt: string | null;
 };
 
 export function ConnectMachineStep({ saving, onComplete }: Props) {
@@ -45,7 +43,6 @@ export function ConnectMachineStep({ saving, onComplete }: Props) {
         <div className="ui-auth-status-banner">
           <Wifi className="h-4 w-4 shrink-0 text-status-positive" />
           {copy.connectedBanner}
-          {status?.runnerLastPushedAt && <span className="ui-auth-status-meta">· syncing</span>}
         </div>
       )}
 
@@ -58,23 +55,11 @@ export function ConnectMachineStep({ saving, onComplete }: Props) {
         <Link href={copy.desktopPath.href} className="ui-auth-secondary-btn inline-flex gap-2">
           {copy.desktopPath.cta}
         </Link>
-        <p className="text-micro text-text-muted">
+        <p className="text-sm text-text-tertiary">
           Same sign-in as the website. The app keeps agents working in the background while this
           computer is on.
         </p>
       </div>
-
-      {connected && (
-        <button
-          type="button"
-          onClick={onComplete}
-          disabled={saving}
-          className="ui-auth-secondary-btn w-full gap-2"
-        >
-          <Check className="h-4 w-4 text-status-positive" />
-          {copy.finishLabel}
-        </button>
-      )}
     </div>
   );
 }

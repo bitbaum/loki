@@ -1,12 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Cloud, Laptop, Server, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachineServer } from "@/app/api/machines/route";
 import { ComputeMeter } from "./ComputeMeter";
+import { MissingAiTools } from "./MissingAiTools";
 import { WhereFrom } from "@/components/ui/where-from";
 import { healCheckWords } from "@/lib/heal-check";
+import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+
+/** More than this and the machines below it are lost on a phone. */
+const SESSIONS_SHOWN = 5;
 
 export function ComputeMachineCard({
   machine,
@@ -18,15 +24,17 @@ export function ComputeMachineCard({
   restartWaiting?: string[] | null;
   onOpen: () => void;
 }) {
-  const Icon = machine.id === "cloud" ? Cloud : Laptop;
-  const working = machine.sessionRows.filter((s) => s.state === "working").length;
-  const state = !machine.online
-    ? machine.lastSeen
-      ? "Off"
-      : "Never connected"
-    : working
-      ? "Working"
-      : "Online";
+  const [all, setAll] = useState(false);
+  const Icon = machine.id === "cloud" ? Cloud : machine.server ? Server : Laptop;
+  // Reporting with its connection down takes no work: never a green light.
+  const waits = machine.online && !machine.takesWork;
+  // Off says since when: "Off" alone reads the same after a minute and a month.
+  const state = machine.online
+    ? machine.stateLine
+    : machine.lastSeen
+      ? `Off · ${timeAgo(Date.parse(machine.lastSeen))}`
+      : "Never connected";
+  const rows = all ? machine.sessionRows : machine.sessionRows.slice(0, SESSIONS_SHOWN);
   const diskWarn = (machine.diskUsed ?? 0) >= 0.8;
   const action = !machine.online
     ? { label: "Open", onClick: onOpen }
@@ -47,11 +55,14 @@ export function ComputeMachineCard({
         <span
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 text-sm",
-            machine.online ? "text-status-positive" : "text-text-secondary",
+            machine.online && !waits ? "text-status-positive" : "text-text-secondary",
           )}
         >
           <span
-            className={cn("ui-dot", machine.online ? "ui-dot-positive" : "ui-dot-neutral")}
+            className={cn(
+              "ui-dot",
+              waits ? "ui-dot-warning" : machine.online ? "ui-dot-positive" : "ui-dot-neutral",
+            )}
             aria-hidden="true"
           />
           {state}
@@ -97,6 +108,7 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
+      {machine.id === "local" && <MissingAiTools />}
       {machine.healCheck && (
         <div className="ui-mrow-line py-2">
           <span className="ui-mrow-line-label">Self-check</span>
@@ -117,7 +129,7 @@ export function ComputeMachineCard({
         </p>
       )}
       {machine.online &&
-        machine.sessionRows.map((session) => (
+        rows.map((session) => (
           <Link
             key={session.tab}
             href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`}
@@ -145,6 +157,16 @@ export function ComputeMachineCard({
             </span>
           </Link>
         ))}
+      {machine.online && machine.sessionRows.length > SESSIONS_SHOWN && (
+        <button
+          type="button"
+          className="ui-mrow-line min-h-11 w-full text-left text-sm"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? "Show fewer sessions" : `Show all ${machine.sessionRows.length} sessions`}
+        </button>
+      )}
       {(machine.unnamedSessions?.length ?? 0) > 0 && (
         <p className="ui-mrow-line">
           {machine.unnamedSessions!.join(" · ")}. These are not sessions you can open here.

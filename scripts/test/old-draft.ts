@@ -48,7 +48,6 @@ async function main() {
   for (const [file, ask] of [
     ["src/components/loki/Composer.tsx", "age.hold()"],
     ["src/components/terminal/SessionComposer.tsx", "age.hold()"],
-    ["src/components/control/prompt-input.tsx", "age.hold()"],
     ["src/components/terminal/TerminalView.tsx", "oldLineRef.current(keys)"],
   ] as const)
     assert.ok(fs.readFileSync(file, "utf8").includes(ask), `${file} holds an old draft`);

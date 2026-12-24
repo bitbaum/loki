@@ -4,13 +4,16 @@
  */
 import assert from "node:assert/strict";
 import { evidenceWithFleet } from "../../src/lib/routing-outcomes";
-import { profileJob, routeJob, routeNotes, unknownQuota } from "../../src/lib/autopilot-routing";
-import { budgetAdvice } from "../../src/lib/budget-advice";
 import {
-  EMPTY_SWITCH_POLICY,
-  maySwitchAutomatically,
-  toolOnAfterInstall,
-} from "../../src/lib/switch-policy";
+  candidatesFromInventory,
+  profileJob,
+  routeJob,
+  routeNotes,
+  unknownQuota,
+} from "../../src/lib/autopilot-routing";
+import { budgetAdvice } from "../../src/lib/budget-advice";
+import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "../../src/lib/switch-policy";
+import { aiToolsFromSettings } from "../../src/lib/machines/ai-tools-rules";
 import { permissionLevelOf } from "../../src/lib/permission-level";
 import type { Candidate } from "../../src/lib/auto-mode/router";
 
@@ -141,9 +144,38 @@ check("Grok is never chosen automatically", () => {
   assert.match(decision.approvalReason ?? "", /never chosen automatically/);
 });
 
-check("an installer never turns a tool on", () => {
-  assert.equal(toolOnAfterInstall(false), false);
-  assert.equal(toolOnAfterInstall(true), true);
+check("a tool that waits for a choice is off until the person turns it on", () => {
+  assert.ok(!aiToolsFromSettings(null).includes("grok"));
+  assert.ok(!aiToolsFromSettings({ aiTools: { claude: false } }).includes("claude"));
+  assert.ok(aiToolsFromSettings({ aiTools: { grok: true } }).includes("grok"));
+});
+
+check("a tool that is off, or bills by the use, is not chosen", () => {
+  const job = {
+    itemId: "x",
+    text: "routine edit",
+    policy: { ...EMPTY_SWITCH_POLICY, tools: { codex: "automatic" as const } },
+    now: NOW,
+  };
+  const codex = (over: object) =>
+    candidatesFromInventory(
+      [{ id: "codex", installed: true, auth: "login", healthy: true, models: ["gpt-x"], ...over }],
+      "Loki Cloud",
+      NOW,
+    );
+  assert.equal(routeJob({ ...job, candidates: codex({}) }).chosen?.model, "gpt-x");
+  assert.equal(routeJob({ ...job, candidates: codex({}), off: ["codex"] }).chosen, null);
+  const keyed = codex({ auth: "key", authVia: "OPENAI_API_KEY" });
+  assert.equal(keyed[0]?.paidBy, "own_key");
+  assert.equal(routeJob({ ...job, candidates: keyed }).chosen, null);
+  const token = codex({ auth: "key", authVia: "CLAUDE_CODE_OAUTH_TOKEN" });
+  assert.equal(token[0]?.paidBy, "subscription", "a plan's own token is a plan");
+});
+
+check("what bills by the use is never automatic", () => {
+  const policy = { ...EMPTY_SWITCH_POLICY, tools: { codex: "automatic" as const } };
+  assert.equal(maySwitchAutomatically(policy, { tool: "codex" }), true);
+  assert.equal(maySwitchAutomatically(policy, { tool: "codex", billed: true }), false);
 });
 
 check("budget advice uses the real share and reset, and unknown is not plenty", () => {

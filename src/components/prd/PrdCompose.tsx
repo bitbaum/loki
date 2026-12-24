@@ -1,14 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
+import { PrdWords } from "./PrdWords";
 import { PRD_WORDS_MAX, changePrdPrompt, createPrdPrompt } from "@/lib/prd/create";
 
 export type PrdComposeMode =
-  | { kind: "create"; project: string }
+  | { kind: "create"; project: string; freeFrom?: number }
   | { kind: "change"; slug: string; version: string | null; section: string | null };
 
 /**
@@ -22,7 +23,9 @@ export function PrdCompose({
   mode,
   tab,
   batchBranch: named,
+  keptPrivate = false,
   startWords = "",
+  onSent,
   onClose,
 }: {
   mode: PrdComposeMode;
@@ -30,14 +33,16 @@ export function PrdCompose({
   tab: string;
   /** The branch pull requests go into; null when the project names none. */
   batchBranch: string | null;
+  /** The PRD is kept outside the repository, so no pull request carries it. */
+  keptPrivate?: boolean;
   /** What the words field opens with. */
   startWords?: string;
+  /** The session was started. */
+  onSent?: () => void;
   onClose: () => void;
 }) {
   const copy = PRD_COPY.compose;
   const batchBranch = named ?? copy.defaultBranch;
-  const titleId = useId();
-  const wordsId = useId();
   const [title, setTitle] = useState("");
   const [words, setWords] = useState(startWords);
   const [tool, setTool] = useState<PrdTool>(null);
@@ -55,7 +60,14 @@ export function PrdCompose({
     const saidAt = new Date();
     const prompt =
       mode.kind === "create"
-        ? createPrdPrompt({ project: mode.project, title, words, saidAt, batchBranch })
+        ? createPrdPrompt({
+            project: mode.project,
+            title,
+            words,
+            saidAt,
+            batchBranch,
+            freeFrom: mode.freeFrom,
+          })
         : changePrdPrompt({
             slug: mode.slug,
             version: mode.version,
@@ -63,6 +75,7 @@ export function PrdCompose({
             words,
             saidAt,
             batchBranch,
+            keptPrivate,
           });
     try {
       const name = creating
@@ -87,6 +100,7 @@ export function PrdCompose({
       } | null;
       if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
       setState({ kind: "sent", openUrl: body?.openUrl ?? null });
+      onSent?.();
     } catch {
       setState({ kind: "failed", why: copy.failed });
     }
@@ -108,7 +122,7 @@ export function PrdCompose({
       {state.kind === "sent" ? (
         <div className="flex flex-col gap-3">
           <p className="ui-prd-sheet-text" role="status">
-            {creating ? copy.createSent : copy.changeSent}
+            {creating ? copy.createSent : keptPrivate ? copy.changeSentPrivate : copy.changeSent}
           </p>
           {state.openUrl && (
             <a href={state.openUrl} className="ui-btn-secondary min-h-11 self-start">
@@ -125,29 +139,23 @@ export function PrdCompose({
           }}
         >
           {creating && (
-            <label htmlFor={titleId} className="flex flex-col gap-1">
-              <span className="ui-prd-kicker">{copy.titleLabel}</span>
-              <input
-                id={titleId}
-                className="ui-input min-h-11"
-                value={title}
-                maxLength={80}
-                placeholder={copy.titlePlaceholder}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-          )}
-          <label htmlFor={wordsId} className="flex flex-col gap-1">
-            <span className="ui-prd-kicker">{creating ? copy.wordsLabel : copy.changeLabel}</span>
-            <textarea
-              id={wordsId}
-              className="ui-input min-h-40"
-              value={words}
-              maxLength={PRD_WORDS_MAX}
-              placeholder={creating ? copy.wordsPlaceholder : copy.changePlaceholder}
-              onChange={(e) => setWords(e.target.value)}
+            <PrdWords
+              label={copy.titleLabel}
+              multiline={false}
+              value={title}
+              maxLength={80}
+              placeholder={copy.titlePlaceholder}
+              onValueChange={setTitle}
             />
-          </label>
+          )}
+          <PrdWords
+            label={creating ? copy.wordsLabel : copy.changeLabel}
+            rows={6}
+            value={words}
+            maxLength={PRD_WORDS_MAX}
+            placeholder={creating ? copy.wordsPlaceholder : copy.changePlaceholder}
+            onValueChange={setWords}
+          />
           <p className="ui-prd-note">
             {copy.verbatim} {copy.room(PRD_WORDS_MAX - words.length)}
           </p>
@@ -159,7 +167,11 @@ export function PrdCompose({
             disabled={state.kind === "sending"}
           />
           <p className="ui-prd-note">
-            {creating ? copy.createMeans(batchBranch) : copy.changeMeans(batchBranch)}
+            {creating
+              ? copy.createMeans(batchBranch)
+              : keptPrivate
+                ? copy.changeMeansPrivate
+                : copy.changeMeans(batchBranch)}
           </p>
           <button
             type="submit"

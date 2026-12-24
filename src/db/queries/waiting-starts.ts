@@ -3,13 +3,14 @@
  * why each waits and its place in line (R134-15). A session being brought
  * back says so until it is open, wherever it is shown.
  */
-import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pendingCommands } from "@/db/schema";
 import { LAUNCH_CANCELLED } from "@/db/queries/pending-commands";
 import { placeOf } from "@/db/queries/queue-wait";
-import type { LaunchFacts } from "@/lib/activity-system-lines";
+import type { LaunchFacts, TakeOverFacts } from "@/lib/activity-system-lines";
 import { builderSlotWaitLine, executionLineFor, waitingStartLine } from "@/lib/execution-status";
+import { providerLabel } from "@/lib/agent-labels";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
 import { sessionTitleFor } from "@/lib/session-model";
@@ -113,9 +114,11 @@ export async function listLaunches(userId: string, since: Date): Promise<LaunchF
   return rows.flatMap((r) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = text(p.tab);
-    // The home terminal opens by itself; it is not a start somebody made.
-    if (!tab || p.home === true) return [];
     const result = r.result as { ok?: unknown; error?: unknown } | null;
+    // The home terminal opens by itself; it is not a start somebody made. Work
+    // handed on has a line of its own (listTakeOvers), unless it could not start.
+    if (!tab || p.home === true) return [];
+    if (text(p.takeOverFrom) && r.executedAt && result?.ok !== false) return [];
     const error = text(result?.error);
     const heldAt = Date.parse(text(p.heldSince) ?? "");
     const reason = p.heldLane ?? p.heldReason ?? null;
@@ -130,7 +133,58 @@ export async function listLaunches(userId: string, since: Date): Promise<LaunchF
         endedAt: r.executedAt,
         ok: result?.ok !== false,
         cancelled: Boolean(error?.startsWith(LAUNCH_CANCELLED)),
-        error: error && (executionLineFor(error) ?? error),
+        // The machine's own text is paths and codes: the session shows it.
+        error: executionLineFor(error),
+      },
+    ];
+  });
+}
+
+/**
+ * Work another AI tool took over since a time, when the first ran out (R13).
+ * Only what a machine took and did not refuse. A move to another machine is a
+ * record of its own (listMachineMoves).
+ */
+export async function listTakeOvers(
+  userId: string,
+  since: Date,
+  machineName: (channel: string) => string | null,
+): Promise<TakeOverFacts[]> {
+  const rows = await db
+    .select({
+      id: pendingCommands.id,
+      executedAt: pendingCommands.executedAt,
+      payload: pendingCommands.payload,
+      result: pendingCommands.result,
+    })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        gt(pendingCommands.createdAt, since),
+        isNotNull(pendingCommands.executedAt),
+        eq(pendingCommands.type, "launch_agent"),
+        sql`${pendingCommands.payload}->>'takeOverFrom' is not null`,
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(40);
+  return rows.flatMap((r) => {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    const tab = text(p.tab);
+    const agent = text(p.agent);
+    const fromTool = text(p.takeOverFrom);
+    const channel = text(p.channel);
+    const result = r.result as { ok?: unknown } | null;
+    if (!tab || !agent || !fromTool || !r.executedAt || result?.ok === false) return [];
+    return [
+      {
+        id: r.id,
+        tab,
+        at: r.executedAt,
+        tool: providerLabel(agent),
+        fromTool: providerLabel(fromTool),
+        machine: channel ? machineName(channel) : null,
       },
     ];
   });

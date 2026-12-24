@@ -273,8 +273,8 @@ assert.equal(flagByName("LOKI_COMPUTE_SALES_OPEN")?.plannedOnly, undefined);
 assert.equal(flagByName("LOKI_MARKETPLACE_OPEN")?.plannedOnly, undefined);
 assert.equal(
   flagByName("LOKI_CONTEXT_PACKET")?.plannedOnly,
-  true,
-  "LOKI_CONTEXT_PACKET is planned",
+  undefined,
+  "LOKI_CONTEXT_PACKET is read by the handoff",
 );
 assert.equal(flagByName("LOKI_CONTEXT_PACKET")?.default, "off");
 assert.ok(flagByName("LOKI_AGENT_ENV"), "LOKI_AGENT_ENV is registered");

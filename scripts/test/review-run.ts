@@ -54,5 +54,8 @@ assert.equal(
 );
 assert.equal(isTestFixtureText("QA TEST delete me 2"), true);
 assert.equal(isTestFixtureText("Please fix the footer"), false);
+assert.equal(isTestFixtureText("Testing 123"), true);
+assert.equal(isTestFixtureText("This is just a test."), true);
+assert.equal(isTestFixtureText("Test the contact form on a phone"), false);
 
 console.log("review-run: ok");

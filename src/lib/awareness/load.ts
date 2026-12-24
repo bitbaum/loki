@@ -1,4 +1,5 @@
 /** The live picture of one account (R92), read now from its own records. */
+import { listLiveChecks } from "@/db/queries/live-checks";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { getUserProjects } from "@/db/queries/user-projects";
@@ -9,6 +10,8 @@ import { aiToolStatusOf } from "@/lib/status/model";
 import { readStatusOnce } from "@/lib/status/read";
 import { workNow } from "@/lib/status/work-now";
 import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
+import { buildReaderFor } from "@/lib/prd/build-evidence";
+import { isOperatorId } from "@/lib/auth/operator";
 import { loadPrdPage } from "@/lib/prd/load";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { readLocalPrd } from "@/lib/prd/local-checkout";
@@ -28,15 +31,21 @@ const unreadPlan = (key: string, why: string, readAt: string | null): ProjectFac
 async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts> {
   if (!p.gitUrl) return unreadPlan(p.name, "it has no repository", null);
   const now = new Date().toISOString();
+  const projectId = p.entityProjectId;
   const page = await loadPrdPage({
     gitUrl: p.gitUrl,
     keptFor: keptChangesOf(userId, p.gitUrl),
+    build: buildReaderFor(userId, p.gitUrl, p.liveUrl),
+    viewerId: userId,
+    ...(projectId ? { liveChecksFor: (slug: string) => listLiveChecks(projectId, slug) } : {}),
   }).catch(() => null);
   if (page?.state === "no-prd") return unreadPlan(p.name, "it has no PRD yet", now);
   if (page?.state !== "ready") {
     const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
-    const local = readLocalPrd(repo);
-    if (!local.ok) return unreadPlan(p.name, "its PRD could not be read just now", now);
+    // The checkouts on this server are the operator's: found by name alone,
+    // another account's repository of the same name must not open them.
+    const local = isOperatorId(userId) ? readLocalPrd(repo) : null;
+    if (!local?.ok) return unreadPlan(p.name, "its PRD could not be read just now", now);
     return {
       key: p.name,
       done: fact<string[]>(

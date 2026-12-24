@@ -23,7 +23,7 @@ export default async function ProfileOGImage({
   const { username } = await params;
   const user = await getUserByUsername(username);
 
-  if (!user) {
+  if (!user?.profilePublic) {
     return new ImageResponse(
       <div
         style={{

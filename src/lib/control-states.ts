@@ -23,7 +23,6 @@
  *  3. Add the derivation rule in deriveProjectState() (lib/derive-project-state.ts)
  */
 
-import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { SESSION_STATUS } from "@/lib/constants/statuses";
 
 export const PROJECT_STATES = [
@@ -222,14 +221,7 @@ export function projectStateDescription(key: ProjectStateKey): string {
   return STATE_DEFINITIONS[key].description;
 }
 
-/* ── Runner-side states ──────────────────────────────────────────────────────
- *
- * The runner banner uses a different state space than the per-project badge —
- * a single user can have many project states at once but only ever one runner
- * connectivity state. Same shape as the per-project SSOT so the banner gets
- * the same hover-tooltip + problem-CTA treatment automatically.
- */
-
+/** The states of the connection to the machines, as one key. */
 export const RUNNER_STATES = [
   "setup_needed", // The runner has never been seen — first-run path.
   "offline", // Runner was seen but the last push exceeded the offline threshold.
@@ -238,68 +230,6 @@ export const RUNNER_STATES = [
 ] as const;
 
 export type RunnerStateKey = (typeof RUNNER_STATES)[number];
-
-export type RunnerStateDefinition = {
-  label: string;
-  description: string;
-  dotClass: string;
-  tagClass: string;
-  problem: { hint: string; ctaLabel?: string; ctaHref?: string } | null;
-};
-
-export const RUNNER_STATE_DEFINITIONS: Record<RunnerStateKey, RunnerStateDefinition> = {
-  setup_needed: {
-    label: EXECUTOR_COPY.builder.setupOptional,
-    description:
-      "No runner has reported in yet. Git-backed projects can still queue from the browser when the cloud runner is running.",
-    dotClass: "bg-border-default",
-    tagClass: "ui-tag ui-tag-neutral",
-    problem: {
-      hint: "Optional: install the desktop app to also run agents on this computer.",
-      ctaLabel: "Get desktop app",
-      ctaHref: "/download",
-    },
-  },
-  offline: {
-    label: EXECUTOR_COPY.builder.offline,
-    description:
-      "No runner is connected. Dispatches queue until the cloud runner or desktop app is online.",
-    dotClass: "bg-status-warning",
-    tagClass: "ui-tag ui-tag-warning",
-    problem: {
-      hint: "Work stays queued. Open the desktop app on this computer, or ensure the cloud runner service is running.",
-    },
-  },
-  state_unknown: {
-    label: EXECUTOR_COPY.builder.uncertain,
-    description: "A runner is connected but hasn't pushed usable state yet. Wait a few seconds.",
-    dotClass: "bg-status-warning",
-    tagClass: "ui-tag ui-tag-warning",
-    problem: null,
-  },
-  connected: {
-    label: EXECUTOR_COPY.builder.online,
-    description: "A runner pushed state recently — cloud and/or this computer.",
-    dotClass: "bg-status-positive",
-    tagClass: "ui-tag ui-tag-positive",
-    problem: null,
-  },
-};
-
-/** Derive the runner's state from the same fields ControlFleetStatus.tsx
- *  already computes locally (runnerNeverSeen / runnerOffline / etc.). One
- *  signal in, one key out — the components below stop hand-rolling label /
- *  dot / tone trees and read the SSOT instead. */
-export function deriveRunnerStateKey(signals: {
-  neverSeen: boolean;
-  offline: boolean;
-  stateUnknown: boolean;
-}): RunnerStateKey {
-  if (signals.neverSeen) return "setup_needed";
-  if (signals.offline) return "offline";
-  if (signals.stateUnknown) return "state_unknown";
-  return "connected";
-}
 
 /** Coarse derivation of a ProjectStateKey from the raw signal set the
  *  runner and the API routes carry around — primarily for places that

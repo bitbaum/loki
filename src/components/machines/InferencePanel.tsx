@@ -68,6 +68,7 @@ export function InferencePanel({
                       onChange={refetch}
                       terminalHref={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
                       machineId={machine.id}
+                      computer={machine.computer}
                     />
                   ))}
                 </ul>
@@ -75,6 +76,7 @@ export function InferencePanel({
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <CheckAiToolsButton
                   machineId={machine.id}
+                  computer={machine.computer}
                   lastSeen={machine.lastSeen}
                   onDone={refetch}
                 />

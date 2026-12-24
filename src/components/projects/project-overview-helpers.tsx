@@ -96,6 +96,7 @@ export function AttrRow({
   onReload,
   placeholder,
   editable = true,
+  removable = editable,
 }: {
   label: string;
   value: string;
@@ -104,6 +105,8 @@ export function AttrRow({
   onReload: () => void;
   placeholder?: string;
   editable?: boolean;
+  /** Off for a member, who may suggest other words and not take them out. */
+  removable?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -172,15 +175,17 @@ export function AttrRow({
           >
             <Pencil className="h-3 w-3" />
           </button>
-          <button
-            onClick={deleteAttr}
-            disabled={deleting}
-            className="ui-icon-action min-h-10 min-w-10 shrink-0 text-text-muted hover:text-status-negative disabled:opacity-30"
-            title="Delete attribute"
-            aria-label={`Delete ${label}`}
-          >
-            {deleting ? <Loader2 className="ui-spinner-xs" /> : <Trash2 className="h-3 w-3" />}
-          </button>
+          {removable && (
+            <button
+              onClick={deleteAttr}
+              disabled={deleting}
+              className="ui-icon-action min-h-10 min-w-10 shrink-0 text-text-muted hover:text-status-negative disabled:opacity-30"
+              title="Delete attribute"
+              aria-label={`Delete ${label}`}
+            >
+              {deleting ? <Loader2 className="ui-spinner-xs" /> : <Trash2 className="h-3 w-3" />}
+            </button>
+          )}
         </div>
       )}
     </div>

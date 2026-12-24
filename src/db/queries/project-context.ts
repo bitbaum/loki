@@ -16,9 +16,10 @@ import { ENTITY_TYPE, GOAL_STATUS } from "@/lib/constants/statuses";
 import { PROJECT_DRIVING_FIELDS } from "@/config/project-attrs";
 import { renderOperatingPrinciples } from "@/config/operating-principles";
 import { getProjectDossierByProjectKey, renderProjectDossierForAgent } from "./project-dossier";
-import { fetchAttributesByEntityIds } from "./utils";
+import { fetchAttributesByEntityIds, fetchAttributesWithMetaByEntityIds } from "./utils";
 import { DEFAULT_GOAL_MAX_TURNS } from "@/lib/orchestration/dod-gate";
 import { answer } from "@/lib/project-display";
+import { factReachesAgent } from "@/lib/project-signals";
 
 const MAX_GOALS = 6;
 
@@ -73,7 +74,7 @@ export async function getProjectContext(
         )
         .orderBy(desc(goals.updatedAt))
         .limit(MAX_GOALS),
-      fetchAttributesByEntityIds([entity.id]),
+      fetchAttributesWithMetaByEntityIds([entity.id]),
       db.query.userProjects.findFirst({
         where: and(eq(userProjects.userId, userId), eq(userProjects.entityProjectId, entity.id)),
         columns: { notes: true, resources: true },
@@ -90,8 +91,8 @@ export async function getProjectContext(
     // these, "next best" is judged on description + goals alone; with them, the
     // agent knows the stack, architecture, conventions, and what "done" means.
     for (const [key, label] of DRIVING_FIELDS) {
-      const v = answer(attrs[key]);
-      if (v) projectLines.push(`${label}: ${v}`);
+      const v = answer(attrs[key]?.value);
+      if (v && factReachesAgent(v, attrs[key]?.source)) projectLines.push(`${label}: ${v}`);
     }
     const notes = runtimeProject?.notes?.trim();
     if (notes) projectLines.push(`Operator notes: ${notes}`);

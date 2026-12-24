@@ -29,6 +29,11 @@ assert.equal(wholeSuiteRefusal(github, { LOKI_WHOLE_SUITE_HERE: "GitHub is down 
 // A reason has to be a reason.
 assert.ok(wholeSuiteRefusal(github, { LOKI_WHOLE_SUITE_HERE: "1" }));
 assert.equal(wholeSuiteRefusal({ whole: "here" }, {}), null);
+// One computer by name: it runs there, and every other one is told where.
+const atelier = { whole: "here" as const, machine: "atelier" };
+assert.equal(wholeSuiteRefusal(atelier, {}, "atelier"), null);
+assert.ok(wholeSuiteRefusal(atelier, {}, "laptop")?.includes("It runs on atelier."));
+assert.equal(wholeSuiteRefusal(atelier, { CI: "1" }, "laptop"), null);
 
 // Everything that can start the whole suite asks the same setting.
 assert.match(fs.readFileSync("scripts/test-unit.ts", "utf8"), /wholeSuiteRefusal\(/);

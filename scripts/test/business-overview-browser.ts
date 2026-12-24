@@ -21,9 +21,19 @@ const WALK_DIR = process.env.WALK_DIR;
     path.join(__dirname, "../../src/app/(app)/admin/[[...screen]]/page.tsx"),
     "utf8",
   );
-  const gate = page.indexOf("if (!isOperatorUser(viewer)) notFound();");
+  const gate = page.indexOf("if (!lokiBusiness.mayOpen(viewer)) notFound();");
+  assert.match(
+    readFileSync(path.join(__dirname, "../../src/lib/admin/adapter.ts"), "utf8"),
+    /mayOpen: \(viewer\) => isOperatorUser\(viewer\)/,
+    "and that gate is the operator check",
+  );
   assert.ok(gate > 0, "the page refuses anyone who is not the operator");
-  for (const read of ["loadAdminMetrics(", "waitlistCounts(", "<RevenueCard", "<PlansCard"]) {
+  for (const read of [
+    "lokiBusiness.finance(",
+    "lokiBusiness.waitlist(",
+    "<RevenueCard",
+    "<PlansCard",
+  ]) {
     assert.ok(page.indexOf(read) > gate, `${read} comes after the gate`);
   }
   assert.doesNotMatch(page, /process\.env\.[A-Z_]+\s*\}/, "no value of the environment is drawn");
@@ -43,7 +53,12 @@ const metrics = buildExport({
   callsByProvider: null,
 });
 const props = {
-  cards: nowCards({ metrics, signupsOpen: false, waitlist: { waiting: 7, confirmed: 5 } }),
+  cards: nowCards({
+    metrics,
+    signupsOpen: false,
+    waitlist: { waiting: 7, confirmed: 5 },
+    finance: { state: "not-set" },
+  }),
   figures: businessFigures(metrics),
 };
 

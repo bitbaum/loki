@@ -1,3 +1,5 @@
+import { billsByUse } from "@/lib/agents/tool-order";
+
 /**
  * What an opened machine says about one AI tool beyond its state (redesign
  * PRD 7.2): what pays for it, and when it last really answered. Both come
@@ -9,15 +11,17 @@
 export type ToolFactsInput = {
   installed: boolean;
   auth: "key" | "login" | "none";
+  /** The variable or file the sign-in was found in; a plan token is not a key. */
+  authVia?: string | null;
+  authMode?: string | null;
   probe: { ok: boolean; at: string; detail: string } | null;
 } | null;
 
 /** "Subscription", "Your own key", or null when the machine has not said. */
 export function toolPaidBy(entry: ToolFactsInput): string | null {
   if (!entry || !entry.installed) return null;
-  if (entry.auth === "login") return "Subscription";
-  if (entry.auth === "key") return "Your own key";
-  return null;
+  if (entry.auth === "none") return null;
+  return billsByUse(entry) ? "Your own key" : "Subscription";
 }
 
 /**

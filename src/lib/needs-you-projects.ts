@@ -54,6 +54,10 @@ export function computeNeedsYouProjects(input: NeedsYouProjectInputs): NeedsYouP
     projectStates.map((st) => [normalizeTabName(st.projectKey), st.sessionHealth]),
   );
 
+  const sessionAtByTab = new Map(
+    projectStates.map((st) => [normalizeTabName(st.projectKey), st.sessionUpdatedAt]),
+  );
+
   /* Read through the SAME rule Control's hero uses (lib/project-attention).
      A blocked agent is present-tense need: someone has to go and unblock it. */
   const blocked: NeedsYouProject[] = projects
@@ -84,6 +88,13 @@ export function computeNeedsYouProjects(input: NeedsYouProjectInputs): NeedsYouP
         // Only an ENTITY id resolves at /projects/[id]; a catalogue row without
         // one is named without a link rather than linked to a 404.
         href: project.entityProjectId ? `/projects/${project.entityProjectId}` : null,
+        since: (
+          run?.finishedAt ??
+          run?.startedAt ??
+          sessionAtByTab.get(normalizeTabName(project.name)) ??
+          null
+        )?.toISOString(),
+        blockedWork: project.name,
       };
     });
 
@@ -104,6 +115,7 @@ export function computeNeedsYouProjects(input: NeedsYouProjectInputs): NeedsYouP
         // every approval and report (lib/needs-you tiers).
         urgent: key === PROJECT_ATTR.SECURITY_VULNERABILITY || (!key && siteDown),
         href: `/projects/${p.id}`,
+        since: key ? (p.attrMeta[key]?.updatedAt ?? null) : (p.siteCheck?.at ?? null),
       };
     });
 

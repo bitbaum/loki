@@ -8,7 +8,7 @@ import { CUSTOM_VENDOR_ID, vendorById } from "@/config/model-vendors";
 import { STANCES, TIERS, type Stance } from "@/lib/models/auto-picks";
 import type { ModelTier } from "@/lib/models/store-catalog";
 import type { RoutingView } from "@/lib/models/routing";
-import { modelLabel } from "@/lib/claude-transcript";
+import { keyModelName } from "@/lib/models/known-models";
 import { ownModelRequest } from "@/lib/own-model-client";
 import { indexLabel, money } from "./format";
 
@@ -73,7 +73,7 @@ export function AutoRouting({
 
   const name = (vendor: string, model: string) =>
     view.candidates.find((c) => c.vendor === vendor && c.model === model)?.name ??
-    modelLabel(model);
+    keyModelName(vendor, model, []);
   const keyName = (vendor: string) =>
     vendor === CUSTOM_VENDOR_ID
       ? (view.keys.find((k) => k.vendor === vendor)?.label ?? "your endpoint")

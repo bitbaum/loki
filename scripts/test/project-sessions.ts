@@ -11,6 +11,7 @@ const base = {
   model: null as string | null,
   title: null as string | null,
   stopped: null,
+  waitingReason: null,
 };
 const rows = projectSessionRows({
   now,
@@ -84,7 +85,7 @@ const rows = projectSessionRows({
 assert.deepEqual(
   rows.map((r) => [r.name, r.state]),
   [
-    ["Session with no name recorded", "Asking you"],
+    ["Untitled session, 10 Dec", "Asking you"],
     ["Continuation slice 1", "Working"],
     ["Dev Loki brief", "Ended"],
     ["Name sessions after their task", "Finished"],
@@ -105,6 +106,41 @@ assert.equal(rows[2]!.live, false);
 assert.equal(rows[1]!.href, "/terminal?source=machine&tab=loki~b");
 for (const r of rows)
   assert.doesNotMatch(`${r.where} ${r.state}`, /your computer|this computer|engine/i);
+
+// The Terminal's words for what it waits for; a quiet one says how long.
+const one = (over: Partial<Parameters<typeof projectSessionRows>[0]["sessions"][number]>) =>
+  projectSessionRows({
+    now,
+    projectKeys: ["loki"],
+    aiToolNames: {},
+    machineNames: { cloud: "Loki Cloud", local: "g-latitudee7470" },
+    sessions: [
+      {
+        ...base,
+        id: "cloud:loki~e",
+        tab: "loki~e",
+        machine: "cloud",
+        state: "idle",
+        liveness: "live_pty",
+        lastActivityAt: ago(40 * 60_000),
+        ...over,
+      },
+    ],
+  })[0]!;
+assert.equal(one({}).state, "Idle for 40 min");
+assert.equal(one({}).when, "", "the state already says how long");
+assert.equal(one({ lastActivityAt: ago(20_000) }).state, "Ready");
+assert.equal(one({ lastActivityAt: ago(3 * 3_600_000) }).state, "Idle for 3 h");
+assert.equal(
+  one({ state: "waiting", waitingReason: "permission" }).state,
+  "Waiting for your approval",
+);
+assert.equal(one({ state: "waiting", waitingReason: "limit" }).state, "AI usage ran out");
+// A brief's path is never a name.
+assert.doesNotMatch(
+  one({ title: "Causius round 5. Read /home/ubuntu/.loki/briefs/causius-v2" }).name,
+  /\//,
+);
 
 assert.equal(projectSessionsBadge(rows), "1 asking you");
 assert.equal(projectSessionsBadge(rows.filter((r) => r.tone !== "attention")), "1 working");

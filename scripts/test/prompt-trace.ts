@@ -6,8 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { itemOrigin } from "@/lib/prd/sources";
-import { checksState, readCommitChecks } from "@/lib/prompts/commit-checks";
-import { askedAgain, gradePrompt, outcomeLine } from "@/lib/prompts/outcome";
+import { askedAgain, gradePrompt, outcomeLine, shippedOf } from "@/lib/prompts/outcome";
 
 const PRD = `# A plan
 
@@ -64,29 +63,17 @@ assert.equal(gradePrompt({ ...o, askedAgain: true }), "needs-more");
 assert.equal(gradePrompt({ ...o, commits: [] }), "no-commit");
 assert.equal(gradePrompt({ ...o, commits: [], lastAt: null }), "unknown");
 assert.equal(gradePrompt({ ...o, now: 43 * min }), "working");
+// Forward to what went live, where Loki followed the change.
+assert.equal(shippedOf("deployed"), "live");
+assert.equal(shippedOf("deploying"), "going-live");
+assert.equal(shippedOf("merged"), "merged");
+assert.equal(shippedOf("pr_open"), null);
+assert.equal(gradePrompt({ ...o, commits: [], shipped: "live" }), "delivered");
+assert.equal(gradePrompt({ ...o, shipped: "not-live" }), "needs-more");
+assert.match(outcomeLine({ ...o, shipped: "merged" }), /checks passed · merged · 42/);
 const ask = (at: number, items: string[], sender = "person") => ({ at, items, sender });
 assert.equal(askedAgain(ask(0, ["R74"]), [ask(0, ["R74"]), ask(60 * min, ["R74"])]), true);
 assert.equal(askedAgain(ask(0, ["R74"]), [ask(60 * min, ["R74"], "agent")]), false);
 assert.equal(askedAgain(ask(0, ["R74"]), [ask(25 * 60 * min, ["R74"])]), false);
 
-// ── A commit's checks ─────────────────────────────────────────────────────
-const done = (conclusion: string) => ({ status: "completed", conclusion });
-assert.equal(checksState([]), "none");
-assert.equal(checksState([done("success"), done("skipped")]), "passed");
-assert.equal(checksState([done("success"), { status: "in_progress" }]), "running");
-assert.equal(checksState([done("failure"), { status: "in_progress" }]), "failed");
-assert.equal(checksState([done("cancelled")]), "none");
-void (async () => {
-  let asked = 0;
-  const github = async () => {
-    asked++;
-    return Response.json({ check_runs: [done("success")] });
-  };
-  assert.equal((await readCommitChecks(github, "a/b", ["s1", "s1"])).get("s1"), "passed");
-  await readCommitChecks(github, "a/b", ["s1"]);
-  assert.equal(asked, 1, "a finished result is read once");
-  const down = async () => new Response(null, { status: 500 });
-  assert.equal((await readCommitChecks(down, "a/b", ["s2"])).has("s2"), false);
-  assert.equal((await readCommitChecks(null, "a/b", ["s3"])).size, 0);
-  console.log("prompt-trace: ok");
-})();
+console.log("prompt-trace: ok");

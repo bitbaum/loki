@@ -2,6 +2,8 @@ import { timeAgo } from "@/lib/dates";
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
 import type { StalledSession } from "@/lib/session-stall";
 import type { RunFollowUp } from "@/lib/runs/follow-up";
+import { baseProjectKey } from "@/lib/run-tab";
+import { failureKey, sessionKey, workKey } from "./subject";
 
 /**
  * The Inbox's list (redesign PRD 6.3, item R8): every decision that waits for
@@ -51,14 +53,38 @@ export type InboxItem = {
   stall?: StalledSession;
   /** Something broken or exposed: the dot says so (a hole, a dead site). */
   urgent?: boolean;
+  /** A report or a suggested fix: approved or declined in the panel. */
+  feedback?: { id: string; hasPictures: boolean; page: string | null };
+  /** Failed runs: started again or put away in the panel. */
+  failed?: FailedWork;
+  /** A build request: its words and pictures are read when the line opens. */
+  requestId?: string;
+  /** Something that can only be put away, and what it is recorded as. */
+  dismiss?: { kind: "alert" | "message"; id: string };
+  /** Work running for nothing: its alert, and the press that ends it (R951). */
+  waste?: { id: string; go: string; going: string };
+  /**
+   * What the line is about (lib/inbox/subject). A line about something an
+   * earlier kind of line already covers is not listed.
+   */
+  about?: string[];
+  /** What else this line speaks for, beside its own subject. */
+  covers?: string[];
+};
+
+/** The failed runs of one project, as its line's panel needs them. */
+export type FailedWork = {
+  runIds: string[];
+  projectKey: string;
+  /** What the latest one was asked to do. */
+  intent: string;
 };
 
 /**
  * The Inbox's own count, in its own words: the number of lines in its list,
  * each one decision. The list's first line, the badge beside Inbox in the
  * navigation and the morning brief all say this number. It is not the phrase
- * the old front door owns (lib/needs-you, scripts/test/needs-you-one-owner):
- * that one also counts flagged projects and alerts, which have no line here.
+ * the old front door owned (lib/needs-you, scripts/test/needs-you-one-owner).
  */
 export function decisionsWait(n: number): string {
   return n === 1 ? "1 decision waits for you" : `${n} decisions wait for you`;
@@ -156,6 +182,8 @@ export function waitingSessionItems(
         group: "approvals",
         who: s.projectKey ? title(s.projectKey) : "Terminal",
         text: `${s.providerName ?? "The AI tool"} ${asks}`,
+        about: [sessionKey(s.tab ?? s.id)],
+        ...(s.projectKey ? { covers: [workKey(s.projectKey)] } : {}),
         ...(s.title ? { detail: `Session: ${s.title}` } : {}),
         // Its screen last changed when it asked.
         at: s.lastOutputAt ?? readAt,
@@ -194,9 +222,37 @@ export function inboxAge(at: string, now: number): string {
   return Number.isFinite(t) ? timeAgo(t, now) : "";
 }
 
-export function composeInboxList(input: { items: readonly InboxItem[]; now: number }): InboxList {
-  const rows: InboxRow[] = input.items
-    .filter((item) => Number.isFinite(Date.parse(item.at)))
+/**
+ * One line per subject. The kinds are read in the list's own order, so the line
+ * that can be decided on the spot stays (an approval, a session's question, a
+ * failed run) and the ones that only point at it go (the blocked project, the
+ * alert about it). `settled` are subjects already answered: nothing that points
+ * at one is listed. Pure.
+ */
+export function oneLinePerSubject(
+  items: readonly InboxItem[],
+  settled: Iterable<string> = [],
+): InboxItem[] {
+  const rank = new Map(INBOX_GROUPS.map((g, i) => [g.id, i]));
+  const inOrder = [...items].sort((a, b) => rank.get(a.group)! - rank.get(b.group)!);
+  const claimed = new Set<string>(settled);
+  const kept = new Set<InboxItem>();
+  for (const item of inOrder) {
+    if (item.about?.some((key) => claimed.has(key))) continue;
+    kept.add(item);
+    for (const key of [...(item.about ?? []), ...(item.covers ?? [])]) claimed.add(key);
+  }
+  return items.filter((item) => kept.has(item));
+}
+
+export function composeInboxList(input: {
+  items: readonly InboxItem[];
+  now: number;
+  /** Subjects already answered (settledWork). */
+  settled?: Iterable<string>;
+}): InboxList {
+  const dated = input.items.filter((item) => Number.isFinite(Date.parse(item.at)));
+  const rows: InboxRow[] = oneLinePerSubject(dated, input.settled)
     .map((item) => ({
       ...item,
       age: inboxAge(item.at, input.now),
@@ -225,69 +281,107 @@ export function composeInboxList(input: { items: readonly InboxItem[]; now: numb
   return { headline, total, recent, recentCount: fresh.length, older };
 }
 
+const RAN_OUT = new Set(["timeout", "hang"]);
+
+/** A run as the Inbox judges it. */
+export type JudgedRun = {
+  id: string;
+  projectKey: string;
+  intent: string;
+  outcome: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  error?: string | null;
+  followUp?: RunFollowUp | null;
+  /** The person put this failure away. */
+  dismissed?: boolean;
+};
+
+const isFailure = (run: JudgedRun) => run.outcome === "error" || RAN_OUT.has(run.outcome ?? "");
+/** Gone again by itself, or already an approval: that line says it. */
+const isFollowedUp = (run: JudgedRun) => Boolean(run.followUp && run.followUp.kind !== "stopped");
+
+/** Runs by lane, newest first. Each lane answers for itself: a success beside
+ *  it does not undo a failure. */
+function byLane(runs: readonly JudgedRun[]): Map<string, JudgedRun[]> {
+  const lanes = new Map<string, JudgedRun[]>();
+  for (const run of [...runs].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())) {
+    lanes.set(run.projectKey, [...(lanes.get(run.projectKey) ?? []), run]);
+  }
+  return lanes;
+}
+
 /**
- * Failed runs, one line per project and cause, newest failure first. A
- * project whose latest run succeeded has answered since: its earlier failures
- * are history, not a decision.
+ * Failures already answered: put away by the person, or being continued. The
+ * blocked project and the alert about the same failure must not come back as
+ * lines of their own the moment its line was put away. Pure.
+ */
+export function settledWork(runs: readonly JudgedRun[]): string[] {
+  const settled: string[] = [];
+  for (const [lane, mine] of byLane(runs)) {
+    const latest = mine.find((run) => run.outcome === "success" || isFailure(run));
+    if (!latest || latest.outcome === "success") continue;
+    if (latest.dismissed || isFollowedUp(latest)) settled.push(workKey(lane), failureKey(lane));
+  }
+  return settled;
+}
+
+/**
+ * Failed runs, one line per project, whatever each one stopped at: the project
+ * is what gets decided. A project whose latest run succeeded has answered
+ * since: its earlier failures are history, and so is one the person put away.
  */
 export function failedRunItems(
-  runs: ReadonlyArray<{
-    id: string;
-    projectKey: string;
-    outcome: string | null;
-    startedAt: Date;
-    finishedAt: Date | null;
-    error?: string | null;
-    followUp?: RunFollowUp | null;
-  }>,
+  runs: readonly JudgedRun[],
   projectTitle: (key: string) => string,
 ): InboxItem[] {
-  const byProject = new Map<string, typeof runs>();
-  for (const run of [...runs].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())) {
-    byProject.set(run.projectKey, [...(byProject.get(run.projectKey) ?? []), run]);
+  const byProject = new Map<string, JudgedRun[]>();
+  for (const [lane, mine] of byLane(runs)) {
+    // Failures since the last success or since the person put them away.
+    const failed: JudgedRun[] = [];
+    for (const run of mine) {
+      if (run.outcome === "success" || run.dismissed) break;
+      if (isFailure(run)) failed.push(run);
+    }
+    if (failed.length === 0 || isFollowedUp(failed[0]!)) continue;
+    const project = baseProjectKey(lane);
+    byProject.set(project, [...(byProject.get(project) ?? []), ...failed]);
   }
   const items: InboxItem[] = [];
-  for (const [key, mine] of byProject) {
-    // Failures since the last success, per cause.
-    const sinceSuccess: Array<(typeof mine)[number]> = [];
-    for (const run of mine) {
-      if (run.outcome === "success") break;
-      sinceSuccess.push(run);
-    }
-    const causes: Array<{ outcomes: string[]; one: string; many: string; action: string }> = [
-      {
-        outcomes: ["timeout", "hang"],
-        one: "run ran out of time",
-        many: "runs ran out of time",
-        action: "Retry",
+  for (const [key, all] of byProject) {
+    const failed = [...all].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+    const latest = failed[0]!;
+    const ranOut = failed.filter((r) => RAN_OUT.has(r.outcome ?? "")).length;
+    const stopped = failed.length - ranOut;
+    const said = [
+      ranOut > 0 ? `${ranOut} ${ranOut === 1 ? "run" : "runs"} ran out of time` : null,
+      stopped > 0 ? `${stopped} ${stopped === 1 ? "run" : "runs"} stopped partway` : null,
+    ].filter(Boolean);
+    items.push({
+      id: `runs:${key}`,
+      group: "failed-runs",
+      who: projectTitle(key),
+      text: `${said.join(", ")}. Run it again or put it away.`,
+      // Why the latest one failed, and what it needs when Loki could not go on.
+      detail: [explainRunFailure(latest.error ?? latest.outcome), latest.followUp?.line]
+        .filter(Boolean)
+        .join(" "),
+      at: (latest.finishedAt ?? latest.startedAt).toISOString(),
+      action: "Decide",
+      href: `/terminal?tab=${encodeURIComponent(latest.projectKey)}`,
+      failed: {
+        runIds: failed.map((r) => r.id),
+        projectKey: latest.projectKey,
+        intent: latest.intent,
       },
-      {
-        outcomes: ["error"],
-        one: "run stopped partway",
-        many: "runs stopped partway",
-        action: "Continue",
-      },
-    ];
-    for (const cause of causes) {
-      const failed = sinceSuccess.filter((r) => r.outcome && cause.outcomes.includes(r.outcome));
-      const latest = failed[0];
-      // Gone again by itself, or already an approval: that line says it.
-      if (!latest || (latest.followUp && latest.followUp.kind !== "stopped")) continue;
-      items.push({
-        id: `runs:${key}:${cause.outcomes[0]}`,
-        group: "failed-runs",
-        who: projectTitle(key),
-        text: `${failed.length} ${failed.length === 1 ? cause.one : cause.many}. Retry or hand the job on.`,
-        // Why the latest one failed, and what it needs when Loki could not go on.
-        detail: [explainRunFailure(latest.error ?? latest.outcome), latest.followUp?.line]
-          .filter(Boolean)
-          .join(" "),
-        reason: "The last automated run did not finish.",
-        at: (latest.finishedAt ?? latest.startedAt).toISOString(),
-        action: cause.action,
-        href: `/terminal?tab=${encodeURIComponent(key)}`,
-      });
-    }
+      // The same session's own question comes first: answering it goes on.
+      about: [sessionKey(latest.projectKey)],
+      covers: [
+        workKey(key),
+        failureKey(key),
+        ...new Set(failed.map((r) => sessionKey(r.projectKey))),
+      ],
+    });
   }
   return items;
 }

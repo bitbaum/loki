@@ -1135,6 +1135,69 @@
       "when": 1798012800000,
       "tag": "0161_compute_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798099200000,
+      "tag": "0162_machine_ai_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1798099260000,
+      "tag": "0163_machine_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1798106400000,
+      "tag": "0164_prd_handovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1798110000000,
+      "tag": "0165_payment_records_outlive_the_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798113600000,
+      "tag": "0166_mail_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798117200000,
+      "tag": "0167_owner_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798120800000,
+      "tag": "0168_profile_public",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798124400000,
+      "tag": "0169_desk",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798128000000,
+      "tag": "0170_live_checks_ideas",
+      "breakpoints": true
     }
   ]
 }

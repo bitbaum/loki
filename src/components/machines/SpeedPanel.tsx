@@ -58,15 +58,21 @@ export function SpeedPanel() {
       )}
 
       {!r || !n ? (
-        <div
-          className="ui-card-shell flex flex-col items-start gap-3 p-4 text-sm"
-          data-speed-blocked
-        >
-          <p>{data.reason ?? C.failed}</p>
-          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute/speed" />}
-        </div>
+        <>
+          <div
+            className="ui-card-shell flex flex-col items-start gap-3 p-4 text-sm"
+            data-speed-blocked
+          >
+            <p>{data.reason ?? C.failed}</p>
+            {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute/speed" />}
+          </div>
+          <Findings of={data.waits ?? []} />
+        </>
       ) : n.runs === 0 ? (
-        <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>
+        <>
+          <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>
+          <Findings of={r.findings} />
+        </>
       ) : (
         <>
           <section aria-labelledby="speed-title" className="ui-card-shell p-5">
@@ -89,54 +95,7 @@ export function SpeedPanel() {
             )}
           </section>
 
-          <section aria-labelledby="speed-findings">
-            <h2 id="speed-findings" className="ui-mgroup-title">
-              {C.findings} <WhereFrom of="speed-finding" />
-            </h2>
-            <ol className="mt-3 flex flex-col gap-2">
-              {r.findings.map((f) => (
-                <li
-                  key={f.id + f.headline}
-                  className="ui-card-shell p-4 text-sm"
-                  data-finding={f.id}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="font-medium">{f.headline}</p>
-                    {f.lostSeconds !== null && (
-                      <p className="shrink-0 tabular-nums text-text-secondary">
-                        {span(f.lostSeconds)}
-                      </p>
-                    )}
-                  </div>
-                  <p className="mt-2">
-                    <span className="text-text-secondary">{C.fix} </span>
-                    {f.fix}
-                  </p>
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-text-secondary">{C.why}</summary>
-                    <p className="mt-2 text-text-secondary">{f.detail}</p>
-                    {f.changes.length > 0 && (
-                      <ul className="mt-2 flex flex-col gap-1">
-                        {f.changes.map((c) => (
-                          <li key={c.number}>
-                            <a
-                              className="underline underline-offset-2"
-                              href={c.url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              #{c.number}
-                            </a>{" "}
-                            <span className="text-text-secondary">{c.title}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </details>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <Findings of={r.findings} />
 
           <details className="text-sm text-text-secondary">
             <summary className="cursor-pointer">{C.notCovered}</summary>
@@ -149,5 +108,54 @@ export function SpeedPanel() {
         </>
       )}
     </div>
+  );
+}
+
+/** What it cost, worst first, each with its fix; nothing while there is none. */
+function Findings({ of: findings }: { of: AnalysisResponse["waits"] }) {
+  if (findings.length === 0) return null;
+  return (
+    <section aria-labelledby="speed-findings">
+      <h2 id="speed-findings" className="ui-mgroup-title">
+        {C.findings} <WhereFrom of="speed-finding" />
+      </h2>
+      <ol className="mt-3 flex flex-col gap-2">
+        {findings.map((f) => (
+          <li key={f.id + f.headline} className="ui-card-shell p-4 text-sm" data-finding={f.id}>
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-medium">{f.headline}</p>
+              {f.lostSeconds !== null && (
+                <p className="shrink-0 tabular-nums text-text-secondary">{span(f.lostSeconds)}</p>
+              )}
+            </div>
+            <p className="mt-2">
+              <span className="text-text-secondary">{C.fix} </span>
+              {f.fix}
+            </p>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-text-secondary">{C.why}</summary>
+              <p className="mt-2 text-text-secondary">{f.detail}</p>
+              {f.changes.length > 0 && (
+                <ul className="mt-2 flex flex-col gap-1">
+                  {f.changes.map((c) => (
+                    <li key={c.number}>
+                      <a
+                        className="underline underline-offset-2"
+                        href={c.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        #{c.number}
+                      </a>{" "}
+                      <span className="text-text-secondary">{c.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

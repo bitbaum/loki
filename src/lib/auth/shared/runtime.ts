@@ -14,6 +14,7 @@ import { ensureLokiUser } from "./accounts";
 import { lokiSignInHook } from "./sign-in-hook";
 import { lokiSignupGate } from "./signup-gate-plugin";
 import { lokiTokenSession } from "./token-session-plugin";
+import { lokiEmailChange } from "./email-change-plugin";
 import { lokiSessionIp } from "./session-ip-plugin";
 import { LOKI_GITHUB_SIGN_IN } from "./runtime-options";
 
@@ -57,6 +58,13 @@ export const sharedAuth = createAuthRuntime({
   // no new person while sign-ups are closed (lib/auth/signup-gate.ts; after
   // the sign-in hook, so its refusal also lands on the waitlist); and a
   // browser session opened with an agent's token (lib/auth/token-session.ts);
-  // and the client's address on every session row (./session-ip-plugin.ts).
-  plugins: [lokiSignInHook(), lokiSignupGate(), lokiTokenSession(), lokiSessionIp()],
+  // and the client's address on every session row (./session-ip-plugin.ts);
+  // and the rules around changing the address (./email-change-plugin.ts).
+  plugins: [
+    lokiSignInHook(),
+    lokiSignupGate(),
+    lokiTokenSession(),
+    lokiSessionIp(),
+    lokiEmailChange(),
+  ],
 });

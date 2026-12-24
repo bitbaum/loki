@@ -1,4 +1,5 @@
 import { formatViewerDate } from "@/lib/dates";
+import { passNotice, type PassNotice } from "@/lib/plan-notice";
 
 /**
  * How long a pass has left, for the Billing tab and the operator's Plans
@@ -19,4 +20,9 @@ export function passEndLabel(expiresAt: Date | null | undefined): string {
     return `${left} day${left === 1 ? "" : "s"} left · ${formatViewerDate(expiresAt)}`;
   }
   return `ended ${formatViewerDate(expiresAt)}`;
+}
+
+/** The pass that is about to end or has just ended, now. */
+export function currentPassNotice(input: Parameters<typeof passNotice>[0]): PassNotice | null {
+  return passNotice(input, Date.now());
 }

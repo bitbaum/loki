@@ -1,4 +1,4 @@
-// Pure unit test: transcript usage collection + model pricing + display format.
+// Pure unit test: transcript usage collection + model pricing.
 // No DB, no server — auto-discovered by scripts/test-unit.ts.
 import assert from "node:assert";
 import fs from "node:fs";
@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { claudeProjectSlug, collectClaudeUsage } from "../../src/lib/usage/claude-transcript-usage";
 import { priceUsage, rateForModel } from "../../src/config/model-pricing";
-import { formatRunUsage, formatTokens, formatCostUsd } from "../../src/lib/usage/format";
 
 // --- claudeProjectSlug: dots AND slashes become dashes (worktree paths!) ---
 assert.equal(claudeProjectSlug("/home/g/dev/app"), "-home-g-dev-app");
@@ -98,20 +97,6 @@ assert.equal(
   priceUsage({ mystery: { input: 10, output: 10, cacheRead: 0, cacheWrite: 0 } }).costUsd,
   null,
 );
-
-// --- display format ---
-assert.equal(formatTokens(950), "950");
-assert.equal(formatTokens(132_400), "132k");
-assert.equal(formatTokens(1_240_000), "1.2M");
-assert.equal(formatCostUsd(0.421), "~$0.42");
-assert.equal(formatCostUsd(12.4), "~$12");
-assert.equal(formatCostUsd(0.001), "<$0.01");
-assert.equal(formatCostUsd(null), null);
-assert.equal(
-  formatRunUsage({ tokensIn: 1100, tokensOut: 550, tokensCacheRead: 200_000, costUsd: 0.13 }),
-  "201k → 550 tok · ~$0.13",
-);
-assert.equal(formatRunUsage({ tokensIn: null, tokensOut: null, costUsd: null }), null);
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log("run-usage: all assertions passed");

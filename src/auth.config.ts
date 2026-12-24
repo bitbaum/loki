@@ -1,6 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 import { NextResponse } from "next/server";
 import { ROUTES } from "@/config/auth";
+import { UNKNOWN_ADDRESS_HEADER } from "@/config/app-addresses";
 import { DEMO_DENIAL_COPY, demoDenialFor, isDemoEmail, isDemoEnabled } from "@/config/demo";
 import { tokenSessionDenial } from "@/lib/auth/token-session";
 
@@ -70,6 +71,19 @@ export const authConfig = {
       if (pathname.startsWith("/x-login/")) return true;
 
       if (!auth?.user) {
+        // Business is the owner's. To anyone not signed in its addresses do not
+        // exist: the page-not-found page, never the sign-in form (R16.2). The
+        // metrics export checks its own token and is outside this gate
+        // (src/proxy.ts), and answers the same without one.
+        if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+          const headers = new Headers(request.headers);
+          headers.set(UNKNOWN_ADDRESS_HEADER, "1");
+          return NextResponse.next({ request: { headers } });
+        }
+        if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+          return NextResponse.json({ error: "Not found" }, { status: 404 });
+        }
+
         // Bearer-authenticated requests (ck_* agent tokens preferred; legacy
         // runner env token honored only when explicitly opted in). Individual
         // routes enforce the real auth check via getApiUserId/getBearerUserId.

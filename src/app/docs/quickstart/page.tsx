@@ -87,38 +87,39 @@ export default function QuickstartPage() {
           </p>
         )}
         <p>
-          Go to{" "}
+          Open{" "}
           <Link href="/sign-up" className="ui-public-link">
-            /sign-up
+            Create an account
           </Link>{" "}
           and choose <strong>Create an account with OrangeCat</strong>. One OrangeCat account signs
           you in to OrangeCat, Loki and Solon. You can also continue with GitHub, Google or X, or
-          set a password just for Loki. After that you land on your dashboard.
+          set a password just for Loki. Then choose a name and say what you want built. A website
+          needs nothing more: Loki writes it while you watch.
         </p>
       </section>
 
       <section id="decide">
         <h2>2. Choose where agents run</h2>
         <p>
-          Loki itself runs in your browser. The agents that write the code run on a <em>runner</em>:
-          a computer that is switched on and signed in to them. You choose the runner per project:
+          Loki itself runs in your browser. The agents that write the code need a computer that is
+          switched on and signed in to them. You choose which one per project:
         </p>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Cloud runner</strong> — Loki&apos;s own always-on server. Nothing to install. It
-            is open to some accounts for now; if yours has it, you can skip steps {computerSteps}.
+            <strong>Loki Cloud</strong>: Loki&apos;s own always-on server. Nothing to install. It is
+            open to some accounts for now; if yours has it, you can skip steps {computerSteps}.
           </li>
           <li>
             <strong>A computer you own</strong>, through the{" "}
             <Link href="/download" className="ui-public-link">
               Loki Desktop
             </Link>{" "}
-            app. You need it when your account does not have the cloud runner, or when the work
-            should use files, tools or sign-ins that are on your computer.
+            app. You need it when your account does not have Loki Cloud, or when the work should use
+            files, tools or sign-ins that are on your computer.
           </li>
         </ul>
         <p>
-          If a project&apos;s runner is offline, its work waits in a queue you can see. Loki never
+          If a project&apos;s computer is offline, its work waits in a queue you can see. Loki never
           moves work to another machine on its own.
         </p>
       </section>
@@ -132,7 +133,7 @@ export default function QuickstartPage() {
           <li>
             Open{" "}
             <Link href="/download" className="ui-public-link">
-              /download
+              Download Loki Desktop
             </Link>
             . It detects your system and shows the current install steps, including any security
             prompt you will see on first launch. There are builds for Linux, Windows and Apple
@@ -156,8 +157,8 @@ export default function QuickstartPage() {
           Codex, Cursor, Antigravity and Grok. One is enough to start.
         </p>
         <p>
-          Control and Terminal show which agents each runner can use, because that can differ from
-          one runner to the next.
+          Terminal shows which agents each computer can use, because that can differ from one to the
+          next.
         </p>
       </section>
 
@@ -166,7 +167,7 @@ export default function QuickstartPage() {
         <p>This is the shortest way from a sentence to a working project.</p>
         <ol className="list-decimal pl-6 space-y-3">
           <li>
-            <strong>Describe it.</strong> On Projects, press <em>Add Project</em>, give it a name
+            <strong>Describe it.</strong> On Projects, press <em>New project</em>, give it a name
             and say in a sentence or two what it is for. Loki can fill in the rest of the profile
             from what you wrote.
           </li>
@@ -182,10 +183,10 @@ export default function QuickstartPage() {
           </li>
           <li>
             <strong>Loki keeps the code.</strong> You need no account anywhere else: the code lives
-            in a repository Loki holds for you, on GitHub , for free. It is yours: once you have
-            seen the site, Project settings offers to move it to your own GitHub, and from then on
-            you manage it there. You choose a starter: Next.js, Python with FastAPI, Hono on
-            Cloudflare Workers, plain HTML, or empty.
+            in a repository Loki holds for you, on GitHub, for free. It is yours: once you have seen
+            the site, Project settings offers to move it to your own GitHub, and from then on you
+            manage it there. You choose a starter: Next.js, Python with FastAPI, Hono on Cloudflare
+            Workers, plain HTML, or empty.
           </li>
           <li>
             <strong>Your site goes up.</strong> For the Next.js and empty starters, Loki can put the
@@ -198,7 +199,7 @@ export default function QuickstartPage() {
         <p>
           Already have a website you want changed? Start from{" "}
           <Link href="/change" className="ui-public-link">
-            /change
+            Change a website
           </Link>{" "}
           instead: paste its address and say in plain words what should change.
         </p>
@@ -207,10 +208,10 @@ export default function QuickstartPage() {
       <section id="dispatch">
         <h2>6. Give an existing project work</h2>
         <p>
-          For a project that already has a repository, set <strong>Runs on</strong> in Control → the
-          project&apos;s profile: Loki Cloud if your account has it, or your own computer. Then pick
-          the project in Control, write what you want done, and send it. If that runner is offline,
-          the request waits in the queue until it is back.
+          For a project that already has a repository, set <strong>Runs on</strong> in the
+          project&apos;s settings: Loki Cloud if your account has it, or your own computer. Then
+          open the project, write what you want done, and send it. If that computer is offline, the
+          request waits in the queue until it is back.
         </p>
         <p>
           To work in a session yourself, open the Terminal and choose Loki Cloud or your computer,
@@ -222,9 +223,9 @@ export default function QuickstartPage() {
       <section id="watch">
         <h2>7. Watch from anywhere</h2>
         <p>
-          The same dashboard works on your phone while an agent runs. On a project, press{" "}
+          Loki works the same on your phone while an agent runs. On a project, press{" "}
           <em>Watch it work</em> to follow the run as a readable thread: what the agent was asked,
-          the steps it takes, and what it hands back. Control shows where every project stands, and
+          the steps it takes, and what it hands back. Projects shows where every project stands, and
           Terminal shows the live session if you want to step in.
         </p>
       </section>

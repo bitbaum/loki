@@ -257,7 +257,7 @@ export function activityHeadline(summary: ActivitySummary): string {
     // Runs, not things: the front door owns "N things need you" (lib/needs-you).
     const subject = runsNeedYouSentence(attention);
     if (shipped > 0) {
-      return `${subject} — and ${shipped} ${shipped === 1 ? "task" : "tasks"} shipped.`;
+      return `${subject}. ${shipped} ${shipped === 1 ? "task" : "tasks"} shipped.`;
     }
     return `${subject}.`;
   }

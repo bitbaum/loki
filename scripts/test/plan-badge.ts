@@ -73,9 +73,9 @@ assert.equal(
 // The operator runs this Loki: no limits, so no badge and nothing to sell.
 assert.equal(badge({ operator: true }), null);
 
-// The badge is in the shell at both widths: the top bar from md up, the account menu always.
+// The badge is in the account menu, and nowhere else in the shell.
 const read = (p: string) => readFileSync(p, "utf8");
-assert.match(read("src/components/shell/AppTopBar.tsx"), /<TopbarPlanBadge \/>/);
+assert.doesNotMatch(read("src/components/shell/AppTopBar.tsx"), /PlanBadge/);
 assert.match(read("src/components/shell/AccountMenu.tsx"), /<MenuPlanBadge \/>/);
 assert.match(read("src/app/(app)/layout.tsx"), /planFacts=\{planFacts\}/);
 // The component stays product-free so it can move to accountkit beside Heidi's.

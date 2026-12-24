@@ -52,7 +52,7 @@ export function AiQuotaSettings() {
     void (async () => {
       try {
         const res = await fetch("/api/ai/quota");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw new Error("That did not work. Try again.");
         const body = (await res.json()) as QuotaResponse;
         if (!alive) return;
         setData(body);

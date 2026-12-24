@@ -1,3 +1,4 @@
+import { ProjectChecksPlace } from "./ProjectChecksPlace";
 import { ProjectRunsOn } from "./ProjectRunsOn";
 import { ProjectWhatHappened } from "./ProjectWhatHappened";
 import { PromptHistory } from "./WorkTrace";
@@ -17,6 +18,7 @@ import { ProjectPublishingSettings } from "./ProjectPublishingSettings";
 import { ProjectTabs } from "./ProjectTabs";
 import { PrdTab } from "@/components/prd/PrdTab";
 import { PRD_COPY } from "@/config/prd-copy";
+import { Fold } from "@/components/ui/fold";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
@@ -47,6 +49,7 @@ import { needsInterview, planInterview } from "@/lib/project-interview";
 import { kickoffAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
 import { deriveBuildStatus, isBuildActive } from "@/lib/project-build-status";
 import { ProjectBuildStatus } from "./ProjectBuildStatus";
+import { ProjectQueue } from "./ProjectQueue";
 import { MemberGuide } from "./MemberGuide";
 import { MemberProjectView } from "./MemberProjectView";
 import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
@@ -84,6 +87,25 @@ type ProjectWorkspaceViewProps = {
   /** What each session left for the next one, newest first. Owner only. */
   handoffs?: SessionHandoffEntry[];
 };
+
+/**
+ * How many of the newest finished runs in a row ran out of time. Two or more
+ * is a pattern worth a one-click diagnosis, not something to find by scrolling.
+ */
+function timeoutStreakOf(runs: ProjectWorkspaceViewProps["dossier"]["runs"]): number {
+  const finished = runs.filter((run) => run.finishedAt);
+  const other = finished.findIndex((run) => run.outcome !== "timeout");
+  return other === -1 ? finished.length : other;
+}
+
+/** The OrangeCat page to name first: where it takes money, then its public one. */
+function primaryOrangeCatLinkOf(links: ProjectWorkspaceViewProps["dossier"]["orangecatLinks"]) {
+  return (
+    links.find((link) => link.role === "funding") ??
+    links.find((link) => link.role === "public_profile") ??
+    links[0]
+  );
+}
 
 export function ProjectWorkspaceView({
   dossier,
@@ -125,20 +147,10 @@ export function ProjectWorkspaceView({
     attrs,
     attrMeta: detail.attrMeta,
   });
-  // ≥2 consecutive most-recent finished runs timing out is a pattern worth a
-  // one-click diagnosis, not something the user should discover by scrolling.
-  const finishedRuns = dossier.runs.filter((run) => run.finishedAt);
-  let timeoutStreak = 0;
-  for (const run of finishedRuns) {
-    if (run.outcome !== "timeout") break;
-    timeoutStreak += 1;
-  }
+  const timeoutStreak = timeoutStreakOf(dossier.runs);
   const latestDevLogEntry = [...(detail.devLog ?? [])].reverse()[0] ?? null;
   const nextStep = answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
-  const primaryOrangeCatLink =
-    dossier.orangecatLinks.find((link) => link.role === "funding") ??
-    dossier.orangecatLinks.find((link) => link.role === "public_profile") ??
-    dossier.orangecatLinks[0];
+  const primaryOrangeCatLink = primaryOrangeCatLinkOf(dossier.orangecatLinks);
   // One derived answer to "is something being built?", from the runner's last
   // observation and the run ledger. Both the strip at the top of Now and the
   // kickoff gate read it, so they cannot disagree about whether to offer a
@@ -334,6 +346,7 @@ export function ProjectWorkspaceView({
                         setupNeeded={showKickoff}
                         hasNextStep={Boolean(nextStep)}
                       />
+                      {!dossier.readonly && <ProjectQueue workspaceKey={workspaceKey} />}
                       {/* A site that is a row: what is public, Publish, Undo. Owner only —
                       the /api/sites routes refuse anyone else anyway. */}
                       {dossier.dataSite && !dossier.readonly && (
@@ -411,9 +424,11 @@ export function ProjectWorkspaceView({
                         projectId={project.id}
                         projectName={workspaceKey}
                         attrs={attrs}
+                        attrMeta={detail.attrMeta}
                         gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
                         resources={detail.resources ?? []}
                         readonly={dossier.readonly}
+                        mayPropose={dossier.viewerRole === "editor"}
                       />
                       <div className="mt-7">
                         <ProjectBuiltFrom
@@ -440,13 +455,19 @@ export function ProjectWorkspaceView({
                           />
                         </div>
                       )}
-                      <div className="mt-7">
-                        <ProjectFlags
-                          projectId={project.id}
-                          attrs={attrs}
-                          attrMeta={detail.attrMeta}
-                          readonly={dossier.readonly}
-                        />
+                      <div className="mt-3">
+                        <Fold
+                          title="Flags"
+                          note={healthSignals.length ? String(healthSignals.length) : "None raised"}
+                          open={healthSignals.length > 0}
+                        >
+                          <ProjectFlags
+                            projectId={project.id}
+                            attrs={attrs}
+                            attrMeta={detail.attrMeta}
+                            readonly={dossier.readonly}
+                          />
+                        </Fold>
                       </div>
                     </div>
                     <div id="plan" className="ui-ptab-part order-4">
@@ -473,6 +494,7 @@ export function ProjectWorkspaceView({
                             ? undefined
                             : (runId) => `/projects/${project.id}/watch?run=${runId}`
                         }
+                        planHref="#prd"
                       />
                       <ProjectHandoffs entries={handoffs} />
                     </div>
@@ -507,6 +529,7 @@ export function ProjectWorkspaceView({
                 <div className="ui-pcols">
                   <div className="ui-pcol">
                     <ProjectSessions
+                      buildHref={dossier.readonly ? null : `/projects/${project.id}/control`}
                       projectKeys={[project.name, userProject?.name].filter((key): key is string =>
                         Boolean(key),
                       )}
@@ -615,6 +638,9 @@ export function ProjectWorkspaceView({
                               agentPref={userProject.agentPref}
                               modelPref={userProject.modelPref}
                             />
+                          )}
+                          {userProject && links.repo && (
+                            <ProjectChecksPlace projectId={project.id} startIn={userProject.name} />
                           )}
                         </div>
                         <div className="ui-pcol">

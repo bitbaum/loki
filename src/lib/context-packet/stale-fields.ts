@@ -4,6 +4,7 @@
  * field's own name and dates, so fixing it is one click where it is read.
  */
 import { PROJECT_FIELDS, humanizeAttrKey } from "@/config/project-attrs";
+import { isProposalKey } from "@/lib/project-proposals";
 import { datedNote, mayBeStale, type Dated } from "./dated";
 
 export type StaleField = {
@@ -25,7 +26,7 @@ export function staleFields(
   // fields a person added themselves, by name.
   const order = new Map<string, number>(PROJECT_FIELDS.map((f, i) => [f.key, i]));
   return Object.entries(attrMeta ?? {})
-    .filter(([, meta]) => meta.value.trim().length > 0)
+    .filter(([key, meta]) => meta.value.trim().length > 0 && !isProposalKey(key))
     .map(([key, meta]) => {
       const dated: Dated = { changedAt: meta.updatedAt, reviewedAt: meta.reviewedAt ?? null };
       return { key, meta, dated };

@@ -124,6 +124,21 @@ const rows = buildSessionIndex({
 });
 const byId = (id: string) => rows.find((r) => r.id === id)!;
 
+check("a session heard from after its machine's last list is open, not ended", () => {
+  const listed = new Date(now - 4 * 60_000);
+  const machine = { channel: "local", observedAt: listed, openTabs: [], panes: [] };
+  const heard = (lastProgressAt: Date | null, finishedAt: Date | null = null) =>
+    buildSessionIndex({
+      snapshots: [machine],
+      runs: [run({ sessionTab: "Heidi~8ff7d94e", channel: "local", lastProgressAt, finishedAt })],
+      now,
+    })[0]!.liveness;
+  assert.equal(heard(new Date(now - 30_000)), "live_pty");
+  assert.equal(heard(new Date(now - 5 * 60_000)), "ended_resumable", "listed since, without it");
+  assert.equal(heard(null), "ended_resumable");
+  assert.equal(heard(new Date(now - 30_000), new Date(now - 10_000)), "ended_resumable");
+});
+
 check("one row per session: live PTYs, ended lanes, hook sessions; never a shell", () => {
   assert.deepEqual(
     rows.map((r) => r.id).sort(),
@@ -298,6 +313,16 @@ check("the model is chosen at spawn: asked, then the project's, then the newest 
     chooseSessionModel({ adapter: "claude", asked: "opus; rm -rf /", isOwner: false }).model,
     undefined,
   );
+  // The project's model was saved while it ran on another tool: that tool's
+  // name is neither started nor shown (R34).
+  const pref = (adapter: string, projectPref: string, cliModels?: string[]) =>
+    chooseSessionModel({ adapter, projectPref, isOwner: true, cliModels }).model;
+  for (const tool of ["codex", "gemini", "cursor", "grok"])
+    assert.equal(pref(tool, "opus"), undefined);
+  assert.equal(pref("codex", "claude-opus-5-6"), undefined);
+  assert.equal(pref("grok", "gpt-6.2-sol"), undefined);
+  assert.equal(pref("codex", "gpt-6.2-sol"), "gpt-6.2-sol");
+  assert.equal(pref("codex", "own-model", ["own-model"]), "own-model", "its own list decides");
   assert.deepEqual(
     claudeModelsOf(
       [

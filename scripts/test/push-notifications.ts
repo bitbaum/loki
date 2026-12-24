@@ -40,7 +40,7 @@ function runTests(): void {
     assert(existsSync("src/app/api/push/notify/route.ts"), "notify route must exist");
     const notify = readFileSync("src/app/api/push/notify/route.ts", "utf8");
     assert(/getApiUserId/.test(notify), "notify must accept runner bearer auth");
-    assert(/focus=/.test(notify), "notify payload must deep-link to /control?focus=");
+    assert(/\/terminal\?tab=/.test(notify), "the push opens the session that sent it");
   });
 
   check("service worker handles push + notificationclick", () => {

@@ -114,6 +114,21 @@ assert.deepEqual(cleanupVerdict(worktree(), { ...rules, personalComputer: true }
   remove: true,
 });
 
+// There nothing younger than a day goes either, whatever its kind; Loki Cloud
+// keeps its hour.
+const build = cache({
+  kind: "build-output",
+  path: "/home/runner/.loki/worktrees/a/.next",
+  realPath: "/home/runner/.loki/worktrees/a/.next",
+  lastUsedAt: hoursAgo(5),
+});
+assert.deepEqual(cleanupVerdict(build, rules, now), { remove: true });
+assert.match(kept(build, { ...rules, personalComputer: true }), /too recently/);
+assert.deepEqual(
+  cleanupVerdict({ ...build, lastUsedAt: hoursAgo(25) }, { ...rules, personalComputer: true }, now),
+  { remove: true },
+);
+
 // --- What is not known is not safe: a missing fact keeps the thing.
 assert.match(kept(worktree({ uncommitted: undefined })), /not known/);
 assert.match(kept(worktree({ tipOnRemote: undefined })), /no remote branch/);

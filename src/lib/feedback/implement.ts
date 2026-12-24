@@ -199,9 +199,11 @@ export async function implementFeedback(
       : null;
     // By itself only to a tool the person set to automatic (R70).
     const policy = await readSwitchPolicy(executionUserId).catch(() => EMPTY_SWITCH_POLICY);
-    const usable = (id: string) =>
-      maySwitchAutomatically(policy, { tool: id }) &&
-      (choice ? choice.options.some((o) => o.id === id && o.usable) : true);
+    const usable = (id: string) => {
+      const option = choice?.options.find((o) => o.id === id);
+      if (choice && !option?.usable) return false;
+      return maySwitchAutomatically(policy, { tool: id, billed: option?.billed });
+    };
     const order = choice ? choice.options.map((o) => o.id) : [...AGENT_FALLBACK_ORDER];
     const next = nextFailoverProvider(order, exclude, usable);
     if (!next) {

@@ -25,6 +25,12 @@ export function parsePrdChanges(markdown: string): PrdChange[] {
   return changes;
 }
 
+/** "versions/LOKI-PRD.v5.9-2332.md" → "5.9"; a name without one stays as it is. */
+export function versionOfFile(file: string): string {
+  const name = file.replace(/^.*\//, "").replace(/\.md$/i, "");
+  return /(?:^|[.\-_])v(\d+(?:\.\d+)*)/i.exec(name)?.[1] ?? name;
+}
+
 /** Compares "5.9" and "5.10" as numbers, part by part. */
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map(Number);

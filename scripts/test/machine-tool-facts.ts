@@ -14,6 +14,11 @@ const entry = (over: Record<string, unknown> = {}) => ({
 // What pays is how the tool is signed in on that machine.
 assert.equal(toolPaidBy(entry()), "Subscription");
 assert.equal(toolPaidBy(entry({ auth: "key" })), "Your own key");
+// A plan's token arrives as a variable and is still the plan.
+assert.equal(
+  toolPaidBy(entry({ auth: "key", authVia: "CLAUDE_CODE_OAUTH_TOKEN" })),
+  "Subscription",
+);
 // Not signed in, not installed, or not reported: not said.
 assert.equal(toolPaidBy(entry({ auth: "none" })), null);
 assert.equal(toolPaidBy(entry({ installed: false })), null);

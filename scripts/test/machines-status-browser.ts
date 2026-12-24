@@ -222,9 +222,24 @@ const cloudCard = {
   toolsLine: null,
   software: null,
 };
+// A second computer of the same person, off for three days: its own card.
+const otherCard = {
+  ...card,
+  computer: "aaaaaaaa-1",
+  name: "old-laptop",
+  online: false,
+  takesWork: false,
+  sessionsUnread: true,
+  lastSeen: ago(3 * 86_400_000),
+  sessions: [],
+  sessionRows: [],
+  reported: null,
+  care: [],
+};
 const machines = {
   now: computePageNow({ work: workNow(null), ciJobs: [], ciRead: true, capacity: null }),
   role: "operator",
+  others: [otherCard],
   loki: cloudCard,
   computer: card,
   servers: { connected: false },
@@ -389,8 +404,10 @@ async function main() {
       assert.match(list, /Loki · Redesign/);
       // One quiet line for the most useful next step, named by machine.
       assert.match(list, /g-latitudee7470: Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
+      // Another computer says when it was last heard, in words.
+      assert.match(list, /old-laptop Computer · Loki Desktop Off · 3d ago/);
       // Groups in a fixed order, each with its count.
-      assert.ok(list.indexOf("Computers 1") < list.indexOf("Servers 1"));
+      assert.ok(list.indexOf("Computers 2") < list.indexOf("Servers 1"));
       assert.match(list, /g-latitudee7470 Computer · Loki Desktop/);
       assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
       // Each session: what it is, its AI tool and its state; it opens in the Terminal.
@@ -459,13 +476,13 @@ async function main() {
       // Opening a machine shows its AI tools.
       await page.locator(".ui-mrow-head").first().click();
       await page.getByRole("button", { name: "Check AI tools now" }).waitFor();
-      const detail = (await page.locator("aside").innerText()).replace(/\s+/g, " ");
+      const detail = (await page.getByRole("dialog").innerText()).replace(/\s+/g, " ");
       assert.match(detail, /Claude Code/);
       assert.match(detail, /Codex/);
       assert.match(detail, /Paid by is how the tool is signed in/);
       assert.equal(
         await page
-          .locator("aside")
+          .getByRole("dialog")
           .getByRole("link", { name: "Models and prices" })
           .getAttribute("href"),
         "/models",
@@ -475,6 +492,15 @@ async function main() {
           path: path.join(walk12, `machine-open-${view.name}.png`),
           fullPage: true,
         });
+      await page.getByRole("button", { name: "Close" }).click();
+      // The other computer opens as itself; off, it offers no check that
+      // nothing would answer.
+      await page.locator(".ui-mrow-head").nth(1).click();
+      const other = page.getByRole("dialog", { name: "old-laptop" });
+      await other
+        .getByText("It is off, so nothing can be checked now.", { exact: false })
+        .waitFor();
+      assert.equal(await other.getByRole("button", { name: "Check AI tools now" }).count(), 0);
       await page.getByRole("button", { name: "Close" }).click();
 
       // Where work would go now: the rule's own sentence, and a job that waits

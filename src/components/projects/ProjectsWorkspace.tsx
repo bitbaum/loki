@@ -86,6 +86,7 @@ export function ProjectsWorkspace({
   newNotesByProject = {},
   runNowByProject = {},
   workingByProject = {},
+  placeByProject = {},
   planByProject = {},
   goalsByProject = {},
   emptyAction,
@@ -99,6 +100,8 @@ export function ProjectsWorkspace({
   runNowByProject?: Record<string, ProjectRunNow>;
   /** Who is building a project that is building now (its AI tool and machine). */
   workingByProject?: Record<string, WorkingSession>;
+  /** Its place in line, for a project that waits to start. */
+  placeByProject?: Record<string, string>;
   /** entity id → where the project is against its goals (Missions' two lenses). */
   planByProject?: Record<string, ProjectPlanState>;
   /** entity id → its first goals, open ones first, for the pane. */
@@ -193,6 +196,7 @@ export function ProjectsWorkspace({
       newNotes={newNotesByProject[p.id] ?? 0}
       runNow={runNowByProject[p.id] ?? null}
       working={workingByProject[p.id] ?? null}
+      place={placeByProject[p.id] ?? null}
       nowMs={nowMs}
       secondary={secondary}
     />
@@ -297,7 +301,13 @@ export function ProjectsWorkspace({
             projects={visible}
             pickedId={picked?.id ?? null}
             onPick={setPickedId}
-            facts={{ lastDispatchByProject, newNotesByProject, runNowByProject, workingByProject }}
+            facts={{
+              lastDispatchByProject,
+              newNotesByProject,
+              runNowByProject,
+              workingByProject,
+              placeByProject,
+            }}
             nowMs={nowMs}
           />
         ) : (
@@ -347,6 +357,7 @@ export function ProjectsWorkspace({
               newNotes: newNotesByProject[picked.id] ?? 0,
               runNow: runNowByProject[picked.id] ?? null,
               working: workingByProject[picked.id] ?? null,
+              place: placeByProject[picked.id] ?? null,
             })}
             updated={projectListTrailing(lastDispatchByProject[picked.id], nowMs)}
             working={workingByProject[picked.id] ?? null}

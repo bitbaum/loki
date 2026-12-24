@@ -1,5 +1,6 @@
 "use client";
 
+import { keyModelName } from "@/lib/models/known-models";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, Check, ExternalLink, Loader2, Plus, Zap } from "lucide-react";
@@ -197,7 +198,8 @@ export function OwnModelSettings({
     void act(
       () => ownModelRequest("/api/settings/model", "PATCH", { order }),
       "Couldn't reorder your models.",
-      (next) => `Order saved. Loki now starts with ${label(next[0]!.vendor)} · ${next[0]!.model}.`,
+      (next) =>
+        `Order saved. Loki now starts with ${label(next[0]!.vendor)} · ${keyModelName(next[0]!.vendor, next[0]!.model, [])}.`,
     );
   }
 
@@ -293,7 +295,10 @@ export function OwnModelSettings({
               <li key={row.vendor} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-3">
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-medium text-text-primary">
-                    {rowName(row)} · <span className="break-words">{row.model}</span>
+                    {rowName(row)} ·{" "}
+                    <span className="break-words" title={row.model}>
+                      {keyModelName(row.vendor, row.model, [])}
+                    </span>
                   </p>
                   <p className="text-xs text-text-secondary">
                     {index === 0 ? "First for Auto" : `Provider ${index + 1}`}
@@ -438,7 +443,7 @@ export function OwnModelSettings({
                 setModels(next);
                 setMode({ kind: "list" });
                 const row = next.find((m) => m.vendor === saved.vendor);
-                const name = `${row ? rowName(row) : label(saved.vendor)} · ${row?.model ?? ""}`;
+                const name = `${row ? rowName(row) : label(saved.vendor)} · ${row ? keyModelName(row.vendor, row.model, []) : ""}`;
                 if (
                   models.some((old) => old.vendor === saved.vendor && old.forOrangecat) &&
                   !row?.forOrangecat

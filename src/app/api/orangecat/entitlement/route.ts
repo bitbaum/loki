@@ -7,6 +7,7 @@ import { recordOcBillingGrant } from "@/db/queries/billing-grants";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 import { grantPlanEngine } from "@/lib/plan-engine/grant";
+import { mailPassReceipt } from "@/lib/billing/pass-mails";
 
 /**
  * OrangeCat-rail entitlement webhook — the settlement signal (scope §4a).
@@ -79,6 +80,13 @@ export async function POST(req: NextRequest) {
       grantId: externalId,
       expiresAt,
     });
+    await mailPassReceipt(user.email, {
+      plan: plan as (typeof PLAN_VALUES)[number],
+      expiresAt,
+      periodDays,
+      amountBtc: amountBtc ?? null,
+      reference: externalId,
+    }).catch(() => undefined);
     await logDebug({
       source: "orangecat/entitlement",
       level: "info",

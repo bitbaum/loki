@@ -10,6 +10,7 @@ import {
   modelNews,
   modelTitle,
   newModelsLine,
+  keyModelName,
   newestOfFamily,
 } from "@/lib/models/known-models";
 import { shapeStoreCatalog, type OpenRouterModel } from "@/lib/models/store-catalog";
@@ -66,4 +67,12 @@ assert.equal(priceUsage({ "claude-opus-5-6-20261201": used }, published).costUsd
 assert.equal(priceUsage({ "claude-opus-4-1": used }, published).costUsd, 15);
 assert.equal(priceUsage({ "gpt-6.3-astra": used }, published).costUsd, 2);
 assert.deepEqual(priceUsage({ "future-x": used }, published).unpricedModels, ["future-x"]);
+// A model on somebody's key is named, never shown as its id where a name is known.
+assert.equal(keyModelName("anthropic", "claude-sonnet-5-5", []), "Sonnet 5.5");
+assert.equal(keyModelName("anthropic", "claude-sonnet-5.5", []), "Sonnet 5.5");
+assert.equal(
+  keyModelName("anthropic", "claude-opus-5-6-20261201", models),
+  catalogModel("claude-opus-5-6", models)!.name,
+);
+assert.equal(keyModelName("custom", "my-local.model", models), "my-local.model");
 console.log("known-models: ok");

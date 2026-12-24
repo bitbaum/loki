@@ -11,6 +11,7 @@ import {
   type BranchTip,
   type Decision,
 } from "@/lib/left-behind/model";
+import { leftLine, mayRaiseLeft } from "@/lib/left-behind/alert";
 import { readBranchTips } from "@/lib/left-behind/read";
 import { itemIdsOf } from "@/lib/prd/status";
 
@@ -96,6 +97,42 @@ assert.deepEqual(
   ["old"],
 );
 assert.equal(resumed.parked.length, 0);
+
+// A plan nobody started is one line however many items it has; a plan with
+// nothing left to start, or changed lately, is none. Dropped, it stays away
+// until its file changes again.
+const plan = { slug: "shop", title: "The shop", at: ago(20), items: ["R1", "R2", "R3"] };
+const plans = [plan, { ...plan, slug: "done", items: [] }, { ...plan, slug: "new", at: ago(2) }];
+const withPlans = list({ branches: [], pieces: [], plans });
+assert.deepEqual(
+  withPlans.open.map((t) => [t.kind, t.ref, t.items.length]),
+  [["plan", "shop", 3]],
+);
+const dropPlan: Decision = {
+  kind: "plan",
+  ref: "shop",
+  mark: plan.at,
+  decision: "dropped",
+  reason: null,
+  decidedAt: ago(1),
+};
+const only = { branches: [], pieces: [], decisions: [dropPlan] };
+assert.equal(list({ ...only, plans }).open.length, 0);
+assert.equal(list({ ...only, plans: [{ ...plan, at: ago(15) }] }).open.length, 1);
+
+// The Inbox gets one line for all projects, naming the oldest; none for nothing.
+const line = leftLine([
+  { project: "Corner Shop", title: "Shelves", days: 76 },
+  { project: "Bakery", title: "Opening hours", days: 20 },
+])!;
+assert.equal(line.title, "Nobody has touched 2 things on 2 projects for 14 days or more");
+assert.match(line.description, /Corner Shop.*Shelves.*76 days/);
+assert.equal(leftLine([]), null);
+// Put away is respected for two weeks; an open line is refreshed, not doubled.
+const at = (days: number) => new Date(now.getTime() - days * 86_400_000);
+assert.equal(mayRaiseLeft([{ dismissedAt: at(3) }], now.getTime()), false);
+assert.equal(mayRaiseLeft([{ dismissedAt: at(15) }], now.getTime()), true);
+assert.equal(mayRaiseLeft([{ dismissedAt: null }], now.getTime()), true);
 
 // The agent is told to check the main branch first, and never to delete.
 const prompt = continueBranchPrompt(all.open[0]!);

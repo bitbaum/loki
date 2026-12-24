@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ListenBriefButton } from "@/components/today/ListenBriefButton";
+import { AwayReturnCard } from "@/components/shell/AwayReturnCard";
 import { useFetch } from "@/hooks/use-fetch";
 import type { MorningBrief as Brief } from "@/lib/inbox/morning-brief-load";
 import { cn } from "@/lib/utils";
@@ -32,8 +33,20 @@ const hiddenDay = () => {
  * in trouble. Each line is one sentence and opens the place where you act. A
  * line with nothing to say is not there, and with no line at all there is no
  * brief. "Hide until tomorrow" keeps it away for the day, on this device.
+ *
+ * Somebody who said "back in 30 minutes" asked a nearer question, so what
+ * happened since they left comes first, until they tap it away.
  */
 export function MorningBrief() {
+  return (
+    <>
+      <AwayReturnCard />
+      <TodayBrief />
+    </>
+  );
+}
+
+function TodayBrief() {
   const { data, error, refetch } = useFetch<{ brief: Brief }>("/api/v1/brief");
   const hidden = useSyncExternalStore(subscribe, hiddenDay, () => null);
   const brief = data?.brief;

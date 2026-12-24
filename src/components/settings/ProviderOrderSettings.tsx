@@ -59,7 +59,7 @@ export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPref
       setSaved(true);
       setTimeout(() => setSaved(false), TOAST_SHORT_MS);
     } catch {
-      setError("Network error — try again");
+      setError("No connection. Try again.");
     } finally {
       setSaving(false);
     }

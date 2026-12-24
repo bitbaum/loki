@@ -116,7 +116,7 @@ export function LocationSettings({ initialPrefs }: Props) {
       setHomeSaved(true);
       setTimeout(() => setHomeSaved(false), TOAST_SHORT_MS);
     } catch {
-      setHomeError("Network error — try again");
+      setHomeError("No connection. Try again.");
     } finally {
       setHomeSaving(false);
     }
@@ -146,7 +146,7 @@ export function LocationSettings({ initialPrefs }: Props) {
       setCurrentSaved(true);
       setTimeout(() => setCurrentSaved(false), TOAST_SHORT_MS);
     } catch {
-      setCurrentError("Network error — try again");
+      setCurrentError("No connection. Try again.");
     } finally {
       setCurrentSaving(false);
     }

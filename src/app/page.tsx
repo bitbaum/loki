@@ -4,6 +4,7 @@ import { landingHero, positioningLine } from "@/lib/public-story";
 import { isDemoEnabled } from "@/config/demo";
 import { HeroWaitlist } from "@/components/public/HeroWaitlist";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { getUserCount, getDefaultUser } from "@/db/queries/users";
@@ -230,9 +231,12 @@ export default async function LandingPage({
           </div>
         </section>
 
-        {/* What it solves stays one tap away, so the first screens stay short. */}
-        <details className="ui-public-band ui-public-section ui-home-fold">
-          <summary className="ui-public-h2">What Loki is for</summary>
+        {/* What it solves, open: it is the next question. One tap folds it away. */}
+        <details open className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">
+            What Loki is for
+            <ChevronDown className="ui-disclosure-chevron" aria-hidden />
+          </summary>
           <ProblemsSection featured={HOME_PROBLEMS} />
         </details>
 
@@ -273,7 +277,10 @@ export default async function LandingPage({
 
         {/* 3 — Three ways to get it built, folded until asked. */}
         <details className="ui-public-band ui-public-section ui-home-fold">
-          <summary className="ui-public-h2">{BUILD_PAGE.title}</summary>
+          <summary className="ui-public-h2">
+            {BUILD_PAGE.title}
+            <ChevronDown className="ui-disclosure-chevron" aria-hidden />
+          </summary>
           <div className="ui-public-container">
             <BuildPaths className="ui-public-section-gap" signedIn={signedIn} />
           </div>
@@ -281,7 +288,10 @@ export default async function LandingPage({
 
         {/* 4 — What is inside, folded until asked. */}
         <details className="ui-public-band ui-public-section ui-home-fold">
-          <summary className="ui-public-h2">You stay in charge.</summary>
+          <summary className="ui-public-h2">
+            You stay in charge.
+            <ChevronDown className="ui-disclosure-chevron" aria-hidden />
+          </summary>
           <div className="ui-public-container">
             <p className="ui-public-section-lede">
               {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and

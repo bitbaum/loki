@@ -26,6 +26,7 @@ import { agentLimitRefusal } from "@/lib/agent-session-limit";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { codexModelWarning } from "@/lib/agents/codex";
+import { ComputerId, NOT_YOUR_COMPUTER, commandTarget } from "@/lib/machines/command-target";
 
 const LaunchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -44,6 +45,8 @@ const LaunchAgentBody = z.object({
   /** Pin the builder that should run this launch (the terminal launches into
    *  whichever source the user is looking at). Absent → routing decides. */
   channel: z.enum(BUILDER_CHANNELS).optional(),
+  /** Which of the account's computers; only with `channel: "local"`. */
+  computer: ComputerId,
 });
 
 /**
@@ -190,9 +193,19 @@ export async function POST(req: NextRequest) {
       project && projectChannelLock(project) === null
         ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? dir)
         : dir;
+    const { computer } = dataOrResp;
+    if (computer && execution.channel !== "local")
+      return NextResponse.json(
+        { error: "That computer is not connected just now. Pick another machine." },
+        { status: 409 },
+      );
+    const target = computer ? await commandTarget(userId, "local", computer) : null;
+    if (computer && !target)
+      return NextResponse.json({ error: NOT_YOUR_COMPUTER }, { status: 404 });
     const commandId = await enqueueLaunchAgentCommand(userId, {
       tab,
       ...(execution.channel ? { channel: execution.channel } : {}),
+      ...(target?.machineId ? { machineId: target.machineId } : {}),
       dir: workspace,
       agent,
       model,

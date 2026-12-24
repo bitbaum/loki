@@ -3,9 +3,6 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Bell } from "lucide-react";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { NARROW_QUERY } from "@/hooks/use-is-narrow";
-import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { useInboxCount } from "@/hooks/use-inbox-count";
 import { bellTitle } from "@/lib/inbox/bell";
@@ -13,12 +10,6 @@ import { NotificationPanel } from "./NotificationPanel";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
-/**
- * Quiet status pill in the app top bar. Three resting states:
- *  - subscribed  → ringing-bell, accent dot. Click to unsubscribe.
- *  - granted/default/denied → muted bell. Click to subscribe (or open OS settings).
- *  - unsupported / not configured → hidden entirely.
- */
 /** "Am I past the server render?" — expressed the way BrandVersion already
  *  does it, because `useEffect(() => setMounted(true))` is banned here by
  *  react-hooks/set-state-in-effect. The server snapshot is false, the client
@@ -27,13 +18,13 @@ const subscribeNothing = () => () => {};
 const onClient = () => true;
 const onServer = () => false;
 
+/** The bell: the Inbox's count, and the panel with its first lines and what happened. */
 export function NotificationsPill() {
   const [panelOpen, setPanelOpen] = useState(false);
   // The bell's number is the Inbox's (redesign PRD 6.2, sheets u-bell-*):
   // one count, read once for the sidebar, the phone's bar, the top bar and
   // here. Null while it is not known: a bell with no number, never a zero.
   const inboxCount = useInboxCount();
-  const phone = useMediaQuery(NARROW_QUERY);
   const sheetTitleId = useId();
 
   /**
@@ -76,8 +67,8 @@ export function NotificationsPill() {
       <button
         type="button"
         onClick={() => setPanelOpen(!panelOpen)}
-        // From a tablet up. On a phone the Inbox tab carries this count and
-        // opens the same list, so the bar does not say it a second time.
+        // On a computer. On a phone the Inbox tab carries this count, and what
+        // happened is at the foot of the Inbox (components/inbox/WhatHappened).
         className={cn(
           "ui-topbar-btn ui-topbar-wide-only relative",
           hasAlerts && "text-text-primary",
@@ -89,39 +80,17 @@ export function NotificationsPill() {
       >
         <Bell className="h-5 w-5" />
         {hasAlerts && (
-          // From md up "12 need you" stands beside the bell: one count, once.
-          <span className="ui-notification-badge md:hidden">
-            {totalCount > 99 ? "99+" : totalCount}
-          </span>
+          <span className="ui-notification-badge">{totalCount > 99 ? "99+" : totalCount}</span>
         )}
       </button>
 
-      {panelOpen &&
-        (phone ? (
-          // A bottom sheet on a phone, to <body> so the top bar hiding while
-          // a dialog is open cannot take it with it.
-          createPortal(
-            <Modal
-              onClose={close}
-              position="bottom-mobile"
-              size="md"
-              padded={false}
-              labelledBy={sheetTitleId}
-              className="ui-notification-modal"
-            >
-              <NotificationPanel onClose={close} titleId={sheetTitleId} />
-            </Modal>,
-            document.body,
-          )
-        ) : (
-          <DesktopPanel onClose={close} titleId={sheetTitleId} />
-        ))}
+      {panelOpen && <DesktopPanel onClose={close} titleId={sheetTitleId} />}
     </>
   );
 }
 
 /**
- * The panel on a desk: a dialog on <body>, like the phone's sheet.
+ * The panel: a dialog on <body>.
  *
  * It used to be drawn inside the top bar, whose backdrop blur makes the bar
  * the containing block of anything `position: fixed` in it. So the click-away

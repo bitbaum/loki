@@ -922,13 +922,6 @@
     @apply h-6 w-6;
     stroke-width: 1.75;
   }
-  /* "12 need you" in the top bar, from a tablet's width up. */
-  .ui-topbar-need {
-    @apply mx-1 hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary md:inline-flex;
-  }
-  .ui-topbar-need-n {
-    @apply font-semibold tabular-nums text-status-warning;
-  }
   /* The Inbox's count: on the icon's shoulder, never over the icon. */
   .ui-tab-count {
     inset-inline-start: calc(50% + 0.375rem);
@@ -1800,7 +1793,8 @@
     @apply flex flex-wrap items-center justify-center gap-x-4;
   }
   /* Quiet beside the one action: for someone who is not new. */
-  .ui-hero-waitlist-links a {
+  .ui-hero-waitlist-links a,
+  .ui-hero-waitlist-links button {
     @apply text-sm font-normal text-text-secondary hover:text-text-primary;
   }
   .ui-public-hero-console-dot {
@@ -2213,8 +2207,13 @@
   .ui-hero-counts {
     @apply mt-6;
   }
+  /* The whole row opens it, with the house chevron instead of the browser's
+     triangle. */
   .ui-home-fold > summary {
-    @apply mx-auto w-full max-w-6xl cursor-pointer px-4 sm:px-6 lg:px-10;
+    @apply mx-auto flex min-h-11 w-full max-w-6xl cursor-pointer list-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10;
+    &::-webkit-details-marker {
+      display: none;
+    }
   }
   .ui-home-fold > .ui-public-section {
     @apply pt-4;
@@ -2379,184 +2378,32 @@
     color: var(--site-paper);
     box-shadow: var(--shadow-panel);
   }
+  .ui-hero-pic-below {
+    @apply mt-3 flex items-center gap-3;
+  }
+  .ui-hero-pic-toggle {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-default text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-hero-pic-says {
+    @apply text-sm font-medium text-text-primary;
+  }
   .ui-hero-pic-caption {
-    @apply mt-3 text-sm text-text-tertiary;
+    @apply text-sm text-text-tertiary;
     text-wrap: pretty;
   }
-  /* The picture plays what it shows, once every 18 seconds: the sentence,
-     each step as it is done, the site as it is built, then the change asked
-     for on the site and the hours growing. Opacity and transform only, so
-     nothing moves around it. With reduced motion it is the finished picture. */
-  @media (prefers-reduced-motion: no-preference) {
-    .ui-hero-pic-talk > .ui-hero-pic-you:first-child {
-      animation: ui-hero-pic-in-02 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(1) {
-      animation: ui-hero-pic-in-10 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(2) {
-      animation: ui-hero-pic-in-18 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(3) {
-      animation: ui-hero-pic-in-26 18s ease-out infinite both;
-    }
-    .ui-hero-pic-steps li:nth-child(4),
-    .ui-hero-pic-button {
-      animation: ui-hero-pic-in-32 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-nav {
-      animation: ui-hero-pic-in-10 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-top {
-      animation: ui-hero-pic-in-18 18s ease-out infinite both;
-    }
-    .ui-hero-pic-site-foot {
-      animation: ui-hero-pic-in-26 18s ease-out infinite both;
-    }
-    p.ui-hero-pic-you.ui-hero-pic-later {
-      animation: ui-hero-pic-in-46 18s ease-out infinite both;
-    }
-    .ui-hero-pic-now {
-      animation: ui-hero-pic-working 18s ease-out infinite both;
-    }
+  /* A part of the picture is there or not yet (data-on, from lib/hero-story).
+     Opacity and transform only, so nothing around it moves. */
+  .ui-hero-pic-part {
+    @apply transition duration-500 ease-out motion-reduce:transition-none;
   }
-  @keyframes ui-hero-pic-in-02 {
-    0%,
-    2% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    5%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
+  .ui-hero-pic-part[data-on="false"] {
+    @apply translate-y-1.5 opacity-0;
   }
-  @keyframes ui-hero-pic-in-10 {
-    0%,
-    10% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    13%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
+  .ui-hero-pic-hours {
+    @apply origin-left transition-transform duration-700 ease-in-out motion-reduce:transition-none;
   }
-  @keyframes ui-hero-pic-in-18 {
-    0%,
-    18% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    21%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-26 {
-    0%,
-    26% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    29%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-32 {
-    0%,
-    32% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    35%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  @keyframes ui-hero-pic-in-46 {
-    0%,
-    46% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    49%,
-    93% {
-      opacity: 1;
-      transform: none;
-    }
-    97%,
-    100% {
-      opacity: 0;
-      transform: none;
-    }
-  }
-  /* "Changing it now" is there only while it is true. */
-  @keyframes ui-hero-pic-working {
-    0%,
-    52% {
-      opacity: 0;
-    }
-    55%,
-    68% {
-      opacity: 1;
-    }
-    72%,
-    100% {
-      opacity: 0;
-    }
-  }
-  @keyframes ui-hero-pic-bigger {
-    0%,
-    66% {
-      transform: none;
-    }
-    72%,
-    93% {
-      transform: scale(1.18);
-    }
-    97%,
-    100% {
-      transform: none;
-    }
-  }
-  /* A phone shows the sentence, that it is online, and the site. The second
-     request needs room it does not have. */
-  @media (max-width: 63.98rem) {
-    .ui-hero-pic-later {
-      display: none;
-    }
+  .ui-hero-pic-hours[data-bigger="true"] {
+    transform: scale(1.18);
   }
   @media (min-width: 64rem) {
     .ui-hero-pic-window {
@@ -2575,12 +2422,6 @@
     }
     .ui-hero-pic-hours {
       @apply gap-2.5 text-sm;
-      transform-origin: left center;
-    }
-  }
-  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-    .ui-hero-pic-hours {
-      animation: ui-hero-pic-bigger 18s ease-in-out infinite both;
     }
   }
   @media (min-width: 90rem) {
@@ -4202,6 +4043,9 @@
     @apply grid w-full items-center gap-x-2.5 rounded-lg px-2 py-1.5;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+  .ui-term-sidebar-under {
+    grid-column: 2 / -1;
+  }
   .ui-term-sidebar-earlier-actions {
     @apply flex shrink-0 items-center gap-2;
   }
@@ -4824,6 +4668,10 @@
   /* A builder's public profile: two counted figures and twelve weeks of shipping. */
   .ui-profile {
     @apply mx-auto w-full max-w-screen-2xl px-4 pt-8 pb-20 sm:px-8;
+  }
+  /* The owner's own line over their profile: who can open it. */
+  .ui-profile-owner {
+    @apply flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-base p-4 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between;
   }
   .ui-profile-head {
     @apply flex flex-col items-center gap-2 py-6 text-center md:py-10;
@@ -5874,9 +5722,6 @@
   .ui-sheet-empty {
     @apply px-3 pb-1 text-micro leading-snug text-text-muted;
   }
-  .ui-sheet-row {
-    @apply flex min-h-11 items-center gap-2 px-3;
-  }
   /* Segmented — pick one of a few (components/ui/segmented.tsx). Equal
      cells in one row, so a long label can never leave one choice alone on a
      second line; the chosen cell is raised, like the Chat | Terminal pill. */
@@ -5917,18 +5762,12 @@
   .dark .ui-segment-active {
     @apply bg-surface-overlay;
   }
-  .ui-sheet-value {
-    @apply text-sm text-text-primary;
-  }
   .ui-sheet-hint {
     @apply mt-0.5 text-xs leading-snug text-text-muted;
   }
   /* The sheet's own name, and a fold for the diagnostics nobody reads daily. */
   .ui-sheet-title {
     @apply text-base font-semibold text-text-primary;
-  }
-  .ui-sheet-details-summary {
-    @apply flex min-h-11 cursor-pointer items-center text-sm text-text-secondary;
   }
   .ui-sheet-foot {
     @apply shrink-0 border-t border-border-subtle p-4;
@@ -6207,9 +6046,6 @@
   .ui-auth-link {
     @apply text-text-secondary underline-offset-2 hover:underline;
   }
-  .ui-auth-inline-code {
-    @apply rounded bg-surface-raised px-1 py-0.5 text-xs text-text-secondary;
-  }
   .ui-auth-inset-panel {
     @apply rounded-xl border border-border-subtle bg-surface-raised p-3;
   }
@@ -6318,9 +6154,6 @@
   .ui-auth-icon-faint {
     @apply h-3 w-3 shrink-0 text-text-muted;
   }
-  .ui-auth-status-meta {
-    @apply text-xs text-text-muted;
-  }
   .ui-auth-meta-inline {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-muted;
   }
@@ -6339,16 +6172,6 @@
   }
   .ui-auth-row-actions {
     @apply flex gap-2;
-  }
-
-  /* Optical baseline nudge — aligns small icons/markers with the first text
-     line of an adjacent multi-line block. -p variant for elements that need
-     padding instead of margin (e.g. inline timers). */
-  .ui-icon-nudge {
-    margin-top: 3px;
-  }
-  .ui-icon-nudge-p {
-    padding-top: 3px;
   }
 
   /* Loading spinners — applied to Loader2 icon className */
@@ -6630,11 +6453,6 @@
   .ui-palette-row-icon {
     @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-muted text-text-secondary;
   }
-  .ui-palette-row-meta {
-    @apply inline-flex items-center gap-1 text-text-tertiary;
-    font-family: var(--font-mono);
-    font-size: var(--text-micro);
-  }
   .ui-palette-row-arrow {
     @apply text-text-tertiary opacity-0 transition-opacity;
   }
@@ -6686,9 +6504,6 @@
   .ui-card-header-main {
     @apply min-w-0 flex-1;
   }
-  .ui-card-actions {
-    @apply flex flex-wrap items-center gap-1.5;
-  }
   .ui-icon-action {
     @apply inline-flex items-center justify-center rounded-full p-2 text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
   }
@@ -6696,12 +6511,6 @@
      safe peek/focus/expand actions so it never reads as just another gray icon. */
   .ui-icon-action-danger {
     @apply inline-flex items-center justify-center rounded-xl p-2 text-text-muted transition-colors hover:bg-status-negative/10 hover:text-status-negative;
-  }
-  .ui-chip-action-compact {
-    @apply inline-flex items-center rounded-full bg-surface-overlay px-3.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40;
-  }
-  .ui-chip-truncate-label {
-    @apply inline-flex max-w-[18rem] items-center truncate rounded-xl border border-border-subtle bg-surface-overlay px-3 py-1.5 text-left text-xs text-text-tertiary transition-colors hover:border-border-default hover:text-text-secondary disabled:opacity-40;
   }
   /* Pill action button — Today page quick-action chips (Log, Capture, Plan day, etc.) */
   .ui-btn-pill {
@@ -7359,9 +7168,6 @@
   .ui-chip-toggle-compact {
     @apply inline-flex items-center rounded-full bg-surface-raised px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
-  .ui-chip-toggle-compact-active {
-    @apply inline-flex items-center rounded-full bg-accent-primary px-3 py-1 text-xs font-medium text-text-inverted transition-colors;
-  }
   /* Dashed-border "add" placeholder chip — click-to-add inline affordance */
   .ui-add-chip {
     /* A quiet hairline affordance; dashed borders read as "placeholder" or
@@ -7954,41 +7760,6 @@
     @apply rounded-xl bg-surface-raised p-3;
   }
 
-  /* Card section divider — content block within a card, beneath a border */
-  .ui-card-section {
-    @apply border-t border-border-subtle px-4 pb-4 pt-4 sm:px-5 sm:pb-5 md:px-6;
-  }
-
-  /* Control */
-  .ui-control-hero {
-    @apply relative overflow-hidden rounded-2xl border border-border-subtle bg-surface-raised p-4 sm:p-5 md:p-6;
-    box-shadow: var(--shadow-panel);
-    /* The 48px data-grid that used to be painted here came from the PUBLIC
-       marketing backdrop (--public-grid-stroke). It is the right texture for a
-       landing page, where the grid sits behind a headline and nothing else. It
-       is the wrong texture behind live operational text: on the light theme it
-       read as a visible checkerboard through the fleet counters, and a status
-       readout that looks like it is rendering incorrectly is indistinguishable
-       from a fleet that is behaving incorrectly.
-
-       What is left is depth only — one soft corner glow. Decoration on an
-       operations surface has to lose every argument with legibility. */
-    background-image: radial-gradient(
-      circle at top left,
-      color-mix(in oklch, var(--accent-primary) 8%, transparent),
-      transparent 32rem
-    );
-  }
-  /* Run-outcome streak: glyphs plus the sentence they encode. The summary is
-     what makes the row readable without a tooltip, which is to say readable at
-     all on a phone. */
-  .ui-streak {
-    @apply inline-flex min-w-0 items-center gap-1.5;
-  }
-  .ui-streak-summary {
-    @apply truncate text-micro text-text-tertiary;
-  }
-
   /* ── Composer attachments ─────────────────────────────────────────────────
      A staged screenshot shows as a thumbnail, not a filename: every phone
      screenshot is called IMG_<timestamp>.jpg, so the name cannot answer "is
@@ -8017,178 +7788,8 @@
   .ui-attach-note {
     @apply text-left text-micro leading-snug text-status-warning;
   }
-
-  /* ── Hero: one answer, one action ─────────────────────────────────────────
-     Mobile-first on purpose, and that is the fix rather than a nicety. Every
-     layout rule on the old Control started at `sm:` (640px), which is above
-     every phone — so a 390px device never got a designed layout, it got the
-     un-styled fallback: flex-col, full width, nothing aligned to anything.
-     These rules describe the PHONE, and `sm:` only relaxes them where a wider
-     screen has room to spare. */
-  .ui-hero-row {
-    @apply flex items-start gap-3;
-  }
-  .ui-hero-answer {
-    @apply min-w-0 flex-1;
-  }
-  /* The headline is the largest text on the page, because it is the answer to
-     the only question the page exists to answer. It used to be a 14px bold
-     "Fleet autopilot" — a section label, not an answer. */
-  .ui-hero-headline {
-    @apply flex items-start gap-2 text-lg font-semibold leading-tight text-text-primary sm:text-xl;
-  }
-  /* The status dot rides the FIRST line, not the block's centre. `items-center`
-     put it beside the gap between lines once the headline wrapped — which at
-     320px is most of them ("2 projects need you" is two lines there), so the
-     dot appeared to belong to nothing. Margin, not a flex trick: the dot must
-     sit on the first line's optical centre and stay there however many lines
-     follow. */
-  .ui-hero-dot {
-    @apply mt-2 shrink-0 sm:mt-2.5;
-  }
-  .ui-hero-sub {
-    @apply mt-1 text-sm leading-snug text-text-secondary;
-  }
-  /* The staleness caveat, in words. Replaces dimming the headline — see the
-     note at the render. */
-  .ui-hero-stale {
-    @apply mt-1 text-xs leading-snug text-status-warning;
-  }
-  /* Full-width on a phone — it is the one action, and a thumb should not have
-     to aim. Shrinks to its label where a pointer exists. */
-  .ui-hero-action {
-    @apply mt-3 flex w-full items-center justify-center gap-2 sm:w-auto;
-  }
-  /* Everything the card still owes you but should not say loudly: builder
-     state, the counters, sync age. One wrapping line of small text. */
-  .ui-hero-foot {
-    @apply mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-subtle pt-3 text-xs;
-  }
-  .ui-hero-runner {
-    @apply inline-flex items-start gap-1.5 font-medium;
-  }
   .ui-hero-counts {
     @apply text-text-secondary;
-  }
-  /* A count you can follow. The bare counts stay plain text — a chip that only
-     reports is a button that lies, and the old card drew all four identically
-     whether or not clicking them did anything. */
-  /* A link inside the sentence, and it has to read as one: the underline
-     was border-subtle, so on a phone "Reply" looked like plain text — on a
-     31px target (2026-11-12). */
-  .ui-hero-count-link {
-    @apply inline-flex min-h-11 min-w-11 items-center justify-center font-medium text-text-primary underline decoration-current underline-offset-2;
-  }
-  .ui-hero-sync {
-    @apply text-text-muted;
-  }
-
-  /* ── Needs-you inbox ──────────────────────────────────────────────────────
-     One panel for every small thing waiting on a human. It replaced two
-     unbounded strips (widget coverage + feedback) that between them spent
-     ~1,400px of a 390px phone's scroll on work the operator had not asked to
-     see yet, and that agreed on nothing: different button fills, different
-     radii, different action orders, one of them auto-expanded on mount.
-
-     The layout rule that fixes the alignment complaint: every row is
-     [ text ][ fixed action rail ]. The rail is a fixed-width column, so the
-     primary buttons line up down the page even when their labels differ. The
-     old rows sized their action groups to their content, which is why eight
-     "Enable & install" buttons each found a different left edge. */
-  .ui-inbox {
-    @apply overflow-hidden rounded-2xl border border-border-subtle bg-surface-raised;
-  }
-  .ui-inbox-head {
-    @apply flex items-center gap-2 px-4 py-3;
-  }
-  .ui-inbox-title {
-    @apply min-w-0 flex-1 truncate text-sm font-semibold text-text-primary;
-  }
-  .ui-inbox-total {
-    @apply shrink-0 rounded-full bg-surface-overlay px-2 py-0.5 text-xs font-medium tabular-nums text-text-secondary;
-  }
-  .ui-inbox-group {
-    @apply border-t border-border-subtle;
-  }
-  .ui-inbox-group-btn {
-    @apply flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left transition-colors active:bg-surface-overlay;
-  }
-  .ui-inbox-group-label {
-    @apply min-w-0 flex-1 truncate text-sm text-text-primary;
-  }
-  /* A fixed column, right-aligned: "13" and "1" in rows above each other
-     sat at different places (owner, 2026-10-19: "the numbers there are not
-     aligned"). */
-  .ui-inbox-group-count {
-    @apply w-8 shrink-0 text-right text-sm font-medium tabular-nums text-text-primary;
-  }
-  .ui-inbox-group-body {
-    @apply border-t border-border-subtle bg-surface-base px-4 py-3;
-  }
-  /* Project chips inside the feedback group — a filter row, not a nav bar, so
-     they scroll sideways rather than wrapping into a block that pushes the
-     rows they filter off the screen. */
-  .ui-inbox-projects {
-    @apply -mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden;
-  }
-  .ui-inbox-project {
-    @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs text-text-secondary transition-colors active:bg-surface-overlay;
-  }
-  .ui-inbox-project-active {
-    @apply border-border-interactive bg-surface-raised text-text-primary;
-  }
-  .ui-inbox-project-count {
-    @apply rounded-full bg-surface-overlay px-1.5 text-micro tabular-nums text-text-tertiary;
-  }
-  /* A project whose reports are all with an agent. Words, not a number:
-     a count here reads as work you owe, and this is the opposite. */
-  .ui-inbox-group-note {
-    @apply shrink-0 text-micro text-text-muted;
-  }
-  .ui-inbox-project-state {
-    @apply text-micro text-text-muted;
-  }
-  .ui-inbox-list {
-    @apply divide-y divide-border-subtle;
-  }
-  .ui-inbox-row {
-    @apply flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4;
-  }
-  .ui-inbox-row-main {
-    @apply min-w-0 flex-1;
-  }
-  .ui-inbox-row-title {
-    @apply min-w-0 text-sm leading-snug text-text-primary;
-  }
-  .ui-inbox-row-meta {
-    @apply mt-0.5 truncate text-xs text-text-tertiary;
-  }
-  .ui-inbox-row-detail {
-    @apply mt-1 text-xs leading-snug text-text-secondary;
-  }
-  /* What the person wrote, in their words (WaitingReports): set apart from
-     the row's name and date by a rule on its left, never run into them. */
-  .ui-inbox-row-quote {
-    @apply mt-2 whitespace-pre-line break-words border-l-2 border-border-default pl-3 text-sm leading-snug text-text-primary;
-  }
-  .ui-inbox-row-quote-old {
-    @apply line-clamp-2 text-text-secondary;
-  }
-  .ui-inbox-row-blocked {
-    @apply mt-1 text-xs leading-snug text-status-negative;
-  }
-  .ui-inbox-row-ok {
-    @apply mt-1 text-xs leading-snug text-text-secondary;
-  }
-  /* The rail. Right-aligned on a phone (the thumb lives there and the text it
-     acts on is directly above), inline on sm+ where the row is horizontal. */
-  /* Wraps: the buttons say what they do now ("Add the button", "Turn off
-     feedback", "Copy code"), and three labels do not fit one phone line. */
-  .ui-inbox-actions {
-    @apply flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:justify-start;
-  }
-  .ui-inbox-batch {
-    @apply mb-2 flex flex-wrap items-center gap-1.5;
   }
   /* Per-row edit/delete icons, revealed rather than permanent.
      Measured on the project Context tab: 16 attribute rows each carried a
@@ -8210,15 +7811,6 @@
     .ui-row-actions {
       @apply opacity-100;
     }
-  }
-  .ui-inbox-empty {
-    @apply py-2 text-xs text-text-muted;
-  }
-  .ui-inbox-foot {
-    @apply mt-2 flex flex-wrap items-center gap-x-4 gap-y-1;
-  }
-  .ui-inbox-more {
-    @apply inline-flex min-h-9 items-center text-xs text-text-secondary underline decoration-border-subtle underline-offset-2 transition-colors hover:decoration-current;
   }
 
   /* One decision, opened in its sheet (design reset: the list is rows; the
@@ -8720,43 +8312,8 @@
   .ui-alert-action {
     @apply relative z-10 ml-auto inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-xs font-medium text-text-primary ring-1 ring-border-default transition-colors hover:bg-surface-overlay;
   }
-  /* The two tone modifiers survive the hero rewrite: the new foot line still
-     colours the builder state with them. Everything that used to sit between
-     them here — the fleet-top row, the actions rail, the four-chip metrics
-     row, the shared text-column gutter and the autopilot block — went out with
-     the card that rendered them. Dead ui-* classes are not free: they ship in
-     the stylesheet every visitor downloads, and the next person to read this
-     file cannot tell which of them are still load-bearing. */
-  .ui-control-fleet-runner-ok {
-    @apply text-status-positive;
-  }
-  .ui-control-fleet-runner-warn {
-    @apply text-status-warning;
-  }
-  /* "Start building" earns full-width prominence on phones (it's the positive
-     next step); "Pause fleet" does not — full-width made a fleet-wide stop the
-     single biggest control on the mobile screen. It stays a normal button. */
-  .ui-control-autopilot-btn-build {
-    @apply inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-colors disabled:opacity-50 sm:w-auto bg-accent-primary text-text-inverted hover:bg-accent-hover;
-  }
-  .ui-control-autopilot-btn-pause {
-    @apply inline-flex min-h-11 w-auto shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-colors disabled:opacity-50 border border-border-default bg-surface-base text-text-primary hover:border-border-strong hover:bg-surface-overlay;
-  }
   .ui-control-project-autopilot-paused {
     @apply shrink-0 text-micro font-medium text-text-muted;
-  }
-  .ui-control-live-details {
-    @apply rounded-2xl border border-border-subtle bg-surface-raised;
-    box-shadow: var(--shadow-panel);
-  }
-  .ui-control-live-details-summary {
-    @apply flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
-  }
-  .ui-control-live-details-summary::-webkit-details-marker {
-    display: none;
-  }
-  .ui-control-live-details-body {
-    @apply border-t border-border-subtle px-2 pb-2 pt-1 sm:px-3 sm:pb-3;
   }
 
   /* ── design reset: projects ──
@@ -9042,20 +8599,6 @@
   .ui-project-current-work {
     @apply flex flex-col gap-4;
   }
-
-  .ui-control-workspace {
-    @apply grid grid-cols-1 items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)];
-  }
-  /* Mobile: the selected project card is the primary object — it renders
-     FIRST, with the full project rail below it. Pre-fix the rail's 20+ rows
-     stacked above the card, pushing the one working agent ~3 screens down. */
-  .ui-control-project-rail {
-    @apply order-2 overflow-hidden rounded-2xl border border-border-subtle bg-surface-raised lg:order-none lg:sticky lg:top-6;
-    box-shadow: var(--shadow-panel);
-  }
-  .ui-control-project-detail {
-    @apply order-1 min-w-0 lg:order-none;
-  }
   /* Capped and scrollable from `lg`, where the rail sits beside the detail and
      must not run past it.
      On a phone it is NOT capped, and that is the point. The 50dvh cap was
@@ -9066,22 +8609,6 @@
      page; neither was predictable. Now the list is the WHOLE phone screen when
      it is showing, so the page scroll is the only scroll — one gesture, one
      result. */
-  .ui-control-project-list {
-    @apply flex flex-col gap-2 p-2 lg:block lg:max-h-[calc(100dvh-20rem)] lg:space-y-1 lg:overflow-y-auto;
-  }
-  @media (min-width: 64rem) {
-    .ui-control-project-list {
-      scrollbar-width: thin;
-    }
-    .ui-control-project-list::-webkit-scrollbar {
-      display: block;
-      width: 0.375rem;
-    }
-  }
-  .ui-control-project-row {
-    @apply flex w-full shrink-0 gap-3 rounded-2xl px-3 py-3 text-left transition-all hover:bg-surface-overlay hover:-translate-x-px;
-    /* High-flier esthetics: softer rounding, lift on hover for tactile 'rail' in command workspace */
-  }
   /* Page refactor, batch A (2026-10-01): the one row idle projects fold behind. */
   /* Page refactor, batch C (2026-10-02): a goal's milestones and sub-goals
      fold behind their own count. */
@@ -9107,47 +8634,6 @@
   .ui-habit-legend > .ui-habit-cell {
     @apply ml-2 h-3 w-3 first:ml-0;
   }
-  .ui-control-quiet-toggle {
-    @apply flex min-h-11 w-full shrink-0 items-center gap-2 rounded-2xl px-3 text-left text-xs text-text-tertiary transition-colors hover:bg-surface-overlay hover:text-text-secondary;
-  }
-  /* Dim non-selected rows in the rail when SOMETHING is selected. Pre-fix
-     the list looked like 20 identical rows above an expanded card — users
-     thought the card was a duplicate row. The dim + bold-accent-on-selected
-     pattern makes the "this row IS the expanded card" connection obvious. */
-  .ui-control-project-list:has(.ui-control-project-row-active) .ui-control-project-row {
-    @apply opacity-60;
-  }
-  .ui-control-project-list:has(.ui-control-project-row-active) .ui-control-project-row:hover {
-    @apply opacity-100;
-  }
-  .ui-control-project-row-active {
-    @apply bg-accent-muted ring-1 ring-accent-primary/30 shadow-sm;
-    opacity: 1 !important;
-  }
-  .ui-control-live-panel {
-    @apply space-y-4 rounded-2xl border border-border-subtle bg-surface-raised p-4 sm:p-5 md:p-6;
-    box-shadow: var(--shadow-panel);
-  }
-  .ui-control-live-panel-embedded {
-    @apply rounded-none border-0 bg-transparent p-2 shadow-none sm:p-3;
-  }
-  .ui-control-live-panel-header {
-    @apply flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4;
-  }
-  .ui-control-live-empty {
-    @apply rounded-2xl border border-dashed border-border-subtle/60 bg-surface-base px-5 py-10 text-center;
-    /* High-flier esthetics: more refined empty state for live workspaces — softer dashed, better padding, subtle hierarchy for 'command ready' feel */
-  }
-  /* Terminal display frame — used by PeekTabDrawer to render captured Zellij
-     screen content. Always-dark surface + light monospace text matches the
-     ui-public-terminal-demo treatment from the marketing surface, so the
-     "this is a terminal frame" affordance reads the same across the app. */
-  .ui-control-terminal-frame {
-    @apply h-full overflow-auto whitespace-pre p-4 font-mono text-xs leading-relaxed bg-black text-white;
-  }
-  .ui-control-terminal-surface {
-    @apply flex-1 min-h-0 overflow-hidden bg-black;
-  }
   /* Update-available banner — rendered at the top of the app shell when
      electron-updater detects a new version. Accent-tinted so it reads as
      "action available" without looking like an error. Pinned full-width;
@@ -9167,35 +8653,6 @@
   .ui-update-banner-actions {
     @apply flex shrink-0 items-center gap-2;
   }
-  .ui-control-live-empty p:first-child {
-    @apply font-medium text-text-secondary;
-  }
-  .ui-control-live-empty p:not(:first-child) {
-    @apply mt-1 text-sm text-text-tertiary;
-  }
-  .ui-control-live-select {
-    @apply min-h-9 rounded-lg border border-border-subtle bg-surface-raised px-2.5 text-xs text-text-secondary outline-none transition-colors focus:border-accent-primary sm:w-44;
-  }
-  .ui-control-live-table {
-    @apply w-full min-w-[40rem] table-fixed border-separate border-spacing-0 text-sm;
-  }
-  .ui-control-live-table th {
-    @apply border-b border-border-subtle pb-2 text-left text-micro font-semibold text-text-tertiary;
-  }
-  .ui-control-live-table td {
-    @apply border-b border-border-subtle py-3 align-top text-text-secondary;
-  }
-  .ui-control-live-table tbody tr:last-child td {
-    @apply border-b-0;
-  }
-  .ui-control-live-card {
-    @apply rounded-xl border border-border-subtle bg-surface-base p-3.5;
-  }
-  .ui-control-live-row-highlight {
-    background: oklch(from var(--accent-primary) l c h / 0.08);
-    box-shadow: inset 0 0 0 1px oklch(from var(--accent-primary) l c h / 0.24);
-    /* Esthetics: keeps the active row prominent in live table for command focus */
-  }
 
   /* High-flier command esthetics: subtle live pulse for active fleet (working agents).
      Pure CSS, respects tokens, restrained (no full spin, just breathing opacity for "alive" feel). */
@@ -9207,18 +8664,6 @@
     50% {
       opacity: 0.65;
     }
-  }
-  .ui-control-summary-card {
-    @apply rounded-2xl border border-border-subtle bg-surface-overlay px-4 py-3;
-  }
-  .ui-control-intent-grid {
-    @apply flex flex-wrap items-center gap-2;
-  }
-  .ui-control-card-header-meta {
-    @apply flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-tertiary;
-  }
-  .ui-control-notice {
-    @apply flex items-center gap-2 rounded-xl border border-accent-primary/20 bg-accent-muted px-4 py-2.5 text-sm text-accent-text;
   }
 
   /* FAB — desktop only; mobile reaches Loki via the bottom tab bar */
@@ -9262,64 +8707,10 @@
   }
 
   /* ── design reset: Home and what needs me ── */
-  /* /control, /today, /approvals (and the bell, /suggestions above). Content
-     sits on the page: sections of rows between hairlines, no card around a
-     list, no card in a card (docs/development/design-reset-2026-10.md). */
-
-  /* Home (/control): three sections of rows — Needs you, Being built, Done —
-     under the box where work starts. A section with nothing in it is not
-     drawn: "Needs you" collects pieces that each decide for themselves
-     whether they have anything, so the heading goes when they all stay
-     quiet. */
-  .ui-home-needs:not(:has(.ui-home-needs-body > *)) {
-    display: none;
-  }
-  .ui-home-needs-body {
-    @apply flex min-w-0 flex-col gap-3;
-  }
   /* A row's fix ("Retry", "Use Claude", "Ask it to finish"): a small
      outlined pill at the row's end, never a filled button per row. */
   .ui-home-fix {
     @apply relative z-[1] inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-text-primary ring-1 ring-border-default transition-colors hover:bg-surface-raised disabled:opacity-50;
-  }
-  /* The answer under a row that needs you (ControlNow): one field and Send,
-     indented to the row's text so it reads as the row's own. */
-  .ui-home-reply {
-    @apply pb-3 pl-16 pr-3;
-  }
-  .ui-home-reply-form {
-    @apply flex min-w-0 items-center gap-2;
-  }
-  .ui-home-reply-input {
-    @apply h-11 min-w-0 flex-1 rounded-full bg-surface-raised px-4 text-base text-text-primary outline-none transition-shadow placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-border-strong;
-  }
-  .ui-home-reply-sent {
-    @apply text-sm text-text-secondary;
-  }
-  /* A failure row: the title and its reason take the full text column (the
-     reason in up to two lines), × stays at the end of that line, and the fix
-     wraps underneath at the text's left edge — the fix right there, without
-     squeezing the reason into a third of the row. */
-  .ui-home-failure .ui-listrow-main {
-    @apply flex-wrap gap-y-2;
-  }
-  .ui-home-failure .ui-listrow-text {
-    flex: 1 1 calc(100% - 3.5rem);
-  }
-  .ui-home-failure .ui-listrow-menu {
-    order: 1;
-  }
-  .ui-home-failure .ui-listrow-trail {
-    order: 2;
-  }
-  .ui-home-failure .ui-listrow-secondary {
-    @apply items-start;
-  }
-  .ui-home-failure .ui-listrow-secondary .ui-dot {
-    @apply mt-1.5;
-  }
-  .ui-home-failure .ui-listrow-secondary-text {
-    @apply line-clamp-2 whitespace-normal;
   }
   /* Activity's lines end with the AI tool and the machine (redesign PRD 6.6).
      On one line a phone cut exactly that off, so the line takes a second. */
@@ -9337,25 +8728,6 @@
   }
   .ui-activity-stream .ui-listrow-secondary-text {
     @apply line-clamp-2 whitespace-normal;
-  }
-  /* Work saved for Loki to start (HomeQueued): the status's whole sentence
-     is the point of the row, so it wraps instead of ending in an ellipsis. */
-  .ui-home-queued .ui-listrow-secondary-text {
-    @apply whitespace-normal;
-  }
-  /* Home while it loads: the composer's shape and three row lines — the
-     page it becomes, not three empty cards. */
-  .ui-home-skel-box {
-    @apply h-28 animate-pulse rounded-3xl bg-surface-raised;
-  }
-  .ui-home-skel-rows {
-    @apply flex flex-col gap-5 pt-2;
-  }
-  .ui-home-skel-rows > span {
-    @apply h-10 animate-pulse rounded-xl bg-surface-raised;
-  }
-  .ui-home-foot .ui-listrow-title {
-    @apply text-sm font-normal text-text-secondary;
   }
 
   /* The private day (/private) — a greeting, one line of weather, the day in one sentence and
@@ -9376,15 +8748,6 @@
   .ui-today-summary-skeleton {
     @apply h-6 w-2/3 animate-pulse rounded-full bg-surface-raised;
   }
-  /* "While you were away" and "Start my day" are sections of Today, not
-     cards on it: same pieces as on /loki, drawn flat here. */
-  .ui-home-page .ui-away {
-    @apply rounded-none border-0 bg-transparent p-0 shadow-none;
-  }
-  .ui-home-page .ui-away-title {
-    font-size: var(--text-headline);
-    @apply font-semibold;
-  }
   /* Habits and commitments: rows between hairlines, inside their section. */
   .ui-today-rows {
     @apply flex min-w-0 flex-col;
@@ -9394,37 +8757,6 @@
   }
   .ui-today-rows > * {
     @apply py-1.5;
-  }
-
-  /* The review inbox (ControlInbox) inside Home's "Needs you": its groups
-     are rows of the section, not a panel with a second heading over them. */
-  .ui-home-needs .ui-inbox {
-    @apply overflow-visible rounded-none border-0 bg-transparent;
-  }
-  .ui-home-needs .ui-inbox-head {
-    @apply sr-only;
-  }
-  .ui-home-needs .ui-inbox-group {
-    @apply border-t-0;
-  }
-  /* The same geometry as a ListRow: 12px bleed, a 40px icon column, and a
-     hairline that starts at the text, so the inbox's groups and the rows
-     above them read as one list. */
-  .ui-home-needs .ui-inbox-group-btn {
-    @apply -mx-3 min-h-14 w-[calc(100%+1.5rem)] gap-3 rounded-xl px-3 hover:bg-surface-raised;
-  }
-  .ui-home-needs .ui-inbox-group-btn > span:first-child {
-    @apply flex h-10 w-10 items-center justify-center text-text-secondary;
-  }
-  .ui-home-needs .ui-inbox-group + .ui-inbox-group > .ui-inbox-group-btn {
-    background: linear-gradient(var(--border-subtle), var(--border-subtle)) no-repeat 4rem 0 /
-      calc(100% - 4rem) 1px;
-  }
-  .ui-home-needs .ui-inbox-group-label {
-    @apply text-base;
-  }
-  .ui-home-needs .ui-inbox-group-body {
-    @apply bg-transparent px-0;
   }
 
   /* /approvals — a section's waiting count, beside its heading. */
@@ -11356,14 +10688,17 @@
    Respect the OS-level `prefers-reduced-motion` for every remaining animation.
    Individual components guard their own entrances above; this backstop covers
    the infinite pulses/waves (fleet-live-pulse, sidebar-tooltip-in) so nothing loops for users who
-   asked the platform to reduce motion. Near-zero (not 0) keeps final states. */
+   asked the platform to reduce motion. An animation runs near-zero (not 0) so
+   its final state holds. A transition is off: a duration here applies to every
+   element, also those that had none, and each change then took an extra frame
+   (a covered terminal stayed visible behind the chat, 24 Dec 2026). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -11449,7 +10784,6 @@
   .ui-auth-muted-link,
   .ui-public-primary-action,
   .ui-loki-suggest-chip,
-  .ui-control-live-select,
   .ui-btn-nextbest,
   .ui-link-subtle-button,
   .ui-link-muted,
@@ -11468,12 +10802,9 @@
   .ui-btn-ready-primary,
   .ui-btn-ready-action,
   .ui-btn-ready-more,
-  .ui-chip-action-compact,
-  .ui-chip-truncate-label,
   .ui-chip-toggle,
   .ui-chip-toggle-active,
   .ui-chip-toggle-compact,
-  .ui-chip-toggle-compact-active,
   .ui-link-subtle,
   .ui-page-back,
   .ui-health-chip-interactive {
@@ -11806,23 +11137,22 @@
   line-height: inherit;
 }
 /* The row under an answer is chatkit's (Copy · Listen · Share · Try again ·
-   Bad answer). In Loki's turn it stays out of the way until the turn is
-   hovered or focused; on a touch screen it shows after a long press on the
-   answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
+   Bad answer). Under the newest answer it always shows. Under an older one it
+   stays out of the way until the turn is hovered or focused; on a touch screen
+   it shows after a long press on the answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
    full 44px target. The player that replaces it while an answer is read
    keeps its words. */
 @media (hover: hover) {
-  .ui-loki-turn .ck-turn-actions:not(.ck-player) {
+  .ui-loki-turn:has(~ .ui-loki-turn) .ck-turn-actions:not(.ck-player) {
     opacity: 0;
     transition: opacity 0.15s;
   }
-  .ui-loki-turn:hover .ck-turn-actions,
-  .ui-loki-turn:focus-within .ck-turn-actions {
+  .ui-loki-turn:has(~ .ui-loki-turn):is(:hover, :focus-within) .ck-turn-actions:not(.ck-player) {
     opacity: 1;
   }
 }
 @media (hover: none) {
-  .ui-loki-turn:not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
+  .ui-loki-turn:has(~ .ui-loki-turn):not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
     display: none;
   }
 }

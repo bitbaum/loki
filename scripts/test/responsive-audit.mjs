@@ -170,6 +170,9 @@ const PAGES = [
   "/compute/more",
   "/compute/ai",
   "/compute/speed",
+  "/compute/desk",
+  "/inbox/ideas",
+  "/projects/left",
   "/thoughts",
   "/settings",
   "/models",
@@ -221,6 +224,7 @@ const PUBLIC_PAGES = [
   "/waitlist",
   "/waitlist/confirm",
   "/waitlist/leave",
+  "/unsubscribe",
   // Where an invite link's address bar lands; with no invite cookie it is the
   // "open your link again" card (Skif DLE-24 S8).
   "/invite",
@@ -306,6 +310,7 @@ export const NOT_MEASURED = {
     "needs an owned project id; the page's component is measured at 390 and 1280 in walkthrough-browser.ts (no sideways scroll, no mock-up spilling its frame)",
   "/projects/[id]/workbench":
     "needs an owned project id from the audited environment's database; checked by hand at 390, 720, 1000, 1440 and 1920px on 2026-10-30 with no horizontal scroll, and at 900px as a one-pane window",
+  "/projects/[id]/control": "needs an owned project id from the audited environment's database",
   "/atlas/[projectId]": "needs a project id from the audited environment's database",
   "/people/[id]": "needs a person id from the private zone",
   "/goals/[id]": "needs a goal id from the private zone",
@@ -316,6 +321,7 @@ export const NOT_MEASURED = {
     "needs a live invitation in the httpOnly invite cookie (the OAuth-mismatch confirm step)",
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
+  "/invite/machine/[token]": "needs a live invitation to a computer, and sharing switched on",
   "/reset-password/[token]": "needs a live password-reset token",
   "/verify-email/[token]": "needs a live email-verification token",
   "/share/project/[token]": "needs a share token minted for one project",

@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 import {
   hasPlaceForCode,
   NO_PLACE_FOR_CODE,
-  noPlaceForCodeLine,
   noPlaceForCodeRefusal,
 } from "../../src/lib/no-place-for-code";
 
@@ -46,10 +45,6 @@ async function main() {
   assert.equal(sessionLastSeen("bakery", seen(12), now), true);
   assert.equal(sessionLastSeen("bakery", seen(60 * 24), now), false);
   assert.equal(sessionLastSeen("garage", seen(1), now), false);
-
-  assert.equal(noPlaceForCodeLine(0), null);
-  assert.equal(noPlaceForCodeLine(1), "1 project has no place for code yet");
-  assert.equal(noPlaceForCodeLine(4), "4 projects have no place for code yet");
 
   // Refused before anything is spent: no tool choice, no engine, no run.
   const core = readFileSync("src/lib/inject-core.ts", "utf8");

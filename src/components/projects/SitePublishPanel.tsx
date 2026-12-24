@@ -44,7 +44,7 @@ export function SitePublishPanel({ site, previewUrl, publicUrl }: Props) {
     try {
       const res = await postJson(url, body);
       const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(json.error ?? "That did not work. Try again.");
       setDone(success);
       router.refresh();
     } catch (e) {

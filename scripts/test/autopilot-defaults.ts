@@ -95,18 +95,6 @@ function runTests(): void {
     );
   });
 
-  check("Automation policy hook seeds from DEFAULT_AUTO_INJECT_MODE", () => {
-    const hook = readFileSync("src/hooks/use-automation-policy.ts", "utf8");
-    assert(
-      /useState<AutoInjectMode>\(DEFAULT_AUTO_INJECT_MODE\)/.test(hook),
-      "useAutomationPolicy must not default to off before settings load",
-    );
-    assert(
-      /LOKI_REFRESH_EVENT/.test(hook),
-      "useAutomationPolicy must refetch on LOKI_REFRESH_EVENT",
-    );
-  });
-
   check("Settings UI initial state seeds from the constant", () => {
     const ui = readFileSync("src/components/settings/BeaconSettings.tsx", "utf8");
     assert(

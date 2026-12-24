@@ -6,6 +6,12 @@ import { staleNowEntries } from "./now-block";
 import { PRD_WORDS_MAX } from "./create";
 import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
+import { groupByPhase } from "./phases";
+import type { HandoverOnPage } from "@/lib/prd-build/handover-step";
+import { orderProblem, type SectionIndex } from "./sections";
+import { shippedSince, statesTime, versionMoment, type ShippedSince } from "./shipped";
+import { withLiveCheck, type LiveCheck } from "@/lib/live-check/rules";
+import type { BranchCommit } from "./mirror";
 import { nextInQueue, orderQueue, type QueueEntry } from "./queue";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
@@ -16,12 +22,17 @@ import {
   countStatuses,
   statusOf,
   verifiedCount,
+  type BuiltPictures,
   type PrdCounts,
   type PrdEvidence,
   type PrdItemStatus,
 } from "./status";
 
-export type PrdPageItem = PrdItem & PrdItemStatus;
+export type PrdPageItem = PrdItem &
+  PrdItemStatus & {
+    /** Pictures of the built page, when its walk is saved (R954). */
+    pictures?: BuiltPictures;
+  };
 
 export type PrdPagePhase = {
   key: string;
@@ -38,6 +49,18 @@ export type PrdPageData = {
   versionDate: string | null;
   /** "10 Dec 2026, 23:32": the version's date with its time. */
   versionWhen: string | null;
+  /** When the file last changed, ISO; said when its version line has no time. */
+  fileChangedAt?: string | null;
+  /** When the file last changed, ISO, always; null when it could not be read. */
+  changedAt?: string | null;
+  /** Kept outside the repository: its text must never be committed there. */
+  private?: boolean;
+  /** What was merged after this version was written (R119). */
+  shipped?: ShippedSince | null;
+  /** The folder this plan's evidence is saved in under docs/walks. */
+  walkSet?: string;
+  /** The first number no plan of this repository uses, for a new plan's items. */
+  freeFrom?: number;
   /** Where the file was read from, for the line under the title. */
   file: string;
   phases: PrdPagePhase[];
@@ -71,7 +94,11 @@ export type PrdPageData = {
    */
   buildVersion: { caughtUp: boolean; text: string } | null;
   /** The document's sections, for "Read the full PRD". */
-  sections: Array<{ index: number; title: string; level: number }>;
+  sections: SectionIndex;
+  /** Earlier versions that can be read, by file name, newest first (R5.8). */
+  versions?: string[];
+  /** The one yes to build it all, when the page is read by its people (R5.2). */
+  handover?: HandoverOnPage;
   /** This account's own changes to the items, newest first (R47). */
   own?: OwnChange[];
   /** The words that ask a session to write them into the file, as many as fit. */
@@ -90,13 +117,6 @@ export type PrdStatusList = {
   suggestions?: PrdSuggestion[];
 };
 
-export function phaseLabel(key: string, title: string | undefined): string {
-  if (/^\d+$/.test(key)) return title ? `Phase ${key} · ${title}` : `Phase ${key}`;
-  if (/^before/i.test(key)) return "Before the build";
-  if (/^after/i.test(key)) return "After the release";
-  return `Part ${key}`;
-}
-
 export function buildPrdPage(input: {
   slug: string;
   file: string;
@@ -108,47 +128,50 @@ export function buildPrdPage(input: {
   statusLists?: PrdStatusList[];
   changes?: PrdChange[];
   sections?: PrdPageData["sections"];
+  versions?: string[];
   /** What the file lists under "Now" (now-block). */
   nowList?: string[];
   own?: KeptChange[];
+  /** What was seen on the live site, newest first. Left out: not asked. */
+  liveChecks?: readonly LiveCheck[];
+  fileChangedAt?: string | null;
+  private?: boolean;
+  /** The branch production is built from, for what shipped since. */
+  published?: readonly BranchCommit[] | null;
+  walkSet?: string;
+  freeFrom?: number;
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
   const titles = new Map(prd.phases.map((p) => [p.key, p.title]));
-  const statuses = new Map<string, PrdItemStatus>();
-  const phases: PrdPagePhase[] = [];
-  const byKey = new Map<string, PrdPagePhase>();
-
-  for (const item of prd.items) {
-    const read = statusOf(item, evidence);
+  const pageOrder = prd.items.map((item): PrdPageItem => {
+    const proof = statusOf(item, evidence);
+    const read = input.liveChecks
+      ? withLiveCheck(
+          proof,
+          input.liveChecks.filter((c) => c.item === item.id),
+        )
+      : proof;
     // Two requirements that disagree wait for a decision, not for a session.
     const clash = read.status === "not-started" ? openContradiction(item.body) : null;
     const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;
-    statuses.set(item.id, status);
-    let phase = byKey.get(item.phase);
-    if (!phase) {
-      phase = {
-        key: item.phase,
-        label: phaseLabel(item.phase, titles.get(item.phase)),
-        items: [],
-        verified: 0,
-      };
-      byKey.set(item.phase, phase);
-      phases.push(phase);
-    }
-    phase.items.push({ ...item, ...status });
-    if (status.status === "verified" || status.status === "live") phase.verified++;
-  }
+    const pictures = evidence.walks[item.id]?.pictures;
+    return { ...item, ...status, ...(pictures ? { pictures } : {}) };
+  });
 
   // The index lists items in the order they were written; the page reads in
-  // the order they are built: before, the numbered phases, after, other tracks.
-  const rank = (key: string) =>
-    /^before/i.test(key) ? -1 : /^\d+$/.test(key) ? Number(key) : /^after/i.test(key) ? 1e6 : 1e7;
-  phases.sort((a, b) => rank(a.key) - rank(b.key));
+  // the order they are built (phases.ts).
+  const phases: PrdPagePhase[] = groupByPhase(pageOrder, titles).map(({ key, label, items }) => ({
+    key,
+    label,
+    items,
+    verified: items.filter((i) => i.status === "verified" || i.status === "live").length,
+  }));
 
   const pageItems = phases.flatMap((p) => p.items);
   const queue = orderQueue(pageItems, input.own);
-  const counts = countStatuses([...statuses.values()].map((s) => s.status));
+  const noTime = prd.versionDate !== null && !statesTime(prd.versionDate);
+  const counts = countStatuses(pageItems.map((i) => i.status));
   return {
     slug: input.slug,
     title: prd.title,
@@ -156,6 +179,18 @@ export function buildPrdPage(input: {
     versionDate: prd.versionDate,
     versionWhen: versionWhen(prd.versionDate),
     file: input.file,
+    fileChangedAt: noTime || !prd.versionDate ? (input.fileChangedAt ?? null) : null,
+    changedAt: input.fileChangedAt ?? null,
+    ...(input.private ? { private: true } : {}),
+    shipped: input.published
+      ? shippedSince(
+          input.published,
+          versionMoment(prd.versionDate, input.fileChangedAt ?? null),
+          evidence.isLive,
+        )
+      : null,
+    walkSet: input.walkSet,
+    freeFrom: input.freeFrom,
     phases,
     counts,
     verified: verifiedCount(counts),
@@ -175,7 +210,12 @@ export function buildPrdPage(input: {
       : {}),
     problems: [
       ...prd.problems,
-      ...staleNowEntries(input.nowList ?? [], evidence.pullRequests),
+      ...(noTime ? ["The PRD's version line has a date and no time of day."] : []),
+      ...[orderProblem(input.sections ?? [])].filter((p): p is string => p !== null),
+      ...staleNowEntries(input.nowList ?? [], [
+        ...evidence.pullRequests,
+        ...(evidence.mergedPulls ?? []).map((number) => ({ number, state: "merged" as const })),
+      ]),
       ...(input.unread ?? []),
     ],
     batchBranch: evidence.batchBranch,
@@ -189,6 +229,7 @@ export function buildPrdPage(input: {
       statusList: input.statusLists?.[0]?.text ?? null,
     }),
     sections: input.sections ?? [],
+    versions: input.versions,
     ...(input.own?.length
       ? { own: ownChanges(input.own), ownForFile: changesForFile(input.own, PRD_WORDS_MAX) }
       : {}),

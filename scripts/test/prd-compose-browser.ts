@@ -106,6 +106,7 @@ async function main() {
                 id: "claude",
                 label: "Claude Code",
                 state: "out_of_limit",
+                reason: "Out of weekly limit.",
                 startable: false,
                 models: [],
               },
@@ -166,9 +167,11 @@ async function main() {
       if (view.width < 768)
         for (const control of await dialog.locator("button, input, select").all()) {
           const box = await control.boundingBox();
+          // Measured while the sheet slides, 44 px can read as 43.99997.
+          const height = Math.round((box?.height ?? 0) * 10) / 10;
           assert.ok(
-            box && box.height >= 44,
-            `${view.name}: a control in the form is under 44 px high`,
+            height >= 44,
+            `${view.name}: under 44 px high (${height}): ${await control.evaluate((el) => el.outerHTML.slice(0, 160))}`,
           );
         }
       assert.equal(
@@ -239,8 +242,8 @@ async function main() {
       assert.deepEqual(await tool.locator("option").allInnerTexts(), [
         "Auto",
         "Codex · Loki Cloud",
+        "Claude Code · Loki Cloud: Out of weekly limit",
       ]);
-      await sheet.getByText(/Claude Code is out of limit and not offered\./).waitFor();
       await sheet.getByRole("button", { name: "Start the change" }).click();
       await sheet.getByText("A session is making the change.").waitFor();
       const sentChange = JSON.parse(changed[0]!) as { prompt: string; title: string };

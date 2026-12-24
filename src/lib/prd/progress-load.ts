@@ -1,7 +1,9 @@
 /** Reads what lib/prd/progress describes, from the same loader as the PRD tab. */
+import { listLiveChecks } from "@/db/queries/live-checks";
 import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
+import { buildReaderFor } from "./build-evidence";
 import { loadPrdPage } from "./load";
 import type { ProjectProgress } from "./progress";
 
@@ -10,13 +12,24 @@ const SHOWN = 5;
 /** A repository that does not answer must not hold up the start screen. */
 const WAIT_MS = 8_000;
 
-async function progressOf(userId: string, gitUrl: string | null): Promise<ProjectProgress["prd"]> {
+async function progressOf(
+  userId: string,
+  gitUrl: string | null,
+  liveUrl: string | null,
+  projectId: string,
+): Promise<ProjectProgress["prd"]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), WAIT_MS);
   });
   const page = await Promise.race([
-    loadPrdPage({ gitUrl, keptFor: keptChangesOf(userId, gitUrl) }).catch(() => null),
+    loadPrdPage({
+      gitUrl,
+      viewerId: userId,
+      keptFor: keptChangesOf(userId, gitUrl),
+      build: buildReaderFor(userId, gitUrl, liveUrl),
+      liveChecksFor: (slug) => listLiveChecks(projectId, slug),
+    }).catch(() => null),
     late,
   ]);
   clearTimeout(timer);
@@ -26,8 +39,9 @@ async function progressOf(userId: string, gitUrl: string | null): Promise<Projec
   const next = phases.flatMap((p) => p.items).find((i) => i.id === nextItemId);
   return {
     done: counts.built + counts.verified + counts.live,
+    verified: counts.verified + counts.live,
     total: counts.total,
-    next: next ? `${next.id} ${next.title}` : null,
+    next: next?.title ?? null,
   };
 }
 
@@ -48,7 +62,7 @@ export async function loadProjectsProgress(
       shown.map(async (p) => ({
         id: p.entityProjectId!,
         name: p.name,
-        prd: await progressOf(userId, p.gitUrl),
+        prd: await progressOf(userId, p.gitUrl, p.liveUrl, p.entityProjectId!),
       })),
     ),
     total: open.length,

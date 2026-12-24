@@ -108,7 +108,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Not onlyMissing: these answers came from the person who owns the project,
   // and they were asked precisely because the existing values were blank or
   // placeholder. Their words win over anything a model previously guessed.
-  const applied = await applyProjectProfile(userId, idOrResp, { ...usable, description });
+  const applied = await applyProjectProfile(
+    userId,
+    idOrResp,
+    { ...usable, description },
+    { writtenBy: "person" },
+  );
   if (applied === null) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Remaining is measured against the profile as it now stands, not as it was.

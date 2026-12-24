@@ -46,11 +46,3 @@ export function noPlaceForCodeRefusal(
     },
   };
 }
-
-/** Control's line for such projects; null when every project has a place. */
-export function noPlaceForCodeLine(count: number): string | null {
-  if (count <= 0) return null;
-  return count === 1
-    ? "1 project has no place for code yet"
-    : `${count} projects have no place for code yet`;
-}

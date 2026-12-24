@@ -55,6 +55,7 @@ import {
   looksLikeAgentCapacityIssue,
   looksLikeAgentNoAnswer,
 } from "@/lib/agent-resolution";
+import { byRoom, roomWords, type ToolRoom } from "@/lib/agents/tool-order";
 import { timeAgo } from "@/lib/dates";
 
 /** How long a capacity wall keeps a provider out of the chooser. */
@@ -127,6 +128,10 @@ export type ProviderOption = {
   reason: string | null;
   /** Which kind of "cannot". Null when usable. */
   block: ProviderBlock | null;
+  /** Why this one: "62% of its limit left". Absent when it was not read. */
+  room?: string;
+  /** It charges for each use on this machine: never started without a yes. */
+  billed?: boolean;
 };
 
 /**
@@ -148,6 +153,13 @@ export function preferredProviderOrder(
     if (!ranked.includes(id)) ranked.push(id);
   }
   return ranked;
+}
+
+/** The person's whole order, or null when they never set one: the tool with
+ *  the most of its limit left then comes first (lib/agents/tool-order). */
+export function savedProviderOrder(stored: string | null | undefined): QuotaAlternativeId[] | null {
+  const saved = parseProviderOrder(stored);
+  return saved ? preferredProviderOrder(saved) : null;
 }
 
 /** Parse/serialize the stored order. One column, comma separated, ids only. */
@@ -179,6 +191,8 @@ export type ProviderRankInput = {
   walls?: Readonly<Record<string, ToolWall>>;
   /** id → why it is spent, from `spentProviders`. */
   spent?: Readonly<Record<string, string>>;
+  /** id → what is left of it on that machine, and whether it bills. */
+  room?: Readonly<Record<string, ToolRoom>>;
 };
 
 /**
@@ -191,7 +205,10 @@ export type ProviderRankInput = {
  * answered by a list that omits it.
  */
 export function rankProviders(input: ProviderRankInput): ProviderOption[] {
-  const order = preferredProviderOrder(input.order);
+  const ranked = preferredProviderOrder(input.order);
+  const order = (
+    input.order?.length ? ranked : byRoom(ranked, (id) => input.room?.[id])
+  ) as QuotaAlternativeId[];
   const current = (input.current ?? "").toLowerCase();
   const reported = input.installed && input.installed.length > 0 ? new Set(input.installed) : null;
   const spent = input.spent ?? {};
@@ -228,7 +245,16 @@ export function rankProviders(input: ProviderRankInput): ProviderOption[] {
           block: "spent",
         };
       }
-      return { id, label: providerLabel(id), usable: true, reason: null, block: null };
+      const room = roomWords(input.room?.[id]?.left);
+      return {
+        id,
+        label: providerLabel(id),
+        usable: true,
+        reason: null,
+        block: null,
+        ...(room ? { room } : {}),
+        ...(input.room?.[id]?.billed ? { billed: true } : {}),
+      };
     });
 
   return [...options.filter((o) => o.usable), ...options.filter((o) => !o.usable)];

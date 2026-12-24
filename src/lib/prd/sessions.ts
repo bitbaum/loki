@@ -52,6 +52,21 @@ export type PrdSessionReport = {
   /** Items its report names as done, and as being worked on. */
   claims: string[];
   workingOn: string[];
+  /** What the session is called, and the builder that holds it. */
+  title?: string | null;
+  channel?: "cloud" | "local" | null;
+  runId?: string | null;
+  /** The item it was started for from this page: only such a build can be paused. */
+  builds?: string | null;
+};
+
+/** What the list of sessions knows about a tab and a handoff does not say. */
+export type SessionInfo = {
+  title: string | null;
+  model: string | null;
+  machine: string | null;
+  channel: "cloud" | "local" | null;
+  runId: string | null;
 };
 
 const AI_TOOL_NAMES: Record<string, string> = {
@@ -89,9 +104,15 @@ export function itemIdsIn(text: string | null, known: ReadonlySet<string> | null
   return found;
 }
 
+/** The commit a handoff names. Its field often reads "none" with a reason after it. */
+function commitIn(field: string | null): string | null {
+  return /\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/.exec(field ?? "")?.[0] ?? null;
+}
+
 export function readSessions(
   rows: SessionStateRow[],
   knownIds: Iterable<string>,
+  infoOf: (tab: string) => SessionInfo | null = () => null,
 ): { sessions: PrdSession[]; reports: PrdSessionReport[] } {
   const known = new Set(knownIds);
   const sessions: PrdSession[] = [];
@@ -125,14 +146,19 @@ export function readSessions(
     // A session that says nothing and names nothing is not part of the build.
     const silent = !row.sessionDone && !row.sessionNext && !row.sessionCommit;
     if (silent && workingOn.length === 0) continue;
+    const commit = commitIn(row.sessionCommit);
 
+    const info = infoOf(row.tabName);
     reports.push({
       tab: row.tabName,
+      title: info?.title ?? null,
+      channel: info?.channel ?? null,
+      runId: info?.runId ?? null,
       state,
       heldReason,
       done: row.sessionDone,
       next: row.sessionNext,
-      commit: row.sessionCommit && row.sessionCommit !== "none" ? row.sessionCommit : null,
+      commit,
       tests: row.sessionTests,
       aiTool,
       updatedAt,
@@ -143,8 +169,11 @@ export function readSessions(
     const base = {
       tab: row.tabName,
       aiTool,
-      model: null,
-      machine: null,
+      title: info?.title ?? null,
+      model: info?.model ?? null,
+      machine: info?.machine ?? null,
+      channel: info?.channel ?? null,
+      runId: info?.runId ?? null,
       lastProgressAt: updatedAt,
     };
     for (const itemId of claims) {
@@ -170,6 +199,7 @@ export function readSessions(
  */
 export function sessionsFromRuns(
   runs: ReadonlyArray<{
+    id?: string;
     adapter: string | null;
     startedAt: Date;
     payload: {
@@ -177,6 +207,8 @@ export function sessionsFromRuns(
         slug: string;
         tab: string;
         item: string;
+        step?: string | null;
+        prdVersion?: string | null;
         /** What the watchdog last decided for it, in its own words. */
         nextWhy?: string | null;
         /** Set when the watchdog paused it and told the owner. */
@@ -185,6 +217,7 @@ export function sessionsFromRuns(
         pausedByOwnerAt?: number | null;
       } | null;
       model?: string | null;
+      sessionTitle?: string | null;
       lastProgressAt?: string | null;
       oneOffChannel?: string | null;
       /** The machine that took the run, recorded when its runner acknowledged it. */
@@ -216,10 +249,17 @@ export function sessionsFromRuns(
     // Where it ran: the machine that took it by its own name when that was
     // recorded, else the channel it was sent to.
     const ranOn = run.payload?.ranOn;
-    const channel = ranOn?.channel ?? run.payload?.oneOffChannel ?? "cloud";
+    const channel = ranOn?.channel ?? run.payload?.oneOffChannel ?? null;
     out.push({
       itemId: mark.item,
+      plan: mark.slug,
       tab: mark.tab,
+      title: run.payload?.sessionTitle ?? null,
+      runId: run.id ?? null,
+      channel: channel === "cloud" || channel === "local" ? channel : null,
+      step: mark.step ?? null,
+      version: mark.prdVersion ?? null,
+      startedAt: run.startedAt.toISOString(),
       state: paused
         ? "held"
         : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
@@ -228,10 +268,18 @@ export function sessionsFromRuns(
       heldReason: byOwner ? PAUSED_BY_OWNER : paused ? mark.nextWhy! : null,
       aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
       model: run.payload?.model ?? null,
-      machine: channel !== "cloud" && ranOn?.hostname ? ranOn.hostname : input.machineName(channel),
+      // Not recorded is said as that: it was once shown as Loki Cloud.
+      machine:
+        channel === null
+          ? null
+          : channel !== "cloud" && ranOn?.hostname
+            ? ranOn.hostname
+            : input.machineName(channel),
       lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
       claimedDone: false,
-      ...(input.machineOnline && !input.machineOnline(channel) ? { disconnected: true } : {}),
+      ...(channel && input.machineOnline && !input.machineOnline(channel)
+        ? { disconnected: true }
+        : {}),
     });
   }
   return out;

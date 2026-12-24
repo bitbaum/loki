@@ -7,7 +7,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PRD_PRIVATE_ROOT_ENV, readPrivatePrds } from "@/lib/prd/load";
+import { readPrivatePrds } from "@/lib/prd/load";
+import { privateRootOf, type PrdReader } from "@/lib/prd/private-root";
 import { listPrds, readBatchBranch, readDefaultBranch, readPrdFile } from "@/lib/prd/mirror";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { PathSchema, WalkthroughSchema, type WalkPath, type Walkthrough } from "./model";
@@ -91,13 +92,14 @@ export async function loadWalkthrough(input: {
   /** The PRD's items with their status from evidence; null when it cannot be read. */
   items?: (slug: string) => Promise<PlanItem[] | null>;
   fetcher?: typeof fetch;
+  viewerId?: PrdReader["viewerId"];
   privateRoot?: string;
 }): Promise<WalkthroughLoad> {
   const repoPath = input.gitUrl ? githubRepoPath(input.gitUrl) : null;
   if (!repoPath) return { state: "no-repo" };
   const fetcher = input.fetcher ?? fetch;
   const repoName = repoPath.split("/")[1]!;
-  const root = input.privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV];
+  const root = privateRootOf(input);
 
   // Where the file may be, in order: the private folder, the batch branch
   // (`next` when the repository has one), then the default branch. The default

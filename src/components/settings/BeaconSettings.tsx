@@ -4,12 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, patchJson, throwApiError } from "@/lib/api/fetch";
 import type { BeaconSettingsData } from "@/db/queries/beacon-settings";
-import {
-  DEFAULT_BEACON_COUNTDOWN_S,
-  MIN_BEACON_COUNTDOWN_S,
-  MAX_BEACON_COUNTDOWN_S,
-  DEFAULT_AUTO_INJECT_MODE,
-} from "@/lib/constants/control";
+import { DEFAULT_AUTO_INJECT_MODE } from "@/lib/constants/control";
 import {
   WHISPER_MODELS,
   TRANSCRIPTION_PROVIDERS,
@@ -28,7 +23,6 @@ import {
 
 export function BeaconSettings() {
   const [data, setData] = useState<BeaconSettingsData | null>(null);
-  const [countdown, setCountdown] = useState(DEFAULT_BEACON_COUNTDOWN_S);
   const [model, setModel] = useState("base");
   const [provider, setProvider] = useState("auto");
   const [autoInjectMode, setAutoInjectMode] = useState<AutoInjectMode>(DEFAULT_AUTO_INJECT_MODE);
@@ -46,7 +40,6 @@ export function BeaconSettings() {
     getJson<BeaconSettingsData>("/api/beacon-settings")
       .then((d) => {
         setData(d);
-        setCountdown(d.countdown_seconds);
         setModel(d.whisper_model);
         setProvider(d.transcription_provider);
         setAutoInjectMode(d.auto_inject_mode);
@@ -59,8 +52,7 @@ export function BeaconSettings() {
 
   const dirty =
     data !== null &&
-    (countdown !== data.countdown_seconds ||
-      model !== data.whisper_model ||
+    (model !== data.whisper_model ||
       provider !== data.transcription_provider ||
       autoInjectMode !== data.auto_inject_mode ||
       nightRuns !== data.night_runs ||
@@ -68,12 +60,12 @@ export function BeaconSettings() {
       costCap !== (data.night_cost_cap_usd == null ? "" : String(data.night_cost_cap_usd)));
 
   const save = async () => {
+    if (!data) return;
     setSaving(true);
     setError("");
     setSaved(false);
     try {
       const res = await patchJson("/api/beacon-settings", {
-        countdown_seconds: countdown,
         whisper_model: model,
         transcription_provider: provider,
         auto_inject_mode: autoInjectMode,
@@ -83,7 +75,7 @@ export function BeaconSettings() {
       });
       if (!res.ok) await throwApiError(res, "Failed to save");
       setData({
-        countdown_seconds: countdown,
+        ...data,
         whisper_model: model,
         transcription_provider: provider,
         auto_inject_mode: autoInjectMode,
@@ -150,8 +142,8 @@ export function BeaconSettings() {
                 It waits on its own while an agent is busy, stuck, or a check is failing.{" "}
                 <span className="text-text-tertiary">
                   This is the default for every project. A project that sets its own autopilot on{" "}
-                  <a href={NAV.control.href} className="ui-link">
-                    {NAV.control.label}
+                  <a href={NAV.projects.href} className="ui-link">
+                    {NAV.projects.label}
                   </a>{" "}
                   keeps its own.
                 </span>
@@ -186,7 +178,7 @@ export function BeaconSettings() {
                 filing what it finds into Feedback. Every run is an agent run on your runner, so
                 this number is the most it can spend. It also files away reports nobody started in{" "}
                 {STALE_REPORT_DAYS} days, with the reason on the row. 0 keeps the filing and stops
-                the building. A project paused on Control is left alone.
+                the building. A project whose own autopilot is off is left alone.
               </p>
             </div>
 
@@ -232,36 +224,6 @@ export function BeaconSettings() {
                 a night over the cap asks again. Filing away old reports and moving stuck rows to
                 the cloud is free and always happens. Building uses your runner as set above; the
                 evening message and the morning note cost nothing.
-              </p>
-            </div>
-
-            {/* ── Countdown ── */}
-            <div className="space-y-1.5">
-              <label className="ui-kicker">Auto-continue countdown</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="number"
-                  min={MIN_BEACON_COUNTDOWN_S}
-                  max={MAX_BEACON_COUNTDOWN_S}
-                  value={countdown}
-                  onChange={(e) =>
-                    setCountdown(
-                      Math.max(
-                        MIN_BEACON_COUNTDOWN_S,
-                        Math.min(
-                          MAX_BEACON_COUNTDOWN_S,
-                          parseInt(e.target.value) || DEFAULT_BEACON_COUNTDOWN_S,
-                        ),
-                      ),
-                    )
-                  }
-                  className="ui-input w-24 tabular-nums"
-                />
-                <span className="text-sm text-text-tertiary">seconds</span>
-              </div>
-              <p className="text-xs text-text-muted">
-                How long the &ldquo;Agent finished&rdquo; banner on Control waits before sending the
-                next queued instruction. Currently {countdown}s.
               </p>
             </div>
           </div>

@@ -3,6 +3,7 @@
  * what each does, on which runner, and the tests that failed by name.
  */
 import { failedTestsIn } from "@/lib/ci-failed-tests";
+import { GITHUB_API_BASE } from "@/lib/github-api";
 
 export type PullCheck = {
   id: number;
@@ -30,6 +31,19 @@ export const githubAsk =
     fetch(`https://api.github.com/repos/${path}`, {
       headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
       signal: AbortSignal.timeout(8000),
+    });
+
+export type AskGraph = (query: string, variables: Record<string, string>) => Promise<Response>;
+
+/** The same sign-in, for questions about many commits at once. */
+export const githubGraph =
+  (token: string): AskGraph =>
+  (query, variables) =>
+    fetch(`${GITHUB_API_BASE}/graphql`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(15_000),
     });
 
 /** A finished job's log never changes, so its names are read once. */

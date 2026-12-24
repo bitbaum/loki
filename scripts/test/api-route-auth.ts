@@ -78,6 +78,7 @@ const GUARDS = [
   "ownerRequest", // → getWidgetTokenByToken + origin allowlist + owner pass, in src/lib/widget/owner-request.ts
   "studioOwnerCheck", // → getApiUserId + the studio owner only, in src/lib/register/studio-owner.ts
   "requireSiteOwner", // → getSessionUserId + owns the site's project, in src/lib/sites/owner.ts
+  "prdEditor", // → getSessionUserId + may change the project, in src/lib/prd/route-access.ts
   "handleOpsAuth", // → resolveSessionCaller (browser session only) + the operator's user id, in src/lib/ops-auth.ts
 ] as const;
 
@@ -145,6 +146,8 @@ const PUBLIC: Record<string, string> = {
   "health/builder":
     "liveness of the shared cloud builder — one boolean and one timestamp about a service the operator runs, so the box watchdog can alert on it flipping (2026-10-12: it was offline all night and only a signed-in chip knew)",
   newsletter: "public marketing signup — email address only",
+  unsubscribe:
+    "the link in a mail that stops that kind of mail: acts only for a signed token (lib/mail/unsubscribe.ts), and can only turn one kind off",
   waitlist:
     "the waitlist while sign-ups are closed — zod, honeypot, DB rate limit; never makes an account",
   "waitlist/confirm": "double opt-in: acts only for the holder of the emailed link (hashed secret)",

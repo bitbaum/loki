@@ -162,6 +162,7 @@ async function main() {
       emailVerified: ago(60),
       onboardedAt: ago(60),
       isDefault: true,
+      profilePublic: true,
       privateBuilder: true,
       plan: "pro",
       planStatus: "active",

@@ -68,6 +68,13 @@ export const CLEANUP_DEFAULTS = {
 /** A plan older than this is not acted on: the machine has moved on since. */
 export const CLEANUP_PLAN_FRESH_MS = 15 * 60_000;
 
+/** On the computer a person sits at, a folder left yesterday may still be on
+ *  their mind: a day, where Loki Cloud's own folders wait an hour. */
+export const PERSONAL_AGE_FLOOR_MS = 24 * 3_600_000;
+
+const ageFloor = (rules: CleanupRules) =>
+  rules.personalComputer ? Math.max(rules.ageFloorMs, PERSONAL_AGE_FLOOR_MS) : rules.ageFloorMs;
+
 export type CleanupVerdict = { remove: true } | { remove: false; why: string };
 
 /**
@@ -109,7 +116,7 @@ export function cleanupVerdict(
     }
     const since = Date.parse(c.lastUsedAt);
     if (!Number.isFinite(since)) return keep("when it was last used is not known");
-    if (now - since < rules.ageFloorMs) return keep("it was used too recently");
+    if (now - since < ageFloor(rules)) return keep("it was used too recently");
     return { remove: true };
   }
 
@@ -132,7 +139,7 @@ export function cleanupVerdict(
   }
   const used = Date.parse(c.lastUsedAt);
   if (!Number.isFinite(used)) return keep("when it was last used is not known");
-  if (now - used < rules.ageFloorMs) return keep("it was used too recently");
+  if (now - used < ageFloor(rules)) return keep("it was used too recently");
 
   if (c.kind === "worktree") {
     if (c.primaryCheckout !== false) return keep("it is a primary checkout, or that is not known");

@@ -12,6 +12,7 @@
  * Pure: prompt in, one line out.
  */
 import { dispatchMessageDisplay } from "./terminal-conversation";
+import { briefTitle, plainText } from "./plain-words";
 import { PROMPT_TEMPLATES } from "@/config/prompt-library";
 
 const MAX = 72;
@@ -39,7 +40,7 @@ export function taskTitle(prompt: string | null | undefined, intent?: string | n
 
   const shown = dispatchMessageDisplay(raw).text;
   if (shown === "Task sent by Loki") return intentTitle(intent);
-  const line = firstLine(shown);
+  const line = briefTitle(shown) ?? firstLine(shown);
   return line ? clip(line) : intentTitle(intent);
 }
 
@@ -57,7 +58,9 @@ function firstLine(text: string): string {
     if (!line || /^[-=_*]{3,}$/.test(line)) continue;
     // One sentence: stop at the first full stop that ends one.
     const sentence = /^(.+?[.!?])(?:\s|$)/.exec(line)?.[1] ?? line;
-    return sentence.replace(/[.:;,]+$/, "");
+    const said = plainText(sentence).replace(/[.:;,]+$/, "");
+    // Nothing but a path or an id: the next line may say something.
+    if (said) return said;
   }
   return "";
 }

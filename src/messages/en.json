@@ -2,7 +2,9 @@
   "nav": {
     "compute-ai": "AI tools and quotas",
     "compute-speed": "Speed",
+    "compute-desk": "My desk",
     "suggestions": "Suggestions",
+    "ideas": "Ideas",
     "loki": "Loki",
     "bots": "Bots",
     "voice": "Talk",
@@ -39,8 +41,10 @@
     "private": "Private area"
   },
   "navDescription": {
-    "compute-ai": "What is left on each AI tool, and when it comes back",
+    "compute-ai": "Which AI works here, its limits, and when each refills",
     "compute-speed": "How fast answers and pages come",
+    "compute-desk": "Your devices with Loki open, and what each shows",
+    "ideas": "Everything you said was an idea, and what became of it",
     "suggestions": "What to do next, across every front — pick one and Loki starts on it",
     "loki": "Say what you want — Loki answers, or builds it with you",
     "bots": "Your bots on OrangeCat — the Cat, the fleet's specialists and the ones you made, one list; group chats too",
@@ -179,6 +183,7 @@
     "nothing": "Nothing in the Inbox needs you.",
     "openInbox": "{more, plural, =0 {Open Inbox} other {Open Inbox · # more}}",
     "whatHappened": "What happened",
+    "nothingHappened": "Nothing new happened.",
     "failed": "Notifications did not load.",
     "tryAgain": "Try again",
     "earlier": "Earlier",
@@ -200,6 +205,7 @@
     "machines": "Machines",
     "ai-tools": "AI tools",
     "speed": "Speed",
+    "desk": "My desk",
     "health": "Health",
     "activity": "Activity sections",
     "happened": "What happened",

@@ -22,6 +22,8 @@ export const planReservations = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     plan: text("plan").$type<Plan>().notNull(),
+    /** When this person was told the plan can be paid for; null = not yet. */
+    toldOpenAt: timestamp("told_open_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

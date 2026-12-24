@@ -5,9 +5,10 @@ import { Check, X } from "lucide-react";
 import { handleApprove, handleReject } from "@/app/actions";
 import { useState } from "react";
 import { ACTION_STATUS } from "@/lib/constants/statuses";
+import { refreshInbox } from "@/hooks/use-inbox-count";
 import { haptic } from "@/lib/haptics";
 import { ACTION_COPY } from "@/config/action-copy";
-import { NAV } from "@/config/navigation";
+import { fleetSurfaceHref } from "@/lib/fleet-context";
 
 type DoneStatus = typeof ACTION_STATUS.APPROVED | typeof ACTION_STATUS.REJECTED;
 
@@ -41,6 +42,7 @@ export function ActionButtons({
       }
       setProjectKey(result.projectKey ?? null);
       setDone(ACTION_STATUS.APPROVED);
+      refreshInbox();
       onDone?.();
     } catch {
       setError("Failed — try again");
@@ -56,6 +58,7 @@ export function ActionButtons({
     try {
       await handleReject(actionId);
       setDone(ACTION_STATUS.REJECTED);
+      refreshInbox();
       onDone?.();
     } catch {
       setError("Failed — try again");
@@ -67,10 +70,7 @@ export function ActionButtons({
   if (done) {
     if (done === ACTION_STATUS.APPROVED && projectKey) {
       return (
-        <Link
-          href={`${NAV.control.href}?project=${encodeURIComponent(projectKey)}`}
-          className="ui-link-subtle text-xs"
-        >
+        <Link href={fleetSurfaceHref("profile", projectKey)} className="ui-link-subtle text-xs">
           {ACTION_COPY.dispatch.watch}
         </Link>
       );

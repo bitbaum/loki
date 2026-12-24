@@ -1,7 +1,7 @@
 import { listWatchdogEvents } from "@/db/queries/run-events";
 import { listMachineMoves } from "@/db/queries/control-audit-events";
 import { machineNamesFrom } from "@/lib/machine-name";
-import { listLaunches } from "@/db/queries/waiting-starts";
+import { listLaunches, listTakeOvers } from "@/db/queries/waiting-starts";
 import { systemLines } from "@/lib/activity-system-lines";
 import { readStatus } from "@/lib/status/read";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -82,11 +82,20 @@ export async function ActivityView({
     listLaunches(userId, new Date(sinceMs)).catch(() => []),
     listMachineMoves(userId, new Date(sinceMs)).catch(() => []),
   ]);
+  const machineNames = new Map((machineStatus?.machines ?? []).map((m) => [m.channel, m.name]));
+  const takeOvers = await listTakeOvers(
+    userId,
+    new Date(sinceMs),
+    (channel) =>
+      machineNames.get(channel === "cloud" ? "cloud" : "local") ??
+      (channel === "cloud" ? "Loki Cloud" : "a computer"),
+  ).catch(() => []);
   const selfLines = systemLines({
     watchdog,
     machines: machineStatus?.machines ?? [],
     launches,
     moves,
+    takeOvers,
     names: machineNamesFrom(machineStatus?.machines),
     sinceMs,
   });
