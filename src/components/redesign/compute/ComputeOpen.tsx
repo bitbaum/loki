@@ -20,9 +20,9 @@ export function ComputeOpen({
   onChange,
 }: {
   machine: MachineCard;
-  /** What each live product on this server holds, and the most it may use. */
-  products?: Pick<ComponentProps<typeof LiveProducts>, "swap" | "limits">;
   jobs: Array<{ id: string; name: string; enabled: boolean; schedule: { expr: string } }>;
+  /** The live products on this server, for the account it belongs to. */
+  products?: Pick<ComponentProps<typeof LiveProducts>, "swap" | "limits">;
   onClose: () => void;
   onChange: () => void;
 }) {

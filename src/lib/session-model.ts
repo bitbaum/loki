@@ -100,7 +100,8 @@ export function sessionTitleFor(input: {
   };
   const given = clean(input.title);
   if (given) return given;
-  const firstLine = input.request
+  // Loki's own words for resuming are not what a session is for (R36).
+  const firstLine = taskNotResumeWords(input.request)
     ?.split("\n")
     .map((l) => l.trim())
     .find((l) => l && !/^(?:#|<|\[|NOTE:|This is a one-off session)/i.test(l));

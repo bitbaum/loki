@@ -41,8 +41,10 @@ import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/li
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
 import { limitLines } from "@/lib/agents/tool-limits";
+import { toolStateLabel } from "@/lib/tool-state-label";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { builderSlotWaitLine } from "@/lib/execution-status";
-import { timeAgo } from "@/lib/dates";
+import { formatViewerDateTime, timeAgo } from "@/lib/dates";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
@@ -357,21 +359,12 @@ function gpuFields(
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
-/** "10 Dec, 07:20" in the owner's zone, for when a tool last answered. */
-const SHORT_WHEN = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Zurich",
-});
-const shortWhen = (iso: string) => SHORT_WHEN.format(new Date(iso));
-
 /** One AI tool's row in a person's words (the panel speaks to operators). */
 function toolRow(
   row: PanelRowView,
   entry: ProviderInventoryEntry | null,
   toolsOn: readonly string[],
+  timeZone: string,
 ): MachineTool {
   const switchable = (SWITCHABLE_AI_TOOLS as readonly string[]).includes(row.id);
   const on = !switchable || toolsOn.includes(row.id);
@@ -394,19 +387,9 @@ function toolRow(
   const status =
     s.state === "expires"
       ? `Ready until ${DAY.format(new Date(s.expiresAt))}`
-      : s.state === "signed_in"
-        ? "Available"
-        : s.state === "signed_out"
-          ? "Not signed in"
-          : s.state === "not_installed"
-            ? "Not installed"
-            : s.state === "quota"
-              ? "Out of limit"
-              : s.state === "error"
-                ? failedCheckWords(entry?.probe?.detail).status
-                : s.state === "off"
-                  ? "Turned off"
-                  : "Not checked yet";
+      : s.state === "error"
+        ? failedCheckWords(entry?.probe?.detail).status
+        : toolStateLabel(s.state);
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -440,7 +423,13 @@ function toolRow(
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
     ...(entry?.installed && (works || s.state === "quota")
-      ? { limits: limitLines({ id: row.id, label: row.label, limits: entry.limits }, Date.now()) }
+      ? {
+          limits: limitLines(
+            { id: row.id, label: row.label, limits: entry.limits },
+            Date.now(),
+            timeZone,
+          ),
+        }
       : {}),
   };
 }
@@ -486,14 +475,18 @@ function staleCheck(
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [snapshots, presence, access, key, toolsOn, known] = await Promise.all([
+  const [snapshots, presence, access, key, toolsOn, known, prefs] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     getHetznerKey(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
     modelsAsKnown().catch(() => []),
+    getUserPreferences(userId).catch(() => null),
   ]);
+  const timeZone = getActiveTimezone(prefs);
+  /** "10 Dec, 07:20" in the person's own zone, for when a tool last answered. */
+  const shortWhen = (iso: string) => formatViewerDateTime(iso, timeZone);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
     ? "operator"
@@ -531,6 +524,7 @@ export async function GET() {
         row,
         snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
         toolsOn,
+        timeZone,
       );
       const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
       // A state a person can act on says what to do, not "not checked yet"
@@ -801,7 +795,8 @@ export async function GET() {
     startsWaiting,
     capacity,
     now: pageNow,
-    productLimits: [...PRODUCT_LIMITS],
+    // The live products are the operator's: nobody else is told their names.
+    productLimits: operator ? [...PRODUCT_LIMITS] : [],
     restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
     // The server's own readings are the operator's to see, like its disk.
     productSwap: operator

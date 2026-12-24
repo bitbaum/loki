@@ -4,6 +4,7 @@
  */
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
@@ -12,12 +13,14 @@ import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { buildLaunchMachine } from "@/lib/agents/launch-options";
 
 export async function loadLaunchMachines(userId: string) {
-  const [snapshots, presence, access, turnedOn] = await Promise.all([
+  const [snapshots, presence, access, turnedOn, prefs] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
+    getUserPreferences(userId).catch(() => null),
   ]);
+  const timeZone = getActiveTimezone(prefs);
 
   const cloudAllowed = access?.cloudBuilderAllowed === true;
   const machines = (["cloud", "local"] as const)
@@ -44,6 +47,7 @@ export async function loadLaunchMachines(userId: string) {
         connected: id === "cloud" ? presence.cloud : presence.local,
         allowed: id === "cloud" ? cloudAllowed : true,
         turnedOn,
+        timeZone,
       });
     })
     .filter((m): m is NonNullable<typeof m> => Boolean(m));

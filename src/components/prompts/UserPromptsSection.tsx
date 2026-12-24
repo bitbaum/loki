@@ -2,14 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Copy, Pencil } from "lucide-react";
+import { CalendarClock, Copy, History, Pencil } from "lucide-react";
 import { Section } from "@/components/ui/section-heading";
 import { SAVED_PROMPTS_TITLE } from "@/config/control-labels";
 import { List, ListRow } from "@/components/ui/list-row";
 import { RowActions } from "@/components/ui/row-actions";
 import { DeleteButton } from "@/components/ui/delete-button";
+import type { PromptTemplate } from "@/config/prompt-library";
 import { timeAgo } from "@/lib/dates";
-import { collapseDuplicates, dupeKey } from "@/lib/prompt-duplicates";
+import { dupeKey, promptNameKey, promptsByName } from "@/lib/prompt-duplicates";
 import { promptPlainText } from "@/lib/prompt-vars";
 import { SAVED_PROMPT_SEARCH_SPEC, searchPrompts } from "@/lib/prompt-search";
 
@@ -41,21 +42,26 @@ export interface UserPromptCard {
  * and Delete are the row's own menu. They used to be four glyphs, a tag row
  * and a "Saved 4 times, word for word" strip on every card.
  *
- * Duplicates: one row per distinct prompt (name + words). Identical copies
- * behind it are counted in its line and removed only by the menu's explicit
- * "Remove N extra copies" — never silently.
+ * One row per name (R145): the newest words stand for it, and the menu runs
+ * the earlier ones or Loki's own. Identical copies are counted in the line and
+ * removed only by the menu's explicit "Remove N extra copies".
  */
 export function UserPromptsSection({
   prompts,
   query = "",
+  library = [],
   onRun,
+  onRunLibrary,
   onSchedule,
   onEdit,
 }: {
   prompts: UserPromptCard[];
   /** The page's search box: it finds your own prompts too, best match first. */
   query?: string;
+  /** Loki's prompts, so a copy of one can still run the original. */
+  library?: readonly PromptTemplate[];
   onRun: (prompt: UserPromptCard) => void;
+  onRunLibrary?: (template: PromptTemplate) => void;
   onSchedule: (prompt: UserPromptCard) => void;
   onEdit: (prompt: UserPromptCard) => void;
 }) {
@@ -92,7 +98,9 @@ export function UserPromptsSection({
     }
   }
 
-  const { visible: allVisible } = collapseDuplicates(prompts);
+  const entries = promptsByName(prompts);
+  const earlierOf = new Map(entries.map((e) => [e.prompt.id, e.earlier]));
+  const allVisible = entries.map((e) => e.prompt);
   // Your own rows per distinct prompt — what "Remove extra copies" can act on.
   const ownRows = new Map<string, UserPromptCard[]>();
   for (const p of prompts) {
@@ -102,7 +110,12 @@ export function UserPromptsSection({
   }
   const searching = query.trim().length > 0;
   const visiblePrompts = searching
-    ? searchPrompts(allVisible, SAVED_PROMPT_SEARCH_SPEC, (p) => p.body, query).map((h) => h.item)
+    ? searchPrompts(
+        allVisible,
+        SAVED_PROMPT_SEARCH_SPEC,
+        (p) => [p, ...(earlierOf.get(p.id) ?? [])].map((v) => v.body).join("\n"),
+        query,
+      ).map((h) => h.item)
     : allVisible;
 
   if (visiblePrompts.length === 0) return null;
@@ -118,13 +131,15 @@ export function UserPromptsSection({
         {visiblePrompts.map((p) => {
           const mine = ownRows.get(dupeKey(p)) ?? [];
           const extraCopies = Math.max(0, mine.length - 1);
-          // Same name, different words: two real prompts. The line says when
-          // each was saved, or two "Next Best Step" rows read as one twice.
-          const sameName = allVisible.filter((v) => v.name === p.name).length > 1;
+          const earlier = earlierOf.get(p.id) ?? [];
+          const original =
+            p.own === false
+              ? undefined
+              : library.find((t) => promptNameKey(t.name) === promptNameKey(p.name));
           const what = p.description || promptPlainText(p.body);
           const line = [
             extraCopies > 0 ? `${mine.length} copies` : null,
-            sameName ? `saved ${timeAgo(new Date(p.updatedAt).getTime())}` : null,
+            earlier.length > 0 ? `saved ${timeAgo(new Date(p.updatedAt).getTime())}` : null,
             what,
           ]
             .filter(Boolean)
@@ -156,6 +171,29 @@ export function UserPromptsSection({
                     <Pencil className="h-4 w-4 shrink-0" />
                     Edit
                   </button>
+                  {earlier.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => onRun(v)}
+                      className="ui-menu-item"
+                      role="menuitem"
+                    >
+                      <History className="h-4 w-4 shrink-0" />
+                      Run the one saved {timeAgo(new Date(v.updatedAt).getTime())}
+                    </button>
+                  ))}
+                  {original && onRunLibrary && (
+                    <button
+                      type="button"
+                      onClick={() => onRunLibrary(original)}
+                      className="ui-menu-item"
+                      role="menuitem"
+                    >
+                      <History className="h-4 w-4 shrink-0" />
+                      Run Loki&apos;s own version
+                    </button>
+                  )}
                   {extraCopies > 0 && (
                     <button
                       type="button"

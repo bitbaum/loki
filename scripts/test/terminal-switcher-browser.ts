@@ -1,8 +1,7 @@
 /**
  * The terminal's session list in a real browser (redesign PRD 6.5.1 point 4,
  * item R10.3): what `claude agents` shows, one action away. Every session,
- * with its state, AI tool, machine and folder, the ones Loki did not start
- * included.
+ * in the same row the sidebar has, the ones Loki did not start included.
  *
  *   WALK_DIR=docs/walks/2026-12-redesign/R10 npx tsx scripts/test/terminal-switcher-browser.ts
  */
@@ -109,27 +108,37 @@ async function main() {
     for (const view of views) {
       const page = await stage.page(view);
       await stage.mount(page, "list", { sessions });
-      // The chip counts all three kinds.
+      // The chip says the one thing that matters most.
       const chip = page.getByRole("button", { name: /asking you|open/ });
       await chip.waitFor();
       await chip.click();
       const list = page.getByRole("region", { name: "Sessions" });
       await list.waitFor();
       const text = (await list.innerText()).replace(/\s+/g, " ");
-      // Open now: its state, AI tool, machine and folder.
+      // Open now: AI tool, model and state, and what it needs. Where it runs is a mark.
       assert.match(
         text,
-        /Open now .*The checkout.* Asking you · Claude Code · g-laptop Waiting for you\. It stopped to ask you something\. Last active \w+ ago\. …\/corner-shop\/11111111-2222-4333-8444-555555555555 Open/,
+        /Open now .*The checkout Claude · model unknown · Asking you It stopped to ask you something\./,
       );
-      assert.match(text, /Ended, can be resumed .*Receipts by mail.* Resume/);
-      // Started outside Loki: listed as reported, and nothing pretends to open them.
+      assert.ok(await list.getByRole("img", { name: "g-laptop" }).first().isVisible());
+      // Ended ones are one press away, with the folder that tells them apart.
+      await list.getByRole("button", { name: "Earlier · 1" }).click();
+      const earlier = list.getByRole("region", { name: "Earlier sessions" });
       assert.match(
-        text,
-        /On your machines, started outside Loki .*weekly notes.* Working · Claude Code · g-laptop .*…\/g\/notes/,
+        (await earlier.innerText()).replace(/\s+/g, " "),
+        /Receipts by mail.* Claude · …\/corner-shop\/22222222 .* Resume/,
       );
-      assert.match(text, /Open · Codex · g-laptop …\/dev\/corner-shop/);
-      assert.match(text, /Listed as their AI tool reports them\. They cannot be opened here yet\./);
-      const outside = list.locator("ul").nth(2);
+      // Started outside Loki: closed, listed as reported, nothing to press.
+      const outside = list.locator("details");
+      assert.equal(await outside.getByText("weekly notes").isVisible(), false);
+      await outside.getByText("Started outside Loki · 2").click();
+      const theirs = (await outside.innerText()).replace(/\s+/g, " ");
+      assert.match(theirs, /weekly notes Claude · model unknown · Working/);
+      assert.match(theirs, /Codex · model unknown · Ready/);
+      assert.match(
+        theirs,
+        /Listed as their AI tool reports them\. They cannot be opened here yet\./,
+      );
       assert.equal(
         await outside.getByRole("button").count(),
         0,
@@ -148,7 +157,7 @@ async function main() {
         await page.screenshot({ path: path.join(WALK_DIR, `sessions-${view.name}.png`) });
       }
       // Open switches to it.
-      await list.getByRole("button", { name: "Open", exact: true }).click();
+      await list.getByRole("button", { name: /The checkout/ }).click();
       assert.deepEqual(await page.evaluate("window.opened"), ["local:shop"]);
       assert.deepEqual(stageErrors(page), [], `${view.name}: no errors on the page`);
       await page.close();
@@ -156,7 +165,7 @@ async function main() {
     // Only sessions from outside: the list is still there to be read.
     const page = await stage.page({ width: 390, height: 844, theme: "dark" });
     await stage.mount(page, "list", { sessions: sessions.slice(2) });
-    await page.getByRole("button", { name: /0 open · 2 outside Loki/ }).waitFor();
+    await page.getByRole("button", { name: "Sessions", exact: true }).waitFor();
     await page.close();
   } finally {
     await stage.close();

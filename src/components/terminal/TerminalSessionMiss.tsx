@@ -14,8 +14,9 @@ import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-
 import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
 import { unreachableLine } from "@/lib/session-list-display";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
-import { folderTail, resumeSession } from "./TerminalSessionList";
 import { CarryOnButton } from "./CarryOnSheet";
+import { resumeSession } from "./resume-session";
+import { folderTail } from "./session-names";
 import { baseProjectKey } from "@/lib/run-tab";
 import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";

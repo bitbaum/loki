@@ -16,7 +16,12 @@
  *
  * Run: npx tsx scripts/test/prompt-duplicates.ts
  */
-import { collapseDuplicates, dupeKey } from "@/lib/prompt-duplicates";
+import {
+  collapseDuplicates,
+  dupeKey,
+  promptsByName,
+  withoutOwnCopies,
+} from "@/lib/prompt-duplicates";
 import type { UserPromptCard } from "@/components/prompts/UserPromptsSection";
 
 let failures = 0;
@@ -112,6 +117,32 @@ check("name and body are BOTH part of identity", () => {
   const b = P({ name: "Continue Task" });
   assert(dupeKey(a) !== dupeKey(b), "name must matter");
   assert(dupeKey(a) !== dupeKey(P({ body: "different" })), "body must matter");
+});
+
+check("one entry per name; the earlier words stay in reach (R145)", () => {
+  const rows = [
+    P({ id: "new", body: "newest words" }),
+    P({ id: "old", name: "next best  step", body: "older words" }),
+    P({ id: "same", body: "older words" }),
+    P({ id: "peer", body: "a colleague's words", own: false }),
+    P({ id: "other", name: "Test & fix" }),
+  ];
+  const entries = promptsByName(rows);
+  assert(
+    entries.map((e) => e.prompt.id).join() === "new,peer,other",
+    `got ${entries.map((e) => e.prompt.id).join()}`,
+  );
+  const words = [entries[0]!.prompt, ...entries[0]!.earlier].map((p) => p.body);
+  assert(words.includes("older words"), "earlier words are kept");
+});
+
+check("Loki's prompt steps aside for your own copy of it, not for a colleague's", () => {
+  const library = [{ name: "Test & fix" }, { name: "Next Best Step" }];
+  assert(withoutOwnCopies(library, [{ name: "test & fix" }]).length === 1, "yours replaces it");
+  assert(
+    withoutOwnCopies(library, [{ name: "Test & fix", own: false }]).length === 2,
+    "theirs does not",
+  );
 });
 
 console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

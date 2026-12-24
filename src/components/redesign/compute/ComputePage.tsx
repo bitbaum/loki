@@ -296,11 +296,6 @@ export function ComputePage() {
               ) : openMachine ? (
                 <ComputeOpen
                   machine={openMachine}
-                  products={
-                    openMachine.id === "cloud" && view.role === "operator"
-                      ? { swap: view.productSwap ?? [], limits: view.productLimits }
-                      : undefined
-                  }
                   jobs={(cron?.jobs ?? []).map((j) => ({
                     id: j.id,
                     name: j.name,
@@ -308,6 +303,11 @@ export function ComputePage() {
                     schedule: { expr: j.schedule?.expr ?? "" },
                   }))}
                   onClose={() => setOpenId(null)}
+                  products={
+                    openMachine.id === "cloud"
+                      ? { swap: view.productSwap ?? [], limits: view.productLimits }
+                      : undefined
+                  }
                   onChange={refetch}
                 />
               ) : (

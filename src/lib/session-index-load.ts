@@ -31,6 +31,8 @@ import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
 import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
+import { toolQuotaOf } from "@/lib/agents/tool-limits";
+import { toolPaidBy } from "@/lib/machines/tool-facts";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -47,6 +49,12 @@ export type SessionIndexRow = SessionRecord & {
   providerName?: string | null;
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
+  /** "Subscription" or "Your own key"; null when its machine has not said. */
+  paidBy?: string | null;
+  /** When its AI tool's used-up limit starts again (ISO), while it waits for that. */
+  limitBackAt?: string | null;
+  /** The plan item it builds, when it was started for one. */
+  prdItem?: string | null;
   activity?: SessionActivity | null;
   /** Its permission level changed while it ran, newest first. */
   levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
@@ -120,18 +128,17 @@ export async function loadSessionIndex(
     })),
     now,
   });
+  const toolOf = (machine: string, provider: string | null) =>
+    snapshots.find((s) => s.channel === machine)?.providerInventory?.find((p) => p.id === provider);
   const authOf = (machine: string, provider: string | null) => {
     if (!provider) return "unknown";
-    const inventory = snapshots.find((s) => s.channel === machine)?.providerInventory;
-    const entry = inventory?.find((p) => p.id === provider);
+    const entry = toolOf(machine, provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   /** Whether this session's limit will last until it resets, with numbers (R86). */
   const budgetOf = (r: SessionRecord): SessionBudget | null => {
     if (!r.provider || !r.liveness.startsWith("live")) return null;
-    const entry = snapshots
-      .find((s) => s.channel === r.machine)
-      ?.providerInventory?.find((p) => p.id === r.provider);
+    const entry = toolOf(r.machine, r.provider);
     if (!entry?.limits) return null;
     const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
     if (advice.kind !== "warn") return null;
@@ -146,6 +153,11 @@ export async function loadSessionIndex(
         isSameModel(r.model ?? undefined, run.payload.model),
       ),
     };
+  };
+  const limitBackAtOf = (r: SessionRecord): string | null => {
+    const entry = r.waitingReason === "limit" ? toolOf(r.machine, r.provider) : undefined;
+    const at = entry ? toolQuotaOf(entry, now).resetsAt : null;
+    return at && at > now ? new Date(at).toISOString() : null;
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {
@@ -219,6 +231,9 @@ export async function loadSessionIndex(
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
     budget: budgetOf(r),
+    paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
+    limitBackAt: limitBackAtOf(r),
+    prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),
     levelChanges: levels

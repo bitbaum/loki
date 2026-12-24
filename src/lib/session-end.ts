@@ -11,6 +11,7 @@
  * Pure: no clock of its own, no disk. The runner records; the session index
  * and the terminal read.
  */
+import { RESUME_CLOSING } from "@/lib/agent-execution/box-watch";
 import { isTranscriptProvider, transcriptLocation } from "@/lib/transcript-providers";
 
 export const SESSION_END_WHYS = [
@@ -352,9 +353,6 @@ function recoverWords(
     : "";
 }
 
-/** How every message Loki itself writes to a session it reopens ends. */
-const RESUME_ASK =
-  "Continue the same work from the files in this folder. First say in two lines where things stand.";
 const RESUME_OPENS =
   /^(?:Stopped by Loki|Stopped: out of memory|Closed by Loki|Loki stopped (?:the previous|this) session|The (?:previous )?session (?:stopped|ended|was closed)|The builder restarted|Loki Desktop was closed)/;
 const RESUME_SAYS =
@@ -391,7 +389,7 @@ export function resumeAfterEndPrompt(
   const asked = taskNotResumeWords(end.task);
   const task = asked ? ` The task was: ${asked}` : "";
   const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
-  return `${cause}${where}${task}${recoverWords(end)} ${RESUME_ASK}`;
+  return `${cause}${where}${task}${recoverWords(end)} ${RESUME_CLOSING}`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {

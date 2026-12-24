@@ -25,12 +25,18 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { isShellTab, SHELL_KEY_LIMIT } from "@/lib/shell-session";
 import { keepShellUnlocked, refusalResponse, requireShellAccess } from "@/lib/shell-access";
 import { noteShellActivity } from "@/lib/shell-activity";
+import { createWriteOnce } from "@/lib/write-once";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createShellSealCache, handleShellKeys } from "@/lib/shell-key-lane";
 import { getOpenShellSealState } from "@/db/queries/pending-commands";
 
 /** Per tab, in this process's memory: did the tab's runner say it is sealed. */
 const shellTabIsSealed = createShellSealCache(getOpenShellSealState);
+
+/** Writes already taken, so one sent again after a dropped answer is not typed twice. */
+const writes = createWriteOnce();
+const writeKey = (userId: string, body: z.infer<typeof Body>) =>
+  body.kind === "key" && body.id ? `${userId}:${body.tab}:${body.id}` : null;
 
 const Channel = z.enum(BUILDER_CHANNELS);
 
@@ -39,6 +45,8 @@ const Body = z.discriminatedUnion("kind", [
     kind: z.literal("key"),
     tab: z.string().trim().min(1).max(120),
     data: z.string().min(1).max(4000),
+    /** The same write sent again carries the same id (lib/write-once). */
+    id: z.string().min(1).max(64).optional(),
     channel: Channel.optional(),
   }),
   z.object({
@@ -76,14 +84,24 @@ async function postShellInput(req: NextRequest, body: z.infer<typeof Body>) {
   if (body.kind === "key") {
     // Keys go out sealed for that tab's runner, or not at all
     // (lib/shell-key-lane.ts).
+    const once = writeKey(caller.userId, body);
+    if (once && !writes.take(once)) {
+      return NextResponse.json({ ok: true, mode: "bridge", tab: body.tab });
+    }
     const sent = await handleShellKeys({
       userId: caller.userId,
       tab: body.tab,
       channel: body.channel,
       data: body.data,
       deps: { isSealed: shellTabIsSealed, publish: publishFastLaneEvent },
+    }).catch((err) => {
+      if (once) writes.release(once);
+      throw err;
     });
-    if (sent.status === 409) return refusalResponse(sent.code, 409);
+    if (sent.status === 409) {
+      if (once) writes.release(once);
+      return refusalResponse(sent.code, 409);
+    }
     noteShellActivity(caller.userId);
   } else if (geometry) {
     await publishFastLaneEvent({
@@ -129,7 +147,8 @@ export async function POST(req: NextRequest) {
   const wsHandle = isRuntimeAvailable() ? executor.get(wsId) : null;
   if (wsHandle && wsHandle.status !== "exited") {
     if (body.kind === "key") {
-      const keys = stripTerminalReports(body.data);
+      const once = writeKey(userId, body);
+      const keys = !once || writes.take(once) ? stripTerminalReports(body.data) : "";
       if (keys) executor.write(wsId, keys);
     } else if (geometry) executor.resize(wsId, geometry.cols, geometry.rows);
     return NextResponse.json({
@@ -154,7 +173,19 @@ export async function POST(req: NextRequest) {
     }
   }
   if (body.kind === "key") {
-    await sendSessionKeys(userId, { tab: body.tab, channel: ch }, stripTerminalReports(body.data));
+    const once = writeKey(userId, body);
+    if (!once || writes.take(once)) {
+      try {
+        await sendSessionKeys(
+          userId,
+          { tab: body.tab, channel: ch },
+          stripTerminalReports(body.data),
+        );
+      } catch (err) {
+        if (once) writes.release(once);
+        throw err;
+      }
+    }
   } else if (geometry) {
     await publishFastLaneEvent({
       kind: "resize",
