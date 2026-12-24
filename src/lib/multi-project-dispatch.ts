@@ -40,6 +40,13 @@ export type ProjectTaskOutcome = {
   commandId?: string;
   /** The dispatcher's own sentence when it refused or warned (runner offline). */
   message?: string;
+  /** "runner-offline": saved, and no builder is there to take it now. */
+  warning?: string;
+  /** Behind the project's open run, which `waitingOn` names when it is known. */
+  queuedBehind?: boolean;
+  waitingOn?: Record<string, unknown>;
+  /** Another AI tool than the project's own took it, and why. */
+  agentNotice?: string;
 };
 
 export type MultiDispatchResult =
@@ -103,6 +110,36 @@ export function busySentence(busy: string[]): string {
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
+}
+
+/**
+ * What one project answered, from the dispatcher's own answer. Everything
+ * that explains a wait is carried: a task behind another run, or on another
+ * AI tool, used to come back as a plain "queued".
+ */
+export function projectTaskOutcome(
+  project: string,
+  { status, body }: { status: number; body: Record<string, unknown> },
+): ProjectTaskOutcome {
+  const ok = status < 300;
+  const runId = str(body.runId);
+  const agentNotice = str(body.agentNotice);
+  const warning = str(body.warning);
+  return {
+    project,
+    ok,
+    mode: body.mode === "queued" ? "queued" : ok ? "direct" : undefined,
+    runId,
+    ...(runId ? { statusUrl: runStatusUrl(runId) } : {}),
+    commandId: str(body.commandId),
+    message: str(body.error) ?? str(body.message),
+    ...(warning ? { warning } : {}),
+    ...(body.queuedBehind === true ? { queuedBehind: true } : {}),
+    ...(body.waitingOn && typeof body.waitingOn === "object"
+      ? { waitingOn: body.waitingOn as Record<string, unknown> }
+      : {}),
+    ...(agentNotice ? { agentNotice } : {}),
+  };
 }
 
 export async function dispatchToProjects(
@@ -194,7 +231,7 @@ export async function dispatchToProjects(
   const results = await Promise.all(
     canonical.map(async (project): Promise<ProjectTaskOutcome> => {
       try {
-        const { status, body } = await injectPrompt(
+        const answer = await injectPrompt(
           {
             tab: project,
             customPrompt: buildProjectTaskPrompt(task, project, canonical),
@@ -206,16 +243,7 @@ export async function dispatchToProjects(
           },
           userId,
         );
-        const ok = status < 300;
-        return {
-          project,
-          ok,
-          mode: body.mode === "queued" ? "queued" : ok ? "direct" : undefined,
-          runId: str(body.runId),
-          ...(str(body.runId) ? { statusUrl: runStatusUrl(str(body.runId) as string) } : {}),
-          commandId: str(body.commandId),
-          message: str(body.error) ?? str(body.message),
-        };
+        return projectTaskOutcome(project, answer);
       } catch (err) {
         return {
           project,
