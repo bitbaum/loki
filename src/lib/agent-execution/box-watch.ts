@@ -732,6 +732,14 @@ export function stoppedLaneSentence(stop: StoppedWhy): string {
   }
 }
 
+/** How Loki's own words for picking a session up end. */
+export const RESUME_CLOSING =
+  "Continue the same work from the files in this folder. First say in two lines where things stand.";
+
+/** Loki's words for picking a session up, never what the session is for. */
+export const isResumePrompt = (text: string | null | undefined): boolean =>
+  Boolean(text?.includes(RESUME_CLOSING));
+
 /** Told to the AI tool when Resume starts a fresh CLI in the kept folder. */
 export function resumeAfterStopPrompt(why: BoxStopWhy | null, folder: string | null): string {
   const where = folder ? ` The worktree is still at ${folder}.` : "";
@@ -743,7 +751,7 @@ export function resumeAfterStopPrompt(why: BoxStopWhy | null, folder: string | n
         : why === "not-answering"
           ? "Loki stopped the previous session because it had stopped answering."
           : "The previous session ended.";
-  return `${cause}${where} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  return `${cause}${where} ${RESUME_CLOSING}`;
 }
 
 export function warnedLaneSentence(

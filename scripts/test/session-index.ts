@@ -14,6 +14,7 @@ import {
   workingSessionCount,
   type IndexRun,
 } from "../../src/lib/session-index";
+import { resumeAfterStopPrompt } from "../../src/lib/agent-execution/box-watch";
 import { planLaneSteer, SESSION_WAITING_CODE } from "../../src/lib/session-steer";
 import { chooseSessionModel, claudeModelsOf, sessionTitleFor } from "../../src/lib/session-model";
 import {
@@ -310,6 +311,13 @@ check("a session is called by its title or its request, never its tab id", () =>
   const long = 'Every substrata PR is red on one test: "no committed dataset in the fixture"';
   assert.equal(sessionTitleFor({ request: long }), long);
   assert.equal(sessionTitleFor({}), undefined);
+  // Resumed: Loki's own words never become the name.
+  const resume = resumeAfterStopPrompt("over-memory", "/home/u/loki");
+  assert.equal(sessionTitleFor({ request: resume }), undefined);
+  assert.equal(
+    sessionTitleFor({ title: "Fix the login page", request: resume }),
+    "Fix the login page",
+  );
 });
 
 check("a full builder parks its longest-idle session; nobody is asked to close one", () => {

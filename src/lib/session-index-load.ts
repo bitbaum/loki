@@ -28,7 +28,8 @@ import { baseProjectKey } from "@/lib/run-tab";
 import { listLevelChanges } from "@/db/queries/control-audit-events";
 import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
-import os from "node:os";
+import { toolQuotaOf } from "@/lib/agents/tool-limits";
+import { toolPaidBy } from "@/lib/machines/tool-facts";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
 import path from "path";
 
@@ -47,6 +48,12 @@ export type SessionIndexRow = SessionRecord & {
   providerName?: string | null;
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
+  /** "Subscription" or "Your own key"; null when its machine has not said. */
+  paidBy?: string | null;
+  /** When its AI tool's used-up limit starts again (ISO), while it waits for that. */
+  limitBackAt?: string | null;
+  /** The plan item it builds, when it was started for one. */
+  prdItem?: string | null;
   activity?: SessionActivity | null;
   /** Its permission level changed while it ran, newest first. */
   levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
@@ -66,24 +73,20 @@ export async function loadSessionIndex(
     listWaitingStarts(userId, now).catch(() => []),
     listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
   ]);
-  const projectFolders: Record<string, string> = {};
+  // Where a project is: the folder stored for it, on any machine; else, for the
+  // cloud only, the box checkout kickoff writes (`LOKI_BOX_DEV_ROOT/<slug>`).
+  // Substrata's Earlier rows said "folder unknown" on 22 Dec 2026 while its
+  // checkout existed, because dirPath was empty. That guess says nothing about
+  // a person's own computer.
+  const storedFolders: Record<string, string> = {};
+  const boxFolders: Record<string, string> = {};
   for (const p of projects) {
-    // A known project always has a folder: the stored path, or the box
-    // checkout kickoff writes (`LOKI_BOX_DEV_ROOT/<slug>`). Substrata's
-    // Earlier rows said "folder unknown" on 22 Dec 2026 while
-    // /home/ubuntu/dev/substrata existed, because dirPath was empty.
-    const folder =
-      p.dirPath?.trim() ||
-      (p.slug?.trim() ? path.join(BOX_DEV_ROOT, p.slug.trim()) : null) ||
-      (p.name?.trim() ? path.join(BOX_DEV_ROOT, p.name.trim().toLowerCase()) : null);
-    if (!folder) continue;
-    if (p.name) {
-      projectFolders[p.name] = folder;
-      projectFolders[p.name.toLowerCase()] = folder;
-    }
-    if (p.slug) {
-      projectFolders[p.slug] = folder;
-      projectFolders[p.slug.toLowerCase()] = folder;
+    const stored = p.dirPath?.trim();
+    const onBox = p.slug?.trim() || p.name?.trim().toLowerCase();
+    for (const key of [p.name, p.slug]) {
+      if (!key) continue;
+      if (stored) storedFolders[key.toLowerCase()] = stored;
+      else if (onBox) boxFolders[key.toLowerCase()] = path.join(BOX_DEV_ROOT, onBox);
     }
   }
   const indexRuns: IndexRun[] = runs.map((r) => ({
@@ -130,18 +133,17 @@ export async function loadSessionIndex(
     })),
     now,
   });
+  const toolOf = (machine: string, provider: string | null) =>
+    snapshots.find((s) => s.channel === machine)?.providerInventory?.find((p) => p.id === provider);
   const authOf = (machine: string, provider: string | null) => {
     if (!provider) return "unknown";
-    const inventory = snapshots.find((s) => s.channel === machine)?.providerInventory;
-    const entry = inventory?.find((p) => p.id === provider);
+    const entry = toolOf(machine, provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   /** Whether this session's limit will last until it resets, with numbers (R86). */
   const budgetOf = (r: SessionRecord): SessionBudget | null => {
     if (!r.provider || !r.liveness.startsWith("live")) return null;
-    const entry = snapshots
-      .find((s) => s.channel === r.machine)
-      ?.providerInventory?.find((p) => p.id === r.provider);
+    const entry = toolOf(r.machine, r.provider);
     if (!entry?.limits) return null;
     const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
     if (advice.kind !== "warn") return null;
@@ -156,6 +158,11 @@ export async function loadSessionIndex(
         isSameModel(r.model ?? undefined, run.payload.model),
       ),
     };
+  };
+  const limitBackAtOf = (r: SessionRecord): string | null => {
+    const entry = r.waitingReason === "limit" ? toolOf(r.machine, r.provider) : undefined;
+    const at = entry ? toolQuotaOf(entry, now).resetsAt : null;
+    return at && at > now ? new Date(at).toISOString() : null;
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {
@@ -203,13 +210,12 @@ export async function loadSessionIndex(
           (r.folder && r.folder.includes("/") ? r.folder : null) ||
           prompt?.projectPath ||
           run?.projectPath ||
-          projectFolders[r.projectKey] ||
-          projectFolders[r.projectKey.toLowerCase()] ||
-          (r.tab?.toLowerCase() === "loki-home" ? os.homedir() : null) ||
+          storedFolders[r.projectKey.toLowerCase()] ||
+          (r.machine === "cloud" ? boxFolders[r.projectKey.toLowerCase()] : null) ||
           null,
       };
     }),
-    projectFolders,
+    storedFolders,
   );
   // A start whose session is not in the list yet gets its own row, so it is
   // never invisible while it waits (R33).
@@ -222,6 +228,9 @@ export async function loadSessionIndex(
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
     budget: budgetOf(r),
+    paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
+    limitBackAt: limitBackAtOf(r),
+    prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),
     levelChanges: levels

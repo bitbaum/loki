@@ -11,6 +11,7 @@
  * Pure: no clock of its own, no disk. The runner records; the session index
  * and the terminal read.
  */
+import { RESUME_CLOSING } from "@/lib/agent-execution/box-watch";
 import { isTranscriptProvider, transcriptLocation } from "@/lib/transcript-providers";
 
 export const SESSION_END_WHYS = [
@@ -344,7 +345,7 @@ export function resumeAfterEndPrompt(
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
   const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
   const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
-  return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  return `${cause}${where}${task}${recoverWords(end)} ${RESUME_CLOSING}`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {

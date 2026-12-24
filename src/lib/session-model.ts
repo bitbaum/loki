@@ -12,6 +12,7 @@
  * the owner expected the strongest model for (2026-12-05). Anyone else keeps
  * the CLI's default: their plan, their choice.
  */
+import { isResumePrompt } from "@/lib/agent-execution/box-watch";
 import { claudeModelArg, strongestClaudeModel } from "@/lib/agents/claude-models";
 
 export type SessionModelSource = "asked" | "project" | "owner-strongest" | "cli-default";
@@ -98,6 +99,8 @@ export function sessionTitleFor(input: {
   };
   const given = clean(input.title);
   if (given) return given;
+  // Loki's own words for resuming are not what a session is for (R36).
+  if (isResumePrompt(input.request)) return undefined;
   const firstLine = input.request
     ?.split("\n")
     .map((l) => l.trim())

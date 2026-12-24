@@ -27,6 +27,7 @@ import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
 import { SessionMemoryNotice } from "./SessionMemory";
+import { SessionRanOut } from "./SessionRanOut";
 import { SessionSignIn } from "./SessionSignIn";
 import { sessionToolLine, sessionToolName, sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
@@ -440,6 +441,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         sendKey={sendReported}
       />
       <SessionSignIn session={activeSession} channel={channel} />
+      <SessionRanOut
+        session={activeSession}
+        onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
+      />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -57,10 +57,31 @@ export function SessionDetails({
   const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
   const memory = session.memoryWarning ? memoryWarningWords(session.memoryWarning) : null;
   const gauge = memoryGauge(session.memory);
-  const facts: [string, string | null | undefined, string?][] = [
+  const facts: [string, ReactNode, string?][] = [
     ["Stopped", session.healed],
-    ["Model", session.model && modelLabel(session.model), session.routeReason ?? undefined],
+    [
+      "Model",
+      session.model && modelLabel(session.model),
+      session.routeReason ??
+        // Only these two write down the model of every answer (R35).
+        (session.provider === "claude" || session.provider === "codex"
+          ? undefined
+          : "What it was started with. This AI tool does not tell Loki when it changes."),
+    ],
     ["Effort", session.effort],
+    ["Paid by", session.paidBy],
+    [
+      "Builds",
+      session.prdItem ? (
+        projectId ? (
+          <Link key="prd" href={`/projects/${projectId}#prd`} className="underline">
+            {session.prdItem} in the project&apos;s plan
+          </Link>
+        ) : (
+          `${session.prdItem} in the project's plan`
+        )
+      ) : null,
+    ],
     ["Memory", gauge?.words, gauge?.note ?? undefined],
     [
       gauge ? "Memory warning" : "Memory",
