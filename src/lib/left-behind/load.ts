@@ -5,6 +5,7 @@
 import { listLeftBehindDecisions } from "@/db/queries/left-behind-decisions";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { listRepoWalkthroughRevisions } from "@/db/queries/walkthrough-revisions";
+import { keepAndRefresh } from "@/lib/keep-and-refresh";
 import { listProjectPrds, loadPrdPage } from "@/lib/prd/load";
 import { readBatchBranch, readBranchCommits, readDefaultBranch } from "@/lib/prd/mirror";
 import { itemIdsOf } from "@/lib/prd/status";
@@ -100,24 +101,41 @@ async function unstartedPlans(
   return out;
 }
 
+/** What the repository says, without the account's own decisions about it. */
+async function readRepo(userId: string, repoPath: string, gitUrl: string | null | undefined) {
+  const [batch, main] = await Promise.all([readBatchBranch(repoPath), readDefaultBranch(repoPath)]);
+  const skip = [batch, main].filter((b): b is string => !!b);
+  const branches = await readBranchTips(repoPath, skip);
+  if (!branches) return null;
+  const [commits, pieces, plans] = await Promise.all([
+    main ? readBranchCommits(repoPath, main) : null,
+    changedPieces(userId, repoPath, gitUrl),
+    unstartedPlans(userId, gitUrl),
+  ]);
+  return { branches, mergedTitles: (commits ?? []).map((c) => c.title), pieces, plans };
+}
+
+/** Things here are 14 days old at least, and reading every project takes half
+ *  a minute: the last reading is shown at once. Decisions are never kept. */
+const keptRepo = keepAndRefresh<NonNullable<Awaited<ReturnType<typeof readRepo>>>>({
+  freshMs: 10 * 60_000,
+  keepMs: 24 * 3_600_000,
+  max: 500,
+});
+
 /** What nobody has touched for 14 days on one project, as this account sees it. */
 export async function loadLeftBehind(ctx: {
   userId: string;
   gitUrl: string | null | undefined;
   repoPath: string | null;
 }): Promise<LeftBehindRead> {
-  const { repoPath } = ctx;
+  const { userId, gitUrl, repoPath } = ctx;
   if (!repoPath) return { state: "no-repo" };
-  const [batch, main] = await Promise.all([readBatchBranch(repoPath), readDefaultBranch(repoPath)]);
-  const skip = [batch, main].filter((b): b is string => !!b);
-  const branches = await readBranchTips(repoPath, skip);
-  if (!branches) return { state: "unreachable" };
-  const [commits, pieces, plans, rows] = await Promise.all([
-    main ? readBranchCommits(repoPath, main) : null,
-    changedPieces(ctx.userId, repoPath, ctx.gitUrl),
-    unstartedPlans(ctx.userId, ctx.gitUrl),
-    listLeftBehindDecisions({ userId: ctx.userId, repoPath }).catch(() => []),
+  const [found, rows] = await Promise.all([
+    keptRepo(`${userId} ${repoPath}`, () => readRepo(userId, repoPath, gitUrl)),
+    listLeftBehindDecisions({ userId, repoPath }).catch(() => []),
   ]);
+  if (!found) return { state: "unreachable" };
   const decisions: Decision[] = rows
     .filter((r) => LEFT_KINDS.some((kind) => kind === r.kind))
     .filter((r) => r.decision === "parked" || r.decision === "dropped")
@@ -132,10 +150,7 @@ export async function loadLeftBehind(ctx: {
   return {
     state: "ok",
     list: leftBehind({
-      branches,
-      mergedTitles: (commits ?? []).map((c) => c.title),
-      pieces,
-      plans,
+      ...found,
       decisions,
       itemIdsOf: (b) => itemIdsOf({ title: b.title, branch: b.name }),
       now: new Date(),
