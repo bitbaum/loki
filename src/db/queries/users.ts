@@ -176,9 +176,9 @@ export async function createInitialUser(data: CreateInitialUserInput) {
 }
 
 export interface UpdateUserInput {
-  userprofilePublic?: boolean;
+  username?: string;
   name?: string;
-  name?: string;
+  profilePublic?: boolean;
   email?: string | null;
   image?: string | null;
   onboardedAt?: Date;
