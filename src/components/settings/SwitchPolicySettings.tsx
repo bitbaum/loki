@@ -61,36 +61,7 @@ export function SwitchPolicySettings() {
 
   return (
     <section className="space-y-4" aria-labelledby="switch-policy-title">
-      <h3 id="switch-policy-title" className="ui-micro-label">
-        When a tool or machine runs out
-      </h3>
-      <p className="text-sm text-text-secondary">
-        Automatic switches happen without asking. Ask waits for your yes. Grok is never switched to
-        automatically.
-      </p>
-      <Segmented
-        label="When a tool or machine runs out"
-        options={[
-          {
-            id: "ask",
-            label: "Ask first",
-            means: "Work waits, and Loki asks you before it goes on somewhere else.",
-          },
-          {
-            id: "automatic",
-            label: "Automatic",
-            means:
-              "Work goes on with the next AI tool or machine that is ready. What charges for each use still asks.",
-          },
-          ...(preset === "own"
-            ? [{ id: "own", label: "Your mix", means: "Set one by one below." }]
-            : []),
-        ]}
-        value={preset}
-        onChange={(id) => {
-          if (id !== "own") void save(keepMine(presetPolicy(id as "ask" | "automatic", TOOL_IDS)));
-        }}
-      />
+      <h3 className="ui-micro-label">Where new work may go</h3>
       <Segmented
         label="Where new work may go"
         options={[
@@ -112,77 +83,111 @@ export function SwitchPolicySettings() {
           void save(id === "mine" ? { ...rest, onlyMine: true } : rest);
         }}
       />
-      {TOOLS.map(({ id: tool, label }) => {
-        const never = NEVER_AUTOMATIC.has(tool);
-        return (
-          <div key={tool} className="flex flex-col gap-1">
-            <span className="text-sm text-text-primary">{label}</span>
-            {never ? (
-              <p className="text-sm text-text-secondary">Always asks first.</p>
-            ) : (
+      <h3 id="switch-policy-title" className="ui-micro-label">
+        When a tool or machine runs out
+      </h3>
+      <p className="text-sm text-text-secondary">
+        The same for every AI tool and machine. Grok always asks first.
+      </p>
+      <Segmented
+        label="When a tool or machine runs out"
+        options={[
+          {
+            id: "ask",
+            label: "Ask first",
+            means: "Work waits, and Loki asks you before it goes on somewhere else.",
+          },
+          {
+            id: "automatic",
+            label: "Automatic",
+            means:
+              "Work goes on with the next AI tool or machine that is ready. What charges for each use still asks.",
+          },
+          ...(preset === "own"
+            ? [{ id: "own", label: "Your mix", means: "Each AI tool and machine as you set it." }]
+            : []),
+        ]}
+        value={preset}
+        onChange={(id) => {
+          if (id !== "own") void save(keepMine(presetPolicy(id as "ask" | "automatic", TOOL_IDS)));
+        }}
+      />
+      <details>
+        <summary className="ui-tap text-sm text-text-secondary">Set one by one</summary>
+        <div className="space-y-4 pt-3">
+          {TOOLS.map(({ id: tool, label }) => {
+            const never = NEVER_AUTOMATIC.has(tool);
+            return (
+              <div key={tool} className="flex flex-col gap-1">
+                <span className="text-sm text-text-primary">{label}</span>
+                {never ? (
+                  <p className="text-sm text-text-secondary">Always asks first.</p>
+                ) : (
+                  <Segmented
+                    label={`Switch to ${label}`}
+                    options={[
+                      { id: "ask", label: "Ask first" },
+                      { id: "automatic", label: "Automatic" },
+                    ]}
+                    value={modeOf("tools", tool)}
+                    onChange={(id) =>
+                      void save({ ...policy, tools: { ...policy.tools, [tool]: id as SwitchMode } })
+                    }
+                  />
+                )}
+                {!never && (models[tool]?.length ?? 0) > 0 && (
+                  <details>
+                    <summary className="ui-tap text-sm text-text-secondary">By model</summary>
+                    <div className="space-y-3 pt-2">
+                      {models[tool]!.map((model) => (
+                        <div key={model} className="flex flex-col gap-1">
+                          <span className="text-sm text-text-secondary">{modelLabel(model)}</span>
+                          <Segmented
+                            label={`Switch to ${modelLabel(model)}`}
+                            options={[
+                              { id: "tool", label: `As ${label}` },
+                              { id: "ask", label: "Ask first" },
+                              { id: "automatic", label: "Automatic" },
+                            ]}
+                            value={policy.models[model.toLowerCase()] ?? "tool"}
+                            onChange={(id) => {
+                              const next = { ...policy.models };
+                              if (id === "tool") delete next[model.toLowerCase()];
+                              else next[model.toLowerCase()] = id as SwitchMode;
+                              void save({ ...policy, models: next });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            );
+          })}
+          {MACHINES.map((machine) => (
+            <div key={machine} className="flex flex-col gap-1">
+              <span className="text-sm text-text-primary">
+                {machine === "cloud" ? "Loki Cloud" : "Computers"}
+              </span>
               <Segmented
-                label={`Switch to ${label}`}
+                label={`Switch to ${machine === "cloud" ? "Loki Cloud" : "a computer"}`}
                 options={[
                   { id: "ask", label: "Ask first" },
                   { id: "automatic", label: "Automatic" },
                 ]}
-                value={modeOf("tools", tool)}
+                value={modeOf("machines", machine)}
                 onChange={(id) =>
-                  void save({ ...policy, tools: { ...policy.tools, [tool]: id as SwitchMode } })
+                  void save({
+                    ...policy,
+                    machines: { ...policy.machines, [machine]: id as SwitchMode },
+                  })
                 }
               />
-            )}
-            {!never && (models[tool]?.length ?? 0) > 0 && (
-              <details>
-                <summary className="ui-tap text-sm text-text-secondary">By model</summary>
-                <div className="space-y-3 pt-2">
-                  {models[tool]!.map((model) => (
-                    <div key={model} className="flex flex-col gap-1">
-                      <span className="text-sm text-text-secondary">{modelLabel(model)}</span>
-                      <Segmented
-                        label={`Switch to ${modelLabel(model)}`}
-                        options={[
-                          { id: "tool", label: `As ${label}` },
-                          { id: "ask", label: "Ask first" },
-                          { id: "automatic", label: "Automatic" },
-                        ]}
-                        value={policy.models[model.toLowerCase()] ?? "tool"}
-                        onChange={(id) => {
-                          const next = { ...policy.models };
-                          if (id === "tool") delete next[model.toLowerCase()];
-                          else next[model.toLowerCase()] = id as SwitchMode;
-                          void save({ ...policy, models: next });
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-        );
-      })}
-      {MACHINES.map((machine) => (
-        <div key={machine} className="flex flex-col gap-1">
-          <span className="text-sm text-text-primary">
-            {machine === "cloud" ? "Loki Cloud" : "Computer"}
-          </span>
-          <Segmented
-            label={`${machine} switch`}
-            options={[
-              { id: "ask", label: "Ask first" },
-              { id: "automatic", label: "Automatic" },
-            ]}
-            value={modeOf("machines", machine)}
-            onChange={(id) =>
-              void save({
-                ...policy,
-                machines: { ...policy.machines, [machine]: id as SwitchMode },
-              })
-            }
-          />
+            </div>
+          ))}
         </div>
-      ))}
+      </details>
       {note && <p className="text-sm text-text-secondary">{note}</p>}
     </section>
   );

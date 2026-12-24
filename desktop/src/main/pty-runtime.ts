@@ -507,7 +507,7 @@ export function waitForPtyOutput(
 const COMPOSER_MARKERS: Partial<Record<AgentOption, RegExp>> = {
   // 0.65.0 shows no "Type your message" placeholder; its banner ends with the
   // getting-started tips right before the composer opens.
-  gemini: /type your message|tips for getting started|\/help for more information/i,
+  gemini: /\? for shortcuts|type your message|tips for getting started|\/help for more information/i,
 };
 
 export function waitForAgentComposer(
