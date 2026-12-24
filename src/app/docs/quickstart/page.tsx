@@ -143,6 +143,10 @@ export default function QuickstartPage() {
             Sign in once inside the app. Or, in Loki in your browser, open Settings → Agent tokens
             and press <em>Open in Loki Desktop</em> to sign the app in without copying anything.
           </li>
+          <li>
+            A Linux server needs no app. Press <em>Add a computer</em> on the Compute page, run the
+            command it shows on the server, and type the code the server answers with.
+          </li>
         </ol>
       </section>
 

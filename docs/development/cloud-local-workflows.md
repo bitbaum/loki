@@ -136,7 +136,7 @@ Priority stack: `docs/architecture/priority-plan-2026-H2.md`.
 | Weather (Today) | Open-Meteo on cloud |
 | Ask Loki (`/loki`) — chat | Needs `GROQ_API_KEY` and/or local openclaw |
 | Ask Loki — **dispatch** ("move forward", "code review for …") | Same builder queue as Control; runs when cloud or desktop builder is online (queues if offline) |
-| Agent token minting | Settings creates the token; the hosted installer connects your machine |
+| Connecting a server | The hosted installer shows a code; its person types it on Compute and says yes (`src/lib/machines/pairing.ts`). Settings can still make a token |
 | Schedule prompt job (Prompts → Schedule) | Stored in Postgres per user; **execution** still needs local openclaw |
 | Private zone (People, Money, Habits, Events) | PIN enforced server-side when `PRIVATE_ZONE_PIN_HASH` is set |
 
