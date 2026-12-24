@@ -13,11 +13,11 @@ import { formatViewerDateTime } from "@/lib/dates";
 import { MarketError, sendMarket } from "./market-parts";
 
 const ACTS: Record<AskAct, { label: string; tone: string }> = {
-  accept: { label: "Say yes", tone: "ui-btn-primary" },
-  paid: { label: "The payment arrived", tone: "ui-btn-primary" },
-  decline: { label: "Say no", tone: "ui-btn-secondary" },
-  withdraw: { label: "Take it back", tone: "ui-btn-secondary" },
-  end: { label: "End access", tone: "ui-btn-secondary" },
+  accept: { label: "Say yes", tone: "ui-btn-primary min-h-11" },
+  paid: { label: "The payment arrived", tone: "ui-btn-primary min-h-11" },
+  decline: { label: "Say no", tone: "ui-btn-secondary min-h-11" },
+  withdraw: { label: "Take it back", tone: "ui-btn-secondary min-h-11" },
+  end: { label: "End access", tone: "ui-btn-secondary min-h-11" },
 };
 
 function standing(ask: AskView, until: string | null): string {
@@ -132,7 +132,7 @@ export function AskCard({ ask, onChange }: { ask: AskView; onChange: () => void 
             <button
               key={what}
               type="button"
-              className={`${ACTS[what].tone} min-h-11`}
+              className={ACTS[what].tone}
               disabled={busy}
               onClick={() =>
                 what === "decline" || what === "end" ? setAsking(what) : void act(what)
