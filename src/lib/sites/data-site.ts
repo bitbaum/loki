@@ -51,7 +51,7 @@ export async function createDataSite(
     : await createUserProject({
         userId,
         name: req.title,
-        description: `Website — ${req.slug}.${opts.baseDomain}`,
+        description: `Website: ${req.slug}.${opts.baseDomain}`,
       });
   if (!project) return { ok: false, status: 404, error: "Project not found." };
   const created = await createSite(

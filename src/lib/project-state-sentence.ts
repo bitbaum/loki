@@ -183,14 +183,14 @@ function idleSentence(
   if (last.outcome === "success") {
     return {
       headline: last.landed ? "Done, not yet live" : "Done, nothing to ship",
-      detail: `The last run finished ${when} after ${took} — ${saved}.`,
+      detail: `The last run finished ${when} after ${took}: ${saved}.`,
       tone: last.landed ? "waiting" : "quiet",
       waitingOnYou: true,
     };
   }
   return {
     headline: "Stopped before it was done",
-    detail: `The last attempt ${verb} ${when} after ${took} — ${saved}.`,
+    detail: `The last attempt ${verb} ${when} after ${took}: ${saved}.`,
     tone: "waiting",
     waitingOnYou: true,
   };

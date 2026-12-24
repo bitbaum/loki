@@ -91,7 +91,7 @@ export function decideAutoReimplement(
 
 /** One sentence for the row: what happened and that Loki already acted on it. */
 export function autoRetryNotice(because: string): string {
-  return `Retried automatically — the first attempt failed because ${because}.`;
+  return `Retried automatically. The first attempt failed because ${because}.`;
 }
 
 /**

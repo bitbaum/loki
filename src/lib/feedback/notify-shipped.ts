@@ -97,7 +97,7 @@ export async function notifyFixShipped(input: {
         const lines = [
           live
             ? `✅ ${projectName}: a fix is live${byFleet ? " (merged automatically)" : ""}.`
-            : `🚨 ${projectName}: a merged fix FAILED to deploy — the site still shows the old version.`,
+            : `🚨 ${projectName}: a merged fix FAILED to deploy. The site still shows the old version.`,
           what,
         ];
         // The one tap: watch a live fix, or open the failed deploy to re-run it.

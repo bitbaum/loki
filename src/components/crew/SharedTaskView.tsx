@@ -179,7 +179,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
               </span>
               <span>
                 {entry.status ? HUMAN_TASK_STATUS_LABEL[entry.status] : "Sent to you"}
-                {entry.note ? ` — ${entry.note}` : ""}
+                {entry.note ? `: ${entry.note}` : ""}
               </span>
               <span className="ml-auto tabular-nums">{formatViewerDate(entry.createdAt)}</span>
             </div>

@@ -97,7 +97,7 @@ export async function syncFeedbackNeedsYou(): Promise<{
       const sent = await notifyPerson(userId, {
         source: "feedback",
         category: "results",
-        text: `🧭 ${title}\n${`${project}: ${first.label}${first.detail ? ` — ${first.detail}` : ""}`.slice(0, 320)}`,
+        text: `🧭 ${title}\n${`${project}: ${first.label}${first.detail ? `: ${first.detail}` : ""}`.slice(0, 320)}`,
         buttons: [
           [
             {

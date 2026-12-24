@@ -39,7 +39,7 @@ export function CharCount({
   return (
     <p id={id} aria-live="polite" className={over ? "ui-char-count-full" : "ui-char-count"}>
       {over
-        ? `${fmt(length)} of ${fmt(max)} — ${fmt(length - max)} over. Nothing was cut. ${overHint}`
+        ? `${fmt(length)} of ${fmt(max)}: ${fmt(length - max)} over. Nothing was cut. ${overHint}`
         : `${fmt(length)} of ${fmt(max)}`}
     </p>
   );

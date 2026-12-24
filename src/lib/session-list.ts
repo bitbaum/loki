@@ -77,7 +77,7 @@ export function statusLine(status: OpenStatus, label?: string | null): string {
     case "waiting":
       return "Waiting for you";
     case "finished":
-      return "Finished — your turn";
+      return "Finished, your turn";
     case "idle":
       return "Open, nothing running";
   }

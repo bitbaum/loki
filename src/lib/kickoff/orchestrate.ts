@@ -165,7 +165,7 @@ export async function runKickoffPlan(
     if (!body) {
       // No repository — do not dispatch. An agent with nowhere to write code is
       // worse than a paused kickoff; Try again resumes from here.
-      mark("dispatch", "failed", "Not started — the repository step has to land first.");
+      mark("dispatch", "failed", "Not started. The repository step has to land first.");
       return finish("not-sent");
     }
     if (body.templateSeeded === false) {
@@ -176,14 +176,14 @@ export async function runKickoffPlan(
         "failed",
         "Repository created, but the starter files were not written. Try again to add them.",
       );
-      mark("dispatch", "failed", "Not started — waiting on the starter files.");
+      mark("dispatch", "failed", "Not started, waiting for the starter files.");
       return finish("not-sent");
     }
     const repoName =
       (body.repo as { full_name?: string } | undefined)?.full_name ?? "Repository created";
     const template = typeof body.template === "string" ? body.template : undefined;
     // Same flow, next beat: wire Hetzner CD (or return the one box command).
-    mark("repo", "running", "Repository created — connecting the site deploy…");
+    mark("repo", "running", "Repository created, connecting the website…");
     mark("repo", "done", await registerCd(repoName, template));
   }
 
@@ -219,7 +219,7 @@ export async function runKickoffPlan(
   // ok when it REFUSED because the user was mid-keystroke in the target tab,
   // and when it queued a command with no builder connected to collect it.
   if (dispatched.blocked) {
-    mark("dispatch", "failed", "Not sent — you were typing in that session. Try again.");
+    mark("dispatch", "failed", "Not sent. You were typing in that session. Try again.");
     return finish("not-sent");
   }
   if (dispatched.queuedForLoki) {
@@ -242,7 +242,7 @@ export async function runKickoffPlan(
     "done",
     dispatched.mode === "direct"
       ? "Agent is working now."
-      : "Started — the session opens in Sessions within a minute.",
+      : "Started. The session opens in Sessions within a minute.",
   );
   return finish("running");
 }

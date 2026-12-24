@@ -99,7 +99,7 @@ export function ScheduleModal({
           ? "Fix the schedule first."
           : null;
 
-  const jobName = project && needed ? `${project.title} — ${template.name}` : template.name;
+  const jobName = project && needed ? `${project.title}: ${template.name}` : template.name;
 
   const set = (patch: Partial<SchedulePick>) => setPick((prev) => ({ ...prev, ...patch }));
 

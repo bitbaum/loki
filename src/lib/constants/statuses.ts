@@ -174,7 +174,7 @@ export const PROJECT_STAGE_MEANING: Record<ProjectStage, string> = {
   idea: "Written down, nothing built yet.",
   blueprint: "Scoped and planned; work has not started.",
   development: "Being built. Not usable by anyone else yet.",
-  "pre-launch": "Usable and being readied — not announced.",
+  "pre-launch": "Usable and being readied, not announced.",
   production: "Live and in real use.",
   paused: "Deliberately stopped. Not abandoned.",
   archived: "Finished or dropped. Kept for the record.",

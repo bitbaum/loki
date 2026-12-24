@@ -97,7 +97,7 @@ export async function serveSitePreview(
         ? undefined
         : published
           ? undefined
-          : `Preview of version ${version.n} — not public yet`,
+          : `Preview of version ${version.n}, not public yet`,
     noindex: true,
   });
   if (!page.ok) return notFound();

@@ -511,7 +511,7 @@ async function askLokiOnOwnModel(
       status: 502,
       body: {
         error:
-          `Your model (${own.label}) didn't answer — ${said}. ` +
+          `Your model (${own.label}) didn't answer: ${said}. ` +
           "Try again, answer on the free models this once, or check the key in Settings → AI.",
         settingsUrl: OWN_MODEL_SETTINGS_PATH,
         // The thread offers "answer with the free models" under this turn.
@@ -677,7 +677,7 @@ async function askLokiViaGateway(
         : "the model returned an empty/incomplete response";
     console.error("[loki] gateway unusable:", reason);
     if (usableChatChain().length === 0) {
-      return { status: 503, body: { error: `Loki is offline — ${reason}.` } };
+      return { status: 503, body: { error: `Loki is offline: ${reason}.` } };
     }
     console.warn("[loki] degraded: falling back to the free model chain");
   }
@@ -711,6 +711,6 @@ async function askLokiViaGateway(
             ? "Groq timed out"
             : `Loki is unavailable right now (${raw.slice(0, 80)})`;
     console.error("[loki] Groq fallback failed:", raw);
-    return { status: 503, body: { error: `Loki is offline — ${hint}.` } };
+    return { status: 503, body: { error: `Loki is offline: ${hint}.` } };
   }
 }

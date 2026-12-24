@@ -120,7 +120,7 @@ export async function kickFleet(userId: string, opts: FleetKickOptions): Promise
       slotsAvailable: 0,
       details,
       skipped,
-      message: "Fleet autopilot is paused — turn autopilot on in Settings first.",
+      message: "Fleet autopilot is paused. Turn autopilot on in Settings first.",
     };
   }
 
@@ -208,7 +208,7 @@ export async function kickFleet(userId: string, opts: FleetKickOptions): Promise
       userId,
     ).catch((): InjectResult => ({
       status: 503,
-      body: { error: "Could not confirm dispatch — check Control before retrying" },
+      body: { error: "Could not confirm that it started. Look at the Inbox before you try again." },
     }));
     if (inject.status >= 400) {
       skipped.inject_failed++;

@@ -202,11 +202,11 @@ export function projectsPausedByBrokenDeploy(
 export function autoShipHoldNote(hold: AutoShipHold): string | null {
   switch (hold) {
     case AUTO_SHIP_HOLD.NO_CHECKS:
-      return "Automatic shipping is on, but this repository runs no checks — so there is nothing to prove the fix is safe. Merge it yourself, or add a check.";
+      return "Automatic shipping is on, but this repository runs no checks, so there is nothing to prove the fix is safe. Merge it yourself, or add a check.";
     case AUTO_SHIP_HOLD.CHECKS_NOT_GREEN:
       return "Automatic shipping is on and waiting for checks to pass.";
     case AUTO_SHIP_HOLD.NOT_MERGEABLE:
-      return "Automatic shipping is on, but GitHub cannot merge this pull request — it is a draft or has conflicts.";
+      return "Automatic shipping is on, but GitHub cannot merge this pull request. It is a draft or has conflicts.";
     case AUTO_SHIP_HOLD.MERGE_UNKNOWN:
       return "Automatic shipping is on; GitHub has not finished checking whether this can merge. It retries on its own.";
     case AUTO_SHIP_HOLD.DEPLOY_BROKEN:

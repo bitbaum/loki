@@ -77,7 +77,7 @@ async function announceSiteLive(
   const link = ownerSiteUrl(liveUrl, createOwnerPass(entityProjectId, userId));
   await pushToUser(userId, {
     title: `${name} is live`,
-    body: "Open it and say what to change in the widget — it gets built.",
+    body: "Open it and say what to change in the widget. It gets built.",
     url: link,
     tag: `${PUSH_TAG_PREFIX}site-live-${entityProjectId}`,
   }).catch(() => undefined);
@@ -85,7 +85,7 @@ async function announceSiteLive(
   await notifyPerson(userId, {
     source: "sites",
     category: "results",
-    text: `🌐 ${name} is live: ${liveUrl}\nOpen it and say what to change in the widget — it gets built.`,
+    text: `🌐 ${name} is live: ${liveUrl}\nOpen it and say what to change in the widget. It gets built.`,
     buttons: [[{ text: `Open ${name}`.slice(0, 24), url: link }]],
     key: `site-live:${entityProjectId}`,
   }).catch(() => undefined);

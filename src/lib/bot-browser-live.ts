@@ -448,7 +448,7 @@ export async function measureBotBrowsers(): Promise<void> {
     s.mb = mb;
     s.peakMb = Math.max(s.peakMb ?? 0, mb);
     if (mb > cap) {
-      console.warn(`[bot-browser] ${mb} MB is over the ${cap} MB cap — closing`);
+      console.warn(`[bot-browser] ${mb} MB is over the ${cap} MB cap, closing`);
       await closeSession(s, "memory");
     }
   }

@@ -92,7 +92,7 @@ export const SHELL_REFUSALS = {
   "not-operator":
     "Only the account that owns this runner can open a shell on it. Nothing else can.",
   "pin-required":
-    "A shell needs a PIN first. Set one in Settings → Privacy, then come back — it takes a minute.",
+    "A shell needs a PIN first. Set one in Settings → Privacy, then come back. It takes a minute.",
   locked: "The shell is locked. Enter your PIN to unlock it.",
   "no-channel": "Say where the shell should run: the cloud runner or your computer.",
   offline: "That runner is not connected, so there is nothing to open a shell on.",

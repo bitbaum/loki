@@ -88,7 +88,7 @@ const said = chatRunShippedMessage({
   fix: live,
   liveUrl: "https://loki.orangecat.ch",
 });
-assert.match(said.content, /\*\*loki\*\* — it is live\./);
+assert.match(said.content, /\*\*loki\*\*: it is live\./);
 assert.match(said.content, /The site: https:\/\/loki\.orangecat\.ch/);
 assert.match(said.content, /What changed: https:\/\/github\.com\/bitbaum\/loki\/pull\/1663/);
 assert.doesNotMatch(said.content, /walkthrough|Watch the fix/i);

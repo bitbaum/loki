@@ -164,7 +164,7 @@ function describeFailure(
     return {
       outcome: "unreachable",
       detail: hadToken
-        ? "GitHub would not show this repository to Loki — it was moved, deleted, or the token cannot see it."
+        ? "GitHub would not show this repository to Loki. It was moved, deleted, or the token cannot see it."
         : "The repository is private or gone, and no GitHub token is connected to read it.",
     };
   }

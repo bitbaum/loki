@@ -106,7 +106,7 @@ export function OrangeCatBuildHandoff({
         <p className="ui-public-lede mt-4 max-w-2xl">
           {autoBuilding ? (
             <>
-              Loki is making a private website preview from it.{" "}
+              You check the description first; then Loki makes a private website preview.{" "}
               <a href={reviewHref} className="ui-public-link">
                 Choose where it goes first
               </a>

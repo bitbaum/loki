@@ -189,7 +189,7 @@ async function markLinkBroken(userId: string): Promise<void> {
       userId,
       type: "orangecat_link_broken",
       severity: "warning",
-      title: "Reconnect OrangeCat — publishing is paused",
+      title: "Reconnect OrangeCat, publishing is paused",
       description:
         "OrangeCat rejected this account's refresh token, so nothing Loki builds is reaching its OrangeCat page: project publishes, dev-log entries and closed runs are all being skipped. Sign in with OrangeCat again in Settings to restore it.",
       actionUrl: "/settings",

@@ -139,10 +139,10 @@ function headlineFor(input: ProgressUpdateInput): string {
     case UPDATE_STAGE.READY:
       return "The change is written and checked. It merges on its own once its checks are green, and goes live with the deploy that follows.";
     case UPDATE_STAGE.PUSHED:
-      return "Pushed straight to the branch — no pull request, so nothing merges by itself.";
+      return "Pushed straight to the branch. No pull request, so nothing merges by itself.";
     case UPDATE_STAGE.LIVE:
       return input.note?.shows === "behind"
-        ? "It's live. Nothing changes on the page — it works behind the scenes, so here is exactly what changed and how it was checked."
+        ? "It's live. Nothing changes on the page. It works behind the scenes, so here is exactly what changed and how it was checked."
         : `It's live${where}. Watch the walkthrough to see the change on the real page.`;
     case UPDATE_STAGE.DEPLOY_FAILED:
       return `${input.deployName ?? "The deploy"} failed after the merge, so the site still shows the old version.`;
@@ -220,7 +220,7 @@ export const UPDATE_SECTIONS = [
 ] as const;
 
 /** Said for an owed section the developer left out. */
-export const NOT_STATED = "Not stated by the developer — worth asking.";
+export const NOT_STATED = "Not stated by the developer. Worth asking.";
 
 /** The owed sections, as the one "Not stated: …" line names them. */
 export const OWED_WORDS: Record<OwedKey, string> = {
@@ -277,7 +277,7 @@ export const isNone = (v: string | null): boolean => v === NOTE_NONE;
 /** The plain-text rendering stored in `content`: readable on its own, in the
  *  same order as the card, links as real markdown links. */
 export function progressUpdateText(u: ProgressUpdate): string {
-  const lines = [`**${u.project} — ${UPDATE_STAGE_LABEL[u.stage].label}.** ${u.headline}`];
+  const lines = [`**${u.project}: ${UPDATE_STAGE_LABEL[u.stage].label}.** ${u.headline}`];
   for (const s of UPDATE_SECTIONS) {
     if (s.key === "next" && u.considered.length) {
       lines.push(

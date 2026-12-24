@@ -61,7 +61,7 @@ assert.deepEqual(sessionListRow(row({ sessionBlockReason: "awaiting_user" }), NO
 assert.deepEqual(sessionListRow(row({ sessionStatus: "ready" }), NOW), {
   open: true,
   status: "finished",
-  line: "Finished — your turn",
+  line: "Finished, your turn",
 });
 // A turn in progress outranks a stale "blocked" handoff.
 assert.equal(

@@ -94,7 +94,7 @@ export function standingApprovalVerdict(input: {
   if (input.origin !== "operator") {
     return {
       auto: false,
-      reason: "Loki suggested this itself — standing approvals cover only what you ask for",
+      reason: "Loki suggested this itself, and standing approvals cover only what you ask for",
     };
   }
   if (!sanitizeStandingApprovals(input.standingApprovals).includes(type)) return NO_RULE;
@@ -104,13 +104,13 @@ export function standingApprovalVerdict(input: {
     if (hasAttendees(payload)) {
       return {
         auto: false,
-        reason: "event has guests — invitations go out, so this needs your yes",
+        reason: "the event has guests, so invitations go out and this needs your yes",
       };
     }
     // RAIL 3 — no usable time means the booking would be wrong or would fail
     // on the drain forever. A human can supply the date; a rule cannot.
     if (!resolveEventTimes(payload)) {
-      return { auto: false, reason: "no date/time I could resolve — confirm when this is" };
+      return { auto: false, reason: "no date/time I could resolve. Confirm when this is." };
     }
     if (isEventSlotPassed(payload, now)) {
       return { auto: false, reason: "that slot is already in the past" };

@@ -53,13 +53,13 @@ export function describeChatModel(id: string): { name: string; blurb: string } {
     .pop()!
     .replace(/:free$/, "");
   const known: [RegExp, string, string][] = [
-    [/gpt-oss-120b/, "GPT-OSS 120B", "The strongest open model here — for real work"],
+    [/gpt-oss-120b/, "GPT-OSS 120B", "The strongest open model here, for real work"],
     [/gpt-oss-20b/, "GPT-OSS 20B", "Quick answers, light on budget"],
     [/qwen/i, "", "Good all-rounder, careful with code"],
     [/llama-4|scout|maverick/i, "", "Reads screenshots as well as text"],
     [/llama/i, "", "Fast and dependable for everyday questions"],
     [/deepseek/i, "", "Strong at reasoning and code"],
-    [/kimi/i, "", "Long context — whole files at once"],
+    [/kimi/i, "", "Long context, whole files at once"],
   ];
   // The router's "any free model" id is not a model called "Free".
   if (bare.toLowerCase() === "free") {

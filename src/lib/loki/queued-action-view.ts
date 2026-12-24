@@ -53,7 +53,7 @@ export function queuedActionView(input: {
   if (autoApproved) {
     return {
       tone: "positive",
-      line: `Doing it now: ${title} — your standing approval covers this.`,
+      line: `Doing it now: ${title}. Your standing approval covers this.`,
       canDecide: false,
       reviewLabel: "See it in Approvals",
     };

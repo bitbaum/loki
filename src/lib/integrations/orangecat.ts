@@ -91,7 +91,7 @@ export async function syncSubscriptionToOrangeCat(
   try {
     const service = await client.services.create(
       {
-        title: sub.vendor ? `${sub.name} — ${sub.vendor}` : sub.name,
+        title: sub.vendor ? `${sub.name}, ${sub.vendor}` : sub.name,
         description: buildDescription(sub),
         category: "subscription",
         fixed_price: sub.amount ?? undefined,

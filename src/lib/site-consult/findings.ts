@@ -86,9 +86,9 @@ function judge({ finalUrl, ms, bytes, facts: f }: ServedPage, year: number): Ver
   if (f.title) {
     const t = f.title;
     const problem = GENERIC_TITLE.test(t)
-      ? `It reads ${quote(t)} — that could be any website.`
+      ? `It reads ${quote(t)}: that could be any website.`
       : t.length < CONSULT.titleMin
-        ? `It reads ${quote(t)} — too short to say what you offer.`
+        ? `It reads ${quote(t)}: too short to say what you offer.`
         : t.length > CONSULT.titleMax
           ? `It is ${t.length} characters; Google cuts it off at about 60.`
           : null;
@@ -192,8 +192,8 @@ function headline(urgent: number, improve: number, pages: number): string {
   const where = pages > 1 ? "on your site" : "on this page";
   if (urgent === 1) return `One thing ${where} is likely costing you visitors right now.`;
   if (urgent > 1) return `${urgent} things ${where} are likely costing you visitors right now.`;
-  if (improve === 1) return "No emergencies — one thing is worth improving.";
-  if (improve > 1) return `No emergencies — ${improve} things are worth improving.`;
+  if (improve === 1) return "No emergencies. One thing is worth improving.";
+  if (improve > 1) return `No emergencies: ${improve} things are worth improving.`;
   return "The basics are in good shape. A new version is about what you want next.";
 }
 

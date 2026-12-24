@@ -13,7 +13,7 @@ import { takePagePicture } from "@/lib/feedback/page-picture";
 import type { UpdateImage } from "@/lib/loki/progress-update";
 
 const DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/;
-export const AFTER_CAPTION = "After — the live page now, on a phone";
+export const AFTER_CAPTION = "After: the live page now, on a phone";
 
 /**
  * The "after" picture: the live page at phone size. When Loki already took

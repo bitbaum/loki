@@ -149,7 +149,7 @@ export async function implementFeedback(
         status: 409,
         body: {
           error:
-            "Already on this — Watch the terminal, or wait for Telegram when it needs you / stalls.",
+            "Already on this. Watch the terminal, or wait for a message when it needs you or stalls.",
           alreadyRunning: true,
         },
       };

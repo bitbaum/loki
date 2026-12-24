@@ -387,7 +387,7 @@ export function nightProposalText(p: NightProposal, e: NightEstimate): string {
   if (runs === 0) {
     return `Tonight Loki has nothing to build: no open report on a project that can take a run.${free}`;
   }
-  return `Tonight Loki would start ${parts.join(" and ")} — ${runs} of ${p.budget} runs, ${estimateText(e)}.${free}`;
+  return `Tonight Loki would start ${parts.join(" and ")}: ${runs} of ${p.budget} runs, ${estimateText(e)}.${free}`;
 }
 
 // ─── The allowance: the one way a night runs without asking ─────────────────

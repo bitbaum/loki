@@ -78,7 +78,7 @@ export const LOKI_STATUS_COPY: Record<LokiStatusLabel, string> = {
   // The two stages that used to run behind a bare "Working on it" (2026-12-08):
   // gathering the records, and the second pass after an answer ran out of room.
   "reading-records": "Reading your records",
-  "more-room": "The answer ran long — finishing it with more room",
+  "more-room": "The answer ran long, finishing it with more room",
   thinking: "Working on it",
   dispatching: "Sending this to your project",
   verifying: "Checking the answer against your records",

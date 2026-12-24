@@ -210,7 +210,7 @@ export function welcomeEmailTemplate(name: string) {
   const subject = mailSubject("welcome");
   const html = emailShell(`
     <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">You're in, ${name}</h2>
-    ${p(`${APP_NAME} is your command center — projects, goals, and the agents that work on them.`)}
+    ${p(`${APP_NAME} is your command center: projects, goals, and the agents that work on them.`)}
     ${p("Start with a project. Loki will take it from there.")}
     <div style="text-align:center;">${btn(url + ROUTES.APP_HOME, `Open ${APP_NAME} →`)}</div>
   `);
@@ -225,7 +225,7 @@ export function resetPasswordEmailTemplate(resetUrl: string) {
     ${p(`Someone requested a password reset for your ${APP_NAME} account. Click the button below to set a new password.`)}
     <div style="text-align:center;">${btn(resetUrl, "Reset password →")}</div>
     ${small(`Or paste this link in your browser:<br><a href="${resetUrl}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${resetUrl}</a>`)}
-    ${small("This link expires in 2 hours. If you didn't request this, you can safely ignore this email — your password won't change.")}
+    ${small("This link expires in 2 hours. If you didn't request this, you can safely ignore this email. Your password won't change.")}
   `);
   const text = `Reset your ${APP_NAME} password:\n\n${resetUrl}\n\nThis link expires in 2 hours. If you didn't request this, ignore it.`;
   return { subject, html, text };
@@ -285,9 +285,9 @@ export function feedbackReceivedTemplate(input: {
   const html = emailShell(`
     <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">We got your note</h2>
     ${p(`You wrote about ${escapeHtml(input.site)}: “${escapeHtml(input.excerpt)}”`)}
-    ${p(`Follow it here — no account needed: <a href="${escapeHtml(input.trackUrl)}" style="color:${EMAIL_THEME.ink};">your report</a>. We also write when it is fixed.`)}
+    ${p(`Follow it here. No account needed: <a href="${escapeHtml(input.trackUrl)}" style="color:${EMAIL_THEME.ink};">your report</a>. We also write when it is fixed.`)}
   `);
-  const text = `You wrote about ${input.site}: "${input.excerpt}"\n\nFollow it here — no account needed: ${input.trackUrl}\nWe also write when it is fixed.`;
+  const text = `You wrote about ${input.site}: "${input.excerpt}"\n\nFollow it here. No account needed: ${input.trackUrl}\nWe also write when it is fixed.`;
   return { subject, html, text };
 }
 
@@ -305,7 +305,7 @@ export function studioLinkTemplate(input: {
   const what = input.kind === "partner" ? "partner application" : "studio request";
   const html = emailShell(`
     <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">Your ${what}, kept private</h2>
-    ${p(`This link opens your ${what} at the bitbaum studio: replies, status${input.kind === "partner" ? ", the course evidence you submit" : " and previews"} all live there. There is no account and no password — the link is the key, so keep this mail.`)}
+    ${p(`This link opens your ${what} at the bitbaum studio: replies, status${input.kind === "partner" ? ", the course evidence you submit" : " and previews"} all live there. There is no account and no password. The link is the key, so keep this mail.`)}
     <div style="text-align:center;">${btn(input.url, `Open your ${input.kind === "partner" ? "application" : "portal"} →`)}</div>
     ${small(`Or paste this link in your browser:<br><a href="${input.url}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${input.url}</a>`)}
     ${small(input.fresh ? "You asked for a new link, so the previous one no longer works. If you did not ask, someone entered your address on the studio site; nothing of yours was shown to them, and this mail is the only place the link exists." : "Anyone holding this link can read and add to the request, so do not forward it. Lost it? The portal page can send a new one to this address.")}
@@ -314,7 +314,7 @@ export function studioLinkTemplate(input: {
 
 ${input.url}
 
-${input.fresh ? "You asked for a new link; the previous one no longer works." : "There is no account — the link is the key. Keep this mail and do not forward it."}`;
+${input.fresh ? "You asked for a new link; the previous one no longer works." : "There is no account. The link is the key. Keep this mail and do not forward it."}`;
   return { subject, html, text };
 }
 
@@ -639,6 +639,6 @@ export function digestEmailTemplate({
   );
 
   const textStats = subjectFacts.length > 0 ? `${subjectFacts.join(" · ")}\n\n` : "";
-  const text = `${APP_NAME} ${cadenceLabel} report — ${windowLabel}.\n\n${textStats}${markdown}\n\nOpen Activity: ${activityUrl}${stopLine(unsubscribeUrl)}`;
+  const text = `${APP_NAME} ${cadenceLabel} report: ${windowLabel}.\n\n${textStats}${markdown}\n\nOpen Activity: ${activityUrl}${stopLine(unsubscribeUrl)}`;
   return { subject, html, text };
 }

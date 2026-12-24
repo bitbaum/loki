@@ -179,7 +179,7 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
       detail:
         dispatchFailureForPerson(live?.detail) ??
         (retry
-          ? "Nothing ran. Your words are kept — try again."
+          ? "Nothing ran. Your words are kept. Try again."
           : `Nothing ran. ${NAV_HOME} has the details.`),
       tone: "negative",
       primary: retry ?? control,
@@ -259,7 +259,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Loki Desktop isn't connected on that computer. The cloud runner is online and can take this now — nothing to install.",
+          "Loki Desktop isn't connected on that computer. The cloud runner is online and can take this now. Nothing to install.",
         tone: "warning",
         primary: { label: "Run it in the cloud", action: "run-in-cloud" },
         secondary: only(control),

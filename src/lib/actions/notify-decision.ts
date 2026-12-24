@@ -132,7 +132,7 @@ export async function notifyActionNeedsDecision(
     const tz = getActiveTimezone(await getUserPreferences(userId).catch(() => null));
     const label = ACTION_LABEL[action.type] ?? "Action";
     const lines = [
-      `📋 ${label} — needs your yes`,
+      `📋 ${label}: needs your yes`,
       `“${action.title}”`,
       ...describeAction(action, tz),
     ];
@@ -197,7 +197,7 @@ export async function notifyActionExecuted(
       // standing approval the operator cannot find is one they cannot
       // withdraw, and an unwithdrawable permission is not a permission.
       lines.push(
-        `\nDone without asking — you have a standing approval for ${
+        `\nDone without asking. You have a standing approval for ${
           ACTION_LABEL[action.type]?.toLowerCase() ?? action.type
         }s. Turn it off at ${APPROVALS_URL}.`,
       );
@@ -243,16 +243,16 @@ export async function notifyActionExecuted(
  * — the one fact the reader most needs and could not otherwise be sure of.
  */
 export function executedHeadline(action: Pick<ActionRow, "type" | "title" | "payload">): string[] {
-  if (action.type === ACTION_TYPE.CREATE_EVENT) return [`📅 Booked — “${action.title}”`];
+  if (action.type === ACTION_TYPE.CREATE_EVENT) return [`📅 Booked: “${action.title}”`];
   if (action.type === ACTION_TYPE.CREATE_COMMITMENT) {
     const p = action.payload ?? {};
     const what = (typeof p.commitment === "string" && p.commitment.trim()) || action.title;
     return [
-      `📌 Added to your commitments — “${what}”`,
+      `📌 Added to your commitments: “${what}”`,
       "A reminder for you. Nothing was sent to anyone.",
     ];
   }
-  return [`✅ Done — “${action.title}”`];
+  return [`✅ Done: “${action.title}”`];
 }
 
 /**
@@ -270,7 +270,7 @@ export async function notifyActionGaveUp(
     const tz = getActiveTimezone(await getUserPreferences(userId).catch(() => null));
     const isEvent = action.type === ACTION_TYPE.CREATE_EVENT;
     const lines = [
-      `⚠️ ${isEvent ? "Not booked" : "Not done"} — “${action.title}”`,
+      `⚠️ ${isEvent ? "Not booked" : "Not done"}: “${action.title}”`,
       ...describeAction(action, tz),
     ];
     const details = action.description?.trim();

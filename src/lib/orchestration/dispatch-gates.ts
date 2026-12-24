@@ -70,7 +70,7 @@ export function evaluateDispatchGates(input: GateInput): DispatchResult | null {
   if (status === SESSION_STATUS.WORKING || status === SESSION_STATUS.BLOCKED) {
     return {
       action: "off",
-      reason: `Agent reported status:${status} — autopilot must not interrupt this turn.`,
+      reason: `Agent reported status:${status}: autopilot must not interrupt this turn.`,
       source: "status_gate",
     };
   }
@@ -78,7 +78,7 @@ export function evaluateDispatchGates(input: GateInput): DispatchResult | null {
   if (blockerCount > 0) {
     return {
       action: "off",
-      reason: `${blockerCount} pending blocker file(s) — autopilot waits until the user clears the human-action gate.`,
+      reason: `${blockerCount} pending blocker file(s). Autopilot waits until the user clears the human-action gate.`,
       source: "blocker_gate",
     };
   }
@@ -86,7 +86,7 @@ export function evaluateDispatchGates(input: GateInput): DispatchResult | null {
   if (noOpCount >= 3) {
     return {
       action: "off",
-      reason: `No-op fuse tripped after ${noOpCount} consecutive no-op turn(s) — autopilot waits for a real state change or human reset.`,
+      reason: `No-op fuse tripped after ${noOpCount} consecutive no-op turn(s). Autopilot waits for a real state change or human reset.`,
       source: "status_gate",
     };
   }
@@ -99,7 +99,7 @@ export function evaluateDispatchGates(input: GateInput): DispatchResult | null {
   if (failStreak >= FAILURE_BRAKE_STREAK) {
     return {
       action: "off",
-      reason: `Failure brake: last ${failStreak} runs all failed.${streakSuffix} Autopilot pauses this project until a run succeeds — dispatch manually to retry.`,
+      reason: `Failure brake: last ${failStreak} runs all failed.${streakSuffix} Autopilot pauses this project until a run succeeds. Start one yourself to try again.`,
       source: "status_gate",
     };
   }
@@ -119,8 +119,8 @@ export function evaluateDispatchGates(input: GateInput): DispatchResult | null {
     action: fired,
     reason:
       queueLength > 0
-        ? `Autopilot on — firing queue item 1.${streakSuffix}`
-        : `Autopilot on, queue empty — firing next_best.${streakSuffix}`,
+        ? `Autopilot on, starting the first task in the queue.${streakSuffix}`
+        : `Autopilot on, queue empty, choosing the next task.${streakSuffix}`,
     source: queueLength > 0 ? "mode_gate" : "empty_queue",
   };
 }

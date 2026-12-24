@@ -257,7 +257,7 @@ export function TerminalComposer({
         <span className={dispatchToneDotClass(liveDispatch?.tone ?? "neutral")} />
         <span className="min-w-0 flex-1 truncate">
           {liveDispatch?.label ?? "Sent, checking status…"}
-          {liveDispatch?.detail ? ` — ${liveDispatch.detail}` : ""}
+          {liveDispatch?.detail ? `: ${liveDispatch.detail}` : ""}
           {ptyLive === undefined
             ? ""
             : ptyLive

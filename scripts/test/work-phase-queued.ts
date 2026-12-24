@@ -10,7 +10,7 @@ import { ORCH_STATE, ORCHESTRATION_OUTCOME } from "../../src/lib/orchestration/c
 import { EXECUTION_STATUS } from "../../src/lib/execution-status";
 
 const QUEUED =
-  "Could not dispatch to qa-test-delete-me: Injection failed: Dispatch failed before the prompt reached the agent: Loki will start this for you. Your request is saved — you do not need to do anything.";
+  "Could not dispatch to qa-test-delete-me: Injection failed: Dispatch failed before the prompt reached the agent: Loki will start this for you. Your request is saved. You do not need to do anything.";
 const now = Date.parse("2026-12-06T12:00:00Z");
 const run = (over: Record<string, unknown>) =>
   deriveFeedbackWork(

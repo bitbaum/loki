@@ -278,7 +278,7 @@ export function LokiComposer({
               {dispatchHonesty && (
                 <span
                   className={SCOPE_DOT[dispatchHonesty.kind]}
-                  title={`${dispatchHonesty.label} — ${dispatchHonesty.title}`}
+                  title={`${dispatchHonesty.label}: ${dispatchHonesty.title}`}
                   aria-hidden
                 />
               )}
@@ -289,7 +289,7 @@ export function LokiComposer({
               {dispatchHonesty && (
                 <span
                   className={SCOPE_DOT[dispatchHonesty.kind]}
-                  title={`${dispatchHonesty.label} — ${dispatchHonesty.title}`}
+                  title={`${dispatchHonesty.label}: ${dispatchHonesty.title}`}
                   aria-label={dispatchHonesty.label}
                 />
               )}

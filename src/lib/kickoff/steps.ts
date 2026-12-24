@@ -89,7 +89,7 @@ const json = (body: Record<string, unknown>, status = 200): StepResult => ({ sta
 // ── brief: free-form text → saved description + model-filled profile ─────────
 
 export const BriefBody = z.object({
-  text: pastedText("Tell us a bit more — at least a sentence."),
+  text: pastedText("Tell us a bit more, at least a sentence."),
   // Defaults to false so kickoff can fill attrs from the brief. Description is
   // always the operator's exact text (see below) — onlyMissing still protects
   // attrs the health worklist must not overwrite.
@@ -149,7 +149,7 @@ export async function briefStep(
     return json(
       {
         error: input.onlyMissing
-          ? "Nothing to fill — every field the brief could answer is already written."
+          ? "Nothing to fill. Every field the brief could answer is already written."
           : "The text didn't contain anything to fill the profile with.",
       },
       422,
@@ -161,7 +161,7 @@ export async function briefStep(
 // ── roadmap: spec → milestones created as project goals ──────────────────────
 
 export const RoadmapBody = z.object({
-  text: pastedText("Paste the spec — at least a sentence."),
+  text: pastedText("Paste the spec, at least a sentence."),
 });
 
 export async function roadmapStep(
@@ -326,7 +326,7 @@ export async function provisionStep(
       ? !(await repoHasStarterFiles(token, linked.owner, linked.repo, template))
       : false;
   if (project.gitUrl && !reseed) {
-    return json({ error: "Already provisioned — this project already has a repo linked." }, 409);
+    return json({ error: "Already provisioned. This project already has a repo linked." }, 409);
   }
 
   // The starter carries its own project-scoped feedback embed from first ship.
@@ -476,16 +476,19 @@ export async function registerCdStep(
   // (the provision step reads both the same way).
   const gitUrl = project.gitUrl ?? up?.gitUrl ?? null;
   if (!gitUrl) {
-    return json({ error: "No repository linked — provision a repo first." }, 400);
+    return json({ error: "No repository yet. Create one first." }, 400);
   }
 
   const parsed = parseGithubRepoUrl(gitUrl);
   if (!parsed) {
-    return json({ error: "Linked repo is not a GitHub URL — cannot register bitbaum CD." }, 400);
+    return json(
+      { error: "The linked repository is not on GitHub, so Loki cannot put its website online." },
+      400,
+    );
   }
 
   if (!up) {
-    return json({ error: "No user_projects row for this entity — cannot record liveUrl." }, 400);
+    return json({ error: "This project has no settings to save the website address in." }, 400);
   }
 
   const token =

@@ -76,7 +76,7 @@ export function ActivityRetryButton({
     state === "error" && message
       ? { tone: "warning", text: message }
       : state === "sent" && live
-        ? { tone: live.tone, text: live.detail ? `${live.label} — ${live.detail}` : live.label }
+        ? { tone: live.tone, text: live.detail ? `${live.label}: ${live.detail}` : live.label }
         : state === "sent"
           ? { tone: "neutral", text: message ?? "Checking status…" }
           : null;

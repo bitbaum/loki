@@ -46,7 +46,7 @@ assert.deepEqual(
   busy.map((l) => l.text),
   [
     "2 things need you",
-    "1 fix is live — check it",
+    "1 fix is live. Check it",
     "3 runs finished (2 ok, 1 failed) on kestrel, harbourlight",
     "1 still runs",
     "2 new reports arrived",

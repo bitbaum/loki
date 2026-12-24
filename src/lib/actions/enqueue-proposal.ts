@@ -64,7 +64,7 @@ export async function enqueueProposalFromMessage(
       payload: enrichReachPayload(proposal.payload, reach),
       reasoning: person
         ? `Matched ${person.name}${reach ? ` on ${reach.channel}` : ""}.`
-        : (proposal.reasoning ?? "Proposed by Loki from chat — approve to run it."),
+        : (proposal.reasoning ?? "Proposed by Loki from chat. Approve to run it."),
       entityId: person?.id ?? null,
       // The operator wrote the message this was read from — it is theirs.
       // No `operatorRequested`: they are looking at the chat that produced it.

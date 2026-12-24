@@ -27,7 +27,7 @@ export function formatProjectList(projects: UserProject[]): string {
   if (projects.length === 0) {
     return "You don't have any projects yet. Say **create project my-app** to register one.";
   }
-  const lines = projects.map((p) => `- **${p.name}**${p.description ? ` — ${p.description}` : ""}`);
+  const lines = projects.map((p) => `- **${p.name}**${p.description ? `: ${p.description}` : ""}`);
   return [
     `Your fleet (${projects.length} project${projects.length === 1 ? "" : "s"}):`,
     "",
