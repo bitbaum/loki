@@ -42,7 +42,7 @@
     "/(app)/projects/[id]/watch": 407.7,
     "/(app)/projects/[id]/workbench": 521.3,
     "/(app)/prompts": 429.7,
-    "/(app)/settings": 493.1,
+    "/(app)/settings": 499,
     "/(app)/suggestions": 390.7,
     "/(app)/system": 432.1,
     "/(app)/terminal": 516.3,

@@ -157,8 +157,11 @@ async function main() {
     // mark, the paperclip's sources, dictation's sign-in and busy problems,
     // no mic where the page's policy refuses one). 42.01 KB on chatkit 0.42,
     // 42.55 KB on 0.45 (DictationField fitting any form, shared with the
-    // composer's typing code). The budget leaves room, not a blank cheque.
-    ok(kb(b.chat) <= 43, `the chat chunk stays small (${kb(b.chat)} KB gzipped, budget 43)`);
+    // composer's typing code). 49 KB on chatkit 0.58: coloured code, formulas,
+    // editing a sent message and its versions, the model sheet without a
+    // drop-down (0.56 to 0.58), which every chat of ours now has. The budget
+    // leaves room, not a blank cheque.
+    ok(kb(b.chat) <= 50, `the chat chunk stays small (${kb(b.chat)} KB gzipped, budget 50)`);
   }
 
   try {
