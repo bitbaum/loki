@@ -46,6 +46,7 @@ import { AssistantContextBridge } from "./AssistantContextBridge";
 import { needsKickoff } from "@/lib/project-kickoff";
 import { needsInterview, planInterview } from "@/lib/project-interview";
 import { kickoffAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
+import { ownFolderName } from "@/lib/agent-execution/own-folder";
 import { deriveBuildStatus, isBuildActive } from "@/lib/project-build-status";
 import { ProjectBuildStatus } from "./ProjectBuildStatus";
 import { ProjectQueue } from "./ProjectQueue";
@@ -171,6 +172,9 @@ export function ProjectWorkspaceView({
 
   const showKickoff =
     !dossier.readonly &&
+    // Begun on their own computer: it has its place there, so the way on is
+    // "try again", never a repository to link.
+    !ownFolderName(userProject?.dirPath ?? "") &&
     needsKickoff({
       attrs,
       goalCount: detail.linkedGoals.length,

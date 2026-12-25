@@ -25,6 +25,8 @@ on:
       - "desktop/scripts/linux-launcher.sh"
       - "desktop/scripts/afterPack.cjs"
       - "desktop/scripts/ci-linux-sandbox.sh"
+      - "desktop/scripts/ci-linux-native.sh"
+      - "desktop/package-lock.json"
       - ".github/workflows/desktop-linux-sandbox.yml"
   workflow_dispatch:
 
@@ -68,6 +70,9 @@ jobs:
       - name: Package Linux AppImage
         working-directory: desktop
         run: npx electron-vite build && npx electron-builder --linux AppImage --publish=never
+
+      - name: Packaged app opens a terminal, on older systems too
+        run: desktop/scripts/ci-linux-native.sh desktop/dist/linux-unpacked
 
       - name: Packaged app runs sandboxed (and falls back where it must)
         run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Loki-Desktop-linux-x86_64.AppImage
