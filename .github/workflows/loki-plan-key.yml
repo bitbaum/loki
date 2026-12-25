@@ -1,0 +1,46 @@
+name: Loki plan key
+
+# Puts OpenRouter's management key into Loki's env on the box
+# (scripts/hetzner/loki-plan-key.sh). The owner saves it once as the repository
+# secret OPENROUTER_MANAGEMENT_KEY:
+#   gh secret set OPENROUTER_MANAGEMENT_KEY -R bitbaum/loki
+# and the secret may be deleted again after a green run. No value is printed.
+# Started by hand only: it writes to the box and restarts Loki.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A write is never cut off halfway; the same lock as the switches, which write
+# the same file.
+concurrency:
+  group: loki-switches
+  cancel-in-progress: false
+
+jobs:
+  loki-plan-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH setup (same key and host as deploy.yml)
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+        run: |
+          test -n "$HETZNER_IP" || { echo "::error::org variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+
+      - name: Put the key on the box
+        env:
+          PLAN_KEY: ${{ secrets.OPENROUTER_MANAGEMENT_KEY }}
+        run: |
+          test -n "$PLAN_KEY" || { echo "::error::the repository secret OPENROUTER_MANAGEMENT_KEY is not set"; exit 1; }
+          printf '%s' "$PLAN_KEY" | bash scripts/hetzner/loki-plan-key.sh

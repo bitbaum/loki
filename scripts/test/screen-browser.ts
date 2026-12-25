@@ -225,7 +225,8 @@ async function main() {
         await p.decode();
         return p.naturalWidth / Number(el.getAttribute("width"));
       });
-    for (let i = 0; i < 50 && (await density()) < 1.9; i++) await page.waitForTimeout(100);
+    // A busy machine took longer than five seconds; it ends as soon as it is sharp.
+    for (let i = 0; i < 150 && (await density()) < 1.9; i++) await page.waitForTimeout(100);
     assert.ok((await density()) >= 1.9, `sharp when still (${await density()} per point)`);
 
     // The agent types by number; the caption says so (never what it typed).
