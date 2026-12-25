@@ -1,0 +1,110 @@
+# A new person signs up and adds two computers, on a complete copy of Loki
+# with the Loki Desktop that is published: scripts/walk/new-user.mjs.
+#
+# ON DEMAND ONLY, to keep GitHub's compute low: before a release that touches
+# sign-up, the first steps or adding a computer. Either
+#   gh workflow run new-user-walk.yml -R bitbaum/loki --ref <branch>
+# or add the `walk` label to a pull request.
+name: New user walk
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: new-user-walk-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'walk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: http://localhost:3000
+      NEXTAUTH_URL: http://localhost:3000
+      # As the live site runs.
+      AUTH_RUNTIME: accountkit
+      LOKI_SIGNUPS_OPEN: "true"
+      LOKI_DESKTOP_RELEASES_DIR: ${{ github.workspace }}/releases
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # An empty database with the schema (see ci.yml on why push), then the
+      # account mirror the live one has: its functions and its triggers.
+      - name: Database
+        run: |
+          psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+          npx drizzle-kit push --force
+          node -e '
+            const parts = require("fs").readFileSync("drizzle/0130_accountkit_staging.sql", "utf8").split("--> statement-breakpoint");
+            console.log(parts.filter((p) => p.includes("CREATE OR REPLACE FUNCTION")).join(";\n"));
+          ' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f scripts/db/accountkit-import.sql
+
+      - name: The published Loki Desktop, served by the copy
+        run: |
+          mkdir -p releases
+          for f in latest-linux.yml Loki-Desktop-linux-amd64.deb; do
+            curl -fsS --retry 3 -o "releases/$f" "https://loki.orangecat.ch/download/desktop/$f"
+          done
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Start the copy
+        run: |
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          nohup pnpm start -p 3000 > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://localhost:3000/ && exit 0
+            sleep 2
+          done
+          cat app.log; exit 1
+
+      - name: Screen and browser
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install -y -qq xvfb dbus-x11
+          Xvfb :88 -screen 0 1400x900x24 > /dev/null 2>&1 &
+
+      - name: Walk
+        env:
+          DISPLAY: ":88"
+          OUT: walk
+        run: node scripts/walk/new-user.mjs
+
+      - name: What the server said
+        if: always()
+        run: grep -iE "error|fail|warn" app.log | sort | uniq -c | sort -rn | head -60 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-user-walk
+          path: walk/
+          retention-days: 7
