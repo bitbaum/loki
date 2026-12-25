@@ -29,7 +29,7 @@ import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota, recordRefusal } from "@/lib/ai/record-quota";
 import { spokenSegments, spokenText, type WhisperVerbose } from "@/lib/voice/whisper-silence";
 import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
-import { retryAfterSeconds as groqRetryAfterSeconds } from "@bitbaum/ai-kit";
+import { fleetBusy, retryAfterSeconds as groqRetryAfterSeconds } from "@bitbaum/ai-kit";
 
 /**
  * The default chat model for every direct Groq call in this app.
@@ -90,7 +90,28 @@ export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 // would be a fallback that cannot fire.
 const GROQ_AUDIO_URL = `${GROQ_BASE_URL}/audio/transcriptions`;
 
+/**
+ * Thrown for a `priority: "background"` call when its models are refusing
+ * somewhere on this machine. Nothing was asked: the next free answer is left
+ * for a person who is waiting.
+ */
+export class AiDeferredError extends Error {
+  constructor() {
+    super("deferred: the free models are refusing, and nobody waits for this answer");
+    this.name = "AiDeferredError";
+  }
+}
+
 type GroqOptions = {
+  /**
+   * `background`: nobody is waiting for this answer (a caption, a summary).
+   * All of this fleet's apps share one free allowance, so such a call asks no
+   * model that an app on this machine saw refuse in the last two minutes
+   * (`@bitbaum/ai-kit` `fleetBusy`, read from the shared usage log), and is
+   * not made at all when that leaves none (`AiDeferredError`). Default: a
+   * person is waiting.
+   */
+  priority?: "waiting" | "background";
   /**
    * WHO is asking, as a stable slug the capacity page can show a person:
    * "activity-digest", "form-assist", "calendar-extract".
@@ -302,8 +323,12 @@ export async function callTextDetailed(
         ? chain
         : [chain[0]];
 
+  const busy = options.priority === "background" ? fleetBusy() : null;
+  const asked = busy ? links.filter((l) => !busy.has(`${l.provider.id}/${l.model}`)) : links;
+  if (asked.length === 0) throw new AiDeferredError();
+
   const attempts: { model: string; error: string }[] = [];
-  for (const link of links) {
+  for (const link of asked) {
     try {
       // Per-ATTEMPT emission tracking: a link can die after writing to the
       // screen, and the next link answers from scratch, so what was read is

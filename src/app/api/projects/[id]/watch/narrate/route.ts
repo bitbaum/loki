@@ -7,7 +7,7 @@ import { getSessionUserId } from "@/lib/session";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { getProjectCore } from "@/db/queries/projects";
 import { getProjectOrchestrationRuns } from "@/db/queries/orchestration-runs";
-import { callTextDetailed } from "@/lib/groq";
+import { AiDeferredError, callTextDetailed } from "@/lib/groq";
 import { checkAiBudget, recordAiSpend } from "@/lib/ai-budget/gate";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { HTTP_TIMEOUT_LONG_MS, RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
@@ -23,7 +23,8 @@ import { parseNarration } from "@/lib/watch-narration-parse";
  * One plain-language headline for what the agent is doing now, read from the
  * screen the Watch page already peeked. See lib/watch-narration.
  *
- * Degrades, never errors at the person: out of budget, rate-limited or a model
+ * Degrades, never errors at the person: out of budget, rate-limited, stepped
+ * back for people who are waiting (`priority: "background"`) or a model
  * that answered nothing readable all return `narration: null`, and the page
  * keeps showing the activity line it already had.
  */
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }),
       {
         feature: "watch-narrate",
+        // Nobody waits for a headline: it steps back while the free models are refusing anywhere.
+        priority: "background",
         payer: "caller-books",
         systemPrompt: NARRATION_SYSTEM,
         maxTokens: 300,
@@ -85,7 +88,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
-    console.error("[watch-narrate]", e instanceof Error ? e.message : e);
+    if (!(e instanceof AiDeferredError))
+      console.error("[watch-narrate]", e instanceof Error ? e.message : e);
     return quiet;
   }
 }
