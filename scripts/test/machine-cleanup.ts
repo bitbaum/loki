@@ -43,7 +43,7 @@ const write = (file: string, text = "x") => {
 
 async function main() {
   assert.equal(os.homedir(), home, "the test must not touch the real home folder");
-  const { planCleanup, runCleanup, lastCleanupRecord } =
+  const { planCleanup, runCleanup, lastCleanupRecord, walkedSize, cacheFolders } =
     await import("../../desktop/src/main/machine-cleanup");
 
   const remote = path.join(home, "remote.git");
@@ -151,9 +151,41 @@ async function main() {
   // Nothing known about what is in use: nothing goes.
   const blind = await planCleanup(places, { folders: null, working: true }, clock);
   assert.deepEqual(blind.remove, []);
-  // On a person's own computer only Loki's own folders.
-  const own = await planCleanup({ ...places, devRoot: null, personalComputer: true }, use, clock);
-  assert.ok(own.remove.every((r) => r.path.startsWith(path.join(home, ".loki"))));
+  // On a person's own computer: Loki's own folders, the caches named one by
+  // one, and the trash that person filled. A look-alike or a link stays.
+  write(path.join(home, ".cache", "pnpm", "store"), "p".repeat(50_000));
+  write(path.join(home, ".cache", "photos-app", "album"));
+  write(path.join(home, ".local", "share", "Trash", "files", "old.iso"), "t".repeat(50_000));
+  const personal = { ...places, devRoot: null, personalComputer: true };
+  const own = await planCleanup(personal, use, clock);
+  const mayGo = [path.join(home, ".cache", "pnpm"), path.join(home, ".local", "share", "Trash")];
+  assert.ok(
+    own.remove.every((r) => r.path.startsWith(path.join(home, ".loki")) || mayGo.includes(r.path)),
+  );
+  for (const dir of mayGo)
+    assert.ok(
+      own.remove.some((r) => r.path === dir),
+      `${dir} may go`,
+    );
+  assert.ok(
+    own.kept.some((k) => k.path === path.join(home, ".cache", "yarn")),
+    "a link stays",
+  );
+  assert.ok(Array.isArray(own.largest), "and what takes the most room is shown");
+  assert.deepEqual(readCleanupAnswer({ ok: true, text: JSON.stringify({ plan: own }) }), {
+    status: "plan",
+    plan: own,
+  });
+  // Thrown away today: it may still be wanted.
+  const today = await planCleanup(personal, use, Date.now);
+  assert.ok(!today.remove.some((r) => r.kind === "trash"));
+  // Shared machines never touch anybody's trash.
+  assert.ok(!(await planCleanup(places, use, clock)).remove.some((r) => r.kind === "trash"));
+  assert.ok((await walkedSize(path.join(home, ".cache", "pnpm")))! >= 50_000);
+  assert.deepEqual(
+    cacheFolders("/u", "darwin").filter((d) => !d.startsWith("/u/")),
+    [],
+  );
   console.log("machine-cleanup: ok");
 }
 

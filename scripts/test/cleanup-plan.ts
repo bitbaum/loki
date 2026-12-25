@@ -108,8 +108,11 @@ assert.match(kept(worktree({ primaryCheckout: true })), /primary checkout/);
 assert.match(kept(cache({ lastUsedAt: hoursAgo(0.2) })), /too recently/);
 assert.match(kept(worktree({ lastUsedAt: hoursAgo(10) })), /in the last day/);
 assert.match(kept({ ...podman, usedByLane: true }), /a lane still uses it/);
-// On a person's own computer: only Loki's own folders, whatever the roots allow.
-assert.match(kept(cache(), { ...rules, personalComputer: true }), /only Loki's own folders/);
+// On a person's own computer: only Loki's own folders and what may go by name, whatever the roots allow.
+assert.match(
+  kept(cache(), { ...rules, personalComputer: true }),
+  /not one of the things that may go on a person's own computer/,
+);
 assert.deepEqual(cleanupVerdict(worktree(), { ...rules, personalComputer: true }, now), {
   remove: true,
 });

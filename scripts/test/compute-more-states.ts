@@ -18,7 +18,7 @@ assert.match(compute, /Get more power/);
 assert.match(compute, /AddMachineDrawer/);
 assert.match(compute, /Could add a GPU/);
 assert.match(compute, /PerksSection/);
-assert.match(drawer, /Connect a computer you own/);
+assert.match(drawer, /The computer in front of you/);
 assert.match(drawer, /Connect a server you rent/);
 assert.match(drawer, /More power/);
 assert.match(drawer, /Add a robot/);

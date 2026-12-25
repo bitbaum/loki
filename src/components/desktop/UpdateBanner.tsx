@@ -6,25 +6,10 @@ import { useClipboard } from "@/hooks/use-clipboard";
 import type { UpdateState } from "./types";
 
 /**
- * Update-available banner — closes the gap where electron-updater silently
- * fails on Linux .deb installs.
- *
- * Pre-v0.7.5: when a new desktop release shipped, electron-updater would
- * download the new .deb but could NOT apply it (needs sudo, Electron can't
- * escalate from userspace). The user saw nothing, kept running v0.7.0,
- * and we (the dev) had to manually message them "please dpkg -i this."
- * That's the bug the user surfaced on 2026-06-07.
- *
- * Now: when an update is detected, this banner appears at the top of every
- * /control page (and everywhere else on the app shell). It shows the new
- * version + the exact command/button needed to apply it, by install format:
- *   - AppImage / dmg / exe   → "Restart to install" button (autoUpdater.quitAndInstall)
- *   - .deb (the broken case) → exact `sudo dpkg -i <path>` with Copy button
- *   - unknown                → link to /releases with manual download
- *
- * Renders nothing outside Loki Desktop (no window.fleetRunner) or when
- * no update is pending. Dismissable per-session via sessionStorage so the
- * user can hide it and the banner only re-appears on the next version.
+ * "A new Loki Desktop is ready", on every page inside the app, with one button
+ * (0.8.99 installs every kind itself; Ubuntu asks for the password in its own
+ * window). An older one on Ubuntu still shows the command it needs, and what
+ * cannot install itself gets the download. Dismissed until the next version.
  */
 
 import { UPDATE_BANNER_DISMISS_KEY as DISMISS_KEY } from "@/config/brand-storage";
@@ -77,14 +62,12 @@ export function UpdateBanner() {
     copy(text);
   }
 
-  async function onRestartToInstall() {
+  async function onInstall() {
     if (typeof window.fleetRunner?.quitAndInstall !== "function") return;
     setInstalling(true);
-    try {
-      await window.fleetRunner.quitAndInstall();
-    } catch {
-      setInstalling(false);
-    }
+    // Installed: the app closes and opens again. Still here: it did not go in.
+    const done = await window.fleetRunner.quitAndInstall().catch(() => false);
+    if (!done) setInstalling(false);
   }
 
   // Nothing to show?
@@ -94,7 +77,9 @@ export function UpdateBanner() {
   if (state.phase !== "downloaded") return null;
   if (!state.newVersion) return null;
 
-  const isDebInstall = state.installFormat === "deb";
+  const format = state.installFormat;
+  const canInstall = state.canInstall ?? (format === "appimage" || format === "exe");
+  const isDebInstall = format === "deb" && !canInstall;
   const debCommand = state.downloadedFile
     ? `sudo dpkg -i ${quoteIfNeeded(state.downloadedFile)}`
     : null;
@@ -106,20 +91,21 @@ export function UpdateBanner() {
         <span className="font-medium">Loki Desktop v{state.newVersion} ready.</span>{" "}
         {isDebInstall && debCommand ? (
           <span className="text-text-secondary">
-            Auto-install isn&apos;t available for .deb (Linux sudo policy). Run this in any
-            terminal:
+            Paste this into a terminal once. After that, updating is one button.
           </span>
-        ) : state.installFormat === "appimage" ||
-          state.installFormat === "dmg" ||
-          state.installFormat === "exe" ? (
-          <span className="text-text-secondary">Restart Loki Desktop to apply.</span>
+        ) : canInstall ? (
+          <span className="text-text-secondary">
+            {state.error ??
+              (format === "deb"
+                ? "This computer asks for its password, then Loki opens again."
+                : "Loki closes for a moment and opens again.")}
+          </span>
         ) : (
           <span className="text-text-secondary">
-            Visit{" "}
-            <a href="/releases" className="ui-public-link">
-              releases
+            <a href="/download" className="ui-public-link">
+              Download it
             </a>{" "}
-            to download.
+            and install it over this one.
           </span>
         )}
         {isDebInstall && debCommand && <code className="ui-update-banner-cmd">{debCommand}</code>}
@@ -137,17 +123,15 @@ export function UpdateBanner() {
             <span className="ml-1">{copied ? "Copied" : "Copy"}</span>
           </button>
         )}
-        {(state.installFormat === "appimage" ||
-          state.installFormat === "dmg" ||
-          state.installFormat === "exe") && (
+        {canInstall && (
           <button
             type="button"
-            onClick={onRestartToInstall}
+            onClick={onInstall}
             disabled={installing}
             className="ui-btn-primary ui-btn-xs"
           >
             <RefreshCw className={installing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
-            <span className="ml-1">{installing ? "Restarting…" : "Restart to install"}</span>
+            <span className="ml-1">{installing ? "Updating…" : "Update"}</span>
           </button>
         )}
         <a href="/releases" className="ui-btn-ghost ui-btn-xs" title="See what changed">

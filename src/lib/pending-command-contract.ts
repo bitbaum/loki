@@ -34,6 +34,9 @@ export const PENDING_COMMAND_TYPES = [
   // Compute's cleanup (redesign PRD 7.4): make a plan of what may go, or do
   // the one plan a person confirmed. Carries a plan id, never a path.
   "machine_cleanup",
+  // Compute's "Update": Loki Desktop installs its newest version there
+  // (lib/machines/app-update). It names no file and no address.
+  "app_update",
   // A site review's browser worker, started by the runner as its own process
   // (R134 item 1a). Never tied to an AI session.
   "review_run",
@@ -65,6 +68,7 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   // identity, sign-in, subscription prompt) and pushes a fresh report.
   "provider_check",
   "machine_cleanup",
+  "app_update",
   "review_run",
   "screen_start",
   "screen_stop",

@@ -2,13 +2,20 @@ import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notificat
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import type { MenuItemConstructorOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { installUpdate, startUpdates, updateState } from './app-update'
+import { connectInBrowser } from './connect'
+import { canStartAtLogin, setStartAtLogin, startsAtLogin } from './start-at-login'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { startWatcher } from '@home/watcher'
 import { writeFileSync, readFileSync, existsSync } from 'fs'
 import { execFileSync, execSync } from 'child_process'
-import { homedir } from 'os'
+import { homedir, hostname } from 'os'
 import { APP_URL } from '@/config/brand'
+import { ROUTES } from '@/config/auth'
+import { DESKTOP_WINDOW_URL } from '@/lib/machines/desktop-connect'
+import { friendlyName } from '@/lib/machines/profile'
+import { machineProfile } from './machine-profile'
 import {
   startPoller,
   stopPoller,
@@ -104,59 +111,11 @@ let mainWindow: BrowserWindow | null = null
 let tabManager: DesktopTabManager | null = null
 let stopWatcher: (() => void) | null = null
 
-// Latest auto-update state — captured from electron-updater events, exposed
-// to renderers via IPC so the cloud /control surface can show an "Update
-// available" banner whenever a new version exists. The state is sticky
-// (not cleared between events) so a renderer that mounts AFTER the
-// update-available event still sees the info via the initial getUpdateState().
-//
-// The `installFormat` is critical for the banner: on .deb installs
-// electron-updater can DOWNLOAD a new package but cannot APPLY it
-// (needs sudo, which Electron can't escalate from userspace). The
-// banner shows the exact `sudo dpkg -i <path>` command in that case.
-// On AppImage/.dmg/.exe the banner shows a "Restart to install" button
-// that calls autoUpdater.quitAndInstall().
-type InstallFormat = 'deb' | 'rpm' | 'appimage' | 'dmg' | 'exe' | 'unknown'
-
-type UpdateState = {
-  phase?: 'available' | 'downloaded'
-  newVersion?: string
-  currentVersion?: string
-  downloadedFile?: string | null
-  installFormat?: InstallFormat
-  error?: string
-}
-
-/** How often an app that stays open looks for a newer version. */
-const UPDATE_CHECK_MS = 4 * 60 * 60_000
-
-let latestUpdate: UpdateState | null = null
-
-/** Detect the install format from the running binary path. The .deb installer
- *  drops the binary under `/opt/Fleet Runner/`; AppImage runs from wherever
- *  the user launched it (their Downloads folder, /opt, etc.) and exposes
- *  APPIMAGE env var; mac uses .dmg → /Applications; Windows uses .exe + nsis. */
-function detectInstallFormat(): InstallFormat {
-  if (process.platform === 'darwin') return 'dmg'
-  if (process.platform === 'win32') return 'exe'
-  if (process.platform === 'linux') {
-    if (process.env.APPIMAGE) return 'appimage'
-    if (process.execPath.startsWith('/opt/Loki Desktop') || process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/loki-desktop') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
-    return 'unknown'
-  }
-  return 'unknown'
-}
-
-function broadcastUpdateState(): void {
-  for (const w of BrowserWindow.getAllWindows()) {
-    if (!w.isDestroyed()) {
-      try { w.webContents.send('update-state', latestUpdate) } catch { /* ignore */ }
-    }
-  }
-}
 // Tray is lifted to module scope so the poller's status callback can refresh
 // its tooltip without going through createTray() every time.
 let tray: Tray | null = null
+/** Its menu, built again whenever a checkmark changes. */
+let buildTrayMenu: () => Menu = () => Menu.buildFromTemplate([])
 // Refresh the tooltip on a short timer so "last poll Ns ago" stays accurate
 // between status events (the long-poll cycle is up to 25s).
 let trayTickHandle: NodeJS.Timeout | null = null
@@ -632,7 +591,9 @@ function createWindow(): void {
   // to fire on the splash first so the window appears with content, not
   // blank. On failure: did-fail-load handler above shows the offline page.
   setImmediate(() => {
-    mainWindow?.loadURL(WEB_SHELL_URL).catch((err) => {
+    // Not added yet: the sign-in page, not the page that explains Loki.
+    const first = loadToken() ? WEB_SHELL_URL : new URL(ROUTES.SIGN_IN, WEB_SHELL_URL).toString()
+    mainWindow?.loadURL(first).catch((err) => {
       console.error('[desktop] failed to load web shell (did-fail-load will swap to offline page):', err?.message ?? err)
     })
   })
@@ -785,27 +746,42 @@ function createWindow(): void {
     }
   })
 
-  // Update state — the renderer's UpdateBanner reads this on mount and
-  // subscribes via 'update-state' events for live changes. The state is
-  // null until electron-updater fires its first 'update-available' event.
-  ipcHandle('get-update-state', async () => latestUpdate)
-
-  // Apply a downloaded update by quitting + re-launching. Only meaningful
-  // for AppImage/dmg/exe — for .deb the renderer should show the manual
-  // dpkg command (see UpdateBanner.tsx). Returns true on success; failure
-  // (no update downloaded, autoUpdater not initialized) returns false.
+  // What the UpdateBanner shows, and its button (see app-update.ts). Null
+  // until a newer version is found; 'update-state' says when that changes.
+  ipcHandle('get-update-state', async () => updateState())
   ipcHandle('quit-and-install', async () => {
-    if (!latestUpdate || latestUpdate.phase !== 'downloaded') return false
     try {
-      // electron-updater's quitAndInstall internally calls app.quit() + relaunch.
-      // No need for an explicit before-quit save — our before-quit handler
-      // tears down the watcher + poller + pusher cleanly.
-      autoUpdater.quitAndInstall()
-      return true
+      return await installUpdate()
     } catch (e) {
-      console.warn('[desktop] quit-and-install failed:', (e as Error).message)
+      console.warn('[desktop] update not installed:', (e as Error).message)
       return false
     }
+  })
+
+  // "Continue in your browser" on the sign-in page (see connect.ts). Only
+  // Loki's own page may ask: this window also shows sign-in providers.
+  ipcHandle('connect-in-browser', async (event) => {
+    if (new URL(event.senderFrame?.url ?? 'about:blank').origin !== new URL(WEB_SHELL_URL).origin) {
+      return { ok: false, error: 'Not from here.' }
+    }
+    const profile = await machineProfile().catch(() => undefined)
+    const answer = await connectInBrowser({
+      base: WEB_SHELL_URL,
+      name: friendlyName(profile) ?? hostname(),
+      open: (url) => shell.openExternal(url),
+    })
+    if (!answer.ok) return answer
+    const saved = saveToken(answer.token)
+    if (!saved.ok) return { ok: false, error: 'This computer could not keep its sign-in. Is its disk full?' }
+    startWithToken()
+    // The page that said yes told them so; the tray menu switches it off.
+    setStartAtLogin(true)
+    tray?.setContextMenu(buildTrayMenu())
+    const page = new URL(DESKTOP_WINDOW_URL, WEB_SHELL_URL)
+    page.searchParams.set('code', answer.window)
+    showMainWindow()
+    mainWindow?.loadURL(page.toString()).catch(() => {})
+    return { ok: true }
   })
 
   // Workbench windows: the web shell asks, this process places (see
@@ -1014,11 +990,16 @@ async function handleDeepLinkUrl(url: string) {
     console.error('[desktop] deep-link auth failed:', result.error)
     return
   }
+  startWithToken()
+  console.log('[desktop] deep-link auth: token saved, poller + pusher restarted')
+}
+
+/** A new token is on this computer: everything that uses it starts again. */
+function startWithToken(): void {
   restartPoller()
   restartPusher()
   restartCalendarDrain()
   ensureCaptureHook()
-  console.log('[desktop] deep-link auth: token saved, poller + pusher restarted')
 }
 
 // Mac: 'open-url' fires when loki:// is clicked, even before whenReady.
@@ -1085,7 +1066,8 @@ if (!gotLock) {
   app.on('second-instance', (_event, argv) => {
     const url = argv.find((a) => a.startsWith('loki://'))
     if (url) void handleDeepLinkUrl(url)
-    showMainWindow()
+    // Started at login while it already runs: nobody asked to see it.
+    if (!argv.includes('--background')) showMainWindow()
   })
 }
 
@@ -1249,80 +1231,12 @@ app.whenReady().then(async () => {
     restartPoller()
   })
 
-  // Auto-update — read latest-<platform>.yml from the canonical public
-  // release host (bitbaum/loki-releases). We override the feed URL
-  // explicitly instead of relying on desktop/package.json's publish.repo
-  // because electron-builder's build pipeline targets a different repo
-  // (bitbaum/loki) than where users actually download from. The
-  // mirror script reconciles those.
-  //
-  // Behavior: silent background check on launch, downloads the newer
-  // installer in the background if one exists, surfaces a "ready to install"
-  // notification when complete. The user keeps using the current version
-  // until they relaunch.
-  //
-  // Disabled in dev (would interfere with the local Electron dev cycle) and
-  // when the renderer is in web-shell mode pointed at a non-prod URL
-  // (LOKI_WEB_URL override) — those builds aren't the public binary.
+  // Updates (app-update.ts). Not in development, where there is nothing to replace.
   if (!is.dev) {
     try {
-      autoUpdater.autoDownload = true
-      autoUpdater.autoInstallOnAppQuit = true
-      // Loki serves its own releases (src/lib/desktop-releases): GitHub hid
-      // the bitbaum organisation from anyone not signed in, and every update
-      // check answered 404 (8 Dec 2026).
-      autoUpdater.setFeedURL({
-        provider: 'generic',
-        url: 'https://loki.orangecat.ch/download/desktop',
-      })
-      autoUpdater.on('error', (err) => {
-        console.warn('[desktop] auto-update error:', err?.message ?? err)
-        // Surface the failure to renderers so the in-app banner can pivot
-        // to the "manual upgrade required" message instead of silently
-        // claiming the update path works.
-        latestUpdate = { ...(latestUpdate ?? {}), error: err?.message ?? String(err) }
-        broadcastUpdateState()
-      })
-      autoUpdater.on('update-available', (info) => {
-        console.log(`[desktop] auto-update: ${info.version} available (current ${app.getVersion()})`)
-        latestUpdate = { phase: 'available', newVersion: info.version, currentVersion: app.getVersion() }
-        broadcastUpdateState()
-      })
-      autoUpdater.on('update-downloaded', (info) => {
-        console.log(`[desktop] auto-update: ${info.version} downloaded — will install on next quit`)
-        // electron-updater stores the downloaded asset path in info.downloadedFile
-        // (typed loosely in 6.x; cast at the boundary). On .deb installs this is
-        // the path the user needs to `sudo dpkg -i` since Electron can't escalate
-        // sudo. On AppImage/dmg/exe, autoUpdater.quitAndInstall() handles it.
-        const downloadedFile = (info as { downloadedFile?: string }).downloadedFile ?? null
-        latestUpdate = {
-          phase: 'downloaded',
-          newVersion: info.version,
-          currentVersion: app.getVersion(),
-          downloadedFile,
-          installFormat: detectInstallFormat(),
-        }
-        broadcastUpdateState()
-        if (Notification.isSupported()) {
-          new Notification({
-            title: `Loki Desktop ${info.version} ready`,
-            body: 'Update downloaded — restart Loki Desktop to apply it.',
-            silent: true,
-            ...(APP_ICON_PATH ? { icon: APP_ICON_PATH } : {}),
-          }).show()
-        }
-      })
-      // Fire-and-forget — failures end up on the 'error' listener above.
-      void autoUpdater.checkForUpdatesAndNotify()
-      // And again while it stays open: a computer that is never restarted
-      // stood five versions behind (24 Dec 2026). Not while one is waiting.
-      setInterval(() => {
-        if (latestUpdate?.phase === 'downloaded') return
-        void autoUpdater.checkForUpdates().catch(() => undefined)
-      }, UPDATE_CHECK_MS).unref()
-      console.log('[desktop] auto-update check kicked off (loki.orangecat.ch/download/desktop)')
+      startUpdates({ feed: `${APP_URL}/download/desktop`, icon: APP_ICON_PATH })
     } catch (e) {
-      console.warn('[desktop] auto-update setup failed:', (e as Error).message)
+      console.warn('[desktop] updates not started:', (e as Error).message)
     }
   }
 
@@ -1387,7 +1301,7 @@ function createTray() {
   // The screen switches (src/lib/computer-screen): here, on the computer, and
   // nowhere else, so only the person at this computer can say yes. Rebuilt on
   // every change so the checkmarks always say what is true.
-  const buildMenu = () => {
+  buildTrayMenu = () => {
     const share = readScreenShareSettings()
     return Menu.buildFromTemplate([
       { label: 'Show Loki Desktop', click: () => surfaceAt('/control') },
@@ -1403,7 +1317,7 @@ function createTray() {
         checked: share.show,
         click: (item) => {
           writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
-          tray?.setContextMenu(buildMenu())
+          tray?.setContextMenu(buildTrayMenu())
         },
       },
       {
@@ -1413,15 +1327,28 @@ function createTray() {
         enabled: share.show,
         click: (item) => {
           writeScreenShareSettings({ show: share.show, control: item.checked })
-          tray?.setContextMenu(buildMenu())
+          tray?.setContextMenu(buildTrayMenu())
         },
       },
       { type: 'separator' },
+      ...(canStartAtLogin()
+        ? [
+            {
+              label: 'Open when this computer starts',
+              type: 'checkbox' as const,
+              checked: startsAtLogin(),
+              click: () => {
+                setStartAtLogin(!startsAtLogin())
+                tray?.setContextMenu(buildTrayMenu())
+              },
+            },
+          ]
+        : []),
       { label: 'Quit Loki Desktop', click: () => app.quit() }
     ])
   }
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
-  tray.setContextMenu(buildMenu())
+  tray.setContextMenu(buildTrayMenu())
   tray.on('click', () => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
     else showMainWindow()

@@ -29,5 +29,7 @@ export const PUSH_TAG_PREFIX = `${APP_SLUG}:`;
 
 /** Desktop update-banner dismissal (value = dismissed version). */
 export const UPDATE_BANNER_DISMISS_KEY = `${APP_SLUG}:update-banner-dismissed-version`;
+/** What was connected when this person said "That's everything" on Compute. */
+export const COMPUTE_COMPLETE_KEY = `${APP_SLUG}:compute-complete`;
 /** One-shot guard so the desktop token auto-mint runs once per session. */
 export const AUTO_MINT_SESSION_FLAG = `${APP_SLUG}:auto-mint-attempted-v1`;

@@ -116,23 +116,16 @@ export const EXECUTOR_COPY = {
   // tenant-scoped", which is true and meant nothing to the person reading it
   // (seen on the live site, 2026-10-17).
   onboarding: {
-    stepTitle: "Where it gets built",
+    stepTitle: "Add your computer",
     stepDescriptionTeam:
       "Use Loki from any browser. Connect a computer of yours only when agents should work on files that live on it.",
     stepDescription: "Same account in your browser and on the desktop app.",
-    intro: `${APP_NAME} works in your browser. Building needs a computer: ${APP_NAME}'s own, when your account has them, or yours with the desktop app.`,
-    browserPath: {
-      title: "Continue in your browser",
-      body: "Add projects, keep your plans and notes, and tell Loki what to build. Nothing to install.",
-    },
-    desktopPath: {
-      title: "Let agents work on this computer",
-      body: `Install the ${APP_NAME} desktop app and agents build in folders on this computer, with the tools you already have here. Only your account can send them work.`,
-      cta: "Get the desktop app",
-      href: "/download",
-    },
+    intro:
+      "Add the computer you are on, and agents work in its folders with the AI tools you already have. Only your account can send them work.",
+    another: "Do you have another computer? Open Loki on it and do the same.",
+    added: (name: string) => `${name} is added.`,
+    later: "Not now",
     finishLabel: "Continue →",
-    connectedBanner: "This computer is connected. Agents can work on it.",
   },
 
   runnerBanner: {
