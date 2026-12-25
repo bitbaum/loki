@@ -10,7 +10,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium } from "playwright";
+import { chromium, devices } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname))
@@ -121,6 +121,7 @@ class Computer {
       HOME: this.home,
       BROWSER: this.browser,
       LOKI_WEB_URL: BASE,
+      LOKI_BRIDGE_URL: process.env.BRIDGE ?? "http://localhost:4001/sse",
       XDG_CONFIG_HOME: path.join(this.home, ".config"),
     };
     const log = fs.openSync(path.join(OUT, `app-${this.name}.log`), "a");
@@ -219,14 +220,12 @@ await step("A2 an email and a password make an account", page, async () => {
   if (!/sign-up/.test(page.url())) await page.goto(`${BASE}/sign-up`);
   await signUp(page, me);
   await page.waitForURL(/\/onboarding/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Let's start" }).waitFor();
-});
-await step("A3 a name, already suggested", page, async () => {
-  await page.getByRole("button", { name: "Let's start" }).click();
-  const name = await page.getByLabel("Username").inputValue();
-  await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByText("What do you want built?").waitFor();
-  return `suggested "${name}"`;
+});
+await step("A3 it has a name without being asked for one", page, async () => {
+  const name = (await (await page.request.get(`${BASE}/api/onboarding`)).json()).username;
+  if (!name) throw new Error("no name");
+  return `@${name}`;
 });
 await step("A4 what to build, then the computer", page, async () => {
   await page.getByRole("textbox").first().fill("A tool that sorts my invoices by month");
@@ -321,17 +320,18 @@ let mine = null;
 await step("A14 Compute shows the computer, on", page, async () => {
   await page.goto(`${BASE}/compute`);
   await page.getByText("Is that everything?").waitFor();
-  [mine] = await until(
+  mine = await until(
     "a computer that is on",
-    async () => (await machines(page)).filter((m) => m.online),
-    90_000,
+    async () => (await machines(page)).find((m) => m.stateLine === "On"),
+    60_000,
   );
   await page.reload();
   await page.getByText("Is that everything?").waitFor();
   return `${mine.name} · ${mine.stateLine} · ${mine.size ?? "size not reported"} · version ${mine.version}`;
 });
 await step("A15 its own page opens", page, async () => {
-  await page.goto(`${BASE}/compute/${encodeURIComponent(mine.about.key)}`);
+  await page.locator('a[href*="/compute/machines/"]').first().click();
+  await page.waitForURL(/\/compute\/machines\//);
   await page.getByRole("heading", { name: mine.name }).first().waitFor();
 });
 const ask = async (start) => {
@@ -354,13 +354,12 @@ await step("A16 asked to update from the website, it answers", page, async () =>
   JSON.stringify(await ask("/api/machines/update")),
 );
 await step("A17 Free up space shows a list and deletes nothing", page, async () => {
-  const button = page.getByRole("button", { name: /free|look|space/i }).first();
-  await button.scrollIntoViewIfNeeded();
-  await button.click();
+  await page.getByRole("button", { name: "See what can go" }).click();
   await page
-    .getByText(/Nothing to|can go|take the most/i)
+    .getByText(/Nothing can go|things? can go|What takes the most room/)
     .first()
     .waitFor({ timeout: 90_000 });
+  if (await page.getByText("The machine did not answer").count()) throw new Error("no answer");
 });
 await step(
   "A18 started again, it asks nothing",
@@ -404,6 +403,9 @@ await step("A20 Compute shows both, by different names", page, async () => {
   const names = all.map((m) => m.name);
   if (new Set(names).size < names.length)
     throw new Error(`the same name twice: ${names.join(", ")}`);
+  const title = await page.getByRole("heading", { name: /^Computers/ }).innerText();
+  if (!/^Computers\s*2/.test(title))
+    throw new Error(`the page says "${title.replace(/\s+/g, " ")}"`);
   return names.join(", ");
 });
 await step("A21 signed out and in again, all still there", page, async () => {
@@ -467,10 +469,15 @@ await step(
   () => third.page,
   async () => {
     await until("the app to leave the sign-in page", () => !/sign-in/.test(third.page.url()));
-    await third.page.getByRole("button", { name: "Let's start" }).click();
-    await third.page.getByRole("button", { name: /Continue/ }).click();
-    await third.page.getByRole("button", { name: "Look around first" }).click();
-    await third.page.waitForURL((u) => !/onboarding/.test(u.pathname), { timeout: 30_000 });
+    await third.page.getByText("What are we working on?").waitFor({ timeout: 30_000 });
+    // The first half minute, as somebody watches it: nothing may look broken.
+    const seen = new Set();
+    for (let i = 0; i < 15; i++) {
+      const said = (await text(third.page)).match(/.{0,50}(not connected|offline).{0,40}/gi) ?? [];
+      for (const line of said) seen.add(line.trim());
+      await wait(2000);
+    }
+    if (seen.size) throw new Error(`a newcomer is told: ${[...seen].join(" | ")}`);
     return `on ${new URL(third.page.url()).pathname}`;
   },
 );
@@ -491,8 +498,9 @@ await third.stop();
 
 // ── C. The answer is no ─────────────────────────────────────────────────────
 const fourth = new Computer("not-mine");
+const version = deb ? execFileSync("dpkg-deb", ["-f", deb, "Version"]).toString().trim() : "";
 await step(
-  "C1 no: nothing is added, and the app can ask again",
+  "C1 no: nothing is added",
   () => fourth.page,
   async () => {
     await fourth.start();
@@ -504,12 +512,54 @@ await step(
     await t.getByText("Nothing was added").waitFor();
     const n = (await machines(b)).length;
     if (n !== 1) throw new Error(`${n} computers after a no`);
-    await fourth.page
-      .getByText("Your browser is open.")
-      .waitFor({ state: "detached", timeout: 10_000 });
+    // 0.8.99 could not hear it.
+    if (version !== "0.8.99")
+      await fourth.page.getByText("You said no in the browser").waitFor({ timeout: 10_000 });
+  },
+);
+await step(
+  "C2 a no by mistake: asked again, a yes works",
+  () => fourth.page,
+  async () => {
+    const before = fourth.asked().length;
+    await fourth.page.getByRole("button", { name: /in your browser|browser again/ }).click();
+    const url = await until("the browser to open", () => fourth.asked()[before], 15_000);
+    const t = await ctxB.newPage();
+    await t.goto(url);
+    await t.getByRole("button", { name: "Yes, it's mine" }).click();
+    await t.getByText("Your new computer is ready").waitFor({ timeout: 20_000 });
+    await until("the app to sign in", () => !/sign-in/.test(fourth.page.url()));
   },
 );
 await fourth.stop();
+
+// ── D. On a phone first ─────────────────────────────────────────────────────
+const { defaultBrowserType: _, ...iphone } = devices["iPhone 13"];
+const phone = await web.newContext(iphone);
+const hand = await phone.newPage();
+listen(hand, "phone");
+await step("D1 signed up on a phone", hand, async () => {
+  await hand.goto(`${BASE}/sign-up`);
+  await signUp(hand, account());
+  await hand.waitForURL(/\/onboarding/, { timeout: 30_000 });
+  await hand.getByText("What do you want built?").waitFor();
+  await hand.getByRole("textbox").first().fill("A tool that sorts my invoices by month");
+  await hand.getByRole("button", { name: "It is something else" }).click();
+});
+await step("D2 it says where to go on the computer", hand, async () => {
+  await hand.getByText(/On the computer you want to add, open/).waitFor();
+  const wide = await hand.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide > 0) throw new Error(`the page is ${wide} px too wide`);
+  await hand.getByRole("button", { name: "Not now" }).click();
+  await hand.getByRole("button", { name: "Open Loki" }).click();
+  await hand.waitForURL((u) => !/onboarding/.test(u.pathname), { timeout: 30_000 });
+  return `on ${new URL(hand.url()).pathname}`;
+});
+await step("D3 Compute with nothing added", hand, async () => {
+  await hand.goto(`${BASE}/compute`);
+  await hand.getByRole("button", { name: "Add a computer" }).first().click();
+  await hand.getByText(/On the computer you want to add, open/).waitFor();
+});
 await web.close();
 
 const broke = report.filter((r) => !r.ok);

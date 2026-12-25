@@ -43,6 +43,7 @@ jobs:
       # As the live site runs.
       AUTH_RUNTIME: accountkit
       LOKI_SIGNUPS_OPEN: "true"
+      NEXT_PUBLIC_LOKI_BRIDGE_URL: http://localhost:4001/sse
       LOKI_DESKTOP_RELEASES_DIR: ${{ github.workspace }}/releases
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +89,14 @@ jobs:
             sleep 2
           done
           cat app.log; exit 1
+
+      # What makes a computer reachable at once; a service of its own.
+      - name: Start the live link
+        run: |
+          cd bridge && npm install --no-audit --no-fund --silent
+          nohup npx tsx src/server.ts > ../bridge.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:4001/healthz && exit 0; sleep 1; done
+          cat bridge.log; exit 1
 
       - name: Screen and browser
         run: |

@@ -15,7 +15,8 @@ export default async function AddComputerPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  if (params.done) return <AddThisComputer done />;
+  if (params.done) return <AddThisComputer said="done" />;
+  if (params.refused) return <AddThisComputer said="no" />;
   const ask = readConnectAsk(params);
   if (!ask) return <AddThisComputer />;
   const userId = await getPersonSessionUserId();

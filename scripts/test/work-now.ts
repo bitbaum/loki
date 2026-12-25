@@ -196,7 +196,7 @@ assert.equal(projectOfFolder("/srv/apps/loki/"), "loki");
 // No machine reports: said as that, never as "nothing is running".
 assert.match(
   workLine({ machines: [], readAt: now.toISOString() }).sentence,
-  /^The builder is offline/,
+  /^No computer is (on|connected yet)\./,
 );
 
 console.log("work-now: ok");

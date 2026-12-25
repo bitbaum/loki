@@ -12,7 +12,7 @@ const empty: Status = {
   viewer: "owner",
 };
 
-assert.equal(workLine(null).text, "The builder has not reported yet.");
+assert.equal(workLine(null).text, "No computer has reported yet.");
 assert.equal(workLine(empty).builderOffline, true);
 assert.doesNotMatch(workLine(empty).text, /T\d{2}:/, "offline time is a clock, never an ISO stamp");
 

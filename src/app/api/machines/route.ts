@@ -802,9 +802,13 @@ export async function GET() {
   const main = card("local", { name: mainRow?.name });
   const cloud = card("cloud", { name: cloudAbout.chosen ?? undefined });
   const loki = cloud && { ...cloud, about: cloudAbout };
+  // The same question for the one that spoke last as for the others: it stood
+  // under Computers whatever it is, and changed lists when another one spoke.
+  const mainServer = rows.some((r) => r.machineId === mainRow?.id && isServerMachine(r));
   const computer = main && {
     ...main,
     ...kindOf(about(mainRow?.id, "local")),
+    ...(mainServer ? { kind: MACHINES_COPY.known.server, server: true } : {}),
     ...(mainRow && !mainRow.legacy
       ? { computer: mainRow.id, shareable: computerSharingOpen() }
       : {}),

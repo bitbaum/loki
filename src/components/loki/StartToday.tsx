@@ -169,7 +169,7 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
         </Section>
 
         <Section
-          title={inbox ? `Needs you · ${inbox.total}` : "Needs you"}
+          title={inbox ? `Needs\u00a0you\u00a0·\u00a0${inbox.total}` : "Needs you"}
           link={{ href: NAV.control.href, label: dayLabel }}
           right={inbox ? <WhereFrom of="needs-you" readAt={inboxRead.readAt} /> : undefined}
         >
