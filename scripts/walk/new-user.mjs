@@ -459,10 +459,7 @@ await step("A24 Build it: the work begins on that computer", page, async () => {
   );
   if (!asked || !fs.existsSync(path.join(at, ".git"))) throw new Error("no git in the folder");
   // The page must follow what happens there, without being loaded again.
-  await page
-    .getByText(/Queued/)
-    .first()
-    .waitFor({ state: "detached", timeout: 60_000 });
+  await page.getByText("Building now").waitFor({ timeout: 60_000 });
   await page
     .getByRole("heading", { name: /tool-sorts-invoices/i })
     .first()
