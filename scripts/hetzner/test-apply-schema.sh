@@ -109,20 +109,19 @@ grep -q 'GRANT ALL ON TABLES TO service_role' "$SCRIPT" \
 
 echo
 echo "the destructive guard — a statement, not a substring"
-DESTRUCTIVE='DROP TABLE|DROP COLUMN|DROP SCHEMA|TRUNCATE|DELETE[[:space:]]+FROM|ALTER COLUMN[[:space:]].*[[:space:]]TYPE[[:space:]]'
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
 # blocks <label> <sql...> — the guard must find something
 blocks() {
   local label="$1"; shift
   printf '%b' "$*" > "$TMP/m.sql"
-  if strip_bodies "$TMP/m.sql" | grep -qiE "$DESTRUCTIVE"; then ok "$label"; else no "$label"; fi
+  if destructive_hits "$TMP/m.sql" >/dev/null; then ok "$label"; else no "$label"; fi
 }
 # allows <label> <sql...> — the guard must find nothing
 allows() {
   local label="$1"; shift
   printf '%b' "$*" > "$TMP/m.sql"
-  if strip_bodies "$TMP/m.sql" | grep -qiE "$DESTRUCTIVE"; then no "$label"; else ok "$label"; fi
+  if destructive_hits "$TMP/m.sql" >/dev/null; then no "$label"; else ok "$label"; fi
 }
 
 blocks "a bare DROP TABLE still blocks the deploy" \
@@ -145,12 +144,94 @@ blocks "a statement before a trailing comment still blocks" \
 allows "additive DDL is never destructive" \
   'CREATE TABLE IF NOT EXISTS a(id uuid PRIMARY KEY);\nCREATE INDEX i ON a(id);\n'
 
+# Refused: the forms that really lose or rewrite data.
+blocks "DROP SCHEMA blocks" 'DROP SCHEMA old CASCADE;\n'
+blocks "TRUNCATE t blocks" 'TRUNCATE t;\n'
+blocks "TRUNCATE TABLE t blocks" 'TRUNCATE TABLE t;\n'
+blocks "TRUNCATE ONLY t blocks" 'truncate only t;\n'
+blocks "an ALTER COLUMN TYPE rewrite blocks" 'ALTER TABLE a ALTER COLUMN b TYPE bigint;\n'
+
+# A trigger's event list names statements; it runs none (causius, 2026-12-25).
+allows "causius line 41: BEFORE UPDATE OR DELETE OR TRUNCATE ON" \
+  'CREATE TRIGGER room_audit_append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON room_audit\nFOR EACH STATEMENT EXECUTE FUNCTION f();\n'
+allows "AFTER INSERT OR UPDATE ON" 'CREATE TRIGGER t AFTER INSERT OR UPDATE ON x FOR EACH ROW EXECUTE FUNCTION f();\n'
+allows "INSTEAD OF DELETE ON" 'CREATE TRIGGER t INSTEAD OF DELETE ON v FOR EACH ROW EXECUTE FUNCTION f();\n'
+allows "a constraint trigger with UPDATE OF columns" \
+  'CREATE CONSTRAINT TRIGGER "t" AFTER UPDATE OF "a", b OR TRUNCATE ON x EXECUTE FUNCTION f();\n'
+allows "an event list and its ON wrapped over lines, in lower case" \
+  'create or replace trigger t\n  before update or\n  -- and\n  truncate\n  on x execute function f();\n'
+allows "FK ON DELETE cascade / ON UPDATE no action" \
+  'ALTER TABLE "a" ADD CONSTRAINT "k" FOREIGN KEY ("m") REFERENCES "public"."matters"("id") ON DELETE cascade ON UPDATE no action;\n'
+allows "FK ON DELETE set null / set default / restrict" \
+  'CREATE TABLE a(m int REFERENCES m(id) ON DELETE set null, n int REFERENCES n(id) ON DELETE SET DEFAULT ON UPDATE RESTRICT);\n'
+
+TRG='CREATE TRIGGER t BEFORE DELETE OR TRUNCATE ON x EXECUTE FUNCTION f();'
+blocks "a TRUNCATE later in a file with a trigger blocks" "$TRG\nTRUNCATE t;\n"
+blocks "a DELETE FROM later in a file with a trigger blocks" "$TRG\nDELETE FROM t;\n"
+blocks "a TRUNCATE on the trigger's own line blocks" "$TRG TRUNCATE t;\n"
+blocks "a DELETE FROM on the trigger's own line blocks" "$TRG DELETE FROM t;\n"
+blocks "a TRUNCATE before a trigger on one line blocks" "TRUNCATE t; $TRG\n"
+blocks "an unfinished event list hides nothing" 'CREATE TRIGGER t BEFORE DELETE OR\nTRUNCATE t;\n'
+blocks "DROP TRIGGER is judged as before" 'DROP TRIGGER t ON x; TRUNCATE x;\n'
+printf '%b' "$TRG\nTRUNCATE t;\n" > "$TMP/m.sql"
+eq "2:TRUNCATE t;" "$(destructive_hits "$TMP/m.sql")" "the refusal names only the real line, as written"
+grep -q 'hits=$(destructive_hits "$f")' "$SCRIPT" \
+  && ok "the deploy decides with the function these cases call" \
+  || no "the deploy no longer calls destructive_hits"
+
+# causius drizzle/0005_case_space.sql, the migration that was refused.
+cat > "$TMP/m.sql" <<'SQL'
+CREATE TABLE "room_audit" (
+	"id" bigserial PRIMARY KEY NOT NULL,
+	"matter_id" uuid NOT NULL,
+	"invite_id" uuid NOT NULL,
+	"actor" text NOT NULL,
+	"action" text NOT NULL,
+	"detail" text,
+	"at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "room_invites" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"matter_id" uuid NOT NULL,
+	"invitee" text,
+	"invitee_email" text,
+	"helper_id" uuid,
+	"engagement_id" uuid,
+	"role" text NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "dedupe_key" text;--> statement-breakpoint
+ALTER TABLE "matters" ADD COLUMN "room_shared" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "sealed_member_key" text;--> statement-breakpoint
+ALTER TABLE "room_invites" ADD CONSTRAINT "room_invites_matter_id_matters_id_fk" FOREIGN KEY ("matter_id") REFERENCES "public"."matters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "room_invites" ADD CONSTRAINT "room_invites_invitee_users_id_fk" FOREIGN KEY ("invitee") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "room_invites" ADD CONSTRAINT "room_invites_helper_id_helpers_id_fk" FOREIGN KEY ("helper_id") REFERENCES "public"."helpers"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "room_invites" ADD CONSTRAINT "room_invites_engagement_id_engagements_id_fk" FOREIGN KEY ("engagement_id") REFERENCES "public"."engagements"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "room_audit_invite_idx" ON "room_audit" USING btree ("invite_id","action");--> statement-breakpoint
+CREATE UNIQUE INDEX "room_invites_slot_idx" ON "room_invites" USING btree ("matter_id") WHERE status in ('pending', 'accepted');--> statement-breakpoint
+CREATE INDEX "room_invites_invitee_idx" ON "room_invites" USING btree ("invitee");--> statement-breakpoint
+CREATE UNIQUE INDEX "events_dedupe_idx" ON "events" USING btree ("matter_id","dedupe_key");--> statement-breakpoint
+CREATE FUNCTION prevent_room_audit_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'room audit is append-only';
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER room_audit_append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON room_audit
+FOR EACH STATEMENT EXECUTE FUNCTION prevent_room_audit_mutation();
+SQL
+destructive_hits "$TMP/m.sql" >/dev/null && no "causius 0005_case_space passes whole" || ok "causius 0005_case_space passes whole"
+
 # The real thing: every botsmann migration must pass, or the deploy aborts.
 BOTS="${BOTSMANN_REPO:-$HOME/dev/botsmann}/supabase/migrations"
 if [ -d "$BOTS" ]; then
   hits=0
   for f in "$BOTS"/[0-9]*.sql; do
-    strip_bodies "$f" | grep -qiE "$DESTRUCTIVE" && { hits=$((hits+1)); echo "      $(basename "$f")"; }
+    destructive_hits "$f" >/dev/null && { hits=$((hits+1)); echo "      $(basename "$f")"; }
   done
   [ "$hits" -eq 0 ] \
     && ok "all of botsmann's real migrations pass the guard" \

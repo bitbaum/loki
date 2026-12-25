@@ -61,8 +61,12 @@ schema_from_db() {
 }
 
 # strip_bodies <file> — echo the file with dollar-quoted bodies and `--`
-# comments blanked, line numbers preserved. Pure. Used by the
-# destructive-statement guard below, and tested by test-apply-schema.sh.
+# comments blanked, line numbers preserved. Pure. Used by destructive_hits.
+# Bodies: `DELETE FROM rate_limits` inside `CREATE FUNCTION cleanup_rate_limits()`
+# deletes nothing at apply time, it defines a routine. Scanning raw text blocked
+# botsmann's whole deploy on three such lines, and the only way past a gate that
+# will not open is to switch it off. The OPENING line is still scanned, because
+# everything before `AS $$` on it is genuine DDL.
 # Comments: loki's 0140 (additive: two ADD COLUMNs and a DROP NOT NULL) said in
 # its header that "apply-schema.sh refuses DROP COLUMN, on purpose", and that
 # sentence alone held every loki deploy from 2026-11-26.
@@ -74,6 +78,53 @@ strip_bodies() {
       out = $0; sub(/--.*$/, "", out)
       print was_in ? "" : out }
   ' "$1"
+}
+
+# mask_trigger_events — stdin to stdout: blank DELETE and TRUNCATE where they
+# name the events a trigger fires on. `BEFORE UPDATE OR DELETE OR TRUNCATE ON t`
+# destroys nothing; it is how an append-only table is protected, and the bare
+# word TRUNCATE there held causius's additive 0005 (2026-12-25).
+# ONLY the list between CREATE [CONSTRAINT] TRIGGER <name> BEFORE|AFTER|INSTEAD OF
+# and its ON is touched, so a real statement beside it is still scanned. The
+# whole input is read at once because the list may wrap over lines. Pure.
+mask_trigger_events() {
+  awk '
+    { text = text $0 "\n" }
+    END {
+      ws = "[[:space:]]+"
+      col = "(\"[^\"]*\"|[a-z0-9_]+)"
+      ev = "(insert|delete|truncate|update(" ws "of" ws col "([[:space:]]*,[[:space:]]*" col ")*)?)"
+      head = "create" ws "(or" ws "replace" ws ")?(constraint" ws ")?trigger" ws col ws \
+             "(before|after|instead" ws "of)" ws ev "(" ws "or" ws ev ")*" ws "on" ws
+      while (match(tolower(text), head)) {
+        at = RSTART; len = RLENGTH
+        span = substr(text, at, len)
+        while (match(tolower(span), /delete|truncate/))
+          span = substr(span, 1, RSTART - 1) "_" substr(span, RSTART + RLENGTH)
+        printf "%s%s", substr(text, 1, at - 1), span
+        text = substr(text, at + len)
+      }
+      printf "%s", text
+    }
+  '
+}
+
+# destructive_hits <file> — print "<line>:<text>" for every line of a migration
+# that loses data or rewrites a table, and return 0; return 1 when there is none.
+# THE decision: the guard below and test-apply-schema.sh both call this. A file
+# that cannot be scanned counts as a hit.
+DESTRUCTIVE='DROP TABLE|DROP COLUMN|DROP SCHEMA|TRUNCATE|DELETE[[:space:]]+FROM|ALTER COLUMN[[:space:]].*[[:space:]]TYPE[[:space:]]'
+destructive_hits() {
+  local text masked n
+  if ! text=$(strip_bodies "$1") || ! masked=$(mask_trigger_events <<<"$text"); then
+    echo "0:could not scan $1"
+    return 0
+  fi
+  masked=$(grep -inE "$DESTRUCTIVE" <<<"$masked" | cut -d: -f1)
+  [ -n "$masked" ] || return 1
+  for n in $masked; do
+    printf '%s:%s\n' "$n" "$(sed -n "${n}p" <<<"$text")"
+  done
 }
 
 # ledger_for <schema> — the ledger lives beside the tables it describes. A
@@ -421,21 +472,11 @@ done
 [ "${#PENDING[@]}" -gt 0 ] || { echo "[schema] $NAME: schema up to date (${#MIGS[@]} migration(s))"; set_app_role_defaults || exit 1; ensure_app_role_access || exit 1; refuse_public_exposure || exit 1; exit 0; }
 
 # Guard: refuse the whole deploy if any PENDING migration carries a data-loss or
-# table-rewrite statement. Additive drizzle output never does; a hit means the
-# schema diff needs a human.
-DESTRUCTIVE='DROP TABLE|DROP COLUMN|DROP SCHEMA|TRUNCATE|DELETE[[:space:]]+FROM|ALTER COLUMN[[:space:]].*[[:space:]]TYPE[[:space:]]'
-# ...but only where it is a STATEMENT. `DELETE FROM rate_limits` inside the body
-# of `CREATE FUNCTION cleanup_rate_limits()` deletes nothing at apply time — it
-# defines a routine. Scanning raw text blocked botsmann's whole deploy on three
-# such lines across two migrations, which is the worst way for a gate to be
-# wrong: the only way past a gate that will not open is to switch it off.
-#
-# So dollar-quoted bodies are blanked before the scan. Line numbers are kept so
-# the message still points at the real line, and the OPENING line is still
-# scanned because everything before `AS $$` on it is genuine DDL.
+# table-rewrite statement (see destructive_hits). Additive drizzle output never
+# does; a hit means the schema diff needs a human.
 blocked=0
 for f in "${PENDING[@]}"; do
-  if hits=$(strip_bodies "$f" | grep -inE "$DESTRUCTIVE"); then
+  if hits=$(destructive_hits "$f"); then
     echo "[schema] $NAME: REFUSING — destructive statement in $(basename "$f"):"
     sed 's/^/    /' <<<"$hits"
     blocked=1
