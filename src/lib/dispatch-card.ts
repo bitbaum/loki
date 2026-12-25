@@ -243,7 +243,7 @@ function presentWaiting(
   only: (...links: (DispatchCardLink | null)[]) => DispatchCardLink[],
 ): DispatchCardView {
   const local = input.channel === "local";
-  const headline = on ? `Waiting for ${on}` : "Waiting for a runner";
+  const headline = on ? `Waiting for ${on}` : "Waiting for a computer";
   if (!local) {
     return {
       headline,

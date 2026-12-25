@@ -96,7 +96,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
         headline:
           work.label === "Starting"
             ? "An agent is picking it up."
-            : "Waiting for a runner to pick it up.",
+            : "Waiting for a computer to pick it up.",
         next:
           inOwnersWords(work.detail ?? work.stepSummary) ?? "Nothing to do; it starts by itself.",
         tone: "machine",

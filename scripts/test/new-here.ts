@@ -11,7 +11,8 @@ import { makeOwnFolder, ownFolderHere } from "../../desktop/src/main/own-folder"
 import type { MachineRow } from "../../src/db/schema/machines";
 import { ownFolderFor, ownFolderName } from "../../src/lib/agent-execution/own-folder";
 import { projectChannelLock } from "../../src/lib/execution-access";
-import { newHereComputers, suggestedName } from "../../src/lib/new-here";
+import { newHereComputers } from "../../src/lib/new-here";
+import { suggestedName } from "../../src/lib/new-here-words";
 
 // A hook run from a worktree exports these; git below must not reach that one.
 for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"])

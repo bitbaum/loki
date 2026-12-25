@@ -7,12 +7,12 @@
  * page goes on by itself once it is there. A website needs none of it.
  */
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { Loader2 } from "lucide-react";
-import { GetLokiHere } from "@/components/compute/machine/GetLokiHere";
-import { machineHref } from "@/components/compute/machine/look";
+import { machineHref } from "@/lib/machines/machine-href";
 import { LOKI_VOICE } from "@/components/composer/voice";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { NAV } from "@/config/navigation";
@@ -20,8 +20,14 @@ import { NEW_HERE_COPY as C, NEW_HERE_LIMITS } from "@/config/new-here";
 import { PROJECT_BRIEF_MAX } from "@/config/project-brief";
 import { useFetch } from "@/hooks/use-fetch";
 import { asksForWebsite, firstSiteHref } from "@/lib/first-words";
-import { suggestedName, type NewHereComputer } from "@/lib/new-here";
+import type { NewHereComputer } from "@/lib/new-here";
+import { suggestedName } from "@/lib/new-here-words";
 import { normalizeProjectName } from "@/lib/project-name";
+
+// Only for someone with no computer yet.
+const GetLokiHere = dynamic(() =>
+  import("@/components/compute/machine/GetLokiHere").then((m) => m.GetLokiHere),
+);
 
 export function StartHere() {
   const router = useRouter();
@@ -117,6 +123,7 @@ export function StartHere() {
         {computers && computers.length > 1 && computer && (
           <ChoiceMenu<string>
             label={C.whereLabel}
+            bare
             align="start"
             value={computer.id}
             options={computers.map((c) => ({ value: c.id, label: c.name }))}

@@ -22,8 +22,6 @@ export function MachinePicture({ look, on }: { look: MachineLook; on: boolean })
   );
 }
 
-export const machineHref = (key: string) => `/compute/machines/${encodeURIComponent(key)}`;
-
 /** On or not, in words. Off says since when: "Off" alone reads the same after
  *  a minute and a month. */
 export function MachineState({

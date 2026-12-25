@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { MachineCard } from "@/app/api/machines/route";
 import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
-import { MachinePicture, MachineState, machineHref } from "./look";
+import { MachinePicture, MachineState } from "./look";
+import { machineHref } from "@/lib/machines/machine-href";
 
 /**
  * One machine on Compute: what it is called, whether it is on, how much disk

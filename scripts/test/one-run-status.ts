@@ -4,7 +4,7 @@
  *
  * Production, 2026-11-12: /api/orchestration/runs/<id> and
  * /api/control/commands/<id> answered status "delivered" / "working" while
- * track.summary, in the same response, said "Waiting for a runner to pick it
+ * track.summary, in the same response, said "Waiting for a computer to pick it
  * up". The run route also treated every run as executed and verified from the
  * moment it was opened.
  *
@@ -99,7 +99,7 @@ check("a finished run has no live status: its outcome speaks", () => {
   assert(done.live === null, `live=${done.live}`);
 });
 
-check("the incident: 'delivered' beside 'Waiting for a runner' becomes Queued", () => {
+check("the incident: 'delivered' beside 'Waiting for a computer' becomes Queued", () => {
   const track = withEvents(["dispatched"]);
   assert(/Waiting for a computer to start it/.test(track.summary), track.summary);
   // The run route's old input: executed and verified from the start.
@@ -249,7 +249,7 @@ check("the routes hand the track what the command row knows", () => {
 check("a track told of a claim says a builder has it", () => {
   const t = withEvents(["dispatched", "claimed"]);
   assert(t.live === "starting", `live ${t.live}`);
-  assert(!/Waiting for a runner/.test(t.summary), t.summary);
+  assert(!/Waiting for a computer/.test(t.summary), t.summary);
 });
 
 check("the run sheet says what Starting and Needs you mean", () => {

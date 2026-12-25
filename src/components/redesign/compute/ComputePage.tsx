@@ -25,7 +25,7 @@ import { IsThatEverything } from "./IsThatEverything";
 import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
 import { ServerTile } from "@/components/compute/machine/ServerTile";
-import { machineHref } from "@/components/compute/machine/look";
+import { machineHref } from "@/lib/machines/machine-href";
 import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";

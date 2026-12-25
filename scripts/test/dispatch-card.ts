@@ -29,7 +29,7 @@ const base = {
 const queued = {
   status: "queued" as const,
   label: "Queued",
-  detail: "waiting for a runner to pick it up",
+  detail: "waiting for a computer to pick it up",
   tone: "neutral" as const,
 };
 

@@ -28,7 +28,7 @@ const RUN = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const queued: DispatchLiveView = {
   status: "queued",
   label: "Queued",
-  detail: "waiting for a runner to pick it up",
+  detail: "waiting for a computer to pick it up",
   tone: "neutral",
   terminal: false,
   claimed: false,
