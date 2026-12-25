@@ -29,7 +29,30 @@ import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota, recordRefusal } from "@/lib/ai/record-quota";
 import { spokenSegments, spokenText, type WhisperVerbose } from "@/lib/voice/whisper-silence";
 import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
-import { fleetBusy, retryAfterSeconds as groqRetryAfterSeconds } from "@bitbaum/ai-kit";
+import {
+  TurnUnanswered,
+  createTurnMemory,
+  retryAfterSeconds as groqRetryAfterSeconds,
+  runTurn,
+  type TurnMemory,
+} from "@bitbaum/ai-kit";
+
+/**
+ * What this process remembers about its models between calls: which just
+ * refused, answered empty or timed out, and how fast each served
+ * (`@bitbaum/ai-kit` `runTurn`). Without it every call re-asked every dead
+ * link from the top. On `globalThis`: Next bundles routes apart, and two
+ * copies would each remember half.
+ */
+const TURN_MEMORY = Symbol.for("loki.turn-memory");
+const turnMemory: TurnMemory = ((globalThis as unknown as Record<symbol, TurnMemory | undefined>)[
+  TURN_MEMORY
+] ??= createTurnMemory());
+
+/** Forget what the models just did. For tests. */
+export function resetTurnMemory(): void {
+  turnMemory.reset();
+}
 
 /**
  * The default chat model for every direct Groq call in this app.
@@ -106,10 +129,10 @@ type GroqOptions = {
   /**
    * `background`: nobody is waiting for this answer (a caption, a summary).
    * All of this fleet's apps share one free allowance, so such a call asks no
-   * model that an app on this machine saw refuse in the last two minutes
-   * (`@bitbaum/ai-kit` `fleetBusy`, read from the shared usage log), and is
-   * not made at all when that leaves none (`AiDeferredError`). Default: a
-   * person is waiting.
+   * model that is refusing here, or that an app on this machine saw refuse in
+   * the last two minutes (`@bitbaum/ai-kit` `runTurn`, read from the shared
+   * usage log), and is not made at all when that leaves none
+   * (`AiDeferredError`). Default: a person is waiting.
    */
   priority?: "waiting" | "background";
   /**
@@ -235,7 +258,11 @@ async function callOneLink(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     recordRefusal(link, body, groqRetryAfterSeconds(body), "requests");
-    throw new Error(`${link.provider.id} ${res.status}${body ? `: ${body.slice(0, 300)}` : ""}`);
+    // `status` is for the turn's memory: a 429 is "busy", not broken.
+    throw Object.assign(
+      new Error(`${link.provider.id} ${res.status}${body ? `: ${body.slice(0, 300)}` : ""}`),
+      { status: res.status },
+    );
   }
   let text: string;
   let tokens = 0;
@@ -323,71 +350,90 @@ export async function callTextDetailed(
         ? chain
         : [chain[0]];
 
-  const busy = options.priority === "background" ? fleetBusy() : null;
-  const asked = busy ? links.filter((l) => !busy.has(`${l.provider.id}/${l.model}`)) : links;
-  if (asked.length === 0) throw new AiDeferredError();
-
+  // Which link is asked first, what is skipped because it just refused or
+  // answered empty, and who steps back when nobody waits: the package's turn.
+  // The time is as before: each link gets the caller's `timeoutMs`.
   const attempts: { model: string; error: string }[] = [];
-  for (const link of asked) {
-    try {
-      // Per-ATTEMPT emission tracking: a link can die after writing to the
-      // screen, and the next link answers from scratch, so what was read is
-      // void and must be taken back rather than appended to.
-      let emitted = false;
-      const attemptSink: StreamSink | undefined = sink
-        ? {
-            delta: (t) => {
-              emitted = true;
-              sink.delta(t);
-            },
-            reset: sink.reset,
+  try {
+    const turn = await runTurn<TextCompletion>({
+      chain: links,
+      memory: turnMemory,
+      priority: options.priority,
+      linkMs: timeoutMs,
+      lastMs: timeoutMs,
+      budgetMs: timeoutMs * links.length,
+      // The chain's own order is the rating: a model that is merely quicker never jumps the queue.
+      standing: (model) => links.findIndex((l) => l.model === model),
+      attempt: async (link, ask) => {
+        try {
+          // Per-ATTEMPT emission tracking: a link can die after writing to the
+          // screen, and the next link answers from scratch, so what was read is
+          // void and must be taken back rather than appended to.
+          let emitted = false;
+          const attemptSink: StreamSink | undefined = sink
+            ? {
+                delta: (t) => {
+                  emitted = true;
+                  sink.delta(t);
+                },
+                reset: sink.reset,
+              }
+            : undefined;
+          const answered = await callOneLink(link, prompt, {
+            maxTokens,
+            temperature,
+            timeoutMs: ask.timeoutMs,
+            systemPrompt,
+            reasoningEffort,
+            sink: attemptSink,
+          }).catch((e) => {
+            if (emitted) sink?.reset();
+            throw e;
+          });
+          const text = answered.text;
+          // What it cost, and who asked. Never awaited and never able to throw:
+          // telemetry must not add latency to an answer someone is waiting for, nor
+          // turn a good answer into a failed one.
+          recordUsage(link.provider.id, link.model, feature, answered.tokens);
+          await chargePayer(payer, {
+            tokens: answered.tokens,
+            inputChars: prompt.length + (systemPrompt?.length ?? 0),
+            maxTokens,
+          });
+          // A fallback that fires SILENTLY hides the very fault it is compensating
+          // for: the feature still works, so nothing looks wrong, while the primary
+          // is dead. That is how the 2026-08-18 rot survived eight days. Real
+          // traffic already knows — this just makes it say so, at zero token cost.
+          if (attempts.length > 0) {
+            console.warn(
+              `[ai] fallback: ${link.provider.id}/${link.model} answered after ` +
+                `${attempts.length} failed link(s) — ${attempts.map((a) => `${a.model}: ${a.error}`).join(" | ")}`,
+            );
           }
-        : undefined;
-      const answered = await callOneLink(link, prompt, {
-        maxTokens,
-        temperature,
-        timeoutMs,
-        systemPrompt,
-        reasoningEffort,
-        sink: attemptSink,
-      }).catch((e) => {
-        if (emitted) sink?.reset();
-        throw e;
-      });
-      const text = answered.text;
-      // What it cost, and who asked. Never awaited and never able to throw:
-      // telemetry must not add latency to an answer someone is waiting for, nor
-      // turn a good answer into a failed one.
-      recordUsage(link.provider.id, link.model, feature, answered.tokens);
-      await chargePayer(payer, {
-        tokens: answered.tokens,
-        inputChars: prompt.length + (systemPrompt?.length ?? 0),
-        maxTokens,
-      });
-      // A fallback that fires SILENTLY hides the very fault it is compensating
-      // for: the feature still works, so nothing looks wrong, while the primary
-      // is dead. That is how the 2026-08-18 rot survived eight days. Real
-      // traffic already knows — this just makes it say so, at zero token cost.
-      if (attempts.length > 0) {
-        console.warn(
-          `[ai] fallback: ${link.provider.id}/${link.model} answered after ` +
-            `${attempts.length} failed link(s) — ${attempts.map((a) => `${a.model}: ${a.error}`).join(" | ")}`,
-        );
-      }
-      // Recorded once per call, not per link: a success on a later link is
-      // still a success for the caller, and flagging it "degraded" here would
-      // report the fallback doing its job as if it were a problem.
-      recordAIHealthSuccess();
-      return {
-        text,
-        model: link.model,
-        provider: link.provider.id,
-        attempts,
-        tokens: answered.tokens,
-      };
-    } catch (err) {
-      attempts.push({ model: link.model, error: err instanceof Error ? err.message : String(err) });
-    }
+          // Recorded once per call, not per link: a success on a later link is
+          // still a success for the caller, and flagging it "degraded" here would
+          // report the fallback doing its job as if it were a problem.
+          recordAIHealthSuccess();
+          return {
+            text,
+            model: link.model,
+            provider: link.provider.id,
+            attempts,
+            tokens: answered.tokens,
+          };
+        } catch (err) {
+          attempts.push({
+            model: link.model,
+            error: err instanceof Error ? err.message : String(err),
+          });
+          throw err;
+        }
+      },
+    });
+    return turn.value;
+  } catch (err) {
+    if (err instanceof TurnUnanswered && err.reason === "deferred") throw new AiDeferredError();
+    if (!(err instanceof TurnUnanswered)) throw err;
   }
 
   const exhausted = new Error(
