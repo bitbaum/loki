@@ -115,7 +115,7 @@ async function main() {
         `window.fleetRunner={connectInBrowser:()=>new Promise((r)=>setTimeout(()=>r({ok:false,error:"Nobody said yes."}),600))}`,
       );
       await stage.mount(page, "done");
-      await page.getByText("This computer is added").waitFor();
+      await page.getByText("Your new computer is ready").waitFor();
       await stage.mount(page, "window");
       await page.getByRole("button", { name: "Continue in your browser" }).waitFor();
       assert.equal(await page.getByText("The forms").count(), 0);

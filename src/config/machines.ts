@@ -82,7 +82,7 @@ export const MACHINES_COPY = {
       failed: "That did not go through. Try again.",
       see: "See my computers",
       done: {
-        title: "This computer is added",
+        title: "Your new computer is ready",
         body: "Loki Desktop is signed in. You can close this page.",
       },
       refused: { title: "Nothing was added", body: "You can close this page." },
