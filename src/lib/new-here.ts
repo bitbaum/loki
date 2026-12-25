@@ -1,4 +1,4 @@
-import type { MachineRow } from "@/db/queries/machines";
+import type { MachineRow } from "@/db/schema/machines";
 import { OWN_FOLDER_SINCE } from "@/lib/agent-execution/own-folder";
 import { knownMachines } from "@/lib/machines/identity";
 import { isServerMachine } from "@/lib/machines/names";

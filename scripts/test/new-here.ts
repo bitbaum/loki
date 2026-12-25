@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { makeOwnFolder, ownFolderHere } from "../../desktop/src/main/own-folder";
-import type { MachineRow } from "../../src/db/queries/machines";
+import type { MachineRow } from "../../src/db/schema/machines";
 import { ownFolderFor, ownFolderName } from "../../src/lib/agent-execution/own-folder";
 import { projectChannelLock } from "../../src/lib/execution-access";
 import { newHereComputers, suggestedName } from "../../src/lib/new-here";
