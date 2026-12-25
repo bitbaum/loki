@@ -183,8 +183,12 @@ export function deriveBuildStatus(input: {
     const delivered = typeof p.deliveredAt === "string" || typeof p.lastProgressAt === "string";
     const wait = delivered ? undefined : waitOf(open);
     if (wait) return { kind: "queued", sinceMs, wait };
+    // Delivered means the computer saw the AI tool begin on it. Its first
+    // report comes minutes later, and until then this said nobody had come.
     return nowMs - sinceMs < BUILD_QUEUED_GRACE_MS
-      ? { kind: "queued", sinceMs }
+      ? delivered
+        ? { kind: "building", sinceMs, label: null }
+        : { kind: "queued", sinceMs }
       : { kind: "stalled", sinceMs, ...(delivered ? { delivered: true } : {}) };
   }
 
