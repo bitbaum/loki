@@ -134,6 +134,24 @@ export function CleanupPanel({
               </div>
             </>
           )}
+          {(plan.largest?.length ?? 0) > 0 && (
+            <details className="ui-cleanup-group">
+              <summary>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-text-primary">{C.largest}</span>
+                  <span className="block text-xs text-text-tertiary">{C.largestWhy}</span>
+                </span>
+              </summary>
+              <ul className="ui-machine-census">
+                {plan.largest!.map((l) => (
+                  <li key={l.path}>
+                    <span className="ui-machine-census-folder">{l.path}</span>
+                    <span>{bytesWords(l.bytes)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {plan.kept.length > 0 && (
             <details className="ui-cleanup-group">
               <summary>

@@ -20,6 +20,10 @@ contextBridge.exposeInMainWorld('fleetRunner', {
   saveToken: (token: string) => ipcRenderer.invoke('save-token', token),
   loadToken: () => ipcRenderer.invoke('load-token'),
   clearToken: () => ipcRenderer.invoke('clear-token'),
+  // "Continue in your browser": the browser, where this person is signed in,
+  // says yes; Loki Desktop then opens the signed-in page itself. v0.8.99+.
+  connectInBrowser: (): Promise<{ ok: true } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('connect-in-browser'),
   getConfigDir: () => ipcRenderer.invoke('get-config-dir'),
 
   // Command poller status. Renderers either pull a snapshot
@@ -62,15 +66,9 @@ contextBridge.exposeInMainWorld('fleetRunner', {
   // need this because it already has standard browser reload.
   reloadWebShell: (): Promise<boolean> => ipcRenderer.invoke('reload-web-shell'),
 
-  // Auto-update state — used by the UpdateBanner on /control to show
-  // "Update available: vX.Y.Z — Restart to install / Run: sudo dpkg -i ..."
-  // The renderer reads getUpdateState() once on mount + subscribes via
-  // onUpdateState for live changes during the session (the user may stay
-  // open for hours; an update could land mid-session).
-  //
-  // quitAndInstall() applies the downloaded update for self-applying
-  // formats (AppImage, dmg, exe). For .deb installs the renderer shows
-  // the manual dpkg command instead and this method returns false.
+  // Auto-update state for the UpdateBanner: read once on mount, then
+  // followed. quitAndInstall() installs what is downloaded and opens the app
+  // again (on Ubuntu after the system's password window); false: it did not.
   getUpdateState: (): Promise<unknown> => ipcRenderer.invoke('get-update-state'),
   onUpdateState: (cb: (state: unknown) => void) => {
     const handler = (_event: unknown, state: unknown) => cb(state)

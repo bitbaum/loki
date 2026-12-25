@@ -1221,15 +1221,33 @@ async function handleCommand(
       case 'machine_cleanup': {
         // Reading every worktree takes minutes, so the command loop goes on
         // meanwhile. A row served again while it runs is the same job.
-        if (cleaning.has(command.id)) return
-        cleaning.add(command.id)
+        if (underWay.has(command.id)) return
+        underWay.add(command.id)
         const { planId } = validation.command.payload
         void cleanMachine(planId)
           .then((text) => ackCommand(base, token, command, { ok: true, text }))
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
           )
-          .finally(() => cleaning.delete(command.id))
+          .finally(() => underWay.delete(command.id))
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
+      case 'app_update': {
+        // Downloading takes a while, so the loop goes on. Loki has the answer
+        // before the app that gives it ends.
+        if (underWay.has(command.id)) return
+        underWay.add(command.id)
+        const { updateApp } = await import('./app-update-hook')
+        void updateApp(validation.command.payload.anyway)
+          .then(async (step) => {
+            await ackCommand(base, token, command, { ok: true, text: JSON.stringify(step.answer) })
+            step.install?.()
+          })
+          .catch((e: unknown) =>
+            ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The update failed' }),
+          )
+          .finally(() => underWay.delete(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
@@ -1367,7 +1385,8 @@ async function handleCommand(
   }
 }
 
-const cleaning = new Set<string>()
+/** Commands that take minutes, so one served twice is one job. */
+const underWay = new Set<string>()
 
 /** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
 async function cleanMachine(planId: string | undefined): Promise<string> {

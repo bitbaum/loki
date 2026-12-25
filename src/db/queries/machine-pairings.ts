@@ -6,6 +6,35 @@ import { generateToken } from "@/db/queries/agent-tokens";
 import { requireNotDemo } from "@/lib/demo-guard";
 import { DAY_MS } from "@/lib/constants/time";
 import { PAIRING_MS, newPairingCode, newPairingSecret, pairingHash } from "@/lib/machines/pairing";
+import {
+  DESKTOP_GRANT_MS,
+  DESKTOP_GRANT_RE,
+  WINDOW_CODE_RE,
+  newDesktopGrant,
+  newWindowCode,
+} from "@/lib/machines/desktop-connect";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Old ones go as new ones come: nobody needs them after a day. */
+const clearOld = () =>
+  db.delete(machinePairings).where(lt(machinePairings.expiresAt, new Date(Date.now() - DAY_MS)));
+
+/** Somebody said yes, nobody has collected it, and it is not over. */
+const ready = () =>
+  and(
+    isNotNull(machinePairings.userId),
+    isNull(machinePairings.claimedAt),
+    gt(machinePairings.expiresAt, new Date()),
+  );
+
+/** The machine's own token, named after it. */
+async function tokenFor(tx: Tx, userId: string, label: string): Promise<string> {
+  const token = generateToken();
+  const orgId = (await getOwnerOrgId(userId)) ?? null;
+  await tx.insert(agentTokens).values({ token, label, userId, orgId });
+  return token;
+}
 
 /** Still to be answered: nobody said yes, nothing was handed out, not over. */
 const waiting = () =>
@@ -19,10 +48,7 @@ const waiting = () =>
 export async function startPairing(
   machineName: string,
 ): Promise<{ code: string; secret: string; expiresAt: Date }> {
-  // Old ones go as new ones come: nobody needs them after a day.
-  await db
-    .delete(machinePairings)
-    .where(lt(machinePairings.expiresAt, new Date(Date.now() - DAY_MS)));
+  await clearOld();
   const code = newPairingCode();
   const secret = newPairingSecret();
   const expiresAt = new Date(Date.now() + PAIRING_MS);
@@ -68,24 +94,10 @@ export async function claimPairing(
     const [taken] = await tx
       .update(machinePairings)
       .set({ claimedAt: new Date() })
-      .where(
-        and(
-          eq(machinePairings.secretHash, hash),
-          isNotNull(machinePairings.userId),
-          isNull(machinePairings.claimedAt),
-          gt(machinePairings.expiresAt, new Date()),
-        ),
-      )
+      .where(and(eq(machinePairings.secretHash, hash), ready()))
       .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
     if (taken?.userId) {
-      const token = generateToken();
-      await tx.insert(agentTokens).values({
-        token,
-        label: taken.name,
-        userId: taken.userId,
-        orgId: (await getOwnerOrgId(taken.userId)) ?? null,
-      });
-      return { state: "added", token };
+      return { state: "added", token: await tokenFor(tx, taken.userId, taken.name) };
     }
     const [open] = await tx
       .select({ id: machinePairings.id })
@@ -94,4 +106,77 @@ export async function claimPairing(
       .limit(1);
     return { state: open ? "waiting" : "over" };
   });
+}
+
+/**
+ * A signed-in person's "Yes, it's mine" for the Loki Desktop in front of them
+ * (lib/machines/desktop-connect). Null when that ask was answered already.
+ */
+export async function grantDesktop(
+  challenge: string,
+  machineName: string,
+  userId: string,
+): Promise<string | null> {
+  await requireNotDemo(userId, "credentials");
+  await clearOld();
+  const grant = newDesktopGrant();
+  const now = Date.now();
+  const rows = await db
+    .insert(machinePairings)
+    .values({
+      codeHash: pairingHash(grant),
+      secretHash: challenge,
+      machineName,
+      userId,
+      approvedAt: new Date(now),
+      expiresAt: new Date(now + DESKTOP_GRANT_MS),
+    })
+    .onConflictDoNothing()
+    .returning({ id: machinePairings.id });
+  return rows.length === 1 ? grant : null;
+}
+
+/** Loki Desktop collects, once: its token, and the code for its window. */
+export async function claimDesktop(
+  grant: string,
+  verifier: string,
+): Promise<{ token: string; window: string } | null> {
+  if (!DESKTOP_GRANT_RE.test(grant)) return null;
+  return db.transaction(async (tx) => {
+    const [taken] = await tx
+      .update(machinePairings)
+      .set({ claimedAt: new Date() })
+      .where(
+        and(
+          eq(machinePairings.codeHash, pairingHash(grant)),
+          eq(machinePairings.secretHash, pairingHash(verifier)),
+          ready(),
+        ),
+      )
+      .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
+    if (!taken?.userId) return null;
+    const token = await tokenFor(tx, taken.userId, taken.name);
+    // The window's code is one more thing collected once, by the same rules.
+    const window = newWindowCode();
+    await tx.insert(machinePairings).values({
+      codeHash: pairingHash(window),
+      secretHash: pairingHash(newPairingSecret()),
+      machineName: taken.name,
+      userId: taken.userId,
+      approvedAt: new Date(),
+      expiresAt: new Date(Date.now() + DESKTOP_GRANT_MS),
+    });
+    return { token, window };
+  });
+}
+
+/** Whose window this code signs in; it works once. */
+export async function takeWindowCode(code: string): Promise<string | null> {
+  if (!WINDOW_CODE_RE.test(code)) return null;
+  const [taken] = await db
+    .update(machinePairings)
+    .set({ claimedAt: new Date() })
+    .where(and(eq(machinePairings.codeHash, pairingHash(code)), ready()))
+    .returning({ userId: machinePairings.userId });
+  return taken?.userId ?? null;
 }

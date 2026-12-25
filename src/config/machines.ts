@@ -10,6 +10,9 @@
  */
 
 import { PROVIDERS } from "@/lib/agents/provider-specs";
+import type { UpdateAnswer } from "@/lib/machines/app-update";
+
+const sessionsWork = (n: number) => (n === 1 ? "1 session is" : `${n} sessions are`);
 
 export const MACHINES_COPY = {
   title: "Compute",
@@ -41,11 +44,16 @@ export const MACHINES_COPY = {
   add: {
     button: "Add a computer",
     title: "Add a computer",
-    steps: [
-      "On that computer, download Loki Desktop and open it.",
-      "Sign in with this same account.",
-      "Leave this open. The computer shows up here by itself, within a minute.",
-    ],
+    /** The one download, and what to press after it. */
+    get: {
+      button: (system: string) => `Download for ${system}`,
+      connect: "Open Loki Desktop, press Continue in your browser, and say yes. That's all.",
+      other: "Another system",
+      terminal: "If nothing opens: install it with one line in a terminal",
+      onPhone: (at: string) =>
+        `On the computer you want to add, open ${at}. It has one button for that computer.`,
+    },
+    another: "For a second computer, do the same on that one.",
     waiting: "Waiting for a new computer…",
     code: {
       label: "Does it show a code? Type it here",
@@ -59,6 +67,38 @@ export const MACHINES_COPY = {
       adding: "Adding…",
       added: (name: string) => `${name} is being added. It shows up within a minute.`,
       failed: "That did not go through. Try again.",
+    },
+    /** The page Loki Desktop opens in the browser. */
+    here: {
+      title: "Is this computer yours?",
+      body: (name: string) =>
+        `Loki Desktop on ${name} asks to be added. Your agents can then work in its folders.`,
+      account: (who: string) => `You are signed in as ${who}.`,
+      yes: "Yes, it's mine",
+      adding: "Adding…",
+      no: "No",
+      warning:
+        "Say yes only if you just opened Loki Desktop on this computer. It will open by itself when the computer starts; its menu switches that off.",
+      failed: "That did not go through. Try again.",
+      see: "See my computers",
+      done: {
+        title: "Your new computer is ready",
+        body: "Loki Desktop is signed in. You can close this page.",
+      },
+      refused: { title: "Nothing was added", body: "You can close this page." },
+      broken: {
+        title: "Start in Loki Desktop",
+        body: "Open Loki Desktop on the computer you want to add and press Continue in your browser.",
+      },
+    },
+    /** The sign-in page inside Loki Desktop. */
+    window: {
+      body: "Your browser opens and asks one question. Say yes, and this computer is ready.",
+      button: "Continue in your browser",
+      waiting: "Your browser is open. Say yes there, and Loki opens here by itself.",
+      again: "Open the browser again",
+      forms: "Sign in here instead",
+      failed: "The browser did not open. Try again, or sign in here instead.",
     },
     found: "It is here.",
     more: "Other ways to get more",
@@ -164,8 +204,48 @@ export const MACHINES_COPY = {
   },
 
   /** Cleaning up a machine (redesign PRD 7.4). */
+  /** Asked on Compute until it is answered: Loki cannot see what nobody connected. */
+  everything: {
+    title: "Is that everything?",
+    why: "Loki knows only what you connect. The more it knows, the more work it can place.",
+    computers: { title: "Computers", none: "None yet" },
+    servers: { title: "Servers", none: "None yet. Rented ones can list themselves." },
+    ai: { title: "AI subscriptions", none: "None signed in yet" },
+    add: "Add",
+    done: "That's everything",
+  },
+  /** Loki Desktop on one computer, updated from anywhere. */
+  appUpdate: {
+    title: (latest: string) => `Loki Desktop ${latest} is out`,
+    why: "Update it from here. It closes for a moment and opens again by itself.",
+    once: "This version cannot update from here yet. Install the new one on that computer once; after that, this is one press.",
+    off: "It is off. Update it when it is back.",
+    button: "Update",
+    updating: "Updating…",
+    asking: "The computer is getting the new version. This can take a few minutes.",
+    anyway: "Update anyway",
+    download: "Get the update",
+    said: (a: UpdateAnswer, name: string): string => {
+      switch (a.state) {
+        case "current":
+          return `${name} has the newest version. It shows here within a minute.`;
+        case "installing":
+          return `${a.version} is being installed. ${name} is back within a few minutes.`;
+        case "password":
+          return `${name} asks for its own password now, as for any program. Type it there and it finishes.`;
+        case "busy":
+          return `${sessionsWork(a.working)} working there. Updating closes them and opens them again.`;
+        case "by-hand":
+          return a.why === "mac"
+            ? "A Mac needs the new version installed by hand for now."
+            : "This computer gets Loki Desktop from its own system, which updates it.";
+      }
+    },
+    noAnswer: "The computer did not answer. Is it on and connected?",
+    waitMs: 10 * 60_000,
+  },
   cleanup: {
-    title: "Clean up",
+    title: "Free up space",
     why: "Looking removes nothing. Backups, uncommitted or unpushed work, and anything a session uses always stay.",
     look: "See what can go",
     again: "Look again",
@@ -176,6 +256,8 @@ export const MACHINES_COPY = {
       `${n} ${n === 1 ? "thing" : "things"} can go, about ${size}. Open a line to see each one.`,
     nothing: "Nothing can go. What was found is in use, recent, or work that is only here.",
     stays: "What stays, and why",
+    largest: "What takes the most room",
+    largestWhy: "Your own folders. Loki never removes these.",
     noAnswer: "The machine did not answer. It is off, busy, or runs an older Loki.",
     waitMs: 10 * 60_000,
   },

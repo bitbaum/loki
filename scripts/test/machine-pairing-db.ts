@@ -21,6 +21,7 @@ async function main(): Promise<void> {
   const q = await import("@/db/queries/machine-pairings");
   const { validateAgentToken } = await import("@/db/queries/agent-tokens");
   const { pairingHash } = await import("@/lib/machines/pairing");
+  const { challengeOf, newDesktopVerifier } = await import("@/lib/machines/desktop-connect");
   const [owner, other] = [randomUUID(), randomUUID()];
   await db.insert(users).values([owner, other].map((id) => ({ id, email: `${id}@example.test` })));
   try {
@@ -45,6 +46,30 @@ async function main(): Promise<void> {
       .where(eq(machinePairings.codeHash, pairingHash(late.code)));
     assert.deepEqual(await q.claimPairing(late.secret), { state: "over" }, "too late is too late");
     assert.deepEqual(await q.claimPairing(late.code), { state: "over" }, "a code is no secret");
+
+    // Loki Desktop, by one yes in the browser (lib/machines/desktop-connect).
+    const verifier = newDesktopVerifier();
+    const grant = await q.grantDesktop(challengeOf(verifier), "laptop", owner);
+    assert.ok(grant);
+    assert.equal(await q.grantDesktop(challengeOf(verifier), "laptop", other), null, "one yes");
+    assert.equal(await q.claimDesktop(grant, newDesktopVerifier()), null, "only its own secret");
+    assert.equal(await q.takeWindowCode(grant), null, "a grant signs no window in");
+    const twice = await Promise.all([
+      q.claimDesktop(grant, verifier),
+      q.claimDesktop(grant, verifier),
+    ]);
+    const got = twice.flatMap((r) => (r ? [r] : []));
+    assert.equal(got.length, 1, "collected once");
+    assert.equal((await validateAgentToken(got[0]!.token))?.userId, owner);
+    assert.equal(await q.takeWindowCode(got[0]!.window), owner);
+    assert.equal(await q.takeWindowCode(got[0]!.window), null, "the window signs in once");
+    const slow = newDesktopVerifier();
+    const old = await q.grantDesktop(challengeOf(slow), "laptop", owner);
+    await db
+      .update(machinePairings)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(machinePairings.codeHash, pairingHash(old!)));
+    assert.equal(await q.claimDesktop(old!, slow), null, "too late is too late");
   } finally {
     await db.delete(users).where(inArray(users.id, [owner, other]));
   }

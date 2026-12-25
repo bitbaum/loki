@@ -21,6 +21,7 @@ import type { Status } from "@/lib/status/model";
 import { workNow } from "@/lib/status/work-now";
 import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
+import { IsThatEverything } from "./IsThatEverything";
 import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
 import { ServerTile } from "@/components/compute/machine/ServerTile";
@@ -48,7 +49,7 @@ export function ComputePage() {
     emailOptIn?: boolean;
     advice?: string | null;
   }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
-  const [adding, setAdding] = useState<"any" | "key" | "code" | null>(
+  const [adding, setAdding] = useState<"any" | "key" | "code" | "server" | null>(
     // A machine that shows a code sends its person here.
     params.get("add") === "code" ? "code" : null,
   );
@@ -84,6 +85,7 @@ export function ComputePage() {
       machines={[view?.computer, ...others].flatMap((m) => (m ? [m] : []))}
       keyFirst={adding === "key"}
       codeFirst={adding === "code"}
+      serverFirst={adding === "server"}
       onServersChange={refetch}
       onClose={() => setAdding(null)}
     />
@@ -242,6 +244,11 @@ export function ComputePage() {
                   </div>
                 )}
               </section>
+
+              <IsThatEverything
+                view={view}
+                onAdd={(what) => setAdding(what === "server" ? "server" : "any")}
+              />
 
               <SharedWithMe openShare={params.get("shared")} />
 

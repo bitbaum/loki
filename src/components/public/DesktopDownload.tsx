@@ -1,78 +1,25 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Copy, ExternalLink, Smartphone } from "lucide-react";
 import { DESKTOP_DOWNLOAD, type DesktopDownloadPlatform } from "@/config/marketing-content";
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
+import { InstallLine } from "@/components/compute/machine/GetLokiHere";
+import { useClientPlatform } from "@/lib/client-platform";
 import { useClipboard } from "@/hooks/use-clipboard";
 import { APP_NAME, APP_URL } from "@/config/brand";
 
 type PlatformId = DesktopDownloadPlatform["id"];
 
-/** True on phones and tablets. Checked BEFORE the desktop OS sniffing below,
- *  because that sniffing gets mobile catastrophically wrong: an Android UA
- *  contains "linux" (so a phone was offered an 80 MB .deb) and an iPhone UA
- *  contains "like Mac OS X" (so an iPhone was offered an Apple Silicon .dmg).
- *  Neither device can open either file. */
-function isHandheld(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  if (/Android|iPhone|iPod|IEMobile|Opera Mini|Mobile/i.test(ua)) return true;
-  // iPadOS 13+ reports a desktop Safari UA; the touch-point count is what
-  // still gives it away.
-  if (/iPad/i.test(ua)) return true;
-  return /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1;
-}
-
-function detectPlatformId(): PlatformId {
-  if (typeof navigator === "undefined") return DESKTOP_DOWNLOAD.platforms[0].id;
-  const ua = navigator.userAgent.toLowerCase();
-  const platform = navigator.platform?.toLowerCase() || "";
-  if (platform.includes("win") || ua.includes("windows")) return "win";
-  if (ua.includes("android")) return "linux";
-  if (platform.includes("mac") || ua.includes("mac")) return "mac";
-  if (platform.includes("linux") || ua.includes("linux")) return "linux";
-  return DESKTOP_DOWNLOAD.platforms[0].id;
-}
-
-type Detected = { platformId: PlatformId; handheld: boolean };
-
-function subscribePlatform(onStoreChange: () => void) {
-  const timer = window.setTimeout(onStoreChange, 0);
-  return () => window.clearTimeout(timer);
-}
-
-let clientDetected: Detected | null = null;
-function getClientDetected(): Detected {
-  // Cached so useSyncExternalStore sees a stable reference; recomputing built
-  // a new object on every render and looped.
-  clientDetected ??= { platformId: detectPlatformId(), handheld: isHandheld() };
-  return clientDetected;
-}
-
-const SERVER_DETECTED: Detected = {
-  // Server snapshot: pick the one that's actually ready so non-interactive
-  // crawlers and the initial paint surface a real link, not a "coming soon"
-  // panel that depends on the user's UA.
-  platformId:
-    DESKTOP_DOWNLOAD.platforms.find((p) => p.status === "ready")?.id ??
-    DESKTOP_DOWNLOAD.platforms[0].id,
-  handheld: false,
-};
-
-function getServerDetected(): Detected {
-  return SERVER_DETECTED;
-}
-
 export function DesktopDownload({ start }: { start: { label: string; href: string } }) {
-  const detected = useSyncExternalStore(subscribePlatform, getClientDetected, getServerDetected);
+  const detected = useClientPlatform();
   const [selectedPlatformId, setSelectedPlatformId] = useState<PlatformId | null>(null);
   // A handheld visitor gets the handoff panel instead of install instructions
   // they cannot follow — until they ask for them explicitly.
   const [installShown, setInstallShown] = useState(false);
   const showInstall = !detected.handheld || installShown;
-  const activePlatformId = selectedPlatformId ?? detected.platformId;
+  const activePlatformId = selectedPlatformId ?? detected.system;
   // Typed through the union contract, not the current data: with every
   // platform shipping today the inferred literal is just "ready", which would
   // make the coming-soon branch unreachable and delete a UI state we still
@@ -249,7 +196,7 @@ function ReadyPlatformPanel({
 
       <div className="ui-public-download-command">
         <span>{platform.afterDownload}</span>
-        <CopyableCommand command={platform.command} />
+        <InstallLine platform={platform} />
       </div>
     </div>
   );

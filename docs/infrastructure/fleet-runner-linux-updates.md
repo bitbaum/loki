@@ -21,6 +21,14 @@ Check on it with `systemctl --user list-timers fleet-runner-update.timer` and
 `journalctl --user -u fleet-runner-update.service`. Every run says what it did,
 including "already current — nothing to do".
 
+## From 0.8.99: one press, from anywhere
+
+A `.deb` install updates itself through the system's password window (`pkexec`),
+started by the banner in the app or by **Compute → the computer → Update**
+(`desktop/src/main/app-update.ts`, `src/lib/machines/app-update.ts`). An AppImage
+and Windows need no password. What follows is about the extracted install this
+script makes, which the app reports as "its own system updates it".
+
 ## Why the in-app updater is not enough on Linux
 
 Loki Desktop bundles electron-updater (`desktop/src/main/index.ts`). It works —

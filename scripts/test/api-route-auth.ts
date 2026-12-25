@@ -108,6 +108,8 @@ const PUBLIC: Record<string, string> = {
     "A machine asks to be added, before it has any account. It gets a short code to show and a secret; neither opens anything until a signed-in person types the code at agent-tokens/pair and says yes. Rate-limited per address; stores a name and two hashes for a day.",
   "agent/pair/claim":
     "The machine that asked collects its token, once, after that yes. Its 256-bit secret from agent/pair is the credential, compared by hash; ten minutes, one use, rate-limited.",
+  "agent/pair/desktop":
+    "Loki Desktop collects its token after its person said yes in the browser. The grant that yes made and Loki Desktop's own 256-bit secret are the credential, both compared by hash; two minutes, one use, rate-limited.",
   // — Sign-in and account recovery. Public by definition: the caller has no
   //   session yet, which is the entire reason they are here.
   "auth/[...nextauth]": "NextAuth's own handler — owns the session it would otherwise check",

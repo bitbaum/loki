@@ -34,6 +34,24 @@ const CACHES = [
   ".cache/go-build",
   ".npm/_cacache",
 ];
+/** The same where macOS and Windows keep them. */
+const MAC_CACHES = ["Library/Caches/pnpm", "Library/Caches/pip", "Library/Caches/Yarn", "Library/Caches/go-build"];
+const WINDOWS_CACHES = ["npm-cache", "pnpm-cache", "pip/Cache", "Yarn/Cache", "go-build"];
+
+/** Every cache folder that may go, by name: nothing else in a cache folder is touched. */
+export function cacheFolders(home: string, system: NodeJS.Platform = process.platform): string[] {
+  const at = (root: string, names: string[]) => names.map((n) => path.join(root, n));
+  if (system === "win32") return at(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), WINDOWS_CACHES);
+  return at(home, system === "darwin" ? [...CACHES, ...MAC_CACHES] : CACHES);
+}
+
+/** The person's own trash. macOS keeps other programs out of it, Windows has no such folder. */
+const trashFolder = (home: string) => path.join(home, ".local", "share", "Trash");
+
+/** The rules read paths as "/a/b"; Windows writes "C:\\a\\b". */
+const plain = (p: string): string =>
+  p && process.platform === "win32" ? `/${p.replace(/\\/g, "/")}` : p;
+
 /** Build output, and the ignored names git may show that a build makes again. */
 const BUILD_DIRS = [".next", ".turbo"];
 const REGENERABLE =
@@ -107,10 +125,51 @@ const within = (child: string, parent: string) =>
   child === parent || child.startsWith(`${parent}${path.sep}`);
 
 async function sizeOf(dir: string): Promise<number | null> {
+  if (process.platform === "win32") return walkedSize(dir);
   const r = await run("du", ["-sk", dir], 120_000);
   // du says what it could read and exits 1 on the rest: then it is not known.
   const kb = r.ok ? Number.parseInt(r.stdout, 10) : NaN;
   return Number.isFinite(kb) ? kb * 1024 : null;
+}
+
+/** Where there is no du: every file, links not followed. Null when something could not be read. */
+export async function walkedSize(dir: string): Promise<number | null> {
+  let bytes = 0;
+  const folders = [dir];
+  try {
+    for (let at = folders.pop(); at !== undefined; at = folders.pop()) {
+      for (const entry of await fs.promises.readdir(at, { withFileTypes: true })) {
+        const full = path.join(at, entry.name);
+        if (entry.isDirectory()) folders.push(full);
+        else if (entry.isFile()) bytes += (await fs.promises.lstat(full)).size;
+      }
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+/** What fills this home folder: shown, never offered. Only a person's own computer is asked. */
+export async function largestFolders(home: string): Promise<Array<{ path: string; bytes: number }>> {
+  if (process.platform === "win32") return [];
+  // Some folders cannot be read, and du then exits 1; what it did read counts.
+  const { stdout } = await run("du", ["-xk", "-d", "2", home], 120_000);
+  const all = stdout.split("\n").flatMap((line) => {
+    const [kb, at] = line.split("\t");
+    const bytes = Number.parseInt(kb ?? "", 10) * 1024;
+    return at && at !== home && bytes >= 1e9 ? [{ path: at, bytes }] : [];
+  });
+  // A folder stands for what is in it, unless one folder inside is most of it.
+  const inside = (parent: string) => all.filter((f) => path.dirname(f.path) === parent);
+  return all
+    .filter((f) => !inside(f.path).some((c) => c.bytes > f.bytes * 0.8))
+    .filter((f) => {
+      const parent = all.find((p) => p.path === path.dirname(f.path));
+      return !parent || f.bytes > parent.bytes * 0.8;
+    })
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 8);
 }
 
 const usedBy = (dir: string, inUse: InUse): boolean | undefined =>
@@ -149,7 +208,7 @@ async function worktreeFacts(dir: string, inUse: InUse): Promise<CleanupCandidat
     id: idOf("worktree", dir),
     kind: "worktree",
     path: dir,
-    realPath: real(dir) ?? "",
+    realPath: plain(real(dir) ?? ""),
     bytes: 0,
     lastUsedAt: isoOf(
       Math.max(changed(dir), committed, own ? changed(path.join(own, "index")) : 0),
@@ -162,7 +221,7 @@ async function worktreeFacts(dir: string, inUse: InUse): Promise<CleanupCandidat
 }
 
 function folderFacts(
-  kind: "cache" | "build-output",
+  kind: "cache" | "build-output" | "trash",
   dir: string,
   bound: boolean | undefined,
 ): CleanupCandidate {
@@ -170,7 +229,7 @@ function folderFacts(
     id: idOf(kind, dir),
     kind,
     path: dir,
-    realPath: real(dir) ?? "",
+    realPath: plain(real(dir) ?? ""),
     bytes: 0,
     lastUsedAt: isoOf(Math.max(changed(dir), ...list(dir).map((n) => changed(path.join(dir, n))))),
     boundToSession: bound,
@@ -251,19 +310,37 @@ async function podmanFacts(): Promise<CleanupCandidate[]> {
   return out;
 }
 
+/** An allowed folder as the rules read it. */
+const rootOf = (folder: string): string => plain(real(folder) ?? folder);
+/** One allowed by its own name. When it is itself a link it is not followed:
+ *  where it leads was never allowed. */
+const namedRoot = (folder: string): string => {
+  const parent = real(path.dirname(folder));
+  return plain(parent ? path.join(parent, path.basename(folder)) : folder);
+};
+
 export function rulesFor(kind: CleanupCandidate["kind"], places: CleanupPlaces): CleanupRules {
+  const own = places.personalComputer;
+  // On a person's own computer each cache is allowed by its full name.
+  const byName =
+    kind === "cache" ? cacheFolders(places.home) : kind === "trash" ? [trashFolder(places.home)] : [];
+  const named = own ? byName.map(namedRoot) : [];
   const roots: Record<CleanupCandidate["kind"], string[]> = {
     worktree: [places.worktrees],
-    cache: [path.join(places.home, ".cache"), path.join(places.home, ".npm")],
+    cache: own ? [] : [path.join(places.home, ".cache"), path.join(places.home, ".npm")],
+    trash: [],
     "build-output": [places.worktrees, ...(places.devRoot ? [places.devRoot] : [])],
     container: [],
     "lane-image": [],
   };
   return {
-    allowedRoots: roots[kind].map((r) => real(r) ?? r),
+    allowedRoots: [...roots[kind].map(rootOf), ...named],
     ...CLEANUP_DEFAULTS,
     personalComputer: places.personalComputer,
-    lokiFolders: [path.join(places.home, ".loki"), places.worktrees].map((r) => real(r) ?? r),
+    lokiFolders: [
+      ...[path.join(places.home, ".loki"), places.worktrees].map(rootOf),
+      ...named,
+    ],
   };
 }
 
@@ -277,6 +354,7 @@ async function readAgain(
   }
   if (!fs.existsSync(c.path)) return null;
   if (c.kind === "worktree") return worktreeFacts(c.path, inUse);
+  if (c.kind === "trash") return folderFacts("trash", c.path, usedBy(c.path, inUse));
   const bound =
     c.kind === "cache"
       ? inUse.folders === null
@@ -326,10 +404,13 @@ export async function cleanupCandidates(
       found.push(folderFacts("build-output", dir, usedBy(real(folder) ?? folder, inUse)));
     }
   }
-  for (const name of CACHES) {
-    const dir = path.join(places.home, name);
+  for (const dir of cacheFolders(places.home)) {
     if (!fs.existsSync(dir)) continue;
     found.push(folderFacts("cache", dir, inUse.folders === null ? undefined : inUse.working));
+  }
+  const trash = trashFolder(places.home);
+  if (places.personalComputer && list(path.join(trash, "files")).length > 0) {
+    found.push(folderFacts("trash", trash, usedBy(trash, inUse)));
   }
   if (places.podman) found.push(...(await podmanFacts()));
   // Shown with its size, never offered: a person decides about backups.
@@ -356,7 +437,8 @@ export async function planCleanup(
 ): Promise<CleanupPlan> {
   const found = await cleanupCandidates(places, inUse, clock());
   lastPlan = buildCleanupPlan(found, (c) => rulesFor(c.kind, places), clock());
-  return lastPlan;
+  if (!places.personalComputer) return lastPlan;
+  return { ...lastPlan, largest: await largestFolders(places.home) };
 }
 
 function freeBytes(home: string): number | null {

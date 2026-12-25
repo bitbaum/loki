@@ -69,7 +69,7 @@ for (const f of files)
   assert.doesNotMatch(fs.readFileSync(f, "utf8"), /github\.com\/bitbaum\/loki-releases/, f);
 assert.match(
   fs.readFileSync("desktop/src/main/index.ts", "utf8"),
-  /provider: 'generic',\s*url: 'https:\/\/loki\.orangecat\.ch\/download\/desktop'/,
+  /startUpdates\(\{ feed: `\$\{APP_URL\}\/download\/desktop`/,
 );
 
 console.log("✓ desktop-releases: served from Loki, safe names only, upgrade-only, no GitHub links");

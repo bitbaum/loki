@@ -30,6 +30,7 @@ import Link from "next/link";
 import type { SignInMethods } from "@bitbaum/accountkit/auth";
 import { LokiSignIn } from "@/components/auth/AccountKitAuth";
 import { DEFAULT_AUTH_LABELS as L } from "@bitbaum/accountkit/auth/react";
+import { DesktopSignIn } from "@/components/desktop/DesktopSignIn";
 import { signInSucceeded } from "@/lib/auth/sign-in-result";
 
 type Mode = "email" | "owner";
@@ -185,166 +186,170 @@ function FormInner({
         </p>
       ) : null}
 
-      {/* Mode tabs — only show owner key tab when LOCAL_AUTH_PASSWORD is configured */}
-      {localAuthEnabled && (
-        <AuthModeTabs
-          tabs={[
-            { id: "email", label: "Email" },
-            { id: "owner", label: "Owner key" },
-          ]}
-          active={mode}
-          onChange={(id) => switchMode(id as Mode)}
-        />
-      )}
-
-      {mode === "email" && accountKit ? (
-        <AuthCard>
-          <LokiSignIn
-            methods={accountKit}
-            next={safeCallback}
-            signUpHref={newHere.href}
-            signUpLabel={newHere.label}
-            initialError={Boolean(urlError)}
+      <DesktopSignIn>
+        {/* Mode tabs — only show owner key tab when LOCAL_AUTH_PASSWORD is configured */}
+        {localAuthEnabled && (
+          <AuthModeTabs
+            tabs={[
+              { id: "email", label: "Email" },
+              { id: "owner", label: "Owner key" },
+            ]}
+            active={mode}
+            onChange={(id) => switchMode(id as Mode)}
           />
-        </AuthCard>
-      ) : mode === "email" && twoFactor ? (
-        <AuthCard>
-          <TwoFactorStep
-            onSignedIn={signedIn}
-            onBack={() => {
-              setTwoFactor(false);
-              setPassword("");
-            }}
-          />
-        </AuthCard>
-      ) : mode === "email" ? (
-        <AuthCard>
-          {hasAnyOAuth(oauthFlags) && (
-            <div className="space-y-2">
-              <OAuthButtons flags={oauthFlags} callbackUrl={safeCallback} />
-            </div>
-          )}
-          {hasAnyOAuth(oauthFlags) && <AuthDivider label={L.orEmail} />}
+        )}
 
-          <form
-            onSubmit={
-              magicLinkEnabled && !otherWays ? (e) => e.preventDefault() : handleEmailPassword
-            }
-            className="space-y-3"
-          >
-            <AuthField label={L.email}>
-              <AuthInput
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </AuthField>
-            {magicLinkEnabled && !otherWays ? (
-              <SignInLinkButton
-                email={email}
-                callbackUrl={safeCallback}
-                label="Email me a sign-in link"
-                submits
-              />
-            ) : (
-              <>
-                <AuthField label={L.password} htmlFor="password">
-                  <AuthInput
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Your password"
-                    autoComplete="current-password"
-                    required
-                  />
-                </AuthField>
-                {error && (
-                  <p role="alert" className="ui-error">
-                    {error}
-                  </p>
-                )}
-                <AuthSubmitButton loading={loading} label={L.signIn} loadingLabel="Signing in…" />
-                {magicLinkEnabled && <SignInLinkButton email={email} callbackUrl={safeCallback} />}
-                <Link href={ROUTES.FORGOT_PASSWORD} className="ui-auth-secondary-btn">
-                  {L.recovery?.forgot ?? "Forgot your password?"}
-                </Link>
-              </>
-            )}
-            {otherWaysLabel && (
-              <p className="ui-auth-hint">
-                Other ways:{" "}
-                <button
-                  type="button"
-                  className="ui-auth-hint-link"
-                  aria-expanded={otherWays}
-                  onClick={() => setOtherWays((open) => !open)}
-                >
-                  {otherWaysLabel}
-                </button>
-              </p>
-            )}
-            {otherWays && passkeyEnabled && <PasskeyButton onSignedIn={signedIn} />}
-            <p className="ui-auth-hint">
-              {signupsPaused ? "New here?" : L.noAccount}{" "}
-              <Link href={newHere.href} className="ui-auth-hint-link">
-                {newHere.label ?? L.createAccount}
-              </Link>
-            </p>
-          </form>
-        </AuthCard>
-      ) : (
-        <AuthCard>
-          <p className="ui-auth-owner-note">
-            For the person who runs this Loki: the owner password chosen when it was set up.
-          </p>
-          <form onSubmit={handleOwnerPassword} className="space-y-3">
-            <AuthField label="Owner password">
-              <AuthInput
-                id="owner-password"
-                type="password"
-                value={ownerPwd}
-                onChange={(e) => setOwnerPwd(e.target.value)}
-                placeholder="Enter owner password"
-                autoComplete="current-password"
-                autoFocus
-              />
-            </AuthField>
-            {error && (
-              <p role="alert" className="ui-error">
-                {error}
-              </p>
-            )}
-            <AuthSubmitButton
-              loading={loading}
-              disabled={!ownerPwd}
-              label="Sign in as owner →"
-              loadingLabel="Signing in…"
+        {mode === "email" && accountKit ? (
+          <AuthCard>
+            <LokiSignIn
+              methods={accountKit}
+              next={safeCallback}
+              signUpHref={newHere.href}
+              signUpLabel={newHere.label}
+              initialError={Boolean(urlError)}
             />
-          </form>
-        </AuthCard>
-      )}
+          </AuthCard>
+        ) : mode === "email" && twoFactor ? (
+          <AuthCard>
+            <TwoFactorStep
+              onSignedIn={signedIn}
+              onBack={() => {
+                setTwoFactor(false);
+                setPassword("");
+              }}
+            />
+          </AuthCard>
+        ) : mode === "email" ? (
+          <AuthCard>
+            {hasAnyOAuth(oauthFlags) && (
+              <div className="space-y-2">
+                <OAuthButtons flags={oauthFlags} callbackUrl={safeCallback} />
+              </div>
+            )}
+            {hasAnyOAuth(oauthFlags) && <AuthDivider label={L.orEmail} />}
 
-      {/* The demo is the one other way in, so it is one secondary button
+            <form
+              onSubmit={
+                magicLinkEnabled && !otherWays ? (e) => e.preventDefault() : handleEmailPassword
+              }
+              className="space-y-3"
+            >
+              <AuthField label={L.email}>
+                <AuthInput
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  required
+                />
+              </AuthField>
+              {magicLinkEnabled && !otherWays ? (
+                <SignInLinkButton
+                  email={email}
+                  callbackUrl={safeCallback}
+                  label="Email me a sign-in link"
+                  submits
+                />
+              ) : (
+                <>
+                  <AuthField label={L.password} htmlFor="password">
+                    <AuthInput
+                      id="password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Your password"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </AuthField>
+                  {error && (
+                    <p role="alert" className="ui-error">
+                      {error}
+                    </p>
+                  )}
+                  <AuthSubmitButton loading={loading} label={L.signIn} loadingLabel="Signing in…" />
+                  {magicLinkEnabled && (
+                    <SignInLinkButton email={email} callbackUrl={safeCallback} />
+                  )}
+                  <Link href={ROUTES.FORGOT_PASSWORD} className="ui-auth-secondary-btn">
+                    {L.recovery?.forgot ?? "Forgot your password?"}
+                  </Link>
+                </>
+              )}
+              {otherWaysLabel && (
+                <p className="ui-auth-hint">
+                  Other ways:{" "}
+                  <button
+                    type="button"
+                    className="ui-auth-hint-link"
+                    aria-expanded={otherWays}
+                    onClick={() => setOtherWays((open) => !open)}
+                  >
+                    {otherWaysLabel}
+                  </button>
+                </p>
+              )}
+              {otherWays && passkeyEnabled && <PasskeyButton onSignedIn={signedIn} />}
+              <p className="ui-auth-hint">
+                {signupsPaused ? "New here?" : L.noAccount}{" "}
+                <Link href={newHere.href} className="ui-auth-hint-link">
+                  {newHere.label ?? L.createAccount}
+                </Link>
+              </p>
+            </form>
+          </AuthCard>
+        ) : (
+          <AuthCard>
+            <p className="ui-auth-owner-note">
+              For the person who runs this Loki: the owner password chosen when it was set up.
+            </p>
+            <form onSubmit={handleOwnerPassword} className="space-y-3">
+              <AuthField label="Owner password">
+                <AuthInput
+                  id="owner-password"
+                  type="password"
+                  value={ownerPwd}
+                  onChange={(e) => setOwnerPwd(e.target.value)}
+                  placeholder="Enter owner password"
+                  autoComplete="current-password"
+                  autoFocus
+                />
+              </AuthField>
+              {error && (
+                <p role="alert" className="ui-error">
+                  {error}
+                </p>
+              )}
+              <AuthSubmitButton
+                loading={loading}
+                disabled={!ownerPwd}
+                label="Sign in as owner →"
+                loadingLabel="Signing in…"
+              />
+            </form>
+          </AuthCard>
+        )}
+
+        {/* The demo is the one other way in, so it is one secondary button
           under the form — not a filled button above it competing with Sign
           in. A visitor from an essay still finds it on the first screen. */}
-      {demoEnabled && mode === "email" && (
-        <div className="ui-auth-demo">
-          <AuthDivider label="or" />
-          <AuthSecondaryButton type="button" onClick={handleDemo} disabled={demoLoading}>
-            {demoLoading ? "Opening the demo…" : "Explore the demo"}
-          </AuthSecondaryButton>
-          {demoError && <p className="ui-error">{demoError}</p>}
-          <p className="ui-auth-demo-note">
-            No account needed. A sample workspace with real history: starting agents and sending
-            messages are switched off. It resets every night.
-          </p>
-        </div>
-      )}
+        {demoEnabled && mode === "email" && (
+          <div className="ui-auth-demo">
+            <AuthDivider label="or" />
+            <AuthSecondaryButton type="button" onClick={handleDemo} disabled={demoLoading}>
+              {demoLoading ? "Opening the demo…" : "Explore the demo"}
+            </AuthSecondaryButton>
+            {demoError && <p className="ui-error">{demoError}</p>}
+            <p className="ui-auth-demo-note">
+              No account needed. A sample workspace with real history: starting agents and sending
+              messages are switched off. It resets every night.
+            </p>
+          </div>
+        )}
+      </DesktopSignIn>
     </AuthPage>
   );
 }

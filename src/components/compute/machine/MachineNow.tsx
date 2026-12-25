@@ -9,6 +9,7 @@ import { WhereFrom } from "@/components/ui/where-from";
 import { MACHINES_COPY } from "@/config/machines";
 import { healCheckDidNotRun, healCheckWords } from "@/lib/heal-check";
 import { FactList } from "./MachineFacts";
+import { UpdateMachine } from "./UpdateMachine";
 
 const C = MACHINES_COPY.profile;
 
@@ -45,6 +46,7 @@ export function MachineNow({
     >
       {!machine.online && <p className="text-sm text-text-secondary">{C.offNow}</p>}
       <MachineCare care={machine.care} />
+      <UpdateMachine machine={machine} />
       <div className="ui-mrow gap-4 p-4 sm:flex-row">
         <ComputeMeter
           label="Disk"
