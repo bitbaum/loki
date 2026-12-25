@@ -99,6 +99,18 @@ class Computer {
     this.opened = path.join(this.home, "opened");
     this.browser = path.join(this.home, "browser");
     fs.writeFileSync(this.browser, `#!/bin/sh\necho "$1" >> '${this.opened}'\n`, { mode: 0o755 });
+    // The default browser of this person's desktop, as the system looks it up.
+    const apps = path.join(this.home, ".local", "share", "applications");
+    fs.mkdirSync(apps, { recursive: true });
+    fs.mkdirSync(path.join(this.home, ".config"), { recursive: true });
+    fs.writeFileSync(
+      path.join(apps, "walk-browser.desktop"),
+      `[Desktop Entry]\nType=Application\nName=Walk\nExec=${this.browser} %u\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n`,
+    );
+    fs.writeFileSync(
+      path.join(this.home, ".config", "mimeapps.list"),
+      "[Default Applications]\nx-scheme-handler/http=walk-browser.desktop\nx-scheme-handler/https=walk-browser.desktop\n",
+    );
   }
   async start(args = []) {
     this.port = ++port;

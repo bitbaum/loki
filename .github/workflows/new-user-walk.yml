@@ -60,6 +60,9 @@ jobs:
         run: |
           psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
           npx drizzle-kit push --force
+          # Somebody runs this Loki already, or the first person becomes its admin.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO users (name, username, email, onboarded_at)
+            VALUES ('Owner', 'owner', 'owner@example.invalid', now())"
           node -e '
             const parts = require("fs").readFileSync("drizzle/0130_accountkit_staging.sql", "utf8").split("--> statement-breakpoint");
             console.log(parts.filter((p) => p.includes("CREATE OR REPLACE FUNCTION")).join(";\n"));
