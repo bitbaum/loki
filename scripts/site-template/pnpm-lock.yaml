@@ -19,20 +19,20 @@ importers:
         specifier: ^1.7.7
         version: 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.6))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-auth@1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.1))(next@16.5.1(@babel/core@7.29.7)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@4.1.12(@types/node@26.6.5)(vite@8.4.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(better-call@1.4.0(zod@4.6.6))(nanostores@1.5.5)
       '@bitbaum/accountkit':
-        specifier: ^0.35.1
-        version: 0.35.1(c9adf69b12365af26012d6b8b8a60163)
+        specifier: ^0.38.0
+        version: 0.38.0(c9adf69b12365af26012d6b8b8a60163)
       '@bitbaum/ai-kit':
-        specifier: ^1.37.1
-        version: 1.37.1(react@19.3.0)
+        specifier: ^1.41.0
+        version: 1.41.0(react@19.3.0)
       '@bitbaum/chatkit':
-        specifier: ^0.50.0
-        version: 0.50.0(react@19.3.0)
+        specifier: ^0.57.0
+        version: 0.57.0(react@19.3.0)
       '@bitbaum/design-tokens':
-        specifier: ^1.9.1
-        version: 1.9.1
+        specifier: ^1.9.2
+        version: 1.9.2
       '@bitbaum/langkit':
-        specifier: ^0.2.0
-        version: 0.2.0(@types/react@19.3.0)(react@19.3.0)
+        specifier: ^0.3.0
+        version: 0.3.0(@types/react@19.3.0)(react@19.3.0)
       '@bitbaum/mail-kit':
         specifier: ^0.4.1
         version: 0.4.1
@@ -269,8 +269,8 @@ packages:
   '@better-fetch/fetch@1.3.2':
     resolution: {integrity: sha512-Gs7n99b5tqUC6cQAPbV0uED3IraHB6xQbHLQ/C3l7ZFafHScOx9pQ+DYmP5blbLFShVWLqxNUlI9wi4xU/X+ow==}
 
-  '@bitbaum/accountkit@0.35.1':
-    resolution: {integrity: sha512-bu68yRRW3OrqqzRjHyMUQNPdqW02PNxypInRjHdGEqw9sgzreGe7FaIxBgjM3+dataj0lGWQgcwKnCghZlw8Kw==}
+  '@bitbaum/accountkit@0.38.0':
+    resolution: {integrity: sha512-We5/2HPI/EtpYjXkbq5GbVOxhn390zRgoQsLqMkNl4zR1ZMd5OeqG37CSFDH6W5fD1szWvbuL/V4cwHeWv4AiQ==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -292,8 +292,8 @@ packages:
       next:
         optional: true
 
-  '@bitbaum/ai-kit@1.37.1':
-    resolution: {integrity: sha512-7AG8FDPGmdn0xJvha7P+ViQSF5praZI2RLF4B0b3WYalI8wyI4n1ukocu/0BYVax2Z1ecaYO39Zo387+Kig/bg==}
+  '@bitbaum/ai-kit@1.41.0':
+    resolution: {integrity: sha512-c6ZKJ3VZjvv0FfGR8DzGUgIbqH2GCAvNGOtl5RysgsCc7DaO6B+/IZqk+1F7mYCIAJWEegLN1dX9BbNGa3Up/g==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -302,20 +302,20 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/chatkit@0.50.0':
-    resolution: {integrity: sha512-OM+ThPcvjcRykAdDpbOi9YIFSYS8FyXRh+pH0Z/ippF5s89eQQUc2P8f/TOmQqwcNG+Uvk6xasakSKHQOVzi3A==}
+  '@bitbaum/chatkit@0.57.0':
+    resolution: {integrity: sha512-uEtANdHO3vk6wsCHdaLHJNLzAcHSeqK5EheXXrlbAJi7JITcXjKt4wOMs81/aLRw9HnXUX5toVY9LPQrKRJtag==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/design-tokens@1.9.1':
-    resolution: {integrity: sha512-A+75hdBQG2os6uo9WQBJ6pY2PhBQNQIH2VvJZe3Gbj/R6/Lb1JXDoFyJwMrsmDlzaoZGC5orzx5s63UYrj6vFQ==}
+  '@bitbaum/design-tokens@1.9.2':
+    resolution: {integrity: sha512-RXyHz/WYGj5oyFwHfyFEAvrFir/0MX1UL1ADDEQpDNxzORoM/V6i6pRJFklGMfHYmBfLWMU2goXayapo/0m76A==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@bitbaum/langkit@0.2.0':
-    resolution: {integrity: sha512-g6oxTuwYt6FK4nclBZF/mddmhPUwbt3O7TlHA12tnFyYKdccaNba6Rsx3oGYuY1+VQlw8oz0mrY4bijcNluvhg==}
+  '@bitbaum/langkit@0.3.0':
+    resolution: {integrity: sha512-Pn7lMz+nTrom6dUL4ZSONGPcIgk7Rwl1Ntz7J5iF1wfbFeEOam8gNtJWOn5mPtlRa7RK6kKTnwYPsEr7fZcxbQ==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -735,17 +735,11 @@ packages:
   '@formatjs/icu-messageformat-parser@3.5.18':
     resolution: {integrity: sha512-wX1efcL8d7K5QapOTRsP/OLTA/kpwe4LwqWyNxDNg5iRs8i9jJbCyxB5P8jc4KOW5oiLzz2DJr+BRY5xMV9+bA==}
 
-  '@formatjs/icu-messageformat-parser@3.5.21':
-    resolution: {integrity: sha512-Vnl7IOSyMRaP4Pjv48etkT2nlcIwzh4QWIa3hewzGlZZPBbft+TbMir4MijpDViOLN/1hvkGC10oYMuilsG+fw==}
-
   '@formatjs/icu-messageformat-parser@3.5.23':
     resolution: {integrity: sha512-iB1fYfhtSGd8uH9A8b1m01Ujcv6QtQnJasefP3jPApmz72L/zNipzf3BdoinTMd1xuviVChjUJWL60iTwjUQ+w==}
 
   '@formatjs/icu-skeleton-parser@2.1.11':
     resolution: {integrity: sha512-j8cUmOJzVgkHuS0QiQ6ga76UIoLOFSAMWhs7aZJztH3aAdCOAE6vpC8KVvFB4cU10ON0y2/5oOVmPJ43s2lTwA==}
-
-  '@formatjs/icu-skeleton-parser@2.1.12':
-    resolution: {integrity: sha512-ca7tZMLpfHX3sUD7hP6gE/qr6Iq89EDd3ZLeRhbsB7r0UD55DGJq+tmFLzrGrnx5StahUevQmQQVtbDRHsfDHA==}
 
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
@@ -3982,7 +3976,7 @@ snapshots:
 
   '@better-fetch/fetch@1.3.2': {}
 
-  '@bitbaum/accountkit@0.35.1(c9adf69b12365af26012d6b8b8a60163)':
+  '@bitbaum/accountkit@0.38.0(c9adf69b12365af26012d6b8b8a60163)':
     dependencies:
       '@noble/curves': 2.4.0
       '@scure/base': 2.4.0
@@ -3997,7 +3991,7 @@ snapshots:
       drizzle-orm: 0.45.4(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.1)
       next: 16.5.1(@babel/core@7.29.7)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
 
-  '@bitbaum/ai-kit@1.37.1(react@19.3.0)':
+  '@bitbaum/ai-kit@1.41.0(react@19.3.0)':
     dependencies:
       '@mozilla/readability': 0.6.0
       ai-forms: 0.1.3(react@19.3.0)
@@ -4007,15 +4001,15 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/chatkit@0.50.0(react@19.3.0)':
+  '@bitbaum/chatkit@0.57.0(react@19.3.0)':
     dependencies:
       '@bitbaum/threadkit': 0.1.3
       pdfjs-dist: 6.4.299
       react: 19.3.0
 
-  '@bitbaum/design-tokens@1.9.1': {}
+  '@bitbaum/design-tokens@1.9.2': {}
 
-  '@bitbaum/langkit@0.2.0(@types/react@19.3.0)(react@19.3.0)':
+  '@bitbaum/langkit@0.3.0(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
       use-intl: 4.15.1(@types/react@19.3.0)(react@19.3.0)
@@ -4286,17 +4280,11 @@ snapshots:
     dependencies:
       '@formatjs/icu-skeleton-parser': 2.1.11
 
-  '@formatjs/icu-messageformat-parser@3.5.21':
-    dependencies:
-      '@formatjs/icu-skeleton-parser': 2.1.12
-
   '@formatjs/icu-messageformat-parser@3.5.23':
     dependencies:
       '@formatjs/icu-skeleton-parser': 2.1.13
 
   '@formatjs/icu-skeleton-parser@2.1.11': {}
-
-  '@formatjs/icu-skeleton-parser@2.1.12': {}
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
@@ -6125,11 +6113,11 @@ snapshots:
 
   icu-minify@4.14.9:
     dependencies:
-      '@formatjs/icu-messageformat-parser': 3.5.21
+      '@formatjs/icu-messageformat-parser': 3.5.23
 
   icu-minify@4.15.3:
     dependencies:
-      '@formatjs/icu-messageformat-parser': 3.5.21
+      '@formatjs/icu-messageformat-parser': 3.5.23
 
   ignore@5.3.2: {}
 
