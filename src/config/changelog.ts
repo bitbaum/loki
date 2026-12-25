@@ -36,6 +36,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "Say no in the browser and Loki Desktop hears it at once, instead of waiting for a yes.",
     ],
     breaking: [],
+    notes: "",
   },
   {
     version: "0.8.99",
