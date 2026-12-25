@@ -99,7 +99,7 @@ async function updateNow(anyway: boolean): Promise<UpdateStep> {
   if (busy > 0) return { answer: { state: 'busy', working: busy } }
   return {
     answer: { state: how.password ? 'password' : 'installing', version },
-    then: () => setTimeout(() => void installUpdate(), ANSWER_FIRST_MS),
+    install: () => setTimeout(() => void installUpdate(), ANSWER_FIRST_MS),
   }
 }
 

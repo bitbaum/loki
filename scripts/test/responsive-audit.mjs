@@ -162,6 +162,8 @@ const PAGES = [
   // rendered form, not a redirect.
   "/inbox/sent",
   "/unlock",
+  // As Loki Desktop opens it in the browser.
+  "/add-computer?port=40000&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&challenge=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&name=Laptop",
   "/terminal",
   "/compute",
   "/prompts",

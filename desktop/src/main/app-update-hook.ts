@@ -5,8 +5,9 @@
  */
 import type { UpdateAnswer } from '@/lib/machines/app-update'
 
-/** The answer goes to Loki first; `then` installs, and ends this app. */
-export type UpdateStep = { answer: UpdateAnswer; then?: () => void }
+/** The answer goes to Loki first; `install` ends this app. (Not named
+ *  `then`: a promise would call it.) */
+export type UpdateStep = { answer: UpdateAnswer; install?: () => void }
 type Updater = (anyway: boolean) => Promise<UpdateStep>
 
 let updater: Updater | null = null

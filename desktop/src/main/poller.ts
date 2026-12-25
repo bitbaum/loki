@@ -1242,7 +1242,7 @@ async function handleCommand(
         void updateApp(validation.command.payload.anyway)
           .then(async (step) => {
             await ackCommand(base, token, command, { ok: true, text: JSON.stringify(step.answer) })
-            step.then?.()
+            step.install?.()
           })
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The update failed' }),

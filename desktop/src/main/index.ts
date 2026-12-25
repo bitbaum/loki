@@ -13,7 +13,7 @@ import { execFileSync, execSync } from 'child_process'
 import { homedir, hostname } from 'os'
 import { APP_URL } from '@/config/brand'
 import { ROUTES } from '@/config/auth'
-import { DESKTOP_WINDOW_PATH } from '@/lib/machines/desktop-connect'
+import { DESKTOP_WINDOW_URL } from '@/lib/machines/desktop-connect'
 import { friendlyName } from '@/lib/machines/profile'
 import { machineProfile } from './machine-profile'
 import {
@@ -777,7 +777,7 @@ function createWindow(): void {
     // The page that said yes told them so; the tray menu switches it off.
     setStartAtLogin(true)
     tray?.setContextMenu(buildTrayMenu())
-    const page = new URL(`/api/auth${DESKTOP_WINDOW_PATH}`, WEB_SHELL_URL)
+    const page = new URL(DESKTOP_WINDOW_URL, WEB_SHELL_URL)
     page.searchParams.set('code', answer.window)
     showMainWindow()
     mainWindow?.loadURL(page.toString()).catch(() => {})

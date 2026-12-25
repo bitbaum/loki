@@ -23,6 +23,8 @@ export const DESKTOP_WAIT_MS = 15 * 60_000;
 export const ADD_COMPUTER_PATH = "/add-computer";
 /** The AccountKit endpoint that signs the window in, under /api/auth. */
 export const DESKTOP_WINDOW_PATH = "/loki/desktop-window";
+/** The same, as the window opens it. */
+export const DESKTOP_WINDOW_URL = "/api/auth/loki/desktop-window";
 
 const secret = (prefix: string) => `${prefix}_${randomBytes(32).toString("hex")}`;
 export const newDesktopGrant = () => secret("desk");

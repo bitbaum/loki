@@ -10,6 +10,7 @@
 export const APP_ADDRESSES: readonly string[] = [
   "a",
   "activity",
+  "add-computer",
   "admin",
   "api",
   "atlas",

@@ -8,6 +8,8 @@ import {
   CHALLENGE_RE,
   DESKTOP_GRANT_RE,
   DESKTOP_VERIFIER_RE,
+  DESKTOP_WINDOW_PATH,
+  DESKTOP_WINDOW_URL,
   WINDOW_CODE_RE,
   challengeOf,
   newDesktopGrant,
@@ -28,6 +30,8 @@ async function main() {
   assert.match(newDesktopVerifier(), DESKTOP_VERIFIER_RE);
   assert.match(newWindowCode(), WINDOW_CODE_RE);
   assert.equal(challengeOf("x"), pairingHash("x"), "the server compares the same hash");
+
+  assert.ok(DESKTOP_WINDOW_URL.endsWith(DESKTOP_WINDOW_PATH));
 
   const good = { port: "40000", state: "a".repeat(32), challenge: "b".repeat(64), name: "desk" };
   assert.equal(readConnectAsk(good)?.port, 40000);
