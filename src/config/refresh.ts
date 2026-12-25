@@ -18,6 +18,10 @@ export const REFRESH_CADENCE = {
   today: 60_000,
   memory: 60_000,
   projects: 60_000,
+  /** One project's page with a request waiting for its computer… */
+  projectStarting: 5_000,
+  /** …and with an agent working on it. Not at all when nothing is going on. */
+  projectBuilding: 20_000,
   // Client-widget useFetch polls (data changes slowly; endpoint patience stays per-widget)
   weather: 10 * 60_000,
   calendar: 5 * 60_000,

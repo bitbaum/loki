@@ -12,10 +12,11 @@ import {
   newConnectState,
   newDesktopVerifier,
 } from '@/lib/machines/desktop-connect'
-import { DESKTOP_RETURN_PATH } from '@/lib/machines/desktop-return'
+import { DESKTOP_REFUSED, DESKTOP_RETURN_PATH } from '@/lib/machines/desktop-return'
 
 export type ConnectAnswer = { ok: true; token: string; window: string } | { ok: false; error: string }
 
+const NO = 'You said no in the browser. Nothing was added.'
 const LATE = 'Nobody said yes in time. Try again.'
 let current: { end: (answer: ConnectAnswer) => void } | null = null
 
@@ -54,22 +55,25 @@ export async function connectInBrowser(input: {
         res.writeHead(404, { Connection: 'close' }).end()
         return
       }
+      const grant = at.searchParams.get('grant') ?? ''
+      const no = grant === DESKTOP_REFUSED
       res
         .writeHead(302, {
-          Location: new URL(`${ADD_COMPUTER_PATH}?done=1`, input.base).toString(),
+          Location: new URL(`${ADD_COMPUTER_PATH}?${no ? 'refused' : 'done'}=1`, input.base).toString(),
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',
           Connection: 'close',
         })
         .end()
-      void collect(call, input.base, at.searchParams.get('grant') ?? '', verifier).then(end)
+      if (no) return end({ ok: false, error: NO })
+      void collect(call, input.base, grant, verifier).then(end)
     })
     server.on('error', () => end({ ok: false, error: 'Loki Desktop could not listen for the answer. Try again.' }))
     server.listen(0, '127.0.0.1', () => {
       const address = server?.address()
       if (!address || typeof address === 'string') return end({ ok: false, error: LATE })
       void input.open(
-        connectPage(input.base, { port: address.port, state, challenge: challengeOf(verifier), name: input.name }),
+        connectPage(input.base, { port: address.port, state, challenge: challengeOf(verifier), name: input.name, hearsNo: true }),
       )
     })
   })

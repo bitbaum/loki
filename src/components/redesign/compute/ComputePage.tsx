@@ -25,7 +25,7 @@ import { IsThatEverything } from "./IsThatEverything";
 import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
 import { ServerTile } from "@/components/compute/machine/ServerTile";
-import { machineHref } from "@/components/compute/machine/look";
+import { machineHref } from "@/lib/machines/machine-href";
 import { SharedWithMe } from "./SharedWithMe";
 import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
@@ -60,8 +60,9 @@ export function ComputePage() {
   const raw = offline && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
   const others = view?.others ?? [];
-  const ownServers = others.filter((m) => m.server);
-  const ownComputers = others.filter((m) => !m.server);
+  const own = [view?.computer, ...others].flatMap((m) => (m ? [m] : []));
+  const ownServers = own.filter((m) => m.server);
+  const computers = own.filter((m) => !m.server);
 
   const gpu = view && openGpu ? gpuCardsFor(view).find((card) => card.id === openGpu) : undefined;
 
@@ -140,7 +141,6 @@ export function ComputePage() {
   const empty =
     preview === "empty" ||
     (!view.computer && !view.loki && view.known.length === 0 && rented.length === 0);
-  const computers = [view.computer, ...ownComputers].flatMap((m) => (m ? [m] : []));
   const added = [...computers, ...ownServers].filter((m) => m.about.isNew && m.online);
   const ci = ciForCompute(view.ciJobs ?? []);
   return (

@@ -9263,6 +9263,14 @@
   .ui-home-parts > section {
     @apply min-w-0;
   }
+  /* Two columns in a small window: what stands beside a heading goes under
+     it before the heading breaks. */
+  .ui-home-parts .ui-section-head {
+    @apply flex-wrap;
+  }
+  .ui-home-parts .ui-section-heading {
+    @apply whitespace-nowrap;
+  }
   .ui-home-all {
     @apply lg:col-span-2;
   }

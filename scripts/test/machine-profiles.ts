@@ -403,6 +403,8 @@ assert.deepEqual(runsEndedByRestart([{ ...run, computer: null }], boot), ["r1"])
   assert.equal(isServerMachine({ ...joined, profile: { form: "virtual" } }), true);
   assert.equal(isServerMachine({ ...joined, profile: null }), true, "an older agent does not say");
   assert.equal(isServerMachine({ info: null, profile: null }), false);
+  // Loki Desktop inside a virtual machine: somebody sits at it.
+  assert.equal(isServerMachine({ info: null, profile: { form: "virtual" } }), false);
 }
 
 console.log("machine-profiles: ok");

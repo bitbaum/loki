@@ -3,7 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { MACHINES_COPY } from "@/config/machines";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { cn } from "@/lib/utils";
-import { MachinePicture, machineHref } from "./look";
+import { MachinePicture } from "./look";
+import { machineHref } from "@/lib/machines/machine-href";
 
 const C = MACHINES_COPY.ownServer;
 

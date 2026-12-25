@@ -29,16 +29,19 @@ export function workLine(
       running,
       builderOffline: true,
       lastSeenLabel,
-      ...same("The builder has not reported yet."),
+      ...same("No computer has reported yet."),
     };
   }
   if (!work.machineOn) {
-    const seen = lastSeenLabel ? ` Last heard from ${lastSeenLabel}.` : "";
     return {
       running,
       builderOffline: true,
       lastSeenLabel,
-      ...same(`The builder is offline.${seen}`),
+      ...same(
+        lastSeenLabel
+          ? `No computer is on. Last heard from ${lastSeenLabel}.`
+          : "No computer is connected yet.",
+      ),
     };
   }
   const words = workingWords(work);

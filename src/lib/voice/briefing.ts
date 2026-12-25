@@ -144,7 +144,7 @@ export function composeBriefing(s: FleetSnapshot, opts: { hints?: boolean } = {}
   if (s.waitingForBuilder.length > 0) {
     lines.push(
       sentence(
-        `${count(s.waitingForBuilder.length, "run is", "runs are")} waiting for a runner${whereSaid(
+        `${count(s.waitingForBuilder.length, "run is", "runs are")} waiting for a computer${whereSaid(
           s.waitingForBuilder.map((w) => spoken(w.project)),
         )}.`,
       ),

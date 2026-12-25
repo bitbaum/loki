@@ -59,5 +59,6 @@ export function readConnectAsk(
     state: one("state"),
     challenge: one("challenge"),
     name: pairingName(one("name")),
+    ...(one("hearsNo") === "true" ? { hearsNo: true as const } : {}),
   };
 }

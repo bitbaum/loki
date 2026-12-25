@@ -52,7 +52,8 @@ async function main() {
       window.added=[];
       window.stage={
         ask:()=><AddThisComputer ask={${JSON.stringify(ask)}} account="ana@example.test"/>,
-        done:()=><AddThisComputer done/>,
+        askNew:()=><AddThisComputer ask={${JSON.stringify({ ...ask, hearsNo: true })}}/>,
+        done:()=><AddThisComputer said="done"/>,
         window:()=><AuthPage><AuthHeading title="Sign in"/><DesktopSignIn><p>The forms</p></DesktopSignIn></AuthPage>,
         update:()=><Pad><UpdateMachine machine={v.computer}/><UpdateMachine machine={v.others[0]}/></Pad>,
         everything:()=><Pad><IsThatEverything view={v} onAdd={(w)=>window.added.push(w)}/></Pad>,
@@ -174,10 +175,23 @@ async function main() {
       await page.getByRole("button", { name: "That's everything" }).click();
       await page.getByText("Is that everything?").waitFor({ state: "detached" });
 
+      await stage.mount(page, "ask");
+      await page.getByRole("button", { name: "No", exact: true }).click();
+      await page.getByText("Nothing was added").waitFor();
+      // A Loki Desktop that can hear a no is told: it must not wait for a yes.
+      const refusing = await stage.page(size);
+      await refusing.route(/^http:\/\/127\.0\.0\.1:40123\//, (r) => r.fulfill({ body: "back" }));
+      const told = refusing.waitForRequest(/^http:\/\/127\.0\.0\.1:40123\/added\?/);
+      await stage.mount(refusing, "askNew");
+      await refusing.getByRole("button", { name: "No", exact: true }).click();
+      assert.equal(new URL((await told).url()).searchParams.get("grant"), "no");
+      await refusing.close();
+      await stage.mount(page, "update"); // Another screen between: this one keeps its answer.
+
       // And the yes itself, last: it leaves the page for 127.0.0.1.
       refuse = false;
-      const away = page.waitForRequest(/^http:\/\/127\.0\.0\.1:40123\/added\?/);
       await page.route(/^http:\/\/127\.0\.0\.1:40123\//, (r) => r.fulfill({ body: "back" }));
+      const away = page.waitForRequest(/^http:\/\/127\.0\.0\.1:40123\/added\?/);
       await stage.mount(page, "ask");
       await page.getByRole("button", { name: "Yes, it's mine" }).click();
       const to = new URL((await away).url());

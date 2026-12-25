@@ -64,7 +64,7 @@ export function StartSite({
             value={name}
             maxLength={80}
             onChange={(e) => setName(e.target.value)}
-            className="ui-assist-input w-full text-base"
+            className="ui-input"
             placeholder="Flux"
             disabled={busy}
           />

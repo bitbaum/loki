@@ -83,7 +83,7 @@ export function projectStateSentence(
       }
       return {
         headline: "Queued, starts by itself",
-        detail: `Sent ${ago(status.sinceMs)}. Waiting for a runner to pick it up.`,
+        detail: `Sent ${ago(status.sinceMs)}. Waiting for a computer to pick it up.`,
         tone: "working",
         waitingOnYou: false,
       };

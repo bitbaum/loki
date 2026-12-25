@@ -205,6 +205,19 @@ eq(
   );
 }
 
+// The computer has confirmed the start and not reported since: it is being
+// built, not "waiting for a computer to pick it up" (the new-user walk).
+eq(
+  deriveBuildStatus({
+    state: null,
+    runs: [{ ...run({ startedMinutesAgo: 1 }), payload: { deliveredAt: at(1).toISOString() } }],
+    commits: null,
+    nowMs: NOW,
+  }),
+  { kind: "building", sinceMs: NOW - MINUTE_MS, label: null },
+  "delivered a minute ago → building",
+);
+
 // A request an agent received and then went silent on is "stalled" too, but it
 // is not "nobody picked it up" — Watch says the agent went quiet.
 eq(

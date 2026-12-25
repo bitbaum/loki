@@ -17,6 +17,8 @@
  */
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { AutoRefresh } from "@/components/shared/AutoRefresh";
+import { REFRESH_CADENCE } from "@/config/refresh";
 import type { BuildStatus } from "@/lib/project-build-status";
 import { projectStateSentence } from "@/lib/project-state-sentence";
 import { MakeItHappenButton } from "./ProjectActionButtons";
@@ -106,6 +108,16 @@ export function ProjectBuildStatus({
     // No box and no "Current work" label above it (design reset rules 2 and
     // 3): the sentence IS the state, with its dot, on the page itself.
     <section className="ui-project-current-work" aria-labelledby="project-build-status-title">
+      {/* Somebody who has just pressed Build it watches this line. */}
+      {(status.kind === "queued" || status.kind === "building") && (
+        <AutoRefresh
+          intervalMs={
+            status.kind === "queued"
+              ? REFRESH_CADENCE.projectStarting
+              : REFRESH_CADENCE.projectBuilding
+          }
+        />
+      )}
       <div className="min-w-0">
         <h2 id="project-build-status-title" className="ui-project-now-headline">
           <span className={`ui-dot ${tone} ui-project-now-dot`} aria-hidden="true" />

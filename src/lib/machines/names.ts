@@ -46,7 +46,9 @@ export const isServerRow = (row: Pick<NamedRow, "info">): boolean =>
 export function isServerMachine(row: Pick<NamedRow, "info" | "profile">): boolean {
   const form = row.profile?.form;
   if (form === "laptop" || form === "desktop") return false;
-  return isServerRow(row) || form === "server" || form === "virtual";
+  // A virtual machine is one when it joined as one: with Loki Desktop open in
+  // it, somebody sits at it.
+  return isServerRow(row) || form === "server";
 }
 
 /** The other machine that already has this name, if any: a chosen name is one machine's. */

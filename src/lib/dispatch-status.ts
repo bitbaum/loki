@@ -357,7 +357,7 @@ export function deriveDispatchLiveStatus(
       return {
         status: "queued",
         label: "Queued",
-        detail: "waiting for a runner to pick it up",
+        detail: "waiting for a computer to pick it up",
         tone: "neutral",
         terminal: false,
       };
@@ -612,7 +612,7 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
  * The status routes derived a word from the command row (claimed, executed)
  * and the track derived a sentence from the run's events, and the two were
  * returned side by side. On 2026-11-12 one response said status "delivered"
- * and track.summary "Waiting for a runner to pick it up". The track reads the
+ * and track.summary "Waiting for a computer to pick it up". The track reads the
  * evidence (who claimed it, whether the agent printed anything), so it wins:
  * every field of an open run's view comes from `track.live` and
  * `track.summary`.

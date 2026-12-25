@@ -17,7 +17,7 @@ import {
   newWindowCode,
   readConnectAsk,
 } from "../../src/lib/machines/desktop-connect";
-import { returnAddress } from "../../src/lib/machines/desktop-return";
+import { DESKTOP_REFUSED, returnAddress } from "../../src/lib/machines/desktop-return";
 import { pairingHash } from "../../src/lib/machines/pairing";
 import { autostartEntry } from "../../desktop/src/main/autostart-entry";
 import { connectInBrowser } from "../../desktop/src/main/connect";
@@ -75,6 +75,21 @@ async function main() {
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.grant, grant);
   assert.equal(challengeOf(sent[0]!.verifier), challenge, "the secret behind the page's hash");
+
+  // A no ends the waiting at once, and nothing is collected.
+  const refused = await connectInBrowser({
+    base: BASE,
+    name: "a",
+    fetcher: (() => assert.fail("nothing to collect after a no")) as unknown as typeof fetch,
+    open: async (url) => {
+      const ask = read(url);
+      assert.equal(ask?.hearsNo, true);
+      const res = await fetch(returnAddress(ask!, DESKTOP_REFUSED), { redirect: "manual" });
+      assert.equal(res.headers.get("location"), `${BASE}/add-computer?refused=1`);
+    },
+  });
+  assert.equal(refused.ok, false);
+  assert.match(refused.ok ? "" : refused.error, /said no/);
 
   // Asked again, the first ask ends; nobody says yes to the second in time.
   const first = connectInBrowser({ base: BASE, name: "a", open: () => {} });

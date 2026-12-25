@@ -625,7 +625,7 @@ check("a preview still being built is not live yet and keeps being followed", ()
   assert.equal(t.settled, false);
 });
 
-check("2026-11-12: a pull request with no claim on record is not 'waiting for a runner'", () => {
+check("2026-11-12: a pull request with no claim on record is not 'waiting for a computer'", () => {
   // The owner's watch page: kicker "Next in line", and three rows saying
   // "Happening now" — the runner wait, the agent finishing up, the checks.
   const i: RunTrackInput = {

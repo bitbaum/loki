@@ -69,6 +69,7 @@ import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
 import { machineId } from './machine-id'
+import { makeOwnFolder } from './own-folder'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
@@ -726,7 +727,8 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
+        const { tab, dir: asked, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
+        const dir = makeOwnFolder(asked)
         if (home) {
           // The home terminal: Claude Code that belongs to no project, in the
           // machine's multiplexer session. The answer says which one it got
@@ -827,7 +829,8 @@ async function handleCommand(
         // The reliable product loop, done where we have ground truth (the
         // local machine): ensure the tab + agent, then inject — and VERIFY,
         // so the cloud/UI learns the real outcome instead of a fake ok.
-        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch, effort } = validation.command.payload
+        const { tab, dir: asked, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch, effort } = validation.command.payload
+        const dir = makeOwnFolder(asked)
         const prompt = materializeImages(validation.command.payload.prompt, attachments ?? [])
         assertKnownLaunchAgent(agent)
         // Worktree-per-agent (opt-in via LOKI_WORKTREE_DISPATCH): a FRESH
@@ -1158,7 +1161,8 @@ async function handleCommand(
         break
       }
       case 'switch_agent': {
-        const { tab, dir, toAgent, fromAgent, model } = validation.command.payload
+        const { tab, dir: asked, toAgent, fromAgent, model } = validation.command.payload
+        const dir = makeOwnFolder(asked)
         assertKnownLaunchAgent(toAgent)
         // Switching = replacing the owned process: terminate, settle, respawn.
         void fromAgent

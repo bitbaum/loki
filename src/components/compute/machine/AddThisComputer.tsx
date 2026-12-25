@@ -6,7 +6,7 @@ import { AuthCard, AuthHeading } from "@/components/auth/AuthShell";
 import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { MACHINES_COPY } from "@/config/machines";
 import { postJson } from "@/lib/api/fetch";
-import { returnAddress, type ConnectAsk } from "@/lib/machines/desktop-return";
+import { DESKTOP_REFUSED, returnAddress, type ConnectAsk } from "@/lib/machines/desktop-return";
 
 const C = MACHINES_COPY.add.here;
 
@@ -14,14 +14,15 @@ const C = MACHINES_COPY.add.here;
 export function AddThisComputer({
   ask,
   account,
-  done = false,
+  said: answered = null,
 }: {
   ask?: ConnectAsk;
   account?: string | null;
-  done?: boolean;
+  /** The page after the answer. */
+  said?: "done" | "no" | null;
 }) {
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<"no" | null>(null);
+  const [said, setSaid] = useState(answered);
   const [error, setError] = useState<string | null>(null);
 
   const yes = async (to: ConnectAsk) => {
@@ -41,7 +42,13 @@ export function AddThisComputer({
     setError(body?.error ?? C.failed);
   };
 
-  const page = done ? C.done : said === "no" ? C.refused : !ask ? C.broken : null;
+  const no = (to: ConnectAsk) => {
+    // Loki Desktop hears it too, or it waits for a yes that never comes.
+    if (to.hearsNo) window.location.assign(returnAddress(to, DESKTOP_REFUSED));
+    else setSaid("no");
+  };
+
+  const page = said === "done" ? C.done : said === "no" ? C.refused : !ask ? C.broken : null;
   if (page || !ask)
     return (
       <AuthPage>
@@ -70,7 +77,7 @@ export function AddThisComputer({
             type="button"
             className="ui-auth-secondary-btn w-full"
             disabled={busy}
-            onClick={() => setSaid("no")}
+            onClick={() => no(ask)}
           >
             {C.no}
           </button>

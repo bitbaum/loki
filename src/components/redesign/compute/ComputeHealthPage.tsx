@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { timeAgo } from "@/lib/dates";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 import { MACHINES_COPY } from "@/config/machines";
-import { machineHref } from "@/components/compute/machine/look";
+import { machineHref } from "@/lib/machines/machine-href";
 import { MachineCare } from "./MachineCare";
 
 /** Machine health in plain words, the same readings as Compute. */
