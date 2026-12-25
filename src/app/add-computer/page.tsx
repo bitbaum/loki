@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AddThisComputer } from "@/components/compute/machine/AddThisComputer";
 import { ROUTES } from "@/config/auth";
+import { APP_URL } from "@/config/brand";
 import { getUserById } from "@/db/queries/users";
-import { ADD_COMPUTER_PATH, readConnectAsk } from "@/lib/machines/desktop-connect";
+import { connectPage, readConnectAsk } from "@/lib/machines/desktop-connect";
 import { getPersonSessionUserId } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Add this computer", robots: { index: false } };
@@ -21,7 +22,8 @@ export default async function AddComputerPage({
   if (!ask) return <AddThisComputer />;
   const userId = await getPersonSessionUserId();
   if (!userId) {
-    const back = `${ADD_COMPUTER_PATH}?${new URLSearchParams({ ...ask, port: String(ask.port) })}`;
+    const page = new URL(connectPage(APP_URL, ask));
+    const back = `${page.pathname}${page.search}`;
     redirect(`${ROUTES.SIGN_IN}?${new URLSearchParams({ callbackUrl: back })}`);
   }
   const user = await getUserById(userId);
