@@ -20,7 +20,12 @@ process.env.GROQ_API_KEY = "test-groq-key";
 process.env.OPENROUTER_API_KEY = "test-openrouter-key";
 
 import { readFileSync } from "node:fs";
-import { callTextDetailed, callGroqText, GROQ_FAST_MODEL } from "../../src/lib/groq";
+import {
+  callTextDetailed,
+  callGroqText,
+  GROQ_FAST_MODEL,
+  resetTurnMemory,
+} from "../../src/lib/groq";
 import { usableChatChain } from "../../src/config/chat-models";
 
 type Handler = (
@@ -33,6 +38,8 @@ const calls: { url: string; model: string }[] = [];
 
 function stub(handler: Handler) {
   calls.length = 0;
+  // Each case starts with no memory of what the models just did.
+  resetTurnMemory();
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
     const body = JSON.parse(String(init?.body ?? "{}")) as { model: string };
@@ -192,6 +199,23 @@ async function main() {
     } finally {
       console.warn = realWarn;
     }
+  }
+
+  // ── 9. A link that just failed is not asked again by the next call ─────────
+  // Every call used to re-ask every dead link from the top. The turn's memory
+  // (`@bitbaum/ai-kit` runTurn) skips it for a while.
+  {
+    stub((_url, body) =>
+      body.model === GROQ_FAST_MODEL
+        ? { status: 500, text: "upstream broke" }
+        : { status: 200, content: "second" },
+    );
+    await callTextDetailed("p", { feature: "test", payer: "loki" });
+    const before = calls.length;
+    const r = await callTextDetailed("p", { feature: "test", payer: "loki" });
+    assert.equal(r.text, "second");
+    assert.equal(calls.length - before, 1, "the link that just failed must not be asked again");
+    assert.equal(r.attempts.length, 0, "nothing failed on the second call");
   }
 
   globalThis.fetch = realFetch;
