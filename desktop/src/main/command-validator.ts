@@ -174,6 +174,12 @@ export interface MachineCleanupCommand {
   payload: { planId?: string }
 }
 
+export interface AppUpdateCommand {
+  type: 'app_update'
+  /** Go on although sessions are working: the person was told and said so. */
+  payload: { anyway: boolean }
+}
+
 export interface ReviewRunCommand {
   type: 'review_run'
   payload: {
@@ -227,6 +233,7 @@ export type ValidatedCommand =
   | ProviderLoginCommand
   | ProviderCheckCommand
   | MachineCleanupCommand
+  | AppUpdateCommand
   | ReviewRunCommand
   | PeekTabCommand
   | PeekStreamCommand
@@ -301,6 +308,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       }
       return { ok: true, command: { type, payload: planId ? { planId } : {} } }
     }
+    case 'app_update':
+      return { ok: true, command: { type, payload: { anyway: payload.anyway === true } } }
     case 'review_run':
       return validateReviewRun(payload)
     case 'peek_tab':

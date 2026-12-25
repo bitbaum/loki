@@ -9,6 +9,8 @@
  * Every property is optional — older shipped builds of the desktop app may
  * be missing newer methods. Callers must defensively check before invoking.
  */
+import type { InstallFormat } from "@/lib/machines/app-update";
+
 export type PollerState = "idle" | "connecting" | "connected" | "error";
 
 export type PollerStatus = {
@@ -39,6 +41,8 @@ export type FleetRunnerBridge = {
   saveToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
   loadToken: () => Promise<string | null>;
   clearToken: () => Promise<{ ok: boolean; error?: string }>;
+  /** Ask the browser for a yes, then open the signed-in page here. v0.8.99+. */
+  connectInBrowser: () => Promise<{ ok: true } | { ok: false; error: string }>;
   getConfigDir: () => Promise<string>;
   getPollerStatus: () => Promise<PollerStatus>;
   onPollerStatus: (cb: (status: PollerStatus) => void) => () => void;
@@ -60,9 +64,7 @@ export type FleetRunnerBridge = {
    *  available" banner with the exact upgrade path. v0.7.5+. */
   getUpdateState: () => Promise<UpdateState | null>;
   onUpdateState: (cb: (state: UpdateState | null) => void) => () => void;
-  /** Apply downloaded update (AppImage/dmg/exe only). Returns false on
-   *  .deb where Electron can't escalate sudo — renderer shows manual
-   *  dpkg -i command instead. v0.7.5+. */
+  /** Install the downloaded update and open again; false when it did not. v0.7.5+. */
   quitAndInstall: () => Promise<boolean>;
   /** Open a window — a workbench pane of Loki's own, or the project's site —
    *  beside this one or on the other display. The web shell cannot
@@ -205,7 +207,9 @@ export type UpdateState = {
   newVersion?: string;
   currentVersion?: string;
   downloadedFile?: string | null;
-  installFormat?: "deb" | "rpm" | "appimage" | "dmg" | "exe" | "unknown";
+  installFormat?: InstallFormat;
+  /** This version installs it itself (0.8.99+). */
+  canInstall?: boolean;
   error?: string;
 };
 

@@ -14,6 +14,7 @@ import { ensureLokiUser } from "./accounts";
 import { lokiSignInHook } from "./sign-in-hook";
 import { lokiSignupGate } from "./signup-gate-plugin";
 import { lokiTokenSession } from "./token-session-plugin";
+import { lokiDesktopWindow } from "./desktop-window-plugin";
 import { lokiEmailChange } from "./email-change-plugin";
 import { lokiSessionIp } from "./session-ip-plugin";
 import { LOKI_GITHUB_SIGN_IN } from "./runtime-options";
@@ -64,6 +65,7 @@ export const sharedAuth = createAuthRuntime({
     lokiSignInHook(),
     lokiSignupGate(),
     lokiTokenSession(),
+    lokiDesktopWindow(),
     lokiSessionIp(),
     lokiEmailChange(),
   ],

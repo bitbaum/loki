@@ -11,7 +11,8 @@
  * - the sign-in link: ask for one by email, and open it;
  * - another address: asked for by a freshly signed-in person, and changed by
  *   the link sent to it (./email-change-plugin.ts);
- * - a link minted with an agent's token, opened once (lib/auth/token-session.ts).
+ * - a link minted with an agent's token, opened once (lib/auth/token-session.ts);
+ * - Loki Desktop's window, signed in once after a yes (./desktop-window-plugin.ts).
  *
  * `/sign-in/email` is already open in the compat layer; the sign-in screen
  * calls it directly so a second-factor answer can follow on the same card.
@@ -35,6 +36,7 @@ export const OPEN_SHARED_PATHS: ReadonlySet<string> = new Set([
   "/change-email",
   "/verify-email",
   "/loki/token-session",
+  "/loki/desktop-window",
 ]);
 
 /** Whether a request under /api/auth goes to AccountKit itself rather than the compat layer. */

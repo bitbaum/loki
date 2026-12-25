@@ -70,11 +70,6 @@ export function MachineSeen({ machine }: { machine: MachineCard }) {
       className="flex flex-col gap-3"
     >
       <FactList facts={facts} />
-      {desktop?.behind && (
-        <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
-          {C.update}
-        </Link>
-      )}
     </Section>
   );
 }

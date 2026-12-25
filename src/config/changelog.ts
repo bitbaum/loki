@@ -29,6 +29,19 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.99",
+    tag: "fleet-runner-v0.8.99",
+    date: "2026-12-25T12:00:00Z",
+    highlights: [
+      "Adding a computer takes one yes: Loki Desktop opens your browser, where you are signed in, and you say the computer is yours.",
+      "Update Loki Desktop on any of your computers from its page in Loki, also from your phone. On Ubuntu and Debian that computer asks for its password; no terminal.",
+      "Free up space on your own computer: package caches and old trash can go once you have seen the list, and Loki shows which of your folders take the most room.",
+      "A computer you add opens Loki Desktop by itself when it starts. The menu of its icon switches that off, or on for a computer you added before.",
+    ],
+    breaking: [],
+    notes: "A Mac still needs a new version installed by hand.",
+  },
+  {
     version: "0.8.98",
     tag: "fleet-runner-v0.8.98",
     date: "2026-12-24T18:00:00Z",

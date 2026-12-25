@@ -329,12 +329,12 @@ export const DESKTOP_DOWNLOAD = {
       // not a bad download (the owner read it as a corrupt file, 2026-10-12).
       // Right-click → Open does not clear that dialog; removing the quarantine
       // flag does, which is what the one-line command under Download does.
-      body: "Linux: the line under Download installs it and opens it. macOS: the line under Download does the same, and clears the \u201cis damaged and can\u2019t be opened\u201d message macOS shows for an app Apple has not signed yet: the file is fine. Windows: at \u201cWindows protected your PC\u201d, choose More info \u2192 Run anyway. After the first launch it opens normally.",
+      body: "Windows: open the file; at \u201cWindows protected your PC\u201d, choose More info \u2192 Run anyway. Linux: open the file and choose Install. macOS: paste the one line under Download; it also clears the \u201cis damaged and can\u2019t be opened\u201d message macOS shows for an app Apple has not signed yet: the file is fine. After the first launch it opens normally.",
     },
     {
       number: "02",
-      title: "Sign in, once",
-      body: 'No account yet? Create one on the web first. Then use that same Loki account here. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Loki Desktop" to log the desktop app in without copy-pasting a token. Loki Desktop checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
+      title: "Say yes, once",
+      body: "Loki Desktop shows one button: Continue in your browser. Your browser, where you are signed in, asks whether this computer is yours. Say yes and it is ready; it opens by itself when the computer starts. New versions are downloaded in the background and installed with one press, also from your phone. On Ubuntu the computer asks for its password first; a Mac still needs the download again.",
     },
     {
       number: "03",
@@ -359,8 +359,8 @@ export const DESKTOP_DOWNLOAD = {
         // Most Loki users are on Ubuntu/Debian derivatives where .deb
         // Just Works. AppImage stays as a secondary for Arch / Fedora /
         // immutable distros where .deb isn't the right format.
-        label: "Download .deb (Ubuntu / Debian / Mint)",
-        note: "Recommended · installs via package manager",
+        label: "Download for Ubuntu, Debian or Mint",
+        note: "Open it and choose Install",
         url: `${desktopArtifacts.path}/${desktopArtifacts.linux.primary}`,
       },
       secondary: [
@@ -369,12 +369,11 @@ export const DESKTOP_DOWNLOAD = {
           url: `${desktopArtifacts.path}/${desktopArtifacts.linux.secondary[0]}`,
         },
       ],
-      afterDownload:
-        // Two steps, said as two: the line only works once the file is in
-        // ~/Downloads. It installs and does not launch: the command is
-        // `loki-desktop` only from 0.8.93, and the applications menu opens
-        // every version (owner, 24 Dec 2026).
-        "When the download has finished, open a terminal and paste this line. It installs Loki Desktop; then open Loki Desktop from your applications. If your browser saved the file somewhere other than Downloads, change the path:",
+      open: "Open the file you downloaded and choose Install. The computer asks for its password.",
+      afterDownload: "Open the file you downloaded and choose Install.",
+      // A way out where double-clicking opens nothing. It installs and does
+      // not launch: the applications menu opens every version.
+      commandNeeded: false,
       command: "sudo dpkg -i ~/Downloads/Loki-Desktop-linux-amd64.deb",
     },
     {
@@ -404,6 +403,8 @@ export const DESKTOP_DOWNLOAD = {
       // Applications ritual; it meets the dialog and needs the same xattr line.
       afterDownload:
         'Open Terminal and paste this one line. It puts Loki Desktop in Applications, clears the "damaged" refusal (the build is not yet Apple-signed, but the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
+      open: "Open Terminal, paste this line and press Enter. It installs Loki Desktop and opens it.",
+      commandNeeded: true,
       command:
         'ditto -xk ~/Downloads/Loki-Desktop-mac-arm64.zip /Applications && xattr -cr "/Applications/Loki Desktop.app" && open -a "Loki Desktop"',
     },
@@ -418,9 +419,11 @@ export const DESKTOP_DOWNLOAD = {
         url: `${desktopArtifacts.path}/${desktopArtifacts.win.primary}`,
       },
       secondary: [],
+      open: "Open the file. If Windows says it protected your PC, press More info, then Run anyway.",
       afterDownload:
-        'Run the .exe. Windows SmartScreen may say "unrecognized app" (we\'re not yet code-signed). Click "More info" → "Run anyway." The installer takes care of the rest:',
-      command: "Loki-Desktop-win-x64.exe",
+        "Open the file. If Windows says it protected your PC, press More info, then Run anyway. The app has no Windows signature yet.",
+      commandNeeded: false,
+      command: "",
     },
   ],
 

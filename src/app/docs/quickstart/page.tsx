@@ -140,8 +140,9 @@ export default function QuickstartPage() {
             Silicon Macs.
           </li>
           <li>
-            Sign in once inside the app. Or, in Loki in your browser, open Settings → Agent tokens
-            and press <em>Open in Loki Desktop</em> to sign the app in without copying anything.
+            Open Loki Desktop and press <em>Continue in your browser</em>. Your browser asks whether
+            this computer is yours. Say yes, and it is ready. Do the same on every computer you want
+            to use.
           </li>
           <li>
             A Linux server needs no app. Press <em>Add a computer</em> on the Compute page, run the

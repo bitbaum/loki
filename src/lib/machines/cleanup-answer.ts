@@ -15,6 +15,7 @@ const KINDS: readonly CleanupKind[] = [
   "build-output",
   "container",
   "lane-image",
+  "trash",
 ];
 
 /** Why a machine refused a confirmed plan, as the person reads it. */
@@ -62,6 +63,12 @@ function readPlan(raw: unknown): CleanupPlan | null {
       why: text(k.why, 200),
     })),
     bytes: remove.reduce((n, r) => n + r.bytes, 0),
+    largest: rows(p.largest)
+      .slice(0, 10)
+      .flatMap((r) => {
+        const bytes = size(r.bytes);
+        return bytes ? [{ path: text(r.path, 400), bytes }] : [];
+      }),
   };
 }
 

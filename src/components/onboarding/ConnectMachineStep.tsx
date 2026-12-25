@@ -1,65 +1,51 @@
 "use client";
 
-import Link from "next/link";
-import { Globe, Laptop, Wifi } from "lucide-react";
-import { useFetch } from "@/hooks/use-fetch";
+import { Check } from "lucide-react";
+import type { MachinesResponse } from "@/app/api/machines/route";
+import { GetLokiHere } from "@/components/compute/machine/GetLokiHere";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { useFetch } from "@/hooks/use-fetch";
+import { computeFound } from "@/lib/compute/is-that-everything";
 
-type Props = {
+const C = EXECUTOR_COPY.onboarding;
+
+/**
+ * The first computer: download, open, one yes in this same browser. What has
+ * arrived is named here, and the way on is always open: nobody needs one.
+ */
+export function ConnectMachineStep({
+  saving,
+  onComplete,
+}: {
   saving: boolean;
   onComplete: () => void;
-};
-
-type OnboardingStatus = {
-  runnerConnected: boolean;
-};
-
-export function ConnectMachineStep({ saving, onComplete }: Props) {
-  const { data: status } = useFetch<OnboardingStatus>("/api/onboarding", { intervalMs: 4000 });
-  const connected = status?.runnerConnected ?? false;
-  const copy = EXECUTOR_COPY.onboarding;
-
+}) {
+  const { data } = useFetch<MachinesResponse>("/api/machines", { intervalMs: 5000 });
+  const here = data ? computeFound(data).computers : [];
   return (
     <div className="space-y-4">
-      <p className="ui-auth-body">{copy.intro}</p>
-
-      <div className="ui-auth-inset-panel space-y-3 border-accent-primary/30">
-        <div className="flex items-center gap-2 font-medium text-text-primary">
-          <Globe className="h-4 w-4 text-accent-text shrink-0" />
-          {copy.browserPath.title}
-        </div>
-        <p className="text-sm text-text-secondary leading-relaxed">{copy.browserPath.body}</p>
-        <button
-          type="button"
-          onClick={onComplete}
-          disabled={saving}
-          className="ui-auth-submit-btn w-full"
-        >
-          {saving ? "Opening…" : copy.finishLabel}
-        </button>
-      </div>
-
-      {connected && (
-        <div className="ui-auth-status-banner">
-          <Wifi className="h-4 w-4 shrink-0 text-status-positive" />
-          {copy.connectedBanner}
-        </div>
+      <p className="ui-auth-body">{here.length ? C.another : C.intro}</p>
+      {here.length > 0 && (
+        <ul className="space-y-2" role="status">
+          {here.map((name) => (
+            <li key={name} className="ui-auth-status-banner">
+              <Check className="h-4 w-4 shrink-0 text-status-positive" aria-hidden="true" />
+              {C.added(name)}
+            </li>
+          ))}
+        </ul>
       )}
-
-      <div className="ui-auth-inset-panel space-y-3">
-        <div className="flex items-center gap-2 font-medium text-text-primary">
-          <Laptop className="h-4 w-4 text-text-secondary shrink-0" />
-          {copy.desktopPath.title}
-        </div>
-        <p className="text-sm text-text-secondary leading-relaxed">{copy.desktopPath.body}</p>
-        <Link href={copy.desktopPath.href} className="ui-auth-secondary-btn inline-flex gap-2">
-          {copy.desktopPath.cta}
-        </Link>
-        <p className="text-sm text-text-tertiary">
-          Same sign-in as the website. The app keeps agents working in the background while this
-          computer is on.
-        </p>
+      <div className="ui-auth-inset-panel">
+        <GetLokiHere primary={here.length === 0} />
       </div>
+      <button
+        type="button"
+        onClick={onComplete}
+        disabled={saving}
+        className={`${here.length ? "ui-auth-submit-btn" : "ui-auth-secondary-btn"} w-full`}
+      >
+        {saving ? "Opening…" : here.length ? C.finishLabel : C.later}
+      </button>
     </div>
   );
 }

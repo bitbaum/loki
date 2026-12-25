@@ -15,9 +15,11 @@
  * that is on no remote branch; a primary checkout; anything a running or
  * waiting session is bound to; anything younger than the age floor; a path
  * that resolves outside the allowed roots; on a person's own computer,
- * anything outside Loki's own folders.
+ * anything but Loki's own folders, the package caches named one by one, and
+ * the trash that person filled themselves.
  */
-export type CleanupKind = "worktree" | "cache" | "build-output" | "container" | "lane-image";
+export type CleanupKind =
+  "worktree" | "cache" | "build-output" | "container" | "lane-image" | "trash";
 
 /** What podman holds: named, not a folder, so no path rule applies to it. */
 const IN_PODMAN: readonly CleanupKind[] = ["container", "lane-image"];
@@ -53,8 +55,8 @@ export type CleanupRules = {
   /** A finished worktree must be idle this long. */
   worktreeIdleMs: number;
   /**
-   * On a person's own computer only Loki's own folders are in scope, whatever
-   * the allowed roots say.
+   * On a person's own computer only Loki's own folders, and what may go
+   * there by name, are in scope, whatever the allowed roots say.
    */
   personalComputer: boolean;
   lokiFolders: readonly string[];
@@ -127,7 +129,7 @@ export function cleanupVerdict(
     return keep("it resolves outside the folders cleanup may touch");
   }
   if (rules.personalComputer && !rules.lokiFolders.some((root) => inside(c.realPath, root))) {
-    return keep("on a person's own computer only Loki's own folders are cleaned");
+    return keep("it is not one of the things that may go on a person's own computer");
   }
 
   if (c.boundToSession !== false) {
@@ -163,6 +165,8 @@ export type CleanupPlan = {
   kept: Array<{ path: string; bytes: number | null; why: string }>;
   /** What removing everything in `remove` would free. */
   bytes: number;
+  /** The largest folders at home, for the person to judge. Never offered. */
+  largest?: Array<{ path: string; bytes: number }>;
 };
 
 function planId(madeAt: string, ids: readonly string[]): string {

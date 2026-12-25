@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Bot, KeyRound, Laptop, SquareTerminal, Tag } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { MACHINES_COPY as C } from "@/config/machines";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
-import { APP_DOMAIN, APP_URL } from "@/config/brand";
+import { GetLokiHere } from "@/components/compute/machine/GetLokiHere";
+import { APP_URL } from "@/config/brand";
 import { PairByCode } from "@/components/compute/machine/PairByCode";
 import { CopyLine } from "@/components/ui/copy-line";
 import { ConnectHetzner } from "@/components/machines/HetznerAccount";
@@ -23,6 +24,7 @@ export function AddMachineDrawer({
   machines,
   keyFirst = false,
   codeFirst = false,
+  serverFirst = false,
   onServersChange,
 }: {
   onClose: () => void;
@@ -34,10 +36,16 @@ export function AddMachineDrawer({
   keyFirst?: boolean;
   /** Opened from a machine that shows a code: the code field is ready. */
   codeFirst?: boolean;
+  /** Opened to add a server: the drawer starts there. */
+  serverFirst?: boolean;
   onServersChange: () => void;
 }) {
   const titleId = useId();
   const [before] = useState(() => new Set(machines.map((m) => m.about.key)));
+  const serverPart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (serverFirst) serverPart.current?.scrollIntoView({ block: "start" });
+  }, [serverFirst]);
   const added = machines.find((m) => !before.has(m.about.key) && m.about.isNew && m.online);
 
   return (
@@ -49,18 +57,11 @@ export function AddMachineDrawer({
       <div className="ui-madd">
         <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-text-primary">Connect a computer you own</p>
-          <ol className="ui-msteps">
-            {C.add.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          <p className="mt-3 text-sm text-text-secondary">
-            Loki Desktop is at{" "}
-            <Link href="/download" className="font-medium text-text-primary underline">
-              {APP_DOMAIN}/download
-            </Link>
-          </p>
+          <p className="font-medium text-text-primary">The computer in front of you</p>
+          <div className="mt-3">
+            <GetLokiHere />
+          </div>
+          <p className="mt-2 text-sm text-text-tertiary">{C.add.another}</p>
           <div className="mt-3" role="status">
             {added ? (
               <>
@@ -80,7 +81,7 @@ export function AddMachineDrawer({
         </div>
       </div>
 
-      <div className="ui-madd">
+      <div className="ui-madd" ref={serverPart}>
         <SquareTerminal className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-medium text-text-primary">{C.add.ownServer.title}</p>
