@@ -70,7 +70,7 @@ RETRY_SLEEP_SECS=4
 # the 120 s timeouts that paged for every job on 12 Nov have the same shape.
 #
 # Only when loki-app.service really restarted after this run began (its start
-# time moved) is the job run once more, on the new process. A job that sends
+# time moved) is the job run again, on the new process. A job that sends
 # or starts something exactly once is not repeated: a request cut off
 # mid-handler may already have done it, so it fails as before and a person
 # looks. Every other job here converges, so a second run is the same as one.
@@ -81,9 +81,17 @@ RETRY_SLEEP_SECS=4
 # instant curl fails therefore saw no restart, and sync-package-updates still
 # paged on 15 Nov with "Connection reset by peer" on a deploy. So wait up to
 # RESTART_WAIT_SECS for the start time to move before deciding.
+#
+# One release can restart the app several times in a row: the ship, its
+# rollback, and the same commit shipped again by the forge. On 25 Dec the
+# rerun was cut off as well (52 twice) and the job paged. So each cut gets a
+# rerun, up to MAX_RERUNS, and each one needs a restart of its own: a job that
+# is cut with the app still up fails at once, and one that keeps taking the
+# app down with it still fails.
 ONCE_ONLY=" send-digest-emails email-canary autopilot-night autopilot-plan propose-checkins review-chats "
 RESTART_WAIT_SECS=60
 RESTART_POLL_SECS=2
+MAX_RERUNS=3
 app_started() { systemctl show -p ActiveEnterTimestampMonotonic --value loki-app.service 2>/dev/null || echo 0; }
 app_restarted_since() { # $1 = start time when the run began; waits for a restart to land
   local waited=0
@@ -95,7 +103,7 @@ app_restarted_since() { # $1 = start time when the run began; waits for a restar
   done
 }
 APP_STARTED="$(app_started)"
-rerun_done=0
+reruns=0
 attempt=1
 while :; do
   curl --fail-with-body -sS -m 120 "http://127.0.0.1:4002/api/crons/${NAME}" \
@@ -106,10 +114,10 @@ while :; do
     attempt=$((attempt + 1))
     continue
   fi
-  if { [ "$rc" -eq 52 ] || [ "$rc" -eq 56 ] || [ "$rc" -eq 28 ]; } && [ "$rerun_done" -eq 0 ] &&
+  if { [ "$rc" -eq 52 ] || [ "$rc" -eq 56 ] || [ "$rc" -eq 28 ]; } && [ "$reruns" -lt "$MAX_RERUNS" ] &&
     [[ "$ONCE_ONLY" != *" ${NAME} "* ]] && app_restarted_since "$APP_STARTED"; then
-    echo "fc-cron ${NAME}: loki-app restarted during this run (curl exit $rc); running it once more on the new process"
-    rerun_done=1
+    reruns=$((reruns + 1))
+    echo "fc-cron ${NAME}: loki-app restarted during this run (curl exit $rc); running it once more on the new process ($reruns/$MAX_RERUNS)"
     APP_STARTED="$(app_started)"
     attempt=1
     sleep "$RETRY_SLEEP_SECS"

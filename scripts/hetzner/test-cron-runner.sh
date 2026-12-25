@@ -138,8 +138,12 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         name = self.path.rsplit("/", 1)[-1]
         mark = os.path.join(tmp, f"dropped-{name}")
-        if not os.path.exists(mark):
-            open(mark, "w").close()
+        # two-restarts: ship, then rollback. always-restarts: never recovers.
+        cuts = {"two-restarts": 2, "always-restarts": 99}.get(name, 1)
+        seen = os.path.getsize(mark) if os.path.exists(mark) else 0
+        if seen < cuts:
+            with open(mark, "a") as fh:
+                fh.write("x")
             # "restart" the app only for the jobs that test a restart.
             # late-restart is the production order: the new process starts
             # AFTER the cut, about a second later.
@@ -171,6 +175,8 @@ DROP_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" sync-package-updates 2>&1); 
 ONCE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" send-digest-emails 2>&1); ONCE_RC=$?
 NORE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" no-restart 2>&1); NORE_RC=$?
 LATE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" late-restart 2>&1); LATE_RC=$?
+TWO_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" two-restarts 2>&1); TWO_RC=$?
+LOOP_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" always-restarts 2>&1); LOOP_RC=$?
 set -e
 kill "$DROP_SRV" 2>/dev/null
 check "restart mid-run: the job runs once more on the new process and succeeds" \
@@ -181,6 +187,10 @@ check "an empty reply with no restart still fails (a real fault is not retried a
   "$([ "$NORE_RC" -ne 0 ] && ! grep -q 'running it once more' <<<"$NORE_OUT" && echo 0 || echo 1)"
 check "restart that lands after the cut (production order): waits for it, then runs once more" \
   "$(grep -q 'running it once more' <<<"$LATE_OUT" && grep -q '"converged":1' <<<"$LATE_OUT" && [ "$LATE_RC" -eq 0 ] && echo 0 || echo 1)"
+check "two restarts in a row (ship, then rollback): the rerun is cut too, and the next one succeeds" \
+  "$([ "$(grep -c 'running it once more' <<<"$TWO_OUT")" -eq 2 ] && grep -q '"converged":1' <<<"$TWO_OUT" && [ "$TWO_RC" -eq 0 ] && echo 0 || echo 1)"
+check "an app that restarts under every run still fails, after a bounded number of calls" \
+  "$([ "$LOOP_RC" -ne 0 ] && [ "$(wc -c < "$TMP/dropped-always-restarts")" -eq 4 ] && echo 0 || echo 1)"
 
 # The prune: a timer whose job left SCHED must leave the box. nudge-idle was
 # retired on 2026-10-10 and its timer kept calling a deleted route (HTTP 404)
