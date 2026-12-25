@@ -243,12 +243,17 @@ async function main() {
     // fail on a busy CI machine (68.5ms answer vs a 150.9ms cold hash).
     const { hashPassword } = await import("@/lib/password");
     await hashPassword("warm-up-pass-123!");
+    // Timed before AND after the answer: a shared machine that got faster in
+    // between made a correct route fail again (52.3ms vs 125.4ms, 25 Dec 2026).
     let oneHash = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const t0 = performance.now();
-      await hashPassword("Sup3r-secret-pass!");
-      oneHash = Math.min(oneHash, performance.now() - t0);
-    }
+    const timeHashes = async () => {
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now();
+        await hashPassword("Sup3r-secret-pass!");
+        oneHash = Math.min(oneHash, performance.now() - t0);
+      }
+    };
+    await timeHashes();
     fresh({
       selectRows: [row({ expiresAt: new Date(Date.now() + hour) })],
       findFirst: { users: { id: NEW_ID } },
@@ -257,6 +262,7 @@ async function main() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await register.POST(registerReq({ invite: TOKEN }) as any);
     const taken = performance.now() - t1;
+    await timeHashes();
     assert.ok(
       taken >= oneHash * 0.5,
       `taken-address answer ${taken.toFixed(1)}ms vs one hash ${oneHash.toFixed(1)}ms`,
