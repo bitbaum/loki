@@ -11,8 +11,9 @@ import { normalizeProjectName } from "@/lib/project-name";
  */
 const SHAPE = /^~\/Loki\/([a-z0-9][a-z0-9-]{0,79})$/;
 
-/** The first Loki Desktop that makes the folder. */
-export const OWN_FOLDER_SINCE = "0.8.100";
+/** The first Loki Desktop that makes the folder and, on every Linux, starts
+ *  the AI tool in it (0.8.100 could not: desktop/scripts/ci-linux-native.sh). */
+export const OWN_FOLDER_SINCE = "0.8.101";
 
 export function ownFolderFor(projectName: string): string | null {
   const dir = `~/Loki/${normalizeProjectName(projectName).slice(0, 80)}`;

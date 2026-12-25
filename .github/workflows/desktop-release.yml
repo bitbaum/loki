@@ -81,7 +81,9 @@ jobs:
           - os: windows-2022
             dist_script: dist:win
             platform: win
-          - os: ubuntu-latest
+          # Pinned, not -latest: what is compiled here must load on older
+          # systems (desktop/scripts/ci-linux-native.sh).
+          - os: ubuntu-24.04
             dist_script: dist:linux
             platform: linux
 
@@ -157,6 +159,10 @@ jobs:
             if [ -z "${!v:-}" ]; then unset "$v"; fi
           done
           npm run ${{ matrix.dist_script }}
+
+      - name: The packaged Linux app opens a terminal
+        if: runner.os == 'Linux'
+        run: desktop/scripts/ci-linux-native.sh desktop/dist/linux-unpacked
 
       # The Linux installers are tested as built: the AppImage must run with
       # the Chromium sandbox on where user namespaces allow it, and start with
