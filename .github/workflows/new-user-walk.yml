@@ -1,5 +1,6 @@
 # A new person signs up and adds two computers, on a complete copy of Loki
-# with the Loki Desktop that is published: scripts/walk/new-user.mjs.
+# with the Loki Desktop that is published, or this change's own when its
+# version is not out yet: scripts/walk/new-user.mjs.
 #
 # ON DEMAND ONLY, to keep GitHub's compute low: before a release that touches
 # sign-up, the first steps or adding a computer. Either
@@ -20,8 +21,52 @@ permissions:
   contents: read
 
 jobs:
-  walk:
+  app:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'walk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version published?
+        id: out
+        run: |
+          mkdir -p releases
+          curl -fsS --retry 3 -o releases/latest-linux.yml https://loki.orangecat.ch/download/desktop/latest-linux.yml
+          mine="$(node -p 'require("./desktop/package.json").version')"
+          if grep -qx "version: $mine" releases/latest-linux.yml; then
+            curl -fsS --retry 3 -o releases/Loki-Desktop-linux-amd64.deb \
+              https://loki.orangecat.ch/download/desktop/Loki-Desktop-linux-amd64.deb
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.out.outputs.build
+      - uses: actions/setup-node@v7
+        if: steps.out.outputs.build
+        with:
+          node-version: 22
+      # node-gyp 9 needs distutils (desktop-release.yml).
+      - uses: actions/setup-python@v7
+        if: steps.out.outputs.build
+        with:
+          python-version: "3.11"
+      - name: Build this one
+        if: steps.out.outputs.build
+        run: |
+          pnpm install --frozen-lockfile
+          cd desktop && npm ci && npx electron-vite build
+          npx electron-builder --linux deb --publish=never
+          cp dist/*.deb ../releases/Loki-Desktop-linux-amd64.deb
+          [ -f dist/latest-linux.yml ] && cp dist/latest-linux.yml ../releases/ || true
+          ls -l ../releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walk-app
+          path: releases/
+          retention-days: 1
+
+  walk:
+    needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
@@ -70,12 +115,11 @@ jobs:
           ' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f scripts/db/accountkit-import.sql
 
-      - name: The published Loki Desktop, served by the copy
-        run: |
-          mkdir -p releases
-          for f in latest-linux.yml Loki-Desktop-linux-amd64.deb; do
-            curl -fsS --retry 3 -o "releases/$f" "https://loki.orangecat.ch/download/desktop/$f"
-          done
+      - name: Loki Desktop, served by the copy
+        uses: actions/download-artifact@v4
+        with:
+          name: walk-app
+          path: releases
 
       - name: Build
         run: pnpm run build

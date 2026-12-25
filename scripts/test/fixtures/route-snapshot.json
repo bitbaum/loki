@@ -372,6 +372,7 @@
     "/api/projects/[id]/widget-token/install handler",
     "/api/projects/bulk-from-github handler",
     "/api/projects/create-with-github handler",
+    "/api/projects/on-computer handler",
     "/api/projects/from-repo handler",
     "/api/projects/from-website handler",
     "/api/projects/import-from-local handler",

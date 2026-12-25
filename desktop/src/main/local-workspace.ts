@@ -13,6 +13,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { ownFolderHere } from './own-folder'
 
 const MAX_OUTPUT_BYTES = 64 * 1024
 const SKIP_DIRS = new Set([
@@ -63,7 +64,7 @@ export type LocalFileReadResult = {
 
 function validateRepoRoot(raw: string): string | null {
   if (!raw || typeof raw !== 'string') return null
-  const resolved = path.resolve(raw)
+  const resolved = path.resolve(ownFolderHere(raw))
   try {
     const st = fs.statSync(resolved)
     if (!st.isDirectory()) return null

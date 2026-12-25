@@ -115,7 +115,7 @@ class Computer {
   async start(args = []) {
     this.port = ++port;
     const env = {
-      PATH: process.env.PATH,
+      PATH: `${this.home}/.local/bin:${process.env.PATH}`,
       LANG: "C.UTF-8",
       DISPLAY: process.env.DISPLAY,
       HOME: this.home,
@@ -152,6 +152,30 @@ class Computer {
       60_000,
     );
     listen(this.page, this.name);
+  }
+  /** A signed-in AI tool that costs nothing: it keeps what it was asked. */
+  addAiTool() {
+    const bin = path.join(this.home, ".local", "bin");
+    fs.mkdirSync(bin, { recursive: true });
+    fs.mkdirSync(path.join(this.home, ".codex"), { recursive: true });
+    fs.writeFileSync(path.join(this.home, ".codex", "auth.json"), "{}");
+    fs.writeFileSync(
+      path.join(bin, "codex"),
+      `#!/bin/sh
+case "$*" in
+  --version) echo "codex-cli 0.80.0"; exit 0 ;;
+  "login status") echo "Logged in using ChatGPT"; exit 0 ;;
+  *PONG*) echo PONG; exit 0 ;;
+  *--help*) echo "Codex CLI"; exit 0 ;;
+esac
+printf 'OpenAI Codex\\n\\n› '
+while IFS= read -r line; do
+  printf '%s\\n' "$line" >> asked.txt
+  printf 'Working on it\\n› '
+done
+`,
+      { mode: 0o755 },
+    );
   }
   asked() {
     return fs.existsSync(this.opened)
@@ -408,6 +432,50 @@ await step("A20 Compute shows both, by different names", page, async () => {
     throw new Error(`the page says "${title.replace(/\s+/g, " ")}"`);
   return names.join(", ");
 });
+const WANT = "A tool that sorts my invoices by month";
+await step("A22 a tool, not a website: it says what is missing", page, async () => {
+  await page.goto(`${BASE}/control/new-from-scratch?brief=${encodeURIComponent(WANT)}`);
+  await page.getByText(/has no AI tool signed in yet/).waitFor();
+  await page.getByRole("link", { name: "Set up an AI tool" }).waitFor();
+});
+await step("A23 an AI tool is there: the page goes on by itself", page, async () => {
+  await first.stop();
+  first.addAiTool();
+  await first.start();
+  await page.getByRole("button", { name: "Build it" }).waitFor({ timeout: 120_000 });
+  return (await page.getByText(/in the folder Loki/).innerText()).trim();
+});
+await step("A24 Build it: the work begins on that computer", page, async () => {
+  await page.getByRole("button", { name: "Build it" }).click();
+  await page.waitForURL(/\/projects\//, { timeout: 30_000 });
+  const at = path.join(first.home, "Loki", "tool-sorts-invoices");
+  const asked = await until(
+    "the words to reach the AI tool",
+    () => {
+      const file = path.join(at, "asked.txt");
+      return fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(WANT);
+    },
+    90_000,
+  );
+  if (!asked || !fs.existsSync(path.join(at, ".git"))) throw new Error("no git in the folder");
+  await wait(4000);
+  await page.reload();
+  await page
+    .getByRole("heading", { name: /tool-sorts-invoices/i })
+    .first()
+    .waitFor();
+});
+await step(
+  "A25 and in the app it is the first thing",
+  () => first.page,
+  async () => {
+    await first.page.goto(`${BASE}/loki`);
+    await first.page
+      .getByText(/tool-sorts-invoices/i)
+      .first()
+      .waitFor();
+  },
+);
 await step("A21 signed out and in again, all still there", page, async () => {
   const again = await person();
   const p = await again.newPage();
@@ -534,6 +602,18 @@ await step(
 await fourth.stop();
 
 // ── D. On a phone first ─────────────────────────────────────────────────────
+/** Nothing wider than the phone, or the whole page is drawn small. */
+const fits = async (page) => {
+  const wide = await page.evaluate(() => {
+    const at = screen.width;
+    return [...document.querySelectorAll("body *")]
+      .filter((e) => e.getBoundingClientRect().right > at + 1 && e.checkVisibility())
+      .slice(0, 5)
+      .map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}`)
+      .concat(innerWidth > at ? [`drawn ${innerWidth} wide on ${at}`] : []);
+  });
+  if (wide.some((w) => w.startsWith("drawn"))) throw new Error(`too wide: ${wide.join(" | ")}`);
+};
 const { defaultBrowserType: _, ...iphone } = devices["iPhone 13"];
 const phone = await web.newContext(iphone);
 const hand = await phone.newPage();
@@ -548,12 +628,20 @@ await step("D1 signed up on a phone", hand, async () => {
 });
 await step("D2 it says where to go on the computer", hand, async () => {
   await hand.getByText(/On the computer you want to add, open/).waitFor();
-  const wide = await hand.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (wide > 0) throw new Error(`the page is ${wide} px too wide`);
+  await fits(hand);
   await hand.getByRole("button", { name: "Not now" }).click();
   await hand.getByRole("button", { name: "Open Loki" }).click();
   await hand.waitForURL((u) => !/onboarding/.test(u.pathname), { timeout: 30_000 });
+  await hand.waitForLoadState("networkidle");
+  await hand.getByText("This needs a computer of yours").waitFor();
+  await fits(hand);
   return `on ${new URL(hand.url()).pathname}`;
+});
+await step("D4 a website, on the phone", hand, async () => {
+  await hand.goto(`${BASE}/sites/new?words=${encodeURIComponent("A website for my bakery")}`);
+  await hand.getByRole("button", { name: "Build it" }).waitFor();
+  await hand.waitForLoadState("networkidle");
+  await fits(hand);
 });
 await step("D3 Compute with nothing added", hand, async () => {
   await hand.goto(`${BASE}/compute`);
