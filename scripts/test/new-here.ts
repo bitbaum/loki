@@ -57,7 +57,7 @@ const row = (machineId: string, over: object) =>
     machineId,
     channel: "local",
     name: machineId,
-    runnerVersion: "0.8.100",
+    runnerVersion: "0.8.101",
     firstSeenAt: new Date(now - 60_000),
     lastSeenAt: new Date(now),
     aiTools: [tool("codex")],
@@ -66,7 +66,7 @@ const row = (machineId: string, over: object) =>
   }) as unknown as MachineRow;
 const list = newHereComputers(
   [
-    row("old-app", { runnerVersion: "0.8.99" }),
+    row("old-app", { runnerVersion: "0.8.100" }),
     row("signed-out", { aiTools: [tool("claude", { auth: "none" })] }),
     row("turned-off", { aiTools: [tool("grok")] }),
     row("ready", {}),
