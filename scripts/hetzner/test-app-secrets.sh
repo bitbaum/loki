@@ -249,6 +249,21 @@ printf '{"artifacts":{"@bitbaum/accountkit":"0.27.0"}}\n' > "$OPT/surf/app/apps/
 OUT20="$(run lightning-on surf)" || fail "lightning-on surf failed: $OUT20"
 [ "$(val ACCOUNTKIT_LIGHTNING "$OPT/surf/shared/.env")" = 1 ] \
   && ok "lightning-on: a monorepo release's receipt is found in its app's directory" || fail "lightning-on monorepo: $OUT20"
+# A private repo publishes no receipt: the release's own package.json decides,
+# and only when the app is named.
+for spec in "private-new:^0.42.0" "private-old:^0.24.0" "private-none:"; do
+  name="${spec%%:*}"; range="${spec#*:}"
+  mkdir -p "$OPT/$name/app" "$OPT/$name/shared"; : > "$OPT/$name/shared/.env"
+  if [ -n "$range" ]; then printf '{"dependencies":{"@bitbaum/accountkit":"%s"}}\n' "$range"; else echo '{"dependencies":{}}'; fi > "$OPT/$name/app/package.json"
+done
+OUT21="$(run lightning-on all)" || fail "lightning-on all with private apps failed: $OUT21"
+! grep -q "private-" <<<"$OUT21" && ok "lightning-on all: a private app is not touched unasked" || fail "lightning-on all private: $OUT21"
+OUT22="$(run lightning-on private-new; run lightning-on private-old; run lightning-on private-none)" || fail "lightning-on private failed: $OUT22"
+[ "$(val ACCOUNTKIT_LIGHTNING "$OPT/private-new/shared/.env")" = 1 ] \
+  && ok "lightning-on: a private app is read from its own package.json" || fail "lightning-on private-new: $OUT22"
+grep -q "private-old: runs AccountKit 0.24.0 — waits" <<<"$OUT22" && grep -q "private-none: no AccountKit" <<<"$OUT22" \
+  && [ ! -s "$OPT/private-old/shared/.env" ] && [ ! -s "$OPT/private-none/shared/.env" ] \
+  && ok "lightning-on: a private app on an older AccountKit, or without it, waits" || fail "lightning-on private-old/none: $OUT22"
 OUT18="$(run lightning-off diplodoctor)" || fail "lightning-off failed: $OUT18"
 ! grep -q ACCOUNTKIT_LIGHTNING "$OPT/diplodoctor/shared/.env" && grep -q "ACCOUNTKIT_LIGHTNING removed" <<<"$OUT18" \
   && ok "lightning-off removes the flag from one app" || fail "lightning-off: $OUT18"
