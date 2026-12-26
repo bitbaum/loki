@@ -49,7 +49,9 @@ function stub(handler: Handler) {
     // reads the headers and the body as text, as it does from a vendor.
     const ok = r.status >= 200 && r.status < 300;
     return new Response(
-      ok ? JSON.stringify({ choices: [{ message: { content: r.content ?? "" } }] }) : (r.text ?? "error body"),
+      ok
+        ? JSON.stringify({ choices: [{ message: { content: r.content ?? "" } }] })
+        : (r.text ?? "error body"),
       { status: r.status, headers: { "content-type": ok ? "application/json" : "text/plain" } },
     );
   }) as typeof fetch;

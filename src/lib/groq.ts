@@ -213,19 +213,34 @@ function recordUsage(provider: string, model: string, feature: string, tokens: n
 }
 
 /** What the vendor said when it refused: the words callers and the turn's memory read. */
-function linkError(link: ChatLink, failure: (Error & { status?: number; retryAfter?: number | null }) | undefined, fallback: unknown): Error {
+function linkError(
+  link: ChatLink,
+  failure: (Error & { status?: number; retryAfter?: number | null }) | undefined,
+  fallback: unknown,
+): Error {
   if (!failure) return fallback instanceof Error ? fallback : new Error(String(fallback));
   if (failure.status === undefined) return failure;
   // A 200 the package refused (an empty answer) is not the vendor saying no.
-  if (failure.status < 400) return Object.assign(new Error(`${link.provider.id} returned empty content`), { status: failure.status });
+  if (failure.status < 400)
+    return Object.assign(new Error(`${link.provider.id} returned empty content`), {
+      status: failure.status,
+    });
   // Which limit was hit and how long to wait is in the body the package quotes.
   // Without it a rate-limited caller cannot tell "retry in 12s" from "you are
   // out for the day".
-  recordRefusal(link, failure.message, failure.retryAfter ?? groqRetryAfterSeconds(failure.message), "requests");
+  recordRefusal(
+    link,
+    failure.message,
+    failure.retryAfter ?? groqRetryAfterSeconds(failure.message),
+    "requests",
+  );
   // `status` is for the turn's memory: a 429 is "busy", not broken.
-  return Object.assign(new Error(`${link.provider.id} ${failure.status}: ${failure.message.slice(0, 300)}`), {
-    status: failure.status,
-  });
+  return Object.assign(
+    new Error(`${link.provider.id} ${failure.status}: ${failure.message.slice(0, 300)}`),
+    {
+      status: failure.status,
+    },
+  );
 }
 
 /**
@@ -259,7 +274,9 @@ async function callOneLink(
     maxTokens: o.maxTokens,
     temperature: o.temperature,
     timeoutMs: o.timeoutMs,
-    ...(supportsReasoningEffort(link.model) ? { extraBody: { reasoning_effort: o.reasoningEffort } } : {}),
+    ...(supportsReasoningEffort(link.model)
+      ? { extraBody: { reasoning_effort: o.reasoningEffort } }
+      : {}),
     // What is left at this vendor, learned from the answer we already paid
     // for. Success AND refusal both disclose it, and the refusal is the more
     // valuable reading: it corrects a counter that had drifted optimistic.
