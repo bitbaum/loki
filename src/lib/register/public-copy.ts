@@ -16,10 +16,6 @@ const FILE_METADATA = /\b(?:created_date|last_modified\w*)\b|^\s*last modified\s
 /** An environment-variable-style name: UPPER_SNAKE, at least one underscore. */
 const ENV_NAME = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
 
-export function isFileMetadata(text: string): boolean {
-  return FILE_METADATA.test(text);
-}
-
 /**
  * The text without its metadata lines and without any sentence that names a
  * setting; null when nothing is left. Whole sentences go, never just the name:
@@ -28,7 +24,7 @@ export function isFileMetadata(text: string): boolean {
 export function publicText(text: string | null | undefined): string | null {
   const kept = (text ?? "")
     .split("\n")
-    .filter((line) => !isFileMetadata(line))
+    .filter((line) => !FILE_METADATA.test(line))
     .map((line) =>
       ENV_NAME.test(line)
         ? line

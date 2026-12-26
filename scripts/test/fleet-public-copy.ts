@@ -54,13 +54,13 @@ const row = (slug: string, status: string | null, description: string | null): R
   client: { work: false, consentedAt: null },
 });
 
-const BIASLENS = "Media bias analysis engine. Shows evidence before conclusions.";
+const BIASLENS = "Open-source investigation of questions, evidence and media.";
 const HEADER =
   "created_date: 2026-09-10\nlast_modified_date: 2026-12-23\nlast_modified_summary: DIPLODOCTOR_MODEL may only start the free chain at a free-chain id.\n";
 
 const rows = [
   row("diplodoctor", "live", null),
-  row("biaslens", "validating", BIASLENS),
+  row("biaslens", "validating", null),
   row("camille-boulangerie", "demo", null),
   // No README and no copy: only a dirty stored description to fall back on.
   row("dirty-stored", "live", `${HEADER}Set GROQ_API_KEY first. A tool for bakers.`),
@@ -86,8 +86,7 @@ const profiles = new Map<string, MapProfile>([
     "biaslens",
     {
       repo: recordsFromFiles("bitbaum/biaslens", {
-        readme:
-          "# BiasLens\n\nPublic product name: **BiasLens**. Canonical product repository: `bitbaum/biaslens`.\n\nAn article report (`report@4`) is made in two model passes.\n",
+        readme: `# BiasLens\n\nPublic product name: **BiasLens**. Canonical product repository: \`bitbaum/biaslens\`.\n\n${BIASLENS}\nSee the [consolidation ledger](docs/consolidation.md) for donor history.\n`,
         roadmap: null,
         changelog: null,
       }),
@@ -168,12 +167,15 @@ async function main() {
   assert.doesNotMatch(diplo, /Rotate|2026-12-22/);
   console.log("  ✓ Diplodoctor shows its README's description and keeps the rest of its record");
 
-  assert.ok(card("biaslens").includes(BIASLENS), "BiasLens: its stored public description");
+  assert.ok(
+    card("biaslens").includes(BIASLENS),
+    "BiasLens: its README's first paragraph for readers",
+  );
   assert.ok(
     card("camille-boulangerie").includes(FLEET_SITE_COPY["camille-boulangerie"].blurb),
     "Camille: the site's own words",
   );
-  assert.doesNotMatch(card("biaslens"), /Canonical|two model passes/);
+  assert.doesNotMatch(card("biaslens"), /Canonical|Public product name|ledger/);
   assert.match(card("dirty-stored"), />A tool for bakers\.</);
   assert.doesNotMatch(card("nothing-written"), /ui-public-fleet-what/);
   console.log("  ✓ BiasLens and Camille show real descriptions; no words, no empty block");

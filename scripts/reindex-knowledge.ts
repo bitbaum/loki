@@ -214,7 +214,7 @@ async function main() {
         items.push({
           sourceType: "fleet_map",
           sourceId: "fleet",
-          chunk: renderFleetMapOverview(map).slice(0, 12000),
+          chunk: renderFleetMapOverview(map, 12000),
           metadata: { projects: map.summary.projects, generatedAt: map.generatedAt },
         });
       }
