@@ -321,9 +321,17 @@ oldest_ak() {  # the oldest AccountKit copy in an app's running release, or noth
     node -e 'const a=(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).artifacts||{})["@bitbaum/accountkit"];if(a)process.stdout.write(a+"\\n")' "\$receipt" 2>/dev/null || true
     return 0
   fi
-  find "\$OPT/\$1/app/" -maxdepth 12 -path '*/@bitbaum/accountkit/package.json' 2>/dev/null \\
+  found="\$(find "\$OPT/\$1/app/" -maxdepth 12 -path '*/@bitbaum/accountkit/package.json' 2>/dev/null \\
     | xargs -r -I{} node -e 'process.stdout.write(require(process.argv[1]).version+"\\n")' {} 2>/dev/null \\
-    | sort -V | head -n 1 || true
+    | sort -V | head -n 1 || true)"
+  # A private repo publishes no receipt, so a standalone build of one shows no
+  # version at all. Its own package.json is always in the release, and the range
+  # there starts at the oldest version it can have been built with. Only for an
+  # app asked for by name: "all" must not reach a client's private app unasked.
+  if [ -z "\$found" ] && [ "\$ONE" != all ] && [ -f "\$OPT/\$1/app/package.json" ]; then
+    found="\$(node -e 'const v=/^[\^~]?(\d+\.\d+\.\d+)\$/.exec((JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).dependencies||{})["@bitbaum/accountkit"]||"");if(v)process.stdout.write(v[1])' "\$OPT/\$1/app/package.json" 2>/dev/null || true)"
+  fi
+  [ -z "\$found" ] || echo "\$found"
 }
 if [ "\$ONE" = all ]; then
   targets=""
