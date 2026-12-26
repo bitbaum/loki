@@ -130,7 +130,7 @@
     "@better-auth/passkey": "^1.7.14",
     "@bitbaum/accountkit": "^0.40.0",
     "@bitbaum/adminkit": "^0.10.0",
-    "@bitbaum/ai-kit": "^1.43.0",
+    "@bitbaum/ai-kit": "^1.44.0",
     "@bitbaum/bip-kit": "^0.15.0",
     "@bitbaum/chartkit": "^0.10.2",
     "@bitbaum/chatkit": "^0.58.0",

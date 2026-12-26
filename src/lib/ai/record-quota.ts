@@ -105,6 +105,11 @@ export function recordRefusal(
  * platform keys. The two never share a row: a person's Groq account says
  * nothing about the pool, and the pool says nothing about their account.
  */
+/** Readings a shared-package call handed over (`onQuota`): stored like the ones read here. */
+export function recordReadings(readings: QuotaReading[]): void {
+  persist(readings);
+}
+
 function persist(
   readings: Array<QuotaReading & { note?: string | null }>,
   keyOwner?: string,

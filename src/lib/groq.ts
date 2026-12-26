@@ -26,7 +26,7 @@ import {
 } from "@/lib/agent/llm";
 import { readSseChunks } from "@/lib/agent/sse-stream";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
-import { recordVendorQuota, recordRefusal } from "@/lib/ai/record-quota";
+import { recordVendorQuota, recordRefusal, recordReadings } from "@/lib/ai/record-quota";
 import { spokenSegments, spokenText, type WhisperVerbose } from "@/lib/voice/whisper-silence";
 import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
 import {
@@ -34,6 +34,8 @@ import {
   createTurnMemory,
   retryAfterSeconds as groqRetryAfterSeconds,
   runTurn,
+  speechChain,
+  transcribe,
   type TurnMemory,
 } from "@bitbaum/ai-kit";
 
@@ -108,11 +110,6 @@ export function supportsReasoningEffort(model: string): boolean {
   return model.startsWith("openai/gpt-oss");
 }
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-// Transcription stays Groq-direct: Whisper has no equivalent in the free chat
-// chain, so there is no second vendor to fall through to. Pretending otherwise
-// would be a fallback that cannot fire.
-const GROQ_AUDIO_URL = `${GROQ_BASE_URL}/audio/transcriptions`;
-
 /**
  * Thrown for a `priority: "background"` call when its models are refusing
  * somewhere on this machine. Nothing was asked: the next free answer is left
@@ -471,42 +468,41 @@ export async function callGroqTranscribeTimed(
   mimeType = "audio/webm",
   timeoutMs = HTTP_TIMEOUT_LONG_MS,
 ): Promise<{ text: string; segments: Array<{ start: number; text: string }> }> {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) throw new Error("GROQ_API_KEY not set");
+  if (!process.env.GROQ_API_KEY) throw new Error("GROQ_API_KEY not set");
 
-  const form = new FormData();
+  // The request is the shared AI package's (`transcribe` over `speechChain`):
+  // its address, its models, and the step from the fast model to the full one
+  // when the fast one fails. Loki sent its own until 2026-12-26, for two things
+  // the package could not do and now does (1.44): the vendor's segments, and
+  // what it discloses about its limits.
   const ext = mimeType.split("/")[1]?.split(";")[0] ?? "webm";
-  form.append("file", audio, `audio.${ext}`);
-  form.append("model", GROQ_WHISPER_MODEL);
-  // Verbose: per-segment no-speech estimates, so silence Whisper put words to
-  // ("Thank you.") is dropped instead of sent as the person's turn.
-  form.append("response_format", "verbose_json");
-
-  const res = await fetch(GROQ_AUDIO_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}` },
-    body: form,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-
-  // transcribe-quota: Whisper is Groq-direct with no second vendor, but it
-  // draws on the same account. An unmetered transport is how a pool empties
-  // for reasons the page cannot explain.
-  recordVendorQuota(res.headers, {
-    provider: {
-      id: "groq",
-      baseUrl: GROQ_BASE_URL,
-      keyEnv: "GROQ_API_KEY",
-      models: [GROQ_WHISPER_MODEL],
-      dailyTokens: 0,
-    },
-    model: GROQ_WHISPER_MODEL,
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`groq transcribe ${res.status}: ${body.slice(0, 200)}`);
+  let last: (Error & { status?: number }) | undefined;
+  let result;
+  try {
+    result = await transcribe({
+      audio,
+      filename: `audio.${ext}`,
+      chain: speechChain(),
+      env: process.env,
+      app: "LOKI",
+      feature: "transcribe",
+      // Segments: per-segment no-speech estimates, so silence Whisper put words
+      // to ("Thank you.") is dropped instead of sent as the person's turn.
+      segments: true,
+      timeoutMs,
+      // transcribe-quota: Whisper draws on the same account as chat. An
+      // unmetered transport is how a pool empties for reasons the page cannot
+      // explain.
+      onQuota: recordReadings,
+      onLinkFailure: (_link, error) => {
+        last = error;
+      },
+    });
+  } catch (error) {
+    // The words `transcribe.ts` reads to tell a dead key from a full pool.
+    const cause = last ?? (error as Error);
+    throw new Error(`groq transcribe ${last?.status ?? "failed"}: ${cause.message.slice(0, 200)}`);
   }
-  const data = (await res.json()) as WhisperVerbose;
+  const data = result.raw as WhisperVerbose;
   return { text: spokenText(data), segments: spokenSegments(data) };
 }
