@@ -138,6 +138,10 @@ export const MACHINES_COPY = {
       title: "How to make it better",
       best: "The best way",
       other: "The most it can hold",
+      state: { good: "Good", bad: "Needs attention", watching: "Not known yet" },
+      evig: "Ask Evig for a price",
+      evigNote:
+        "Evig fits parts in Switzerland, sets up Linux and sells upgraded used computers. You see the request first, and nothing is sent until you send it there.",
       now: "What uses its memory now",
       most: "The most each has used in two weeks",
     },

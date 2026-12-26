@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.103",
+    tag: "fleet-runner-v0.8.103",
+    date: "2026-12-26T22:00:00Z",
+    highlights: [
+      "Loki also says whether the processor, the disk and the battery of your computer are enough, and what to do when one is not.",
+      "Macs and Windows computers show which programs use their memory and how often it ran short.",
+      "One tap turns the advice into a request to Evig. You read it there before you send it.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.102",
     tag: "fleet-runner-v0.8.102",
     date: "2026-12-26T20:00:00Z",

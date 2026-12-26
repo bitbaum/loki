@@ -28,9 +28,28 @@ export type ImproveAdvice = {
   other: Improvement | null;
   /** What helps today and costs nothing. */
   free: string | null;
-  /** Other parts worth changing. */
-  also: string[];
+  /** The best way is a different computer. */
+  replace: boolean;
+  /** What Loki could not find out, said once. */
+  unknown: string | null;
+  /** The other parts, each with its own answer. */
+  checks: PartCheck[];
 };
+export type PartCheck = {
+  part: "Processor" | "Disk" | "Battery";
+  state: "good" | "bad" | "watching";
+  says: string;
+  /** A new part puts it right. */
+  fixable: boolean;
+};
+/** The disk the home folder is on, as last measured. */
+export type DiskNow = { totalMb: number; freeMb: number };
+export const diskNow = (
+  info: { diskTotalMb?: number | null; diskFreeMb?: number | null } | null | undefined,
+): DiskNow | null =>
+  typeof info?.diskTotalMb === "number" && typeof info.diskFreeMb === "number"
+    ? { totalMb: info.diskTotalMb, freeMb: info.diskFreeMb }
+    : null;
 
 const GB = 1024;
 const gb = (mb: number) => `${Math.round(mb / GB)} GB`;
@@ -45,6 +64,9 @@ const WATCH_HOURS = 24;
  */
 const ROOM = 2;
 const BATTERY_WORN = 60;
+/** Fully busy in at least this share of the hours: work waits for the processor. */
+const BUSY_SHARE = 0.25;
+const DISK_FULL = 0.1;
 
 /** The largest single module of each kind that shops sell, and what to ask for. */
 const MODULES: Record<string, { largestMb: number; ask: string }> = {
@@ -99,36 +121,91 @@ function waysToAdd(slots: readonly MemorySlot[]): Way[] | null {
     .filter((w, i, all) => i === 0 || all[i - 1]!.totalMb < w.totalMb);
 }
 
-/** "One 16 GB module; one slot is empty"; null when the slots were not read. */
-export function slotsLine(slots: readonly MemorySlot[] | undefined): string | null {
-  if (!slots) return null;
-  const filled = slots.filter((s) => s.sizeMb > 0);
-  const empty = slots.length - filled.length;
-  if (filled.every((s) => s.form === "soldered") && empty === 0) return "Built into the board";
-  const what = filled.map((s) => [gb(s.sizeMb), s.type].filter(Boolean).join(" ")).join(" + ");
-  return `${what}, ${empty === 0 ? "no slot empty" : empty === 1 ? "1 slot empty" : `${empty} slots empty`}`;
-}
-
 /** The size a new computer should have: the next one sold above the need. */
 const sold = (mb: number) => [16, 32, 64, 96, 128].map((n) => n * GB).find((n) => n >= mb);
+
+const hoursWords = (n: number) => `${n} ${n === 1 ? "hour" : "hours"}`;
+
+function processorCheck(profile: MachineProfile, strain: Strain): PartCheck | null {
+  const { cpuHours, busyHours } = strain;
+  if (!cpuHours) return null;
+  const check = { part: "Processor" as const, fixable: false };
+  if (cpuHours < WATCH_HOURS)
+    return {
+      ...check,
+      state: "watching",
+      says: `Fully busy in ${busyHours} of ${hoursWords(cpuHours)} so far. After ${WATCH_HOURS} Loki can say whether it is enough.`,
+    };
+  const seen = `Fully busy in ${busyHours} of ${hoursWords(cpuHours)}.`;
+  if (busyHours / cpuHours < BUSY_SHARE)
+    return { ...check, state: "good", says: `${seen} It is enough.` };
+  const fixed = profile.form === "desktop" ? "" : " It cannot be changed in a laptop.";
+  return {
+    ...check,
+    state: "bad",
+    says: `${seen}${fixed} Let builds and tests run on Loki Cloud or GitHub. If it stays this busy, a computer with more cores is the answer.`,
+  };
+}
+
+function diskCheck(profile: MachineProfile, disk: DiskNow | null): PartCheck | null {
+  const check = { part: "Disk" as const };
+  if (profile.diskKind === "hdd")
+    return {
+      ...check,
+      state: "bad",
+      says: "It is a spinning one. An SSD makes everything on the computer start faster.",
+      fixable: true,
+    };
+  if (!disk || !(disk.totalMb > 0)) return null;
+  const free = `${gb(disk.freeMb)} of ${gb(disk.totalMb)} free.`;
+  if (disk.freeMb / disk.totalMb >= DISK_FULL)
+    return { ...check, state: "good", says: `${free} It is enough.`, fixable: false };
+  const bigger = [512, 1024, 2048, 4096].find((n) => n * GB >= disk.totalMb * 2) ?? 4096;
+  const name = `${bigger >= 1024 ? `${bigger / 1024} TB` : `${bigger} GB`} ${profile.diskKind === "nvme" ? "NVMe SSD" : "SSD"}`;
+  return {
+    ...check,
+    state: "bad",
+    says: `${free} Clear out what you do not need first. If it fills up again: a ${name}, in the size the maker names for this model.`,
+    fixable: true,
+  };
+}
+
+function batteryCheck(profile: MachineProfile): PartCheck | null {
+  const health = profile.battery?.health;
+  if (typeof health !== "number") return null;
+  const worn = health < BATTERY_WORN;
+  return {
+    part: "Battery",
+    state: worn ? "bad" : "good",
+    says: `It holds ${health}% of what it held when new.${worn ? " It is worth replacing." : ""}`,
+    fixable: worn,
+  };
+}
 
 export function improveComputer(
   profile: MachineProfile,
   strain: Strain | undefined,
+  disk: DiskNow | null = null,
 ): ImproveAdvice | null {
   // A rented server is changed at its provider, not with a screwdriver.
   if (!strain || profile.form === "virtual" || profile.form === "server") return null;
-  const also: string[] = [];
-  const health = profile.battery?.health;
-  if (typeof health === "number" && health < BATTERY_WORN)
-    also.push(`The battery holds ${health}% of what it held when new. It is worth replacing.`);
-  if (profile.diskKind === "hdd")
-    also.push("Its disk is a spinning one. An SSD makes everything on it start faster.");
+  const checks = [
+    processorCheck(profile, strain),
+    diskCheck(profile, disk),
+    batteryCheck(profile),
+  ].filter((c) => c !== null);
 
   const { hours, shortHours, peakMb } = strain;
   const watched =
     hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.round(hours / 24)} days`;
-  const nothing = { best: null, other: null, free: null, also };
+  const nothing = {
+    best: null,
+    other: null,
+    free: null,
+    replace: false,
+    unknown: null,
+    checks,
+  };
   if (shortHours / hours < SHORT_SHARE)
     return hours < WATCH_HOURS
       ? {
@@ -140,7 +217,9 @@ export function improveComputer(
       : {
           ...nothing,
           state: "enough",
-          headline: "Its memory is enough. Nothing to buy",
+          headline: checks.some((c) => c.state === "bad")
+            ? "Its memory is enough"
+            : "Its memory is enough. Nothing to buy",
           why: `In ${watched} of use the most its programs asked for at once was ${gb(peakMb)}.`,
         };
 
@@ -150,7 +229,7 @@ export function improveComputer(
   const free = largest
     ? `Today, for nothing: ${largest.name} holds ${gb(largest.mb) === "0 GB" ? "the most" : gb(largest.mb)}. Closing what you do not need there helps at once. New sessions can also run on another computer or on Loki Cloud.`
     : null;
-  const short = { state: "short" as const, why, free, also };
+  const short = { state: "short" as const, why, free, replace: false, unknown: null, checks };
   const need = peakMb * ROOM;
   const bigger = `A computer with ${sold(need) ? gb(sold(need)!) : "128 GB or more"} of memory`;
 
@@ -161,15 +240,14 @@ export function improveComputer(
       headline: "It needs more memory",
       best: null,
       other: null,
-      also: [
+      unknown:
         "Loki could not read this computer's memory slots, so it does not know whether they take more. Its maker's page for the model says how much it can hold.",
-        ...also,
-      ],
     };
   const top = ways.at(-1);
   if (!top || top.totalMb <= peakMb)
     return {
       ...short,
+      replace: true,
       headline: "Replace it: it cannot hold enough memory",
       best: {
         title: bigger,
@@ -187,4 +265,13 @@ export function improveComputer(
     best: best.improvement,
     other: top === best ? null : top.improvement,
   };
+}
+
+/** What it needs in one line, for its card and for the chat; null: it needs nothing. */
+export function needLine(advice: ImproveAdvice | null): string | null {
+  if (!advice) return null;
+  const bad = advice.checks.filter((c) => c.state === "bad").map((c) => `${c.part}: ${c.says}`);
+  if (advice.state !== "short") return bad.length > 0 ? bad.join(" ") : null;
+  const buy = advice.best ? `${advice.best.title}: ${advice.best.buy.replace(/\.$/, "")}.` : null;
+  return [`${advice.headline}.`, advice.why, buy, advice.unknown, ...bad].filter(Boolean).join(" ");
 }

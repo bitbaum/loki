@@ -17,6 +17,7 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
   const shared = about.look === "cloud" && machine.disk === null && machine.memory === null;
   // The reading alone: what to do about it is on the machine's page.
   const care = machine.care[0]?.text.split(" · ")[0]?.replace(/\.$/, "");
+  const improve = about.improve?.state === "short" ? about.improve.headline : null;
   return (
     <section className="ui-mtile" aria-label={machine.name}>
       <div className="flex items-center gap-4">
@@ -50,6 +51,7 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
         </div>
       )}
       {care && machine.online && <p className="text-sm text-status-warning">{care}</p>}
+      {improve && <p className="text-sm text-text-secondary">{improve}.</p>}
     </section>
   );
 }

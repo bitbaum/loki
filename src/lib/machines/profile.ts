@@ -11,7 +11,13 @@
  *
  * Pure: the readers' parsers live here, so a sample file can test them.
  */
-import { UDEV_DMI, parseMemorySlots, sanitizeSlots, type MemorySlot } from "./memory-slots";
+import {
+  UDEV_DMI,
+  parseMemorySlots,
+  sanitizeSlots,
+  windowsSlots,
+  type MemorySlot,
+} from "./memory-slots";
 
 export type MachineForm = "laptop" | "desktop" | "server" | "virtual";
 type DiskKind = "nvme" | "ssd" | "hdd";
@@ -433,6 +439,12 @@ export function macProfile(input: {
     processor: processorName(processor),
     cores: Number(cores) || undefined,
     memoryMb: Number(bytes) ? Math.round(Number(bytes) / 1024 / 1024) : undefined,
+    // Apple's own chips carry their memory. An Intel Mac does not say whether
+    // its modules come out, so its slots stay unknown.
+    memorySlots:
+      processor?.startsWith("Apple") && Number(bytes)
+        ? [{ sizeMb: Math.round(Number(bytes) / 1024 / 1024), form: "soldered" }]
+        : undefined,
     graphics: displays.flatMap((d) => text(d.sppci_model) ?? []),
     system: input.version?.trim() ? `macOS ${input.version.trim()}` : undefined,
     kernel: input.kernel,
@@ -464,7 +476,9 @@ export const WINDOWS_QUERY = [
   "$g=@(Get-CimInstance Win32_VideoController -Property Name|%{$_.Name})",
   "$d=@(Get-CimInstance Win32_DiskDrive -Property Size,MediaType|?{$_.MediaType -like 'Fixed*'}|%{$_.Size})",
   "$b=@(Get-CimInstance Win32_Battery -Property Availability).Count",
-  "@{maker=$c.Manufacturer;model=$c.Model;memory=$c.TotalPhysicalMemory;processor=$p[0].Name;cores=($p|Measure-Object NumberOfCores -Sum).Sum;system=$o.Caption;chassis=@($e.ChassisTypes)[0];graphics=$g;disks=$d;batteries=$b}|ConvertTo-Json -Compress",
+  "$a=(Get-CimInstance Win32_PhysicalMemoryArray -Property MemoryDevices|Measure-Object MemoryDevices -Sum).Sum",
+  "$r=@(Get-CimInstance Win32_PhysicalMemory -Property Capacity,SMBIOSMemoryType,FormFactor,Speed|%{@{size=$_.Capacity;type=$_.SMBIOSMemoryType;form=$_.FormFactor;speed=$_.Speed}})",
+  "@{maker=$c.Manufacturer;model=$c.Model;memory=$c.TotalPhysicalMemory;processor=$p[0].Name;cores=($p|Measure-Object NumberOfCores -Sum).Sum;system=$o.Caption;chassis=@($e.ChassisTypes)[0];graphics=$g;disks=$d;batteries=$b;slots=$a;modules=$r}|ConvertTo-Json -Compress -Depth 3",
 ].join(";");
 
 export function windowsProfile(json: string, kernel: string): MachineProfile {
@@ -483,6 +497,7 @@ export function windowsProfile(json: string, kernel: string): MachineProfile {
     processor: processorName(text(r.processor)),
     cores: Number(r.cores) || undefined,
     memoryMb: Number(r.memory) ? Math.round(Number(r.memory) / 1024 / 1024) : undefined,
+    memorySlots: windowsSlots(r.slots, list(r.modules)),
     graphics: list(r.graphics).flatMap((g) => text(g)?.replace(/\((?:R|TM)\)/gi, "") ?? []),
     system: text(r.system)?.replace(/^Microsoft\s+/, ""),
     kernel,
