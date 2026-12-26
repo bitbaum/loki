@@ -52,9 +52,13 @@ type McpToolDef<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   run: (args: z.infer<S>, ctx: ToolContext) => Promise<McpToolResult>;
 };
 
+/**
+ * Some clients show their model only `structuredContent` when both are there, so
+ * the words must be in it too: a plan arrived as nothing but its counts.
+ */
 const text = (t: string, structured?: Record<string, unknown>): McpToolResult => ({
   content: [{ type: "text", text: t }],
-  ...(structured ? { structuredContent: structured } : {}),
+  ...(structured ? { structuredContent: { ...structured, text: t } } : {}),
 });
 
 export const toolError = (t: string): McpToolResult => ({

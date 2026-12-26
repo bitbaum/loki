@@ -589,6 +589,12 @@ async function main() {
     "a project without a plan says how to start one",
     !reads.isError && reads.content[0].text.includes("loki_plan_write"),
   );
+  // Some clients hand their model only structuredContent: the words must be there
+  // too, or a plan arrives as nothing but its counts.
+  check(
+    "a client that reads only the structured answer gets the whole plan",
+    reads.structuredContent?.text === reads.content[0].text,
+  );
   calls.length = 0;
   const put = await call(
     "loki_plan_write",
