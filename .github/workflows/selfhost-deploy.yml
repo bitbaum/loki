@@ -346,6 +346,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TOOLING: ${{ steps.app.outputs.tooling }}
+          IP: ${{ steps.app.outputs.ip }}
+          NAME: ${{ steps.app.outputs.name }}
         run: |
           # +e on purpose: exit 3 ("superseded") is a normal outcome to branch on,
           # and the default `bash -e` shell would abort the step before we read it.
@@ -360,7 +362,21 @@ jobs:
           CI_GATE_EXCLUDE_PATH="$wf" bash "$TOOLING/ci-gate.sh" "$GITHUB_REPOSITORY" "${{ inputs.git-ref || github.sha }}"
           rc=$?
           case "$rc" in
-            0) echo "proceed=true"  >> "$GITHUB_OUTPUT" ;;
+            0) # Merges deploy in the order their checks finish. This job runs one
+               # at a time per app, so what is live now is what this would replace.
+               # By hand is the way to roll back: not asked there.
+               newer=0
+               if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -x "$TOOLING/live-is-newer.sh" ]; then
+                 live=$(ssh -o BatchMode=yes "ubuntu@$IP" "readlink '/opt/$NAME/app'" 2>/dev/null)
+                 bash "$TOOLING/live-is-newer.sh" "$GITHUB_REPOSITORY" "${{ inputs.git-ref || github.sha }}" "$live"
+                 newer=$?
+               fi
+               if [ "$newer" -eq 3 ]; then
+                 echo "proceed=false" >> "$GITHUB_OUTPUT"
+                 echo "::notice::a newer commit is already live — not replaced by this older one"
+               else
+                 echo "proceed=true"  >> "$GITHUB_OUTPUT"
+               fi ;;
             3) echo "proceed=false" >> "$GITHUB_OUTPUT"
                echo "::notice::commit superseded — a newer push will deploy" ;;
             *) echo "::error::CI is not green for ${{ inputs.git-ref || github.sha }} — deploy blocked"; exit 1 ;;
