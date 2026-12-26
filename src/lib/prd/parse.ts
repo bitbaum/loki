@@ -67,10 +67,12 @@ export type PrdItem = {
   dropped?: { when: string | null; reason: string };
   /**
    * Finished by someone's word, and whose: the line is ticked in ROADMAP.md
-   * (roadmap.ts), or marked done in a plan kept in Loki (own-plan.ts). A PRD
-   * file has no such word: there only merged work counts.
+   * (roadmap.ts), marked done in a plan kept in Loki (own-plan.ts), or its
+   * `- Now: built.` line says so. Merged work always counts before a word.
    */
   doneBy?: string;
+  /** Where its `- Now:` line says an unfinished item stands. */
+  says?: { state: "in-progress" | "held"; note: string };
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */
@@ -342,6 +344,17 @@ export function droppedMark(
   return m && reason ? { when: m[1]?.trim() || null, reason } : null;
 }
 
+const NOW_MARK = /^[ \t]*[-*][ \t]+Now:[ \t]*(built|in-progress|held)\b[.:,;]?[ \t]*([^\n]*)/m;
+
+/** What an item's own `- Now: held. Email cost.` line says of it. */
+export function saidNow(body: string | null | undefined): Pick<PrdItem, "doneBy" | "says"> {
+  const m = body?.match(NOW_MARK);
+  if (!m) return {};
+  if (m[1] === "built") return { doneBy: "The plan says it is built" };
+  const note = m[2]!.replace(/^[\s—–-]+/, "").trim();
+  return { says: { state: m[1] as "in-progress" | "held", note } };
+}
+
 export function parsePrd(markdown: string): ParsedPrd {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const problems: string[] = [];
@@ -369,6 +382,7 @@ export function parsePrd(markdown: string): ParsedPrd {
     item.body = bodies.get(item.id) ?? null;
     const linked = linkedEvidence(item.body);
     if (linked.length > 0) item.linked = linked;
+    Object.assign(item, saidNow(item.body));
     const mark = droppedMark(item.body);
     if (mark) dropped.push({ ...item, dropped: mark });
     else if (/\*\*Dropped\b[^*\n]*\*\*/.test(item.body ?? ""))

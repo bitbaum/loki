@@ -9,7 +9,8 @@
  *   2. the project's repository, `docs/prd/<slug>/`, read from the source
  *      mirror on the batch branch.
  *
- *   3. the repository's ROADMAP.md, when it has no plan of its own (roadmap.ts);
+ *   3. the repository's ROADMAP.md: the plan when there is no other, and in the
+ *      menu beside one that is (roadmap.ts);
  *   4. Loki itself, when the project has no file at all (own-plan.ts).
  *
  * The evidence always comes from the repository. What could not be read is
@@ -186,8 +187,9 @@ export async function listProjectPrds(
   const branches = [...new Set([batch, published].filter((ref): ref is string => !!ref))];
   const publicLists = await Promise.all(branches.map((ref) => listPrds(repoPath, ref, fetcher)));
   const slugs = new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)]);
-  if (slugs.size > 0) return [...slugs].sort();
-  return (await readRoadmap(repoPath, [published, batch], fetcher)) ? [ROADMAP_SLUG] : [];
+  // The roadmap stays in the menu beside a plan; it is only read first without one.
+  const roadmap = await readRoadmap(repoPath, [published, batch], fetcher);
+  return [...[...slugs].sort(), ...(roadmap && !slugs.has(ROADMAP_SLUG) ? [ROADMAP_SLUG] : [])];
 }
 
 /** A plan in the repository, not read yet. */
@@ -725,7 +727,13 @@ async function readMirrored(
   }
   listed.sort((x, y) => x.slug.localeCompare(y.slug));
 
-  if (kept.length + listed.length === 0 && want.slug !== OWN_PLAN_SLUG) {
+  // Read first only when there is no other plan, and always when it is asked for.
+  const known = [...kept, ...listed].map((p) => p.slug);
+  if (
+    known.length === 0
+      ? want.slug !== OWN_PLAN_SLUG
+      : want.slug === ROADMAP_SLUG && !known.includes(ROADMAP_SLUG)
+  ) {
     const roadmap = await readRoadmap(repoPath, [defaultBranch, batchBranch], fetcher);
     if (roadmap) kept.push(roadmap);
   }
@@ -871,9 +879,16 @@ async function readMirrored(
     freeFrom: freeHundred([...ids, ...[...otherIds.values()].flat()]),
     history,
     mirrorTests: new Map(),
-    planCommits:
-      chosen.branch && !chosen.dir
-        ? await readPathCommits(repoPath, chosen.branch, chosen.file, fetcher)
-        : [],
+    // A change that ticks or writes the roadmap was planned, whichever plan is open.
+    planCommits: (
+      await Promise.all(
+        [
+          ...(chosen.branch && !chosen.dir ? [{ on: chosen.branch, file: chosen.file }] : []),
+          ...(chosen.file === ROADMAP_FILE
+            ? []
+            : [{ on: defaultBranch ?? batchBranch ?? "main", file: ROADMAP_FILE }]),
+        ].map(({ on, file }) => readPathCommits(repoPath, on, file, fetcher)),
+      )
+    ).flat(),
   };
 }

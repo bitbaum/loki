@@ -117,9 +117,10 @@ decides goes into the plan the same day: `loki_handoff_write` with kind
 `loki_plan_write`. `loki_plan_read` shows the plan with the owner's own changes,
 which the file does not have yet.
 
-Every project has a plan, and only one of these is it, in this order: its
-`docs/prd/<name>/PRD.md`, its `ROADMAP.md` (`src/lib/prd/roadmap.ts`: a tick is
-"built"), or the list kept in Loki (`src/lib/prd/own-plan.ts`). Every job Loki
+Every project has a plan. The page opens the first of these there is: its
+`docs/prd/<name>/PRD.md` (or the private copy on the server; a `- Now: built.`,
+`in-progress` or `held` line in an item counts until a merge says more), its `ROADMAP.md` (`src/lib/prd/roadmap.ts`: a tick is
+"built", and it stays in the menu beside a plan), or the list kept in Loki (`src/lib/prd/own-plan.ts`). Every job Loki
 sends out is told so (`src/lib/prd/plan-line.ts`). What reached a product and no
 plan knows of is on its plan page, and on Mondays in the Inbox for all projects
 (`src/lib/prd/outside.ts`).

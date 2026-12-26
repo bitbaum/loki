@@ -418,6 +418,22 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
     };
   }
 
+  // Nothing links to it, and its plan says where it stands: said, not proven.
+  if (item.says) {
+    const { state, note } = item.says;
+    const heldFor = note || "the plan does not say why";
+    const label = state === "held" ? `Held: ${heldFor}` : "The plan says it is started";
+    chips.push({ kind: state === "held" ? "held" : "session", label, met: true });
+    claimChip();
+    return {
+      status: state,
+      chips,
+      reason: state === "held" ? label : `${label}${note ? `: ${note}` : ""}`,
+      session: null,
+      pullRequest: null,
+    };
+  }
+
   claimChip();
   return {
     status: "not-started",
