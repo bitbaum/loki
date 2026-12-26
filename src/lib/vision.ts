@@ -8,13 +8,15 @@
  * user as "the screenshot contained nothing notable" rather than as a failure.
  * Empty is therefore treated as a failed link and the chain continues.
  *
- * Every provider speaks the OpenAI chat-completions multimodal shape, so this
- * is one request builder rather than a client per vendor.
+ * The request itself is the shared AI package's (`complete`), one link at a
+ * time: Loki sent its own until 2026-12-26. Which models are asked, and in
+ * what order, is still this product's table (`config/vision-models.ts`).
  */
+import { complete, type ChatMessage, type ContentPart } from "@bitbaum/ai-kit";
 import { usableVisionChain } from "@/config/vision-models";
 import { HTTP_TIMEOUT_XL_MS } from "@/lib/constants/time";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
-import { recordVendorQuota } from "@/lib/ai/record-quota";
+import { recordReadings } from "@/lib/ai/record-quota";
 import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
 import { PICTURE_TOKENS_ESTIMATE } from "@/lib/feedback/verify-live-rules";
 
@@ -57,44 +59,41 @@ export async function analyzeImages(input: {
     throw error;
   }
 
-  const content = [
+  const content: ContentPart[] = [
     { type: "text", text: input.prompt },
-    ...input.images.slice(0, MAX_IMAGES).map((img) => ({
+    ...input.images.slice(0, MAX_IMAGES).map((img): ContentPart => ({
       type: "image_url",
       image_url: { url: `data:${normalizeMime(img.mimeType)};base64,${img.dataBase64}` },
     })),
   ];
-  const messages = [
-    ...(input.systemPrompt ? [{ role: "system", content: input.systemPrompt }] : []),
+  const messages: ChatMessage[] = [
+    ...(input.systemPrompt ? [{ role: "system" as const, content: input.systemPrompt }] : []),
     { role: "user", content },
   ];
 
   const failures: string[] = [];
   for (const { provider, model } of chain) {
+    let refused: (Error & { status?: number }) | undefined;
     try {
-      const res = await fetch(`${provider.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env[provider.keyEnv]}`,
+      const answer = await complete({
+        messages,
+        // Vision draws on the SAME vendor pools as chat, and carries no
+        // dailyTokens of its own, so the meter is handed 0 rather than a
+        // second, disagreeing number.
+        chain: [{ provider: { ...provider, dailyTokens: 0 }, model }],
+        env: process.env,
+        app: "LOKI",
+        feature: "vision",
+        maxTokens: input.maxTokens ?? 900,
+        timeoutMs: input.timeoutMs ?? HTTP_TIMEOUT_XL_MS,
+        // A screenshot read spends Groq tokens that then are not there for a
+        // Loki turn: what the vendor discloses is recorded like a chat's.
+        onQuota: recordReadings,
+        onLinkFailure: (_link, error) => {
+          refused = error;
         },
-        body: JSON.stringify({ model, messages, max_tokens: input.maxTokens ?? 900 }),
-        signal: AbortSignal.timeout(input.timeoutMs ?? HTTP_TIMEOUT_XL_MS),
       });
-
-      // Vision draws on the SAME vendor pools as chat — a screenshot read
-      // spends Groq tokens that then are not there for a Loki turn. Its own
-      // chain, its own transport, but one budget, so it reports here too.
-      // The vision chain carries no dailyTokens of its own — it spends the same
-      // vendor budget the chat chain declares — so the meter is handed 0 rather
-      // than a second, disagreeing number.
-      recordVendorQuota(res.headers, { provider: { ...provider, dailyTokens: 0 }, model });
-
-      if (!res.ok) {
-        failures.push(`${model}: HTTP ${res.status}`);
-        continue;
-      }
-      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const data = answer.raw as { choices?: Array<{ message?: { content?: string } }> };
       const text = (data.choices?.[0]?.message?.content ?? "").trim();
       if (!text) {
         // 200 with no content — a real, observed shape. Not an answer.
@@ -111,7 +110,13 @@ export async function analyzeImages(input: {
       });
       return { text, model: `${provider.id}/${model}` };
     } catch (e) {
-      failures.push(`${model}: ${e instanceof Error ? e.message.slice(0, 60) : "error"}`);
+      if (refused?.status !== undefined && refused.status >= 400)
+        failures.push(`${model}: HTTP ${refused.status}`);
+      else if (refused?.status !== undefined) failures.push(`${model}: empty response`);
+      else {
+        const cause = refused ?? e;
+        failures.push(`${model}: ${cause instanceof Error ? cause.message.slice(0, 60) : "error"}`);
+      }
     }
   }
 
