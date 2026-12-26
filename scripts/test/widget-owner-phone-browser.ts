@@ -8,8 +8,8 @@
  *
  * Holds: the status line is the header (one row, ✕ at its end, one number of
  * one named thing); typing fills what is visible, the thread keeps real room
- * and Send stays on screen; a phone bottom bar that asks for the tab gets the
- * edge tab, not the pill over the page.
+ * and Send stays on screen; closed, what is left is the feedback tab, clear of
+ * the page's bottom bar.
  *
  * Run: npx tsx scripts/test/widget-owner-phone-browser.ts
  */
@@ -187,22 +187,14 @@ async function main() {
         `${width}: keyboard down, Point to area is back`,
       );
 
-      // Closed, the launcher is the edge tab the bottom bar asked for.
+      // Closed, what is left is the feedback tab, clear of the bottom bar.
       await host.locator("[aria-label='Close']").first().click();
-      await page.setViewportSize({ width, height: 844 });
-      await page.waitForFunction(
-        () =>
-          document
-            .getElementById("loki-feedback-host")!
-            .shadowRoot!.querySelector(".fab")
-            ?.classList.contains("tab"),
-        null,
-        { timeout: 20_000 },
-      );
-      assert.equal(
-        await host.locator(".fab").evaluate((el) => el.classList.contains("tab")),
-        true,
-        `${width}: the phone bar's data-fc-place="tab" makes the launcher the edge tab`,
+      await host.locator(".fab").waitFor({ state: "visible", timeout: 20_000 });
+      const tab = (await host.locator(".fab").boundingBox())!;
+      const bar = (await page.locator("nav").boundingBox())!;
+      assert.ok(
+        Math.round(tab.x + tab.width) === width && tab.y + tab.height < bar.y,
+        `${width}: the tab is on the edge, above the page's bar`,
       );
       assert.deepEqual(errors, []);
       await page.close();
