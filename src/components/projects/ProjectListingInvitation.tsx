@@ -58,8 +58,8 @@ export function ProjectListingInvitation({ projectId }: { projectId: string }) {
         <div className="min-w-0">
           <p className="ui-listing-invite-title">Show this project in Loki&rsquo;s catalogue?</p>
           <p className="ui-listing-invite-note">
-            It would appear on the public fleet page, credited to you and linked to your profile.
-            Nothing else is shared, and you can remove it at any time.
+            It would appear on the public fleet page and your profile, credited to you. Nothing else
+            is shared, and you can remove it at any time.
           </p>
           {error && <p className="ui-error mt-2">{error}</p>}
         </div>
