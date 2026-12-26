@@ -968,6 +968,23 @@ async function main(): Promise<number> {
     assert(claimed?.id === run.commandId, "taken out of the queue by another account");
   });
 
+  await check("a start nobody takes does not keep the others out", async () => {
+    const user = await newUser("passed-over");
+    const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+    const stuck = await openRun({ user, key: "shop", createdAgo: 30, command: "waiting" });
+    const auto = await openRun({ user, key: "incident", createdAgo: 20, command: "waiting" });
+    // Only the computer that took it may go on with it, and that one is gone.
+    await tagCommand(stuck.commandId, {
+      channel: "cloud",
+      priority: "person",
+      takenBy: "a-computer-that-is-gone",
+      notBefore: at(1),
+    });
+    await tagCommand(auto.commandId, { channel: "cloud", priority: "automated" });
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "cloud");
+    assert(claimed?.id === auto.commandId, "the other start waits behind one nobody can take");
+  });
+
   await check("a held run says why, and its place in line by rank", async () => {
     const user = await newUser("why");
     await db.execute(sql`
