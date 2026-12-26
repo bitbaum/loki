@@ -16,6 +16,7 @@ import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
 import { MachineFacts, MachineSeen } from "./MachineFacts";
+import { MachineImprove } from "./MachineImprove";
 import { MachineNow } from "./MachineNow";
 import { MachineUpkeep } from "./MachineUpkeep";
 import { MachineRuns, MachineTools } from "./MachineWork";
@@ -149,6 +150,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
             restartWaiting={machine.id === "cloud" ? data.restartWaiting : null}
             onChange={refetch}
           />
+          <MachineImprove machine={machine} />
           <MachineRuns machine={machine} />
           <MachineTools machine={machine} onChange={refetch} />
           {machine.computer && (

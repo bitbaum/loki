@@ -35,6 +35,7 @@ import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { batteryNow, machineProfile } from './machine-profile'
+import { machineStrain } from './machine-strain'
 import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
 import { quietExec } from '@/lib/quiet-exec'
 
@@ -162,6 +163,7 @@ export async function readMachineInfo(): Promise<MachineInfo> {
   const restartWaiting = await fact('restart', restartWaitingOn)
   const profile = await fact('profile', machineProfile)
   const battery = await fact('battery', batteryNow)
+  const strain = await fact('memory use', () => machineStrain(now))
   const load = os.loadavg()[0]
   return {
     hostname: os.hostname(),
@@ -181,6 +183,7 @@ export async function readMachineInfo(): Promise<MachineInfo> {
     })),
     ...(profile ? { profile } : {}),
     ...(battery ? { battery } : {}),
+    ...(strain ? { strain } : {}),
     ...(await fact('disk', readDisk)),
     ...(await fact('swap', readSwap)),
     productSwap: await fact('swap per product', () =>

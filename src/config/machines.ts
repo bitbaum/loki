@@ -134,12 +134,20 @@ export const MACHINES_COPY = {
   /** One machine's own page. */
   profile: {
     groups: { what: "What it is", inside: "Inside", system: "System" },
+    improve: {
+      title: "How to make it better",
+      best: "The best way",
+      other: "The most it can hold",
+      now: "What uses its memory now",
+      most: "The most each has used in two weeks",
+    },
     facts: {
       model: "Model",
       kind: "Kind",
       host: "Its own name",
       processor: "Processor",
       memory: "Memory",
+      memorySlots: "Memory slots",
       graphics: "Graphics",
       disk: "Disk",
       screen: "Screen",
