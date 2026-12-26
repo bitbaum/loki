@@ -7,6 +7,8 @@
  * each comment), and nothing here describes what Loki used to be.
  */
 
+import { MCP_TOOL_SCOPES } from "@/config/mcp";
+
 export type HowSection = {
   id: string;
   title: string;
@@ -92,7 +94,7 @@ export const HOW_DEEP: HowSection[] = [
     points: [
       // src/lib/agents/index.ts, src/lib/agent-resolution.ts, src/lib/provider-switch.ts
       "You choose an agent per project. When it has used up its allowance, Loki can route the run to the next one in your order instead of failing.",
-      "The agent's own subscription or API key pays for its model; Loki does not resell model usage.",
+      "The agent's own subscription or API key pays for its model.",
       "Before a prompt is sent into a running session, Loki checks the agent is actually at its prompt. A session showing a dialog is cleared or restarted first.",
     ],
   },
@@ -135,7 +137,7 @@ export const HOW_DEEP: HowSection[] = [
     lede: "Autopilot is on or off, per project, and one switch pauses everything. With autopilot off, nothing starts on your agent subscriptions unless you (or a note you left on your own site) asked for it.",
     points: [
       "Anything that needs a decision waits in Approvals, which works from a phone.",
-      "Loki's own chat runs on free model tiers (open-weight gpt-oss and qwen first, then Google's Gemini) or on your own model key if you add one.",
+      "Loki's own chat runs on free model tiers (open-weight models such as gpt-oss and qwen) or on your own model key if you add one.",
     ],
   },
   {
@@ -144,7 +146,8 @@ export const HOW_DEEP: HowSection[] = [
     lede: "Loki is an MCP server. Claude, ChatGPT, Claude Code and Cursor can ask it about your projects or start work, after you sign in with OrangeCat.",
     points: [
       // docs/development/mcp.md, src/config/mcp.ts
-      "Six tools in two permission levels: reading (ask, list projects, see what waits for approval) and acting (decide, dispatch, book).",
+      // Counted, so the sentence cannot fall behind the list.
+      `${Object.keys(MCP_TOOL_SCOPES).length} tools in two permission levels: reading (ask, list projects, read a plan, see what waits for approval) and acting (decide, dispatch, book, change a plan).`,
     ],
   },
   {
