@@ -34,7 +34,7 @@ export function onGitHub(url: string): { url: string; raw: boolean } {
     return { url: `${SOURCE_GITHUB_RAW}/${repo}/${rest}`, raw: true };
   }
   const asked = new URL(url);
-  let path = asked.pathname.slice("/api/v1/repos/".length);
+  let path = asked.pathname.slice(new URL(MIRROR_API).pathname.length);
   const raw = /^[^/]+\/[^/]+\/raw\//.test(path);
   if (raw) path = path.replace(/^([^/]+\/[^/]+)\/raw\//, "$1/contents/");
   const query = asked.searchParams;
