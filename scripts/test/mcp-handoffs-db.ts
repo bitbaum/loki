@@ -211,6 +211,8 @@ async function main(): Promise<number> {
       theirs?.handoffs.length === 0 && theirs.notes.length === 0,
     );
   } finally {
+    await db.delete(userProjects).where(inArray(userProjects.userId, [me, other]));
+    await db.delete(entities).where(inArray(entities.userId, [me, other]));
     await db.delete(users).where(inArray(users.id, [me, other]));
   }
   return failed;
