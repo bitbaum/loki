@@ -1,6 +1,6 @@
 /**
  * Editorial copy for the public fleet footer, keyed by CANONICAL slug. Also the ONLY
- * text /fleet, /fleet/[slug] and the public map say a project is (projectWhat
+ * text /fleet, /fleet/[slug], /u/[username] and the public map say a project is (projectWhat
  * in src/lib/register/map.ts): no entry here, no public description.
  *
  * The LIST of sites is not kept here — it is derived from apps.conf by

@@ -3,7 +3,8 @@
  * What the person chose comes first and stays: an item pinned to the top, put
  * off, or not to be built. Then, inside the PRD's own phases (Now and Next before
  * the numbered ones, Later last): an item that can
- * start goes before one that waits, one that others wait for goes before one
+ * start goes before one that waits, one already started before a new one, one
+ * that others wait for goes before one
  * that stands alone, then what the PRD marks high, then what needs no stop.
  *
  * An item waits for another only where the PRD says so in words ("needs R5",
@@ -34,7 +35,12 @@ export type QueueEntry = {
 type Item = Pick<
   PrdPageItem,
   "id" | "title" | "status" | "body" | "stop" | "track" | "phase" | "order"
->;
+> &
+  Partial<Pick<PrdPageItem, "says" | "session" | "pullRequest">>;
+
+/** Started by the plan's word, with nobody on it and no change open: to be taken up. */
+const leftOff = (i: Item) =>
+  i.status === "in-progress" && i.says?.state === "in-progress" && !i.session && !i.pullRequest;
 
 const ID = String.raw`\*{0,2}(?:R-?\d+(?:\.\d+)?[a-z]?|S\d+[a-z]?)\b\*{0,2}`;
 const IDS = String.raw`(${ID}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)${ID})*)`;
@@ -86,7 +92,12 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
   const open = items
     // The items of this build: not the sign-up track, not what runs before or
     // after it, and nothing that has work linked to it or waits for the owner.
-    .filter((i) => i.track === "build" && phaseGroup(i.phase).queued && i.status === "not-started")
+    .filter(
+      (i) =>
+        i.track === "build" &&
+        phaseGroup(i.phase).queued &&
+        (i.status === "not-started" || leftOff(i)),
+    )
     .map((item) => ({
       item,
       rank: phaseGroup(item.phase).rank,
@@ -107,6 +118,7 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
       (a.choice && b.choice ? b.choice.at.localeCompare(a.choice.at) : 0) ||
       a.rank - b.rank ||
       Number(a.waitsFor.length > 0) - Number(b.waitsFor.length > 0) ||
+      Number(leftOff(b.item)) - Number(leftOff(a.item)) ||
       b.blocks.length - a.blocks.length ||
       b.worth - a.worth ||
       Number(a.item.stop !== null) - Number(b.item.stop !== null) ||
@@ -119,11 +131,13 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
     const wait = o.waitsFor.length > 0 ? `waits for ${list(o.waitsFor)}` : null;
     const why =
       wait ??
-      (o.blocks.length > 0
-        ? `blocks ${list(o.blocks)}`
-        : o.worth === 2
-          ? "marked high in the plan"
-          : "next in the plan's order");
+      (leftOff(o.item)
+        ? "started, and nobody is on it"
+        : o.blocks.length > 0
+          ? `blocks ${list(o.blocks)}`
+          : o.worth === 2
+            ? "marked high in the plan"
+            : "next in the plan's order");
     const said =
       o.choice?.kind === "pin"
         ? ["you pinned it", wait].filter(Boolean).join("; it ")

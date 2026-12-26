@@ -134,7 +134,52 @@ async function main() {
     [`${API}/contents/docs/prd/shop?ref=main`]: [{ name: "PRD.md", type: "file", sha: "f" }],
     [`${RAW}/docs/prd/shop/PRD.md`]: "# Shop\n",
   };
-  assert.deepEqual(await listProjectPrds(gitUrl, mirror(both)), ["shop"]);
+  assert.deepEqual(await listProjectPrds(gitUrl, mirror(both)), ["shop", "roadmap"]);
+  const beside = await loadPrdPage({ gitUrl, slug: "roadmap", fetcher: mirror(both), now: NOW });
+  assert.equal(beside.state === "ready" && beside.data.slug, "roadmap", "opened when chosen");
+
+  // ── What a plan's own line says counts, after evidence and before nothing ─
+  const SAID = `# Shop: PRD
+
+## 3. Items
+- **R1** Pay by card
+  - Now: built. in the menu
+- **R2** Book a table
+  - Now: not-started. —
+- **R3** Send a bill
+  - Now: in-progress. the form exists
+- **R4** A letter each week
+  - Now: held. email cost
+
+## Appendix D. Item index
+| ID | Phase | Item |
+| --- | --- | --- |
+| R1 | 1 | Pay by card |
+| R2 | 1 | Book a table |
+| R3 | 1 | Send a bill |
+| R4 | 1 | A letter each week |
+`;
+  clearPrdCache();
+  const said = await loadPrdPage({
+    gitUrl,
+    fetcher: mirror({ ...both, [`${RAW}/docs/prd/shop/PRD.md`]: SAID }),
+    now: NOW,
+  });
+  assert.deepEqual(
+    itemsOf(said).map((i) => i.status),
+    ["built", "not-started", "in-progress", "held"],
+    JSON.stringify(said.state === "ready" && said.data.problems),
+  );
+  assert.match(itemsOf(said)[3]!.reason, /email cost/);
+  if (said.state === "ready") {
+    assert.equal(said.data.nextItemId, "R3", "what was left half done comes first");
+    assert.match(said.data.queue[0]!.reason, /nobody is on it/);
+    assert.equal(said.data.outside?.changes, 4);
+    assert.ok(
+      !said.data.outside?.outside.some((c) => c.number === 10),
+      "a change to the roadmap was planned",
+    );
+  }
 
   // ── No file, no repository: the plan is kept in Loki ──────────────────────
   const at = (n: number) => new Date(NOW.getTime() - n * 60_000);

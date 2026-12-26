@@ -62,8 +62,10 @@ export async function readHistory(
   repoPath: string,
   branch: string,
   fetcher: Fetcher = fetch,
+  /** Whose access it is read with (source.ts). */
+  scope = "",
 ): Promise<BranchHistory | null> {
-  const key = `${repoPath}#${branch}`;
+  const key = `${scope}${repoPath}#${branch}`;
   const newest = await readCommitPage(repoPath, branch, 1, fetcher);
   if (!newest) return null;
 

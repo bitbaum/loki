@@ -18,7 +18,8 @@ import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { getPublicProjects } from "@/db/queries/user-projects";
 import { getRecentOrchestrationRuns } from "@/db/queries/today";
 import { listThoughts } from "@/lib/thoughts-content";
-import { projectHeadline, projectTitle } from "@/lib/project-display";
+import { projectTitle } from "@/lib/project-display";
+import { profileProject } from "@/lib/register/public-profile";
 import { compactRelativeDate, longDate } from "@/lib/dates";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 
@@ -68,6 +69,9 @@ export default async function PublicProfilePage({
   const projects = [...(await getPublicProjects(user.id))].sort(
     (a, b) => Number(Boolean(b.featuredAt)) - Number(Boolean(a.featuredAt)),
   );
+
+  // What the page prints of them; the rows themselves never reach the markup.
+  const cards = projects.map(profileProject);
 
   // Only show filesystem-based essays on the site owner's profile.
   // Team member profiles have no associated authored content.
@@ -135,44 +139,45 @@ export default async function PublicProfilePage({
                 <p className="text-sm text-text-tertiary">No public projects yet.</p>
               ) : (
                 <div className="ui-profile-projects">
-                  {projects.map((project) => {
-                    const desc = projectHeadline(project.description);
-                    return (
+                  {cards.map((project) => {
+                    const card = (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-text-primary">{project.title}</span>
+                          {project.repo && (
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                          )}
+                        </div>
+                        {project.what && (
+                          <p className="mt-1 text-sm text-text-secondary line-clamp-2">
+                            {project.what}
+                          </p>
+                        )}
+                        {project.stack.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {project.stack.map((tech, i) => (
+                              <span key={i} className="ui-tag ui-tag-neutral">
+                                {tech}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    );
+                    return project.repo ? (
                       <a
                         key={project.id}
-                        href={project.gitUrl!}
+                        href={project.repo}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-text-primary">
-                                {projectTitle(project)}
-                              </span>
-                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" />
-                            </div>
-                            {desc && (
-                              <p className="mt-1 text-sm text-text-secondary line-clamp-2">
-                                {desc}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        {project.stack && (
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {project.stack
-                              .split(/[,·\s]+/)
-                              .filter(Boolean)
-                              .map((tech) => (
-                                <span key={tech} className="ui-tag ui-tag-neutral">
-                                  {tech}
-                                </span>
-                              ))}
-                          </div>
-                        )}
+                        {card}
                       </a>
+                    ) : (
+                      <div key={project.id} className="ui-card-shell p-4">
+                        {card}
+                      </div>
                     );
                   })}
                 </div>
