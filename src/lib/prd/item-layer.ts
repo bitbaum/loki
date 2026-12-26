@@ -99,7 +99,9 @@ export function layItemChanges(items: readonly PrdItem[], kept: readonly KeptCha
   ).map((item, order) => {
     // The changed text may link other evidence than the file's.
     const linked = linkedEvidence(item.body);
-    return { ...item, order, linked: linked.length > 0 ? linked : undefined };
+    const laid: typeof item = { ...item, order, linked };
+    if (linked.length === 0) delete laid.linked;
+    return laid;
   });
 }
 
