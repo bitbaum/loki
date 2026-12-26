@@ -83,10 +83,7 @@ async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts
 export type PictureReach = {
   projects: number;
   waitMs: number;
-  /** The project the question is about: read first, and given longer. */
-  about?: string | null;
 };
-const ABOUT_WAIT_MS = 6_000;
 const EVERYTHING: PictureReach = { projects: 100, waitMs: 20_000 };
 export const FOR_AN_ANSWER: PictureReach = { projects: 6, waitMs: 1_500 };
 
@@ -102,19 +99,12 @@ export async function loadPicture(
     getRuntimeSnapshots(userId).catch(() => []),
   ]);
   const at = (p: ProjectRow) => (p.entityProjectId ? (last[p.entityProjectId] ?? "") : "");
-  const asked = (p: ProjectRow) =>
-    Boolean(reach.about) && p.name.toLowerCase() === reach.about!.toLowerCase();
-  const shown = [...projects]
-    .sort((a, b) => Number(asked(b)) - Number(asked(a)) || at(b).localeCompare(at(a)))
-    .slice(0, reach.projects);
+  const shown = [...projects].sort((a, b) => at(b).localeCompare(at(a))).slice(0, reach.projects);
   const facts = await Promise.all(
     shown.map(
       async (p) =>
-        (await readWithin(
-          `${userId}:${p.name}`,
-          asked(p) ? Math.max(reach.waitMs, ABOUT_WAIT_MS) : reach.waitMs,
-          () => projectFacts(userId, p),
-        )) ?? unreadPlan(p.name, "its PRD is still being read", null),
+        (await readWithin(`${userId}:${p.name}`, reach.waitMs, () => projectFacts(userId, p))) ??
+        unreadPlan(p.name, "its PRD is still being read", null),
     ),
   );
   const names = status.names ?? machineNamesFrom(status.machines);
