@@ -15,6 +15,8 @@ import {
 } from "@/lib/prd/decided";
 import { layItemChanges, type KeptChange } from "@/lib/prd/item-layer";
 import type { PrdItem } from "@/lib/prd/parse";
+import { namedIds, withLateLinks } from "@/lib/prd/load";
+import { statusOf, type PrdEvidence } from "@/lib/prd/status";
 import { withBuiltIn } from "@/lib/prd/revise-item";
 import type { WorkEntry } from "@/lib/work-handoff";
 import { planItemVerdict } from "../ci/names-plan-item";
@@ -85,6 +87,33 @@ const kept: KeptChange = {
 assert.deepEqual(layItemChanges([item], [kept])[0]!.linked, [7]);
 assert.equal(withBuiltIn(kept.body, 7), kept.body, "said once");
 assert.equal(layItemChanges([{ ...item, linked: [3] }], [kept])[0]!.linked?.length, 1);
+
+// The link was laid on the page after the merges were read: it is still found.
+const commit = (n: number, title: string, items?: string[]) => ({
+  sha: `sha${n}`,
+  title: `${title} (#${n})`,
+  ...(items ? { items } : {}),
+  date: "2026-12-26T00:00:00Z",
+  url: null,
+});
+const commits = [commit(7, "feat: unnamed work"), commit(8, "[R5] more", ["shop R6"])];
+const evidence: PrdEvidence = {
+  pullRequests: [],
+  sessions: [],
+  walks: {},
+  tests: {},
+  isLive: () => true,
+  batchBranch: "main",
+  defaultBranch: "main",
+};
+const history = { commits } as unknown as Parameters<typeof withLateLinks>[0]["history"];
+const linkedItem = layItemChanges([item], [kept]);
+assert.equal(statusOf(linkedItem[0]!, evidence).status, "not-started");
+assert.equal(
+  statusOf(linkedItem[0]!, withLateLinks({ evidence, history }, linkedItem)).status,
+  "built",
+);
+assert.deepEqual(namedIds(commits), ["R5", "R6"]);
 
 // A pull request names its item where a squash merge keeps it.
 const ok = (c: Parameters<typeof planItemVerdict>[0]) => planItemVerdict(c).ok;

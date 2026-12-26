@@ -60,6 +60,8 @@ export type PrdPageData = {
   shipped?: ShippedSince | null;
   /** The folder this plan's evidence is saved in under docs/walks. */
   walkSet?: string;
+  /** The IDs merged work carries, whichever plan had them: never given again. */
+  namedIds?: string[];
   /** The first number no plan of this repository uses, for a new plan's items. */
   freeFrom?: number;
   /** Where the file was read from, for the line under the title. */
@@ -144,6 +146,7 @@ export function buildPrdPage(input: {
   /** The branch production is built from, for what shipped since. */
   published?: readonly BranchCommit[] | null;
   walkSet?: string;
+  namedIds?: string[];
   freeFrom?: number;
   now: Date;
 }): PrdPageData {
@@ -196,6 +199,7 @@ export function buildPrdPage(input: {
       : null,
     walkSet: input.walkSet,
     freeFrom: input.freeFrom,
+    namedIds: input.namedIds,
     phases,
     counts,
     verified: verifiedCount(counts),
