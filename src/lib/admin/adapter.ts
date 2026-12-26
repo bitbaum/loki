@@ -4,6 +4,7 @@
  * model, the write-up, the decks and the export under it know no product. This
  * is what moves behind @bitbaum/adminkit when that package takes the screens.
  */
+import type { ProductRow } from "@bitbaum/adminkit/products";
 import { APP_URL } from "@/config/brand";
 import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
 import type { ImproveApp } from "@/lib/improve/brief";
@@ -11,6 +12,7 @@ import { PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { PRESENTATIONS } from "@/config/presentations";
 import { waitlistCounts } from "@/db/queries/waitlist";
 import { loadBusinessModel, type LoadedBusinessModel } from "@/lib/admin/business-model";
+import { allProducts } from "@/lib/admin/all-products";
 import { lokiWriteup } from "@/lib/admin/business-writeup";
 import { deckFigures } from "@/lib/admin/deck-figures";
 import { loadAdminMetrics } from "@/lib/admin-metrics/load";
@@ -31,6 +33,8 @@ export type BusinessAdapter = {
   plans: () => { key: string; name: string; priceMonthly: number; engineUsd: number }[];
   /** What the product recorded in a period. */
   metrics: (period: { from: Date; to: Date; now?: Date }) => Promise<AdminMetricsExport>;
+  /** This product and the owner's others, one row each. */
+  products: () => Promise<ProductRow[]>;
   finance: () => LoadedBusinessModel;
   signupsOpen: () => boolean;
   waitlist: () => ReturnType<typeof waitlistCounts>;
@@ -51,6 +55,12 @@ export const lokiBusiness: BusinessAdapter = {
       priceMonthly ? [{ key, name, priceMonthly, engineUsd: planEngineUsd(key) }] : [],
     ),
   metrics: loadAdminMetrics,
+  products: () => {
+    const now = new Date();
+    return allProducts({ name: "Loki", url: APP_URL }, () =>
+      loadAdminMetrics({ from: new Date(now.getTime() - 30 * 24 * 3_600_000), to: now, now }),
+    );
+  },
   finance: () => loadBusinessModel(),
   signupsOpen: () => signupsOpen(),
   waitlist: () => waitlistCounts(),

@@ -177,6 +177,16 @@ tlonix|BETTER_AUTH_SECRET|hex32
 tlonix|TLONIX_PORTAL|literal:on
 tlonix|TLONIX_ORANGECAT|literal:on
 tlonix|ORANGECAT_OAUTH_CLIENT|oc-client:tlonix
+# Business > All products (loki src/config/own-products.ts): the token each
+# product answers GET /api/admin/metrics to. One per product, so one that leaks
+# opens one product's counts.
+loki|ADMIN_METRICS_TOKEN_BIASLENS|pair:biaslens:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_EVIG|pair:evig:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_HEIDI|pair:heidi:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_ORANGECAT|pair:orangecat:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_SOLON|pair:solon:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_SUBSTRATA|pair:substrata:ADMIN_METRICS_TOKEN
+loki|ADMIN_METRICS_TOKEN_TLONIX|pair:tlonix:ADMIN_METRICS_TOKEN
 REG
 )"
 
