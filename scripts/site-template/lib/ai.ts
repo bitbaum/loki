@@ -6,6 +6,7 @@ import {
   freeChain,
   usableChain,
   type Env,
+  type HealthTracker,
   type Link,
 } from "@bitbaum/ai-kit";
 import { byokChain, type ByokConfig } from "@bitbaum/ai-kit/byok";
@@ -38,6 +39,20 @@ export function freeAvailable(env: Env): boolean {
   return freeLinks(env).length > 0;
 }
 
+export interface Served {
+  chain: Link[];
+  env: Env;
+  extraHeaders?: Record<string, string>;
+  health?: HealthTracker;
+}
+
+/** What ai-kit needs to answer this person, or null when nothing here can. */
+export function servedBy(env: Env, own: ByokConfig | null = null): Served | null {
+  if (own) return byokChain(own, { url: SITE.url, title: SITE.title });
+  const chain = freeLinks(env);
+  return chain.length > 0 ? { chain, env, health } : null;
+}
+
 export const MAX_PROMPT = 4_000;
 
 export type AskOutcome =
@@ -58,22 +73,12 @@ export async function ask(
   if (text.length > MAX_PROMPT) return { ok: false, error: "too_long" };
 
   const own = options.ownModel ?? null;
-  let chain: Link[];
-  let env = options.env;
-  let extraHeaders: Record<string, string> | undefined;
-  if (own) {
-    ({ chain, env, extraHeaders } = byokChain(own, { url: SITE.url, title: SITE.title }));
-  } else {
-    chain = freeLinks(options.env);
-    if (chain.length === 0) return { ok: false, error: "not_configured" };
-  }
+  const served = servedBy(options.env, own);
+  if (!served) return { ok: false, error: "not_configured" };
 
   try {
     const result = await complete({
-      chain,
-      env,
-      extraHeaders,
-      health: own ? undefined : health,
+      ...served,
       messages: [
         { role: "system", content: `You are the assistant inside ${SITE.title}. Answer briefly.` },
         { role: "user", content: text },

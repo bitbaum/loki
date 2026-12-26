@@ -8,7 +8,20 @@
     "label": "Navigation principale",
     "account": "Votre compte",
     "signIn": "Se connecter",
-    "language": "Langue"
+    "language": "Langue",
+    "home": "Accueil",
+    "chat": "Chat",
+    "about": "À propos",
+    "open": "Menu",
+    "close": "Fermer",
+    "settings": "Réglages",
+    "signingOut": "Déconnexion…",
+    "signOutFailed": "Cela n’a pas marché. Tu es toujours connecté·e.",
+    "page": {
+      "roadmap": "Ce qui vient ensuite",
+      "changelog": "Ce qui est nouveau",
+      "privacy": "Ce que nous gardons, et ce que nous ne gardons pas"
+    }
   },
   "Footer": {
     "label": "À propos de ce site",
@@ -16,7 +29,8 @@
     "changelog": "Nouveautés",
     "source": "Code source",
     "note": "Développé en public. Consultez le travail et suivez son avancement.",
-    "journal": "Journal"
+    "journal": "Journal",
+    "privacy": "Confidentialité"
   },
   "Home": {
     "waiting": "attend sa première page.",
@@ -44,17 +58,25 @@
   "Records": {
     "roadmap": "Feuille de route",
     "changelog": "Nouveautés",
-    "home": "Accueil",
-    "profile": "Profil sur Loki",
-    "beta": "Bêta",
-    "source": "Source",
-    "unavailable": "Les entrées n’ont pas pu être chargées pour l’instant.",
-    "emptyRoadmap": "Rien n’est encore prévu.",
-    "emptyChangelog": "Rien n’a encore changé.",
-    "progress": "Avancement",
-    "target": "Objectif",
+    "source": "Ce qui est prévu est une direction, pas une promesse.",
     "englishOnly": "Les entrées sont tenues en anglais, dans les mots où elles ont été écrites.",
-    "readFile": "À lire directement dans le dépôt :"
+    "label": "Projets et changements",
+    "roadmapLede": "Ce que nous construisons, dans l’ordre où nous le construisons.",
+    "changelogLede": "Ce qui a changé pour toi, le plus récent d’abord.",
+    "steps": "{done} sur {all} terminés",
+    "phase": {
+      "now": "En cours",
+      "next": "Ensuite",
+      "later": "Plus tard",
+      "shipped": "Terminé"
+    },
+    "deliveredIn": "Livré le",
+    "advances": "Dans la feuille de route",
+    "trail": "Étapes",
+    "noRecord": "Aucun changement noté",
+    "stepDone": "terminé",
+    "stepOpen": "ouvert",
+    "emptyChangelog": "Rien n’a encore changé. La première version sera notée ici."
   },
   "Auth": {
     "signIn": "Se connecter",
@@ -188,5 +210,116 @@
     "lead": "Notes, décisions et nouvelles des personnes qui développent ce produit.",
     "empty": "Aucun article publié pour le moment.",
     "back": "Retour au journal"
+  },
+  "Chat": {
+    "title": "Chat",
+    "lede": "Demande ce que tu veux sur {site}. Une IA répond.",
+    "empty": "Que veux-tu savoir ?",
+    "placeholder": "Pose ta question…",
+    "footnote": "Une IA répond et peut se tromper. Les discussions restent sur cet appareil.",
+    "starter": {
+      "about": "C’est quoi, {site} ?",
+      "start": "Par où commencer ?",
+      "privacy": "Que savez-vous de moi ?"
+    },
+    "chats": "Chats",
+    "openChats": "Ouvrir tes chats",
+    "closeChats": "Fermer les chats",
+    "newChat": "Nouveau chat",
+    "more": "Plus pour ce chat",
+    "temporary": "Chat temporaire",
+    "temporaryNote": "Non enregistré. Il disparaît quand tu le quittes.",
+    "rename": "Renommer",
+    "renameField": "Nom de ce chat",
+    "delete": "Supprimer",
+    "deleteAsk": "Supprimer « {title} » ?",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "search": "Chercher dans les chats",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "earlier": "Plus tôt",
+    "noChats": "Pas encore de chat. Ce que tu demandes est gardé ici, sur cet appareil.",
+    "noMatch": "Aucun chat ne s’appelle « {query} ».",
+    "loading": "Chargement…",
+    "notOpened": "Tes chats ne se sont pas ouverts. Réessaie.",
+    "notSaved": "Cela n’a pas été enregistré sur cet appareil.",
+    "retry": "Réessayer",
+    "answering": "Réflexion…",
+    "chatActions": "Renommer ou supprimer « {title} »",
+    "queued": "Sera envoyé quand la réponse sera terminée",
+    "unqueue": "Ne pas envoyer « {text} »",
+    "dismiss": "Fermer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "listen": "Écouter",
+    "stop": "Arrêter",
+    "share": "Partager",
+    "stopped": "Pas de réponse. Réessaie.",
+    "jump": "Aller au dernier message",
+    "failed": "Cela n’a pas marché.",
+    "send": "Envoyer",
+    "queue": "Ta prochaine question…",
+    "voice": "Parler au lieu d’écrire",
+    "voiceStop": "Terminé",
+    "listening": "J’écoute…",
+    "transcribing": "Mise par écrit…",
+    "talk": {
+      "title": "Parler",
+      "listening": "J’écoute. Touche quand tu as fini.",
+      "thinking": "Je réfléchis…",
+      "speaking": "Touche pour intervenir.",
+      "pressListening": "J’ai fini de parler",
+      "pressSpeaking": "Arrête de lire et écoute-moi",
+      "pressThinking": "La réponse arrive",
+      "end": "Terminer",
+      "again": "Parler encore",
+      "silence": "On n’a rien entendu, le micro est donc fermé.",
+      "microphone": "Le micro s’est arrêté.",
+      "noAnswer": "Aucune réponse n’est venue. Tes mots sont dans la discussion ; réessaie là-bas."
+    }
+  },
+  "Dictation": {
+    "problem": {
+      "mic": "Le micro est bloqué. Autorise-le pour ce site dans ton navigateur.",
+      "silence": "On n’a rien entendu. Réessaie, un peu plus près.",
+      "unavailable": "La voix ne marche pas ici pour le moment. Tu peux écrire.",
+      "busy": "Trop de demandes à la fois. Réessaie dans un instant.",
+      "fileTooLarge": "C’était trop long. Dis-le en deux parties.",
+      "signIn": "Connecte-toi d’abord, ensuite tu peux parler."
+    }
+  },
+  "Problems": {
+    "rate_limited": "C’était beaucoup en peu de temps. Réessaie plus tard.",
+    "busy": "Il y a trop de monde en ce moment. Réessaie dans un instant.",
+    "offline": "Pas de connexion. Réessaie.",
+    "not_configured": "Aucune IA n’est connectée ici pour le moment. Avec ta propre clé dans ton compte, ça marche.",
+    "unknown": "Ça n’a pas marché. Réessaie.",
+    "too_long": "C’était trop long. Dis-le en deux parties."
+  },
+  "Privacy": {
+    "title": "Confidentialité",
+    "lede": "Ce que ce site sait de toi, qui le voit, et comment le reprendre.",
+    "visit": {
+      "title": "Sans compte",
+      "body": "Tu peux regarder et utiliser le chat sans compte. Il n’y a ni publicité, ni pistage, ni statistiques. Tes discussions sont gardées sur ton appareil, pas ici. Contre les abus, nous comptons les demandes par adresse internet, un jour au plus et seulement en mémoire vive."
+    },
+    "account": {
+      "title": "Avec un compte",
+      "body": "Nous gardons ton adresse e-mail et ta façon de te connecter. Tu choisis le nom que tu veux. Une clé pour ton propre modèle est enregistrée chiffrée et n’est plus jamais affichée. Un cookie te garde connecté."
+    },
+    "ai": {
+      "title": "Ce qui va à une IA",
+      "body": "Ce que tu écris dans le chat et ce que tu dis au micro va à un service d’IA qui répond ou le note. Ton nom de compte et ton adresse e-mail ne partent pas avec, et nous n’en gardons aucune trace. Si tu as connecté ton propre modèle, ta discussion va à celui-ci."
+    },
+    "others": {
+      "title": "Autres services",
+      "body": "Les e-mails passent par un service de messagerie. S’il y a un bouton de retour sur ces pages, il vient de Loki, notre propre outil ; ce que tu y écris est lu par les gens qui font ce site."
+    },
+    "yours": {
+      "title": "Ça reste à toi",
+      "body": "Supprime ton compte sur la page du compte, et ce qui lui appartient est supprimé avec."
+    },
+    "accountLink": "Aller à mon compte"
   }
 }

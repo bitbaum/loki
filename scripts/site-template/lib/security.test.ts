@@ -70,11 +70,12 @@ describe("SECURITY_HEADERS", () => {
     expect(headers.get("x-content-type-options")).toBe("nosniff");
   });
 
-  it("switches off camera, microphone, location and payment", () => {
+  it("switches off camera, location and payment, and keeps the microphone to our own pages", () => {
     const policy = headers.get("permissions-policy") ?? "";
-    for (const feature of ["camera", "microphone", "geolocation", "payment"]) {
+    for (const feature of ["camera", "geolocation", "payment"]) {
       expect(policy).toContain(`${feature}=()`);
     }
+    expect(policy).toContain("microphone=(self)");
     // Passkeys must keep working.
     expect(policy).not.toContain("publickey-credentials");
   });

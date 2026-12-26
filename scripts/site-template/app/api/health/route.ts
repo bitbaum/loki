@@ -1,6 +1,8 @@
 import { freeAvailable } from "@/lib/ai";
+import { orangecatOidc, signinBroker } from "@/lib/auth/methods";
 import { authStatus } from "@/lib/auth/server";
-import { buildCommit, probeDatabase, summarise } from "@/lib/health";
+import { buildCommit, healthResponse, summariseHealth } from "@bitbaum/sitekit/health";
+import { probeDatabase } from "@/lib/health";
 import { mailConfigured } from "@/lib/mail";
 
 /**
@@ -12,15 +14,15 @@ import { mailConfigured } from "@/lib/mail";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const health = summarise({
-    commit: buildCommit(),
-    db: await probeDatabase(),
-    accounts: authStatus().ready,
-    mail: mailConfigured(),
-    ai: freeAvailable(process.env),
-  });
-  return Response.json(health, {
-    status: health.ok ? 200 : 503,
-    headers: { "Cache-Control": "no-store" },
-  });
+  return healthResponse(
+    summariseHealth({
+      commit: buildCommit(),
+      db: await probeDatabase(),
+      accounts: authStatus().ready,
+      mail: mailConfigured(),
+      ai: freeAvailable(process.env),
+      sharedSignIn: signinBroker(process.env) !== null,
+      orangecatSignIn: orangecatOidc(process.env) !== null,
+    }),
+  );
 }

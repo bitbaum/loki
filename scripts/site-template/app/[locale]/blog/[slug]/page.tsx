@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ArticleBody, ReadingProgress } from "bip-kit/react";
+import { ArticleBody, ReadingProgress } from "@bitbaum/bip-kit/react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { toLocale } from "@/i18n/routing";

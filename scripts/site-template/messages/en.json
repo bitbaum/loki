@@ -8,7 +8,20 @@
     "label": "Main",
     "account": "Your account",
     "signIn": "Sign in",
-    "language": "Language"
+    "language": "Language",
+    "home": "Home",
+    "chat": "Chat",
+    "about": "About",
+    "open": "Menu",
+    "close": "Close",
+    "settings": "Settings",
+    "signingOut": "Signing out…",
+    "signOutFailed": "That did not work. You are still signed in.",
+    "page": {
+      "roadmap": "What comes next",
+      "changelog": "What is new",
+      "privacy": "What we keep, and what we do not"
+    }
   },
   "Footer": {
     "label": "About this site",
@@ -16,7 +29,8 @@
     "changelog": "Changelog",
     "source": "Source code",
     "note": "Developed in public. Inspect the work and follow its progress.",
-    "journal": "Journal"
+    "journal": "Journal",
+    "privacy": "Privacy"
   },
   "Home": {
     "waiting": "is waiting for its first page.",
@@ -44,17 +58,25 @@
   "Records": {
     "roadmap": "Roadmap",
     "changelog": "Changelog",
-    "home": "Home",
-    "profile": "Profile on Loki",
-    "beta": "Beta",
-    "source": "Source",
-    "unavailable": "The record could not be loaded just now.",
-    "emptyRoadmap": "Nothing is planned yet.",
-    "emptyChangelog": "Nothing has changed yet.",
-    "progress": "Progress",
-    "target": "Target",
+    "source": "What is planned is a direction, not a promise.",
     "englishOnly": "The records are kept in English, in the words they were written in.",
-    "readFile": "Read it directly in the repository:"
+    "label": "Plans and changes",
+    "roadmapLede": "What we are building, in the order we are building it.",
+    "changelogLede": "What changed for you, newest first.",
+    "steps": "{done} of {all} done",
+    "phase": {
+      "now": "Now",
+      "next": "Next",
+      "later": "Later",
+      "shipped": "Done"
+    },
+    "deliveredIn": "Delivered",
+    "advances": "On the roadmap",
+    "trail": "Steps",
+    "noRecord": "No change recorded yet",
+    "stepDone": "done",
+    "stepOpen": "open",
+    "emptyChangelog": "Nothing has changed yet. The first release will be listed here."
   },
   "Auth": {
     "signIn": "Sign in",
@@ -188,5 +210,116 @@
     "lead": "Notes, decisions and updates from the people building this product.",
     "empty": "No posts have been published yet.",
     "back": "Back to the journal"
+  },
+  "Chat": {
+    "title": "Chat",
+    "lede": "Ask anything about {site}. An AI answers.",
+    "empty": "What would you like to know?",
+    "placeholder": "Ask anything…",
+    "footnote": "An AI answers and can be wrong. Chats stay on this device.",
+    "starter": {
+      "about": "What is {site}?",
+      "start": "Where do I start?",
+      "privacy": "What do you know about me?"
+    },
+    "chats": "Chats",
+    "openChats": "Open your chats",
+    "closeChats": "Close chats",
+    "newChat": "New chat",
+    "more": "More for this chat",
+    "temporary": "Temporary chat",
+    "temporaryNote": "Not saved. Gone when you leave it.",
+    "rename": "Rename",
+    "renameField": "Name of this chat",
+    "delete": "Delete",
+    "deleteAsk": "Delete “{title}”?",
+    "save": "Save",
+    "cancel": "Cancel",
+    "search": "Search chats",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier",
+    "noChats": "No chats yet. What you ask is kept here, on this device.",
+    "noMatch": "No chat is called “{query}”.",
+    "loading": "Loading…",
+    "notOpened": "Your chats did not open. Try again.",
+    "notSaved": "That was not saved on this device.",
+    "retry": "Try again",
+    "answering": "Thinking…",
+    "chatActions": "Rename or delete “{title}”",
+    "queued": "Sends when this answer is done",
+    "unqueue": "Do not send “{text}”",
+    "dismiss": "Close",
+    "copy": "Copy",
+    "copied": "Copied",
+    "listen": "Listen",
+    "stop": "Stop",
+    "share": "Share",
+    "stopped": "This was not answered. Try again.",
+    "jump": "Jump to the latest message",
+    "failed": "That did not go through.",
+    "send": "Send",
+    "queue": "Your next question…",
+    "voice": "Speak instead of typing",
+    "voiceStop": "Done",
+    "listening": "Listening…",
+    "transcribing": "Writing it down…",
+    "talk": {
+      "title": "Talk",
+      "listening": "Listening. Tap when you have finished.",
+      "thinking": "Thinking…",
+      "speaking": "Tap to cut in.",
+      "pressListening": "I have finished speaking",
+      "pressSpeaking": "Stop reading and listen to me",
+      "pressThinking": "Waiting for the answer",
+      "end": "End",
+      "again": "Talk again",
+      "silence": "Nothing was heard, so the microphone is closed.",
+      "microphone": "The microphone stopped.",
+      "noAnswer": "No answer came. Your words are in the chat; try again there."
+    }
+  },
+  "Dictation": {
+    "problem": {
+      "mic": "The microphone is blocked. Allow it for this site in your browser.",
+      "silence": "Nothing was heard. Try again, a little closer.",
+      "unavailable": "Speaking does not work here right now. You can type.",
+      "busy": "Too much at once. Try again in a moment.",
+      "fileTooLarge": "That was too long. Say it in two parts.",
+      "signIn": "Sign in first, then you can speak."
+    }
+  },
+  "Problems": {
+    "rate_limited": "That was a lot in a short time. Try again later.",
+    "busy": "Too much is going on right now. Try again in a moment.",
+    "offline": "No connection. Try again.",
+    "not_configured": "There is no AI connected here right now. With your own key in your account, it works.",
+    "unknown": "That did not work. Try again.",
+    "too_long": "That was too long. Say it in two parts."
+  },
+  "Privacy": {
+    "title": "Privacy",
+    "lede": "What this site knows about you, who sees it, and how to take it back.",
+    "visit": {
+      "title": "Without an account",
+      "body": "You can look around and use the chat without an account. There is no advertising, no tracking and no analytics. Your chats are stored on your device, not here. To stop abuse we count requests by internet address for up to a day, in memory only."
+    },
+    "account": {
+      "title": "With an account",
+      "body": "We keep your email address and how you sign in. You can choose any name. If you save a key for a model of your own, it is stored encrypted and never shown again. One cookie keeps you signed in."
+    },
+    "ai": {
+      "title": "What goes to an AI",
+      "body": "What you write in the chat and what you say into a microphone go to an AI service that answers or writes it down. They are sent without your account name or email address, and we do not log them. If you connected a model of your own, your chat goes to that one."
+    },
+    "others": {
+      "title": "Other services",
+      "body": "Emails are delivered by a mail service. If there is a feedback button on these pages, it comes from Loki, our own tool; what you write there is read by the people who build this site."
+    },
+    "yours": {
+      "title": "It stays yours",
+      "body": "Delete your account on the account page, and what belongs to it is deleted with it."
+    },
+    "accountLink": "Go to my account"
   }
 }

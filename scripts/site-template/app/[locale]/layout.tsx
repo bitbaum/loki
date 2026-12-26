@@ -1,16 +1,16 @@
-import { SiteMasthead, SiteFooter } from "@bitbaum/sitekit/react";
+import { SiteFooter } from "@bitbaum/sitekit/react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Script from "next/script";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
-import { NavLink } from "@/components/NavLink";
-import { link } from "@/components/ui";
+import { Masthead, TabBar } from "@/components/Masthead";
 import { Link } from "@/i18n/navigation";
 import { routing, toLocale } from "@/i18n/routing";
+import { isDeliverable } from "@/lib/auth/methods";
 import { getSession } from "@/lib/auth/session";
+import { publishedPosts } from "@/lib/content";
 import { ROUTES } from "@/lib/routes";
 import { LOKI_ORIGIN } from "@/lib/security";
 import { SITE } from "@/lib/site";
@@ -67,27 +67,12 @@ export default async function LocaleLayout({
       </head>
       <body className="flex min-h-screen flex-col bg-surface-page text-fg-primary">
         <NextIntlClientProvider>
-          <SiteMasthead
-            appearance="application"
-            chrome={{ name: SITE.title, tagline: nav("beta"), footerNote: footer("note") }}
-            navItems={[]}
-            currentPath=""
-            mainId="main"
-            skipLabel={nav("skip")}
-            Link={Link}
-            brand={
-              <>
-                {SITE.title}
-                <span className="text-xs font-normal text-fg-secondary">{nav("beta")}</span>
-              </>
-            }
-            actions={
-              <>
-                <NavLink href={session ? ROUTES.account : ROUTES.signIn} className={link}>
-                  {session ? nav("account") : nav("signIn")}
-                </NavLink>
-                <LocaleSwitcher label={nav("language")} />
-              </>
+          <Masthead
+            person={
+              session && {
+                name: session.user.name || null,
+                email: isDeliverable(session.user.email) ? session.user.email : null,
+              }
             }
           />
 
@@ -101,12 +86,16 @@ export default async function LocaleLayout({
             Link={Link}
             label={footer("label")}
             links={[
-              { href: ROUTES.blog, label: footer("journal") },
+              ...(publishedPosts().length > 0
+                ? [{ href: ROUTES.blog, label: footer("journal") }]
+                : []),
               { href: ROUTES.roadmap, label: footer("roadmap") },
               { href: ROUTES.changelog, label: footer("changelog") },
+              { href: ROUTES.privacy, label: footer("privacy") },
               { href: SITE.repo, label: footer("source") },
             ]}
           />
+          <TabBar />
         </NextIntlClientProvider>
 
         {process.env.NEXT_PUBLIC_FC_WIDGET_TOKEN && (
