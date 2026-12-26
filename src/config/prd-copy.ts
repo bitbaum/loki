@@ -16,6 +16,16 @@ export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
   live: "Seen working live",
 };
 
+/** The same, for a list kept in Loki: everyday words (own-plan.ts). */
+export const OWN_STATUS_LABEL: typeof PRD_STATUS_LABEL = {
+  live: "Done, and seen working",
+  verified: "Done",
+  built: "Done",
+  held: "Waiting",
+  "in-progress": "Being made",
+  "not-started": "To do",
+};
+
 export const PRD_FILTER_LABEL: Record<PrdFilter, string> = {
   all: "All",
   open: "Open",
@@ -181,6 +191,8 @@ export const PRD_COPY = {
         ? `${plural(build, "build step", "build steps")} and ${plural(signUp, "sign-up phase", "sign-up phases")}`
         : plural(build, "build step", "build steps"),
     nothingBuilt: "nothing built yet",
+    done: (n: number, of: number) => `${n} of ${of} done`,
+    doneOf: (p: { built: number; total: number }) => `${p.built} of ${p.total} done`,
   },
   readFrom: (kept: boolean, slug?: string) =>
     slug === OWN_PLAN_SLUG
@@ -205,7 +217,7 @@ export const PRD_COPY = {
   outside: {
     title: (n: number) => `Built outside the plan · ${n}`,
     means: (n: number, all: number, days: number) =>
-      `${n} of ${all} changes in the last ${days} days name no item. Open the item a change belongs to and link it there, or add what is missing to the plan.`,
+      `${n} of ${all} changes in the last ${days} days name no item. Open the item a change belongs to and say so there, or add what is missing to the plan.`,
     none: (all: number, days: number) =>
       `Every one of the ${all} changes in the last ${days} days is in the plan.`,
   },

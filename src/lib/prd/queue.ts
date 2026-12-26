@@ -122,8 +122,8 @@ export function orderQueue(items: readonly Item[], kept: readonly KeptChange[] =
       (o.blocks.length > 0
         ? `blocks ${list(o.blocks)}`
         : o.worth === 2
-          ? "marked high in the PRD"
-          : "next in the PRD's order");
+          ? "marked high in the plan"
+          : "next in the plan's order");
     const said =
       o.choice?.kind === "pin"
         ? ["you pinned it", wait].filter(Boolean).join("; it ")

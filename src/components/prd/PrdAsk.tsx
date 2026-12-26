@@ -59,7 +59,10 @@ export function PrdAsk({
     if (last >= 0) void ask(messages[last]!.content, messages.slice(0, last));
   };
   return (
-    <section className="ui-prd-card flex flex-col gap-3" aria-label={item ? copy.item : copy.title}>
+    <section
+      className="ui-prd-card flex flex-col gap-3 px-4 py-3"
+      aria-label={item ? copy.item : copy.title}
+    >
       <h3 className="ui-prd-kicker">{item ? copy.item : copy.title}</h3>
       {messages.length > 0 && (
         <ChatThread messages={messages} live={busy ? { text: "" } : null} onRetry={retry} />
