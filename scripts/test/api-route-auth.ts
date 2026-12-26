@@ -122,7 +122,7 @@ const PUBLIC: Record<string, string> = {
   "x-login/callback": "OAuth provider posts here; state parameter is the credential",
 
   "fleet/map":
-    "public map of the studio's projects — the register above plus each project's purpose line, layer, hosting state, public doors, and what last moved on it (dev-log headline, last run outcome, open-run count). All of it is already published on the project pages and the register; prices, paths and tokens stay out. bitbaum renders it and the knowledge index embeds it, so a session would put a private copy on every consumer. Owner-scoped, cached 5 min.",
+    "public map of the studio's projects — the register above plus each project's purpose line, layer, hosting state, public doors, and its last run outcome and open-run count. Listed projects only, and only the fields publicFleetMap names: no briefs, goals or dev-log lines (scripts/test/fleet-map-private.ts). bitbaum renders it, so a session would put a private copy on every consumer. Cached 5 min.",
 
   "orangecat/shot/[token]":
     "A picture a bot's browser took, shown in a chat thread on OrangeCat (chatkit shows a picture only from a web address). The name is the permission: 32 random hex characters from lib/bot-shots, kept a week, never listed; a wrong or old name is a plain 404. Read-only, one fixed-size JPEG, no input beyond the name.",

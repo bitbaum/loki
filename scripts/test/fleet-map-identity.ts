@@ -22,6 +22,7 @@ import {
   type MapProfile,
 } from "@/lib/register/map";
 import { PUBLIC_IDENTITY_ATTRS } from "@/config/project-attrs";
+import { recordsFromFiles } from "@/lib/register/repo-records";
 import type { RegisterRow } from "@/lib/register/build";
 
 let pass = 0;
@@ -89,167 +90,92 @@ ok(
 
 // ----------------------------------------------------------------- roadmap --
 
-const withGoals: MapProfile = {
-  goals: [
-    {
-      title: "Deploy on origin/main + auto-migrate + rollback",
-      status: "active",
-      progress: 75,
-      targetDate: "2026-10-01T00:00:00.000Z",
-      milestones: [
-        { title: "ledger-base migration", done: true },
-        { title: "rollback on drift", done: false },
-      ],
-    },
-    { title: "Launch OrangeCat", status: "completed", progress: 100 },
-    { title: "   ", status: "active", progress: 0 },
-  ],
-};
+const repo = (files: { roadmap?: string; changelog?: string }): MapProfile => ({
+  repo: recordsFromFiles("bitbaum/heidi", {
+    roadmap: files.roadmap ?? null,
+    changelog: files.changelog ?? null,
+  }),
+});
 
-const road = publicRoadmap(withGoals);
-ok(road.length === 2, "a goal with a blank title is not a roadmap item");
-ok(road[0].title === "Deploy on origin/main + auto-migrate + rollback", "title survives");
-ok(road[0].progress === 75, "progress survives");
+const withRoadmap = repo({
+  roadmap: `# Roadmap
+
+## Now
+
+### Deploy on origin/main
+
+Target: 2026-10-01
+
+- [x] ledger-base migration
+- [ ] rollback on drift
+
+## Shipped
+
+### Launch OrangeCat
+`,
+});
+const road = publicRoadmap(withRoadmap);
+ok(road.length === 2, "each item of the file is a roadmap item");
+ok(road[0].title === "Deploy on origin/main", "title survives");
+ok(road[0].progress === 50, "progress is counted from the steps");
 ok(road[0].targetDate === "2026-10-01", "target date is a DAY, not a timestamp");
-ok(road[0].milestones.length === 2, "milestone titles survive");
-ok(road[0].milestones[0].title === "ledger-base migration", "...with the title");
+ok(road[0].milestones[0].title === "ledger-base migration", "milestone titles survive");
 ok(
   road[0].milestones[0].done === true && road[0].milestones[1].done === false,
   "...and with `done`, which is the one column of a roadmap a reader cannot infer",
 );
 ok(
-  road.some((r) => r.status === "completed"),
-  "completed goals stay — a roadmap that hides what shipped reads as though nothing does",
+  road.some((r) => r.status === "done"),
+  "shipped items stay — a roadmap that hides what shipped reads as though nothing does",
 );
 
-// A `Source: <url>` entry is provenance that goal seeding leaves in the
-// milestone list. Published as a step it is untickable, and as prose it is an
-// unbreakable 90-character token in a 390px column — which is exactly how
-// /fleet/heidi came to clip 47% of every roadmap line behind an ancestor's
-// overflow:hidden. It is lifted out, not dropped: the reader still gets it.
-const seeded = publicRoadmap({
-  goals: [
-    {
-      title: "Build a consent-aware learner model",
-      status: "active",
-      progress: 0,
-      milestones: [
-        { title: "Capture what the learner did not understand", done: false },
-        {
-          title:
-            "Source: https://github.com/bitbaum/heidi/blob/e75493f917f88a19bd9c61882fbe6a8b9965a4b0/HEIDI.md",
-          done: false,
-        },
-      ],
-    },
-  ],
-});
-ok(seeded[0].milestones.length === 1, "a Source: pointer is not a milestone");
-ok(
-  seeded[0].source ===
-    "https://github.com/bitbaum/heidi/blob/e75493f917f88a19bd9c61882fbe6a8b9965a4b0/HEIDI.md",
-  "...it is published as the item's source instead",
+// A `Source: <url>` entry is provenance, not a step. As prose it is an
+// unbreakable 90-character token in a 390px column, which is how /fleet/heidi
+// came to clip 47% of every roadmap line. Lifted out, not dropped.
+const SOURCE =
+  "https://github.com/bitbaum/heidi/blob/e75493f917f88a19bd9c61882fbe6a8b9965a4b0/HEIDI.md";
+const sourced = publicRoadmap(
+  repo({
+    roadmap: `## Now\n\n### Learner model\n\n- [ ] Sourcing the recordings\n- [ ] Source: ${SOURCE}\n`,
+  }),
 );
+ok(sourced[0].milestones.length === 1, "a Source: pointer is not a milestone");
+ok(sourced[0].source === SOURCE, "...it is published as the item's source instead");
 ok(
-  publicRoadmap({ goals: [{ title: "g", milestones: [{ title: "Sourcing the recordings" }] }] })[0]
-    .milestones.length === 1,
+  sourced[0].milestones[0].title === "Sourcing the recordings",
   "a real step that merely starts with the word Source is untouched",
 );
-
-// The negative: goal descriptions are internal and must never appear. This is
-// the exact shape read from production on 2026-09-15.
-const internal = publicRoadmap({
-  goals: [
-    {
-      title: "OC seam: verify BTC pass with a real sats purchase",
-      status: "active",
-      progress: 90,
-      // @ts-expect-error — the column exists on the row and must not be published
-      description: "Acceptance: HMAC entitlement webhook verified against prod",
-    },
-  ],
-});
-ok(
-  JSON.stringify(internal).includes("Acceptance") === false,
-  "goal descriptions (acceptance criteria) never reach output",
-);
-ok(internal[0].title.startsWith("OC seam"), "...while the title still does");
-ok(publicRoadmap(undefined).length === 0, "no goals is an empty roadmap, not a crash");
+ok(publicRoadmap(undefined).length === 0, "no file is an empty roadmap, not a crash");
 
 // --------------------------------------------------------------- changelog --
 
-const withLog: MapProfile = {
-  devLog: [
-    {
-      date: "2026-09-12T08:00:00.000Z",
-      done: "Fixed the Diktieren button on /de.",
-      next: "Ship the group invite flow",
-    },
-    { date: "2026-09-14T08:00:00.000Z", done: "Citations you can actually follow." },
-    { date: "2026-09-10T08:00:00.000Z", done: "   " },
-  ],
-};
-
+const withLog = repo({
+  changelog:
+    "## 2026-09-12\n\n- Fixed the Diktieren button on /de.\n\n## 2026-09-14\n\n- Citations you can actually follow.\n",
+});
 const log = publicChangelog(withLog);
-ok(log.length === 2, "an entry with no `done` is not a changelog entry");
+ok(log.length === 2, "each dated entry of the file is a changelog entry");
 ok(log[0].date === "2026-09-14", "newest first, dated by day");
 ok(log[0].done === "Citations you can actually follow.", "the done line survives");
+ok(log[1].done === "Fixed the Diktieren button on /de.", "a route is not a server path");
+ok(Object.keys(log[0]).join(",") === "date,done", "an entry has exactly two keys");
+
+// The operator's notes are never a source (scripts/test/fleet-map-private.ts
+// follows them through every public surface).
 ok(
-  JSON.stringify(log).includes("Ship the group invite flow") === false,
-  "`next` is the map's own field and is never smuggled into an entry",
+  publicChangelog({ devLog: [{ date: "2026-09-14", done: "shipped", next: "ask G." }] }).length ===
+    0,
+  "the dev log is not a changelog",
 );
 
-const noisy = publicChangelog({
-  devLog: [
-    {
-      date: "2026-09-14T08:00:00.000Z",
-      done: "shipped",
-      // @ts-expect-error — operator working notes, present on the row
-      tests: "7 Playwright scenarios, 1 negative control",
-      // @ts-expect-error
-      todos: "ask George about the pricing page",
-      // @ts-expect-error
-      health: "red",
-    },
-  ],
-});
-ok(Object.keys(noisy[0]).join(",") === "date,done", "an entry has exactly two keys");
-ok(JSON.stringify(noisy).includes("Playwright") === false, "`tests` never reaches output");
-ok(JSON.stringify(noisy).includes("George") === false, "`todos` never reaches output");
-ok(JSON.stringify(noisy).includes("red") === false, "`health` never reaches output");
-
-// Run bookkeeping is not a changelog. These four lines are the exact shape
-// `hostedRunDevLogEntry` writes, and three of Heidi's six public entries were
-// this — two of them announcing a FAILED dispatch, stored truncated mid-word
-// by the bug #584 fixed. The run and its error keep their homes (the
-// orchestration run, the activity feed, the catalogue's last-run outcome);
-// what they lose is a slot in the public account of what the product does.
-const bookkeeping = publicChangelog({
-  devLog: [
-    {
-      date: "2026-09-10T20:05:44.767Z",
-      done: "Hosted dispatch (Hermes) FAILED — Repo: https://github.com/bitbaum/heidi (Next.js 16 App Route",
-    },
-    { date: "2026-09-10T19:12:27.041Z", done: "Hosted dispatch (Hermes) — opened PR #3" },
-    { date: "2026-09-10T18:00:00.000Z", done: "Hosted analysis — read the repo" },
-    { date: "2026-09-11T00:11:28.000Z", done: "Added app/sitemap.ts and app/robots.ts." },
-  ],
-});
-ok(bookkeeping.length === 1, "hosted dispatch/analysis lines are not changelog entries");
-ok(bookkeeping[0].done.startsWith("Added app/sitemap.ts"), "...and real entries are untouched");
-ok(
-  publicChangelog({
-    devLog: [{ date: "2026-09-11T00:00:00.000Z", done: "Hosted the docs on the box" }],
-  }).length === 1,
-  "the filter keys on the machine's exact prefix, never on prose that resembles it",
+const many = publicChangelog(
+  repo({
+    changelog: Array.from(
+      { length: 28 },
+      (_, i) => `## 2026-08-${String(i + 1).padStart(2, "0")}\n\n- entry ${i}\n`,
+    ).join("\n"),
+  }),
 );
-
-const many = publicChangelog({
-  devLog: Array.from({ length: 50 }, (_, i) => ({
-    date: `2026-08-${String((i % 28) + 1).padStart(2, "0")}T00:00:00.000Z`,
-    done: `entry ${i}`,
-  })),
-});
 ok(many.length === 20, "a changelog is a front page, not an export — capped at 20");
 
 // ------------------------------------------------------------ the map join --
@@ -274,7 +200,12 @@ const row: RegisterRow = {
 
 const map = buildFleetMap(
   [row],
-  new Map([["heidi", { ...fullIdentity, ...withGoals, ...withLog }]]),
+  new Map([
+    [
+      "heidi",
+      { ...fullIdentity, repo: { ...withRoadmap.repo!, changelog: withLog.repo!.changelog } },
+    ],
+  ]),
   new Map(),
   new Date("2026-09-15T00:00:00.000Z"),
 );
@@ -282,7 +213,10 @@ const entry = map.projects[0];
 ok(entry.identity.problem !== null, "the map entry carries identity");
 ok(entry.roadmap.length === 2, "the map entry carries a roadmap");
 ok(entry.changelog.length === 2, "the map entry carries a changelog");
-ok(entry.what === "Understand Zurich German, then take part.", "`what` still comes from the row");
+ok(
+  entry.what === "Understand Zurich German, then take part.",
+  "the operator's `what` comes from the row",
+);
 
 // A project nobody has written anything for must still produce the six keys,
 // so a consumer can tell "not written yet" from "this field does not exist".
