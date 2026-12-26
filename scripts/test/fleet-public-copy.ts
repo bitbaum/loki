@@ -86,7 +86,7 @@ const profiles = new Map<string, MapProfile>([
     "biaslens",
     {
       repo: recordsFromFiles("bitbaum/biaslens", {
-        readme: `# BiasLens\n\nPublic product name: **BiasLens**. Canonical product repository: \`bitbaum/biaslens\`.\n\n${BIASLENS}\nSee the [consolidation ledger](docs/consolidation.md) for donor history.\n`,
+        readme: `# BiasLens\n\nPublic product name: **BiasLens**. Canonical product repository: \`bitbaum/biaslens\`.\n\n${BIASLENS}\nSee the [consolidation ledger](docs/consolidation.md) for donor history.\nIt follows a catalogue (\`src/lib/domain/techniques.ts\`).\n`,
         roadmap: null,
         changelog: null,
       }),
@@ -175,7 +175,7 @@ async function main() {
     card("camille-boulangerie").includes(FLEET_SITE_COPY["camille-boulangerie"].blurb),
     "Camille: the site's own words",
   );
-  assert.doesNotMatch(card("biaslens"), /Canonical|Public product name|ledger/);
+  assert.doesNotMatch(card("biaslens"), /Canonical|Public product name|ledger|src\//);
   assert.match(card("dirty-stored"), />A tool for bakers\.</);
   assert.doesNotMatch(card("nothing-written"), /ui-public-fleet-what/);
   console.log("  ✓ BiasLens and Camille show real descriptions; no words, no empty block");
