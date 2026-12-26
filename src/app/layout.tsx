@@ -5,10 +5,12 @@ import { SessionProvider } from "next-auth/react";
 import { RegisterServiceWorker } from "@/components/shell/RegisterServiceWorker";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import { MessagesProvider } from "@/components/i18n/Messages";
+import { ListedProjectsProvider } from "@/components/public/ListedProjects";
 import { DogfoodFeedbackWidget } from "@/components/shell/DogfoodFeedbackWidget";
 import { APP_DESCRIPTION, APP_NAME, APP_URL } from "@/config/brand";
 import { themeColorFor } from "@/lib/palette";
 import { requestLanguage } from "@/lib/i18n/server";
+import { footerProjects } from "@/lib/register/footer-projects";
 import "./globals.css";
 
 // Geist (a modern technical grotesk) + Geist Mono — the x.ai / grok / modern
@@ -84,7 +86,12 @@ export default async function RootLayout({
       <body className="h-full" suppressHydrationWarning>
         <SessionProvider>
           <ThemeProvider>
-            <MessagesProvider language={language.code}>{children}</MessagesProvider>
+            <MessagesProvider language={language.code}>
+              {/* Not awaited: the footer's list streams in behind the page. */}
+              <ListedProjectsProvider projects={footerProjects()}>
+                {children}
+              </ListedProjectsProvider>
+            </MessagesProvider>
           </ThemeProvider>
         </SessionProvider>
         <RegisterServiceWorker />

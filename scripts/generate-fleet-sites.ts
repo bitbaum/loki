@@ -1,8 +1,9 @@
 // Derive src/config/fleet-sites.ts from apps.conf.
 //
-// The footer is a client component and cannot read the register at render, and
-// Atlas needs a static, crawlable anchor per site on the homepage. So the list
-// is a generated file: derived from the hosting SSOT, checked in, and gated by
+// The operator's product list (src/config/own-products.ts) reads it. Never a
+// public page: it cannot know whether a project was listed, and the footer that
+// used it named unlisted ones until 2026-12-26. The footer reads /fleet's rows
+// (loadListedProjects). Derived from the hosting SSOT, checked in, and gated by
 // scripts/test/fleet-sites-derived.ts, which fails the moment it drifts.
 //
 // Listed: our own products whose status is live or validating. Demos,

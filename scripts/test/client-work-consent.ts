@@ -1,7 +1,7 @@
 // Client work is shown publicly only once the client agreed
 // (src/lib/register/client-work.ts). These pin the rule, the lists read
-// straight from the projects table (portfolio.ts), the footer that cannot know
-// consent at all, and the map field the bitbaum portfolio reads.
+// straight from the projects table (portfolio.ts), the generated list that cannot
+// know consent at all, and the map field the bitbaum portfolio reads.
 // Run: npx tsx scripts/test/client-work-consent.ts
 import { parseAppsConf } from "@/lib/register/apps-conf";
 import { buildFleetRegister } from "@/lib/register/build";
@@ -65,10 +65,10 @@ ok(
   `profiles keep own work and consented client work (${kept.join(",")})`,
 );
 
-// ---------------------------------------------------------------- footer
-// The footer is generated, static and client-side: it cannot read consent, so
-// it lists no client work at all — consented work is shown where consent is read.
-const footer = listedSites(
+// ---------------------------------------------------------- generated site list
+// fleet-sites.ts is generated and static: it cannot read consent, so it lists no
+// client work at all. Consented work is shown where consent is read.
+const generated = listedSites(
   parseAppsConf(`
 kivvi|4005|kivvi.orangecat.ch|/r/kivvi|.|-|RevampIT|client-app|live|-|-|-
 sink|4019|sinktattoo.com|/r/s-ink|.|-|bitbaum|client-site|live|-|-|-
@@ -76,7 +76,10 @@ odd|4030|odd.orangecat.ch|/r/odd|.|-|Somebody|product|live|-|-|-
 heidi|4025|heidi.orangecat.ch|/r/heidi|.|-|bitbaum|product|live|-|-|-
 `),
 ).map((s) => s.slug);
-ok(footer.join(",") === "heidi", `footer lists only our own products (${footer.join(",")})`);
+ok(
+  generated.join(",") === "heidi",
+  `the generated list holds only our own products (${generated.join(",")})`,
+);
 
 // ------------------------------------------------------------------- map
 const rows = buildFleetRegister(

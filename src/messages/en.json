@@ -159,7 +159,7 @@
     "signIn": "Sign in",
     "open": "Open {app}",
     "elsewhere": "Elsewhere",
-    "studioSites": "Built by bitbaum, the studio: {count, plural, one {# more site} other {# more sites}}",
+    "listedProjects": "{count, plural, one {# project} other {# projects}} in the public catalogue",
     "catalogue": "Projects built with Loki: the public catalogue →",
     "runBy": "© {year} {app}, run by Cato",
     "openArrow": "Open {app} →",
