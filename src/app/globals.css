@@ -3980,8 +3980,9 @@
     .ui-term-shell-switches {
       @apply order-last basis-full;
     }
+    /* Over the lg:inline-flex it carries. */
     .ui-term-shell-switches .ui-term-bar-memory {
-      @apply hidden;
+      display: none !important;
     }
   }
   .ui-term-sidebar {

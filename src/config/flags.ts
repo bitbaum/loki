@@ -108,7 +108,8 @@ export const FLAGS = [
     kind: "setting",
     owner: "Sessions",
     default: "5",
-    changes: "How many agent sessions may be open at once on Loki Cloud.",
+    changes:
+      "How many agent sessions may be at work at once on Loki Cloud. One quiet for ten minutes takes no place, up to five open in all.",
     turnedOnBy: "operator",
   },
   {

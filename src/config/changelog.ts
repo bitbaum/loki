@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.104",
+    tag: "fleet-runner-v0.8.104",
+    date: "2026-12-26T23:00:00Z",
+    highlights: [
+      "Work that waits starts sooner: a session that finished and only has files left to save no longer takes a place.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.103",
     tag: "fleet-runner-v0.8.103",
     date: "2026-12-26T22:00:00Z",

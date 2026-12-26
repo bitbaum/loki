@@ -18,7 +18,7 @@ import os from "os";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
-import { BuilderFullError, agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
+import { BuilderFullError, agentLimitRefusal, quietSessions, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
 import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
 import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./session-work";
@@ -862,7 +862,7 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
 export async function ensureAgentSlot(tab: string): Promise<string | null> {
   const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
   for (let pass = 0; pass < 3; pass++) {
-    const refusal = agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
+    const refusal = agentLimitRefusal({ channel, tab, openTabs: listPtyTabs(), quiet: quietPtyTabs() });
     if (!refusal) return null;
     const prefix = "runner:";
     const sessions = executor
@@ -887,7 +887,27 @@ export async function ensureAgentSlot(tab: string): Promise<string | null> {
       console.warn(`[agent-slot] ${park}: ${redactedErrorText(e)}`),
     );
   }
-  return agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
+  return agentLimitRefusal({ channel, tab, openTabs: listPtyTabs(), quiet: quietPtyTabs() });
+}
+
+/** The open sessions that are not at work: no place is counted for them. */
+export function quietPtyTabs(now = Date.now()): string[] {
+  const prefix = "runner:";
+  return quietSessions(
+    now,
+    executor
+      .list()
+      .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+      .map((h) => {
+        const tab = h.id.slice(prefix.length);
+        return {
+          tab,
+          lastActivityAt: h.lastActivityAt,
+          // Files that are not saved yet keep it open; they are not work going on.
+          atWork: Boolean(ptyKeepReason(tab, { withWork: false })),
+        };
+      }),
+  );
 }
 
 /** Tabs currently backed by a live owned PTY (for the heartbeat's open-tabs). */

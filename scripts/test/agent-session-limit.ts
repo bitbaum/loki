@@ -7,6 +7,8 @@ import {
   agentLimitRefusal,
   agentMaxOpen,
   openAgentCount,
+  quietSessions,
+  QUIET_FREES_PLACE_MS,
 } from "../../src/lib/agent-session-limit";
 import { classifyExecutionFailure, parseLaneHold } from "../../src/lib/execution-status";
 import { shellTabFromHex } from "../../src/lib/shell-session";
@@ -46,6 +48,26 @@ assert.equal(
 // A person's own computer is not limited.
 assert.equal(agentLimitRefusal({ channel: "local", tab: "new", openTabs: tabs(30), max: 8 }), null);
 assert.equal(agentLimitRefusal({ channel: null, tab: "new", openTabs: tabs(30), max: 8 }), null);
+// Two finished sessions with unsaved files held both places for six hours
+// (26 Dec 2026). Quiet ones take none; one at work, or just quiet, does.
+{
+  const now = Date.now();
+  const long = now - QUIET_FREES_PLACE_MS;
+  const quiet = quietSessions(now, [
+    { tab: "project-0", lastActivityAt: long, atWork: false },
+    { tab: "project-1", lastActivityAt: long, atWork: true },
+    { tab: "project-2", lastActivityAt: long + 1_000, atWork: false },
+    { tab: "project-3", atWork: false },
+  ]);
+  assert.deepEqual(quiet, ["project-0"]);
+  const ask = (open: number, still: string[]) =>
+    agentLimitRefusal({ channel: "cloud", tab: "new", openTabs: tabs(open), quiet: still, max: 2 });
+  assert.equal(ask(2, ["Project-0", "project-1"]), null);
+  assert.equal(ask(2, ["project-0"]), null);
+  assert.ok(ask(2, []), "both at work: it waits");
+  assert.ok(ask(3, ["project-0"]), "two others are at work");
+  assert.ok(ask(AGENT_MAX_OPEN_DEFAULT, tabs(5)), "never more open than the machine holds");
+}
 console.log("✓ agent-session-limit");
 
 // The queue holds the work by this code, never by the sentence (R85).
