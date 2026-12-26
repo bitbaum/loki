@@ -158,6 +158,8 @@ export type BranchCommit = {
   title: string;
   /** Items its message names on `PRD:` lines (`PRD: R47 R54`). */
   items?: string[];
+  /** Its message says it belongs to no item (`PRD: none, <why>`). */
+  outside?: true;
   date: string | null;
   url: string | null;
   parents?: string[];
@@ -219,6 +221,9 @@ export async function readCommitPage(
       sha: c.sha,
       title: message.split("\n")[0]!,
       items: trailerItems(message),
+      ...(/^[ \t]*(?:[*-][ \t]+)?PRD:[ \t]*none\b/im.test(message)
+        ? { outside: true as const }
+        : {}),
       date: c.commit?.committer?.date ?? c.created ?? null,
       url: c.html_url ?? null,
       parents: (c.parents ?? []).flatMap((p) => (p.sha ? [p.sha] : [])),
@@ -475,6 +480,20 @@ export function setsOfPlan(walks: WalkSets, ids: ReadonlySet<string>, scope: Pla
       set === scope.slug ||
       (!scope.others.includes(set) && Object.keys(walks[set]!).some((id) => ids.has(id))),
   );
+}
+
+/** The newest commits that changed a file; none when they cannot be read. */
+export async function readPathCommits(
+  repoPath: string,
+  ref: string,
+  path: string,
+  fetcher: Fetcher = fetch,
+): Promise<string[]> {
+  const commits = await getJson<MirrorCommit[]>(
+    `${API}/${repoPath}/commits?sha=${encodeURIComponent(ref)}&path=${encodeURIComponent(path)}&limit=50&stat=false&verification=false&files=false`,
+    fetcher,
+  );
+  return Array.isArray(commits) ? commits.map((c) => c.sha) : [];
 }
 
 /** When the newest commit touched a path, ISO; null when it cannot be read. */

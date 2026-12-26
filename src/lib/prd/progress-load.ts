@@ -35,7 +35,7 @@ async function progressOf(
     loadPrdPage({
       gitUrl,
       viewerId: userId,
-      keptFor: keptChangesOf(userId, gitUrl),
+      keptFor: keptChangesOf({ userId, gitUrl, projectId }),
       build: buildReaderFor(userId, gitUrl, liveUrl),
       liveChecksFor: (slug) => listLiveChecks(projectId, slug),
     }).catch(() => null),

@@ -332,6 +332,15 @@ async function main() {
         },
       };
     },
+    readPlan: async (_u, project) =>
+      project === "loki"
+        ? { project, state: "no-prd", plans: [], data: null, decisions: [] }
+        : null,
+    writePlan: async (_u, asked) => {
+      calls.push(`plan:${asked.change.op}:${asked.change.by}`);
+      if (asked.project !== "loki") return { ok: false, reason: "no-project" };
+      return { ok: true, project: "loki", plan: "in-loki", item: "R1", said: "R1 is in the plan." };
+    },
     writeHandoff: async (_u, note) => {
       calls.push("write");
       written.push(note);
@@ -574,6 +583,37 @@ async function main() {
     (await result("tools/call", { name: "rm_rf" })).error?.code === JSONRPC.INVALID_PARAMS,
   );
 
+  // ── the plan: read by any tool, changed only in words the owner meant ──────
+  const reads = await call("loki_plan_read", { project: "loki" }, caller([MCP_SCOPE.chat]));
+  check(
+    "a project without a plan says how to start one",
+    !reads.isError && reads.content[0].text.includes("loki_plan_write"),
+  );
+  calls.length = 0;
+  const put = await call(
+    "loki_plan_write",
+    {
+      project: "loki",
+      op: "add",
+      title: "Book a table",
+      text: "They pick a time.",
+      agent: "Codex",
+    },
+    both,
+  );
+  check(
+    "an item is added under the tool's name",
+    !put.isError && calls.join() === "plan:add:Codex",
+  );
+  calls.length = 0;
+  for (const bad of [
+    { op: "add", text: "No title here" },
+    { op: "change", text: "Which one?" },
+    { op: "remove", item: "R1" },
+  ])
+    await call("loki_plan_write", { project: "loki", ...bad }, both);
+  check("a change that leaves out what it is about is refused", calls.length === 0);
+
   // ── scope gating: the consent screen must not lie ─────────────────────────
   const chat = caller([MCP_SCOPE.chat]);
   for (const name of [
@@ -586,6 +626,7 @@ async function main() {
     "loki_site_contact",
     "loki_publish_site",
     "loki_handoff_write",
+    "loki_plan_write",
   ] as const) {
     calls.length = 0;
     const r = await call(

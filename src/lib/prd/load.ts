@@ -9,6 +9,9 @@
  *   2. the project's repository, `docs/prd/<slug>/`, read from the source
  *      mirror on the batch branch.
  *
+ *   3. the repository's ROADMAP.md, when it has no plan of its own (roadmap.ts);
+ *   4. Loki itself, when the project has no file at all (own-plan.ts).
+ *
  * The evidence always comes from the repository. What could not be read is
  * listed on the page; it is never taken as "nothing there".
  */
@@ -32,6 +35,7 @@ import {
   readDefaultBranch,
   readOpenBranches,
   readPathChangedAt,
+  readPathCommits,
   readPrdFile,
   readStatusLists,
   readWalks,
@@ -48,6 +52,9 @@ import { sectionIndex, splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
 import { nowEntries } from "./now-block";
 import { planName, type PrdPlanSummary } from "./at-a-glance";
+import { emptyPlan, OWN_PLAN_FILE, OWN_PLAN_SLUG } from "./own-plan";
+import { ROADMAP_FILE, ROADMAP_SLUG } from "./item-limits";
+import { parseRoadmapPlan } from "./roadmap";
 import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionInfo, type SessionStateRow } from "./sessions";
 import {
@@ -90,6 +97,32 @@ type PrdText = {
   /** Set for a plan in the repository: on which branch. */
   branch?: string;
 };
+
+/** Nothing in it: its items are the changes kept in Loki, laid over an empty list. */
+const OWN_PLAN: PrdText = { slug: OWN_PLAN_SLUG, file: OWN_PLAN_FILE, text: "" };
+
+const parsePlan = (plan: Pick<PrdText, "file" | "text">): ParsedPrd =>
+  plan.file === OWN_PLAN_FILE
+    ? emptyPlan()
+    : plan.file === ROADMAP_FILE
+      ? parseRoadmapPlan(plan.text)
+      : parsePrd(plan.text);
+
+/** The repository's ROADMAP.md as a plan, on the first of the branches that has one. */
+async function readRoadmap(
+  repoPath: string,
+  branches: readonly (string | null)[],
+  fetcher: typeof fetch,
+): Promise<PrdText | null> {
+  for (const branch of new Set(branches)) {
+    if (!branch) continue;
+    const text = await readPrdFile(repoPath, branch, ROADMAP_FILE, fetcher);
+    if (!text || parseRoadmapPlan(text).items.length === 0) continue;
+    const changedAt = await readPathChangedAt(repoPath, branch, ROADMAP_FILE, fetcher);
+    return { slug: ROADMAP_SLUG, file: ROADMAP_FILE, branch, text, changedAt };
+  }
+  return null;
+}
 
 /** A kept version's file: `PRD.v5.9.md`, `X-PRD.v4-1255.md`, or anything in `versions/`. */
 const KEPT_VERSION = /^(?:versions\/[\w.-]+\.md|[\w.-]*PRD\.v[\w.-]+\.md)$/i;
@@ -152,7 +185,9 @@ export async function listProjectPrds(
   ]);
   const branches = [...new Set([batch, published].filter((ref): ref is string => !!ref))];
   const publicLists = await Promise.all(branches.map((ref) => listPrds(repoPath, ref, fetcher)));
-  return [...new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)])].sort();
+  const slugs = new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)]);
+  if (slugs.size > 0) return [...slugs].sort();
+  return (await readRoadmap(repoPath, [published, batch], fetcher)) ? [ROADMAP_SLUG] : [];
 }
 
 /** A plan in the repository, not read yet. */
@@ -303,6 +338,8 @@ type Mirrored =
       history: BranchHistory | null;
       /** What the mirror says of a commit's tests, asked once per read. */
       mirrorTests: Map<string, Promise<PrdTestResult | null>>;
+      /** Commits that changed the plan's own file. */
+      planCommits: string[];
     }
   | { state: "no-prd"; batchBranch: string | null }
   | { state: "file-unreadable"; looked: string }
@@ -343,26 +380,36 @@ export async function loadPrdPage(input: {
   now?: Date;
 }): Promise<PrdLoadResult> {
   const repoPath = githubRepoPath(input.gitUrl);
-  if (!repoPath) return { state: "no-repository" };
+  const own = input.slug === OWN_PLAN_SLUG;
+  const ownItems = async () => (await input.keptFor?.(OWN_PLAN_SLUG).catch(() => [])) ?? [];
+  if (!repoPath && !own)
+    return (await ownItems()).length > 0
+      ? loadPrdPage({ ...input, slug: OWN_PLAN_SLUG })
+      : { state: "no-repository" };
   const fetcher = input.fetcher ?? fetch;
   const now = input.now ?? new Date();
   const root = privateRootOf(input);
-  const cacheKey = keyOf(repoPath, root, input.slug ?? `~${input.building?.[0] ?? ""}`);
+  const cacheKey = keyOf(repoPath ?? "", root, input.slug ?? `~${input.building?.[0] ?? ""}`);
   // Sessions change by the second and are passed in; only the mirror's part
   // is cached, and every answer is built with the caller's sessions.
   const hit = cache.get(cacheKey);
   let mirrored: Mirrored | null = hit && now.getTime() - hit.at < CACHE_TTL_MS ? hit.result : null;
   if (!mirrored) {
-    mirrored = await readMirrored(repoPath, input, fetcher, root);
+    mirrored = repoPath
+      ? await readMirrored(repoPath, input, fetcher, root)
+      : withoutRepository(OWN_PLAN);
     if (!mirrored) return { state: "unreadable" };
     cache.set(cacheKey, { at: now.getTime(), result: mirrored });
     // Shown without being named: the next reads name it.
     if (mirrored.state === "ready")
-      cache.set(keyOf(repoPath, root, mirrored.chosen.slug), {
+      cache.set(keyOf(repoPath ?? "", root, mirrored.chosen.slug), {
         at: now.getTime(),
         result: mirrored,
       });
   }
+  // No plan in the repository: the one kept in Loki, when something is in it.
+  if (mirrored.state === "no-prd" && !own && (await ownItems()).length > 0)
+    return loadPrdPage({ ...input, slug: OWN_PLAN_SLUG });
   if (mirrored.state !== "ready") return mirrored;
 
   const { chosen, unread } = mirrored;
@@ -370,6 +417,11 @@ export async function loadPrdPage(input: {
   const kept = (await input.keptFor?.(chosen.slug).catch(() => [])) ?? [];
   // Laid before the statuses are read, so an added item gets its own.
   const prd = { ...mirrored.prd, items: layItemChanges(mirrored.prd.items, kept) };
+  // Everything in it was taken out again: there is no plan.
+  if (own && prd.items.length === 0)
+    return repoPath
+      ? { state: "no-prd", batchBranch: mirrored.evidence.batchBranch }
+      : { state: "no-repository" };
   const merges = withLateLinks(mirrored, prd.items);
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
   const read = readSessions(
@@ -417,6 +469,7 @@ export async function loadPrdPage(input: {
       fileChangedAt: chosen.changedAt,
       private: chosen.dir !== undefined,
       published: mirrored.history?.commits ?? null,
+      planCommits: mirrored.planCommits,
       walkSet: mirrored.walkSet,
       freeFrom: mirrored.freeFrom,
       namedIds: namedIds(mirrored.history?.commits ?? []),
@@ -433,6 +486,31 @@ export async function loadPrdPage(input: {
 }
 
 type Ready = Extract<Mirrored, { state: "ready" }>;
+
+/** A plan with nothing to read evidence from: what its people say is all there is. */
+const withoutRepository = (chosen: PrdText): Ready => ({
+  state: "ready",
+  chosen,
+  prd: parsePlan(chosen),
+  evidence: {
+    pullRequests: [],
+    sessions: [],
+    walks: {},
+    tests: {},
+    isLive: () => null,
+    batchBranch: "main",
+    defaultBranch: null,
+  },
+  unread: [],
+  statusLists: [],
+  sections: [],
+  repoPath: "",
+  walkSet: chosen.slug,
+  freeFrom: undefined,
+  history: null,
+  mirrorTests: new Map(),
+  planCommits: [],
+});
 
 /**
  * The evidence with the merges a person linked on the page. The mirror's part
@@ -647,7 +725,15 @@ async function readMirrored(
   }
   listed.sort((x, y) => x.slug.localeCompare(y.slug));
 
-  const plan = await choosePlan(repoPath, kept, listed, want, fetcher);
+  if (kept.length + listed.length === 0 && want.slug !== OWN_PLAN_SLUG) {
+    const roadmap = await readRoadmap(repoPath, [defaultBranch, batchBranch], fetcher);
+    if (roadmap) kept.push(roadmap);
+  }
+
+  const plan =
+    want.slug === OWN_PLAN_SLUG
+      ? OWN_PLAN
+      : await choosePlan(repoPath, kept, listed, want, fetcher);
   if (!plan) {
     if (problem) return { state: "file-unreadable", looked: problem };
     if (!batchBranch) return null;
@@ -659,7 +745,7 @@ async function readMirrored(
   const chosen = "text" in plan ? plan : await readListedPlan(repoPath, plan, fetcher);
   if (!chosen) return null;
 
-  const prd = parsePrd(chosen.text);
+  const prd = parsePlan(chosen);
   const unread: string[] = [];
   if (problem) unread.push(`A plan may be missing from the list: ${problem}.`);
   const ids = new Set(prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]));
@@ -785,5 +871,9 @@ async function readMirrored(
     freeFrom: freeHundred([...ids, ...[...otherIds.values()].flat()]),
     history,
     mirrorTests: new Map(),
+    planCommits:
+      chosen.branch && !chosen.dir
+        ? await readPathCommits(repoPath, chosen.branch, chosen.file, fetcher)
+        : [],
   };
 }

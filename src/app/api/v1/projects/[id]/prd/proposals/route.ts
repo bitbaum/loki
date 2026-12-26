@@ -37,6 +37,8 @@ const AnswerBody = z.object({
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const who = await prdEditor(params);
   if (who instanceof NextResponse) return who;
+  const none: PrdProposalsRead = { ok: true, proposals: [], why: null };
+  if (!who.repoPath) return NextResponse.json(none);
   const token = await getGithubToken(who.userId).catch(() => null);
   const proposals = token
     ? await readProposals(githubCall(token), who.repoPath).catch(() => null)
@@ -54,6 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body instanceof NextResponse) return body;
   const who = await prdEditor(params);
   if (who instanceof NextResponse) return who;
+  if (!who.repoPath) return jsonError("Not found", 404, { code: "not-found" });
   const token = await getGithubToken(who.userId).catch(() => null);
   if (!token) return jsonError("Connect GitHub first.", 409, { code: "not-connected" });
   const act = body.answer === "accept" ? acceptProposal : declineProposal;

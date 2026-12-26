@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { insertLiveCheck, listLiveChecks } from "@/db/queries/live-checks";
-import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
+import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
@@ -8,9 +8,9 @@ import { isDemoUserId } from "@/lib/demo-guard";
 import { liveSteps } from "@/lib/live-check/rules";
 import { runLiveCheck } from "@/lib/live-check/run";
 import { buildReaderFor } from "@/lib/prd/build-evidence";
+import { ITEM_ID_SHAPE } from "@/lib/prd/item-limits";
 import { loadPrdPage } from "@/lib/prd/load";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { githubRepoPath } from "@/lib/register/repo-records";
 import { getSessionUserId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ const LOOKS_PER_HOUR = 20;
 const Body = z
   .object({
     slug: SLUG,
-    item: z.string().regex(/^[A-Z]{1,3}\d{1,4}(\.\d{1,3})?[a-z]?$/),
+    item: z.string().regex(ITEM_ID_SHAPE),
     /** "look": Loki's browser. Else what the person saw when they tried it. */
     verdict: z.enum(["look", "works", "broken"]),
     words: z.string().trim().max(1000).optional(),
@@ -60,15 +60,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (dossier.readonly || (await isDemoUserId(userId)))
     return jsonError("You can read this plan, not change it.", 403, { code: "readonly" });
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-  if (!repoPath) return jsonError("Not found", 404, { code: "not-found" });
   const { slug } = body;
   const prd = await loadPrdPage({
     gitUrl,
     viewerId: userId,
     slug,
     build: buildReaderFor(userId, gitUrl, dossier.userProject?.liveUrl),
-    keptFor: () => listPrdItemRevisions({ userId, repoPath, slug }),
+    keptFor: keptChangesOf({ userId, gitUrl, projectId, ownerId: dossier.ownerId }),
   });
   const item =
     prd.state === "ready"

@@ -4,7 +4,7 @@
  */
 import { getUserProjects } from "@/db/queries/user-projects";
 import { listLiveChecks, plansBuiltSince } from "@/db/queries/live-checks";
-import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
+import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { buildReaderFor } from "@/lib/prd/build-evidence";
 import { loadPrdPage } from "@/lib/prd/load";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -32,7 +32,7 @@ export async function checkDueItems(now = Date.now()): Promise<LiveCheckReport> 
       viewerId: userId,
       slug,
       build: buildReaderFor(userId, gitUrl, liveUrl),
-      keptFor: () => listPrdItemRevisions({ userId, repoPath, slug }),
+      keptFor: keptChangesOf({ userId, gitUrl, projectId }),
     }).catch(() => null);
     if (prd?.state !== "ready") continue;
     const checks = await listLiveChecks(projectId, slug);

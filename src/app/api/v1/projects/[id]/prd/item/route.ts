@@ -3,7 +3,7 @@ import {
   addPrdItemRevision,
   choosePrdItemOrder,
   dropPrdItemRevisions,
-  listPrdItemRevisions,
+  planPlace,
   undoPrdItemRevision,
 } from "@/db/queries/prd-item-revisions";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
@@ -19,17 +19,17 @@ import {
   withReport,
   type Finding,
 } from "@/lib/prd/finding";
-import { nextItemId, placeAfterStep } from "@/lib/prd/item-layer";
-import { loadPrdPage } from "@/lib/prd/load";
+import { addItem, markBuilt, markDone, openPlan } from "@/lib/prd/change-plan";
+import { placeAfterStep } from "@/lib/prd/item-layer";
 import type { PrdDecision, PrdItem } from "@/lib/prd/parse";
-import { ITEM_BODY_MAX } from "@/lib/prd/item-limits";
+import { ITEM_BODY_MAX, ITEM_ID_SHAPE } from "@/lib/prd/item-limits";
+import { OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
 import { ORDER_CHOICES } from "@/lib/prd/queue";
 import {
   ITEM_COMMENT_MAX,
   ITEM_REVISE_SYSTEM,
   parseItemRevision,
   reviseItemUser,
-  withBuiltIn,
 } from "@/lib/prd/revise-item";
 import { prdEditor } from "@/lib/prd/route-access";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -44,6 +44,7 @@ import { aiShareSpent } from "@/lib/ai-budget/payer";
  * POST   {op:"move",slug,item,dir}       one step up or down in its phase.
  * POST   {op:"order",slug,item,choice}  pin it, put it off, skip it, or leave it to Loki.
  * POST   {op:"built",slug,item,pull}   it was built in that pull request.
+ * POST   {op:"done",slug,item,words?}  it is finished (a plan kept in Loki only).
  * DELETE {slug,item}                    undo the newest change to that item.
  *
  * Auth: the browser's cookie session; the project is read as this account. A
@@ -52,7 +53,7 @@ import { aiShareSpent } from "@/lib/ai-budget/payer";
  * can change the project may use it.
  */
 const SLUG = z.string().regex(/^[\w.-]{1,80}$/);
-const ITEM = z.string().regex(/^[A-Z]{1,3}\d{1,4}(\.\d{1,3})?[a-z]?$/);
+const ITEM = z.string().regex(ITEM_ID_SHAPE);
 const CommentBody = z.object({
   slug: SLUG,
   item: ITEM,
@@ -90,16 +91,24 @@ const BuiltBody = z.object({
   item: ITEM,
   pull: z.number().int().min(1).max(999_999),
 });
-const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, OrderBody, BuiltBody, CommentBody]);
+const DoneBody = z.object({
+  op: z.literal("done"),
+  slug: z.literal(OWN_PLAN_SLUG),
+  item: ITEM,
+  words: z.string().trim().max(500).default(""),
+});
+const ChangeBody = z.union([
+  AddBody,
+  RemoveBody,
+  MoveBody,
+  OrderBody,
+  BuiltBody,
+  DoneBody,
+  CommentBody,
+]);
 const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 const COMPARE_WAIT_MS = 12_000;
-
-async function open(params: Promise<{ id: string }>, slug: string) {
-  const who = await prdEditor(params);
-  if (who instanceof NextResponse) return who;
-  return { where: { userId: who.userId, repoPath: who.repoPath, slug }, gitUrl: who.gitUrl };
-}
 
 /**
  * What the PRD already says about this: by its words, else by its meaning.
@@ -145,27 +154,20 @@ async function matchOf(
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const body = await readJsonBody(req, ChangeBody);
   if (body instanceof NextResponse) return body;
-  const ctx = await open(params, body.slug);
-  if (ctx instanceof NextResponse) return ctx;
-
-  const kept = await listPrdItemRevisions(ctx.where);
-  const prd = await loadPrdPage({
-    gitUrl: ctx.gitUrl,
-    viewerId: ctx.where.userId,
-    slug: body.slug,
-    keptFor: async () => kept,
-  });
-  if (prd.state !== "ready") return jsonError("Not found", 404, { code: "not-found" });
-  const items = prd.data.phases.flatMap((p) => p.items);
+  const who = await prdEditor(params);
+  if (who instanceof NextResponse) return who;
+  const ctx = await openPlan(who.reader, body.slug);
+  if (!ctx) return jsonError("Not found", 404, { code: "not-found" });
+  const { kept, items } = ctx;
 
   if ("op" in body && body.op === "add") {
-    if (!prd.data.phases.some((p) => p.key === body.phase))
+    if (!ctx.phases.some((p) => p.key === body.phase))
       return jsonError("That phase is not in this PRD.", 400, { code: "no-phase" });
     const finding = { title: body.title, body: body.body };
-    const { decisions } = prd.data;
+    const decisions = ctx.data?.decisions ?? [];
     let compared = true;
     if (!body.match) {
-      const match = await matchOf(ctx.where.userId, items, decisions, finding);
+      const match = await matchOf(who.userId, items, decisions, finding);
       if (match === "not-compared") compared = false;
       else if (match) return jsonOk({ kept: false, match });
     }
@@ -193,18 +195,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           why: null,
         })
       : body.body;
-    // A dropped item keeps its ID: it is never given to another.
-    const gone = (prd.data.dropped ?? []).map((d) => ({ id: d.id, alsoKnownAs: [] }));
-    const itemId = nextItemId([...items, ...gone], kept, prd.data.namedIds);
-    const last = prd.data.phases.find((p) => p.key === body.phase)?.items.at(-1);
-    await addPrdItemRevision({
-      ...ctx.where,
-      itemId,
-      kind: "add",
-      comment: body.body,
+    const itemId = await addItem(ctx, {
+      phase: body.phase,
       title: body.title,
       body: text,
-      place: { phase: body.phase, after: last?.id ?? null },
+      comment: body.body,
     });
     return jsonOk({ item: itemId, kept: true, compared });
   }
@@ -222,16 +217,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return jsonOk({ item: was.id, kept: true });
   }
 
-  if ("op" in body && body.op === "built") {
-    const text = withBuiltIn(was.body, body.pull);
-    if (text === (was.body ?? "")) return jsonOk({ item: was.id, kept: false });
-    await addPrdItemRevision({
-      ...ctx.where,
-      itemId: was.id,
-      comment: `Built in #${body.pull}`,
-      title: was.title,
-      body: text,
-    });
+  if ("op" in body && body.op === "built")
+    return jsonOk({ item: was.id, kept: await markBuilt(ctx, was, body.pull) });
+
+  if ("op" in body && body.op === "done") {
+    await markDone(ctx, was, body.words);
     return jsonOk({ item: was.id, kept: true });
   }
 
@@ -250,7 +240,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return jsonOk({ item: was.id, kept: true });
   }
 
-  if (!checkRateLimit(`prd-item:${ctx.where.userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
+  if (!checkRateLimit(`prd-item:${who.userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
     return jsonError("That is many comments in an hour. Try again in a little while.", 429, {
       code: "rate-limited",
     });
@@ -259,7 +249,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     answer = await callGroqText(reviseItemUser(was, body.comment), {
       feature: "prd-item-revise",
-      payer: { userId: ctx.where.userId },
+      payer: { userId: who.userId },
       systemPrompt: ITEM_REVISE_SYSTEM,
       maxTokens: 2000,
       temperature: 0.2,
@@ -287,8 +277,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const body = await readJsonBody(req, UndoBody);
   if (body instanceof NextResponse) return body;
-  const ctx = await open(params, body.slug);
-  if (ctx instanceof NextResponse) return ctx;
-  const undone = await undoPrdItemRevision({ ...ctx.where, itemId: body.item });
+  const who = await prdEditor(params);
+  if (who instanceof NextResponse) return who;
+  const where = planPlace(who.reader, body.slug);
+  if (!where) return jsonError("Not found", 404, { code: "not-found" });
+  const undone = await undoPrdItemRevision({ ...where, itemId: body.item });
   return jsonOk({ undone });
 }

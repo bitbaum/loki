@@ -65,6 +65,12 @@ export type PrdItem = {
   linked?: number[];
   /** Why the item is no longer built, and since when, as the file says it. */
   dropped?: { when: string | null; reason: string };
+  /**
+   * Finished by someone's word, and whose: the line is ticked in ROADMAP.md
+   * (roadmap.ts), or marked done in a plan kept in Loki (own-plan.ts). A PRD
+   * file has no such word: there only merged work counts.
+   */
+  doneBy?: string;
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */

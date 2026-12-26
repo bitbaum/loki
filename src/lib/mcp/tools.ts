@@ -21,6 +21,9 @@ import {
 } from "@/config/mcp";
 import { FIRST_SITE } from "@/config/first-site";
 import type { HandoffRead, McpCaller, McpServices, SiteView } from "@/lib/mcp/types";
+import { describePlan } from "@/lib/mcp/describe-plan";
+import type { PlanChange } from "@/lib/prd/change-plan";
+import { ITEM_BODY_MAX, ITEM_ID_SHAPE } from "@/lib/prd/item-limits";
 import { siteContactSchema, type ContactField } from "@/lib/sites/contact";
 import { BROWSER_RECIPES, BROWSER_RECIPE_IDS } from "@/config/browser-tasks";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
@@ -185,6 +188,15 @@ const LABEL = z
   .min(1)
   .max(120)
   .regex(/^[\p{L}\p{N} ._@/+():~-]+$/u, "letters, digits, spaces and ._@/+():~- only");
+
+const PLAN_NAME = z
+  .string()
+  .trim()
+  .regex(/^[\w.-]{1,80}$/);
+const PLAN_ITEM = z
+  .string()
+  .trim()
+  .regex(new RegExp(ITEM_ID_SHAPE.source, "i"), "an item's number, like R12");
 
 const SITE_ID = z
   .uuid()
@@ -529,6 +541,103 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
     },
   }),
 
+  loki_plan_read: define({
+    title: "Read a project's plan",
+    description:
+      "What one of the owner's projects is meant to become: what is built and how it was proven, what is being worked on, what comes next and why, what the owner decided that is in no plan yet, and what was built that no plan knows of. Call it before you build or propose anything on a project, and when the owner asks what they have built or what is next. With `item` it gives that item's whole text. Use loki_projects first for the exact name.",
+    input: z.object({
+      project: z.string().trim().min(1).max(80),
+      item: PLAN_ITEM.optional().describe("An item's number, like R12."),
+      plan: PLAN_NAME.optional().describe("Which plan, when the project has several."),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const read = await services.readPlan(userId, args.project, args);
+      if (!read) return toolError(NO_PROJECT(args.project));
+      return text(describePlan(read, args.item), {
+        project: read.project,
+        plan: read.data?.slug ?? null,
+        plans: read.plans,
+        counts: read.data?.counts ?? null,
+        next: read.data?.nextItemId ?? null,
+      });
+    },
+  }),
+
+  loki_plan_write: define({
+    title: "Change a project's plan",
+    description:
+      "Put into a project's plan what the owner wants, in their words: op add for something new, change for an item that should read differently (send its whole new text), remove for what they no longer want, done when an item is finished. It is on the project's plan page at once, with who changed it, and the owner can undo it there. It builds nothing: use loki_dispatch for that. Only what the owner asked for or decided: your own ideas are proposed to them first. For done, name the merged pull request with `pull` when there is one.",
+    input: z
+      .object({
+        project: z.string().trim().min(1).max(80),
+        op: z.enum(["add", "change", "done", "remove"]),
+        item: PLAN_ITEM.optional().describe("The item's number, like R12. Every op but add."),
+        title: z.string().trim().min(3).max(160).optional().describe("It in a few words. For add."),
+        text: z
+          .string()
+          .trim()
+          .max(ITEM_BODY_MAX)
+          .optional()
+          .describe(
+            "add and change: what must be true when it is done, and how to check it. remove: why the owner no longer wants it. done: how it was checked.",
+          ),
+        phase: z
+          .string()
+          .trim()
+          .max(40)
+          .optional()
+          .describe("For add: now, next or later. Omit for next."),
+        pull: z
+          .number()
+          .int()
+          .min(1)
+          .max(999_999)
+          .optional()
+          .describe("For done: the merged pull request it was built in."),
+        decision: z
+          .string()
+          .trim()
+          .max(60)
+          .optional()
+          .describe("For add: the id of the open decision it comes from, from loki_plan_read."),
+        anyway: z
+          .boolean()
+          .optional()
+          .describe("For add: add it although another item reads much like it."),
+        plan: PLAN_NAME.optional().describe("Which plan, when the project has several."),
+        agent: LABEL.optional().describe("Which AI tool you are, for example Claude or Codex."),
+      })
+      .refine((c) => c.op === "add" || !!c.item, { message: "name the item", path: ["item"] })
+      .refine((c) => c.op !== "add" || !!c.title, { message: "add needs a title", path: ["title"] })
+      .refine((c) => c.op === "done" || (c.text?.length ?? 0) > 1, {
+        message: "say it in words",
+        path: ["text"],
+      }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const { project, plan, agent, decision, op, title, text: words, phase, pull, anyway } = args;
+      const by = agent ?? "a connected AI tool";
+      const item = args.item ?? "";
+      const change: PlanChange =
+        op === "add"
+          ? { op, by, title: title!, text: words!, phase, anyway }
+          : op === "done"
+            ? { op, by, item, pull, text: words }
+            : op === "change"
+              ? { op, by, item, title, text: words! }
+              : { op, by, item, text: words! };
+      const written = await services.writePlan(userId, { project, plan, change, decision });
+      if (!written.ok)
+        return toolError(written.reason === "no-project" ? NO_PROJECT(project) : written.why);
+      return text(`${written.said} Nothing was built.`, {
+        project: written.project,
+        plan: written.plan,
+        item: written.item,
+      });
+    },
+  }),
+
   loki_handoff_read: define({
     title: "Read a project's handoffs",
     description:
@@ -548,7 +657,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
   loki_handoff_write: define({
     title: "Leave a handoff",
     description:
-      "Leave a note on a project for whoever works on it next: what you finished, what is open, how you checked it, and where the work is (branch, pull request). Do it when you stop, and when you find something the next agent must know. When the owner decides something about what a project is or will be, leave it at once with kind decision, one note per decision, first sentence the decision itself: it waits on the project's plan page until it is in the plan. It is kept for the owner's whole account and starts no work: use loki_dispatch for that. Write a summary, not a log or a conversation. Refused when it contains a key, password or token, or says it is private or off the record.",
+      "Leave a note on a project for whoever works on it next: what you finished, what is open, how you checked it, and where the work is (branch, pull request). Do it when you stop, and when you find something the next agent must know. When the owner decides something about what a project is or will be, leave it at once with kind decision, one note per decision, first sentence the decision itself: it waits on the project's plan page until it is in the plan. To put something in the plan yourself, use loki_plan_write. It is kept for the owner's whole account and starts no work: use loki_dispatch for that. Write a summary, not a log or a conversation. Refused when it contains a key, password or token, or says it is private or off the record.",
     input: z
       .object({
         project: z.string().trim().min(1).max(80),

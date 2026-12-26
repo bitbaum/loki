@@ -54,7 +54,9 @@ import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
 import { answerDecision, PrdDecisions } from "./PrdDecisions";
 import { decisionWords, type OpenDecision } from "@/lib/prd/decided";
-import { AddItem, ItemArrange, ItemBuilt, ItemOrder } from "./PrdOwnChanges";
+import { AddItem, ItemArrange, ItemBuilt, ItemDone, ItemOrder } from "./PrdOwnChanges";
+import { OWN_PLAN_PHASES, OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
+import { PrdOutside } from "./PrdOutside";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -193,7 +195,9 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           item,
           walkSet: start.walkSet,
           keptPrivate: start.keptPrivate,
-          brief: [brief, itemBrief(item, start.keptPrivate)].filter(Boolean).join("\n\n"),
+          brief: [brief, itemBrief(item, start.keptPrivate, start.slug)]
+            .filter(Boolean)
+            .join("\n\n"),
         }),
         title: prdItemSessionTitle(item),
         prd: {
@@ -349,6 +353,13 @@ function ItemSheet({
         {screenOf && start && onChanged && !hasShipped(item) && (
           <ItemBuilt key={`built:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
         )}
+        {screenOf &&
+          start &&
+          onChanged &&
+          !isBuilt(item.status) &&
+          start.slug === OWN_PLAN_SLUG && (
+            <ItemDone key={`done:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
+          )}
         {screenOf && start && onChanged && (
           <section>
             <ItemChange
@@ -548,7 +559,7 @@ export function PrdView({
         </div>
         <p className="ui-prd-sub">
           {[
-            PRD_COPY.readFrom(Boolean(data.private)),
+            PRD_COPY.readFrom(Boolean(data.private), data.slug),
             PRD_COPY.count.summary(build, items.length - build),
             nothingBuilt
               ? PRD_COPY.count.nothingBuilt
@@ -578,7 +589,7 @@ export function PrdView({
               {WALK_COPY.open}
             </Link>
           )}
-          {startIn && (
+          {startIn && data.slug !== OWN_PLAN_SLUG && (
             <button
               type="button"
               className="ui-btn-ghost min-h-11"
@@ -724,6 +735,7 @@ export function PrdView({
             </section>
           )}
 
+          {data.outside && data.outside.changes > 0 && <PrdOutside read={data.outside} />}
           {data.shipped && <PrdShipped shipped={data.shipped} />}
 
           <PrdVersions
@@ -918,7 +930,7 @@ export function PrdView({
         <AddItem
           projectId={projectId}
           slug={data.slug}
-          phases={data.phases}
+          phases={data.slug === OWN_PLAN_SLUG ? OWN_PLAN_PHASES : data.phases}
           {...(adding === true
             ? {}
             : {

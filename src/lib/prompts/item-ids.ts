@@ -3,7 +3,7 @@
  * "R137.3", "R0.1a", and ranges such as "R1–R28". Pure and client-safe.
  */
 
-const ID = String.raw`(?:R\d{1,3}(?:\.\d{1,3})?[a-z]?|S\d{1,2}[a-z]?)`;
+const ID = String.raw`(?:R(?:\d{5}|\d{1,3})(?:\.\d{1,3})?[a-z]?|S\d{1,2}[a-z]?)`;
 const NAMED = new RegExp(
   String.raw`(?<![\w./#-])(${ID})(?:\s*(?:–|—|-|to|through)\s*(${ID}))?(?![\w/])(?!\.\w)`,
   "g",

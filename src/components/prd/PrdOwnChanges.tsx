@@ -9,6 +9,7 @@ import { formatViewerDateTime } from "@/lib/dates";
 import { DECISION_WORDS_MAX } from "@/lib/prd/decided";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { OwnChange } from "@/lib/prd/item-layer";
+import { OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
 import { ORDER_CHOICES, type QueueEntry } from "@/lib/prd/queue";
 import { PrdWords } from "./PrdWords";
 
@@ -204,6 +205,49 @@ export function ItemBuilt({
         </button>
       </div>
       <p className="ui-prd-note">{`${C.built.label}. ${C.built.means}`}</p>
+      {why && (
+        <p role="alert" className="ui-prd-note text-status-negative">
+          {why}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Finish an item of a plan kept in Loki: no merge will say it. */
+export function ItemDone({
+  projectId,
+  slug,
+  item,
+  onChanged,
+}: Where & { item: string; onChanged: () => void }) {
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        const failed = await send(projectId, { op: "done", slug, item, words });
+        setBusy(false);
+        setWhy(failed);
+        if (!failed) onChanged();
+      }}
+    >
+      <h3 className="ui-prd-sheet-heading">{C.done.title}</h3>
+      <PrdWords
+        label={C.done.label}
+        multiline={false}
+        value={words}
+        maxLength={300}
+        onValueChange={setWords}
+      />
+      <button type="submit" className="ui-btn-primary min-h-11 self-start" disabled={busy}>
+        {C.done.send}
+      </button>
+      <p className="ui-prd-note">{C.done.means}</p>
       {why && (
         <p role="alert" className="ui-prd-note text-status-negative">
           {why}
@@ -419,7 +463,7 @@ export function PrdOwnChanges({
   const shown = all ? changes : changes.slice(0, SHOWN);
   return (
     <div className="flex flex-col gap-2" data-own-changes>
-      <p className="ui-prd-sheet-text">{C.ownTitle(changes.length)}</p>
+      <p className="ui-prd-sheet-text">{C.ownTitle(changes.length, slug !== OWN_PLAN_SLUG)}</p>
       <ul className="flex flex-col">
         {shown.map((c) => (
           <li key={`${c.at}-${c.item}`} className="flex items-center gap-2">

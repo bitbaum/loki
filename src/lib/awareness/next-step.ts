@@ -54,7 +54,7 @@ export function bestNextStep(
 
 /** A question about the state of things, as people ask it. */
 export function asksForPicture(text: string): boolean {
-  return /\b(what(?:'s| is| are)? (?:going on|happening|running|next|left|working|blocked)|what should (?:i|we) do|status|capacity|quota|limits?|how much .*left|which (?:ai )?tools?)\b/i.test(
+  return /\b(what(?:'s| is| are)? (?:going on|happening|running|next|left|working|blocked)|what should (?:i|we) do|status|capacity|quota|limits?|how much .*left|which (?:ai )?tools?|(?:the|our|its) plan|planned|prd|road ?map|(?:have|did) (?:we|i|you) (?:built|build|ship(?:ped)?|make|made))\b/i.test(
     text,
   );
 }

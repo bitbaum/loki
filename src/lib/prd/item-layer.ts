@@ -8,6 +8,8 @@
  * session to write them into the file.
  */
 import { phaseGroup } from "./phases";
+import { WORDS_ID_FROM } from "./item-limits";
+import { doneMark } from "./own-plan";
 import { linkedEvidence, type PrdItem } from "./parse";
 import { isOrderChoice, type OrderChoice } from "./queue";
 import { withItemChanges, type KeptItemChange } from "./revise-item";
@@ -101,9 +103,21 @@ export function layItemChanges(items: readonly PrdItem[], kept: readonly KeptCha
     const linked = linkedEvidence(item.body);
     const laid: typeof item = { ...item, order, linked };
     if (linked.length === 0) delete laid.linked;
+    // Only a person's own layer carries the mark: a file's word is its tick.
+    const done = item.yourChanges || item.added ? doneMark(item.body) : null;
+    if (done) laid.doneBy = done;
     return laid;
   });
 }
+
+/** The item a person or an AI tool means by "r12". */
+export const itemNamed = <T extends Pick<PrdItem, "id" | "alsoKnownAs">>(
+  items: readonly T[],
+  id: string,
+): T | undefined => {
+  const same = (other: string) => other.toLowerCase() === id.toLowerCase();
+  return items.find((i) => same(i.id)) ?? items.find((i) => i.alsoKnownAs.some(same));
+};
 
 /** Where an item goes for one step up or down in its phase; null at the end. */
 export function placeAfterStep(
@@ -132,7 +146,10 @@ export function nextItemId(
   named: readonly string[] = [],
 ): string {
   const ids = [...items.flatMap((i) => [i.id, ...i.alsoKnownAs]), ...kept.map((k) => k.itemId)];
-  const highest = Math.max(0, ...ids.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)));
+  const highest = Math.max(
+    0,
+    ...ids.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)).filter((n) => n < WORDS_ID_FROM),
+  );
   const taken = new Set(named.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)));
   let free = highest + 1;
   while (taken.has(free)) free++;

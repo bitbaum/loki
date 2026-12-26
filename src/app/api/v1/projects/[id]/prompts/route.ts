@@ -29,7 +29,7 @@ import { loadSessionIndex } from "@/lib/session-index-load";
  * someone else on the project sees the item's sources and their own prompts.
  */
 const PAGE = 20;
-const ITEM = /^[RS]\d{1,3}(\.\d{1,3})?[a-z]?$/;
+const ITEM = /^[RS](?:\d{5}|\d{1,3})(\.\d{1,3})?[a-z]?$/;
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();

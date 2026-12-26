@@ -18,6 +18,8 @@
  * Pure: the words that are sent.
  */
 
+import { ROADMAP_FILE, ROADMAP_SLUG } from "./item-limits";
+
 /** tab-inject takes 4000 characters; the instructions around the words take the rest. */
 export const PRD_WORDS_MAX = 1500;
 
@@ -155,6 +157,18 @@ export function changePrdPrompt(input: {
   lead?: string;
 }): string {
   const said = input.words.trim().length > 0;
+  if (input.slug === ROADMAP_SLUG)
+    return [
+      input.lead ??
+        `Change ${ROADMAP_FILE}, this project's plan. Change only that file; do not build anything.`,
+      ...(said
+        ? ["", `The owner's own words, said ${prdWhen(input.saidAt)}:`, quote(input.words)]
+        : []),
+      "",
+      "Keep its shape: ## Now, ## Next, ## Later and ## Shipped; ### for a part; - [ ] and - [x] for its lines. Tick a line only when it is true for the people who use the product. Change what the words ask and what follows from them, nothing else.",
+      "",
+      `Open a draft pull request into ${input.batchBranch} with only that file. Do not merge it.`,
+    ].join("\n");
   return [
     input.lead ??
       `Change the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""}${
