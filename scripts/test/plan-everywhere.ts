@@ -5,6 +5,7 @@
 // Run: npx tsx scripts/test/plan-everywhere.ts
 import assert from "node:assert/strict";
 import { withLiveCheck } from "@/lib/live-check/rules";
+import { asksForPicture } from "@/lib/awareness/next-step";
 import { describePlan } from "@/lib/mcp/describe-plan";
 import { renderDirectTask } from "@/lib/orchestration/renderers";
 import { changePrdPrompt } from "@/lib/prd/create";
@@ -306,6 +307,20 @@ async function main() {
     describePlan({ ...asRead, state: "no-repository", data: null, plans: [], decisions: [] }),
     /no plan yet[\s\S]*loki_plan_write/,
   );
+  // ── What Loki's own chat reads: the same plan, without tools it has not ───
+  const chat = describePlan(asRead, undefined, false);
+  assert.match(chat, /Next: R7\./);
+  assert.doesNotMatch(chat, /loki_plan|`|, id abc/);
+  for (const q of [
+    "What is built and what comes next for the shop?",
+    "what comes next?",
+    "how far along are we",
+    "what's left on the shop",
+    "What is planned?",
+  ])
+    assert.ok(asksForPicture(q), q);
+  for (const q of ["Write a poem", "Plan my birthday party", "What year was the tower finished?"])
+    assert.ok(!asksForPicture(q), q);
   console.log("plan-everywhere: ok");
 }
 
