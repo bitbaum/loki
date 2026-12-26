@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const [prd, sections] = await Promise.all([
     loadProjectPrd({
       viewerId: userId,
-      ownerId: dossier.userProject?.userId ?? userId,
+      ownerId: dossier.userProject?.userId ?? dossier.ownerId,
       project: dossier.detail.project,
       userProject: dossier.userProject,
       gitUrl,

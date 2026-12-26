@@ -107,6 +107,8 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_pending_approvals` | `loki.chat` | What is waiting in the approval queue. |
 | `loki_projects` | `loki.chat` | Registered projects with a one-line status — the names `loki_dispatch` accepts. |
 | `loki_dispatch` | `loki.act` | Send a coding task to a project's agent. The outcome arrives later as a notification; the answer carries `openUrl`, the session in Loki's Terminal. `agent` and `model` pin the AI tool and its model; without them Loki chooses. |
+| `loki_plan_read` | `loki.chat` | A project's plan as its page shows it: what is built and how it was proven, what is worked on, the order of the rest with the reason, decisions in no plan yet, and changes of the last 14 days no plan knows of. `item` gives one item whole. |
+| `loki_plan_write` | `loki.act` | Add, change, finish or remove one item, under the tool's own name (`src/lib/prd/change-plan.ts`). On the page at once and undone there. A project without a plan gets one, kept in Loki. Builds nothing. |
 | `loki_handoff_read` | `loki.chat` | What the last sessions on a project did and what comes next, with who wrote it; the work notes on it (`item` narrows them to a plan item); and the newest `docs/handoffs/<date>-*.md` its AGENTS.md links to. Only the caller's own projects. |
 | `loki_handoff_write` | `loki.act` | Leave a work note on a project for the next agent. The rules of `POST /api/agents/handoffs` apply: credentials are refused, 12,000 characters at most. The same note sent twice is one note. Starts no work. |
 | `loki_sessions` | `loki.chat` | Agent sessions open on the owner's builders, each with the link that opens it in Loki's Terminal. Plain shells are never listed. |

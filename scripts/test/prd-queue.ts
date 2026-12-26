@@ -52,7 +52,7 @@ assert.deepEqual(ids(queue), ["R9", "R1", "R4", "R2", "R3", "R10"]);
 assert.equal(nextInQueue(queue)?.id, "R9");
 assert.equal(reason(queue, "R9"), "Blocks R2 and R3");
 assert.equal(reason(queue, "R2"), "Waits for R9 and R1");
-assert.equal(reason(queue, "R4"), "Marked high in the PRD");
+assert.equal(reason(queue, "R4"), "Marked high in the plan");
 assert.deepEqual(orderQueue(items), queue, "the same input gives the same order");
 
 // A mention is not a dependency, and what is built holds nobody up.

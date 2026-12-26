@@ -97,7 +97,7 @@ export async function loadProjectPrd(input: {
     building: slugs,
     sessionInfo,
     build: buildReaderFor(input.viewerId, gitUrl, userProject?.liveUrl),
-    keptFor: keptChangesOf(input.viewerId, gitUrl),
+    keptFor: keptChangesOf({ userId: input.viewerId, gitUrl, projectId: project.id, ownerId }),
     liveChecksFor: (s) => listLiveChecks(project.id, s),
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),

@@ -32,7 +32,7 @@ export async function buildLokiChatPrompt(
   // Asked how things stand, Loki answers from what is read now (R92).
   const [picture, ctx] = await Promise.all([
     asksForPicture(userMessage)
-      ? loadPicture(userId, FOR_AN_ANSWER).then(
+      ? loadPicture(userId, { ...FOR_AN_ANSWER, about: projectKey }).then(
           (p) => pictureWords(p, timeZone),
           () => null,
         )

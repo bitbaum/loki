@@ -1,3 +1,4 @@
+import { withPlanLine } from "@/lib/prd/plan-line";
 import { getOrchestrationIntent } from "./intents";
 import type { AdapterId, OrchestrationTaskRequest } from "./contract";
 import { PROMPT_TEMPLATES } from "@/config/prompt-library";
@@ -125,7 +126,7 @@ function renderIntentBody(request: OrchestrationTaskRequest): string {
 
 /** Explicit user tasks stay short; repo-local instructions are already read by the agent. */
 export function renderDirectTask(customInstructions: string): string {
-  return `## Task\n${customInstructions.trim()}`;
+  return `## Task\n${withPlanLine(customInstructions.trim())}`;
 }
 
 // Surface the user's prompt queue in the dispatched prompt. The agent now

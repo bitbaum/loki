@@ -134,7 +134,16 @@ export type PrdEvidence = {
 };
 
 export type PrdChip = {
-  kind: "pr-open" | "pr-merged" | "tests" | "walk" | "live" | "session" | "held" | "claimed";
+  kind:
+    | "pr-open"
+    | "pr-merged"
+    | "done-word"
+    | "tests"
+    | "walk"
+    | "live"
+    | "session"
+    | "held"
+    | "claimed";
   label: string;
   /** Met evidence is solid; missing evidence and claims are drawn dashed. */
   met: boolean;
@@ -356,6 +365,19 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
       reason: "Merged, its tests pass on that commit and its walk is saved.",
       session: active,
       pullRequest: merged,
+    };
+  }
+
+  // No merge names it, and its plan says it is finished: built, by that word.
+  if (item.doneBy) {
+    chips.push({ kind: "done-word", label: item.doneBy, met: true });
+    chips.push({ kind: "tests", label: "No merged change names it", met: false });
+    return {
+      status: "built",
+      chips,
+      reason: `${item.doneBy}. Proof missing: the change it was built in.`,
+      session: active,
+      pullRequest: open,
     };
   }
 

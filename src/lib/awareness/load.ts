@@ -29,17 +29,17 @@ const unreadPlan = (key: string, why: string, readAt: string | null): ProjectFac
 });
 
 async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts> {
-  if (!p.gitUrl) return unreadPlan(p.name, "it has no repository", null);
   const now = new Date().toISOString();
   const projectId = p.entityProjectId;
   const page = await loadPrdPage({
     gitUrl: p.gitUrl,
-    keptFor: keptChangesOf(userId, p.gitUrl),
+    keptFor: keptChangesOf({ userId, gitUrl: p.gitUrl, projectId }),
     build: buildReaderFor(userId, p.gitUrl, p.liveUrl),
     viewerId: userId,
     ...(projectId ? { liveChecksFor: (slug: string) => listLiveChecks(projectId, slug) } : {}),
   }).catch(() => null);
-  if (page?.state === "no-prd") return unreadPlan(p.name, "it has no PRD yet", now);
+  if (page?.state === "no-prd" || page?.state === "no-repository")
+    return unreadPlan(p.name, "it has no plan yet", now);
   if (page?.state !== "ready") {
     const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
     // The checkouts on this server are the operator's: found by name alone,
@@ -80,7 +80,13 @@ async function projectFacts(userId: string, p: ProjectRow): Promise<ProjectFacts
  * on, for a short time, and says which it did not read. One that comes in
  * late is there for the next question, with the time it was read.
  */
-export type PictureReach = { projects: number; waitMs: number };
+export type PictureReach = {
+  projects: number;
+  waitMs: number;
+  /** The project the question is about: read first, and given longer. */
+  about?: string | null;
+};
+const ABOUT_WAIT_MS = 6_000;
 const EVERYTHING: PictureReach = { projects: 100, waitMs: 20_000 };
 export const FOR_AN_ANSWER: PictureReach = { projects: 6, waitMs: 1_500 };
 
@@ -96,12 +102,19 @@ export async function loadPicture(
     getRuntimeSnapshots(userId).catch(() => []),
   ]);
   const at = (p: ProjectRow) => (p.entityProjectId ? (last[p.entityProjectId] ?? "") : "");
-  const shown = [...projects].sort((a, b) => at(b).localeCompare(at(a))).slice(0, reach.projects);
+  const asked = (p: ProjectRow) =>
+    Boolean(reach.about) && p.name.toLowerCase() === reach.about!.toLowerCase();
+  const shown = [...projects]
+    .sort((a, b) => Number(asked(b)) - Number(asked(a)) || at(b).localeCompare(at(a)))
+    .slice(0, reach.projects);
   const facts = await Promise.all(
     shown.map(
       async (p) =>
-        (await readWithin(`${userId}:${p.name}`, reach.waitMs, () => projectFacts(userId, p))) ??
-        unreadPlan(p.name, "its PRD is still being read", null),
+        (await readWithin(
+          `${userId}:${p.name}`,
+          asked(p) ? Math.max(reach.waitMs, ABOUT_WAIT_MS) : reach.waitMs,
+          () => projectFacts(userId, p),
+        )) ?? unreadPlan(p.name, "its PRD is still being read", null),
     ),
   );
   const names = status.names ?? machineNamesFrom(status.machines);

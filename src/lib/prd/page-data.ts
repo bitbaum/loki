@@ -9,6 +9,8 @@ import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
 import { groupByPhase } from "./phases";
 import type { HandoverOnPage } from "@/lib/prd-build/handover-step";
+import { outsidePlan, type OutsidePlan } from "./outside";
+import { OWN_PLAN_SLUG } from "./own-plan";
 import { orderProblem, type SectionIndex } from "./sections";
 import { shippedSince, statesTime, versionMoment, type ShippedSince } from "./shipped";
 import { withLiveCheck, type LiveCheck } from "@/lib/live-check/rules";
@@ -58,6 +60,8 @@ export type PrdPageData = {
   private?: boolean;
   /** What was merged after this version was written (R119). */
   shipped?: ShippedSince | null;
+  /** Changes of the last days that no plan knows of. */
+  outside?: OutsidePlan | null;
   /** The folder this plan's evidence is saved in under docs/walks. */
   walkSet?: string;
   /** The IDs merged work carries, whichever plan had them: never given again. */
@@ -145,6 +149,8 @@ export function buildPrdPage(input: {
   private?: boolean;
   /** The branch production is built from, for what shipped since. */
   published?: readonly BranchCommit[] | null;
+  /** Commits that changed the plan's own file. */
+  planCommits?: readonly string[];
   walkSet?: string;
   namedIds?: string[];
   freeFrom?: number;
@@ -197,6 +203,11 @@ export function buildPrdPage(input: {
           evidence.isLive,
         )
       : null,
+    outside: outsidePlan(input.published, {
+      linked: new Set(pageItems.flatMap((i) => i.linked ?? [])),
+      planCommits: input.planCommits ?? [],
+      now: input.now,
+    }),
     walkSet: input.walkSet,
     freeFrom: input.freeFrom,
     namedIds: input.namedIds,
@@ -241,7 +252,13 @@ export function buildPrdPage(input: {
     sections: input.sections ?? [],
     versions: input.versions,
     ...(input.own?.length
-      ? { own: ownChanges(input.own), ownForFile: changesForFile(input.own, PRD_WORDS_MAX) }
+      ? {
+          own: ownChanges(input.own),
+          // A plan kept in Loki has no file to write them into.
+          ...(input.slug === OWN_PLAN_SLUG
+            ? {}
+            : { ownForFile: changesForFile(input.own, PRD_WORDS_MAX) }),
+        }
       : {}),
   };
 }

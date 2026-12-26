@@ -99,7 +99,7 @@ async function startItem(
     item,
     walkSet: data.walkSet ?? data.statusLists[0]?.set ?? null,
     keptPrivate: data.private,
-    brief: itemBrief(item, data.private),
+    brief: itemBrief(item, data.private, data.slug),
   });
   try {
     const { status, body } = await injectPrompt(

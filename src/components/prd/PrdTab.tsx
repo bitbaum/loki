@@ -6,12 +6,14 @@ import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PRD_COPY } from "@/config/prd-copy";
+import { PRD_CHANGE_COPY, PRD_COPY } from "@/config/prd-copy";
 import { useFetch } from "@/hooks/use-fetch";
 import { useShown } from "@/hooks/use-shown";
 import { planLine, planName, type PrdPlanSummary } from "@/lib/prd/at-a-glance";
 import type { PrdLoadResult } from "@/lib/prd/load";
+import { OWN_PLAN_PHASES, OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
 import { PrdCompose } from "./PrdCompose";
+import { AddItem } from "./PrdOwnChanges";
 import { PrdProposals } from "./PrdProposals";
 import { PrdView } from "./PrdView";
 
@@ -155,6 +157,7 @@ function PrdPanel({
   }, [read, onShown]);
   const copy = PRD_COPY.states;
   const [composing, setComposing] = useState<"new" | "review" | null>(null);
+  const [adding, setAdding] = useState(false);
 
   if (loading && !data) return <PrdLoading />;
   const prd = data?.prd;
@@ -208,19 +211,43 @@ function PrdPanel({
       </EmptyState>
     );
   }
+  // The first thing on the list makes the plan: it is kept in Loki (own-plan.ts).
+  const firstItem = startIn && (
+    <button type="button" className="ui-btn-primary min-h-11" onClick={() => setAdding(true)}>
+      {PRD_CHANGE_COPY.first}
+    </button>
+  );
+  const addSheet = adding && startIn && (
+    <AddItem
+      projectId={projectId}
+      slug={OWN_PLAN_SLUG}
+      phases={OWN_PLAN_PHASES}
+      onClose={() => setAdding(false)}
+      onChanged={refetch}
+    />
+  );
   if (prd.state === "no-repository") {
     return (
-      <EmptyState
-        icon={FileText}
-        title={copy.noRepository.title}
-        action={
-          <Link href={`/projects/${projectId}/walkthrough`} className="ui-btn-primary">
-            {copy.noRepository.draw}
-          </Link>
-        }
-      >
-        {copy.noRepository.body}
-      </EmptyState>
+      <>
+        <EmptyState
+          icon={FileText}
+          title={copy.noRepository.title}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {firstItem}
+              <Link
+                href={`/projects/${projectId}/walkthrough`}
+                className="ui-btn-secondary min-h-11"
+              >
+                {copy.noRepository.draw}
+              </Link>
+            </div>
+          }
+        >
+          {copy.noRepository.body}
+        </EmptyState>
+        {addSheet}
+      </>
     );
   }
   if (prd.state === "no-prd") {
@@ -234,18 +261,22 @@ function PrdPanel({
           // Only for someone who may start work on the project.
           action={
             startIn ? (
-              <button
-                type="button"
-                className="ui-btn-primary min-h-11"
-                onClick={() => setComposing("new")}
-              >
-                {PRD_COPY.compose.createButton}
-              </button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {firstItem}
+                <button
+                  type="button"
+                  className="ui-btn-secondary min-h-11"
+                  onClick={() => setComposing("new")}
+                >
+                  {PRD_COPY.compose.createButton}
+                </button>
+              </div>
             ) : undefined
           }
         >
           {copy.noPrd.body(prd.batchBranch)}
         </EmptyState>
+        {addSheet}
         {composing && startIn && (
           <PrdCompose
             mode={{ kind: "create", project: startIn }}
@@ -261,7 +292,7 @@ function PrdPanel({
     <>
       <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />
       {/* A project can have another plan beside this one (R47). */}
-      {startIn && (
+      {startIn && prd.data.slug !== OWN_PLAN_SLUG && (
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"

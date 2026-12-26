@@ -89,6 +89,14 @@ export function withLiveCheck<T extends PrdItemStatus>(read: T, checks: readonly
       ...read.chips.filter((c) => c.kind !== "walk"),
       { kind: "walk", label: "Seen working on the live site", met: true },
     ];
+    // No merge to test: finished by its owner's word, then seen working.
+    if (has(read, "done-word"))
+      return {
+        ...read,
+        chips,
+        status: "live",
+        reason: `Marked done, and seen working on the live site by ${newest.seenBy === "loki" ? "Loki" : "a person"}.`,
+      };
     if (has(read, "tests") && has(read, "live"))
       return {
         ...read,

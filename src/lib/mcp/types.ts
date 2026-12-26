@@ -5,6 +5,9 @@
  * without a database: the real services (lib/mcp/services.ts) are the only
  * module here that touches @/db, and only the route imports them.
  */
+import type { PlanChange } from "@/lib/prd/change-plan";
+import type { PrdLoadResult } from "@/lib/prd/load";
+import type { PrdPageData } from "@/lib/prd/page-data";
 import type { McpScope } from "@/config/mcp";
 import type { AskLokiResult } from "@/lib/loki-core";
 import type { InjectResult } from "@/lib/inject-core";
@@ -116,6 +119,31 @@ export type HandoffWritten =
   | { ok: true; id: string; project: string; again: boolean }
   | { ok: false; reason: "no-project" | "refused" };
 
+/** A project's plan as its page in Loki shows it. */
+export type PlanRead = {
+  project: string;
+  state: PrdLoadResult["state"];
+  /** The names of all its plans. */
+  plans: string[];
+  /** Null: there is no plan yet, or it could not be read (`state`). */
+  data: PrdPageData | null;
+  /** What the owner decided and no plan holds yet. */
+  decisions: Array<{ id: string; title: string; by: string; at: string }>;
+};
+
+export type PlanChangeAsked = {
+  project: string;
+  plan?: string;
+  change: PlanChange;
+  /** The open decision this puts into the plan. */
+  decision?: string;
+};
+
+export type PlanWritten =
+  | { ok: true; project: string; plan: string; item: string; said: string }
+  | { ok: false; reason: "no-project" }
+  | { ok: false; reason: "refused"; why: string };
+
 export type SiteOutcome = { ok: true; siteId: string } | { ok: false; error: string };
 
 /**
@@ -156,6 +184,13 @@ export type McpServices = {
   /** Null: the caller has no project of that name. */
   readHandoffs(userId: string, project: string, item?: string): Promise<HandoffRead | null>;
   writeHandoff(userId: string, note: HandoffNote): Promise<HandoffWritten>;
+  /** Null: the caller has no project of that name. */
+  readPlan(
+    userId: string,
+    project: string,
+    want: { plan?: string; item?: string },
+  ): Promise<PlanRead | null>;
+  writePlan(userId: string, asked: PlanChangeAsked): Promise<PlanWritten>;
   /** The websites Loki wrote for this account, newest first. */
   sites(userId: string): Promise<SiteView[]>;
   /** One of them, after waiting a little for a running build. Null: not theirs. */

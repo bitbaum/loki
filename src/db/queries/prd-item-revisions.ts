@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import { prdItemRevisions, type PrdItemRevisionRow } from "@/db/schema";
 import { githubRepoPath } from "@/lib/register/repo-records";
+import { OWN_PLAN_SLUG, ownPlanPlace } from "@/lib/prd/own-plan";
 import { ORDER_CHOICES, type OrderChoice } from "@/lib/prd/queue";
 
 type Where = { userId: string; repoPath: string; slug: string };
@@ -23,11 +24,31 @@ export async function listPrdItemRevisions(w: Where): Promise<PrdItemRevisionRow
     .limit(500);
 }
 
+export type PlanReader = {
+  userId: string;
+  gitUrl: string | null | undefined;
+  /** The project, and whose it is: a plan kept in Loki is the project's, one for all its people. */
+  projectId?: string | null;
+  ownerId?: string | null;
+};
+
+/** Where changes to one of a project's plans are filed; null when it has no place. */
+export function planPlace(r: PlanReader, slug: string): Where | null {
+  if (slug === OWN_PLAN_SLUG)
+    return r.projectId
+      ? { userId: r.ownerId ?? r.userId, repoPath: ownPlanPlace(r.projectId), slug }
+      : null;
+  const repoPath = r.gitUrl ? githubRepoPath(r.gitUrl) : null;
+  return repoPath ? { userId: r.userId, repoPath, slug } : null;
+}
+
 /** For loadPrdPage: this account's changes and choices, so every place that
  *  names the next item names the same one. */
-export function keptChangesOf(userId: string, gitUrl: string | null | undefined) {
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-  return async (slug: string) => (repoPath ? listPrdItemRevisions({ userId, repoPath, slug }) : []);
+export function keptChangesOf(r: PlanReader) {
+  return async (slug: string) => {
+    const where = planPlace(r, slug);
+    return where ? listPrdItemRevisions(where) : [];
+  };
 }
 
 export async function addPrdItemRevision(

@@ -15,7 +15,7 @@ const Change = z
       .object({
         projectId: z.string().uuid(),
         slug: z.string().regex(/^[\w.-]{1,150}$/),
-        item: z.string().regex(/^[A-Z]{1,3}\d{1,4}(\.\d{1,3})?[a-z]?$/),
+        item: z.string().regex(/^[A-Z]{1,3}\d{1,5}(\.\d{1,3})?[a-z]?$/),
       })
       .optional(),
   })

@@ -11,6 +11,7 @@
  *   readSession       → a peek_tab command  (POST /api/control/peek-tab, then its result)
  *   readHandoffs, writeHandoff → lib/mcp/handoffs (project_states, the kept
  *                       handoffs, and the notes of /api/agents/handoffs)
+ *   readPlan, writePlan → lib/mcp/plan (the project's PRD page and its changes)
  *   sites, watchSite  → loadBirthData     (what the website's watch page polls)
  *   startSite         → startFirstSite    (POST /api/first-site)
  *   retrySite         → retryFirstSite    (POST /api/sites/[id]/retry)
@@ -19,7 +20,7 @@
  *   publishSite       → publishSite       (POST /api/sites/[id]/publish)
  *   browserTask       → browserTaskPath   (the /fill link the chat's fill_web_form gives too)
  *
- * With handoffs.ts, the only modules under lib/mcp that touch the database; the
+ * With handoffs.ts and plan.ts, the only modules under lib/mcp that touch the database; the
  * route is the only importer, so the dispatcher and tools stay loadable without one.
  */
 import { askLoki } from "@/lib/loki-core";
@@ -41,6 +42,7 @@ import { getSiteWithOwner } from "@/db/queries/sites";
 import type { Site } from "@/db/schema";
 import { loadBirthData } from "@/lib/sites/birth-data";
 import { readHandoffs, writeHandoff } from "@/lib/mcp/handoffs";
+import { readPlan, writePlan } from "@/lib/mcp/plan";
 import {
   hourlyRefusal,
   publishSite,
@@ -106,6 +108,8 @@ const NOT_YOURS = { ok: false, error: "There is no such site on this account." }
 export const lokiMcpServices: McpServices = {
   readHandoffs,
   writeHandoff,
+  readPlan,
+  writePlan,
 
   sites: async (userId) => {
     const wrote = await sitesLokiWroteFor(userId);

@@ -382,6 +382,14 @@ export const ALERT_TYPES = {
     freshForDays: 30,
     producer: "src/app/api/crons/check-decisions/route.ts",
   },
+  built_outside_plan: {
+    label: "Changes your products got that are in no plan",
+    audience: "operator",
+    decision: true,
+    action: "Open the plan",
+    freshForDays: 14,
+    producer: "src/app/api/crons/check-decisions/route.ts",
+  },
   waste_now: {
     label: "Work that runs for nothing right now, with one press that ends it",
     audience: "operator",

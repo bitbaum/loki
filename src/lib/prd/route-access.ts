@@ -16,7 +16,7 @@ export async function prdEditor(params: Promise<{ id: string }>) {
   if (dossier.readonly || (await isDemoUserId(userId)))
     return jsonError("You can read this PRD, not change it.", 403, { code: "readonly" });
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
-  const repoPath = gitUrl ? githubRepoPath(gitUrl) : null;
-  if (!repoPath) return jsonError("Not found", 404, { code: "not-found" });
-  return { userId, projectId: id, repoPath, gitUrl };
+  const reader = { userId, projectId: id, ownerId: dossier.ownerId, gitUrl };
+  // Null without a repository: only a plan kept in Loki can be changed then.
+  return { ...reader, reader, repoPath: gitUrl ? githubRepoPath(gitUrl) : null };
 }

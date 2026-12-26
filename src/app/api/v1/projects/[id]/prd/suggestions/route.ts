@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { answerSuggestion } from "@/db/queries/prd-suggestion-answers";
-import { jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
+import { planPlace } from "@/db/queries/prd-item-revisions";
+import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { prdEditor } from "@/lib/prd/route-access";
 
 const Body = z.object({
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body instanceof NextResponse) return body;
   const who = await prdEditor(params);
   if (who instanceof NextResponse) return who;
-  await answerSuggestion({ userId: who.userId, repoPath: who.repoPath, ...body });
+  const place = planPlace(who.reader, body.slug);
+  if (!place) return jsonError("Not found", 404, { code: "not-found" });
+  await answerSuggestion({ ...body, userId: who.userId, repoPath: place.repoPath });
   return jsonOk({ answer: body.answer });
 }

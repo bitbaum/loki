@@ -3,6 +3,8 @@
  * page's components carry no sentences of their own, so the wording can be
  * checked, and later translated, without reading JSX.
  */
+import { ROADMAP_FILE, ROADMAP_SLUG } from "@/lib/prd/item-limits";
+import { OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
 import type { PrdFilter, PrdStatus } from "@/lib/prd/status";
 
 export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
@@ -12,6 +14,16 @@ export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
   built: "Built · proof missing",
   verified: "Verified",
   live: "Seen working live",
+};
+
+/** The same, for a list kept in Loki: everyday words (own-plan.ts). */
+export const OWN_STATUS_LABEL: typeof PRD_STATUS_LABEL = {
+  live: "Done, and seen working",
+  verified: "Done",
+  built: "Done",
+  held: "Waiting",
+  "in-progress": "Being made",
+  "not-started": "To do",
 };
 
 export const PRD_FILTER_LABEL: Record<PrdFilter, string> = {
@@ -143,16 +155,16 @@ export const PRD_COPY = {
   states: {
     loading: "Reading the PRD and the build's evidence",
     noRepository: {
-      title: "No code yet, so no checklist yet",
-      body: "This page lists what is built and what is not, once the project has code. Before that, draw the idea: say what you want to make and see it as screens. If the code already exists, connect it in Settings.",
+      title: "What do you want to make?",
+      body: "Write it down, one thing at a time. This page keeps the list, shows what is done and what comes next, and every AI tool you use works from it. You need no code for it.",
       draw: "Draw the idea",
     },
     noPrd: {
-      title: "No PRD yet",
+      title: "No plan yet",
       body: (branch: string | null) =>
         branch
-          ? `Loki looked for docs/prd/ on the branch ${branch} and found none. A PRD put there appears here with its checklist.`
-          : "Loki looked for docs/prd/ in the repository and found none. A PRD put there appears here with its checklist.",
+          ? `Write down what this project should become, one thing at a time. Or let an AI tool write a full plan for you. Loki looked for ROADMAP.md and docs/prd/ on the branch ${branch} and found neither.`
+          : "Write down what this project should become, one thing at a time. Or let an AI tool write a full plan for you.",
     },
     planMissing: {
       title: "This plan is not there any more",
@@ -179,9 +191,17 @@ export const PRD_COPY = {
         ? `${plural(build, "build step", "build steps")} and ${plural(signUp, "sign-up phase", "sign-up phases")}`
         : plural(build, "build step", "build steps"),
     nothingBuilt: "nothing built yet",
+    done: (n: number, of: number) => `${n} of ${of} done`,
+    doneOf: (p: { built: number; total: number }) => `${p.built} of ${p.total} done`,
   },
-  readFrom: (kept: boolean) =>
-    kept ? "Kept privately, not in the repository" : "From the project's repository",
+  readFrom: (kept: boolean, slug?: string) =>
+    slug === OWN_PLAN_SLUG
+      ? "Kept in Loki"
+      : slug === ROADMAP_SLUG
+        ? `Read from the project's ${ROADMAP_FILE}`
+        : kept
+          ? "Kept privately, not in the repository"
+          : "From the project's repository",
   /** Said beside a version line that states no time of day. */
   fileChanged: (when: string) => `file changed ${when}`,
   /** What was merged after this version was written (R119). */
@@ -192,6 +212,14 @@ export const PRD_COPY = {
     pull: (n: number) => `#${n}`,
     live: (live: boolean | null) => (live === null ? null : live ? "Live" : "Merged, not live yet"),
     more: (n: number, total: number) => (total > n + 5 ? `${n} more, of ${total}` : `${n} more`),
+  },
+  /** Changes no plan knows of (src/lib/prd/outside.ts). */
+  outside: {
+    title: (n: number) => `Built outside the plan · ${n}`,
+    means: (n: number, all: number, days: number) =>
+      `${n} of ${all} changes in the last ${days} days name no item. Open the item a change belongs to and say so there, or add what is missing to the plan.`,
+    none: (all: number, days: number) =>
+      `Every one of the ${all} changes in the last ${days} days is in the plan.`,
   },
   version: (version: string) => `PRD · v${version}`,
   /** The build's own status list, read from its unmerged branch. */
@@ -459,8 +487,8 @@ export const PRD_CHANGE_COPY = {
   remove: "Remove from the PRD",
   arrangeMeans: "You can undo each change under Versions.",
   listFailed: "That did not go through. Nothing was changed.",
-  ownTitle: (n: number) =>
-    `${n === 1 ? "1 change" : `${n} changes`} you made here. Not in the PRD file yet.`,
+  ownTitle: (n: number, inFile = true) =>
+    `${n === 1 ? "1 change" : `${n} changes`} made here.${inFile ? " Not in the plan's file yet." : ""}`,
   did: {
     reword: (id: string, text: string) => `${id} reworded: ${text}`,
     add: (id: string, text: string) => `${id} added: ${text}`,
@@ -477,6 +505,15 @@ export const PRD_CHANGE_COPY = {
     chosen: (when: string) => `Chosen ${when}.`,
     means: "Your choice stays until you change it. Loki orders the rest around it.",
     queue: (n: number) => (n === 1 ? "The order: 1 item" : `The order: ${n} items`),
+  },
+  /** The first thing on a list that is empty. */
+  first: "Write down the first thing",
+  /** Finishing an item of a plan kept in Loki. */
+  done: {
+    title: "Is it finished?",
+    label: "How you checked it (optional)",
+    send: "Mark it done",
+    means: "It moves to what is built. You can undo it under Versions.",
   },
   /** Work that shipped without naming the item. */
   built: {

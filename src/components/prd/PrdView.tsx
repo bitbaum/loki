@@ -5,7 +5,13 @@ import { useMemo, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
-import { PRD_CHANGE_COPY, PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
+import {
+  OWN_STATUS_LABEL,
+  PRD_CHANGE_COPY,
+  PRD_COPY,
+  PRD_FILTER_LABEL,
+  PRD_STATUS_LABEL,
+} from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
@@ -54,7 +60,9 @@ import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
 import { answerDecision, PrdDecisions } from "./PrdDecisions";
 import { decisionWords, type OpenDecision } from "@/lib/prd/decided";
-import { AddItem, ItemArrange, ItemBuilt, ItemOrder } from "./PrdOwnChanges";
+import { AddItem, ItemArrange, ItemBuilt, ItemDone, ItemOrder } from "./PrdOwnChanges";
+import { OWN_PLAN_PHASES, OWN_PLAN_SLUG } from "@/lib/prd/own-plan";
+import { PrdOutside } from "./PrdOutside";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -70,6 +78,7 @@ const isBuilt = (status: PrdPageItem["status"]) =>
   status === "built" || status === "verified" || status === "live";
 
 const FILTERS: PrdFilter[] = ["all", "open", "needs-proof", "held"];
+const OWN_FILTERS: PrdFilter[] = ["all", "open"];
 
 function StatusMark({ status }: { status: PrdPageItem["status"] }) {
   return (
@@ -193,7 +202,9 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           item,
           walkSet: start.walkSet,
           keptPrivate: start.keptPrivate,
-          brief: [brief, itemBrief(item, start.keptPrivate)].filter(Boolean).join("\n\n"),
+          brief: [brief, itemBrief(item, start.keptPrivate, start.slug)]
+            .filter(Boolean)
+            .join("\n\n"),
         }),
         title: prdItemSessionTitle(item),
         prd: {
@@ -346,9 +357,16 @@ function ItemSheet({
         {screenOf && start && onChanged && queued && (
           <ItemOrder key={item.id} {...screenOf} entry={queued} onChanged={onChanged} />
         )}
-        {screenOf && start && onChanged && !hasShipped(item) && (
+        {screenOf && start && onChanged && !hasShipped(item) && start.slug !== OWN_PLAN_SLUG && (
           <ItemBuilt key={`built:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
         )}
+        {screenOf &&
+          start &&
+          onChanged &&
+          !isBuilt(item.status) &&
+          start.slug === OWN_PLAN_SLUG && (
+            <ItemDone key={`done:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
+          )}
         {screenOf && start && onChanged && (
           <section>
             <ItemChange
@@ -499,6 +517,10 @@ export function PrdView({
   // A new item: from nothing, or from a decision that goes into the plan.
   const [adding, setAdding] = useState<true | OpenDecision | null>(null);
   const canEdit = Boolean(projectId && startIn && onChanged);
+  // Kept in Loki: for whoever writes down what they want to make. The list
+  // comes first, in everyday words, without the evidence an engineer reads.
+  const simple = data.slug === OWN_PLAN_SLUG;
+  const label = simple ? OWN_STATUS_LABEL : PRD_STATUS_LABEL;
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
@@ -525,6 +547,23 @@ export function PrdView({
   const built = data.counts.built + data.counts.verified + data.counts.live;
   const nothingBuilt = data.counts["not-started"] === data.counts.total;
 
+  const ask = projectId && <PrdAsk projectId={projectId} slug={data.slug} />;
+  const since = (
+    <>
+      {data.outside && data.outside.changes > 0 && <PrdOutside read={data.outside} />}
+      {data.shipped && <PrdShipped shipped={data.shipped} />}
+
+      <PrdVersions
+        data={data}
+        projectId={projectId}
+        canWrite={Boolean(startIn)}
+        onChanged={onChanged}
+        onWrite={() => setChanging({ section: null, words: data.ownForFile?.words })}
+        onRead={(version) => setReading({ version })}
+      />
+    </>
+  );
+
   return (
     <div className="ui-prd">
       <header className="ui-prd-head">
@@ -548,12 +587,16 @@ export function PrdView({
         </div>
         <p className="ui-prd-sub">
           {[
-            PRD_COPY.readFrom(Boolean(data.private)),
-            PRD_COPY.count.summary(build, items.length - build),
-            nothingBuilt
-              ? PRD_COPY.count.nothingBuilt
-              : builtLine({ built, verified: data.verified, total: data.counts.total }),
-            nothingBuilt ? null : `${Math.round((built / data.counts.total) * 100)}%`,
+            PRD_COPY.readFrom(Boolean(data.private), data.slug),
+            ...(simple
+              ? [PRD_COPY.count.done(built, data.counts.total)]
+              : [
+                  PRD_COPY.count.summary(build, items.length - build),
+                  nothingBuilt
+                    ? PRD_COPY.count.nothingBuilt
+                    : builtLine({ built, verified: data.verified, total: data.counts.total }),
+                  nothingBuilt ? null : `${Math.round((built / data.counts.total) * 100)}%`,
+                ]),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -578,7 +621,7 @@ export function PrdView({
               {WALK_COPY.open}
             </Link>
           )}
-          {startIn && (
+          {startIn && data.slug !== OWN_PLAN_SLUG && (
             <button
               type="button"
               className="ui-btn-ghost min-h-11"
@@ -647,8 +690,8 @@ export function PrdView({
         />
       )}
 
-      <div className="ui-prd-grid">
-        <PrdProgressCard data={data} onSelect={setOpenId} />
+      <div className={simple ? undefined : "ui-prd-grid"}>
+        {!simple && <PrdProgressCard data={data} onSelect={setOpenId} />}
 
         <div className="ui-prd-side">
           {startIn && projectId && (
@@ -685,7 +728,7 @@ export function PrdView({
               ) : null
             }
           />
-          {projectId && <PrdAsk projectId={projectId} slug={data.slug} />}
+          {!simple && ask}
           {building.length === 0 && held.length === 0 && !next && (
             <p className="ui-prd-card ui-prd-note">
               {data.queue.length > 0 ? PRD_COPY.allWait : PRD_COPY.nothingNext}
@@ -724,16 +767,7 @@ export function PrdView({
             </section>
           )}
 
-          {data.shipped && <PrdShipped shipped={data.shipped} />}
-
-          <PrdVersions
-            data={data}
-            projectId={projectId}
-            canWrite={Boolean(startIn)}
-            onChanged={onChanged}
-            onWrite={() => setChanging({ section: null, words: data.ownForFile?.words })}
-            onRead={(version) => setReading({ version })}
-          />
+          {!simple && since}
 
           {data.statusLists.map((list) => (
             <section
@@ -771,7 +805,7 @@ export function PrdView({
             />
           ))}
 
-          <PrdVisuals data={data} items={items} onSelect={setOpenId} />
+          {!simple && <PrdVisuals data={data} items={items} onSelect={setOpenId} />}
 
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">
@@ -787,7 +821,7 @@ export function PrdView({
                 </button>
               )}
               <div className="ui-prd-filters" role="group" aria-label={PRD_COPY.checklist}>
-                {FILTERS.map((f) => (
+                {(simple ? OWN_FILTERS : FILTERS).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -842,7 +876,7 @@ export function PrdView({
                   <div className="ui-prd-phase">
                     <span>{phase.label}</span>
                     <span className="ui-prd-phase-count">
-                      {builtLine({
+                      {(simple ? PRD_COPY.count.doneOf : builtLine)({
                         built: phase.items.filter((i) => isBuilt(i.status)).length,
                         verified: phase.verified,
                         total: phase.items.length,
@@ -861,19 +895,19 @@ export function PrdView({
                           <span className="ui-prd-id">{item.id}</span>
                           <span className="ui-prd-row-text">
                             <span className="ui-prd-row-title">{item.title}</span>
-                            <span className="ui-prd-row-status">
-                              {PRD_STATUS_LABEL[item.status]}
-                            </span>
+                            <span className="ui-prd-row-status">{label[item.status]}</span>
                           </span>
                           <span className="ui-prd-row-chips">
-                            {item.chips.slice(0, 3).map((chip) => (
-                              <span
-                                key={`${chip.kind}-${chip.label}`}
-                                className={cn("ui-prd-chip", !chip.met && "ui-prd-chip-missing")}
-                              >
-                                {chip.label}
-                              </span>
-                            ))}
+                            {(simple ? item.chips.filter((c) => c.met) : item.chips)
+                              .slice(0, 3)
+                              .map((chip) => (
+                                <span
+                                  key={`${chip.kind}-${chip.label}`}
+                                  className={cn("ui-prd-chip", !chip.met && "ui-prd-chip-missing")}
+                                >
+                                  {chip.label}
+                                </span>
+                              ))}
                           </span>
                           <ChevronRight className="ui-prd-row-chevron" aria-hidden="true" />
                         </button>
@@ -884,6 +918,8 @@ export function PrdView({
               );
             })}
           </section>
+          {simple && ask}
+          {simple && since}
         </div>
       </div>
 
@@ -918,7 +954,7 @@ export function PrdView({
         <AddItem
           projectId={projectId}
           slug={data.slug}
-          phases={data.phases}
+          phases={data.slug === OWN_PLAN_SLUG ? OWN_PLAN_PHASES : data.phases}
           {...(adding === true
             ? {}
             : {

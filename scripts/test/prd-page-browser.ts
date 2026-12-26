@@ -98,7 +98,7 @@ async function main() {
     label: "prd-page",
     entry: `import{PrdView}from'./src/components/prd/PrdView';
             import{PrdTab}from'./src/components/prd/PrdTab';
-            window.stage={view:(p)=><PrdView data={p.data}/>,tab:(p)=><PrdTab projectId={p.id}/>,
+            window.stage={view:(p)=><PrdView data={p.data}/>,tab:(p)=><PrdTab projectId={p.id} startIn={p.startIn}/>,
               edit:(p)=><PrdView data={p.data} projectId="mine" startIn="shop" onChanged={()=>{window.changed=(window.changed??0)+1}}/>};`,
     routes: {
       "/api/v1/projects/mine/prd/item": { ok: true, item: "R9", kept: true, compared: true },
@@ -353,8 +353,8 @@ async function main() {
 
     // The tab's states: each says what is true.
     for (const [id, expected] of [
-      ["none", /No PRD yet/],
-      ["norepo", /No code yet, so no checklist yet/],
+      ["none", /No plan yet/],
+      ["norepo", /What do you want to make\?/],
       ["down", /did not answer/],
       ["ready", /Corner shop/],
     ] as const) {
@@ -364,6 +364,61 @@ async function main() {
       if (id !== "ready") await shot(page, `prd-state-${id}-390-dark.png`);
       assert.deepEqual(stageErrors(page), []);
       await page.close();
+    }
+
+    // Without code and without a file: the first thing is written down here,
+    // and an item of that plan is finished by its owner's word.
+    const own = buildPrdPage({
+      slug: "in-loki",
+      file: "Kept in Loki",
+      prd: {
+        ...prd,
+        title: "Plan",
+        version: null,
+        versionDate: null,
+        decisions: [],
+        stopPoints: [],
+      },
+      evidence: { ...evidence, pullRequests: [], sessions: [], walks: {}, tests: {} },
+      published: [
+        { sha: "a", title: "feat: a new front page (#7)", date: "2027-01-04T09:00:00Z", url: null },
+        {
+          sha: "b",
+          title: "fix: the bill (#6)",
+          items: ["R1"],
+          date: "2027-01-03T09:00:00Z",
+          url: null,
+        },
+      ],
+      now: new Date("2027-01-04T12:00:00Z"),
+    });
+    for (const view of views.filter((v) => v.name === "390-dark" || v.name === "1280-light")) {
+      const page = await stage.page(view);
+      await stage.mount(page, "tab", { id: "norepo", startIn: "shop" });
+      await page.getByRole("button", { name: "Write down the first thing" }).click();
+      const form = page.getByRole("dialog");
+      await form.locator("select").waitFor();
+      assert.deepEqual(await form.locator("option").allInnerTexts(), ["Now", "Next", "Later"]);
+      await shot(page, `prd-first-thing-${view.name}.png`);
+      await page.close();
+
+      const mine = await stage.page(view);
+      await stage.mount(mine, "edit", { data: own });
+      await mine.locator("[data-outside-plan='1']").getByText("A new front page").waitFor();
+      assert.equal(
+        await mine.evaluate(() => document.documentElement.scrollWidth),
+        view.width,
+        `${view.name}: a plan kept in Loki does not overflow`,
+      );
+      await shot(mine, `prd-in-loki-${view.name}.png`);
+      await mine.locator(".ui-prd-row").first().click();
+      const sheet = mine.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Mark it done" }).scrollIntoViewIfNeeded();
+      await shot(mine, `prd-mark-done-${view.name}.png`);
+      await sheet.getByRole("button", { name: "Mark it done" }).click();
+      await mine.waitForFunction(() => (window as unknown as { changed?: number }).changed === 1);
+      assert.deepEqual(stageErrors(mine), []);
+      await mine.close();
     }
   } finally {
     await stage.close();

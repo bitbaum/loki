@@ -18,7 +18,8 @@ async function main(): Promise<number> {
   const { randomUUID } = await import("node:crypto");
   const { inArray } = await import("drizzle-orm");
   const { db } = await import("@/db");
-  const { userProjects, users } = await import("@/db/schema");
+  const { entities, userProjects, users } = await import("@/db/schema");
+  const { readPlan, writePlan } = await import("@/lib/mcp/plan");
   const { readHandoffs, writeHandoff } = await import("@/lib/mcp/handoffs");
   const { keepSessionHandoff } = await import("@/db/queries/session-handoffs");
   const { listAgentMessages } = await import("@/db/queries/agent-messages");
@@ -122,6 +123,87 @@ async function main(): Promise<number> {
     });
     check("once it is in the plan it waits no more", (await waiting()).length === 0);
 
+    // ── The plan of a project with no repository, made and used by AI tools ──
+    const [cafe] = await db
+      .insert(entities)
+      .values({ userId: me, name: "plan-cafe", type: "project" })
+      .returning();
+    await db
+      .insert(userProjects)
+      .values({ userId: me, name: "plan-cafe", entityProjectId: cafe!.id });
+    const cafeIs = { project: "Plan-Cafe" };
+    check(
+      "a project without anything has no plan yet",
+      (await readPlan(me, "plan-cafe", {}))?.state === "no-repository",
+    );
+    await writeHandoff(me, { ...cafeIs, kind: "decision", text: "Guests book online." });
+    const open = (await readPlan(me, "plan-cafe", {}))?.decisions[0];
+    const booked = await writePlan(me, {
+      ...cafeIs,
+      change: {
+        op: "add",
+        by: "Claude",
+        title: "Guests book a table online",
+        text: "They pick a time and get an answer.",
+      },
+      decision: open?.id,
+    });
+    check("the first item starts the plan", booked.ok && booked.item === "R1");
+    const twice = await writePlan(me, {
+      ...cafeIs,
+      change: {
+        op: "add",
+        by: "Codex",
+        title: "Guests book a table online",
+        text: "They pick a time.",
+      },
+    });
+    check("another tool cannot add the same thing twice", !twice.ok && twice.reason === "refused");
+    await writePlan(me, {
+      ...cafeIs,
+      change: {
+        op: "add",
+        by: "Codex",
+        title: "A menu in three languages",
+        text: "German, French, English.",
+        phase: "now",
+      },
+    });
+    const plan = await readPlan(me, "plan-cafe", {});
+    check(
+      "the next tool reads both, what comes first, and no decision waiting",
+      plan?.data?.slug === "in-loki" &&
+        plan.data.counts.total === 2 &&
+        plan.data.nextItemId === "R2" &&
+        plan.decisions.length === 0,
+    );
+    const merged = await writePlan(me, {
+      ...cafeIs,
+      change: { op: "done", by: "Grok", item: "R2", pull: 12 },
+    });
+    check("without a repository no pull request is taken as proof", !merged.ok);
+    const finished = await writePlan(me, {
+      ...cafeIs,
+      change: { op: "done", by: "Grok", item: "r2", text: "Read all three" },
+    });
+    const after = (await readPlan(me, "plan-cafe", {}))?.data;
+    const menu = after?.phases.flatMap((p) => p.items).find((i) => i.id === "R2");
+    check(
+      "a finished item says whose word it is",
+      finished.ok && menu?.status === "built" && menu.reason.includes("by Grok. Read all three"),
+    );
+    check("and the next one comes up", after?.nextItemId === "R1");
+    check(
+      "another account neither reads nor changes it",
+      (await readPlan(other, "plan-cafe", {})) === null &&
+        !(
+          await writePlan(other, {
+            ...cafeIs,
+            change: { op: "remove", by: "x", item: "R1", text: "no" },
+          })
+        ).ok,
+    );
+
     check(
       "another account's project is not found",
       (await readHandoffs(other, "handoff-shop")) === null,
@@ -134,6 +216,8 @@ async function main(): Promise<number> {
       theirs?.handoffs.length === 0 && theirs.notes.length === 0,
     );
   } finally {
+    await db.delete(userProjects).where(inArray(userProjects.userId, [me, other]));
+    await db.delete(entities).where(inArray(entities.userId, [me, other]));
     await db.delete(users).where(inArray(users.id, [me, other]));
   }
   return failed;

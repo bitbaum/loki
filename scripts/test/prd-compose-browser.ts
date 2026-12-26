@@ -146,7 +146,7 @@ async function main() {
       {
         const page = await stage.page(view);
         await stage.mount(page, "tab", { id: "none", startIn: null });
-        await page.getByText("No PRD yet").waitFor();
+        await page.getByText("No plan yet").waitFor();
         assert.equal(await page.getByRole("button", { name: "Create a PRD" }).count(), 0);
         await page.close();
       }
