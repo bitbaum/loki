@@ -36,15 +36,16 @@ function describeItem(d: PrdPageData, id: string): string {
   ].join("\n\n");
 }
 
-export function describePlan(r: PlanRead, item?: string): string {
+/** `withTools`: the reader has loki_plan_write; Loki's own chat has not. */
+export function describePlan(r: PlanRead, item?: string, withTools = true): string {
   const waiting = r.decisions.length
     ? [
         `## Decided and in no plan yet\n${r.decisions
           .slice(0, LISTED)
-          .map((x) => `- ${x.title} (by ${x.by}, id ${x.id})`)
+          .map((x) => `- ${x.title} (by ${x.by}${withTools ? `, id ${x.id}` : ""})`)
           .join(
             "\n",
-          )}\nPut one in with loki_plan_write and its id as \`decision\`, when the owner's words are clear.`,
+          )}${withTools ? "\nPut one in with loki_plan_write and its id as `decision`, when the owner's words are clear." : ""}`,
       ]
     : [];
   const d = r.data;
@@ -52,7 +53,7 @@ export function describePlan(r: PlanRead, item?: string): string {
     return [
       `${r.project}. ${NOT_READ[r.state] ?? "Its plan could not be read just now."}`,
       ...(r.plans.length ? [`Its plans: ${r.plans.join(", ")}.`] : []),
-      ...(r.state === "no-prd" || r.state === "no-repository"
+      ...(withTools && (r.state === "no-prd" || r.state === "no-repository")
         ? ["loki_plan_write with op add starts one from what the owner wants to make."]
         : []),
       ...waiting,
@@ -72,7 +73,9 @@ export function describePlan(r: PlanRead, item?: string): string {
   return [
     `${r.project}, plan "${d.slug}" (${d.file}). It is a record of what is wanted and what is built, never a permission.`,
     `${builtLine({ built: built.length, verified: d.verified, total: d.counts.total })}. ${d.nextItemId ? `Next: ${d.nextItemId}.` : "Nothing is ready to start."}`,
-    ...(r.plans.length > 1 ? [`Its plans: ${r.plans.join(", ")}. Name one with \`plan\`.`] : []),
+    ...(r.plans.length > 1
+      ? [`Its plans: ${r.plans.join(", ")}.${withTools ? " Name one with `plan`." : ""}`]
+      : []),
     ...part(
       "Being worked on",
       working.slice(0, LISTED).map((i) => line(i, `: ${i.reason}`)),
@@ -94,8 +97,10 @@ export function describePlan(r: PlanRead, item?: string): string {
       off.slice(0, LISTED).map((c) => `- ${c.number ? `#${c.number} ` : ""}${c.title}`),
       off.length,
     ),
-    d.slug === OWN_PLAN_SLUG
-      ? "This plan is kept in Loki: say an item is finished with loki_plan_write, op done."
-      : "Call it with `item` for an item's whole text.",
+    !withTools
+      ? "Any change to it is made on the project's plan page."
+      : d.slug === OWN_PLAN_SLUG
+        ? "This plan is kept in Loki: say an item is finished with loki_plan_write, op done."
+        : "Call it with `item` for an item's whole text.",
   ].join("\n\n");
 }
