@@ -21,6 +21,8 @@
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
 import { diskNow, improveComputer, needLine } from "@/lib/machines/improve";
+import type { MachineProfile } from "@/lib/machines/profile";
+import type { Strain } from "@/lib/machines/strain";
 import type { CleanupRecord } from "@/lib/machines/cleanup-record";
 import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
@@ -67,6 +69,8 @@ export type StatusSnapshot = {
     warned?: WarnedLane[] | null;
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
+    profile?: MachineProfile | null;
+    strain?: Strain;
     sessions?: SessionCensus | null;
     lastCleanup?: CleanupRecord | null;
     capacity?: { machine_id: string } | null;
