@@ -637,19 +637,20 @@ export function PrdView({
         />
       )}
 
+      {canEdit && projectId && onChanged && data.decided && (
+        <PrdDecisions
+          decisions={data.decided}
+          projectId={projectId}
+          slug={data.slug}
+          onPut={setAdding}
+          onChanged={onChanged}
+        />
+      )}
+
       <div className="ui-prd-grid">
         <PrdProgressCard data={data} onSelect={setOpenId} />
 
         <div className="ui-prd-side">
-          {canEdit && projectId && onChanged && data.decided && (
-            <PrdDecisions
-              decisions={data.decided}
-              projectId={projectId}
-              slug={data.slug}
-              onPut={setAdding}
-              onChanged={onChanged}
-            />
-          )}
           {startIn && projectId && (
             <PrdProposals projectId={projectId} slug={data.slug} onChanged={onChanged} />
           )}
