@@ -44,6 +44,8 @@ async function progressOf(
   clearTimeout(timer);
   if (page?.state === "no-prd" || page?.state === "no-repository") return "none";
   if (page?.state !== "ready") return null;
+  // Half a reading is no reading: the numbers it had stay.
+  if (page.data.partial) return null;
   const { counts, nextItemId, phases } = page.data;
   const next = phases.flatMap((p) => p.items).find((i) => i.id === nextItemId);
   return {

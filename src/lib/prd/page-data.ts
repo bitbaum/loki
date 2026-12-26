@@ -77,6 +77,8 @@ export type PrdPageData = {
   inProduction?: number;
   /** Decisions no plan holds yet, newest first (decided.ts). */
   decided?: OpenDecision[];
+  /** The merged work is not read to its end yet: a built item can look unbuilt. */
+  partial?: boolean;
   /** The next item to build, the first of the queue that may start. */
   nextItemId: string | null;
   /** Every item nothing links to yet, in the order they are built (R53). */
@@ -154,6 +156,7 @@ export function buildPrdPage(input: {
   walkSet?: string;
   namedIds?: string[];
   freeFrom?: number;
+  partial?: boolean;
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -215,7 +218,9 @@ export function buildPrdPage(input: {
     counts,
     verified: verifiedCount(counts),
     inProduction: pageItems.filter((i) => i.chips.some((c) => c.kind === "live" && c.met)).length,
-    nextItemId: nextInQueue(queue)?.id ?? null,
+    ...(input.partial ? { partial: true } : {}),
+    // Nothing is "next" on half a reading: it could be built already.
+    nextItemId: input.partial ? null : (nextInQueue(queue)?.id ?? null),
     queue,
     decisions: prd.decisions,
     stopPoints: prd.stopPoints,

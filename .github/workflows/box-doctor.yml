@@ -16,6 +16,12 @@ name: Box doctor
 on:
   workflow_dispatch:
     inputs:
+      what:
+        description: "messaging: feedback, Telegram, push. queue: why a start waits"
+        required: false
+        default: "messaging"
+        type: choice
+        options: [messaging, queue]
       hours:
         description: "How far back to look (hours)"
         required: false
@@ -29,7 +35,7 @@ on:
 # The same run asked for twice: a read is cancelled and started again, a write is
 # never cut off halfway (the repeat waits). The job holds the lock on the box.
 concurrency:
-  group: once-box-doctor-${{ inputs.hours }}-${{ inputs.send_test }}
+  group: once-box-doctor-${{ inputs.what }}-${{ inputs.hours }}-${{ inputs.send_test }}
   cancel-in-progress: ${{ !inputs.send_test }}
 
 jobs:
@@ -53,7 +59,12 @@ jobs:
           ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
           printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
 
+      - name: Look at the queue
+        if: inputs.what == 'queue'
+        run: ssh "root@$HETZNER_IP" bash -s < scripts/hetzner/doctor-queue.sh
+
       - name: Look
+        if: inputs.what != 'queue'
         env:
           HOURS: ${{ inputs.hours }}
           SEND_TEST: ${{ inputs.send_test }}

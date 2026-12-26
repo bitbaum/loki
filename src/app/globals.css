@@ -3969,9 +3969,20 @@
   }
   .ui-term-shell-main {
     @apply flex min-h-0 min-w-0 flex-col gap-2;
+    container: term-main / inline-size;
   }
   .ui-term-shell-header {
-    @apply flex min-h-9 flex-wrap items-center gap-2;
+    @apply flex min-h-9 shrink-0 flex-wrap items-center gap-2;
+  }
+  /* A narrow column: the name with the pane's icons, then the switches. What
+     the session holds in memory is in the details beside it. */
+  @container term-main (max-width: 46rem) {
+    .ui-term-shell-switches {
+      @apply order-last basis-full;
+    }
+    .ui-term-shell-switches .ui-term-bar-memory {
+      @apply hidden;
+    }
   }
   .ui-term-sidebar {
     @apply flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle pr-3;

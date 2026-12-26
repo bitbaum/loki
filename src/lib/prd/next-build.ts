@@ -11,6 +11,9 @@ import { prdItemPrompt, prdItemSessionTitle } from "./start";
 
 export type PlanBuild = { prompt: string; title: string; mark: PrdBuildMark; error?: never };
 
+export const STILL_READING =
+  "Loki is still reading what was built before, so it cannot say what comes next yet. Try again in a minute.";
+
 /** The named item, else the plan's next one. null: nothing is ready to start. */
 export function planBuildOf(
   data: PrdPageData,
