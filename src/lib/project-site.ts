@@ -65,6 +65,20 @@ function pathOf(url: string): string {
   }
 }
 
+/** The browser's own error in a person's words. Ours pass as they are. */
+export function walkTrouble(detail: string): string {
+  const said = detail.replace(/\s+/g, " ").trim();
+  if (!said) return "";
+  if (/net::ERR|ENOTFOUND|ECONN|\bDNS\b/i.test(said)) return "the site did not answer";
+  if (/Timeout \d+ ?ms exceeded/i.test(said))
+    return /\b(?:click|hover|tap|fill)\b/.test(said)
+      ? "something on it did not react in time"
+      : "it took too long to open";
+  if (/^\w+\.\w+:|Call log:|locator\(|\bat .+:\d+:\d+/.test(said))
+    return "the browser stopped on it";
+  return said.length > 120 ? `${said.slice(0, 119).trimEnd()}…` : said;
+}
+
 /** One line per page: a page opened at two widths is one page; the worst result is said. */
 function pagesOf(coverage: SiteReviewFacts["coverage"]): ProjectSiteView["pages"] {
   const rank = { visited: 0, blocked: 1, failed: 2 } as const;
@@ -74,16 +88,19 @@ function pagesOf(coverage: SiteReviewFacts["coverage"]): ProjectSiteView["pages"
     const seen = byPath.get(path);
     if (!seen || rank[page.result] > rank[seen.result]) byPath.set(path, page);
   }
-  return [...byPath.entries()].map(([path, page]) => ({
-    path,
-    state: page.result === "visited" ? "checked" : page.result,
-    note:
-      page.result === "visited"
-        ? "Checked"
-        : page.result === "blocked"
-          ? `Not opened: ${page.detail || "blocked"}`
-          : `Could not be opened${page.detail ? `: ${page.detail}` : ""}`,
-  }));
+  return [...byPath.entries()].map(([path, page]) => {
+    const why = page.result === "visited" ? "" : walkTrouble(page.detail);
+    return {
+      path,
+      state: page.result === "visited" ? "checked" : page.result,
+      note:
+        page.result === "visited"
+          ? "Checked"
+          : page.result === "blocked"
+            ? `Not opened: ${why || "blocked"}`
+            : `Could not be opened${why ? `: ${why}` : ""}`,
+    };
+  });
 }
 
 export function projectSiteView(input: {

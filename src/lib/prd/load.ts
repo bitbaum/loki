@@ -340,6 +340,8 @@ type Mirrored =
       freeFrom: number | undefined;
       /** The branch production is built from, as far as it is read. */
       history: BranchHistory | null;
+      /** A branch's older commits are still coming in. */
+      partial?: boolean;
       /** What the mirror says of a commit's tests, asked once per read. */
       mirrorTests: Map<string, Promise<PrdTestResult | null>>;
       /** Commits that changed the plan's own file. */
@@ -476,6 +478,7 @@ export async function loadPrdPage(input: {
       fileChangedAt: chosen.changedAt,
       private: chosen.dir !== undefined,
       published: mirrored.history?.commits ?? null,
+      partial: mirrored.partial,
       planCommits: mirrored.planCommits,
       walkSet: mirrored.walkSet,
       freeFrom: mirrored.freeFrom,
@@ -787,6 +790,7 @@ async function readMirrored(
   };
   const statusLists: PrdStatusList[] = [];
   let history: BranchHistory | null = null;
+  let partial = false;
 
   if (!batchBranch) {
     unread.push("The repository's branches could not be read, so no build evidence is shown.");
@@ -806,6 +810,7 @@ async function readMirrored(
     history = published ?? (defaultBranch === batchBranch ? batch : null);
     for (const read of [batch, published]) {
       if (!read || read.complete) continue;
+      partial ||= read.reading;
       unread.push(
         `${read.commits.length} commits are read so far and older ones are still coming in, so an item that was built earlier can show too little for a minute.`,
       );
@@ -888,6 +893,7 @@ async function readMirrored(
     sections: splitSections(chosen.text),
     repoPath,
     walkSet,
+    partial,
     freeFrom: freeHundred([...ids, ...[...otherIds.values()].flat()]),
     history,
     mirrorTests: new Map(),

@@ -16,6 +16,7 @@ const LIST_LIMIT = 50;
 
 type StartRow = {
   id: string;
+  type: string;
   payload: unknown;
   createdAt: Date;
   claimedAt: Date | null;
@@ -31,6 +32,18 @@ export type WaitingStartInfo = {
   tab: string;
   title: string | null;
   wait: QueueWait;
+  /** What decides whether a computer may take it: for finding out why none does. */
+  queue: {
+    type: string;
+    priority: string | null;
+    channel: string | null;
+    /** When it may be tried (again), ISO. Long past: it is passed over. */
+    dueAt: string | null;
+    /** Only one computer may take it. */
+    oneMachine: boolean;
+    /** A computer took it and never answered: only that one may go on. */
+    takenBefore: boolean;
+  };
 };
 
 const text = (value: unknown): string | null =>
@@ -38,6 +51,7 @@ const text = (value: unknown): string | null =>
 
 const columns = {
   id: pendingCommands.id,
+  type: pendingCommands.type,
   payload: pendingCommands.payload,
   createdAt: pendingCommands.createdAt,
   claimedAt: pendingCommands.claimedAt,
@@ -149,6 +163,14 @@ async function describe(
         tab,
         title: text(p.name) ?? text(p.promptLabel),
         wait,
+        queue: {
+          type: row.type,
+          priority: text(p.priority),
+          channel,
+          dueAt: text(p.notBefore),
+          oneMachine: text(p.machineId) !== null,
+          takenBefore: text(p.takenBy) !== null,
+        },
       },
     ];
   });

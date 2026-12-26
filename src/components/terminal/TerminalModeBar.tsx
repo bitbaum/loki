@@ -161,7 +161,7 @@ export function TerminalSessionBar({
           {model}
         </span>
       )}
-      <MemoryGaugeBar memory={memory} className="hidden lg:inline-flex" />
+      <MemoryGaugeBar memory={memory} className="ui-term-bar-memory hidden lg:inline-flex" />
       {onViewChange && (
         <TerminalViewSwitch
           view={view}

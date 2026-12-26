@@ -22,6 +22,8 @@ type Reply = {
   mode: string;
   url: string;
   paths: string[];
+  /** Pages an earlier browser of this review looked at, "width url" each. */
+  done?: string[];
   limits: { pages: number; scrolls: number; findings: number; lifetimeMs: number };
   /** Who has the browser; "you" while the person has taken over. */
   control?: "you" | "loki";
@@ -49,6 +51,24 @@ export async function applyInputs(page: Page, inputs: ReviewInput[]) {
   await page.waitForTimeout(450);
 }
 export class ReviewStopped extends Error {}
+/** How long a review waits for a site that does not answer: a release takes
+ *  Loki away for well under this. One lost answer used to end the review. */
+const PATIENCE_MS = 4 * 60_000;
+/** Ask again while nobody answers. What was answered, good or bad, is final. */
+export async function askPatiently(
+  ask: () => Promise<Response>,
+  { patienceMs = PATIENCE_MS, pauseMs = 5_000 } = {},
+): Promise<Response> {
+  const until = Date.now() + patienceMs;
+  for (;;) {
+    const answer = await ask().catch((error: unknown) => {
+      if (Date.now() >= until) throw error;
+      return null;
+    });
+    if (answer && (![502, 503, 504].includes(answer.status) || Date.now() >= until)) return answer;
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+  }
+}
 export async function reviewRequestAllowed(
   request: Pick<Request, "url" | "method" | "isNavigationRequest">,
   origin: string,
@@ -76,16 +96,18 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
   config.workerId ??= randomUUID();
   await writeFile(configPath, JSON.stringify(config), { mode: 0o600 });
   const send = async (event: ReviewWorkerEvent): Promise<Reply> => {
-    const response = await fetch(config.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.token}`,
-        "X-Review-Worker": config.workerId!,
-      },
-      body: JSON.stringify(event),
-      signal: AbortSignal.timeout(60000),
-    });
+    const response = await askPatiently(() =>
+      fetch(config.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.token}`,
+          "X-Review-Worker": config.workerId!,
+        },
+        body: JSON.stringify(event),
+        signal: AbortSignal.timeout(60000),
+      }),
+    );
     if (!response.ok) throw new Error(`Review connection failed (${response.status})`);
     return response.json();
   };
@@ -199,6 +221,8 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
       ]),
     ];
     const visited = new Set<string>();
+    // This review was cut off before: what is done is only read for its links.
+    const done = new Set(plan.done ?? []);
     // Which planned page is open, for the "now · next" line under the picture.
     let cursor = 0;
     const recordFinding = async (
@@ -250,8 +274,25 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
       const url = reviewUrl(queue[index]!, plan.url);
       if (!url || visited.has(url)) continue;
       visited.add(url);
+      const collectLinks = async () => {
+        const links = await livePage()
+          .locator("a[href]")
+          .evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href));
+        for (const href of links) {
+          const next = reviewUrl(href, plan.url);
+          if (next && !queue.includes(next) && queue.length < plan.limits.pages * 4)
+            queue.push(next);
+        }
+      };
       for (const width of [390, 1440]) {
         await checkpoint();
+        if (done.has(`${width} ${url}`)) {
+          await page
+            .goto(url, { waitUntil: "domcontentloaded", timeout: 20000 })
+            .then(collectLinks)
+            .catch(() => undefined);
+          continue;
+        }
         await page.setViewportSize({ width, height: width === 390 ? 760 : 900 });
         const errors: string[] = [];
         const onError = (error: Error) => {
@@ -316,14 +357,7 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
             `Checking ${new URL(url).pathname} on ${width === 390 ? "phone" : "desktop"}`,
             true,
           );
-          const links = await page
-            .locator("a[href]")
-            .evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href));
-          for (const href of links) {
-            const next = reviewUrl(href, plan.url);
-            if (next && !queue.includes(next) && queue.length < plan.limits.pages * 4)
-              queue.push(next);
-          }
+          await collectLinks();
           const size = await page.evaluate(() => ({
             height: document.documentElement.scrollHeight,
             overflow: document.documentElement.scrollWidth > innerWidth + 2,
