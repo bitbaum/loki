@@ -18,6 +18,7 @@
  * the small function at the bottom.
  */
 import type { MapProfile } from "./map";
+import { isFileMetadata } from "./public-copy";
 
 /** A goal-shaped row plus the one line the file's author wrote under the title. */
 export type RepoRoadmapItem = NonNullable<MapProfile["goals"]>[number] & { line: string | null };
@@ -345,6 +346,14 @@ const FOR_CONTRIBUTORS =
   /\b[\w.-]+\.md\b|^built with\b|^(see|read) (the )?(docs|agents|contributing)\b/i;
 
 /**
+ * An opening that explains the repository's own naming (BiasLens: "Public
+ * product name: … Canonical product repository: …"). What follows it is
+ * written for contributors too, so such a README has no lead and the stored
+ * description is used instead (projectWhat).
+ */
+const NAMING_NOTE = /\b(public product name|canonical (product )?repository)\s*:/i;
+
+/**
  * The README's opening paragraph, as plain text: what the project says it is,
  * reviewed in the same pull request as the code it describes.
  *
@@ -375,6 +384,9 @@ export function readmeLead(md: string): string | null {
       .trim();
     if (!raw) continue;
     if (/^(#|!\[|\[!\[|<|>|\||[-*+] |\d+[.)] |={3,}|-{3,})/.test(raw)) continue;
+    // A file header written as plain lines, without the `---` fences. The whole
+    // block goes: a wrapped summary's second line carries no key of its own.
+    if (isFileMetadata(raw)) continue;
     const text = raw
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -386,7 +398,7 @@ export function readmeLead(md: string): string | null {
       .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
       .filter((sentence) => !FOR_CONTRIBUTORS.test(sentence))
       .join(" ");
-    if (text.length < 30 || BOILERPLATE.test(text)) return null;
+    if (text.length < 30 || BOILERPLATE.test(text) || NAMING_NOTE.test(text)) return null;
     if (text.length <= README_LEAD_MAX) return text;
     const cut = text.slice(0, README_LEAD_MAX);
     const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));

@@ -1,5 +1,7 @@
 /**
- * Editorial copy for the public fleet footer, keyed by CANONICAL slug.
+ * Editorial copy for the public fleet footer, keyed by CANONICAL slug. Also what
+ * /fleet says about a project with neither a README opening nor a stored
+ * description (projectWhat in src/lib/register/map.ts).
  *
  * The LIST of sites is not kept here — it is derived from apps.conf by
  * scripts/generate-fleet-sites.ts, because a hand-kept list drifted (it named a
@@ -27,6 +29,10 @@ export const FLEET_SITE_COPY: Readonly<
     blurb: "Explore questions, inspect the evidence, challenge the explanations.",
   },
   botsmann: { name: "Botsmann", blurb: "Private AI that works with your own documents." },
+  "camille-boulangerie": {
+    name: "Camille",
+    blurb: "Französische Boulangerie am Limmatquai. Demo, fiktives Geschäft.",
+  },
   causius: {
     name: "Causius",
     blurb: "Bring the letter: it finds the rules, keeps your deadlines and drafts the reply.",

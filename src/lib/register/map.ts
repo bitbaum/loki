@@ -2,6 +2,8 @@ import { publicOwner, type RegisterRow } from "./build";
 import { hostingSaysClient, OWN_OWNERS } from "./client-work";
 import { orangeCatProjectUrl } from "@/config/orangecat";
 import { PUBLIC_IDENTITY_ATTRS, type PublicIdentityAttr } from "@/config/project-attrs";
+import { FLEET_SITE_COPY } from "@/config/fleet-site-copy";
+import { publicText } from "./public-copy";
 import type { RepoRecords } from "./repo-records";
 
 /**
@@ -368,7 +370,9 @@ function isRunBookkeeping(done: string): boolean {
  * What a project is, in one sentence-or-paragraph: the text every surface
  * prints under its name. The README's opening paragraph wins, like the roadmap
  * and changelog files do: it lives next to the code and is reviewed with it.
- * The stored description is the fallback for a project without one.
+ * The stored description is the fallback, then the site's own words
+ * (FLEET_SITE_COPY) for a project with neither. publicText on both, so no
+ * source can put file metadata or a setting's name under a project.
  *
  * One function, because two surfaces once disagreed: /fleet/[slug] and the map
  * API read the README while the /fleet list card printed the stored
@@ -376,10 +380,15 @@ function isRunBookkeeping(done: string): boolean {
  * (scripts/test/fleet-list-description.ts).
  */
 export function projectWhat(
-  row: Pick<RegisterRow, "description">,
+  row: Pick<RegisterRow, "description"> & { slug?: string },
   repo: Pick<RepoRecords, "lead"> | null | undefined,
 ): string | null {
-  return repo?.lead ?? row.description;
+  return (
+    publicText(repo?.lead) ??
+    publicText(row.description) ??
+    (row.slug ? FLEET_SITE_COPY[row.slug]?.blurb : null) ??
+    null
+  );
 }
 
 export function buildFleetMap(
