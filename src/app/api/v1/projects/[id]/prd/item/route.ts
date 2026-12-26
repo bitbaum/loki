@@ -22,12 +22,14 @@ import {
 import { nextItemId, placeAfterStep } from "@/lib/prd/item-layer";
 import { loadPrdPage } from "@/lib/prd/load";
 import type { PrdDecision, PrdItem } from "@/lib/prd/parse";
+import { ITEM_BODY_MAX } from "@/lib/prd/item-limits";
 import { ORDER_CHOICES } from "@/lib/prd/queue";
 import {
   ITEM_COMMENT_MAX,
   ITEM_REVISE_SYSTEM,
   parseItemRevision,
   reviseItemUser,
+  withBuiltIn,
 } from "@/lib/prd/revise-item";
 import { prdEditor } from "@/lib/prd/route-access";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -41,6 +43,7 @@ import { aiShareSpent } from "@/lib/ai-budget/payer";
  * POST   {op:"remove",slug,item}         the item taken off the list.
  * POST   {op:"move",slug,item,dir}       one step up or down in its phase.
  * POST   {op:"order",slug,item,choice}  pin it, put it off, skip it, or leave it to Loki.
+ * POST   {op:"built",slug,item,pull}   it was built in that pull request.
  * DELETE {slug,item}                    undo the newest change to that item.
  *
  * Auth: the browser's cookie session; the project is read as this account. A
@@ -60,8 +63,8 @@ const AddBody = z.object({
   slug: SLUG,
   phase: z.string().trim().min(1).max(40),
   title: z.string().trim().min(3).max(160),
-  /** What must be true, in the person's words. */
-  body: z.string().trim().min(2).max(ITEM_COMMENT_MAX),
+  /** What must be true, in the person's words, or a decision's own. */
+  body: z.string().trim().min(2).max(ITEM_BODY_MAX),
   /** What the person chose after Loki said it matches something (R54): add it
    *  to that item, keep it marked as a contradiction, or add it as it is. */
   match: z
@@ -81,7 +84,13 @@ const OrderBody = z.object({
   item: ITEM,
   choice: z.enum([...ORDER_CHOICES, "auto"]),
 });
-const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, OrderBody, CommentBody]);
+const BuiltBody = z.object({
+  op: z.literal("built"),
+  slug: SLUG,
+  item: ITEM,
+  pull: z.number().int().min(1).max(999_999),
+});
+const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, OrderBody, BuiltBody, CommentBody]);
 const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
 
@@ -199,6 +208,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("op" in body && body.op === "order") {
     const choice = body.choice === "auto" ? null : body.choice;
     await choosePrdItemOrder({ ...ctx.where, itemId: was.id, title: was.title, choice });
+    return jsonOk({ item: was.id, kept: true });
+  }
+
+  if ("op" in body && body.op === "built") {
+    const text = withBuiltIn(was.body, body.pull);
+    if (text === (was.body ?? "")) return jsonOk({ item: was.id, kept: false });
+    await addPrdItemRevision({
+      ...ctx.where,
+      itemId: was.id,
+      comment: `Built in #${body.pull}`,
+      title: was.title,
+      body: text,
+    });
     return jsonOk({ item: was.id, kept: true });
   }
 

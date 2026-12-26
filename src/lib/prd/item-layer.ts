@@ -8,7 +8,7 @@
  * session to write them into the file.
  */
 import { phaseGroup } from "./phases";
-import type { PrdItem } from "./parse";
+import { linkedEvidence, type PrdItem } from "./parse";
 import { isOrderChoice, type OrderChoice } from "./queue";
 import { withItemChanges, type KeptItemChange } from "./revise-item";
 
@@ -96,7 +96,11 @@ export function layItemChanges(items: readonly PrdItem[], kept: readonly KeptCha
   return withItemChanges(
     out,
     kept.filter((c) => c.kind === "reword"),
-  ).map((item, order) => ({ ...item, order }));
+  ).map((item, order) => {
+    // The changed text may link other evidence than the file's.
+    const linked = linkedEvidence(item.body);
+    return { ...item, order, linked: linked.length > 0 ? linked : undefined };
+  });
 }
 
 /** Where an item goes for one step up or down in its phase; null at the end. */

@@ -6,6 +6,17 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-26 — Decisions reach the plan
+
+- **What you decide waits at the top of the plan.** {#decisions-in-the-plan}
+  Any AI session can write down a decision. It stands first on the project's
+  PRD page until you put it in the plan with one press or set it aside, and
+  once a day the Inbox says what is still missing from a plan.
+- **The plan says what is out and what was tried.** {#out-and-tried}
+  How many items are in the version people use, and how many were seen working
+  there, are now two numbers. An item built under another name can be linked to
+  its pull request, so it stops being named as the next thing to do.
+
 ## 2026-12-24 — A plan you can check off
 
 - **Add a computer or a server with a code.** {#add-by-code}

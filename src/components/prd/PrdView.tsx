@@ -53,7 +53,9 @@ import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/s
 import { itemBrief } from "@/lib/prd/item-brief";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
-import { AddItem, ItemArrange, ItemOrder } from "./PrdOwnChanges";
+import { answerDecision, PrdDecisions } from "./PrdDecisions";
+import { decisionWords, type OpenDecision } from "@/lib/prd/decided";
+import { AddItem, ItemArrange, ItemBuilt, ItemOrder } from "./PrdOwnChanges";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -345,6 +347,9 @@ function ItemSheet({
         {screenOf && start && onChanged && queued && (
           <ItemOrder key={item.id} {...screenOf} entry={queued} onChanged={onChanged} />
         )}
+        {screenOf && start && onChanged && !hasShipped(item) && (
+          <ItemBuilt key={`built:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
+        )}
         {screenOf && start && onChanged && (
           <section>
             <ItemChange
@@ -493,7 +498,8 @@ export function PrdView({
     /** The build's suggestion this change accepts. */
     suggestion?: string;
   } | null>(null);
-  const [adding, setAdding] = useState(false);
+  // A new item: from nothing, or from a decision that goes into the plan.
+  const [adding, setAdding] = useState<true | OpenDecision | null>(null);
   const canEdit = Boolean(projectId && startIn && onChanged);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
@@ -679,11 +685,25 @@ export function PrdView({
               </li>
             ))}
           </ul>
+          {data.inProduction !== undefined && (
+            <p className="ui-prd-note">
+              {PRD_COPY.inProduction(data.inProduction, data.counts.live, data.counts.total)}
+            </p>
+          )}
           <p className="ui-prd-note">{PRD_COPY.verifiedMeans}</p>
           <p className="ui-prd-note">{PRD_COPY.ringMeans}</p>
         </section>
 
         <div className="ui-prd-side">
+          {canEdit && projectId && onChanged && data.decided && (
+            <PrdDecisions
+              decisions={data.decided}
+              projectId={projectId}
+              slug={data.slug}
+              onPut={setAdding}
+              onChanged={onChanged}
+            />
+          )}
           {startIn && projectId && (
             <PrdProposals projectId={projectId} slug={data.slug} onChanged={onChanged} />
           )}
@@ -952,7 +972,14 @@ export function PrdView({
           projectId={projectId}
           slug={data.slug}
           phases={data.phases}
-          onClose={() => setAdding(false)}
+          {...(adding === true
+            ? {}
+            : {
+                start: { title: adding.title, words: decisionWords(adding) },
+                onAdded: () =>
+                  answerDecision({ projectId, slug: data.slug }, adding.key, "accepted"),
+              })}
+          onClose={() => setAdding(null)}
           onChanged={onChanged}
         />
       )}

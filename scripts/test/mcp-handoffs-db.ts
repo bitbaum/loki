@@ -23,6 +23,8 @@ async function main(): Promise<number> {
   const { keepSessionHandoff } = await import("@/db/queries/session-handoffs");
   const { listAgentMessages } = await import("@/db/queries/agent-messages");
   const { pageWorkNotes } = await import("@/db/queries/work-notes");
+  const { loadOpenDecisions } = await import("@/db/queries/prd-decisions");
+  const { answerSuggestion } = await import("@/db/queries/prd-suggestion-answers");
 
   let failed = 0;
   const check = (name: string, ok: boolean) => {
@@ -98,6 +100,30 @@ async function main(): Promise<number> {
       "neither appears in the agents' message feed",
       (await listAgentMessages(me)).length === 0,
     );
+
+    const decided = await writeHandoff(me, {
+      project: "handoff-shop",
+      kind: "decision",
+      text: "The shop opens on Sundays.",
+    });
+    const waiting = () => loadOpenDecisions(me, ["Handoff-Shop"]);
+    const [one, ...more] = await waiting();
+    check(
+      "a decision waits for the plan, and only the decision",
+      decided.ok && more.length === 0 && one?.title === "The shop opens on Sundays",
+    );
+    check(
+      "nobody else sees it",
+      (await loadOpenDecisions(other, ["handoff-shop"])).length === 0,
+    );
+    await answerSuggestion({
+      userId: me,
+      repoPath: "me/handoff-shop",
+      slug: "plan",
+      key: one?.key ?? "none",
+      answer: "accepted",
+    });
+    check("once it is in the plan it waits no more", (await waiting()).length === 0);
 
     check(
       "another account's project is not found",

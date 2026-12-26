@@ -65,6 +65,7 @@ jobs:
     # job-level block turns everything it does not list OFF.
     permissions:
       contents: read
+      pull-requests: read
       statuses: write
 
     # A migrated Postgres, so tests that need one stop being excluded forever.
@@ -130,6 +131,20 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # A merged change checks its item off on the PRD page, so it names one or
+      # says why it has none. First, because it takes a second.
+      - name: The change names its plan item
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          # Read now, not from the event: after an edit, a re-run is enough.
+          PR_TITLE=$(gh api "$PR_URL" --jq .title) PR_BODY=$(gh api "$PR_URL" --jq '.body // ""')
+          export PR_TITLE PR_BODY
+          npx tsx scripts/ci/names-plan-item.ts HEAD^1 HEAD^2
 
       # check:design scans with ripgrep, which is NOT preinstalled on the
       # runner. Without this the script exited 127 on every pattern, read that
