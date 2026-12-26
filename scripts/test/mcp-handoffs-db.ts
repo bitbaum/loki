@@ -177,6 +177,11 @@ async function main(): Promise<number> {
         plan.data.nextItemId === "R2" &&
         plan.decisions.length === 0,
     );
+    const merged = await writePlan(me, {
+      ...cafeIs,
+      change: { op: "done", by: "Grok", item: "R2", pull: 12 },
+    });
+    check("without a repository no pull request is taken as proof", !merged.ok);
     const finished = await writePlan(me, {
       ...cafeIs,
       change: { op: "done", by: "Grok", item: "r2", text: "Read all three" },

@@ -176,6 +176,11 @@ export async function changePlan(
       said: `${was.id} is off the list. The plan page can undo it.`,
     };
   }
+  if (change.pull && !reader.gitUrl)
+    return {
+      ok: false,
+      why: "This project has no repository, so no pull request can count. Leave `pull` out and say in `text` how it was checked.",
+    };
   if (change.pull) {
     await markBuilt(plan, was, change.pull);
     return {
