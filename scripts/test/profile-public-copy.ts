@@ -29,7 +29,6 @@ const project = (id: string, name: string, over: Record<string, unknown> = {}) =
   userId: "owner",
   name,
   slug: name,
-  title: null,
   description: BRIEF,
   gitUrl: `https://github.com/bitbaum/${name}`,
   hostedApp: null,

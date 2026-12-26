@@ -20,12 +20,12 @@ export type ProfileProject = {
  * getPublicProjects' question.
  */
 export function profileProject(
-  p: Pick<UserProject, "id" | "name" | "title" | "slug" | "gitUrl" | "stack">,
+  p: Pick<UserProject, "id" | "name" | "slug" | "gitUrl" | "stack">,
 ): ProfileProject {
   const slug = canonicalSlug(p.slug || repoFromGitUrl(p.gitUrl) || p.name);
   return {
     id: p.id,
-    title: publicText(projectTitle({ name: p.name, title: p.title })) ?? slug,
+    title: publicText(projectTitle({ name: p.name })) ?? slug,
     what: projectWhat(slug),
     repo: publicUrl(p.gitUrl),
     stack: (publicText(p.stack) ?? "").split(/[,·\s]+/).filter(Boolean),
