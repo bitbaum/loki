@@ -279,7 +279,7 @@ else
     # NEXT_PUBLIC_* is inlined at BUILD time, which is why this is a redeploy
     # and not a restart.
     WIDGET_TODO="
-  4. This site has NO feedback widget, so its owner cannot change it without
+  5. This site has NO feedback widget, so its owner cannot change it without
      asking a person — which is the dependency this scaffold exists to remove.
      Provision it and push the value to the box:
        bash $HERE/provision-widget-on-box.sh $SLUG '$TITLE' $SLUG.$BASE_DOMAIN \\
@@ -347,7 +347,7 @@ else
   DB_NAME="-"
   say "⚠ could not provision the database — see the summary"
   DB_TODO="
-  5. This site has NO database, so accounts are off and /api/health is red.
+  6. This site has NO database, so accounts are off and /api/health is red.
        bash $HERE/provision-db-on-box.sh $SLUG
      then put the name it prints in the db column of its apps.conf row and
        bash $HERE/deploy.sh $SLUG
@@ -405,5 +405,10 @@ cat <<NEXT
      There is no OrangeCat project by default — new-site.sh does not create one,
      so the link simply does not render until this is set. That is deliberate:
      a link to a page that does not exist is worse than no link.
+
+  4. Google, GitHub and OrangeCat sign-in are NOT on yet: the site offers only
+     email and passkeys until it is registered. The checks refuse a product
+     without it and print the three rows to add:
+       bash $HERE/test-sign-in-rows.sh
 ${WIDGET_TODO}${DB_TODO}
 NEXT
