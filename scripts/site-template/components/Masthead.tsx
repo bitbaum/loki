@@ -14,6 +14,8 @@ import { SITE } from "@/lib/site";
 export interface Person {
   name: string | null;
   email: string | null;
+  /** Runs this product, so their menu has the way to the back office. */
+  manages: boolean;
 }
 
 /**
@@ -111,6 +113,7 @@ function Account({ person }: { person: Person | null }) {
           items: [
             { id: "chat", label: t("chat"), href: ROUTES.chat },
             { id: "settings", label: t("settings"), href: ROUTES.account },
+            ...(person?.manages ? [{ id: "manage", label: t("manage"), href: ROUTES.manage }] : []),
           ],
         },
       ]}

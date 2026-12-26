@@ -11,6 +11,7 @@ import { routing, toLocale } from "@/i18n/routing";
 import { isDeliverable } from "@/lib/auth/methods";
 import { getSession } from "@/lib/auth/session";
 import { publishedPosts } from "@/lib/content";
+import { access } from "@/lib/manage/access";
 import { ROUTES } from "@/lib/routes";
 import { LOKI_ORIGIN } from "@/lib/security";
 import { SITE } from "@/lib/site";
@@ -59,6 +60,8 @@ export default async function LocaleLayout({
   const nav = await getTranslations("Nav");
   const footer = await getTranslations("Footer");
   const session = await getSession();
+  // Reads only: whoever may open the back office finds it in their menu.
+  const manages = session ? await access.managerOf(session.user).catch(() => null) : null;
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -72,6 +75,7 @@ export default async function LocaleLayout({
               session && {
                 name: session.user.name || null,
                 email: isDeliverable(session.user.email) ? session.user.email : null,
+                manages: manages !== null,
               }
             }
           />
