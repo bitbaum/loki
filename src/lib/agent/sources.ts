@@ -271,7 +271,7 @@ export async function documentFacts(userId: string, query: string, k: number): P
   });
 }
 
-/** The whole studio map is one long fact; it must not be cut like a chunk. */
+/** The whole studio map is one long fact. Every project fits into it (renderFleetMapOverview). */
 const FLEET_MAP_MAX = 8000;
 
 /**
@@ -292,7 +292,7 @@ export async function fleetMapFacts(): Promise<Fact[]> {
       values: {
         title: "Fleet map",
         source: "fleet_map",
-        excerpt: renderFleetMapOverview(map).slice(0, FLEET_MAP_MAX),
+        excerpt: renderFleetMapOverview(map, FLEET_MAP_MAX),
       },
     }),
   ];
