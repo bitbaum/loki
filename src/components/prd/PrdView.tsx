@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Maximize2 } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { PRD_CHANGE_COPY, PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
@@ -30,10 +30,9 @@ import { PrdSuggestions } from "./PrdSuggestions";
 import { PRD_WORDS_MAX } from "@/lib/prd/create";
 import { acceptWords, suggestionKey } from "@/lib/prd/suggestions";
 import { PrdVersions } from "./PrdVersions";
-import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
+import { matchesFilter, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
-import { PrdRotorelief } from "./PrdRotorelief";
-import { WhereFrom } from "@/components/ui/where-from";
+import { PrdProgressCard } from "./PrdProgressCard";
 import { ItemTrace } from "@/components/projects/WorkTrace";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
@@ -53,7 +52,9 @@ import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/s
 import { itemBrief } from "@/lib/prd/item-brief";
 import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import type { QueueEntry } from "@/lib/prd/queue";
-import { AddItem, ItemArrange, ItemOrder } from "./PrdOwnChanges";
+import { answerDecision, PrdDecisions } from "./PrdDecisions";
+import { decisionWords, type OpenDecision } from "@/lib/prd/decided";
+import { AddItem, ItemArrange, ItemBuilt, ItemOrder } from "./PrdOwnChanges";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -345,6 +346,9 @@ function ItemSheet({
         {screenOf && start && onChanged && queued && (
           <ItemOrder key={item.id} {...screenOf} entry={queued} onChanged={onChanged} />
         )}
+        {screenOf && start && onChanged && !hasShipped(item) && (
+          <ItemBuilt key={`built:${item.id}`} {...screenOf} item={item.id} onChanged={onChanged} />
+        )}
         {screenOf && start && onChanged && (
           <section>
             <ItemChange
@@ -485,7 +489,6 @@ export function PrdView({
     part?: string;
     version?: string;
   } | null>(null);
-  const [ringFull, setRingFull] = useState(false);
   // Changing the PRD: for the whole of it, or the section being read (R5.7).
   const [changing, setChanging] = useState<{
     section: string | null;
@@ -493,7 +496,8 @@ export function PrdView({
     /** The build's suggestion this change accepts. */
     suggestion?: string;
   } | null>(null);
-  const [adding, setAdding] = useState(false);
+  // A new item: from nothing, or from a decision that goes into the plan.
+  const [adding, setAdding] = useState<true | OpenDecision | null>(null);
   const canEdit = Boolean(projectId && startIn && onChanged);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
@@ -633,55 +637,18 @@ export function PrdView({
         />
       )}
 
+      {canEdit && projectId && onChanged && data.decided && (
+        <PrdDecisions
+          decisions={data.decided}
+          projectId={projectId}
+          slug={data.slug}
+          onPut={setAdding}
+          onChanged={onChanged}
+        />
+      )}
+
       <div className="ui-prd-grid">
-        <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
-          <div className="ui-prd-vis-head">
-            <p className="ui-prd-kicker">
-              {PRD_COPY.ringQuestion} <WhereFrom of="prd-counts" readAt={data.readAt} />
-            </p>
-            <button
-              type="button"
-              className="ui-prd-vis-open"
-              aria-label={PRD_COPY.visuals.openFull(PRD_COPY.ringQuestion)}
-              onClick={() => setRingFull(true)}
-            >
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="ui-prd-ring-wrap">
-            <PrdRotorelief data={data} onSelect={setOpenId} />
-          </div>
-          {ringFull && (
-            <DetailSheet
-              title={PRD_COPY.ringQuestion}
-              subtitle={PRD_COPY.ringSummary(data.counts)}
-              onClose={() => setRingFull(false)}
-              size="full"
-            >
-              <div className="ui-prd-ring-full">
-                <PrdRotorelief
-                  data={data}
-                  size={560}
-                  onSelect={(id) => {
-                    setRingFull(false);
-                    setOpenId(id);
-                  }}
-                />
-              </div>
-            </DetailSheet>
-          )}
-          <ul className="ui-prd-legend">
-            {PRD_STATUSES.map((status) => (
-              <li key={status}>
-                <span className={`ui-prd-swatch ui-prd-swatch-${status}`} aria-hidden="true" />
-                {PRD_STATUS_LABEL[status]}
-                <span className="ui-prd-legend-count">{data.counts[status]}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="ui-prd-note">{PRD_COPY.verifiedMeans}</p>
-          <p className="ui-prd-note">{PRD_COPY.ringMeans}</p>
-        </section>
+        <PrdProgressCard data={data} onSelect={setOpenId} />
 
         <div className="ui-prd-side">
           {startIn && projectId && (
@@ -952,7 +919,14 @@ export function PrdView({
           projectId={projectId}
           slug={data.slug}
           phases={data.phases}
-          onClose={() => setAdding(false)}
+          {...(adding === true
+            ? {}
+            : {
+                start: { title: adding.title, words: decisionWords(adding) },
+                onAdded: () =>
+                  answerDecision({ projectId, slug: data.slug }, adding.key, "accepted"),
+              })}
+          onClose={() => setAdding(null)}
           onChanged={onChanged}
         />
       )}

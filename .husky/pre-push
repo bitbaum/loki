@@ -68,6 +68,11 @@ if [ pnpm-lock.yaml -nt node_modules/.modules.yaml ] 2>/dev/null; then
   exit 1
 fi
 
+# ── does the change name its plan item? CI refuses one that does not ─────────
+# Said here, before a run is spent on it. A word, not a refusal: the pull
+# request's own text may still say why there is none.
+npx tsx scripts/ci/names-plan-item.ts "$(git merge-base origin/main HEAD)" HEAD 2>&1 || true
+
 # ── watchdog: no hook runs for hours ─────────────────────────────────────────
 # A background timer that kills THIS shell. Not `timeout(1)` around each step:
 # the failure we saw was the SUM of steps under load, not one step hanging.

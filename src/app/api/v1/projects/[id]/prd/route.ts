@@ -3,6 +3,8 @@ import { getProjectDossier } from "@/db/queries/project-dossier";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { latestHandover } from "@/db/queries/prd-handovers";
 import { answeredSuggestions } from "@/db/queries/prd-suggestion-answers";
+import { loadOpenDecisions } from "@/db/queries/prd-decisions";
+import { projectStateKeys } from "@/lib/project-build-status";
 import { withoutAnswered } from "@/lib/prd/suggestions";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { handoverOnPage } from "@/lib/prd-build/handover-step";
@@ -86,6 +88,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           () => new Set<string>(),
         ),
       );
+    // What was decided and no plan holds yet, for those who can put it there.
+    if (!dossier.readonly)
+      prd.data.decided = await loadOpenDecisions(userId, [
+        ...projectStateKeys({
+          name: project.name,
+          userProjectName: dossier.userProject?.name,
+          dirPath: dossier.userProject?.dirPath,
+          gitUrl,
+        }),
+        prd.data.slug,
+      ]).catch(() => []);
     prd.data.handover = handoverOnPage(row, userId, dossier.ownerId === userId);
   }
   return jsonOk({ prd });
