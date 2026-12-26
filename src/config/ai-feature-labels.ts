@@ -36,6 +36,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   "walkthrough-draw": "Drawing an idea as screens",
   "site-write": "Writing a website from someone’s words",
   transcribe: "Turning speech into text",
+  vision: "Reading a picture",
   "watch-narrate": "Describing what agents do",
   "widget-advise": "Feedback widget: advice",
   "widget-chat": "Feedback widget: chat",
