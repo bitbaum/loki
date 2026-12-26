@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { PRD_CHANGE_COPY } from "@/config/prd-copy";
 import type { KeptChange } from "@/lib/prd/item-layer";
 import { buildPrdPage } from "@/lib/prd/page-data";
 import { parsePrd } from "@/lib/prd/parse";
@@ -75,6 +76,15 @@ async function main() {
       if (walk) await queue.screenshot({ path: path.join(walk, `queue-${width}.png`) });
 
       await queue.getByRole("button", { name: /^R2/ }).click();
+      // The server went away mid-request: the proxy answers 502 with nothing in
+      // it. The page says so in words, throws nothing, and the button works again.
+      const item = "**/api/v1/projects/shop/prd/item";
+      await view.route(item, (r) => r.fulfill({ status: 502, body: "" }));
+      await view.getByRole("button", { name: "Build it next" }).click();
+      await view.getByRole("alert").getByText(PRD_CHANGE_COPY.listFailed).waitFor();
+      assert.deepEqual(stageErrors(view), []);
+      await view.unroute(item);
+
       const sent = view.waitForRequest(
         (r) => r.method() === "POST" && r.url().endsWith("/prd/item"),
       );

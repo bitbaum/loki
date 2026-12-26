@@ -72,6 +72,12 @@ if [ -d "$NODE_PTY_SRC" ] && [ -d "$STANDALONE/node_modules/node-pty" ]; then
   echo "→ deploy: node-pty native binary swapped into standalone (atomic)"
 fi
 
+# ── Idle connections ──────────────────────────────────────────────────────────
+# Without this a POST sent just as Node drops an idle connection comes back as
+# an empty 502 (scripts/keep-alive-default.mjs says why). Fails the build when
+# Next changes how it reads the setting, rather than shipping without it.
+node "$SCRIPT_DIR/keep-alive-default.mjs" "$STANDALONE/server.js"
+
 # (The former shiki top-level link is gone: bip-kit 0.2.1's setHighlighterLoader
 # seam makes shiki a normal bundled dependency — nothing for the tracer to miss.)
 
