@@ -197,6 +197,37 @@ describe("email and password", () => {
   });
 });
 
+describe("the back office", () => {
+  const account = async (id: string, verified: boolean) => {
+    await db.query("insert into users (id, name, email, email_verified) values ($1, $1, $2, $3)", [
+      id,
+      `${id}@example.ch`,
+      verified,
+    ]);
+    const { rows } = await db.query("select * from users where id = $1", [id]);
+    return { ...rows[0], emailVerified: verified };
+  };
+
+  it("belongs to the named owner once their address is confirmed, then to whom they invite", async () => {
+    const { access } = await import("@/lib/manage/access");
+    process.env.OWNER_EMAILS = "owner@example.ch";
+    const owner = await account("owner", true);
+    const helper = await account("helper", true);
+    expect(await access.managerOf(helper)).toBeNull();
+    expect(await access.claimFirstAdmin(helper)).toBe(false);
+    expect(await access.claimFirstAdmin({ ...owner, emailVerified: false })).toBe(false);
+    expect(await access.claimFirstAdmin(owner)).toBe(true);
+
+    const token = await access.invite({ userId: "owner", role: "admin" }, "staff");
+    expect(await access.accept(token, "helper")).toBe("staff");
+    expect(await access.accept(token, "helper")).toBeNull();
+    expect((await access.managers()).map((m) => [m.userId, m.role])).toEqual([
+      ["owner", "admin"],
+      ["helper", "staff"],
+    ]);
+  });
+});
+
 describe("health", () => {
   it("is green when the app can read its own tables", async () => {
     const response = await health.GET();

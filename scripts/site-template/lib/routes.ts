@@ -9,6 +9,9 @@ export const ROUTES = {
   blog: "/blog",
   roadmap: "/roadmap",
   changelog: "/changelog",
+  /** The back office: "not found" for everybody who does not run the product. */
+  manage: "/manage",
+  manageJoin: "/manage/join",
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

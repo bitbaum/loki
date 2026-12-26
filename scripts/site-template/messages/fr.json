@@ -15,6 +15,7 @@
     "open": "Menu",
     "close": "Fermer",
     "settings": "Réglages",
+    "manage": "Gérer",
     "signingOut": "Déconnexion…",
     "signOutFailed": "Cela n’a pas marché. Tu es toujours connecté·e.",
     "page": {

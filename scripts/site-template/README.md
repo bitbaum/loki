@@ -26,6 +26,10 @@ the suite recreates its schema).
 - **Security** — a nonce-based Content-Security-Policy, HSTS, no framing, no
   referrer, camera/microphone/location/payment switched off; rate limits on
   every sign-in path; provider tokens never stored; secrets sealed at rest.
+- **A back office** at `/manage` (`@bitbaum/adminkit`): what needs you, who
+  signed up, who may help run the product, and whether everything works. The
+  address in `OWNER_EMAILS` becomes the first admin on its first visit;
+  everybody else gets "not found" until they are invited.
 - **A model** — `POST /api/ai` through `@bitbaum/ai-kit`, on the shared free
   chain or the person's own key (Account → Your own model).
 - **`/api/health`** — green only when the database answers and accounts work.

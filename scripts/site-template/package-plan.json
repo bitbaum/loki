@@ -26,6 +26,16 @@
         }
       ]
     },
+    "backOffice": {
+      "package": "@bitbaum/adminkit",
+      "surfaces": ["app/[locale]/manage/[[...screen]]/page.tsx"],
+      "bindings": [
+        {
+          "file": "app/[locale]/manage/[[...screen]]/page.tsx",
+          "symbols": ["backOfficePage"]
+        }
+      ]
+    },
     "publishing": {
       "package": "@bitbaum/bip-kit",
       "surfaces": [

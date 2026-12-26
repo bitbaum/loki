@@ -15,6 +15,7 @@
     "open": "Menu",
     "close": "Close",
     "settings": "Settings",
+    "manage": "Manage",
     "signingOut": "Signing out…",
     "signOutFailed": "That did not work. You are still signed in.",
     "page": {

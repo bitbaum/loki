@@ -1,6 +1,8 @@
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { user } from "@bitbaum/accountkit/auth/schema";
+import { createManagerTables, user } from "@bitbaum/accountkit/auth/schema";
 export * from "@bitbaum/accountkit/auth/schema";
+/** Who was invited to run this product, and what changed (lib/manage/access.ts). */
+export const { adminInvites, adminEvents } = createManagerTables();
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })

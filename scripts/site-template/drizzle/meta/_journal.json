@@ -8,6 +8,13 @@
       "when": 1791747216321,
       "tag": "0000_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798292981824,
+      "tag": "0001_back_office",
+      "breakpoints": true
     }
   ]
 }

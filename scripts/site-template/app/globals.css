@@ -77,6 +77,24 @@ html.dark {
   --bp-radius: var(--radius-surface);
 }
 
+/* The back office (@bitbaum/adminkit, /manage). */
+:root {
+  --adk-bg: hsl(var(--surface-page));
+  --adk-raised: hsl(var(--surface-raised));
+  --adk-fg: hsl(var(--text-primary));
+  --adk-fg-2: hsl(var(--text-secondary));
+  --adk-fg-3: hsl(var(--text-secondary));
+  --adk-line: hsl(var(--border-subtle));
+  --adk-line-strong: hsl(var(--border-default));
+  --adk-action: hsl(var(--text-primary));
+  --adk-on-action: hsl(var(--surface-page));
+  --adk-focus: var(--accent-primary);
+  --adk-font: var(--font-sans);
+  --adk-font-heading: var(--font-display);
+  --adk-font-mono: var(--font-mono);
+  --adk-radius: var(--radius-control);
+}
+
 /* What the bar above and the tabs below leave of the screen, for the chat. */
 :root {
   --app-room: calc(100svh - 81px);
