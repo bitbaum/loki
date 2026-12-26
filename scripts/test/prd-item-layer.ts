@@ -75,6 +75,10 @@ assert.equal(placeAfterStep(file, "R1", "up"), null);
 assert.equal(placeAfterStep(file, "R3", "down"), null, "the phase ends there");
 assert.deepEqual(placeAfterStep(file, "R1", "down"), { phase: "0", after: "R2" });
 
+// A number merged work already carries is passed over; another plan's R941 is no reason to jump.
+assert.equal(nextItemId(file, []), "R8");
+assert.equal(nextItemId(file, [], ["R8", "R9.1", "R941"]), "R10");
+
 // Removed, whatever order the changes are read in; its ID is not used again.
 const gone = change({ itemId: "R8", kind: "remove", title: "One tap" });
 assert.deepEqual(ids(layItemChanges(file, [gone, add])), ["R1", "R2", "R3", "R7"]);
