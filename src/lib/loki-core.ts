@@ -24,6 +24,7 @@ import { CHAT_CHAIN, providerModels, usableChatChain } from "@/config/chat-model
  * Returns `{ status, body }` — the /api/loki route wraps it in NextResponse;
  * in-process callers (the Loki messages route) read `body.text`.
  */
+import { withLiveFacts } from "@/lib/loki/chat-context";
 import { askGatewayAgent, isGatewayConfigured } from "@/lib/openclaw-gateway";
 import { callGroqText, GROQ_FAST_MODEL } from "@/lib/groq";
 import { normaliseCitations, stripReasoning } from "@/lib/agent/llm";
@@ -274,7 +275,12 @@ export async function askLoki(message: string, opts?: AskLokiOpts): Promise<AskL
     : effectiveTimeZone(
         opts?.userId ? await getUserPreferences(opts.userId).catch(() => null) : null,
       );
-  return inViewerZone(timeZone, () => answerTurn(message, { ...opts, timeZone }));
+  return inViewerZone(timeZone, async () =>
+    answerTurn(opts?.userId ? await withLiveFacts(opts.userId, message, timeZone) : message, {
+      ...opts,
+      timeZone,
+    }),
+  );
 }
 
 async function answerTurn(
