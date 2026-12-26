@@ -122,15 +122,21 @@ export function placeAfterStep(
   return at > 0 ? { phase: item.phase, after: phase[at - 2]?.id ?? null } : null;
 }
 
-/** "R139": one past the highest number used by the file or a kept change, so
- *  a removed item's ID is never given to another. */
+/** "R139": past the highest number used by the file or a kept change, so a
+ *  removed item's ID is never given to another. `named`: the IDs merged work
+ *  already carries, for an item an older plan had: with its number, a new item
+ *  would stand there as built (R121, 26 Dec 2026). */
 export function nextItemId(
   items: ReadonlyArray<Pick<PrdItem, "id" | "alsoKnownAs">>,
   kept: readonly KeptChange[],
+  named: readonly string[] = [],
 ): string {
   const ids = [...items.flatMap((i) => [i.id, ...i.alsoKnownAs]), ...kept.map((k) => k.itemId)];
   const highest = Math.max(0, ...ids.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)));
-  return `R${highest + 1}`;
+  const taken = new Set(named.map((id) => Number(/^R(\d+)/.exec(id)?.[1] ?? 0)));
+  let free = highest + 1;
+  while (taken.has(free)) free++;
+  return `R${free}`;
 }
 
 /** The changes as the page lists them, newest first. */

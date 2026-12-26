@@ -93,6 +93,7 @@ const BuiltBody = z.object({
 const ChangeBody = z.union([AddBody, RemoveBody, MoveBody, OrderBody, BuiltBody, CommentBody]);
 const UndoBody = z.object({ slug: SLUG, item: ITEM });
 const COMMENTS_PER_HOUR = 40;
+const COMPARE_WAIT_MS = 12_000;
 
 async function open(params: Promise<{ id: string }>, slug: string) {
   const who = await prdEditor(params);
@@ -115,15 +116,25 @@ async function matchOf(
   if (!checkRateLimit(`prd-find:${userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
     return "not-compared" as const;
   try {
-    const answer = await callGroqText(findingPrompt(items, decisions, finding), {
+    const asked = callGroqText(findingPrompt(items, decisions, finding), {
       feature: "prd-finding-check",
       payer: { userId },
       systemPrompt: FINDING_SYSTEM,
       model: GROQ_STRONG_MODEL,
       maxTokens: 900,
       temperature: 0,
-      timeoutMs: 12_000,
+      timeoutMs: COMPARE_WAIT_MS,
     });
+    // The time limit is each AI service's own; a person waits for all of them
+    // together, and adding an item is not held up for a comparison.
+    const answer = await Promise.race([
+      asked,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), COMPARE_WAIT_MS)),
+    ]);
+    if (answer === null) {
+      asked.catch(() => undefined);
+      return "not-compared" as const;
+    }
     return parseFinding(answer, items, decisions);
   } catch {
     // No model just now: the person's item is not held up for it.
@@ -184,7 +195,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       : body.body;
     // A dropped item keeps its ID: it is never given to another.
     const gone = (prd.data.dropped ?? []).map((d) => ({ id: d.id, alsoKnownAs: [] }));
-    const itemId = nextItemId([...items, ...gone], kept);
+    const itemId = nextItemId([...items, ...gone], kept, prd.data.namedIds);
     const last = prd.data.phases.find((p) => p.key === body.phase)?.items.at(-1);
     await addPrdItemRevision({
       ...ctx.where,

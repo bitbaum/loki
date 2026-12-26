@@ -36,6 +36,7 @@ import {
   readStatusLists,
   readWalks,
   setsOfPlan,
+  type BranchCommit,
 } from "./mirror";
 import type { LiveCheck } from "@/lib/live-check/rules";
 import type { BuildReader } from "./build-evidence";
@@ -51,6 +52,7 @@ import { parsePrd, type ParsedPrd, type PrdItem } from "./parse";
 import { readSessions, type SessionInfo, type SessionStateRow } from "./sessions";
 import {
   builtPictures,
+  bracketIds,
   mergeOf,
   type PrdEvidence,
   type PrdSession,
@@ -368,6 +370,7 @@ export async function loadPrdPage(input: {
   const kept = (await input.keptFor?.(chosen.slug).catch(() => [])) ?? [];
   // Laid before the statuses are read, so an added item gets its own.
   const prd = { ...mirrored.prd, items: layItemChanges(mirrored.prd.items, kept) };
+  const merges = withLateLinks(mirrored, prd.items);
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
   const read = readSessions(
     input.sessionRows ?? [],
@@ -391,13 +394,13 @@ export async function loadPrdPage(input: {
     ];
   });
   const [proof, isLive, liveChecks] = await Promise.all([
-    readProof(mirrored, prd.items, input.build, fetcher),
+    readProof({ ...mirrored, evidence: merges }, prd.items, input.build, fetcher),
     input.isLive ?? readIsLive(mirrored.history, input.build),
     // Unread is no check at all: nothing is then called seen working.
     input.liveChecksFor?.(chosen.slug).catch((): LiveCheck[] => []),
   ]);
   const evidence: PrdEvidence = {
-    ...mirrored.evidence,
+    ...merges,
     ...proof,
     sessions: [...started, ...read.sessions],
     isLive,
@@ -416,6 +419,7 @@ export async function loadPrdPage(input: {
       published: mirrored.history?.commits ?? null,
       walkSet: mirrored.walkSet,
       freeFrom: mirrored.freeFrom,
+      namedIds: namedIds(mirrored.history?.commits ?? []),
       versions: chosen.versions,
       statusLists: mirrored.statusLists,
       changes: parsePrdChanges(chosen.changes ?? ""),
@@ -429,6 +433,39 @@ export async function loadPrdPage(input: {
 }
 
 type Ready = Extract<Mirrored, { state: "ready" }>;
+
+/**
+ * The evidence with the merges a person linked on the page. The mirror's part
+ * is read with the file's own links; a link laid over it since names a pull
+ * request nobody looked for then.
+ */
+export function withLateLinks(
+  mirrored: Pick<Ready, "evidence" | "history">,
+  items: readonly PrdItem[],
+): PrdEvidence {
+  const { evidence, history } = mirrored;
+  const had = new Set(evidence.pullRequests.flatMap((pr) => pr.number ?? []));
+  const late = new Set(items.flatMap((i) => i.linked ?? []).filter((n) => !had.has(n)));
+  if (late.size === 0 || !history) return evidence;
+  const found = mergedFrom(
+    history.commits,
+    evidence.defaultBranch ?? evidence.batchBranch,
+    late,
+  ).filter((pr) => pr.number !== null && late.has(pr.number));
+  return { ...evidence, pullRequests: [...evidence.pullRequests, ...found] };
+}
+
+/** Every item ID the merged commits name, in whichever plan. */
+export function namedIds(commits: readonly BranchCommit[]): string[] {
+  return [
+    ...new Set(
+      commits.flatMap((c) => [
+        ...bracketIds(c.title),
+        ...(c.items ?? []).map((named) => named.split(" ").at(-1)!),
+      ]),
+    ),
+  ];
+}
 
 /**
  * The tests on the merge each item's proof is read on. GitHub is asked first;
