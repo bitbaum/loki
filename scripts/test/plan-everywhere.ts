@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { withLiveCheck } from "@/lib/live-check/rules";
 import { asksForPicture } from "@/lib/awareness/next-step";
+import { planFacts, projectNamedIn } from "@/lib/loki/plan-facts";
 import { describePlan } from "@/lib/mcp/describe-plan";
 import { renderDirectTask } from "@/lib/orchestration/renderers";
 import { changePrdPrompt } from "@/lib/prd/create";
@@ -321,6 +322,15 @@ async function main() {
     assert.ok(asksForPicture(q), q);
   for (const q of ["Write a poem", "Plan my birthday party", "What year was the tower finished?"])
     assert.ok(!asksForPicture(q), q);
+  assert.match(planFacts("shop", asRead), /Next: R7\./);
+  assert.match(planFacts("shop", null), /still being read/);
+  const mine = [
+    { name: "Liberorbis", gitUrl: "https://github.com/acme/libhaven" },
+    { name: "shop", gitUrl: null },
+  ];
+  assert.equal(projectNamedIn("How far along is Libhaven?", mine), "Liberorbis");
+  assert.equal(projectNamedIn("What comes next for the shop?", mine), "shop");
+  assert.equal(projectNamedIn("What comes next?", mine), null);
   console.log("plan-everywhere: ok");
 }
 
