@@ -8,7 +8,7 @@ import { asksForPicture, pictureWords } from "@/lib/awareness/next-step";
 import { readWithin } from "@/lib/awareness/read-within";
 import { getProjectContext } from "@/db/queries/project-context";
 import { getUserProjects } from "@/db/queries/user-projects";
-import { describePlan } from "@/lib/mcp/describe-plan";
+import { planFacts, projectNamedIn } from "@/lib/loki/plan-facts";
 import { readPlan } from "@/lib/mcp/plan";
 import { renderProjectContextBlock } from "@/lib/orchestration";
 import type { CommandResolution } from "@/lib/command-resolve";
@@ -25,7 +25,8 @@ export function resolveLokiChatProjectKey(
   return resolveProjectFromContext(text, selectedProjects[0], projectNames);
 }
 
-const PLAN_WAIT_MS = 6_000;
+/** The first reading after a release asks for a plan's whole history. */
+const PLAN_WAIT_MS = 20_000;
 
 /**
  * Asked how things stand, Loki answers from what is read now (R92), and about
@@ -50,11 +51,7 @@ async function liveFacts(
         )
       : null,
   ]);
-  const said = [
-    plan &&
-      `The plan of ${projectKey}. It is the answer to what is built, what is left and what comes next: notes and documents that say otherwise are older.\n${describePlan(plan, undefined, false)}`,
-    picture,
-  ].filter(Boolean);
+  const said = [projectKey && planFacts(projectKey, plan), picture].filter(Boolean);
   if (said.length === 0) return null;
   return `[Facts for this answer, read just now. Use the few that answer the question; say so when one that matters is unknown.]\n${said.join("\n\n")}\n`;
 }
@@ -69,13 +66,10 @@ export async function withLiveFacts(
   timeZone?: string,
 ): Promise<string> {
   if (message.includes(USER_MESSAGE_MARKER) || !asksForPicture(userWords(message))) return message;
-  const names = (await getUserProjects(userId).catch(() => [])).map((p) => p.name);
-  const facts = await liveFacts(
-    userId,
-    message,
-    resolveProjectFromContext(message, undefined, names),
-    timeZone,
-  ).catch(() => null);
+  const projects = await getUserProjects(userId).catch(() => []);
+  const facts = await liveFacts(userId, message, projectNamedIn(message, projects), timeZone).catch(
+    () => null,
+  );
   return facts ? [facts, USER_MESSAGE_MARKER, message].join("\n") : message;
 }
 
