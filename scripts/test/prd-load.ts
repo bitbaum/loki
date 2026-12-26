@@ -402,7 +402,11 @@ async function main() {
   console.log("prd-load: ok");
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main().then(
+  // Asking for a person's GitHub access opens the database, which would hold this open.
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

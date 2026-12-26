@@ -9,7 +9,8 @@
  *   2. the project's repository, `docs/prd/<slug>/`, read from the source
  *      mirror on the batch branch.
  *
- *   3. the repository's ROADMAP.md, when it has no plan of its own (roadmap.ts);
+ *   3. the repository's ROADMAP.md: the plan when there is no other, and in the
+ *      menu beside one that is (roadmap.ts);
  *   4. Loki itself, when the project has no file at all (own-plan.ts).
  *
  * The evidence always comes from the repository. What could not be read is
@@ -45,6 +46,7 @@ import {
 import type { LiveCheck } from "@/lib/live-check/rules";
 import type { BuildReader } from "./build-evidence";
 import { privateRootOf, type PrdReader } from "./private-root";
+import { clearSources, sourceOf, type PlanSource } from "./source";
 import { clearHistory, readHistory, type BranchHistory } from "./history";
 import { layItemChanges, type KeptChange } from "./item-layer";
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
@@ -171,11 +173,12 @@ export function readPrivatePrds(root: string | undefined, repoName: string): Prd
 /** The plans available in the same sources used by the project PRD reader. */
 export async function listProjectPrds(
   gitUrl: string | null | undefined,
-  fetcher: typeof fetch = fetch,
+  from: typeof fetch = fetch,
   reader: PrdReader = {},
 ): Promise<string[]> {
   const repoPath = githubRepoPath(gitUrl);
   if (!repoPath) return [];
+  const { fetcher } = await sourceOf(repoPath, reader.viewerId, from);
   const privateSlugs = readPrivatePrds(privateRootOf(reader), repoPath.split("/")[1]).map(
     (prd) => prd.slug,
   );
@@ -186,8 +189,9 @@ export async function listProjectPrds(
   const branches = [...new Set([batch, published].filter((ref): ref is string => !!ref))];
   const publicLists = await Promise.all(branches.map((ref) => listPrds(repoPath, ref, fetcher)));
   const slugs = new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)]);
-  if (slugs.size > 0) return [...slugs].sort();
-  return (await readRoadmap(repoPath, [published, batch], fetcher)) ? [ROADMAP_SLUG] : [];
+  // The roadmap stays in the menu beside a plan; it is only read first without one.
+  const roadmap = await readRoadmap(repoPath, [published, batch], fetcher);
+  return [...[...slugs].sort(), ...(roadmap && !slugs.has(ROADMAP_SLUG) ? [ROADMAP_SLUG] : [])];
 }
 
 /** A plan in the repository, not read yet. */
@@ -352,6 +356,7 @@ const keyOf = (repoPath: string, root: string | undefined, plan: string) =>
 export function clearPrdCache(): void {
   cache.clear();
   clearHistory();
+  clearSources();
 }
 
 export async function loadPrdPage(input: {
@@ -386,23 +391,25 @@ export async function loadPrdPage(input: {
     return (await ownItems()).length > 0
       ? loadPrdPage({ ...input, slug: OWN_PLAN_SLUG })
       : { state: "no-repository" };
-  const fetcher = input.fetcher ?? fetch;
+  const source = repoPath ? await sourceOf(repoPath, input.viewerId, input.fetcher ?? fetch) : null;
+  const fetcher = source?.fetcher ?? fetch;
   const now = input.now ?? new Date();
   const root = privateRootOf(input);
-  const cacheKey = keyOf(repoPath ?? "", root, input.slug ?? `~${input.building?.[0] ?? ""}`);
+  const place = `${source?.scope ?? ""}${repoPath ?? ""}`;
+  const cacheKey = keyOf(place, root, input.slug ?? `~${input.building?.[0] ?? ""}`);
   // Sessions change by the second and are passed in; only the mirror's part
   // is cached, and every answer is built with the caller's sessions.
   const hit = cache.get(cacheKey);
   let mirrored: Mirrored | null = hit && now.getTime() - hit.at < CACHE_TTL_MS ? hit.result : null;
   if (!mirrored) {
     mirrored = repoPath
-      ? await readMirrored(repoPath, input, fetcher, root)
+      ? await readMirrored(repoPath, input, source!, root)
       : withoutRepository(OWN_PLAN);
     if (!mirrored) return { state: "unreadable" };
     cache.set(cacheKey, { at: now.getTime(), result: mirrored });
     // Shown without being named: the next reads name it.
     if (mirrored.state === "ready")
-      cache.set(keyOf(repoPath ?? "", root, mirrored.chosen.slug), {
+      cache.set(keyOf(place, root, mirrored.chosen.slug), {
         at: now.getTime(),
         result: mirrored,
       });
@@ -615,7 +622,8 @@ export async function loadPrdSections(
   if (!ready || !input.version) return ready?.sections ?? null;
   const { chosen, repoPath } = ready;
   if (!chosen.versions?.includes(input.version)) return null;
-  const key = `${repoPath}#${chosen.slug}#${input.version}`;
+  const { fetcher, scope } = await sourceOf(repoPath, input.viewerId, input.fetcher ?? fetch);
+  const key = `${scope}${repoPath}#${chosen.slug}#${input.version}`;
   let text = keptVersions.get(key) ?? null;
   if (text === null) {
     if (chosen.dir) {
@@ -626,7 +634,7 @@ export async function loadPrdSections(
       }
     } else {
       const path = chosen.file.replace(/[^/]+$/, input.version);
-      text = await readPrdFile(repoPath, chosen.branch!, path, input.fetcher ?? fetch);
+      text = await readPrdFile(repoPath, chosen.branch!, path, fetcher);
     }
     if (text === null) return null;
     if (keptVersions.size >= 20) keptVersions.clear();
@@ -655,12 +663,13 @@ async function readReadyPrd(
   const repoPath = githubRepoPath(input.gitUrl);
   if (!repoPath) return null;
   const root = privateRootOf(input);
-  const cacheKey = keyOf(repoPath, root, input.slug ?? "~");
+  const source = await sourceOf(repoPath, input.viewerId, input.fetcher ?? fetch);
+  const cacheKey = keyOf(`${source.scope}${repoPath}`, root, input.slug ?? "~");
   const hit = cache.get(cacheKey);
   const mirrored =
     hit && Date.now() - hit.at < CACHE_TTL_MS
       ? hit.result
-      : await readMirrored(repoPath, input, input.fetcher ?? fetch, root);
+      : await readMirrored(repoPath, input, source, root);
   return mirrored?.state === "ready" ? mirrored : null;
 }
 
@@ -705,7 +714,7 @@ export function privateFolderProblem(root: string | undefined, repoName: string)
 async function readMirrored(
   repoPath: string,
   want: { slug?: string; building?: readonly string[] },
-  fetcher: typeof fetch,
+  { fetcher, scope: readAs, link }: PlanSource,
   root: string | undefined,
 ): Promise<Mirrored | null> {
   const batchBranch = await readBatchBranch(repoPath, fetcher);
@@ -725,7 +734,13 @@ async function readMirrored(
   }
   listed.sort((x, y) => x.slug.localeCompare(y.slug));
 
-  if (kept.length + listed.length === 0 && want.slug !== OWN_PLAN_SLUG) {
+  // Read first only when there is no other plan, and always when it is asked for.
+  const known = [...kept, ...listed].map((p) => p.slug);
+  if (
+    known.length === 0
+      ? want.slug !== OWN_PLAN_SLUG
+      : want.slug === ROADMAP_SLUG && !known.includes(ROADMAP_SLUG)
+  ) {
     const roadmap = await readRoadmap(repoPath, [defaultBranch, batchBranch], fetcher);
     if (roadmap) kept.push(roadmap);
   }
@@ -779,9 +794,9 @@ async function readMirrored(
     // What is merged: on the batch branch, and on the branch production is
     // built from (an item released by itself never passes through the batch).
     const [batch, published, walks] = await Promise.all([
-      readHistory(repoPath, batchBranch, fetcher),
+      readHistory(repoPath, batchBranch, fetcher, readAs),
       defaultBranch && defaultBranch !== batchBranch
-        ? readHistory(repoPath, defaultBranch, fetcher)
+        ? readHistory(repoPath, defaultBranch, fetcher, readAs)
         : Promise.resolve(null),
       readWalks(repoPath, defaultBranch ?? batchBranch, fetcher),
     ]);
@@ -813,7 +828,10 @@ async function readMirrored(
       mergedShas,
       scope,
     });
-    evidence.pullRequests = [...merged, ...open];
+    evidence.pullRequests = [
+      ...merged,
+      ...open.map((o) => (o.url ? { ...o, url: link(o.url) } : o)),
+    ];
     const sets = walks ? setsOfPlan(walks, ids, scope) : [];
     if (walks === null) unread.push("The walk folders could not be read.");
     else
@@ -822,10 +840,10 @@ async function readMirrored(
           const had = evidence.walks[id];
           const at = ["docs", "walks", set, id].map(encodeURIComponent).join("/");
           const ref = (defaultBranch ?? batchBranch).split("/").map(encodeURIComponent).join("/");
-          const now = builtPictures(
-            walk.files,
-            (file) =>
+          const now = builtPictures(walk.files, (file) =>
+            link(
               `${SOURCE_MIRROR}/${repoPath}/raw/branch/${ref}/${at}/${file.split("/").map(encodeURIComponent).join("/")}`,
+            ),
           );
           evidence.walks[id] = {
             files: [...(had?.files ?? []), ...walk.files],
@@ -846,10 +864,12 @@ async function readMirrored(
           set: list.set,
           text: list.text,
           suggestions: parsePrdSuggestions(list.suggestions ?? ""),
-          url: `${SOURCE_MIRROR}/${repoPath}/src/branch/${branch
-            .split("/")
-            .map(encodeURIComponent)
-            .join("/")}/docs/walks/${encodeURIComponent(list.set)}/README.md`,
+          url: link(
+            `${SOURCE_MIRROR}/${repoPath}/src/branch/${branch
+              .split("/")
+              .map(encodeURIComponent)
+              .join("/")}/docs/walks/${encodeURIComponent(list.set)}/README.md`,
+          ),
         })),
       ),
     );
@@ -871,9 +891,16 @@ async function readMirrored(
     freeFrom: freeHundred([...ids, ...[...otherIds.values()].flat()]),
     history,
     mirrorTests: new Map(),
-    planCommits:
-      chosen.branch && !chosen.dir
-        ? await readPathCommits(repoPath, chosen.branch, chosen.file, fetcher)
-        : [],
+    // A change that ticks or writes the roadmap was planned, whichever plan is open.
+    planCommits: (
+      await Promise.all(
+        [
+          ...(chosen.branch && !chosen.dir ? [{ on: chosen.branch, file: chosen.file }] : []),
+          ...(chosen.file === ROADMAP_FILE
+            ? []
+            : [{ on: defaultBranch ?? batchBranch ?? "main", file: ROADMAP_FILE }]),
+        ].map(({ on, file }) => readPathCommits(repoPath, on, file, fetcher)),
+      )
+    ).flat(),
   };
 }
