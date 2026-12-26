@@ -14,9 +14,9 @@ export default async function LokiPage() {
   const seed = userId ? await prefetchLokiWorkspace(userId) : null;
 
   return (
-    // data-fc-place="tab": the composer spans the bottom of this page, so the
-    // feedback launcher takes its edge-tab shape here rather than a corner
-    // button (config/feedback-widget.ts says why it used to be excluded).
+    // data-fc-place="tab": the feedback tab stays on screen here, on the side
+    // edge, clear of the composer (config/feedback-widget.ts says why this page
+    // used to be excluded).
     <div data-fc-place="tab" className="app-page ui-loki-page app-viewport-pane flex flex-col">
       <Suspense
         fallback={<div className="h-full w-full animate-pulse rounded-lg bg-surface-base" />}

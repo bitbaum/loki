@@ -9,10 +9,8 @@ where the launcher goes, and how to hide it.
 ## Voice notes while browsing
 
 Open Loki and tap **Talk** in the composer — the panel's one microphone. The
-owner need not open Loki at all: a microphone sits INSIDE their launcher pill
-(`widget/quick-talk.ts`; one outline, one footprint, grabbed and dragged like the
-pill; never on the edge tab, never when the host draws the launcher, never for a
-visitor — never alone), and one tap on it starts recording. The
+owner need not open Loki at all: **Talk** is also the first item in the menu of
+their feedback tab (long-press, or right-click), and starts recording at once. The
 panel closes; one dock — *● Recording 0:12 · Mark · Done · ✕* — and a red edge
 round the whole screen say Loki is listening, and the site stays usable (the
 edge takes no taps). Scroll and tap and talk. Loki notes which part of the page is in view (its nearest
@@ -141,14 +139,9 @@ check as Your changes, `src/lib/widget/owner-request.ts`).
 
 **One widget, everywhere.** Every site — Loki's own included — draws the same
 panel (Loki's own embed used the chatkit view and read as a different product,
-2026-10-18). The launcher has two shapes and both say the owner's state: the
-corner pill, or the edge tab with the same live dot. The owner's pill sits in a
-bottom corner or becomes the tab; it never climbs to the middle or top of the
-screen. No page hides it except an open dialog and a sign-in wall
-(`scripts/test/feedback-widget-reach.ts` fails on any other). On a phone, Loki's
-own app asks for the tab on every page (its bottom bar carries
-`data-fc-place="tab"`): the pill floated over Control's cards above that bar. An
-open dialog still wins over a later region's tab (`resolvePlaceDirective`).
+2026-10-18), and the same feedback tab, for visitors and owners alike (*The
+feedback tab*, below). No page of Loki's hides it except an open dialog and a
+sign-in wall (`scripts/test/feedback-widget-reach.ts` fails on any other).
 
 **Watch is the owner's, and it speaks.** While it watches, Loki says what it
 noticed — in the conversation, in plain words, naming the tap that led there,
@@ -165,22 +158,14 @@ stands: "I've started a fix" becomes "the fix I started did not finish", with
 
 Rules that resolve the trade-offs:
 
-- **The launcher is the status, and the owner has exactly one of it.** For a
-  visitor it is quiet ("quiet until wanted"). For the owner it is full weight —
-  ONE button that says its state in a word at every width, *● Watching* or
-  *Paused*, with a count of what Loki said while the panel was closed and the
-  newest remark beside it. A tap opens Loki. (It had a second half, **Point**,
-  which on a phone was the labelled, bigger part — so the obvious tap pointed
-  instead of opening, and the state was a turning spiral nobody read,
-  2026-10-17. Pointing is **Point to area** in the composer.) Auto-avoid
-  measures the button and its unread badge. The owner pill only uses clear space
-  in a bottom corner; elsewhere it becomes the edge tab, which keeps the live
-  dot, the unread count and access to the conversation. Remark previews only appear
-  over clear space and dismiss on scroll or when space becomes occupied; every remark remains
-  in the conversation. The top bar exists only for a page that
-  hides the launcher outright (`data-fc-place="hidden"`; the edge tab counts as
-  shown), and carries its own
-  **Point** — the owner said on 2026-10-10 that a bar and a launcher taking turns
+- **The tab is the status, and the owner has exactly one of it.** It is the
+  visitor's tab with a dot (filled while Loki watches, an empty ring when paused)
+  and a count of what Loki said while the panel was closed. A tap opens Loki;
+  pointing is **Point to area** in the composer. The newest remark may show
+  beside the tab for a while, only over clear space, and goes on scroll; every
+  remark stays in the conversation. The top bar exists only for a page that
+  hides the tab outright (`data-fc-place="hidden"`), and carries its own
+  **Point**: the owner said on 2026-10-10 that a bar and a launcher taking turns
   "sure is confusing", and they were right.
 - **Starting and stopping is one tap**, named for what it does (*Stop
   watching*, *Watch again*), in the conversation and wherever the status shows.
@@ -343,70 +328,53 @@ install: every site with the widget gets it. Code: `widget/tour.ts`,
 `src/app/api/widget/tour/route.ts`, `src/lib/feedback/tour-plan.ts`,
 `src/lib/feedback/fix-note.ts`, `src/lib/feedback/tour-token.ts`.
 
-## Where the launcher sits
+## The feedback tab
 
-Nothing to configure for the common case. On load, on resize, after any scroll
-(including inner panels), on SPA navigation and on DOM changes (throttled to one
-pass a second) the launcher measures its candidate slots and takes the best:
+One shape, one place, on every site, at every width, for everybody: a slim tab
+flush with the right edge, vertically centred, 44 x 112px to hit, with a speech
+bubble and the word "Feedback". Code: `widget/launcher.ts` (what it does),
+`widget/placement.ts` (where it is), `tabCSS` in `widget/theme.ts` (how it looks).
 
-1. the configured corner (operator placement from boot; default bottom-right,
-   16px), climbing its edge up to 260px;
-2. the mirrored corner on the same edge, same band;
-3. the rest of each edge.
+It never looks at what is under it, so it is where you expect it. The price: a
+control of the page that sits at the very edge, half way up, is under it until
+the page marks it `data-fc-avoid` or the person drags the tab. Three things move
+it, strongest first:
 
-Each slot is hit-tested over the launcher plus a 12px gap and judged:
+1. **The person.** Drag it with a mouse, a pen or a finger to any height on
+   either edge; or focus it and use the arrow keys. Remembered per site in their
+   browser. *Reset position* in its menu takes it home.
+2. **The page**, with the attributes below.
+3. **The operator**, who chooses left or right on the project's Widget card.
 
-| verdict | what is under it | used |
-|---|---|---|
-| free | nothing of yours that matters (background, margin) | first one wins |
-| text | in-flow words — nothing to click, but someone is reading them | only if no slot is free |
-| surface | a corner of a control ≥ 25% of the viewport — a pannable map, a canvas, a card-sized link | only if no free or text slot |
-| layer | a fixed/sticky bar, a bottom sheet, an inner scroll panel (anything < 60% of the viewport) | only if nothing better |
-| blocked | any control a visitor could click — links, buttons, inputs, `[role=button]`, `[tabindex]`, iframes, `cursor:pointer` — or anything marked `data-fc-avoid` | never |
+It never rests in a bottom corner: the lowest 120px (plus the phone's home
+indicator) are kept clear, because that is where a site's own chat, its bars and
+the thumb are. A new window size and a change in the attributes below are the
+only times it looks again; scrolling, time and a new address never move it.
 
-**A corner holding the site's own floating button is the site's.** When a
-compact fixed control hugs the configured corner's edge within that 260px band
-(an Ask button, a chat bubble, a "Practise / Ask" pill — not a full-width tab
-bar or composer), the launcher does not climb above it: two assistants stacked
-read as one odd tower (substrata, 2026-10-17). It takes the mirrored corner if
-that has a free or text slot, and the edge tab otherwise. A side named by
-`data-fc-place` or chosen by the visitor is kept regardless.
+Its menu (long-press, right-click, or the menu key) has *Talk* for the owner,
+*Reset position* once it was moved, and *Hide on this site*.
 
-If every slot is blocked the launcher becomes the **edge tab** — a slim handle
-flush against its side edge, in the middle, or the nearest height that covers
-no control — until a corner clears. It used to hide instead, and from the
-outside that read as "sometimes it is there, sometimes not". The rule now: the
-launcher is on screen, as the corner button or the edge tab, unless someone
-switched it off (see *Hiding it*). Owners use the edge tab too when no clear
-space fits the whole pill.
+Until 2026-12-26 it was a corner button for visitors, a wide "Watching" pill with
+a microphone for owners and an edge tab on crowded pages, each placed by testing
+dozens of spots on each page. It looked different on every site, turned up in
+different places, and the tab could not be moved.
 
-The tab says what it is and is easy to hit: a speech bubble and the word
-"Feedback" set vertically (the owner's tab shows the live dot and "Watching" /
-"Paused" instead), named "Send feedback" for screen readers. The button is 44px
-wide, the touch minimum; the handle you see is its outer 32px, the surface
-ringed in the text colour, so one of the two clears 3:1 on a near-white page and
-on a near-black one in either mode. It was a 24px sliver marked only with the
-spiral until OrangeCat's UX audit (2026-11-12) found it the hardest control on
-the page to see or to tap (`scripts/test/widget-host-avoid-browser.ts`, 9-10).
-
-## The host contract — for what the heuristics cannot see
+## The host contract
 
 | attribute | where | effect |
 |---|---|---|
-| `data-fc-avoid` | any element | never overlap it (checked by rectangle too, so it works on `pointer-events:none` overlays) |
-| `data-fc-place="left"` / `"right"` | `<html>` or any rendered page region | keep the launcher on that side (it may still climb that edge) |
-| `data-fc-place="tab"` | `<html>` or any rendered page region | the edge tab instead of the corner button while that region is rendered — for pages whose corners are busy (Loki's Terminal and chat use it) |
-| `data-fc-place="hidden"` | `<html>` or any rendered page region | no launcher while that region is rendered — e.g. a checkout. The host's off switch: give people another way in (`Loki.report()`) |
-| `data-fc-place="host"` | the host's own launcher element | the host draws the launcher: no floating button while that element is rendered, and the owner's state counts as shown (watch mode adds no bar). The element calls `window.Loki.open()` and shows `window.Loki.status` (`{ owner, watching, unread }`, changes announced as a `loki:status` event on `window`). If the element is hidden — an immersive page drops the bar it sits in — the launcher comes back by itself. Loki's own top bar uses it; a `hidden` region still wins |
+| `data-fc-avoid` | any element | if it reaches the tab's edge, the tab moves up or down past it, as little as needed. Mark a bar or a control that must never be covered |
+| `data-fc-place="left"` / `"right"` | `<html>` or any rendered page region | the tab's side, unless the person moved it |
+| `data-fc-place="hidden"` | `<html>` or any rendered page region | no tab while that region is rendered, e.g. a checkout. The host's off switch: give people another way in (`Loki.report()`) |
+| `data-fc-place="host"` | the host's own button | the page draws the button: no tab while that element is rendered, and the owner's state counts as shown (watch mode adds no bar). The element calls `window.Loki.open()` and shows `window.Loki.status` (`{ owner, watching, unread }`, changes announced as a `loki:status` event on `window`). When the element is hidden, the tab comes back by itself. Loki's own top bar uses it; a `hidden` region still wins |
+| `data-fc-place="tab"` | anywhere | accepted, changes nothing: it asked for this shape when there were others |
 
 `<html>` sets the site default; a rendered region overrides it (the last one in
 document order wins). A region that is `display:none` or unmounted says nothing,
-so a route can carry its own directive and the launcher returns when it leaves.
+so a route can carry its own directive and the tab returns when it leaves.
 
-Legacy, still honoured: `data-fc-bottom="N"` on the script tag sets the base
-bottom offset. The operator's placement (corner, offsets, auto-avoid on/off) is
-set per token in Loki and served by `/api/widget-boot`; `autoAvoid: false`
-switches the measuring off but `data-fc-place` still applies.
+`data-fc-bottom` on the script tag, and the offsets and "step aside" stored with
+an operator's old corner, no longer do anything.
 
 ## Hiding it
 
@@ -414,15 +382,13 @@ switches the measuring off but `data-fc-place` still applies.
 |---|---|---|
 | the operator, everywhere | pause the token on the project's Widget card (seconds, no deploy) | un-pause |
 | the host, on a route | `data-fc-place="hidden"` (above) | route leaves |
-| a visitor, for themselves | **Hide this button on this site** at the foot of the panel, or long-press / right-click the launcher → *Hide on this site* | the toast's **Undo**; later, open any page with `#loki` at the end of the address |
-| anyone, to make it small without losing it | long-press / right-click the launcher → **Minimize**: the pill (its microphone and remark bubbles with it) folds into the slim edge tab, on the side and at the height they left it, still one tap from Loki and still showing the live dot and the unread count | long-press / right-click the tab → **Expand**. Remembered per site in their browser; a minimized launcher outranks every placement heuristic (`widget/launcher.ts`, `scripts/test/widget-host-avoid-browser.ts` 8d) |
+| a visitor, for themselves | **Hide this button on this site** at the foot of the panel, or long-press / right-click the tab → *Hide on this site* | the toast's **Undo**; later, open any page with `#loki` at the end of the address |
 | the host, as a switch for its people | `window.Loki.hide()` / `window.Loki.show()`, state in `window.Loki.hidden`, changes announced as a `loki:visibility` event on `window` (Loki's account menu: *Hide / Show feedback button*) | `Loki.show()` |
 
 A visitor's hide is remembered per site in their browser. It never disables
 the page's own API: `window.Loki.report()` / `ask()` still open the panel (and
 bring the launcher back), and `window.Loki.show()` restores it — so a host's own
-"Report" link keeps working for someone who hid the button. Visitors can also
-move it to another corner from the same long-press / right-click menu.
+"Report" link keeps working for someone who hid the button.
 
 ## Tests
 
@@ -434,9 +400,14 @@ move it to another corner from the same long-press / right-click menu.
   (untrusted input), the thread as model history.
 - `scripts/test/widget-advise.ts` — the advisor prompt, answer/changes split,
   and the widget↔route caps.
-- `scripts/test/widget-placement.ts` — the pure slot order and chooser.
-- `scripts/test/widget-host-avoid-browser.ts` — real Chromium fixtures (bottom
-  sheet under the launcher, composer Send, a host Ask button, map + sheet,
-  `data-fc-avoid`, `data-fc-place` (left, tab, hidden), late-mounted sheet, a
-  wall of controls → edge tab, and the `Loki.hide()`/`show()` switch).
-  Mutation-proven against the pre-fix bundle: `WIDGET_JS=<old bundle>` fails 7.
+- `scripts/test/widget-placement.ts` — the band, the marked stretches, the arrow
+  keys, the side and the `data-fc-place` rules, without a browser.
+- `scripts/test/widget-tab-browser.ts` — one place and size for visitor and owner
+  on two different pages at 390 and 1440px; mouse, finger and keyboard moves,
+  remembered; never in a bottom corner; the menu; old saved positions.
+  `TAB_SHOTS=<folder>` writes pictures.
+- `scripts/test/widget-host-avoid-browser.ts` — pages earlier buttons were wrong
+  on (bottom sheet, composer Send, a site's own Ask button, a wall of controls)
+  keep their clicks, and the host contract above.
+- `scripts/test/widget-launcher-talk-browser.ts` — what the owner's tab adds: the
+  dot, the count, Talk, the remark over clear space.

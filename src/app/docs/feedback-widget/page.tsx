@@ -67,43 +67,48 @@ export default function FeedbackWidgetDocsPage() {
       <section id="placement">
         <h2>3. Where the button sits</h2>
         <p>
-          Nothing to set up in the usual case. The button looks for a free corner each time the page
-          loads, scrolls or changes, and stays off anything a visitor could click: your links,
-          buttons, form fields, chat bubbles and bottom bars. If every corner is taken, it becomes a
-          slim tab on the side edge until a corner clears, so it is never missing.
+          On every site it is the same slim tab with the word Feedback, in the middle of the right
+          edge of the page. You see it where your visitors see it; yours also has a dot that says
+          whether Loki is watching, and a count of what is new. It stays out of the bottom corners,
+          where a site&apos;s own chat usually is.
         </p>
-        <p>For the cases it cannot see, mark your page:</p>
+        <p>
+          <strong>Anyone can move it.</strong> Drag it up, down or to the other edge, with a mouse
+          or a finger, or select it with the keyboard and use the arrow keys. It stays there for
+          that person on that site. Press and hold it, or right-click, for <em>Reset position</em>{" "}
+          and <em>Hide on this site</em>. On your own site you can also start <em>Talk</em> there.
+        </p>
+        <p>
+          To put it on the left edge for everybody, choose the side on the project&apos;s Widget
+          card. Your page can also say what it needs:
+        </p>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <code>data-fc-avoid</code> on any element. The button never covers it.
+            <code>data-fc-avoid</code> on a bar or a button at the edge of the page. The tab moves
+            up or down past it.
           </li>
           <li>
             <code>data-fc-place=&quot;left&quot;</code> or <code>&quot;right&quot;</code> on{" "}
-            <code>&lt;html&gt;</code> or on part of a page, to keep the button on that side.
+            <code>&lt;html&gt;</code> or on part of a page, to choose the edge.
           </li>
           <li>
-            <code>data-fc-place=&quot;tab&quot;</code>: show the slim edge tab instead of the corner
-            button while that part of the page is showing, for pages whose corners are busy (a
-            terminal, a chat composer).
-          </li>
-          <li>
-            <code>data-fc-place=&quot;hidden&quot;</code>: no button while that part of the page is
+            <code>data-fc-place=&quot;hidden&quot;</code>: no tab while that part of the page is
             showing, for example on a checkout. Give people another way in there:{" "}
             <code>Loki.report()</code> from your own link opens the panel.
           </li>
         </ul>
         <p>
-          The older <code>data-fc-bottom=&quot;88&quot;</code> on the script line still works and
-          lifts the button by that many pixels.
+          <code>data-fc-place=&quot;tab&quot;</code> and <code>data-fc-bottom</code> from older
+          instructions can stay in your page. They no longer change anything.
         </p>
       </section>
 
       <section id="what-visitors-get">
         <h2>4. What visitors get</h2>
         <p>
-          A small button on every page. Opening it, the visitor picks what they mean:{" "}
-          <em>Element</em> (they click the exact thing that is wrong, and the widget notes which
-          one), <em>This page</em>, or <em>Whole site</em>: writes what should be better, can add a
+          A small tab on every page. Opening it, the visitor picks what they mean: <em>Element</em>{" "}
+          (they click the exact thing that is wrong, and the widget notes which one),{" "}
+          <em>This page</em>, or <em>Whole site</em>: writes what should be better, can add a
           picture (it is shrunk in their browser, so a phone photo never uploads megabytes), and can
           leave a name or email. The widget is sealed off from your page, so your styles and its
           styles cannot interfere.

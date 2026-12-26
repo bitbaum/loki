@@ -5,9 +5,8 @@
  * a comment that gave two reasons. Both were checked, and neither holds:
  *
  *   "the widget FAB would collide with the app shell's mobile nav"
- *      — true when written. The widget now measures every candidate slot
- *        and never sits on a host control (the desktop Loki FAB, the mobile
- *        nav, any bottom sheet) at any width. See widget/README.md.
+ *      — true when written. The feedback tab now sits on the side edge,
+ *        off the mobile nav and the bottom corners. See widget/README.md.
  *
  *   "in-app feedback already has Loki"
  *      — not true. `insertSiteFeedback` has exactly one caller, the widget's
@@ -32,11 +31,9 @@ export const FEEDBACK_WIDGET_EXCLUDED_PREFIXES = [
   // (/terminal and /loki are NOT here. Both used to be — a floating button over
   // live PTY output, or on top of the full-width composer at 390px — and both
   // exclusions left the most-used pages with no visible way to report
-  // anything (bitbaum/loki#1037). They now carry data-fc-place="tab": the
-  // launcher is the slim edge tab there, off the corners those pages use.
-  // The rule a person can predict: the launcher is on every page past sign-in,
-  // as a corner button or an edge tab, unless they switched it off themselves
-  // (account menu → Hide the spiral (feedback) from the top bar).)
+  // anything (bitbaum/loki#1037). The feedback tab sits on the side edge, off
+  // the corners those pages use. The rule a person can predict: it is on every
+  // page past sign-in, unless they switched it off themselves (account menu → Hide the spiral (feedback) from the top bar).)
   //
   // Not in the product yet. Feedback here would be about the door, not the
   // room, and an anonymous FAB on a credential form is the wrong invitation.

@@ -12,6 +12,7 @@
  * (theme-mode.ts), so the panel follows Loki's mode without rebuilding a
  * single rule, and no variable is ever left undefined to fall back on.
  */
+import { TAB_HEIGHT, TAB_WIDTH } from "./placement";
 
 export type WidgetTheme = {
   accent: string;
@@ -147,58 +148,66 @@ export function spiralCSS(theme: Pick<WidgetTheme, "accent" | "textMuted">): str
 }
 
 /**
- * The edge tab: the launcher's second shape (launcher.ts, placeTab). Its own
- * function so the reasoning stays next to the rules it explains.
+ * The feedback tab (launcher.ts): one shape for everybody, on every site.
+ *
+ * - The BUTTON is 44px wide, the touch minimum; its inner 12px is transparent,
+ *   and the handle you see (::after) is the outer 32px. It is never faded: a
+ *   button that is sometimes see-through reads as broken.
+ * - The handle is the surface ringed in the text colour. One of the two is
+ *   always light and the other dark, so the tab clears 3:1 on a near-white page
+ *   and on a near-black one alike.
+ * - Its size is fixed (placement.ts), whoever looks and whatever font loads.
+ * - The owner's dot is filled and beats while Loki watches, and is an empty
+ *   ring when paused: two shapes, not two colours.
  */
-function edgeTabCSS(theme: WidgetTheme, rs: string): string {
+function tabCSS(theme: WidgetTheme, ink: string, radius: string): string {
   return `
-/* The edge tab: the launcher's second shape (launcher.ts, placeTab). A slim
-   handle flush against the side edge for pages whose corners are busy — the
-   Terminal, a composer, a wall of controls. Same button, same click, same
-   long-press menu; only the shape changes, so it is never "missing". Wins over
-   the narrow-viewport and owner rules above by specificity, not order.
-
-   It says what it is and it can be hit (OrangeCat's UX audit, 2026-11-12: a
-   24px black sliver marked only with the spiral was the hardest control on a
-   near-black page to see or to tap). So:
-   - the BUTTON is 44px wide, the touch minimum; its inner 12px is transparent
-     padding, and the handle you see (::after) is the outer 32px;
-   - the handle is the surface ringed in the text colour. One of the two is
-     always light and the other dark, in either mode, so the tab clears 3:1
-     on a near-white page and on a near-black one alike;
-   - a visitor sees a speech bubble and the word "Feedback", set vertically;
-     the owner sees their live dot, the mark and "Watching" / "Paused".
-   Still a tab on the edge, never the round floating launcher it replaced. */
-.fab.tab, .fab.tab.owner {
-  width: 44px; height: auto; min-height: 64px; padding: 12px 0 12px 12px; gap: 8px;
-  flex-direction: column; justify-content: center;
-  background: transparent; border: 0; border-radius: 0; box-shadow: none;
-  color: ${theme.text}; opacity: 1; transform: none; pointer-events: auto;
+.fab {
+  position: fixed; right: 0; z-index: 2147483000;
+  width: ${TAB_WIDTH}px; height: ${TAB_HEIGHT}px; padding: 0 0 0 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: ${theme.text}; transition: top .2s ease;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.fab.tab.on-left { padding: 12px 12px 12px 0; }
-.fab.tab::after {
+.fab.on-left { padding: 0 12px 0 0; }
+.fab::after {
   content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 12px; right: 0;
   background: ${theme.surface}; border: 2px solid ${theme.text}; border-right: 0;
-  border-radius: ${rs} 0 0 ${rs}; box-shadow: 0 1px 2px rgba(0,0,0,.4);
+  border-radius: ${radius} 0 0 ${radius}; box-shadow: 0 1px 2px rgba(0,0,0,.4);
 }
-.fab.tab.on-left::after { left: 0; right: 12px; border-right: 2px solid ${theme.text}; border-left: 0; border-radius: 0 ${rs} ${rs} 0; }
-.fab.tab:hover, .fab.tab:focus-visible { opacity: 1; transform: none; box-shadow: none; }
-.fab.tab:hover::after, .fab.tab:focus-visible::after { background: ${theme.surfaceRaised}; }
-.fab.tab .fab-icon, .fab.tab .fab-badge, .fab.tab::before, .fab.tab .dot.spiral { display: none; }
-.fab.tab .fab-tabicon { display: block; width: 16px; height: 16px; flex: none; }
-.fab.tab .fab-tabicon svg { width: 16px; height: 16px; display: block; }
-.fab.tab .fab-label {
-  display: block; writing-mode: vertical-rl; transform: rotate(180deg);
-  font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; color: ${theme.text};
+.fab.on-left::after {
+  left: 0; right: 12px; border-right: 2px solid ${theme.text}; border-left: 0;
+  border-radius: 0 ${radius} ${radius} 0;
 }
-/* The owner's tab still says whether Loki is watching — the same live dot as
-   the corner button, above the mark — and is not faded: it is their status,
-   in every shape (2026-10-18: the tab read as "a different widget"). */
-.fab.tab.owner .fab-tabicon { display: none; }
-.fab.tab.owner::before, .fab.tab.owner .dot.spiral { display: block; }
-.fab.tab.owner .dot.spiral { display: inline-flex; width: 14px; height: 14px; }
-.fab.tab.owner .fab-badge { display: block; top: 2px; right: 2px; min-width: 16px; padding: 0 2px; font-size: 10px; }
-.fab.tab.owner.on-left .fab-badge { right: 14px; }
+.fab:hover::after, .fab:focus-visible::after { background: ${theme.surfaceRaised}; }
+.fab.dragging { cursor: grabbing; transition: none; }
+.fab-icon { position: relative; flex: none; width: 16px; height: 16px; }
+.fab-icon svg { width: 16px; height: 16px; display: block; }
+.fab-label {
+  writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap;
+  font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em;
+}
+.fab.owner .fab-icon::after {
+  content: ""; position: absolute; top: -5px; right: -6px; width: 8px; height: 8px; border-radius: 50%;
+  background: ${theme.surface}; border: 2px solid ${theme.textSecondary}; box-shadow: 0 0 0 2px ${theme.surface};
+}
+.fab.watching .fab-icon::after { background: ${theme.success}; border-color: ${theme.success}; animation: fabbeat 2.4s ease-in-out infinite; }
+@keyframes fabbeat { 50% { transform: scale(.7); } }
+.fab-badge {
+  position: absolute; top: -8px; left: 4px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: ${theme.accent}; color: ${ink};
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+.fab.on-left .fab-badge { left: auto; right: 4px; }
+.fab-bubble {
+  position: fixed; z-index: 2147483000; max-width: min(300px, calc(100vw - ${TAB_WIDTH + 24}px));
+  display: flex; align-items: flex-start; gap: 8px; padding: 10px 10px 10px 12px;
+  background: ${theme.surface}; color: ${theme.text}; font-size: 12px; line-height: 1.45;
+  border: 1px solid ${theme.accent}; border-radius: ${radius}; box-shadow: 0 8px 32px rgba(0,0,0,.45);
+}
+.fab-bubble-text { min-width: 0; text-align: left; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.fab-bubble-x { flex: none; color: ${theme.textSecondary}; font-size: 11px; min-width: 44px; min-height: 44px; margin: -10px -10px -10px 0; }
+@media (prefers-reduced-motion: reduce) { .fab { transition: none; } .fab.watching .fab-icon::after { animation: none; } }
 `;
 }
 
@@ -224,89 +233,7 @@ ${spiralCSS(theme)}
    token's clothes. Every colour interpolates from the boot theme, like the
    rest of this file. */
 
-/* ---- launcher: a Loki pill, not an orange circle ----
-   QUIET UNTIL WANTED. This sits on every client's site, in the corner of every
-   page, forever. At full weight it competes with the page it is there to
-   improve — on Diplodoctor it read as the most saturated thing on screen.
-   So at rest it is small, translucent and shadowless: present enough to find,
-   faint enough to forget. Hover or keyboard focus brings it to full weight
-   with its label. (No "open" state: the launcher is display:none while the
-   panel is up — see the rect guard below — so a rule for it would be dead.)
-   The label is hidden at rest, not removed, so the accessible name never
-   changes. */
-.fab {
-  position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
-  display: inline-flex; align-items: center; gap: 9px;
-  height: 40px; padding: 0 14px 0 12px; border-radius: 999px;
-  background: ${theme.surface}; color: ${theme.text};
-  border: 1px solid ${theme.borderDark};
-  font-size: 13px; font-weight: 500; letter-spacing: -.01em;
-  transition: transform .15s ease, opacity .2s ease, border-color .15s ease, box-shadow .2s ease, left .2s ease, top .2s ease;
-  /* Small, but THERE. At 38% opacity and 85% size with a generic pencil it
-     read as nothing at all: the owner, signed out on their own phone, looked
-     at their site and said the widget was gone (2026-10-15) — and without
-     the launcher there is no way to the sign-in that brings it back. Loki's
-     own mark, at full strength, one hairline and a soft lift off the page. */
-  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.12);
-}
-.fab .fab-label { display: none; }
-.fab { touch-action: none; user-select: none; } .fab.dragging { cursor: grabbing; transition: none; } /* drag (launcher.ts): no page scroll under the finger */
-.fab:hover, .fab:focus-visible {
-  opacity: 1;
-  transform: scale(1) translateY(-1px);
-  border-color: ${theme.textSecondary};
-  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
-}
-.fab:hover .fab-label, .fab:focus-visible .fab-label { display: inline; }
-@media (prefers-reduced-motion: reduce) { .fab { transition: opacity .2s ease; transform: none; } .fab:hover, .fab:focus-visible { transform: none; } }
-.fab .fab-icon, .fab .fab-tabicon { display: none; width: 18px; height: 18px; }
-.fab .fab-icon svg { width: 18px; height: 18px; display: block; }
-@media (max-width: 480px) {
-  /* Narrow viewports: content spans the full width, so collapse to an icon.
-     It never fades or goes untappable while the page scrolls: a launcher at
-     30% that ignored taps read as "sometimes transparent, sometimes broken"
-     (G, 2026-10-22). Always solid, always tappable. */
-  .fab { width: 44px; height: 44px; padding: 0; right: 12px; bottom: 12px; justify-content: center; }
-  .fab .fab-label, .fab .fab-icon { display: none; }
-  .fab .dot.spiral { width: 18px; height: 18px; }
-}
-
-/* The owner's launcher is the status of Loki on their site, in a word at
-   every width: "● Watching" with a live dot, or "Paused". One button, one tap
-   opens Loki (the "Point" half beside it read as the button, 2026-10-17).
-   "Quiet until wanted" is for strangers on a client's site, not its owner. */
-.fab.owner { opacity: 1; transform: none; height: 44px; padding: 0 16px 0 14px; box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35); }
-.fab.owner .fab-label { display: inline; }
-.fab.watching { border-color: ${theme.success}; }
-.fab.owner::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; background: ${theme.textMuted}; }
-.fab.watching::before { background: ${theme.success}; animation: fcpulse 1.6s ease-in-out infinite; }
-.fab.watching .fab-label { color: ${theme.text}; } .fab.paused .fab-label { color: ${theme.textSecondary}; }
-/* The microphone INSIDE the owner's pill (quick-talk.ts): the pill widens to hold it, the button is drawn over that room — 44px to hit, a 36px circle to see. */
-.fab.owner.with-talk { padding-right: 52px; }
-.fab-talk { position: fixed; z-index: 2147483001; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 4px solid transparent; background: ${theme.surfaceRaised}; background-clip: padding-box; color: ${theme.text}; cursor: pointer; touch-action: none; user-select: none; }
-.fab-talk:hover, .fab-talk:focus-visible { background: ${theme.border}; } .fab-talk svg { width: 18px; height: 18px; display: block; }
-.fab-badge {
-  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 999px; background: ${theme.accent}; color: ${ink};
-  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
-}
-.fab-bubble {
-  position: fixed; z-index: 2147483000; max-width: min(300px, calc(100vw - 32px));
-  display: flex; align-items: flex-start; gap: 8px; padding: 10px 10px 10px 12px; cursor: pointer;
-  background: ${theme.surface}; color: ${theme.text}; font-size: 12px; line-height: 1.45;
-  border: 1px solid ${theme.accent}; border-radius: ${rs}; box-shadow: 0 8px 32px rgba(0,0,0,.45);
-}
-.fab-bubble-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.fab-bubble-x { flex: none; color: ${theme.textSecondary}; font-size: 11px; min-width: 44px; min-height: 44px; margin: -10px -10px -10px 0; }
-@media (max-width: 480px) {
-  /* Phone: the word stays — it is the whole point — at the phone's 44px. */
-  .fab.owner { width: auto; height: 44px; padding: 0 14px 0 12px; gap: 8px; }
-  .fab.owner .fab-label { display: inline; }
-  .fab.owner .fab-icon { display: none; }
-}
-@media (prefers-reduced-motion: reduce) { .fab.watching::before { animation: none; } }
-
-${edgeTabCSS(theme, rs)}
+${tabCSS(theme, ink, rs)}
 /* No backdrop beside a corner card: the panel says "use your site as usual",
    so the site stays bright and clickable next to it (2026-10-15: the owner's
    site sat greyed out behind a panel inviting them to use it). Close is ✕ or
@@ -565,7 +492,7 @@ input { margin-bottom: 10px; }
 .fabmenu-item { display: block; width: 100%; text-align: left; font-size: 13px; color: ${theme.text}; padding: 9px 10px; border-radius: ${rc}; }
 .fabmenu-item:hover { background: ${theme.surfaceSubtle}; }
 /* A menu is only reachable by long-press on touch, so its rows must clear the
-   44px target guideline even though the launcher itself is smaller. */
+   44px target guideline. */
 @media (pointer: coarse) { .fabmenu-item { padding: 13px 12px; } }
 /* ---- voice ---- */
 .mic.rec { border-color: ${theme.accent}; color: ${theme.text}; background: ${theme.accentMuted}; }

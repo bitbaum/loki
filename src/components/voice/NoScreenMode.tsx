@@ -399,9 +399,8 @@ export function NoScreenMode({
   const busy =
     voice.phase === "starting" || voice.phase === "transcribing" || voice.phase === "thinking";
   return (
-    // data-fc-place="tab": the feedback launcher's corner is where End is,
-    // and its "Watching" pill sat on top of it (owner, 2026-10-20). Here it
-    // is the slim handle on the side edge instead, still one tap away.
+    // data-fc-place="tab": the feedback tab stays on screen here, on the side
+    // edge, clear of End at the bottom (owner, 2026-10-20).
     <div className="ui-voice" data-fc-place="tab">
       <h2 className="ui-voice-title">Voice</h2>
       {/* Scrolls rather than pushing End off a short screen when the

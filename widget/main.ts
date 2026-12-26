@@ -28,7 +28,7 @@ import { forgetOwnerPass, takeOwnerDenied, takeOwnerPass } from "./owner-pass";
 import { forgetMemberPass, takeMemberPass } from "./member-pass";
 import { startTourFromFragment } from "./tour";
 import type { ReportDiagnostics } from "./report-payload";
-import { DEFAULT_PLACEMENT, normalizePlacement, type Placement } from "./placement";
+import { sideOf, type Side } from "./placement";
 import {
   buildDocCSS,
   buildShadowCSS,
@@ -40,20 +40,17 @@ import {
 } from "./theme";
 import { createThemeMode } from "./theme-mode";
 import { createBrowseVoice } from "./browse-voice";
-import { createQuickTalk } from "./quick-talk";
 import { isVoiceSupported } from "./voice";
 import { h, spiralMark } from "./dom";
 import { createThoughtsView } from "./thoughts-view";
 import { attachSheet } from "./sheet";
 import {
-  isHiddenByVisitor,
-  readHiddenMarker,
+  readHidden,
   STATUS_EVENT,
   VISIBILITY_EVENT,
   type LauncherStatus,
-  readVisitorPlacement,
   restoreRequested,
-  writeVisitorPlacement,
+  writeHidden,
 } from "./visitor-placement";
 import { createLauncher } from "./launcher";
 import { createPicker } from "./picker";
@@ -152,11 +149,6 @@ interface LokiApi {
   // in Loki, or returning with it: the panel stays the ordinary one, and
   // their notes are filed as theirs (member-pass.ts).
   let memberPass = takeMemberPass(token);
-  // Legacy escape hatch, kept working: px from the bottom edge, set in the
-  // customer's own HTML. Superseded by the placement served from boot, which an
-  // operator can change without touching their site — but an explicitly set
-  // attribute still wins (see boot()).
-  const bottomOffset = parseInt(script?.getAttribute("data-fc-bottom") ?? "", 10);
   // Modes are captured with the script tag (async scripts lose currentScript later).
   // No attribute means the default pair, Request a change + Ask Loki — both are
   // about improving THIS site. Chat stays opt-in: it is a studio front desk, and
@@ -168,11 +160,10 @@ interface LokiApi {
   const useKitChat = script?.getAttribute("data-fc-chat") === "kit";
   const scriptNonce = script?.nonce || undefined;
 
-  /** Filled by boot() before mount(); the launcher never paints without it. */
-  let placement: Placement = { ...DEFAULT_PLACEMENT };
-  /** Where the visitor dragged/parked it, if they did. Their choice outranks
-   *  both the operator's and the auto-avoid, and only for them. */
-  let visitorOverride: Placement | null = readVisitorPlacement(token);
+  /** The operator's side, filled by boot() before mount(). */
+  let side: Side = "right";
+  /** This person switched the tab off on this site. */
+  let hidden = readHidden(token);
   // One widget per page, however many tags a site ends up with (a snippet in
   // the template AND one from a tag manager rendered two launchers). Boot is
   // async, so the host element alone cannot say "someone is already coming";
@@ -219,15 +210,13 @@ interface LokiApi {
   /** Set by mount(): hide a launcher that is on screen, toast optional. */
   let liveHide: ((opts: { toast: boolean }) => void) | null = null;
   const announceVisibility = () =>
-    window.dispatchEvent(
-      new CustomEvent(VISIBILITY_EVENT, { detail: { hidden: isHiddenByVisitor(visitorOverride) } }),
-    );
+    window.dispatchEvent(new CustomEvent(VISIBILITY_EVENT, { detail: { hidden } }));
   /** Show a widget the visitor had hidden, because something asked for it —
    *  mounting it first if it was hidden before this page loaded. */
   const unhide = () => {
-    if (!isHiddenByVisitor(visitorOverride)) return;
-    visitorOverride = null;
-    writeVisitorPlacement(token, null);
+    if (!hidden) return;
+    hidden = false;
+    writeHidden(token, false);
     if (liveShow) liveShow();
     else if (bootedThemes && !mounted) mountWhenReady(bootedThemes);
     announceVisibility();
@@ -235,11 +224,11 @@ interface LokiApi {
   /** The host's switch: same stored choice as the menu's "Hide on this site",
    *  without the toast (the host's own control already shows the state). */
   const hide = () => {
-    if (isHiddenByVisitor(visitorOverride)) return;
+    if (hidden) return;
     if (liveHide) liveHide({ toast: false });
     else {
-      visitorOverride = readHiddenMarker();
-      writeVisitorPlacement(token, { hidden: true });
+      hidden = true;
+      writeHidden(token, true);
       announceVisibility();
     }
   };
@@ -258,7 +247,7 @@ interface LokiApi {
     show: unhide,
     hide,
     get hidden() {
-      return isHiddenByVisitor(visitorOverride);
+      return hidden;
     },
     open() {
       api.report();
@@ -278,8 +267,8 @@ interface LokiApi {
   // `#loki`, gets the launcher back even if this browser hid it earlier. Without
   // this, "Hide on this site" was permanent: nothing on the page could undo it.
   if (ownerState.arrived || ownerDenied || restoreRequested()) {
-    visitorOverride = null;
-    writeVisitorPlacement(token, null);
+    hidden = false;
+    writeHidden(token, false);
   }
 
   // Typing #loki onto a page that is already open is a hash change, not a load.
@@ -321,17 +310,17 @@ interface LokiApi {
       root,
       host,
       token,
-      getPlacement: () => placement,
-      getVisitorOverride: () => visitorOverride,
-      setVisitorOverride: (value) => {
-        visitorOverride = value;
-      },
+      side,
       onOpen: openPanel,
       onHide: () => hideForVisitor(),
+      talk: {
+        offered: () => !!ownerPass && isVoiceSupported(),
+        start: startTalk,
+      },
     });
-    const fab = launcher.fab;
-    /** The launcher's resting display: none while the visitor has it hidden. */
-    const fabRest = () => (isHiddenByVisitor(visitorOverride) ? "none" : "");
+    /** Away while the panel is open, while recording, and once hidden. */
+    const syncLauncher = () =>
+      launcher.setShown(!hidden && !panel.isConnected && !browseVoice?.active());
 
     // ---- hiding, and getting it back ----
     //
@@ -343,9 +332,9 @@ interface LokiApi {
     let toast: HTMLElement | null = null;
     function hideForVisitor({ toast: withToast = true }: { toast?: boolean } = {}) {
       if (panel.isConnected) closePanel();
-      visitorOverride = readHiddenMarker();
-      writeVisitorPlacement(token, { hidden: true });
-      fab.style.display = "none";
+      hidden = true;
+      writeHidden(token, true);
+      syncLauncher();
       toast?.remove();
       toast = withToast ? showHideToast(root, () => api.show()) : null;
       announceVisibility();
@@ -353,8 +342,7 @@ interface LokiApi {
     liveHide = hideForVisitor;
     liveShow = () => {
       toast?.remove();
-      if (!panel.isConnected) fab.style.display = "";
-      launcher.reposition();
+      syncLauncher();
     };
 
     // The widget watching ITSELF (self-watch.ts) — the owner's, like Watch.
@@ -446,7 +434,6 @@ interface LokiApi {
       // The owner's launcher carries the same state as this header.
       launcher.setOwnerStatus(ownerPass ? { watching: on, unread } : null);
       announceStatus({ owner: !!ownerPass, watching: !!ownerPass && on, unread });
-      quickTalk?.sync();
       conversation?.refresh();
     }
     /** What Loki said while the panel was closed — the launcher's badge. */
@@ -467,8 +454,7 @@ interface LokiApi {
     madeWith.rel = "noopener";
 
     let browseVoice: ReturnType<typeof createBrowseVoice> | null = null;
-    let quickTalk: ReturnType<typeof createQuickTalk> | null = null;
-    /** Talk while you scroll — from the panel's Talk or beside the launcher. */
+    /** Talk while you scroll — from the panel's Talk or the tab's menu. */
     function startTalk() {
       if (conversation.hasDraft()) {
         if (!panel.isConnected) openPanel();
@@ -540,9 +526,9 @@ interface LokiApi {
     function openPanel() {
       unread = 0;
       changes.start();
-      fab.style.display = "none";
       hdrPage.textContent = pageLabel(document.title, location.pathname);
       root.append(backdrop, panel);
+      syncLauncher();
       syncWatch();
       // Opening is to see what is new: land on the newest message.
       conversation.refresh(true);
@@ -575,7 +561,7 @@ interface LokiApi {
       sheet.reset();
       root.removeEventListener("keydown", onKeydown as EventListener);
       document.removeEventListener("keydown", onDocumentKeydown);
-      fab.style.display = browseVoice?.active() ? "none" : fabRest();
+      syncLauncher();
     }
 
     function onKeydown(e: KeyboardEvent) {
@@ -617,11 +603,11 @@ interface LokiApi {
             closePanel();
           }
           if (!panel.isConnected) {
-            fab.style.display = fabRest();
             root.removeEventListener("keydown", onKeydown as EventListener);
             document.removeEventListener("keydown", onDocumentKeydown);
           }
         }
+        syncLauncher();
         syncWatch();
       },
       onTranscript: (text, capture, moments, spokenMs) => {
@@ -634,15 +620,6 @@ interface LokiApi {
         conversation.say(message);
       },
     });
-
-    if (isVoiceSupported())
-      quickTalk = createQuickTalk({
-        root,
-        fab,
-        launcher,
-        wanted: () => !!ownerPass && !panel.isConnected && !browseVoice?.active(),
-        onTalk: startTalk,
-      });
 
     // Programmatic entry point: the host's own "Report" control opens the
     // send confirmation prefilled, with whatever the host attached.
@@ -758,14 +735,8 @@ interface LokiApi {
         w.__lokiWidgetBooting = false;
         return;
       }
-      // Placement arrives with the render verdict, so the launcher paints once
-      // in its final corner instead of appearing bottom-right and jumping.
-      placement = normalizePlacement(body.placement);
-      // The legacy data-fc-bottom attribute still wins where a customer set it:
-      // their HTML is an explicit instruction from someone who looked at the
-      // page, and silently overriding it would move a launcher they had already
-      // positioned by hand.
-      if (Number.isFinite(bottomOffset)) placement.offsetY = bottomOffset;
+      // The side arrives with the render verdict, so the tab paints once.
+      side = sideOf(body.placement);
       bootedThemes = themes;
       // A report()/ask() made before boot finished is an explicit request.
       if (pendingReport || pendingAsk !== null) unhide();
@@ -773,7 +744,7 @@ interface LokiApi {
       // Checked after boot so a revoked token still short-circuits first — the
       // operator's kill switch outranks the preference. The API stays usable:
       // report()/ask()/show() from the host page bring the widget back.
-      if (isHiddenByVisitor(visitorOverride)) {
+      if (hidden) {
         markReady();
         w.__lokiWidgetBooting = false;
         return;

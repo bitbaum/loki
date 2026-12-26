@@ -16,8 +16,8 @@ inbox. Hardening learned from the cutover: the OPTIONS preflight reflects
 window.fetch and stamp extra headers (revampit stamped x-csrf-token) onto the
 widget's cross-origin POST — a hardcoded allowlist silently drops submissions.
 The per-token Origin allowlist in POST remains the security boundary. Where the
-launcher sits, how it avoids host UI, and the host contract (`data-fc-avoid`,
-`data-fc-place`, legacy `data-fc-bottom`) are documented once, in
+feedback tab sits, how a person moves it, and the host contract
+(`data-fc-avoid`, `data-fc-place`) are documented once, in
 [`widget/README.md`](../../widget/README.md).
 
 ## Voice review while browsing
@@ -31,8 +31,8 @@ with Loki's read of it (`widget/walk-read.ts`, `/api/widget/understand`):
 a list of what was asked, one change or question per line with where it
 applies, and the asides left out, with the words as spoken one tap away. Each
 change is saved as its own note with only its moments. The owner can also
-start talking from the microphone inside their launcher pill without opening the
-panel (`widget/quick-talk.ts`). A question leads with **Ask Loki**, about the whole walk;
+start talking from **Talk** in the feedback tab's own menu without opening the
+panel. A question leads with **Ask Loki**, about the whole walk;
 a change is sent — a visitor as **Save feedback**, the owner or an editor as
 **Save** (held out of automatic work) or **Fix it now**. A site-wide finding
 (the page's language) is said on the first page of a visit only. The receipt remains in the
@@ -528,12 +528,10 @@ matters):
   waiting behind another reads **In line**, not "Starting"
   (`owner-view.ts`). Watch waits 1.5 s after each tap on a button or link for
   the page to change, ask the server or navigate, notes which, and says at
-  once when nothing visibly happened. **Point** is the other half of the
-  owner's launcher — there whether Loki watches or is paused — and points at
+  once when nothing visibly happened. **Point** (now **Point to area** in the composer) points at
   something on the page, or marks **This screen** (the blocks in the
   viewport, `picker.ts visibleBlocks`), opening the panel with it attached.
-  The owner's launcher is never hidden by the avoid pass and never fades on
-  scroll, so the top bar appears only for `data-fc-place="hidden"` (2026-10-10:
+  The owner's tab is on every page and never fades, so the top bar appears only for `data-fc-place="hidden"` (2026-10-10:
   the bar and the launcher taking turns on a phone read as two competing
   tools). On a phone the panel is a sheet: drag up for full screen, down to
   peek, further to close (`widget/sheet.ts`).

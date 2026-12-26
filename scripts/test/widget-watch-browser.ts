@@ -193,9 +193,6 @@ async function main() {
         const bar = r.querySelector(".watch-pill") as HTMLElement;
         const bubble = r.querySelector(".fab-bubble") as HTMLElement;
         return {
-          // The words, not the pixels: on a phone the owner's label is hidden
-          // (it covered the page) and the accessible name carries it.
-          label: (fab.querySelector(".fab-label")?.textContent ?? "").replace(/\s+/g, " ").trim(),
           name: fab.getAttribute("aria-label") ?? "",
           watching: fab.classList.contains("watching"),
           badge: (r.querySelector(".fab-badge") as HTMLElement).innerText,
@@ -217,10 +214,7 @@ async function main() {
         };
       });
     let st = await state();
-    ok(
-      st.label === "Watching" && st.watching && st.name.includes("watching"),
-      `the owner's launcher says so (${st.label})`,
-    );
+    ok(st.watching && st.name.includes("watching"), `the owner's launcher says so (${st.name})`);
     ok(!st.bar, "with the launcher showing it, the top bar stays off the site");
     await s.p.click("#find");
     await s.p.waitForTimeout(600);
@@ -645,13 +639,13 @@ async function main() {
         const bar = r.querySelector(".watch-pill") as HTMLElement;
         return {
           fab: getComputedStyle(fab).visibility !== "hidden" && fab.style.display !== "none",
-          label: (r.querySelector(".fab-label") as HTMLElement).innerText.trim(),
-          halves: r.querySelectorAll(".fab-point").length,
+          name: fab.getAttribute("aria-label") ?? "",
+          watching: fab.classList.contains("watching"),
           bar: getComputedStyle(bar).display !== "none",
         };
       });
     let st = await state();
-    ok(st.fab && st.halves === 0 && st.label === "Watching", "one launcher, and it says Watching");
+    ok(st.fab && st.watching && /watching/.test(st.name), "one launcher, and it says watching");
     // Paused (the status line's Pause): still one launcher, and it says so.
     await s.p.evaluate(() => {
       const r = document.getElementById("loki-feedback-host")!.shadowRoot!;
@@ -663,9 +657,12 @@ async function main() {
     });
     await s.p.keyboard.press("Escape");
     st = await state();
-    ok(st.fab && st.label === "Paused", `paused, the same launcher says Paused (${st.label})`);
-    // A page that blocks every corner: both launchers become an edge handle
-    // (host-avoid test); the owner's stays reachable, with no second bar.
+    ok(
+      st.fab && !st.watching && /paused/.test(st.name),
+      `paused, the same launcher says so (${st.name})`,
+    );
+    // A page that is all controls: the tab stays where it is, with no second
+    // bar.
     await s.p.evaluate(() => {
       const wall = document.createElement("div");
       wall.id = "wall";
@@ -679,7 +676,7 @@ async function main() {
     });
     await s.p.waitForTimeout(2800);
     st = await state();
-    ok(st.fab && !st.bar, "every corner busy → the owner's launcher stays, no bar appears");
+    ok(st.fab && !st.bar, "a wall of controls → the owner's launcher stays, no bar appears");
     await s.p.evaluate(() => document.getElementById("wall")?.remove());
     // Point to area → This screen: the blocks on screen are marked and the
     // conversation has them attached.

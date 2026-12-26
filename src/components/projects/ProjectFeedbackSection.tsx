@@ -613,7 +613,7 @@ function WidgetSetupCard({
                   onSave={(placement) =>
                     mutate(
                       () => postJson(`/api/projects/${projectId}/widget-token`, { placement }),
-                      "Could not move the launcher",
+                      "Could not move the feedback tab",
                     )
                   }
                 />
