@@ -11,6 +11,8 @@
  *
  * Pure: the readers' parsers live here, so a sample file can test them.
  */
+import { UDEV_DMI, parseMemorySlots, sanitizeSlots, type MemorySlot } from "./memory-slots";
+
 export type MachineForm = "laptop" | "desktop" | "server" | "virtual";
 type DiskKind = "nvme" | "ssd" | "hdd";
 
@@ -27,6 +29,8 @@ export type MachineProfile = {
   system?: string;
   kernel?: string;
   memoryMb?: number;
+  /** What is in each memory slot; absent where the system does not say. */
+  memorySlots?: MemorySlot[];
   diskBytes?: number;
   diskKind?: DiskKind;
   /** The built-in screen: "1920 × 1080". */
@@ -96,6 +100,7 @@ export function sanitizeProfile(raw: unknown): MachineProfile | undefined {
     kernel:
       typeof r.kernel === "string" && /^[\w.+~-]{1,60}$/.test(r.kernel) ? r.kernel : undefined,
     memoryMb: whole(r.memoryMb, 1, 1e8),
+    memorySlots: sanitizeSlots(r.memorySlots),
     diskBytes: whole(r.diskBytes, 1, 1e16),
     diskKind: DISKS.find((d) => d === r.diskKind),
     screen:
@@ -373,6 +378,8 @@ export function linuxProfile(files: FactFiles, lspci: string | null): MachinePro
     system: parseOsRelease(files.read("/etc/os-release") ?? ""),
     kernel: files.read("/proc/sys/kernel/osrelease")?.trim(),
     memoryMb: memoryKb ? Math.round(Number(memoryKb) / 1024) : undefined,
+    // A virtual machine is told about slots that do not exist.
+    memorySlots: form === "virtual" ? undefined : parseMemorySlots(files.read(UDEV_DMI)),
     diskBytes: disk.diskBytes,
     // A virtual disk calls itself a spinning one; what is under it is not said.
     diskKind: form === "virtual" ? undefined : disk.diskKind,

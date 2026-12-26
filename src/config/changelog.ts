@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.102",
+    tag: "fleet-runner-v0.8.102",
+    date: "2026-12-26T20:00:00Z",
+    highlights: [
+      "On Linux, Loki sees which programs use your computer's memory and how often it ran short, and says the best way to improve it: which memory to add, or when a different computer is the better buy.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.101",
     tag: "fleet-runner-v0.8.101",
     date: "2026-12-26T00:30:00Z",

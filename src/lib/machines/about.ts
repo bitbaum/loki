@@ -6,6 +6,8 @@
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { MACHINES_COPY } from "@/config/machines";
 import type { MachineInfo } from "@/lib/machine-info";
+import { improveComputer, slotsLine, type ImproveAdvice } from "./improve";
+import type { Strain } from "./strain";
 import { compareVersions } from "@/lib/prd/changes";
 import { isServerMachine, type NamedRow } from "./names";
 import { DISK_WORDS, FORM_WORDS, friendlyName, type MachineProfile } from "./profile";
@@ -32,6 +34,9 @@ export type MachineAbout = {
   /** What an older Loki Desktop leaves out, said once. */
   missing: string | null;
   battery: string | null;
+  /** What uses its memory, and the best way to make it better. */
+  strain: Strain | null;
+  improve: ImproveAdvice | null;
   desktop: { version: string; latest: string; behind: boolean } | null;
   canName: boolean;
   canRemove: boolean;
@@ -76,6 +81,7 @@ function insideFacts(p: MachineProfile, info: MachineInfo | null): Fact[] {
   return facts([
     [C.facts.processor, [p.processor, cores].filter(Boolean).join(" · ")],
     [C.facts.memory, memory ? gb(memory) : null],
+    [C.facts.memorySlots, slotsLine(p.memorySlots)],
     [C.facts.graphics, graphics.join(", ")],
     [
       C.facts.disk,
@@ -140,6 +146,8 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
     groups: groups.filter((g) => g.facts.length > 0),
     missing: !known && seesReadings && !cloud ? C.missing : null,
     battery: batteryLine(info),
+    strain: info?.strain ?? null,
+    improve: improveComputer(profile, info?.strain),
     desktop: desktopOf(row),
     canName: true,
     canRemove: !cloud,
@@ -159,6 +167,8 @@ export function aboutUnlisted(id: "cloud" | "local"): MachineAbout {
     groups: [],
     missing: null,
     battery: null,
+    strain: null,
+    improve: null,
     desktop: null,
     canName: false,
     canRemove: false,

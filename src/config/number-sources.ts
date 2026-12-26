@@ -51,6 +51,13 @@ const sources = {
     from: "Loki Desktop reads it from the operating system. It never reads a serial number, an address or your user name.",
     age: "Read each time Loki Desktop starts there, and kept while the machine is off.",
   },
+  "machine-strain": {
+    label: "Memory use and advice",
+    means:
+      "Which programs hold the memory, how often it ran short, and what would help. A program's part is what it holds alone; memory that several share is not in it.",
+    from: "Loki Desktop looks every five minutes and keeps two weeks on that computer. Only the names of programs are sent, never what they were started with or opened.",
+    age: EVERY_REPORT,
+  },
   "machine-seen": {
     label: "Connection and version",
     means:
