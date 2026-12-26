@@ -19,7 +19,7 @@ import { askPath, sharedProjectLine } from "@/lib/project-capabilities";
 import { APP_URL } from "@/config/brand";
 import { getPendingActions } from "@/db/queries/actions";
 import { searchKnowledge, type KnowledgeHit } from "@/db/queries/knowledge-embeddings";
-import { loadFleetMap } from "@/lib/register/load-map";
+import { loadFleetMapFor } from "@/lib/register/load-map";
 import { renderFleetMapOverview } from "@/lib/register/map";
 import { embeddingsEnabled } from "@/lib/rag/embeddings";
 import { cleanDescription } from "@/lib/project-display";
@@ -276,13 +276,15 @@ const FLEET_MAP_MAX = 8000;
 
 /**
  * The studio map as ONE fact: every project with purpose, layer, state, doors
- * and last movement, exactly as /api/fleet/map publishes it. Deterministic —
+ * and last movement. Deterministic —
  * fetched whenever the question is about the fleet as a whole — because the
  * shape of the studio is not something a similarity search should be trusted
- * to find. Owner-scoped like the endpoint; empty for anyone else.
+ * to find.
+ *
+ * The studio's owner gets their own map, anyone else the public one.
  */
-export async function fleetMapFacts(): Promise<Fact[]> {
-  const map = await loadFleetMap().catch(() => null);
+export async function fleetMapFacts(userId: string): Promise<Fact[]> {
+  const map = await loadFleetMapFor(userId).catch(() => null);
   if (!map) return [];
   return [
     makeFact({

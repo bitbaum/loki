@@ -91,7 +91,7 @@ async function fetchSource(
     case "fleet_status":
       return fleetStatusFacts(userId);
     case "fleet_map":
-      return fleetMapFacts();
+      return fleetMapFacts(userId);
     case "approvals":
       return pendingApprovalFacts(userId, limit);
     case "goals":
