@@ -29,8 +29,12 @@ the suite recreates its schema).
 - **A model** — `POST /api/ai` through `@bitbaum/ai-kit`, on the shared free
   chain or the person's own key (Account → Your own model).
 - **`/api/health`** — green only when the database answers and accounts work.
+- **A header, a phone tab bar and an account corner** with the product's places,
+  its pages about itself, the languages and the way in (`components/Masthead.tsx`).
+- **A chat** at `/chat`, streaming, with a microphone; what the assistant knows
+  is one text in `lib/chat.ts`.
 - **Roadmap and changelog** at `/roadmap` and `/changelog`, from `ROADMAP.md`
-  and `CHANGELOG.md` via Loki's fleet map.
+  and `CHANGELOG.md` in this repository, and **privacy** at `/privacy`.
 
 The environment the app reads is documented in [`.env.example`](.env.example).
 
@@ -47,8 +51,8 @@ Made from `bitbaum/fleet` `templates/app`. MIT licensed.
 
 Review `package-plan.json` before adding a feature. The root layout composes
 sitekit chrome, accountkit owns account behavior and screens, and bip-kit renders
-the journal plus roadmap/changelog. Chat surfaces use chatkit's shared composer
-and thread through `components/chat/SharedChat.tsx`. Publish real journal entries as reviewed
+the journal plus roadmap/changelog. The chat is chatkit's `ChatApp`
+(`components/chat/Chat.tsx`). Publish real journal entries as reviewed
 Markdown in `content/blog`; drafts stay excluded by bip-kit. Empty records say
 they are empty. Shared package composition CI checks actual adoption and the
 release-to-dependency-update-to-deployment path.

@@ -3,6 +3,8 @@ export const ROUTES = {
   home: "/",
   signIn: "/sign-in",
   signUp: "/sign-up",
+  chat: "/chat",
+  privacy: "/privacy",
   account: "/account",
   blog: "/blog",
   roadmap: "/roadmap",
@@ -22,3 +24,7 @@ export function safeNext(value: string | null | undefined): string {
   }
   return value;
 }
+
+/** A page's address in a language, for what takes a plain href. */
+export const localPath = (path: string, locale: string): string =>
+  `/${locale}${path === ROUTES.home ? "" : path}`;

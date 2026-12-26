@@ -12,7 +12,9 @@
  *  - HTTPS only, for two years, subdomains included;
  *  - no referrer leaves the site, so a private URL never lands in someone
  *    else's logs;
- *  - camera, microphone, location and payment APIs are off for every frame.
+ *  - camera, location and payment APIs are off for every frame. The microphone
+ *    is allowed for this origin's own pages, because every long text box here
+ *    can be spoken into; the browser still asks each person first.
  *    WebAuthn (passkeys) is deliberately left on.
  *
  * The Loki feedback widget is the one third party, allowed only when this
@@ -57,7 +59,7 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
   {
     key: "Permissions-Policy",
     value:
-      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), interest-cohort=(), browsing-topics=()",
+      "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), interest-cohort=(), browsing-topics=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },

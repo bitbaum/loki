@@ -51,7 +51,8 @@ export default async function AccountPage({ params }: Props) {
           name: user.name ?? "",
           email: isDeliverable(user.email) ? user.email : null,
           emailVerified: Boolean(user.emailVerified),
-          role: user.role ?? "customer",
+          // Everybody is a customer; only another role is worth a line.
+          role: user.role && user.role !== "customer" ? user.role : "",
           twoFactorEnabled: Boolean(user.twoFactorEnabled),
         }}
         linked={accounts.map((a) => a.providerId)}

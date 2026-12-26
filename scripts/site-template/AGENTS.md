@@ -28,6 +28,13 @@ into this file.
   not fit the model, find another way (another format or publisher, the
   official tool measured, the model extended) and do it. What truly cannot be
   done yet is tracked with its plan, never presented as a limit of the product.
+- **Work from the plan, and keep it true** (the owner, 2026-12-26). The plan is
+  `docs/prd/<name>/PRD.md` where there is one, else `ROADMAP.md`. Read it
+  before you start; with Loki's tools connected, `loki_plan_read` shows it with
+  the owner's newest changes. In the same pull request, tick what you finished
+  and write in what was decided or added. End a commit message with
+  `PRD: <item ID>` where the item has one, or `PRD: none, <why>`. Loki lists
+  what was built and is in no plan.
 - **We improve as we work.** Every session leaves the system better at the
   next one. When something fails, fix the cause where it lives (package,
   template, check, prompt, these rules) and add the check that would have
@@ -100,9 +107,15 @@ role:grant` changes it. People may be pseudonymous: never require a real name.
   destructive ones.
 - The model call is `@bitbaum/ai-kit` `complete()` (`lib/ai.ts`). No vendor
   SDK, no hand-rolled fetch to a model, no pinned model id.
-- `ROADMAP.md` and `CHANGELOG.md` are the public record; Loki's fleet map
-  ingests them and `/roadmap` and `/changelog` render the map. A user-facing
+- `ROADMAP.md` and `CHANGELOG.md` are the public record; they ship with the
+  build and `/roadmap` and `/changelog` render them. A user-facing
   change adds a changelog line in the same pull request.
+- Installed is not used: `lib/wired.test.ts` fails when a component is on no
+  page, and `/api/health` lists under `off` what is built but not switched on.
+- The header, the phone's tab bar and the account corner are sitekit's and
+  accountkit's (`components/Masthead.tsx`); a product changes the destinations
+  and the tokens, not the structure (fleet `SHARED.md`, "What every product
+  starts with").
 - Every secret the app reads is named in `.env.example`.
 
 For shared authentication behavior, fix the source in `@bitbaum/accountkit`,

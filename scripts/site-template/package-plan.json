@@ -4,8 +4,12 @@
       "package": "@bitbaum/sitekit",
       "bindings": [
         {
+          "file": "components/Masthead.tsx",
+          "symbols": ["SiteMasthead", "SiteTabBar"]
+        },
+        {
           "file": "app/[locale]/layout.tsx",
-          "symbols": ["SiteMasthead", "SiteFooter"]
+          "symbols": ["SiteFooter"]
         }
       ]
     },
@@ -23,7 +27,7 @@
       ]
     },
     "publishing": {
-      "package": "bip-kit",
+      "package": "@bitbaum/bip-kit",
       "surfaces": [
         "app/[locale]/roadmap/page.tsx",
         "app/[locale]/changelog/page.tsx",
@@ -32,7 +36,7 @@
       "bindings": [
         {
           "file": "components/DevelopmentRecords.tsx",
-          "symbols": ["DevelopmentPage"]
+          "symbols": ["RoadmapTrail", "ChangeAdvances"]
         },
         {
           "file": "app/[locale]/blog/[slug]/page.tsx",
@@ -55,8 +59,8 @@
           "file": "app/globals.css"
         },
         {
-          "file": "components/chat/SharedChat.tsx",
-          "symbols": ["ChatThread", "ChatStarters", "Composer"]
+          "file": "components/chat/Chat.tsx",
+          "symbols": ["ChatApp"]
         }
       ]
     }

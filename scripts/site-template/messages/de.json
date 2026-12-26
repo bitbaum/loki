@@ -8,7 +8,20 @@
     "label": "Hauptnavigation",
     "account": "Dein Konto",
     "signIn": "Anmelden",
-    "language": "Sprache"
+    "language": "Sprache",
+    "home": "Start",
+    "chat": "Chat",
+    "about": "Über",
+    "open": "Menü",
+    "close": "Schliessen",
+    "settings": "Einstellungen",
+    "signingOut": "Wird abgemeldet…",
+    "signOutFailed": "Das hat nicht geklappt. Du bist noch angemeldet.",
+    "page": {
+      "roadmap": "Was als Nächstes kommt",
+      "changelog": "Was neu ist",
+      "privacy": "Was wir behalten und was nicht"
+    }
   },
   "Footer": {
     "label": "Über diese Website",
@@ -16,7 +29,8 @@
     "changelog": "Änderungen",
     "source": "Quellcode",
     "note": "Öffentlich entwickelt. Arbeit und Fortschritt transparent verfolgen.",
-    "journal": "Journal"
+    "journal": "Journal",
+    "privacy": "Datenschutz"
   },
   "Home": {
     "waiting": "wartet auf seine erste Seite.",
@@ -44,17 +58,25 @@
   "Records": {
     "roadmap": "Roadmap",
     "changelog": "Änderungen",
-    "home": "Startseite",
-    "profile": "Profil auf Loki",
-    "beta": "Beta",
-    "source": "Quelle",
-    "unavailable": "Die Einträge konnten gerade nicht geladen werden.",
-    "emptyRoadmap": "Noch nichts geplant.",
-    "emptyChangelog": "Noch nichts geändert.",
-    "progress": "Fortschritt",
-    "target": "Ziel",
+    "source": "Was geplant ist, ist eine Richtung und kein Versprechen.",
     "englishOnly": "Die Einträge werden auf Englisch geführt, in den Worten, in denen sie geschrieben wurden.",
-    "readFile": "Direkt im Repository lesen:"
+    "label": "Pläne und Änderungen",
+    "roadmapLede": "Was wir bauen, in der Reihenfolge, in der wir es bauen.",
+    "changelogLede": "Was sich für dich geändert hat, das Neueste zuerst.",
+    "steps": "{done} von {all} erledigt",
+    "phase": {
+      "now": "Jetzt",
+      "next": "Als Nächstes",
+      "later": "Später",
+      "shipped": "Fertig"
+    },
+    "deliveredIn": "Geliefert am",
+    "advances": "Im Plan",
+    "trail": "Schritte",
+    "noRecord": "Noch keine Änderung verzeichnet",
+    "stepDone": "erledigt",
+    "stepOpen": "offen",
+    "emptyChangelog": "Noch hat sich nichts geändert. Hier steht dann die erste Version."
   },
   "Auth": {
     "signIn": "Anmelden",
@@ -188,5 +210,116 @@
     "lead": "Notizen, Entscheidungen und Neuigkeiten der Menschen, die dieses Produkt entwickeln.",
     "empty": "Es wurden noch keine Beiträge veröffentlicht.",
     "back": "Zurück zum Journal"
+  },
+  "Chat": {
+    "title": "Chat",
+    "lede": "Frag alles über {site}. Eine KI antwortet.",
+    "empty": "Was möchtest du wissen?",
+    "placeholder": "Frag, was du willst…",
+    "footnote": "Eine KI antwortet und kann sich irren. Chats bleiben auf diesem Gerät.",
+    "starter": {
+      "about": "Was ist {site}?",
+      "start": "Womit fange ich an?",
+      "privacy": "Was wisst ihr über mich?"
+    },
+    "chats": "Chats",
+    "openChats": "Deine Chats öffnen",
+    "closeChats": "Chats schliessen",
+    "newChat": "Neuer Chat",
+    "more": "Mehr zu diesem Chat",
+    "temporary": "Temporärer Chat",
+    "temporaryNote": "Nicht gespeichert. Weg, sobald du ihn verlässt.",
+    "rename": "Umbenennen",
+    "renameField": "Name dieses Chats",
+    "delete": "Löschen",
+    "deleteAsk": "«{title}» löschen?",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "search": "Chats durchsuchen",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "earlier": "Früher",
+    "noChats": "Noch keine Chats. Was du fragst, bleibt hier, auf diesem Gerät.",
+    "noMatch": "Kein Chat heisst «{query}».",
+    "loading": "Wird geladen…",
+    "notOpened": "Deine Chats liessen sich nicht öffnen. Versuch es nochmals.",
+    "notSaved": "Das wurde auf diesem Gerät nicht gespeichert.",
+    "retry": "Nochmals versuchen",
+    "answering": "Denkt nach…",
+    "chatActions": "«{title}» umbenennen oder löschen",
+    "queued": "Wird gesendet, wenn die Antwort fertig ist",
+    "unqueue": "«{text}» nicht senden",
+    "dismiss": "Schliessen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "listen": "Vorlesen",
+    "stop": "Stopp",
+    "share": "Teilen",
+    "stopped": "Darauf kam keine Antwort. Versuch es nochmals.",
+    "jump": "Zur neuesten Nachricht",
+    "failed": "Das hat nicht geklappt.",
+    "send": "Senden",
+    "queue": "Deine nächste Frage…",
+    "voice": "Sprechen statt tippen",
+    "voiceStop": "Fertig",
+    "listening": "Ich höre zu…",
+    "transcribing": "Wird aufgeschrieben…",
+    "talk": {
+      "title": "Sprechen",
+      "listening": "Ich höre zu. Tippe, wenn du fertig bist.",
+      "thinking": "Ich denke nach…",
+      "speaking": "Tippe, um dazwischenzureden.",
+      "pressListening": "Ich bin fertig",
+      "pressSpeaking": "Hör auf vorzulesen und hör mir zu",
+      "pressThinking": "Die Antwort kommt gleich",
+      "end": "Beenden",
+      "again": "Nochmals sprechen",
+      "silence": "Es war nichts zu hören, darum ist das Mikrofon zu.",
+      "microphone": "Das Mikrofon hat aufgehört.",
+      "noAnswer": "Es kam keine Antwort. Deine Worte stehen im Chat; versuch es dort nochmals."
+    }
+  },
+  "Dictation": {
+    "problem": {
+      "mic": "Das Mikrofon ist gesperrt. Erlaube es im Browser für diese Seite.",
+      "silence": "Es war nichts zu hören. Versuch es nochmals, etwas näher.",
+      "unavailable": "Sprechen geht hier gerade nicht. Du kannst tippen.",
+      "busy": "Gerade zu viel auf einmal. Versuch es gleich nochmals.",
+      "fileTooLarge": "Das war zu lang. Sag es in zwei Teilen.",
+      "signIn": "Melde dich zuerst an, dann kannst du sprechen."
+    }
+  },
+  "Problems": {
+    "rate_limited": "Das war viel in kurzer Zeit. Versuch es später nochmals.",
+    "busy": "Gerade ist zu viel los. Versuch es gleich nochmals.",
+    "offline": "Keine Verbindung. Versuch es nochmals.",
+    "not_configured": "Hier ist gerade keine KI verbunden. Mit einem eigenen Schlüssel in deinem Konto geht es.",
+    "unknown": "Das hat nicht geklappt. Versuch es nochmals.",
+    "too_long": "Das war zu lang. Sag es in zwei Teilen."
+  },
+  "Privacy": {
+    "title": "Datenschutz",
+    "lede": "Was diese Seite über dich weiss, wer es sieht und wie du es zurücknimmst.",
+    "visit": {
+      "title": "Ohne Konto",
+      "body": "Du kannst dich ohne Konto umsehen und den Chat benutzen. Es gibt keine Werbung, kein Tracking und keine Statistik. Deine Chats liegen auf deinem Gerät, nicht hier. Gegen Missbrauch zählen wir Anfragen pro Internetadresse, höchstens einen Tag lang und nur im Arbeitsspeicher."
+    },
+    "account": {
+      "title": "Mit Konto",
+      "body": "Wir speichern deine E-Mail-Adresse und wie du dich anmeldest. Den Namen wählst du frei. Ein Schlüssel für ein eigenes Modell wird verschlüsselt gespeichert und nie wieder angezeigt. Ein Cookie hält dich angemeldet."
+    },
+    "ai": {
+      "title": "Was an eine KI geht",
+      "body": "Was du im Chat schreibst und ins Mikrofon sagst, geht an einen KI-Dienst, der antwortet oder es aufschreibt. Dein Kontoname und deine E-Mail-Adresse gehen nicht mit, und wir protokollieren nichts davon. Hast du ein eigenes Modell verbunden, geht dein Chat an dieses."
+    },
+    "others": {
+      "title": "Andere Dienste",
+      "body": "E-Mails verschickt ein Maildienst. Gibt es auf diesen Seiten einen Feedback-Knopf, kommt er von Loki, unserem eigenen Werkzeug; was du dort schreibst, lesen die Leute, die diese Seite bauen."
+    },
+    "yours": {
+      "title": "Es bleibt deins",
+      "body": "Lösch dein Konto auf der Kontoseite, und was dazu gehört, wird mitgelöscht."
+    },
+    "accountLink": "Zu meinem Konto"
   }
 }

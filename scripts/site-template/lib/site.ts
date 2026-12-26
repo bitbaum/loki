@@ -7,9 +7,9 @@
  * an edit to this file. `design-tokens-brand-check` (in `verify`) fails if
  * the name is typed anywhere else; the baseline in package.json starts at 0.
  *
- * Problem, solution, mission, vision, roadmap and changelog are NOT here: they
- * have one producer, the Loki project profile (fleet AGENTS.md, "The identity
- * contract"), and the roadmap and changelog pages render it.
+ * Problem, solution, mission and vision are NOT here: they have one producer,
+ * the Loki project profile (fleet AGENTS.md, "The identity contract"). Roadmap
+ * and changelog are ROADMAP.md and CHANGELOG.md, which ship with the build.
  */
 import { defineBrand } from "@bitbaum/design-tokens/brand";
 
@@ -30,8 +30,5 @@ export const SITE = {
   title: brand.name,
   url: brand.url,
   repo: brand.sourceUrl ?? "",
+  promise: brand.promise ?? "",
 } as const;
-
-/** The fleet map: Loki's published profile of every product, roadmap included. */
-export const FLEET_MAP_URL = "https://loki.orangecat.ch/api/fleet/map";
-export const FLEET_PROFILE_URL = `https://loki.orangecat.ch/fleet/${SITE.slug}`;

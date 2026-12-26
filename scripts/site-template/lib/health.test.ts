@@ -1,26 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildCommit, probeDatabase, summarise } from "./health";
+import { summariseHealth } from "@bitbaum/sitekit/health";
+import { probeDatabase } from "./health";
 
-describe("summarise", () => {
-  const base = { commit: null, accounts: true, mail: false, ai: false } as const;
-
-  it("is healthy only when the database answers and accounts work", () => {
-    expect(summarise({ ...base, db: "up" }).ok).toBe(true);
-    expect(summarise({ ...base, db: "down" }).ok).toBe(false);
-    expect(summarise({ ...base, db: "unconfigured" }).ok).toBe(false);
-    expect(summarise({ ...base, db: "up", accounts: false }).ok).toBe(false);
-  });
-
-  it("does not need mail or a model to be healthy", () => {
-    expect(summarise({ ...base, db: "up", mail: false, ai: false }).ok).toBe(true);
-  });
-
-  it("carries no secret-shaped field", () => {
-    const keys = Object.keys(summarise({ ...base, db: "up" }));
-    expect(keys.filter((k) => /key|secret|token|url|password/i.test(k))).toEqual([]);
-  });
-});
-
+// What "ok" means and how a commit is read are tested in the site package.
 describe("probeDatabase", () => {
   it("says unconfigured, not down, when there is no database", async () => {
     const before = process.env.DATABASE_URL;
@@ -30,11 +12,24 @@ describe("probeDatabase", () => {
   });
 });
 
-describe("buildCommit", () => {
-  it("reports a full sha and nothing else", () => {
-    expect(buildCommit("a".repeat(40))).toBe("a".repeat(40));
-    expect(buildCommit("main")).toBeNull();
-    expect(buildCommit("")).toBeNull();
-    expect(buildCommit(undefined)).toBeNull();
+describe("the health body", () => {
+  it("names what is built but switched off", () => {
+    const health = summariseHealth({
+      commit: null,
+      db: "up",
+      accounts: true,
+      mail: false,
+      ai: true,
+      sharedSignIn: false,
+      orangecatSignIn: true,
+    });
+    expect(health.off).toEqual(["mail", "sharedSignIn"]);
+  });
+
+  it("carries no secret-shaped field", () => {
+    const keys = Object.keys(
+      summariseHealth({ commit: null, db: "up", accounts: true, mail: false, ai: false }),
+    );
+    expect(keys.filter((k) => /key|secret|token|url|password/i.test(k))).toEqual([]);
   });
 });

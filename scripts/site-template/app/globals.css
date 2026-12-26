@@ -3,7 +3,7 @@
 @import "@bitbaum/sitekit/styles.css";
 @import "@bitbaum/accountkit/styles.css";
 @import "@bitbaum/chatkit/styles.css";
-@import "bip-kit/styles.css";
+@import "@bitbaum/bip-kit/styles.css";
 @config "../tailwind.config.mjs";
 
 /*
@@ -57,8 +57,8 @@ html.dark {
   --ck-muted: hsl(var(--text-muted));
   --ck-line: hsl(var(--border-subtle));
   --ck-line-2: hsl(var(--border-default));
-  --ck-accent: hsl(var(--accent-primary));
-  --ck-on-accent: hsl(var(--on-accent));
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
   --ck-font: var(--font-sans);
   --ck-radius: var(--radius-surface);
   --ck-radius-sm: var(--radius-control);
@@ -75,4 +75,18 @@ html.dark {
   --bp-font-sans: var(--font-sans);
   --bp-font-mono: var(--font-mono);
   --bp-radius: var(--radius-surface);
+}
+
+/* What the bar above and the tabs below leave of the screen, for the chat. */
+:root {
+  --app-room: calc(100svh - 81px);
+}
+@media (max-width: 47.99rem) {
+  :root {
+    --app-room: calc(100svh - 146px - env(safe-area-inset-bottom));
+  }
+}
+.fills-screen {
+  height: var(--app-room);
+  min-height: 24rem;
 }
