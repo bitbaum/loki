@@ -374,6 +374,14 @@ export const ALERT_TYPES = {
     freshForDays: 30,
     producer: "src/app/api/crons/check-left-behind/route.ts",
   },
+  decision_not_planned: {
+    label: "Decisions that are in no plan yet",
+    audience: "operator",
+    decision: true,
+    action: "Put them in the plan",
+    freshForDays: 30,
+    producer: "src/app/api/crons/check-decisions/route.ts",
+  },
   waste_now: {
     label: "Work that runs for nothing right now, with one press that ends it",
     audience: "operator",

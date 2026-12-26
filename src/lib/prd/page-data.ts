@@ -2,6 +2,7 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import type { OpenDecision } from "./decided";
 import { staleNowEntries } from "./now-block";
 import { PRD_WORDS_MAX } from "./create";
 import { openContradiction } from "./finding";
@@ -66,6 +67,10 @@ export type PrdPageData = {
   phases: PrdPagePhase[];
   counts: PrdCounts;
   verified: number;
+  /** Items whose merge is in the version people use now, tried there or not. */
+  inProduction?: number;
+  /** Decisions no plan holds yet, newest first (decided.ts). */
+  decided?: OpenDecision[];
   /** The next item to build, the first of the queue that may start. */
   nextItemId: string | null;
   /** Every item nothing links to yet, in the order they are built (R53). */
@@ -194,6 +199,7 @@ export function buildPrdPage(input: {
     phases,
     counts,
     verified: verifiedCount(counts),
+    inProduction: pageItems.filter((i) => i.chips.some((c) => c.kind === "live" && c.met)).length,
     nextItemId: nextInQueue(queue)?.id ?? null,
     queue,
     decisions: prd.decisions,

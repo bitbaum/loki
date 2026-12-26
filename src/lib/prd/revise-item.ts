@@ -51,6 +51,15 @@ export function parseItemRevision(answer: string): ItemText | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The item's text with the pull request it was built in as its evidence, for
+ *  work that shipped without naming the item. The merge is still read. */
+export function withBuiltIn(body: string | null, pull: number): string {
+  const was = body ?? "";
+  return new RegExp(`\\*\\*Linked evidence:\\*\\*[^\\n]*#${pull}\\b`).test(was)
+    ? was
+    : `${was}\n\n**Linked evidence:** #${pull}`.trim();
+}
+
 export type KeptItemChange = {
   itemId: string;
   comment: string;

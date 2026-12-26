@@ -154,6 +154,7 @@
     "/api/crons handler",
     "/api/crons/autopilot-night handler",
     "/api/crons/autopilot-plan handler",
+    "/api/crons/check-decisions handler",
     "/api/crons/check-feedback-needs-you handler",
     "/api/crons/check-gateway handler",
     "/api/crons/check-left-behind handler",
@@ -638,6 +639,7 @@
   "crons": [
     "autopilot-night",
     "autopilot-plan",
+    "check-decisions",
     "check-feedback-needs-you",
     "check-gateway",
     "check-left-behind",

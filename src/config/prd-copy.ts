@@ -11,7 +11,7 @@ export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
   held: "Held",
   built: "Built · proof missing",
   verified: "Verified",
-  live: "Live",
+  live: "Seen working live",
 };
 
 export const PRD_FILTER_LABEL: Record<PrdFilter, string> = {
@@ -33,6 +33,20 @@ export const PRD_COPY = {
   /** Why a session saying "done" changes nothing here. */
   verifiedMeans:
     "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
+  /** Shipped and tried are two facts: "Live 0" once read as "nothing shipped". */
+  inProduction: (n: number, seen: number, total: number) =>
+    `${n} of ${total} are in the version people use now. ${seen === 0 ? "None has" : seen === 1 ? "1 has" : `${seen} have`} been tried there and seen working.`,
+  /** What was decided and the plan does not have yet (src/lib/prd/decided.ts). */
+  decided: {
+    title: (n: number) =>
+      n === 1 ? "Decided, not in the plan yet" : `Decided, not in the plan yet · ${n}`,
+    means:
+      "Your decisions, as your AI sessions wrote them down. Each waits here until it is in the plan.",
+    from: (by: string, when: string) => `Written down by ${by} · ${when}`,
+    put: "Put it in the plan",
+    aside: "Not for the plan",
+    failed: "Your answer was not kept. Try again.",
+  },
   ringMeans: "Every ring is a part of the plan, every arc one item, read from the centre outwards.",
   /** The cards at the top: what runs, what waits, what comes next (R50). */
   glance: {
@@ -401,7 +415,7 @@ export const PRD_COPY = {
   },
   ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
     `${counts.verified + counts.live} of ${counts.total} items verified. ` +
-    `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
+    `${counts.live} seen working live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
     `${counts.held} held, ${counts["not-started"]} without linked evidence.`,
 } as const;
 
@@ -463,6 +477,13 @@ export const PRD_CHANGE_COPY = {
     chosen: (when: string) => `Chosen ${when}.`,
     means: "Your choice stays until you change it. Loki orders the rest around it.",
     queue: (n: number) => (n === 1 ? "The order: 1 item" : `The order: ${n} items`),
+  },
+  /** Work that shipped without naming the item. */
+  built: {
+    title: "Already built?",
+    label: "Number of the pull request it was built in",
+    send: "Link it",
+    means: "It counts as built once that pull request is merged.",
   },
   showAll: (n: number) => `All ${n}`,
   fewer: "Fewer",

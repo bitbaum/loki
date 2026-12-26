@@ -105,6 +105,16 @@ that builds the Loki redesign PRD it wins over that block.
 Ordinary dispatches (a fix, a next step, a kickoff) are not PRD builds and
 keep the fleet block's shipping rule.
 
+## Every change names its plan item
+
+A merge checks its item off on the project's PRD page only when it names it, so
+every pull request here carries, in a commit message, `PRD: R12` (or
+`PRD: compute-continuity R941` for that plan). A change that belongs to no item
+says `PRD: none, <why>` in a commit or in the pull request's text. CI refuses a
+change that says neither (`scripts/ci/names-plan-item.ts`). What the owner
+decides goes into the plan the same day: `loki_handoff_write` with kind
+`decision`, one note per decision.
+
 ## Why Loki exists, and for whom
 
 The owner's words, 2026-11-01, kept here so no screen is built without them:
