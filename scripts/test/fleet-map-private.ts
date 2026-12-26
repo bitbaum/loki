@@ -140,7 +140,7 @@ function shape(value: unknown, at = "", out = new Set<string>()): Set<string> {
 }
 
 async function main() {
-  const { loadFleetMap } = await import("../../src/lib/register/load-map");
+  const { loadFleetMap, loadFleetMapFor } = await import("../../src/lib/register/load-map");
   const { publicFleetMap } = await import("../../src/lib/register/public-map");
 
   const operator = (await loadFleetMap("operator"))!;
@@ -175,6 +175,13 @@ async function main() {
   assert.deepEqual(heidi.changelog, [{ date: "2026-12-24", done: "Slower audio." }]);
   assert.equal(heidi.identity.problem, "Dialect is hard.");
   console.log("  ✓ /api/fleet/map: listed projects only, no brief, goal, log or server detail");
+
+  const mine = (await loadFleetMapFor("owner"))!;
+  assert.equal(mine.projects.length, operator.projects.length);
+  const theirs = JSON.stringify(await loadFleetMapFor("someone-else"));
+  assert.match(theirs, /heidi/);
+  assert.equal(theirs.match(SECRETS)?.[0], undefined, "another person's chat");
+  console.log("  ✓ Loki's chat: the owner's whole list for the owner, the public one for others");
 
   // A column that turns up on the operator's map tomorrow stays there.
   const grown = structuredClone(operator) as unknown as Record<string, unknown> & {

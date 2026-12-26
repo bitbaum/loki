@@ -19,6 +19,16 @@
 export const FLEET_SITE_COPY: Readonly<
   Record<string, { name: string; blurb: string; host?: string }>
 > = {
+  loki: {
+    name: "Loki",
+    blurb: "Tell Loki what you want, in plain words: it builds it, puts it online and improves it.",
+  },
+  bitbaum: {
+    name: "bitbaum",
+    blurb: "A studio in Zürich, and a place for builders who work with agents.",
+  },
+  skif: { name: "Skif", blurb: "Safety and freedom, from every side." },
+  klangy: { name: "Klangy", blurb: "Say what you feel and hear it." },
   orangecat: { name: "OrangeCat", blurb: "Fund, lend, invest, and coordinate with any identity." },
   "aoz-begleitung": {
     name: "AOZ Begleitung",

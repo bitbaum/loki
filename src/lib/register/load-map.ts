@@ -167,6 +167,17 @@ export async function loadFleetMap(
 }
 
 /**
+ * The map for one signed-in person: the studio's owner gets their own, with
+ * unlisted projects and notes; anyone else gets the public one. For places
+ * that already answer from that person's private records, such as Loki's chat,
+ * which with the public map did not know Tlonix or Skif (2026-12-26).
+ */
+export async function loadFleetMapFor(userId: string): Promise<FleetMap | null> {
+  const owner = await getSelfImprovementTarget();
+  return loadFleetMap(owner && owner.userId === userId ? "operator" : "public");
+}
+
+/**
  * The slugs a public per-project page may render.
  *
  * The map is built from OWNERSHIP — every project the studio owner has, which
