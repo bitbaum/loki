@@ -7,6 +7,7 @@ import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { humanizeAttrKey } from "@/config/project-attrs";
 import { longDate } from "@/lib/dates";
 import type { FleetMapEntry, MapRoadmapItem } from "@/lib/register/map";
+import { publicText } from "@/lib/register/public-copy";
 import { recordText } from "@/lib/register/record-links";
 import { projectTitle } from "@/lib/project-display";
 
@@ -59,10 +60,11 @@ export default async function PublicProjectProfile({
         </p>
       </PublicPage>
     );
-  const project = map.projects.find((p) => p.slug === slug);
+  const found = map.projects.find((p) => p.slug === slug);
   // Consent, not ownership — and an unknown slug and an unconsented one take
   // the same exit, so this page never reveals that a private project exists.
-  if (!project || !listed.has(project.slug)) notFound();
+  if (!found || !listed.has(found.slug)) notFound();
+  const project = forReaders(found);
 
   const sections = visibleSections(project);
   const purpose = identityEntries(project);
@@ -110,21 +112,23 @@ export default async function PublicProjectProfile({
                 <p className="ui-public-meta">{roadmapMeta(item)}</p>
                 {item.milestones.length > 0 && (
                   <ul data-plain>
-                    {item.milestones.map((m) => (
-                      <li className="flex gap-2.5" key={m.title}>
-                        <span
-                          className="ui-public-milestone-mark"
-                          data-done={m.done ? "true" : "false"}
-                          aria-hidden
-                        >
-                          {m.done ? <Check className="h-3 w-3" /> : null}
-                        </span>
-                        <span className="min-w-0">
-                          {recordText(m.title)}
-                          <span className="sr-only">{m.done ? ": done" : ": not done"}</span>
-                        </span>
-                      </li>
-                    ))}
+                    {item.milestones
+                      .filter((m) => publicText(m.title))
+                      .map((m) => (
+                        <li className="flex gap-2.5" key={m.title}>
+                          <span
+                            className="ui-public-milestone-mark"
+                            data-done={m.done ? "true" : "false"}
+                            aria-hidden
+                          >
+                            {m.done ? <Check className="h-3 w-3" /> : null}
+                          </span>
+                          <span className="min-w-0">
+                            {recordText(publicText(m.title) ?? "")}
+                            <span className="sr-only">{m.done ? ": done" : ": not done"}</span>
+                          </span>
+                        </li>
+                      ))}
                   </ul>
                 )}
                 {item.source && (
@@ -176,6 +180,30 @@ export default async function PublicProjectProfile({
   );
 }
 
+/**
+ * The record with every free-text field passed through publicText, and what is
+ * then empty left out. Milestones stay whole, because "9/14 steps done" counts
+ * them; they are filtered where they are printed.
+ */
+function forReaders(project: FleetMapEntry): FleetMapEntry {
+  const identity = Object.fromEntries(
+    Object.entries(project.identity).map(([key, value]) => [key, publicText(value)]),
+  ) as FleetMapEntry["identity"];
+  return {
+    ...project,
+    identity,
+    stack: publicText(project.stack),
+    roadmap: project.roadmap.flatMap((item) => {
+      const title = publicText(item.title);
+      return title ? [{ ...item, title }] : [];
+    }),
+    changelog: project.changelog.flatMap((entry) => {
+      const done = publicText(entry.done);
+      return done ? [{ ...entry, done }] : [];
+    }),
+  };
+}
+
 type Section = { id: string; label: string };
 
 /** The sections this project actually has, for the list beside the text. */
@@ -194,12 +222,13 @@ function identityEntries(project: FleetMapEntry): [string, string][] {
   return Object.entries(project.identity).filter((e): e is [string, string] => !!e[1]);
 }
 
-/** What state the project is in, in a reader's words rather than a column's. */
+/**
+ * The register's own status, the word the project's card on /fleet prints. This
+ * page used to reword "live" as "Beta: running, not released", so the two
+ * pages disagreed about the same row.
+ */
 function statusLine(project: FleetMapEntry): string {
-  if (project.status === "live" || project.status === "validating")
-    return "Beta: running, not released";
-  if (project.status === "not live") return "Not running yet";
-  return project.status;
+  return project.status === "not live" ? "Not running yet" : project.status;
 }
 
 /**

@@ -342,7 +342,7 @@ const BOILERPLATE =
  * with. Dropped from the lead, the rest kept.
  */
 const FOR_CONTRIBUTORS =
-  /\b[\w.-]+\.md\b|^built with\b|^(see|read) (the )?(docs|agents|contributing)\b/i;
+  /\b[\w.-]+\.md\b|\bsrc\/\w|^built with\b|^(see|read) (the )?(docs|agents|contributing|consolidation ledger)\b/i;
 
 /**
  * Notes a README keeps above its first paragraph, about the file rather than
