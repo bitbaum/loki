@@ -32,6 +32,7 @@ import {
   isPtyBacked,
   launchAgentPty,
   listPtyTabs,
+  quietPtyTabs,
   ptyDirForTab,
   runnerWorkspaceId,
   terminatePty,
@@ -124,6 +125,7 @@ export function startHealCheck(onChanged: () => void, env: NodeJS.ProcessEnv = p
       channel: 'cloud',
       tab: healCheckTab('next'),
       openTabs: listPtyTabs(),
+      quiet: quietPtyTabs(),
     })
     if (!agent || full || (await newSessionHold()).newSessionHold) {
       setTimeout(() => void attempt(), AGAIN_MS).unref()

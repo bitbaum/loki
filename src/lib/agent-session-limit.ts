@@ -29,6 +29,30 @@ export function agentMaxOpen(env: Record<string, string | undefined> = process.e
   return Number.isFinite(n) && n > 0 ? n : AGENT_MAX_OPEN_DEFAULT;
 }
 
+/**
+ * A session quiet this long, with no command of its own going, is open and
+ * not at work. It keeps its files and its screen and takes no place: on
+ * 26 Dec 2026 two finished sessions with changes in their folders could not be
+ * parked and held both places, and four starts waited six hours. What such a
+ * session uses is the memory guard's to weigh (lane-admission).
+ */
+export const QUIET_FREES_PLACE_MS = 10 * 60_000;
+
+/** The sessions that are open and not at work. Pure. */
+export function quietSessions(
+  now: number,
+  sessions: ReadonlyArray<{ tab: string; lastActivityAt?: number; atWork: boolean }>,
+): string[] {
+  return sessions
+    .filter(
+      (s) =>
+        !s.atWork &&
+        typeof s.lastActivityAt === "number" &&
+        now - s.lastActivityAt >= QUIET_FREES_PLACE_MS,
+    )
+    .map((s) => s.tab);
+}
+
 /** Open agent sessions among a runner's open tabs (shells have their own cap). */
 export function openAgentCount(openTabs: readonly string[]): number {
   return openTabs.filter((tab) => !isPersonTab(tab)).length;
@@ -42,13 +66,22 @@ export function agentLimitRefusal(input: {
   channel: string | null | undefined;
   tab: string;
   openTabs: readonly string[];
+  /** Those of them that are not at work (quietSessions). */
+  quiet?: readonly string[];
   max?: number;
 }): string | null {
   if (input.channel !== "cloud") return null;
   const tab = input.tab.toLowerCase();
   if (input.openTabs.some((open) => open.toLowerCase() === tab)) return null;
   const max = input.max ?? agentMaxOpen();
-  if (openAgentCount(input.openTabs) < max) return null;
+  const quiet = new Set((input.quiet ?? []).map((t) => t.toLowerCase()));
+  const atWork = input.openTabs.filter((open) => !quiet.has(open.toLowerCase()));
+  // Quiet ones take no place, up to what the machine was measured to hold.
+  if (
+    openAgentCount(atWork) < max &&
+    openAgentCount(input.openTabs) < Math.max(max, AGENT_MAX_OPEN_DEFAULT)
+  )
+    return null;
   // Classified as `builder-full` by lib/execution-status: the work is held
   // in the queue and starts when a place frees. Nobody is asked to close
   // anything — Loki parks an idle session itself (sessionToPark).
