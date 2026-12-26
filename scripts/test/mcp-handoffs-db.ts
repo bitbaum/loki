@@ -112,10 +112,7 @@ async function main(): Promise<number> {
       "a decision waits for the plan, and only the decision",
       decided.ok && more.length === 0 && one?.title === "The shop opens on Sundays",
     );
-    check(
-      "nobody else sees it",
-      (await loadOpenDecisions(other, ["handoff-shop"])).length === 0,
-    );
+    check("nobody else sees it", (await loadOpenDecisions(other, ["handoff-shop"])).length === 0);
     await answerSuggestion({
       userId: me,
       repoPath: "me/handoff-shop",
