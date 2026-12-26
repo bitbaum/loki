@@ -152,6 +152,34 @@ see every value, which ones are outside their printed range. Read it
     "no prose paragraph, no lead",
   );
   assert.equal(readmeLead("Too short.\n"), null);
+  // Three READMEs as they were on 2026-12-26, when the map printed their notes.
+  assert.equal(
+    readmeLead(
+      "# Loki\n\n[Try Loki](https://a.b) · [Read the docs](https://a.b/docs)\n\nLoki builds and changes projects with AI agents.\n",
+    ),
+    "Loki builds and changes projects with AI agents.",
+    "a row of links is no description",
+  );
+  assert.equal(
+    readmeLead(
+      "# D\n\ncreated_date: 2026-09-10\nlast_modified_date: 2026-12-23\nlast_modified_summary: MODEL may start the chain.\n\nOne health platform, with your own file on your device.\n",
+    ),
+    "One health platform, with your own file on your device.",
+    "notes about the file, a line each",
+  );
+  assert.equal(
+    readmeLead(
+      "# S\n\nLast modified: 2026-12-23. Summary: public tools and titles.\n\nHolistic safety for people and the places they live.\n",
+    ),
+    "Holistic safety for people and the places they live.",
+    "the same in one paragraph",
+  );
+  assert.equal(
+    readmeLead(
+      "Public product name: **B**. Canonical product repository: `x/b`.\n\nOpen-source investigation of questions and evidence.\n",
+    ),
+    "Open-source investigation of questions and evidence.",
+  );
   const long = readmeLead(
     `${"A sentence that says what this project does for people. ".repeat(20)}\n`,
   )!;

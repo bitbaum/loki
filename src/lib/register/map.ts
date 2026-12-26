@@ -458,22 +458,45 @@ export function buildFleetMap(
 /**
  * One line per project — the overview the assistant retrieves for "what do we
  * have?". Facts only, in a fixed order, so the same map always embeds the same.
+ *
+ * With `max` (a prompt's budget) every project still gets its line, and the
+ * lines get shorter. Cutting the finished text instead dropped whole projects:
+ * on 2026-12-26 the last fifteen of 34, Tlonix, Skif and BiasLens among them,
+ * so Loki's own chat did not know they exist.
  */
-export function renderFleetMapOverview(map: FleetMap): string {
-  const lines = [
+export function renderFleetMapOverview(map: FleetMap, max = Infinity): string {
+  const head = [
     `Fleet map (${map.summary.projects} projects, ${map.summary.live} live, ${map.summary.clients} client systems). ${map.thesis}`,
     ...map.pillars.map((p) => `Pillar ${p.slug} (${p.layer} layer): ${p.role}`),
-    ...map.projects.map((p) => {
-      const bits = [
-        `${p.slug} — ${p.what ?? "(no description yet)"}`,
-        `${p.layer}, ${p.status}${publicOwner(p.owner) ? `, for ${publicOwner(p.owner)}` : ""}`,
-        p.urls.live ? `live at ${p.urls.live}` : null,
-        p.urls.repo ? `code ${p.urls.repo}` : null,
-        p.now.lastLog ? `last log ${p.now.lastLog.date}: ${p.now.lastLog.done}` : null,
-        p.next ? `next: ${p.next}` : null,
-      ].filter(Boolean);
-      return bits.join("; ");
-    }),
-  ];
-  return lines.join("\n");
+  ].join("\n");
+  const room = Math.floor((max - head.length) / Math.max(1, map.projects.length)) - 1;
+  const lines = map.projects.map((p) => {
+    const always = [
+      `${p.layer}, ${p.status}${publicOwner(p.owner) ? `, for ${publicOwner(p.owner)}` : ""}`,
+      p.urls.live ? `live at ${p.urls.live}` : null,
+    ]
+      .filter(Boolean)
+      .join("; ");
+    const what = shorten(
+      p.what ?? "(no description yet)",
+      room - p.slug.length - always.length - " — ; ".length,
+    );
+    let line = `${p.slug} — ${what}; ${always}`;
+    for (const more of [
+      p.urls.repo ? `code ${p.urls.repo}` : null,
+      p.now.lastLog ? `last log ${p.now.lastLog.date}: ${p.now.lastLog.done}` : null,
+      p.next ? `next: ${p.next}` : null,
+    ]) {
+      if (more && line.length + more.length + 2 <= room) line += `; ${more}`;
+    }
+    return line;
+  });
+  return [head, ...lines].join("\n");
+}
+
+/** At a word's end; never to nothing, so a line always says something. */
+function shorten(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const cut = text.slice(0, Math.max(24, most - 1));
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 12 ? cut.lastIndexOf(" ") : undefined)}…`;
 }

@@ -345,6 +345,19 @@ const FOR_CONTRIBUTORS =
   /\b[\w.-]+\.md\b|^built with\b|^(see|read) (the )?(docs|agents|contributing)\b/i;
 
 /**
+ * Notes a README keeps above its first paragraph, about the file rather than
+ * the project: "last_modified_date: 2026-12-23", "Last modified: …. Summary: …",
+ * "Public product name: …". On 2026-12-26 these were what the map said
+ * Diplodoctor, Skif and BiasLens are.
+ */
+const ABOUT_THE_FILE =
+  /^(created|modified|updated|last[ _-](modified|updated|reviewed))[\w -]*:|^(summary|public product name|canonical product repository)\s*:/i;
+
+/** "Try Loki · Read the docs · Download Desktop": only links, and marks between them. */
+const isLinkRow = (block: string) =>
+  /\]\(/.test(block) && !/[\p{L}\p{N}]/u.test(block.replace(/!?\[[^\]]*\]\([^)]*\)/g, ""));
+
+/**
  * The README's opening paragraph, as plain text: what the project says it is,
  * reviewed in the same pull request as the code it describes.
  *
@@ -356,7 +369,8 @@ const FOR_CONTRIBUTORS =
  * chat routed visitors on those words. The README was right in every case.
  *
  * Skips everything that is not a prose paragraph — headings, badges, images,
- * HTML, quotes, lists, tables, code — and generator boilerplate. Links keep
+ * HTML, quotes, lists, tables, code, rows of links, notes about the file — and
+ * generator boilerplate. Links keep
  * their text only; the lead is cut at a sentence end within README_LEAD_MAX.
  */
 export function readmeLead(md: string): string | null {
@@ -375,17 +389,23 @@ export function readmeLead(md: string): string | null {
       .trim();
     if (!raw) continue;
     if (/^(#|!\[|\[!\[|<|>|\||[-*+] |\d+[.)] |={3,}|-{3,})/.test(raw)) continue;
+    if (isLinkRow(raw)) continue;
+    // Notes in lines of their own ("created_date: …"), one under the other.
+    if (raw.split("\n").every((line) => ABOUT_THE_FILE.test(line.trim()))) continue;
     const text = raw
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
       .replace(/(\*\*|__)(.+?)\1/g, "$2")
       .replace(/(^|[^*\w])[*_]([^*_]+)[*_](?=[^*\w]|$)/g, "$1$2")
       .replace(/`([^`]+)`/g, "$1")
+      .replace(/<(https?:\/\/[^>\s]+)>/g, "$1")
       .replace(/\s+/g, " ")
       .trim()
       .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
-      .filter((sentence) => !FOR_CONTRIBUTORS.test(sentence))
+      .filter((sentence) => !FOR_CONTRIBUTORS.test(sentence) && !ABOUT_THE_FILE.test(sentence))
       .join(" ");
+    // Nothing in it was about the project: the next paragraph may be.
+    if (!text) continue;
     if (text.length < 30 || BOILERPLATE.test(text)) return null;
     if (text.length <= README_LEAD_MAX) return text;
     const cut = text.slice(0, README_LEAD_MAX);

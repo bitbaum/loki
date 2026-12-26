@@ -188,4 +188,20 @@ check("the overview names every project once, with facts in a fixed order", () =
   assert.match(text, /aoz-demo — \(no description yet\)/);
 });
 
+check("a budget shortens the lines and never drops a project", () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({
+    ...rows[0]!,
+    slug: `project-${i}`,
+    description: `What number ${i} is for, said at length. ${"More words about it. ".repeat(30)}`,
+  }));
+  const map = buildFleetMap(many, new Map(), new Map());
+  assert.ok(renderFleetMapOverview(map).length > 20_000);
+  const text = renderFleetMapOverview(map, 8000);
+  assert.ok(text.length <= 8000, `${text.length} characters`);
+  for (const p of many) {
+    const line = text.split("\n").find((l) => l.startsWith(`${p.slug} — `));
+    assert.match(line ?? "", /What number \d+ is for/, p.slug);
+  }
+});
+
 console.log(`\nfleet-map: ${pass} passed`);
