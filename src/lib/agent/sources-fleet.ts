@@ -237,6 +237,12 @@ export async function fleetStatusFacts(userId: string): Promise<Fact[]> {
                 .join(", ") || "none",
         agent_jobs_failed_last_24h:
           runs24h === null ? null : String(runs24h[ORCH_STATE.ERROR] ?? 0),
+        // The advice of the computer's own page (R130), so chat and page agree.
+        what_your_computers_need: status
+          ? status.machines
+              .flatMap((m) => (m.needs ? [`${m.name ?? "A computer"}: ${m.needs}`] : []))
+              .join(" | ") || "nothing Loki has measured"
+          : null,
         open_alerts: n(alerts),
         approvals_pending: n(approvals),
         feedback_unread: n(feedbackNew),

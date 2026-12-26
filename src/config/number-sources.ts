@@ -54,7 +54,7 @@ const sources = {
   "machine-strain": {
     label: "Memory use and advice",
     means:
-      "Which programs hold the memory, how often it ran short, and what would help. A program's part is what it holds alone; memory that several share is not in it.",
+      "Which programs hold the memory, how often it ran short, and what would help. A program's part is what it holds alone; memory that several share is not in it, except on a Mac, which does not tell the two apart.",
     from: "Loki Desktop looks every five minutes and keeps two weeks on that computer. Only the names of programs are sent, never what they were started with or opened.",
     age: EVERY_REPORT,
   },

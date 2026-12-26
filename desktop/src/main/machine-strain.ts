@@ -1,7 +1,7 @@
 /**
  * Takes the readings of lib/machines/strain on this computer and keeps them in
- * ~/.loki/strain.json, by the hour. Linux only so far: elsewhere there is no
- * reading, and the page says it is not known.
+ * ~/.loki/strain.json, by the hour. On Linux from /proc; macOS and Windows are
+ * asked with their own commands, at most every five minutes.
  */
 import { mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -17,6 +17,13 @@ import {
   type Strain,
   type StrainHour,
 } from '@/lib/machines/strain'
+import {
+  WINDOWS_MEMORY_QUERY,
+  macMemory,
+  windowsMemory,
+  type MemoryLook,
+} from '@/lib/machines/strain-systems'
+import { quietExec } from '@/lib/quiet-exec'
 
 const file = () => path.join(os.homedir(), '.loki', 'strain.json')
 
@@ -37,8 +44,7 @@ const kb = (from: string, key: string) =>
  * browser look twice its size.
  */
 function programs(): ProgramUse[] {
-  return groupPrograms(
-    readdirSync('/proc')
+  return readdirSync('/proc')
       .filter((n) => /^\d+$/.test(n))
       .flatMap((pid) => {
         const status = text(`/proc/${pid}/status`)
@@ -53,12 +59,63 @@ function programs(): ProgramUse[] {
         }
         const name = mb >= 1 ? programName(comm, exe) : null
         return name ? [{ name, mb }] : []
-      }),
+      })
+}
+
+function linuxMemory(): MemoryLook | null {
+  const memory = text('/proc/meminfo')
+  if (!memory) return null
+  const waiting = text('/proc/pressure/memory')?.match(/^some .*avg300=([\d.]+)/m)?.[1]
+  return {
+    totalMb: kb(memory, 'MemTotal') / 1024,
+    availableMb: kb(memory, 'MemAvailable') / 1024,
+    swapUsedMb: (kb(memory, 'SwapTotal') - kb(memory, 'SwapFree')) / 1024,
+    waiting: waiting === undefined ? null : Number(waiting),
+    programs: programs(),
+  }
+}
+
+async function output(command: string, args: string[], timeout = 4_000): Promise<string | null> {
+  const r = await quietExec(command, args, { timeout })
+  return r.ok ? r.stdout : null
+}
+
+async function look(): Promise<MemoryLook | null> {
+  if (process.platform === 'linux') return linuxMemory()
+  if (process.platform === 'darwin') {
+    const [vmStat, swap, ps] = await Promise.all([
+      output('vm_stat', []),
+      output('sysctl', ['-n', 'vm.swapusage']),
+      output('ps', ['-axo', 'rss=,comm=']),
+    ])
+    return macMemory({ totalMb: os.totalmem() / 1024 / 1024, vmStat, swap, ps })
+  }
+  if (process.platform !== 'win32') return null
+  const args = ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_MEMORY_QUERY]
+  return windowsMemory(await output('powershell.exe', args, 20_000))
+}
+
+let ticks: { idle: number; all: number } | null = null
+
+/** How busy the processor was since the last call, in percent. */
+function busySince(): number | null {
+  const was = ticks
+  ticks = os.cpus().reduce(
+    (sum, { times }) => ({
+      idle: sum.idle + times.idle,
+      all: sum.all + times.user + times.nice + times.sys + times.idle + times.irq,
+    }),
+    { idle: 0, all: 0 },
   )
+  const all = was ? ticks.all - was.all : 0
+  if (!was || all <= 0) return null
+  return Math.min(100, Math.max(0, 100 * (1 - (ticks.idle - was.idle) / all)))
 }
 
 let hours: StrainHour[] | null = null
-let last: { at: number; strain: Strain | undefined } | null = null
+let strain: Strain | undefined
+let lookedAt: number | null = null
+let looking: Promise<void> | null = null
 
 function kept(): StrainHour[] {
   try {
@@ -68,29 +125,40 @@ function kept(): StrainHour[] {
   }
 }
 
-export function machineStrain(now = Date.now()): Strain | undefined {
-  if (process.platform !== 'linux') return undefined
-  if (last && now >= last.at && now - last.at < STRAIN_EVERY_MS) return last.strain
-  const memory = text('/proc/meminfo')
-  if (!memory) return undefined
-  const using = programs()
-  const waiting = text('/proc/pressure/memory')?.match(/^some .*avg300=([\d.]+)/m)?.[1]
-  hours = addReading(hours ?? kept(), {
-    at: now,
-    totalMb: kb(memory, 'MemTotal') / 1024,
-    availableMb: kb(memory, 'MemAvailable') / 1024,
-    swapUsedMb: (kb(memory, 'SwapTotal') - kb(memory, 'SwapFree')) / 1024,
-    waiting: waiting === undefined ? null : Number(waiting),
-    programs: using,
-  })
-  last = { at: now, strain: summarise(hours, using) }
+function keep(list: StrainHour[]): void {
   try {
     mkdirSync(path.dirname(file()), { recursive: true })
     // Written beside and moved over: a computer that goes off halfway keeps its two weeks.
-    writeFileSync(`${file()}.new`, JSON.stringify(hours))
+    writeFileSync(`${file()}.new`, JSON.stringify(list))
     renameSync(`${file()}.new`, file())
   } catch (e) {
     console.warn(`[machine-strain] could not keep it: ${(e as Error).message}`)
   }
-  return last.strain
+}
+
+async function take(at: number): Promise<void> {
+  const seen = await look()
+  if (!seen) return
+  const using = groupPrograms(seen.programs)
+  hours = addReading(hours ?? kept(), { ...seen, at, busy: busySince(), programs: using })
+  strain = summarise(hours, using)
+  keep(hours)
+}
+
+/** Windows can take seconds to answer: the heartbeat goes with what was known before. */
+const WAIT_MS = 2_000
+
+export async function machineStrain(now = Date.now()): Promise<Strain | undefined> {
+  const due = lookedAt === null || now < lookedAt || now - lookedAt >= STRAIN_EVERY_MS
+  if (due && !looking) {
+    lookedAt = now
+    looking = take(now)
+      .catch((e: unknown) => console.warn(`[machine-strain] ${(e as Error).message}`))
+      .finally(() => {
+        looking = null
+      })
+  }
+  if (looking)
+    await Promise.race([looking, new Promise((done) => setTimeout(done, WAIT_MS).unref())])
+  return strain
 }

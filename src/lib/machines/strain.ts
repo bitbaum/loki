@@ -18,6 +18,8 @@ export type StrainReading = {
   swapUsedMb: number;
   /** Share of the last five minutes in which something waited for memory, in percent; null when the system does not say. */
   waiting: number | null;
+  /** How busy the processor was since the reading before, in percent; null for the first. */
+  busy?: number | null;
   programs: ProgramUse[];
 };
 export type StrainHour = {
@@ -27,6 +29,8 @@ export type StrainHour = {
   short: number;
   /** The most memory asked for at once: used and moved out to swap together. */
   peakMb: number;
+  /** The busiest the processor was between two readings, in percent; absent when not measured. */
+  busy?: number;
   programs: ProgramUse[];
 };
 export type Strain = {
@@ -35,6 +39,9 @@ export type Strain = {
   /** Hours with a reading, and those of them in which memory ran short. */
   hours: number;
   shortHours: number;
+  /** Hours in which the processor was measured, and those in which it was fully busy. */
+  cpuHours: number;
+  busyHours: number;
   peakMb: number;
   now: ProgramUse[];
   /** The most each program used at once in the time kept. */
@@ -47,6 +54,8 @@ const KEEP_HOURS = 14 * 24;
 const TOP = 6;
 /** Below this, a program is not why a computer is slow. */
 const WORTH_NAMING_MB = 100;
+/** From here on, five minutes long, work waits for the processor. */
+const FULLY_BUSY = 90;
 
 /** Used memory and what was moved out to swap: what the programs asked for. */
 export const demandMb = (r: Pick<StrainReading, "totalMb" | "availableMb" | "swapUsedMb">) =>
@@ -80,6 +89,7 @@ const NAMES: Record<string, string> = {
   plasmashell: "The desktop itself",
   kwin_wayland: "The desktop itself",
   code: "VS Code",
+  QtWebEngineProc: "Web pages inside other programs",
 };
 
 /**
@@ -117,11 +127,13 @@ function most(lists: ReadonlyArray<readonly ProgramUse[]>): ProgramUse[] {
 export function addReading(kept: readonly StrainHour[], r: StrainReading): StrainHour[] {
   const hour = Math.floor(r.at / HOUR);
   const was = kept.find((h) => h.hour === hour);
+  const busy = Math.max(was?.busy ?? -1, Math.round(r.busy ?? -1));
   const now: StrainHour = {
     hour,
     readings: (was?.readings ?? 0) + 1,
     short: (was?.short ?? 0) + (ranShort(r) ? 1 : 0),
     peakMb: Math.max(was?.peakMb ?? 0, Math.round(demandMb(r))),
+    ...(busy >= 0 ? { busy } : {}),
     programs: most([was?.programs ?? [], r.programs]),
   };
   // A clock set back leaves hours from the future: they go too.
@@ -135,6 +147,8 @@ export function summarise(kept: readonly StrainHour[], now: ProgramUse[]): Strai
     since: new Date(first.hour * HOUR).toISOString(),
     hours: kept.length,
     shortHours: kept.filter((h) => h.short > 0).length,
+    cpuHours: kept.filter((h) => h.busy !== undefined).length,
+    busyHours: kept.filter((h) => (h.busy ?? 0) >= FULLY_BUSY).length,
     peakMb: Math.max(...kept.map((h) => h.peakMb)),
     now,
     most: most(kept.map((h) => h.programs)),
@@ -167,9 +181,18 @@ export function sanitizeHours(raw: unknown): StrainHour[] {
       amount(h.short, 1e4),
       amount(h.peakMb, 1e8),
     ];
-    return hour === null || readings === null || short === null || peakMb === null
-      ? []
-      : [{ hour, readings, short, peakMb, programs: sanitizePrograms(h.programs) }];
+    if (hour === null || readings === null || short === null || peakMb === null) return [];
+    const busy = amount(h.busy, 100);
+    return [
+      {
+        hour,
+        readings,
+        short,
+        peakMb,
+        ...(busy === null ? {} : { busy }),
+        programs: sanitizePrograms(h.programs),
+      },
+    ];
   });
 }
 
@@ -182,10 +205,13 @@ export function sanitizeStrain(raw: unknown): Strain | undefined {
   ];
   if (!hours || shortHours === null || !peakMb) return undefined;
   if (typeof s.since !== "string" || !Number.isFinite(Date.parse(s.since))) return undefined;
+  const cpuHours = Math.min(amount(s.cpuHours, KEEP_HOURS) ?? 0, hours);
   return {
     since: new Date(s.since).toISOString(),
     hours,
     shortHours: Math.min(shortHours, hours),
+    cpuHours,
+    busyHours: Math.min(amount(s.busyHours, KEEP_HOURS) ?? 0, cpuHours),
     peakMb,
     now: sanitizePrograms(s.now),
     most: sanitizePrograms(s.most),

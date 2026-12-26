@@ -6,7 +6,9 @@
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { MACHINES_COPY } from "@/config/machines";
 import type { MachineInfo } from "@/lib/machine-info";
-import { improveComputer, slotsLine, type ImproveAdvice } from "./improve";
+import { evigRequest } from "./evig-request";
+import { diskNow, improveComputer, type ImproveAdvice } from "./improve";
+import { slotsLine } from "./memory-slots";
 import type { Strain } from "./strain";
 import { compareVersions } from "@/lib/prd/changes";
 import { isServerMachine, type NamedRow } from "./names";
@@ -37,6 +39,8 @@ export type MachineAbout = {
   /** What uses its memory, and the best way to make it better. */
   strain: Strain | null;
   improve: ImproveAdvice | null;
+  /** The advice as a request on Evig's page; null when there is nothing to get. */
+  evig: string | null;
   desktop: { version: string; latest: string; behind: boolean } | null;
   canName: boolean;
   canRemove: boolean;
@@ -117,6 +121,7 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
   const profile = seesReadings ? (row.profile ?? row.info?.profile ?? {}) : {};
   const info = seesReadings ? row.info : null;
   const known = Object.keys(profile).length > 0;
+  const improve = improveComputer(profile, info?.strain, diskNow(info));
   const groups = [
     {
       title: C.groups.what,
@@ -147,7 +152,8 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
     missing: !known && seesReadings && !cloud ? C.missing : null,
     battery: batteryLine(info),
     strain: info?.strain ?? null,
-    improve: improveComputer(profile, info?.strain),
+    improve,
+    evig: improve && evigRequest(profile, improve),
     desktop: desktopOf(row),
     canName: true,
     canRemove: !cloud,
@@ -169,6 +175,7 @@ export function aboutUnlisted(id: "cloud" | "local"): MachineAbout {
     battery: null,
     strain: null,
     improve: null,
+    evig: null,
     desktop: null,
     canName: false,
     canRemove: false,
