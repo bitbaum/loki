@@ -22,6 +22,8 @@ import { deckLine } from "@/lib/business/deck";
 import { defineBackOffice, mayOpen, screenOf } from "@bitbaum/adminkit";
 import { numbersScreen, usageReport } from "@bitbaum/adminkit/numbers";
 import { Numbers } from "@bitbaum/adminkit/numbers/react";
+import { productsScreen } from "@bitbaum/adminkit/products";
+import { Products } from "@bitbaum/adminkit/products/react";
 import { BackOfficeFrame } from "@bitbaum/adminkit/react";
 import type { ReactNode } from "react";
 import { StudioRequests } from "@/components/studio/StudioRequests";
@@ -51,6 +53,7 @@ const OFFICE = defineBackOffice({
   product: lokiBusiness.product,
   screens: [
     numbersScreen(lokiBusiness.product),
+    productsScreen(),
     {
       id: "marketplace",
       title: "Marketplace",
@@ -110,6 +113,7 @@ const LEADS: Record<string, string> = {
   inbox: "Briefs and builder applications sent to the studio.",
   people: "Who can sign up, and everybody who has.",
   numbers: "Who signs up, who uses Loki and what for. Your own use is left out.",
+  products: "How many people use each of your products, what it brings in and whether it works.",
   marketplace: "Requests for Loki Cloud, its prices, and what people list.",
   health: "What each door needs on this server, and whether it is there.",
 };
@@ -374,6 +378,8 @@ const SCREENS: Record<string, (userId: string) => Promise<ReactNode>> = {
     const facts = await loadUsageFacts().catch(() => null);
     return <Numbers report={facts && usageReport(facts, new Date())} base="/admin" Link={Link} />;
   },
+
+  products: async () => <Products rows={await lokiBusiness.products()} />,
 
   presentations: async () => (
     <section
