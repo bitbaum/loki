@@ -35,7 +35,7 @@ So a prospect must cost almost nothing to create and nothing to keep:
 | Serving | `GET /p/<slug>/…` (`src/app/p/[slug]/[[...path]]/route.ts`, behaviour in `src/lib/previews/handle.ts`). It opens at `/p/<slug>/index.html` so the site's relative links resolve inside its folder |
 | Access code | The operator's own (`user_preferences.preview_code`, set in the app), else `LOKI_PREVIEW_CODE` in the app's env. Change it and every earlier visitor is asked again. Neither = the preview answers "not open yet" |
 | Widget | Added to every HTML page at serve time with the project's key; the widget token's origins include the preview's own address |
-| The tour | `GET /p/<slug>/_loki/before-after` (`src/lib/previews/before-after-page.ts`): the live page and the new page photographed side by side, from the build's `improvements.json` (`src/lib/previews/improvements.ts`) over `.loki/source.json`. Pictures at `_loki/picture?side=before\|after&i=N`, taken by `lib/feedback/page-picture` on first ask and kept in `.loki/pictures/` |
+| The tour | `GET /p/<slug>/_loki/before-after` (`src/lib/previews/before-after-page.ts`): the live page and the new page photographed side by side, from the build's `improvements.json` (`src/lib/previews/improvements.ts`) over `.loki/source.json`. Pictures at `_loki/picture?side=before\|after&i=N`, taken by `lib/feedback/page-picture` on first ask and kept in `.loki/pictures/` <!-- docs-truth: keep — a path inside a preview's own folder, not in this repository --> |
 | Loki's files | `.loki/` in the folder: what the preview was made from and its pictures. Git-ignored at creation, never served (dot segments are refused), not part of the site when it graduates |
 | Owner link | The project page's **Open your site** link carries the OWNER's pass (`#loki-owner=…`) and is for the owner's own browser. Never send it: it acts as the owner for 90 days, for whoever holds it |
 | The client | Send the preview link plus the code; their notes come to the owner. To let them change it themselves, invite them as **Client** (project → People, or "Invite them as Client" on the watch page) with a monthly allowance. They sign in with OrangeCat once; their own "Open" link carries a member pass (`#loki-member=…`, `lib/feedback/member-pass.ts`), and their notes on the site build on their allowance and go live on their **Make it live** |
@@ -293,7 +293,7 @@ told the agent to "treat the repository as possibly empty").
    It asks for `improvements.json` (one entry per change naming the live page
    and the new file, plus the engineer's account under the pull-request
    walkthrough's keys), never a freehand `improvements.html`.
-4. The folder is born with `.loki/source.json` (the live site and the pages
+4. The folder is born with `.loki/source.json` (the live site and the pages <!-- docs-truth: keep — a path inside a preview's own folder, not in this repository -->
    read), and Loki photographs those pages at once — the "before", while it
    still is one. "Watch it work" shows the link, the code (one is created if
    the operator has none), the **Before and after** link and the engineer's

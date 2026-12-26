@@ -43,5 +43,8 @@ by this button.
   separate, revision-bound enhancement, not a fake argument silently ignored
   by the route.
 
-`scripts/test/mission-continue-dispatch.ts` covers mode selection, active-run
-gates, view-only behavior, and the unchanged authorization path.
+`scripts/test/mission-continue-dispatch.ts` covered mode selection, active-run
+gates, view-only behavior, and the unchanged authorization path. It was removed
+on 24 December 2026 (#1950): Missions had folded into Projects on 14 December
+(#1808), and `/missions/[id]` now redirects to `/projects/[id]`
+(`src/config/redirects.ts`).

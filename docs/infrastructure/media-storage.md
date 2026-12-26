@@ -12,7 +12,7 @@ and not on the box's disk, and the database gets cleaned up.
 | Screenshots a command carried to an agent | `pending_commands.payload.attachments[].dataBase64` | while the command waits: unchanged; once it has run: `commands/<user>/<command>/<attachment>.<ext>`, the key in the attachment's `objectKey` |
 | A bot browser's shots | a folder under the temp directory | `cache/bot-shots/`, deleted after seven days |
 | A private project's tile picture | a folder under the temp directory | `cache/private-shots/`, deleted after twelve hours |
-| A preview's before/after pictures | the preview's `.loki/pictures/` | `previews/<slug>/` |
+| A preview's before/after pictures | the preview's `.loki/pictures/` <!-- docs-truth: keep — a path inside a preview's own folder, not in this repository --> | `previews/<slug>/` |
 
 `~/.loki/attachments` stays on disk: it is where the runner writes a
 screenshot for the agent to open, on the machine the agent runs on.

@@ -35,8 +35,9 @@ sheet (chatkit 0.48.0; Loki has chatkit 0.45.0).
 
 - **The provider-panel mess was Loki's, not a kit's.** The five-row card with
   a Sign in button per provider was `src/components/terminal/ProviderSignInPanel.tsx`
-  over `src/lib/agents/provider-auth.ts`. Neither kit has a provider sign-in
-  panel. DLE-13 replaces it with one chip and a banner shown only when needed
+  (removed on 8 December 2026, #1791) over `src/lib/agents/provider-auth.ts`.
+  Neither kit has a provider sign-in panel. DLE-13 replaces it with one chip
+  and a banner shown only when needed
   (`ProviderStatus.tsx`, `lib/agents/provider-chip.ts`).
 - **A bump is not part of this fix.** accountkit 0.35.0 and ai-kit 1.35.0
   change no pixels Loki draws. Not bumped in this branch.
