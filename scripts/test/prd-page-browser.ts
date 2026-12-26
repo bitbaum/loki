@@ -98,8 +98,12 @@ async function main() {
     label: "prd-page",
     entry: `import{PrdView}from'./src/components/prd/PrdView';
             import{PrdTab}from'./src/components/prd/PrdTab';
-            window.stage={view:(p)=><PrdView data={p.data}/>,tab:(p)=><PrdTab projectId={p.id}/>};`,
+            window.stage={view:(p)=><PrdView data={p.data}/>,tab:(p)=><PrdTab projectId={p.id}/>,
+              edit:(p)=><PrdView data={p.data} projectId="mine" startIn="shop" onChanged={()=>{window.changed=(window.changed??0)+1}}/>};`,
     routes: {
+      "/api/v1/projects/mine/prd/item": { ok: true, item: "R9", kept: true, compared: true },
+      "/api/v1/projects/mine/prd/suggestions": { ok: true, answer: "accepted" },
+      "/api/v1/projects/mine/prd/proposals": { ok: true, proposals: [] },
       "/api/v1/projects/none/prd": { ok: true, prd: { state: "no-prd", batchBranch: "next" } },
       "/api/v1/projects/norepo/prd": { ok: true, prd: { state: "no-repository" } },
       "/api/v1/projects/down/prd": { ok: true, prd: { state: "unreadable" } },
@@ -118,6 +122,40 @@ async function main() {
       { name: "1920-dark", width: 1920, height: 1080, theme: "dark" },
       { name: "390-dark-rtl", width: 390, height: 844, theme: "dark", dir: "rtl" },
     ];
+    // What was decided stands first until it is in the plan: one press opens
+    // the item with the decision's own words, one adds it.
+    const decided = [
+      {
+        key: "aaaa1111",
+        title: "The shop opens on Sundays",
+        text: "The shop opens on Sundays. Until noon.",
+        by: "Claude",
+        at: "2026-12-26T09:00:00.000Z",
+      },
+    ];
+    for (const view of views.filter((v) => v.name === "390-dark" || v.name === "1280-light")) {
+      const page = await stage.page(view);
+      await stage.mount(page, "edit", { data: { ...data, decided } });
+      const card = page.locator("[data-prd-decisions]");
+      await card.locator("summary").click();
+      await shot(page, `prd-decided-${view.name}.png`);
+      assert.deepEqual(await smallTapTargets(page, "[data-prd-decisions] button"), []);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        view.width,
+        `${view.name}: a decision does not overflow`,
+      );
+      await card.getByRole("button", { name: "Put it in the plan" }).click();
+      const form = page.getByRole("dialog");
+      assert.match(
+        await form.locator("textarea").first().inputValue(),
+        /Until noon\.\n\n\*\*Decided:\*\* 26 Dec/,
+      );
+      await form.getByRole("button", { name: "Add it", exact: true }).click();
+      await form.waitFor({ state: "detached" });
+      await page.close();
+    }
+
     for (const view of views) {
       const page = await stage.page(view);
       await stage.mount(page, "view", { data });
@@ -160,7 +198,7 @@ async function main() {
       );
       // The ring says its counts in words, and draws one arc per item.
       const label = await page.locator(".ui-prd-ring").getAttribute("aria-label");
-      assert.match(label ?? "", /^2 of 5 items verified\. 1 live, 0 built/);
+      assert.match(label ?? "", /^2 of 5 items verified\. 1 seen working live, 0 built/);
       assert.equal(await page.locator(".ui-prd-arc").count(), 5);
       assert.equal(await page.locator(".ui-prd-arc-held").count(), 1);
       // The card a phone reads first names the item being built, its AI tool

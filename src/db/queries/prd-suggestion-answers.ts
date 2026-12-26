@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { prdSuggestionAnswers } from "@/db/schema";
 
@@ -16,6 +16,16 @@ export async function answeredSuggestions(w: Where): Promise<Set<string>> {
         eq(prdSuggestionAnswers.slug, w.slug),
       ),
     );
+  return new Set(rows.map((r) => r.key));
+}
+
+/** Which of these keys this account answered, on whichever plan. */
+export async function answeredKeys(userId: string, keys: string[]): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  const rows = await db
+    .select({ key: prdSuggestionAnswers.key })
+    .from(prdSuggestionAnswers)
+    .where(and(eq(prdSuggestionAnswers.userId, userId), inArray(prdSuggestionAnswers.key, keys)));
   return new Set(rows.map((r) => r.key));
 }
 

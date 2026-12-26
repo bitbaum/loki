@@ -548,7 +548,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
   loki_handoff_write: define({
     title: "Leave a handoff",
     description:
-      "Leave a note on a project for whoever works on it next: what you finished, what is open, how you checked it, and where the work is (branch, pull request). Do it when you stop, and when you find something the next agent must know. It is kept for the owner's whole account and starts no work: use loki_dispatch for that. Write a summary, not a log or a conversation. Refused when it contains a key, password or token, or says it is private or off the record.",
+      "Leave a note on a project for whoever works on it next: what you finished, what is open, how you checked it, and where the work is (branch, pull request). Do it when you stop, and when you find something the next agent must know. When the owner decides something about what a project is or will be, leave it at once with kind decision, one note per decision, first sentence the decision itself: it waits on the project's plan page until it is in the plan. It is kept for the owner's whole account and starts no work: use loki_dispatch for that. Write a summary, not a log or a conversation. Refused when it contains a key, password or token, or says it is private or off the record.",
     input: z
       .object({
         project: z.string().trim().min(1).max(80),
@@ -556,7 +556,9 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         kind: z
           .enum(["update", "review", "decision", "assignment"])
           .default("update")
-          .describe("assignment hands over one plan item and needs `item`."),
+          .describe(
+            "decision: what the owner decided. assignment hands over one plan item and needs `item`.",
+          ),
         item: LABEL.optional().describe("The plan item's id, when the note is about one."),
         agent: LABEL.optional().describe("Which AI tool you are, for example Claude or Codex."),
         model: LABEL.optional().describe("The model you are, if you know it."),
@@ -579,7 +581,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
       return text(
         written.again
           ? `This note was already on ${written.project}; nothing was added.`
-          : `Saved on ${written.project}. The next agent sees it with loki_handoff_read. No work was started.`,
+          : `Saved on ${written.project}. The next agent sees it with loki_handoff_read. ${args.kind === "decision" && !args.item ? "It waits on the project's plan page until the owner puts it in the plan. " : ""}No work was started.`,
         { id: written.id, project: written.project },
       );
     },

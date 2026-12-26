@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, like, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agentMessages as m } from "@/db/schema/agent-messages";
 import {
@@ -40,6 +40,34 @@ export async function pageWorkNotes(
       .map((row) => ({ ...workNote.parse(JSON.parse(row.body)), at: row.ts })),
     next: rows.length > PAGE ? rows[PAGE - 1].ts + "|" + rows[PAGE - 1].key : null,
   };
+}
+
+/** More than this many decisions on one project are read a page at a time by nobody. */
+const DECISIONS_MAX = 300;
+
+/** Every decision filed under any of a project's names. The kind is asked of
+ *  the database, so many updates never push an old decision out of sight. */
+export async function decisionNotes(userId: string, keys: string[]): Promise<WorkEntry[]> {
+  const lowered = [...new Set(keys.map((key) => key.trim().toLowerCase()).filter(Boolean))];
+  if (lowered.length === 0) return [];
+  const rows = await db
+    .select({ body: m.body, ts: m.ts })
+    .from(m)
+    .where(
+      and(
+        eq(m.userId, userId),
+        eq(m.type, "work"),
+        inArray(sql`lower(${m.re})`, lowered),
+        // Quotes inside a note's own words are escaped, so this is its kind.
+        like(m.body, '%"kind":"decision"%'),
+      ),
+    )
+    .orderBy(desc(m.ts), desc(m.msgId))
+    .limit(DECISIONS_MAX);
+  return rows.flatMap((row) => {
+    const note = workNote.safeParse(JSON.parse(row.body));
+    return note.success ? [{ ...note.data, at: row.ts }] : [];
+  });
 }
 
 /** The newest notes filed under any of a project's names, or its plans' names. */

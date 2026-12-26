@@ -6,6 +6,7 @@ import { PRD_CHANGE_COPY as C } from "@/config/prd-copy";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { postJson } from "@/lib/api/fetch";
 import { formatViewerDateTime } from "@/lib/dates";
+import { DECISION_WORDS_MAX } from "@/lib/prd/decided";
 import type { FindingMatch } from "@/lib/prd/finding";
 import type { OwnChange } from "@/lib/prd/item-layer";
 import { ORDER_CHOICES, type QueueEntry } from "@/lib/prd/queue";
@@ -163,22 +164,83 @@ export function ItemOrder({
   );
 }
 
+/** Say where a finished item was built, when that change did not name it. */
+export function ItemBuilt({
+  projectId,
+  slug,
+  item,
+  onChanged,
+}: Where & { item: string; onChanged: () => void }) {
+  const [pull, setPull] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  const number = Number(pull.replace(/^#/, "").trim());
+  const ready = Number.isInteger(number) && number > 0 && !busy;
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!ready) return;
+        setBusy(true);
+        const failed = await send(projectId, { op: "built", slug, item, pull: number });
+        setBusy(false);
+        setWhy(failed);
+        if (!failed) onChanged();
+      }}
+    >
+      <h3 className="ui-prd-sheet-heading">{C.built.title}</h3>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          className="ui-input min-h-11 w-28"
+          inputMode="numeric"
+          placeholder="#123"
+          aria-label={C.built.label}
+          value={pull}
+          maxLength={8}
+          onChange={(e) => setPull(e.target.value)}
+        />
+        <button type="submit" className="ui-btn-secondary min-h-11" disabled={!ready}>
+          {C.built.send}
+        </button>
+      </div>
+      <p className="ui-prd-note">{`${C.built.label}. ${C.built.means}`}</p>
+      {why && (
+        <p role="alert" className="ui-prd-note text-status-negative">
+          {why}
+        </p>
+      )}
+    </form>
+  );
+}
+
+const WORDS_MAX = 600;
+const CHECK_MAX = 350;
+
 /** Add a requirement to a phase, in the person's own words (R47). */
 export function AddItem({
   projectId,
   slug,
   phases,
+  start,
+  onAdded,
   onClose,
   onChanged,
 }: Where & {
+  /** The words it opens with: a decision that goes into the plan. */
+  start?: { title: string; words: string };
+  /** Once it is in the plan, before the page is read again. */
+  onAdded?: () => Promise<unknown>;
   phases: Array<{ key: string; label: string }>;
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const [title, setTitle] = useState("");
-  const [words, setWords] = useState("");
+  const [title, setTitle] = useState(start?.title ?? "");
+  const [words, setWords] = useState(start?.words ?? "");
   const [check, setCheck] = useState("");
-  const [phase, setPhase] = useState(phases[0]?.key ?? "");
+  const [phase, setPhase] = useState(
+    // A decision is about what comes, not about the plan's first phase.
+    ((start && phases.find((p) => p.key === "next")) || phases[0])?.key ?? "",
+  );
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const [match, setMatch] = useState<FindingMatch | null>(null);
@@ -195,6 +257,7 @@ export function AddItem({
     setWhy(sent.why);
     if (sent.match) setMatch(sent.match);
     if (sent.why || sent.match) return;
+    await onAdded?.();
     onChanged();
     // Added, but nobody looked whether the plan has it already: said, not hidden.
     if (sent.compared === false) return setUncompared(true);
@@ -229,12 +292,17 @@ export function AddItem({
           maxLength={160}
           onValueChange={setTitle}
         />
-        <PrdWords label={C.addWords} value={words} maxLength={600} onValueChange={setWords} />
+        <PrdWords
+          label={C.addWords}
+          value={words}
+          maxLength={start ? DECISION_WORDS_MAX : WORDS_MAX}
+          onValueChange={setWords}
+        />
         <PrdWords
           label={C.addCheck}
           rows={2}
           value={check}
-          maxLength={350}
+          maxLength={CHECK_MAX}
           onValueChange={setCheck}
         />
         <label className="flex flex-col gap-1">
