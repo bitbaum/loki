@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict";
 import path from "node:path";
+import { evigRequest } from "../../src/lib/machines/evig-request";
 import { improveComputer } from "../../src/lib/machines/improve";
 import type { ProgramUse, Strain } from "../../src/lib/machines/strain";
 import { openStage } from "./lib/render-fixture";
@@ -16,6 +17,8 @@ const strain: Strain = {
   since: "2026-12-12T18:00:00.000Z",
   hours: 160,
   shortHours: 61,
+  cpuHours: 150,
+  busyHours: 58,
   peakMb: 21153,
   now: uses([
     ["Brave", 6977],
@@ -36,7 +39,9 @@ const improve = improveComputer(
     memorySlots: [{ sizeMb: 0 }, { sizeMb: 16384, type: "DDR4", form: "SODIMM" }],
   },
   strain,
-);
+  { totalMb: 238_000, freeMb: 64_000 },
+)!;
+const evig = evigRequest({ maker: "Dell", model: "Latitude 5420" }, improve);
 
 async function main() {
   const stage = await openStage({
@@ -52,9 +57,11 @@ async function main() {
     ] as const) {
       const page = await stage.page(view);
       const lastSeen = new Date().toISOString();
-      await stage.mount(page, "improve", { lastSeen, about: { strain, improve } });
+      await stage.mount(page, "improve", { lastSeen, about: { strain, improve, evig } });
       await page.getByText("Add memory. No need to replace it").waitFor();
       await page.getByText("One 32 GB module, DDR4-3200 SO-DIMM (260 pins)").waitFor();
+      const ask = page.getByRole("link", { name: "Ask Evig for a price" });
+      assert.equal(await ask.getAttribute("href"), evig);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(over <= 0, `${view.width}: nothing runs off the side (${over})`);
       if (process.env.WALK_DIR)

@@ -20,6 +20,9 @@
  *
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
+import { diskNow, improveComputer, needLine } from "@/lib/machines/improve";
+import type { MachineProfile } from "@/lib/machines/profile";
+import type { Strain } from "@/lib/machines/strain";
 import type { CleanupRecord } from "@/lib/machines/cleanup-record";
 import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
@@ -66,6 +69,8 @@ export type StatusSnapshot = {
     warned?: WarnedLane[] | null;
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
+    profile?: MachineProfile | null;
+    strain?: Strain;
     sessions?: SessionCensus | null;
     lastCleanup?: CleanupRecord | null;
     capacity?: { machine_id: string } | null;
@@ -184,6 +189,8 @@ export type MachineStatus = {
   warned: WarnedLane[];
   /** The last cleanup a person confirmed; undefined where Loki cannot clean. */
   lastCleanup?: CleanupRecord | null;
+  /** What would make the computer better, in one line (lib/machines/improve). */
+  needs: string | null;
   /** What the machine needs, most useful first (lib/machines/suggestions). */
   care: Suggestion[];
   sessions: SessionStatus[];
@@ -390,6 +397,13 @@ export function machineStatusOf(
       ? Math.max(0, ...snapshot.machine.gpus.map((g) => (g.memoryMb ?? 0) * MB || 1))
       : null,
     software: snapshot.machine?.software ?? null,
+    needs: needLine(
+      improveComputer(
+        snapshot.machine?.profile ?? {},
+        snapshot.machine?.strain,
+        diskNow(snapshot.machine),
+      ),
+    ),
     // What a machine last said is not true of it once it is off.
     census: on ? (snapshot.machine?.sessions ?? null) : null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),

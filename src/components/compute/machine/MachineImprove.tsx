@@ -3,7 +3,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Section } from "@/components/ui/section-heading";
 import { WhereFrom } from "@/components/ui/where-from";
 import { MACHINES_COPY } from "@/config/machines";
-import type { Improvement } from "@/lib/machines/improve";
+import type { Improvement, PartCheck } from "@/lib/machines/improve";
 import type { ProgramUse } from "@/lib/machines/strain";
 
 const C = MACHINES_COPY.profile.improve;
@@ -12,7 +12,7 @@ const size = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${m
 
 /** The best way to make this computer better, and why Loki says so (R130). */
 export function MachineImprove({ machine }: { machine: MachineCard }) {
-  const { improve, strain } = machine.about;
+  const { improve, strain, evig } = machine.about;
   if (!improve || !strain) return null;
   return (
     <Section
@@ -26,12 +26,28 @@ export function MachineImprove({ machine }: { machine: MachineCard }) {
         {improve.best && <Way way={improve.best} label={improve.other ? C.best : null} />}
         {improve.other && <Way way={improve.other} label={C.other} />}
         {improve.free && <p className="text-sm text-text-secondary">{improve.free}</p>}
-        {improve.also.map((line) => (
-          <p key={line} className="text-sm text-text-secondary">
-            {line}
-          </p>
-        ))}
+        {improve.unknown && <p className="text-sm text-text-secondary">{improve.unknown}</p>}
+        {improve.checks.length > 0 && (
+          <dl className="flex flex-col gap-3">
+            {improve.checks.map((check) => (
+              <Check key={check.part} check={check} />
+            ))}
+          </dl>
+        )}
       </div>
+      {evig && (
+        <div className="flex flex-col gap-2">
+          <a
+            href={evig}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ui-btn-primary min-h-11 self-start"
+          >
+            {C.evig}
+          </a>
+          <p className="text-xs text-text-tertiary">{C.evigNote}</p>
+        </div>
+      )}
       <Programs title={C.now} programs={strain.now} />
       <Programs title={C.most} programs={strain.most} />
     </Section>
@@ -45,6 +61,20 @@ function Way({ way, label }: { way: Improvement; label: string | null }) {
       <p className="text-sm font-medium text-text-primary">{way.title}</p>
       <p className="text-sm text-text-primary">{way.buy}</p>
       <p className="text-sm text-text-secondary">{way.gives}</p>
+    </div>
+  );
+}
+
+function Check({ check }: { check: PartCheck }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="flex justify-between gap-3 text-sm">
+        <span className="font-medium text-text-primary">{check.part}</span>
+        <span className={check.state === "bad" ? "text-status-warning" : "text-text-tertiary"}>
+          {C.state[check.state]}
+        </span>
+      </dt>
+      <dd className="text-sm text-text-secondary">{check.says}</dd>
     </div>
   );
 }
