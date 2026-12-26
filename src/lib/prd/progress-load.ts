@@ -60,24 +60,28 @@ async function progressOf(
 const NEXT_WAIT_MS = 1_500;
 
 /**
- * What the plan says comes next. null: no plan, nothing left in it, or not
- * read in time; the next visit has it, since the reading goes on.
+ * What the plan says comes next. `next` null: no plan, or nothing left in it.
+ * `late`: not read in time; the next visit has it, since the reading goes on.
+ * The page then says so. It used to print an old line typed by hand instead.
  */
 export async function planNext(
   userId: string,
   project: { gitUrl: string | null; liveUrl: string | null; entityProjectId: string },
-): Promise<string | null> {
+): Promise<{ next: string | null; late: boolean }> {
   const { gitUrl, liveUrl, entityProjectId } = project;
   const read = kept(`${userId} ${entityProjectId}`, () =>
     progressOf(userId, gitUrl, liveUrl, entityProjectId),
   ).catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), NEXT_WAIT_MS);
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), NEXT_WAIT_MS);
   });
   const prd = await Promise.race([read, late]);
   clearTimeout(timer);
-  return prd && typeof prd === "object" ? prd.next : null;
+  return {
+    next: prd && typeof prd === "object" ? prd.next : null,
+    late: prd === "late",
+  };
 }
 
 export async function loadProjectsProgress(

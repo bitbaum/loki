@@ -135,7 +135,7 @@ function idleSentence(
       case FIX_SHIP_STATE.DEPLOYED:
         return {
           headline: site ? `Live at ${site}` : "Live",
-          detail: `The last change is merged and deployed ${when}.`,
+          detail: `The last job from this page went live ${when}.`,
           tone: "live",
           waitingOnYou: false,
         };

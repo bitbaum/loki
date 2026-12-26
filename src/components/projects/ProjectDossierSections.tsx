@@ -165,10 +165,12 @@ export function NextSection({
   showGoals = true,
   ownerView = false,
   planNext = null,
+  planLate = false,
 }: {
   dossier: ProjectDossier;
   /** The plan's next item, when the project has a plan. */
   planNext?: string | null;
+  planLate?: boolean;
   interactive?: boolean;
   showGoals?: boolean;
   /** Owner view: the empty-state copy may point at the page's own controls.
@@ -190,7 +192,11 @@ export function NextSection({
 
   return (
     <SectionShell title="Next step">
-      {next ? (
+      {planLate ? (
+        <p className="text-sm text-text-muted">
+          Loki is still reading the plan. Open this page again in a moment.
+        </p>
+      ) : next ? (
         <p className="text-base leading-relaxed text-text-primary">{plainWords(next)}</p>
       ) : (
         // The old copy here sent people to another page to do the one thing
