@@ -1,7 +1,7 @@
 /**
- * Editorial copy for the public fleet footer, keyed by CANONICAL slug. Also what
- * /fleet says about a project with neither a README opening nor a stored
- * description (projectWhat in src/lib/register/map.ts).
+ * Editorial copy for the public fleet footer, keyed by CANONICAL slug. Also the ONLY
+ * text /fleet, /fleet/[slug] and the public map say a project is (projectWhat
+ * in src/lib/register/map.ts): no entry here, no public description.
  *
  * The LIST of sites is not kept here — it is derived from apps.conf by
  * scripts/generate-fleet-sites.ts, because a hand-kept list drifted (it named a

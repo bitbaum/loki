@@ -65,9 +65,9 @@ export type ProjectAttrKey = (typeof PROJECT_ATTR)[keyof typeof PROJECT_ATTR];
  * These four are public because all four are the pitch a reader is owed:
  * what hurts, what we built, why, and where it goes.
  *
- * Roadmap and changelog are NOT here — they are rows, not attributes (`goals`
- * and `user_projects.dev_log`), and each publishes a deliberately narrower
- * projection than it stores. See `publicRoadmap`/`publicChangelog` in
+ * Roadmap and changelog are NOT here: they come from ROADMAP.md and
+ * CHANGELOG.md in the project's public repository, never from `goals` or
+ * `user_projects.dev_log`. See `publicRoadmap`/`publicChangelog` in
  * `lib/register/map.ts`.
  */
 export const PUBLIC_IDENTITY_ATTRS = [

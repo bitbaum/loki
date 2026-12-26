@@ -18,8 +18,8 @@ never to do), and Solon / Petvity have no pages at all.
 
 Fix: the record lives IN EACH PUBLIC REPO as two markdown files, and Loki's
 map ingests them (`src/lib/register/repo-records.ts`). Where a file exists it
-is the record; goals and the dev log remain the record for projects without
-one. Every product renders its
+is the record; a project without one has no public roadmap or changelog (since
+2026-12-26: goals and the dev log are operator notes and are never published). Every product renders its
 `/roadmap` and `/changelog` from the map through bip-kit. The repo is the SSOT,
 the map is the producer, the sites are consumers.
 

@@ -3,7 +3,7 @@ import { hostingSaysClient, OWN_OWNERS } from "./client-work";
 import { orangeCatProjectUrl } from "@/config/orangecat";
 import { PUBLIC_IDENTITY_ATTRS, type PublicIdentityAttr } from "@/config/project-attrs";
 import { FLEET_SITE_COPY } from "@/config/fleet-site-copy";
-import { publicText } from "./public-copy";
+import { publicText, publicUrl } from "./public-copy";
 import type { RepoRecords } from "./repo-records";
 
 /**
@@ -65,19 +65,21 @@ export type FleetMapEntry = {
   /**
    * Where each record came from, so a reader (and the fleet page) can say
    * "written in the repository" or "not written anywhere" instead of showing
-   * the same empty list for both. `goals` / `dev_log` are Loki's own rows;
-   * `repo` is ROADMAP.md / CHANGELOG.md in the project's repository.
+   * the same empty list for both. `repo` is ROADMAP.md / CHANGELOG.md in the
+   * project's public repository, the only source there is: Loki's own goals and
+   * dev log are the operator's notes (publicRoadmap).
    */
   records: {
-    roadmap: "goals" | "repo" | null;
-    changelog: "dev_log" | "repo" | null;
+    roadmap: "repo" | null;
+    changelog: "repo" | null;
     source: { roadmap: string | null; changelog: string | null };
   };
-  /** The project's own declared next step, from its dev log. */
+  /** The project's own declared next step, from its dev log. Operator only: null in public. */
   next: string | null;
   now: {
     openRuns: number;
     lastRun: { outcome: string; at: string } | null;
+    /** Operator only: null in public. */
     lastLog: { date: string; done: string } | null;
   };
 };
@@ -128,14 +130,6 @@ export type MapProfile = {
   devLog?: Array<{ date: string; done?: string | null; next?: string | null }> | null;
   /** The four public identity attributes, already filtered to the allowlist. */
   identity?: Partial<Record<PublicIdentityAttr, string>> | null;
-  /** Goal rows for this project, in whatever order the query returned them. */
-  goals?: Array<{
-    title: string;
-    status?: string | null;
-    progress?: number | null;
-    targetDate?: string | null;
-    milestones?: Array<{ title: string; done?: boolean }> | null;
-  }> | null;
   /** ROADMAP.md / CHANGELOG.md from the project's repository, when it has them. */
   repo?: RepoRecords | null;
 };
@@ -161,16 +155,14 @@ export type MapMilestone = { title: string; done: boolean };
 
 export type MapRoadmapItem = {
   title: string;
-  /** One line written for readers, from ROADMAP.md. Null for goal rows: their
-   *  descriptions are engineering notes (see publicRoadmap). */
+  /** One line written for readers, from ROADMAP.md. */
   line: string | null;
   status: string | null;
   progress: number | null;
   targetDate: string | null;
   milestones: MapMilestone[];
   /**
-   * Where this item came from, when the goal records it — a spec or brief in
-   * the repo. Its own field because it arrives INSIDE the milestone list
+   * Where this item came from: the spec or brief it names, else the file. Its own field because it arrives INSIDE the milestone list
    * (`Source: https://…`) and it is not a step anyone can do.
    */
   source: string | null;
@@ -238,63 +230,46 @@ export function publicIdentity(profile: MapProfile | undefined): MapIdentity {
   return out;
 }
 
+/** Stands in for a step publicText leaves nothing of, so "9/14 done" stays true. */
+const HIDDEN_STEP = "Internal step";
+
 /**
- * A goal row as a roadmap item: title, how far along, when, and the milestone
- * TITLES.
+ * ROADMAP.md as the public roadmap. The file is written for readers, reviewed
+ * in the pull request it ships in, and public because the repository is.
  *
- * `description` is deliberately dropped. Read in production on 2026-09-15, goal
- * descriptions are internal engineering notes carrying acceptance criteria —
- * "Acceptance: pushing main runs DB migrations", "HMAC entitlement webhook
- * verified". A public roadmap is what we are working on and how far along, not
- * the conditions under which an engineer may call it done. Publishing the
- * column because it was in the row is how explanatory fields become public
- * copy.
- *
- * Completed goals are kept: a roadmap that hides what shipped reads as though
- * nothing ever does.
+ * Loki's `goals` rows are never a source. They are the operator's working list
+ * and carry no mark that says one may be shown: on 2026-12-26 the public map
+ * printed goal titles of projects nobody had listed. A project without the
+ * file has no public roadmap.
  */
 export function publicRoadmap(profile: MapProfile | undefined): MapRoadmapItem[] {
-  // The repository file first, then Loki's goal rows. Read in production on
-  // 2026-09-28: 19 of 34 projects had goals, and nearly every one was a
-  // single machine-seeded placeholder ("Make <x> development and verification
-  // public", 0 of 3 steps done) — scaffolding, not a roadmap. ROADMAP.md is
-  // written by a person, reviewed in the same pull request as the change it
-  // describes, and public because the repository is; where it exists it is
-  // the record. Goals stay the record for projects that have no file.
-  const fromFile = profile?.repo?.roadmap ?? [];
-  const fromRepo = fromFile.some((g) => prose(g.title));
-  const source = fromRepo ? (profile?.repo?.source.roadmap ?? null) : null;
-  return (fromRepo ? fromFile : (profile?.goals ?? []))
-    .filter((g) => prose(g.title))
-    .map((g) => {
-      const steps = (g.milestones ?? [])
-        .map((m) => ({ title: prose(m?.title), done: m?.done === true }))
-        .filter((m): m is MapMilestone => !!m.title);
-      return {
-        title: g.title.trim(),
-        line: fromRepo ? prose((g as { line?: string | null }).line) : null,
-        status: prose(g.status),
+  const file = publicUrl(profile?.repo?.source.roadmap);
+  return (profile?.repo?.roadmap ?? []).flatMap((g) => {
+    const title = publicText(g.title);
+    if (!title) return [];
+    const steps = (g.milestones ?? []).filter((m) => prose(m?.title));
+    return [
+      {
+        title,
+        line: publicText(g.line),
+        status: publicText(g.status),
         progress: typeof g.progress === "number" ? g.progress : null,
         targetDate: g.targetDate ? g.targetDate.slice(0, 10) : null,
-        // `done` rides along now. Dropping it published the one column of a
-        // roadmap nobody can infer: four steps with no state next to "0%
-        // recorded progress" says less than the row it came from.
-        milestones: steps.filter((m) => !sourcePointer(m.title)),
-        source: steps.map((m) => sourcePointer(m.title)).find((u) => u) ?? source,
-      };
-    });
+        milestones: steps
+          .filter((m) => !sourcePointer(m.title))
+          .map((m) => ({ title: publicText(m.title) ?? HIDDEN_STEP, done: m.done === true })),
+        source: publicUrl(steps.map((m) => sourcePointer(m.title)).find((u) => u)) ?? file,
+      },
+    ];
+  });
 }
 
-/** Which producer a project's roadmap and changelog actually came from. */
+/** Whether the project's repository holds a roadmap and a changelog, and where. */
 export function recordSources(profile: MapProfile | undefined): FleetMapEntry["records"] {
-  const hasGoals = (profile?.goals ?? []).some((g) => prose(g.title));
-  const hasLog = (profile?.devLog ?? []).some(
-    (e) => e?.date && prose(e.done) && !isRunBookkeeping(e.done ?? ""),
-  );
   const repo = profile?.repo ?? null;
   return {
-    roadmap: repo?.roadmap.length ? "repo" : hasGoals ? "goals" : null,
-    changelog: repo?.changelog.length ? "repo" : hasLog ? "dev_log" : null,
+    roadmap: repo?.roadmap.length ? "repo" : null,
+    changelog: repo?.changelog.length ? "repo" : null,
     source: { roadmap: repo?.source.roadmap ?? null, changelog: repo?.source.changelog ?? null },
   };
 }
@@ -315,82 +290,40 @@ function sourcePointer(title: string): string | null {
 }
 
 /**
- * The dev log as a user-facing changelog: what was done, on which day.
+ * CHANGELOG.md as the public changelog, newest first and capped: a changelog is
+ * a front page, not an export.
  *
- * `next`, `tests`, `todos` and `health` are dropped. They are the operator's
- * working notes about a project, not an entry in its changelog, and the map
- * already publishes exactly one of them (`next`) as its own labelled field
- * rather than smuggling it inside an entry.
- *
- * Newest first, and capped: a changelog is a front page, not an export. A
- * consumer that wants everything has the project page.
+ * The dev log is never a source. It is what runs and operators write for the
+ * next session, and it named server paths, ports and secrets' names on the
+ * public map until 2026-12-26.
  */
 export function publicChangelog(profile: MapProfile | undefined, limit = 20): MapChangelogEntry[] {
-  const rows = (profile?.devLog ?? [])
-    .filter((e) => e?.date && prose(e.done))
-    .filter((e) => !isRunBookkeeping(e.done ?? ""))
-    .map((e) => ({ date: e.date.slice(0, 10), done: (e.done ?? "").trim() }));
-  // CHANGELOG.md is what the project's people write; the dev log is what
-  // Loki's own runs write (commit records, "unified handlers, removed lint
-  // warnings"). The file is the record where it exists, the dev log where it
-  // does not — the same rule as the roadmap, for the same reason.
-  // The map publishes the flat {date, done} shape; the structured sections
-  // are for the producer's own /changelog page, not every consumer's payload.
-  const fromFile = (profile?.repo?.changelog ?? []).map((e) => ({ date: e.date, done: e.done }));
-  const entries = fromFile.length ? fromFile : rows;
-  return [...entries].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
+  return (profile?.repo?.changelog ?? [])
+    .flatMap((e) => {
+      const done = publicText(e.done);
+      return done ? [{ date: e.date.slice(0, 10), done }] : [];
+    })
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, limit);
 }
 
 /**
- * A dev-log line that records a RUN, not a change to the product.
+ * What a project is, as every public surface prints it under the name: the
+ * reviewed line in FLEET_SITE_COPY, and nothing else. Null when there is none.
  *
- * `hostedRunDevLogEntry` writes one line per hosted run, prefixed with the
- * machine that did it — "Hosted dispatch (Hermes) FAILED — …". That line is
- * load-bearing for the next agent (it is the dossier's latest handoff) and it
- * is not a changelog entry: three of Heidi's six public entries were these,
- * two of them announcing a failed dispatch, and the oldest ones were stored
- * truncated mid-word by a bug fixed in #584 — so the public changelog of a
- * working product read "Hosted dispatch (Hermes) FAILED — Repo:
- * https://github.com/bitbaum/heidi (Next.js 16 App Route".
- *
- * Matched on the machine-written PREFIX only, never on prose. A filter that
- * guessed at meaning would eat real entries; this one keys on the exact label
- * its producer writes, so a change there fails the test beside it rather than
- * silently widening what the public page hides.
- *
- * Nothing is concealed by this: the run and its error live on the
- * orchestration run, in the activity feed, and in the last-run outcome the
- * catalogue already shows per project.
+ * No fallback, on purpose. The stored description is whatever the owner typed
+ * to brief an agent, and falling back to it published one that named a private
+ * person's case (2026-12-26). A README opening is written for whoever opens the
+ * repository. A line becomes public by being added to that file in a pull request.
  */
-function isRunBookkeeping(done: string): boolean {
-  return /^hosted (dispatch|analysis)\b/i.test(done.trim());
+export function projectWhat(slug: string): string | null {
+  return FLEET_SITE_COPY[slug]?.blurb ?? null;
 }
 
 /**
- * What a project is, in one sentence-or-paragraph: the text every surface
- * prints under its name. The README's opening paragraph wins, like the roadmap
- * and changelog files do: it lives next to the code and is reviewed with it.
- * The stored description is the fallback, then the site's own words
- * (FLEET_SITE_COPY) for a project with neither. publicText on both, so no
- * source can put file metadata or a setting's name under a project.
- *
- * One function, because two surfaces once disagreed: /fleet/[slug] and the map
- * API read the README while the /fleet list card printed the stored
- * description, so Diplodoctor's card kept a pitch its README had dropped
- * (scripts/test/fleet-list-description.ts).
+ * The operator's map: every project it is given, with briefs and log lines.
+ * Never served as it is. The public one is publicFleetMap (public-map.ts).
  */
-export function projectWhat(
-  row: Pick<RegisterRow, "description"> & { slug?: string },
-  repo: Pick<RepoRecords, "lead"> | null | undefined,
-): string | null {
-  return (
-    publicText(repo?.lead) ??
-    publicText(row.description) ??
-    (row.slug ? FLEET_SITE_COPY[row.slug]?.blurb : null) ??
-    null
-  );
-}
-
 export function buildFleetMap(
   rows: RegisterRow[],
   profiles: ReadonlyMap<string, MapProfile>,
@@ -406,7 +339,7 @@ export function buildFleetMap(
     return {
       slug: row.slug,
       name: row.name,
-      what: projectWhat(row, profile?.repo),
+      what: profile?.repo?.lead ?? row.description,
       stack: profile?.stack?.trim() || null,
       layer: layerFor(row),
       // A project with no hosting row but a live URL IS live (loki and orangecat

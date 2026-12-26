@@ -25,7 +25,6 @@ import {
   type RegisterRow,
 } from "./build";
 import { projectWhat } from "./map";
-import type { RepoRecords } from "./repo-records";
 
 /**
  * The rows /fleet lists. One function for the page and the signed-out API so
@@ -50,22 +49,12 @@ export function fleetPageRows(
 }
 
 /**
- * The rows with the description /fleet/[slug] prints, not the stored one.
- *
- * The stored description is typed once, at registration, and rots; the detail
- * page and the map API read the project's README first (projectWhat). The list
- * card read the stored column, so Diplodoctor's card kept the old Vita pitch
- * under a profile that said something else. Resolved by project id, because a
- * row's README is its Loki project's repository.
+ * The rows with the reviewed public line (projectWhat) in place of the stored
+ * description, which is the owner's brief and never leaves the server. The same
+ * line /fleet/[slug] and the map print, so no card can disagree with its page.
  */
-export function withProjectWhat(
-  rows: RegisterRow[],
-  repoByProjectId: ReadonlyMap<string, Pick<RepoRecords, "lead"> | null>,
-): RegisterRow[] {
-  return rows.map((r) => ({
-    ...r,
-    description: projectWhat(r, r.loki ? repoByProjectId.get(r.loki.id) : null),
-  }));
+export function withProjectWhat(rows: RegisterRow[]): RegisterRow[] {
+  return rows.map((r) => ({ ...r, description: projectWhat(r.slug) }));
 }
 
 /** A row as /fleet renders it. Nothing else leaves the server signed out. */

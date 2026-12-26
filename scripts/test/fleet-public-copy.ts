@@ -20,6 +20,7 @@ import { FLEET_SITE_COPY } from "@/config/fleet-site-copy";
 import type { RegisterRow } from "@/lib/register/build";
 import { buildFleetMap, type MapProfile } from "@/lib/register/map";
 import { publicText } from "@/lib/register/public-copy";
+import { publicFleetMap } from "@/lib/register/public-map";
 import { withProjectWhat } from "@/lib/register/public-register";
 import { recordsFromFiles } from "@/lib/register/repo-records";
 
@@ -54,15 +55,14 @@ const row = (slug: string, status: string | null, description: string | null): R
   client: { work: false, consentedAt: null },
 });
 
-const BIASLENS = "Open-source investigation of questions, evidence and media.";
 const HEADER =
   "created_date: 2026-09-10\nlast_modified_date: 2026-12-23\nlast_modified_summary: DIPLODOCTOR_MODEL may only start the free chain at a free-chain id.\n";
 
 const rows = [
   row("diplodoctor", "live", null),
-  row("biaslens", "validating", null),
+  row("biaslens", "validating", "Canonical product repository: bitbaum/biaslens."),
   row("camille-boulangerie", "demo", null),
-  // No README and no copy: only a dirty stored description to fall back on.
+  // No reviewed copy: the stored description must not stand in for it.
   row("dirty-stored", "live", `${HEADER}Set GROQ_API_KEY first. A tool for bakers.`),
   row("nothing-written", "live", null),
 ];
@@ -82,23 +82,13 @@ const profiles = new Map<string, MapProfile>([
       }),
     },
   ],
-  [
-    "biaslens",
-    {
-      repo: recordsFromFiles("bitbaum/biaslens", {
-        readme: `# BiasLens\n\nPublic product name: **BiasLens**. Canonical product repository: \`bitbaum/biaslens\`.\n\n${BIASLENS}\nSee the [consolidation ledger](docs/consolidation.md) for donor history.\nIt follows a catalogue (\`src/lib/domain/techniques.ts\`).\n`,
-        roadmap: null,
-        changelog: null,
-      }),
-    },
-  ],
 ]);
 
 const cards = withProjectWhat(
   rows,
   new Map(rows.map((r) => [r.loki!.id, profiles.get(r.slug)?.repo ?? null])),
 );
-const map = buildFleetMap(rows, profiles, new Map());
+const map = publicFleetMap(buildFleetMap(rows, profiles, new Map()));
 
 // ── The pages, with their I/O replaced ─────────────────────────────────────
 function stub(path: string, exports: Record<string, unknown>) {
@@ -156,29 +146,22 @@ async function main() {
   console.log("  ✓ no card or profile renders metadata or env names; both print one status");
 
   const diplo = await page("diplodoctor");
-  for (const html of [card("diplodoctor"), diplo]) {
-    assert.match(html, /One health platform\. Your own health file, kept on your device\./);
+  for (const slug of ["diplodoctor", "biaslens", "camille-boulangerie"]) {
+    const { blurb } = FLEET_SITE_COPY[slug];
+    assert.ok(card(slug).includes(blurb), `${slug}: its card shows its reviewed line`);
+    assert.ok((await page(slug)).includes(blurb), `${slug}: so does its page`);
   }
   // Only the offending sentence goes, and the step count stays the record's.
   assert.match(diplo, /Reports are hard to read\./);
   assert.match(diplo, /Lab values follow each other\./);
   assert.match(diplo, /Paste a report/);
   assert.match(diplo, /1\/2 steps done/);
-  assert.doesNotMatch(diplo, /Rotate|2026-12-22/);
-  console.log("  ✓ Diplodoctor shows its README's description and keeps the rest of its record");
+  assert.doesNotMatch(diplo, /Rotate|2026-12-22|One health platform/);
+  console.log("  ✓ cards and pages show the reviewed line; the rest of the record is kept");
 
-  assert.ok(
-    card("biaslens").includes(BIASLENS),
-    "BiasLens: its README's first paragraph for readers",
-  );
-  assert.ok(
-    card("camille-boulangerie").includes(FLEET_SITE_COPY["camille-boulangerie"].blurb),
-    "Camille: the site's own words",
-  );
-  assert.doesNotMatch(card("biaslens"), /Canonical|Public product name|ledger|src\//);
-  assert.match(card("dirty-stored"), />A tool for bakers\.</);
-  assert.doesNotMatch(card("nothing-written"), /ui-public-fleet-what/);
-  console.log("  ✓ BiasLens and Camille show real descriptions; no words, no empty block");
+  for (const slug of ["dirty-stored", "nothing-written"])
+    assert.doesNotMatch(card(slug), /ui-public-fleet-what|bakers/);
+  console.log("  ✓ no reviewed line, no description block");
 
   assert.equal(publicText("Two lines.\nBoth kept."), "Two lines.\nBoth kept.");
   assert.equal(publicText("An AI chat for ERP users"), "An AI chat for ERP users");

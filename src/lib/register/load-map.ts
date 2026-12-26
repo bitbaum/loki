@@ -2,7 +2,6 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
 import { attributes } from "@/db/schema/attributes";
-import { goals } from "@/db/schema/goals";
 import { PUBLIC_IDENTITY_ATTRS } from "@/config/project-attrs";
 import { getPubliclyListedProjects, getUserProjects } from "@/db/queries/user-projects";
 import { getSelfImprovementTarget } from "@/db/queries/frontier";
@@ -18,6 +17,7 @@ import {
 import { solonClaims } from "@/lib/register/solon";
 import { keepVerifiedOrangecatLinks } from "@/lib/register/orangecat";
 import { loadRepoRecords } from "@/lib/register/repo-records";
+import { publicFleetMap } from "@/lib/register/public-map";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import {
   buildFleetMap,
@@ -34,7 +34,8 @@ import {
  */
 export async function loadFleetMap(
   /**
-   * "public" (default): client work appears only with the client's consent.
+   * "public" (default): only projects their owner listed, client work only
+   * with the client's consent, and only the fields publicFleetMap names.
    * Every public caller (the map API that bitbaum copies, /fleet/[slug], the
    * public chat) takes the default; only the operator's own tools pass
    * "operator".
@@ -43,50 +44,44 @@ export async function loadFleetMap(
 ): Promise<FleetMap | null> {
   const owner = await getSelfImprovementTarget();
   if (!owner) return null;
-  const [projects, solon] = await Promise.all([getUserProjects(owner.userId), solonClaims()]);
+  const forPublic = audience !== "operator";
+  const [owned, listed, solon] = await Promise.all([
+    getUserProjects(owner.userId),
+    forPublic ? getPubliclyListedProjects() : null,
+    solonClaims(),
+  ]);
+  // The same consent /fleet reads. Anything not listed is gone before a row,
+  // a count or a repository read is made of it.
+  const listedIds = listed && new Set(listed.map((p) => p.id));
+  const projects = listedIds ? owned.filter((p) => listedIds.has(p.id)) : owned;
   const rows = buildFleetRegister(projects.map(registerInput), readAppsConf(), solon.claims, {
     audience,
+    // A hosted site with no project has nobody's yes: the operator's to-do list.
+    includeUnlinkedSites: !forPublic,
   });
   // The map is published for other sites to copy: only links seen to exist.
   await keepVerifiedOrangecatLinks(rows);
 
   // The identity half of the profile lives on the ENTITY, not on user_projects:
-  // the four public attributes in `attributes`, the roadmap in `goals`. Both are
-  // joined by entity_project_id, and both are read here in one query each rather
-  // than per project — 35 projects would otherwise be 70 round trips.
+  // the four public attributes in `attributes`, joined by entity_project_id and
+  // read in one query rather than one per project.
   const entityIds = projects
     .map((p) => p.entityProjectId)
     .filter((id): id is string => typeof id === "string");
 
-  const [identityRows, goalRows] = await Promise.all([
-    entityIds.length
-      ? db
-          .select({ entityId: attributes.entityId, key: attributes.key, value: attributes.value })
-          .from(attributes)
-          .where(
-            and(
-              inArray(attributes.entityId, entityIds),
-              // The allowlist is applied in the QUERY, so a key outside it is
-              // never even read into a process that serves the public internet.
-              inArray(attributes.key, [...PUBLIC_IDENTITY_ATTRS]),
-            ),
-          )
-      : Promise.resolve([]),
-    entityIds.length
-      ? db
-          .select({
-            entityId: goals.entityId,
-            title: goals.title,
-            status: goals.status,
-            progress: goals.progress,
-            targetDate: goals.targetDate,
-            milestones: goals.milestones,
-          })
-          .from(goals)
-          .where(inArray(goals.entityId, entityIds))
-          .orderBy(goals.createdAt)
-      : Promise.resolve([]),
-  ]);
+  const identityRows = entityIds.length
+    ? await db
+        .select({ entityId: attributes.entityId, key: attributes.key, value: attributes.value })
+        .from(attributes)
+        .where(
+          and(
+            inArray(attributes.entityId, entityIds),
+            // The allowlist is applied in the QUERY, so a key outside it is
+            // never even read into a process that serves the public internet.
+            inArray(attributes.key, [...PUBLIC_IDENTITY_ATTRS]),
+          ),
+        )
+    : [];
 
   const identityByEntity = new Map<string, Record<string, string>>();
   for (const r of identityRows) {
@@ -94,20 +89,6 @@ export async function loadFleetMap(
     const bag = identityByEntity.get(r.entityId) ?? {};
     bag[r.key] = r.value;
     identityByEntity.set(r.entityId, bag);
-  }
-
-  const goalsByEntity = new Map<string, MapProfile["goals"]>();
-  for (const g of goalRows) {
-    if (!g.entityId) continue;
-    const list = goalsByEntity.get(g.entityId) ?? [];
-    list!.push({
-      title: g.title,
-      status: g.status,
-      progress: g.progress,
-      targetDate: g.targetDate ? g.targetDate.toISOString() : null,
-      milestones: Array.isArray(g.milestones) ? g.milestones : null,
-    });
-    goalsByEntity.set(g.entityId, list);
   }
 
   // ROADMAP.md / CHANGELOG.md from each public repository, fetched in
@@ -126,7 +107,6 @@ export async function loadFleetMap(
       stack: p.stack,
       devLog: p.devLog,
       identity: eid ? (identityByEntity.get(eid) ?? null) : null,
-      goals: eid ? (goalsByEntity.get(eid) ?? null) : null,
       repo: repoRecords[i],
     });
     keyToSlug.set(p.name, slug);
@@ -182,7 +162,8 @@ export async function loadFleetMap(
     }
   }
 
-  return buildFleetMap(rows, profiles, activity);
+  const map = buildFleetMap(rows, profiles, activity);
+  return forPublic ? publicFleetMap(map) : map;
 }
 
 /**

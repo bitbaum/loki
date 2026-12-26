@@ -200,12 +200,12 @@ see every value, which ones are outside their printed range. Read it
   assert.equal(without.leadSource, null);
 }
 
-// ---- the map: rows win, files fill the gap, provenance is published ----
+// ---- the map: the files are the only public record, provenance is published ----
 {
   const repo = recordsFromFiles("bitbaum/loki", { roadmap: ROADMAP, changelog: CHANGELOG });
   assert.equal(repo.source.roadmap, "https://github.com/bitbaum/loki/blob/HEAD/ROADMAP.md");
 
-  const fromFiles = publicRoadmap({ goals: [], devLog: [], repo });
+  const fromFiles = publicRoadmap({ devLog: [], repo });
   assert.equal(fromFiles.length, 3);
   assert.equal(
     fromFiles[0].source,
@@ -214,38 +214,21 @@ see every value, which ones are outside their printed range. Read it
   );
   assert.equal(fromFiles[0].milestones.length, 3);
   assert.equal(fromFiles[0].line, "One Linux user per builder account.");
-  assert.equal(publicChangelog({ goals: [], devLog: [], repo })[0].date, "2026-09-28");
-  assert.deepEqual(recordSources({ goals: [], devLog: [], repo }), {
+  assert.equal(publicChangelog({ devLog: [], repo })[0].date, "2026-09-28");
+  assert.deepEqual(recordSources({ devLog: [], repo }), {
     roadmap: "repo",
     changelog: "repo",
     source: repo.source,
   });
 
-  const seeded = [{ title: "Make x development and verification public" }];
-  assert.deepEqual(
-    publicRoadmap({ goals: seeded, devLog: [], repo }).map((r) => r.title),
-    fromFiles.map((r) => r.title),
-    "the file wins over goal rows: a seeded placeholder goal is scaffolding, not a roadmap",
-  );
-  assert.equal(recordSources({ goals: seeded, devLog: [], repo }).roadmap, "repo");
+  // No file, no public record: the dev log is the operator's (2026-12-26).
   const empty = recordsFromFiles("bitbaum/x", { roadmap: null, changelog: null });
-  assert.deepEqual(
-    publicRoadmap({ goals: seeded, devLog: [], repo: empty }).map((r) => r.title),
-    seeded.map((g) => g.title),
-    "no file → the goal rows are still the record",
-  );
-  assert.equal(recordSources({ goals: seeded, devLog: [], repo: empty }).roadmap, "goals");
-  const log = [{ date: "2026-09-01", done: "from the dev log" }];
-  assert.equal(
-    publicChangelog({ goals: [], devLog: log, repo })[0].date,
-    "2026-09-28",
-    "file first",
-  );
-  assert.equal(
-    publicChangelog({ goals: [], devLog: log, repo: empty })[0].done,
-    "from the dev log",
-  );
-  assert.deepEqual(recordSources({ goals: [], devLog: [], repo: null }), {
+  const devLog = [{ date: "2026-12-01", done: "from the dev log" }];
+  assert.deepEqual(publicRoadmap({ devLog, repo: empty }), []);
+  assert.deepEqual(publicChangelog({ devLog, repo: empty }), []);
+  assert.equal(publicChangelog({ devLog, repo })[0].date, "2026-09-28", "the file, only");
+  assert.equal(recordSources({ devLog, repo: empty }).changelog, null);
+  assert.deepEqual(recordSources({ devLog: [], repo: null }), {
     roadmap: null,
     changelog: null,
     source: { roadmap: null, changelog: null },

@@ -17,10 +17,17 @@
  * Pure parsing lives here with no I/O so it can be unit-tested; the fetch is
  * the small function at the bottom.
  */
-import type { MapProfile } from "./map";
 
-/** A goal-shaped row plus the one line the file's author wrote under the title. */
-export type RepoRoadmapItem = NonNullable<MapProfile["goals"]>[number] & { line: string | null };
+/** One `###` item of ROADMAP.md. */
+export type RepoRoadmapItem = {
+  title: string;
+  /** The one line the file's author wrote under the title. */
+  line: string | null;
+  status?: string | null;
+  progress?: number | null;
+  targetDate?: string | null;
+  milestones?: Array<{ title: string; done?: boolean }> | null;
+};
 /** One bullet (or prose paragraph) of an entry, whole: every continuation line joined. */
 export type RepoChangelogItem = {
   /** The `**Bold lead.**` a bullet opens with, when it has one. */
