@@ -116,7 +116,11 @@ type SessionInput = Pick<
   | "stopped"
   | "ended"
   | "waitingReason"
-> & { openUrl?: string | null; activity?: SessionActivity | null };
+> &
+  Partial<Pick<SessionRecord, "branch">> & {
+    openUrl?: string | null;
+    activity?: SessionActivity | null;
+  };
 
 function toRow(
   s: SessionInput,
