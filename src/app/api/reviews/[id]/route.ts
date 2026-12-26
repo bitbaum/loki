@@ -13,6 +13,7 @@ import {
   queueReviewInput,
 } from "@/db/queries/site-reviews";
 import { ReviewInput, reviewIsActive } from "@/lib/inspection/contract";
+import { continueCutOffReview } from "@/lib/inspection/start-review";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiSpend } from "@/lib/ai-budget/gate";
 import { callTextDetailed } from "@/lib/groq";
@@ -34,8 +35,9 @@ export async function GET(_req: NextRequest, ctx: Context) {
   if (!userId) return jsonError("Unauthorized", 401);
   const id = await readIdParam(ctx.params);
   if (id instanceof NextResponse) return id;
-  const row = await getSiteReview(userId, id);
-  if (!row) return jsonError("Not found", 404);
+  const found = await getSiteReview(userId, id);
+  if (!found) return jsonError("Not found", 404);
+  const row = await continueCutOffReview(found);
   return jsonOk(
     { review: publicReview(row), events: publicReviewEvents(await reviewEvents(userId, id)) },
     { headers: { "Cache-Control": "no-store" } },

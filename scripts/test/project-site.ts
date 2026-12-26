@@ -1,7 +1,7 @@
 // A project's Site tab (lib/project-site; redesign PRD 6.4). Pure: it says
 // only what the stored walk holds.
 import assert from "node:assert/strict";
-import { projectSiteView, type SiteReviewFacts } from "../../src/lib/project-site";
+import { projectSiteView, type SiteReviewFacts, walkTrouble } from "../../src/lib/project-site";
 
 const review = (over: Partial<SiteReviewFacts> = {}): SiteReviewFacts => ({
   id: "r1",
@@ -55,6 +55,20 @@ const review = (over: Partial<SiteReviewFacts> = {}): SiteReviewFacts => ({
   assert.equal(site.action, "Walk through it");
   assert.equal(site.walking, false);
 }
+
+// The browser's own errors are never shown as they are (26 Dec 2026: they ran
+// across the whole page).
+assert.equal(
+  walkTrouble("locator.click: Timeout 5000ms exceeded. Call log: - waiting for locator('a')"),
+  "something on it did not react in time",
+);
+assert.equal(walkTrouble("page.waitForURL: Timeout 12000ms exceeded."), "it took too long to open");
+assert.equal(
+  walkTrouble("page.goto: net::ERR_NAME_NOT_RESOLVED at https://x.example/"),
+  "the site did not answer",
+);
+assert.equal(walkTrouble("ends the session"), "ends the session");
+assert.equal(walkTrouble("page.goto: something odd"), "the browser stopped on it");
 
 // When it was walked is on the reader's clock.
 assert.equal(

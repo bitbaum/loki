@@ -79,10 +79,15 @@ export function ProjectSite({ projectId }: { projectId: string }) {
             {site.pages.map((page) => (
               <li key={page.path} className="ui-psite-row">
                 <span className={cn("ui-dot", PAGE_DOT[page.state])} aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm text-text-primary">
-                  {page.path}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-text-primary">{page.path}</span>
+                  {page.state !== "checked" && (
+                    <span className="block text-xs text-text-tertiary">{page.note}</span>
+                  )}
                 </span>
-                <span className="shrink-0 text-xs text-text-tertiary">{page.note}</span>
+                {page.state === "checked" && (
+                  <span className="shrink-0 text-xs text-text-tertiary">{page.note}</span>
+                )}
               </li>
             ))}
           </ul>

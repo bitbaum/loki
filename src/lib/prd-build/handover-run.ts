@@ -48,6 +48,8 @@ export async function lookAtHandover(id: string, now = new Date()): Promise<Hand
       "The PRD could not be read just now, so nothing starts. Loki looks again by itself.",
     );
   const { data } = prd;
+  if (data.partial)
+    return say("Loki is still reading what was built before. It starts the next item after that.");
   await tellNewVersion(row, data);
 
   const step = handoverStep(data, row);

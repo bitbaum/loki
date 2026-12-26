@@ -2,8 +2,9 @@
 // every page is read, new commits are added on top, `PRD:` lines name items,
 // and work that came in with a merge is proven on that merge.
 // Run: npx tsx scripts/test/prd-history.ts
+import "./lib/state-dir";
 import assert from "node:assert/strict";
-import { clearHistory, readHistory } from "@/lib/prd/history";
+import { clearHistory, historyKept, readHistory } from "@/lib/prd/history";
 import { landings, mergedFrom, trailerItems, type BranchCommit } from "@/lib/prd/mirror";
 
 // ── The lines a squash merge keeps ──────────────────────────────────────────
@@ -84,6 +85,36 @@ async function main() {
     later?.commits.map((k) => k.sha),
     all,
   );
+
+  // A release starts a new process with an empty memory: the whole history is
+  // there at once, from the disk, and only what is new is asked for.
+  await historyKept();
+  clearHistory();
+  all.unshift("sha9002");
+  asked = 0;
+  const released = await readHistory("acme/shop", "main", mirror);
+  assert.equal(released?.complete, true, "nothing looks unbuilt after a release");
+  assert.equal(asked, 1);
+  assert.deepEqual(
+    released?.commits.map((k) => k.sha),
+    all,
+  );
+  clearHistory();
+  const other = await readHistory("acme/shop", "main", mirror, "someone-else ");
+  assert.equal(other?.complete, false, "what one account read is not shown to another");
+
+  // One answer that gets lost does not end the reading.
+  let lost = false;
+  const flaky = (async (input: string | URL | Request) => {
+    if (!lost && new URL(String(input)).searchParams.get("page") === "3") {
+      lost = true;
+      return new Response(null, { status: 502 });
+    }
+    return mirror(input);
+  }) as typeof fetch;
+  clearHistory();
+  const again = await readHistory("acme/lossy", "main", flaky);
+  assert.ok(lost && again && again.commits.length >= 400);
 
   const down = (async () => new Response(null, { status: 502 })) as typeof fetch;
   assert.equal(await readHistory("acme/shop", "main", down), null, "no answer is not no commits");

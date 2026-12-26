@@ -44,6 +44,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       mode: row.mode,
       url: row.url,
       paths: row.paths,
+      done: row.coverage.map((page) => `${page.width} ${page.url}`),
       limits: REVIEW_LIMITS,
       // Who has the browser, and what the person did since the last checkpoint.
       control: updated.control?.by === "you" ? "you" : "loki",

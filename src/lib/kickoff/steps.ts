@@ -57,7 +57,7 @@ import { injectPrompt } from "@/lib/inject-core";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_DISPATCH_KINDS, SAFE_BRANCH } from "@/lib/project-dispatch";
 import { composeDispatchPrompt } from "@/lib/project-dispatch-prompt";
-import { planBuildOf } from "@/lib/prd/next-build";
+import { planBuildOf, STILL_READING } from "@/lib/prd/next-build";
 import { loadProjectPrd } from "@/lib/prd/project-load";
 import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import type { RerouteWhy } from "@/lib/provider-switch";
@@ -612,7 +612,11 @@ export async function dispatchStep(
           gitUrl: dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl ?? null,
         })
           .then((p) =>
-            p.state === "ready" ? planBuildOf(p.data, dossier.detail.project.name) : null,
+            p.state !== "ready"
+              ? null
+              : p.data.partial
+                ? { error: STILL_READING, prompt: undefined, title: undefined, mark: undefined }
+                : planBuildOf(p.data, dossier.detail.project.name),
           )
           .catch(() => null)
       : null;

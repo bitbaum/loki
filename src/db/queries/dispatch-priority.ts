@@ -118,11 +118,18 @@ async function yieldLane(userIds: string[]): Promise<void> {
        )`);
 }
 
+/** A builder asks every two seconds. A start that was due this long ago and
+ *  that none took is not about to start. */
+const PASSED_OVER_SECONDS = 120;
+
 /**
  * While a higher start could take the next place, the lower ones on that
  * builder are not due until just after its next try. Only one that could
  * really start holds others back: not one behind its own project's run, one
- * waiting for its own session to go idle, or one bound to another machine.
+ * waiting for its own session to go idle, one bound to another machine, one
+ * only the computer that took it may finish, or one passed over for two
+ * minutes. On 26 Dec 2026 two starts nobody took kept every other one out for
+ * six hours, with places free.
  */
 async function deferLower(userIds: string[]): Promise<void> {
   await db.execute(sql`
@@ -145,6 +152,9 @@ async function deferLower(userIds: string[]): Promise<void> {
            AND ${rankSql("pc")} < ${sql.raw(String(LAST_RANK))}
            AND coalesce(pc.payload->>'heldFor', '') <> 'next-idle'
            AND pc.payload->>'machineId' IS NULL
+           AND pc.payload->>'takenBy' IS NULL
+           AND coalesce((pc.payload->>'notBefore')::timestamptz, now())
+               > now() - make_interval(secs => ${PASSED_OVER_SECONDS})
            AND (
              own.id IS NULL
              OR own.payload->>'sessionTab' IS NOT NULL

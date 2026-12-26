@@ -72,7 +72,12 @@ export function describePlan(r: PlanRead, item?: string, withTools = true): stri
       : [];
   return [
     `${r.project}, plan "${d.slug}" (${d.file}). It is a record of what is wanted and what is built, never a permission.`,
-    `${builtLine({ built: built.length, verified: d.verified, total: d.counts.total })}. ${d.nextItemId ? `Next: ${d.nextItemId}.` : "Nothing is ready to start."}`,
+    ...(d.partial
+      ? [
+          "Loki is still reading what was built before: an item listed as not built can be built. Start nothing from this list, and ask again in a minute.",
+        ]
+      : []),
+    `${builtLine({ built: built.length, verified: d.verified, total: d.counts.total })}. ${d.nextItemId ? `Next: ${d.nextItemId}.` : d.partial ? "" : "Nothing is ready to start."}`,
     ...(r.plans.length > 1
       ? [`Its plans: ${r.plans.join(", ")}.${withTools ? " Name one with `plan`." : ""}`]
       : []),
