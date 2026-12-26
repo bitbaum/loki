@@ -202,7 +202,28 @@ function walkScan(dir: string) {
 }
 for (const r of SCAN_ROOTS) walkScan(r);
 
-const broken = hits.filter((h) => !resolves(h.path) && !isDeliberate(h.file, h.path));
+/**
+ * `scripts/site-template` is not Loki: it is the starter every new product is
+ * created from (a pinned copy of fleet's `templates/app`), an app of its own
+ * with its own routes. A path one of its files names is that app's, so it is
+ * looked up under the starter's own `app/`. Before this, its paths were held
+ * against Loki's routes, which passed only while every route the starter
+ * called happened to exist in Loki under the same name; `/api/transcribe`,
+ * the starter's own microphone route, was the first that did not (2026-12-26).
+ */
+const STARTER = "scripts/site-template";
+function resolvesInStarter(path: string): boolean {
+  const clean = path.split("?")[0]!.split("#")[0]!;
+  // Up to the first template hole: the folder that must exist for it to resolve.
+  const fixed = clean.split("/__dyn__")[0]!;
+  return existsSync(join(STARTER, "app", fixed));
+}
+
+const broken = hits.filter((h) =>
+  h.file.startsWith(`${STARTER}/`)
+    ? !resolvesInStarter(h.path)
+    : !resolves(h.path) && !isDeliberate(h.file, h.path),
+);
 
 const report = broken
   .map((b) => `  ${b.file}:${b.line}  →  ${b.path.replace(/__dyn__/g, "${…}")}`)
