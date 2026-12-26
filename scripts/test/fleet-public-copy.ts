@@ -166,7 +166,40 @@ async function main() {
   assert.equal(publicText("Two lines.\nBoth kept."), "Two lines.\nBoth kept.");
   assert.equal(publicText("An AI chat for ERP users"), "An AI chat for ERP users");
   assert.equal(publicText("  "), null);
+  for (const kept of [
+    "Node.js/Next.js on Postgres",
+    "/work/, /packages/ and every project page",
+    "Follow https://loki.orangecat.ch/agent-setup/prompt.md.",
+    "With investors and/or partners, 24/7",
+  ])
+    assert.equal(publicText(kept), kept);
   console.log("  ✓ ordinary text passes through unchanged");
+
+  // As they stood in Heidi's changelog and Substrata's roadmap on 2026-12-26.
+  for (const [text, kept] of [
+    [
+      "Account deletion cancels first. Prices only in env (HEIDI_PLUS_*).",
+      "Account deletion cancels first. Prices only in env.",
+    ],
+    ["Heidi Max is here. Max prices HEIDI_MAX_* like Plus's.", "Heidi Max is here."],
+    ["Set *_TOKEN and HEIDI_* first", null],
+    [
+      "The path is drawn (lessons/path-steps.tsx): a mark per lesson.",
+      "The path is drawn: a mark per lesson.",
+    ],
+    ["It has a page (app/[locale]/(public)/page.tsx, from Natural Earth).", "It has a page."],
+    [
+      "One domain. The move is a box script (scripts/ops/move-to-substrata-ch.sh) plus a change to lib/site.ts.",
+      "One domain.",
+    ],
+    ["lib/.../*.ts", null],
+    ["Moved src/lib/money/ out", null],
+    ["Two robot vacuums. docs/architecture/robots.md.", "Two robot vacuums."],
+  ] as const)
+    assert.equal(publicText(text), kept, text);
+  console.log(
+    "  ✓ repository files and setting families are dropped, the sentence around them kept",
+  );
 }
 
 main().catch((error) => {

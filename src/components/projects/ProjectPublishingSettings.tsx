@@ -38,8 +38,8 @@ export function ProjectPublishingSettings({
       explain: awaitingClientConsent
         ? "Client work stays off public pages, listed or not, until the client agrees (below)."
         : userProject?.listedPublicly
-          ? "Shown on the public fleet page, credited to you."
-          : "Not listed. Listing shows it on the public fleet page, credited to you.",
+          ? "Shown on the public fleet page and your profile, credited to you."
+          : "Not listed. Listing shows it on the public fleet page and your profile, credited to you.",
       control: (
         <>
           <ProjectPublicListingToggle
