@@ -72,7 +72,7 @@ async function main() {
     }
     res.setHeader("Content-Type", "text/html");
     res.end(
-      `<!doctype html><html><body style="font:18px system-ui;min-height:1200px"><h1>${req.url === "/about" ? "About" : "Home"}</h1><a href="/about">About us</a><a href="/logout">Sign out</a><a href="https://other.ch/">Other site</a><p style="margin-top:800px">Page bottom</p></body></html>`,
+      `<!doctype html><html><body style="font:18px system-ui;min-height:1200px"><a href="#content" style="position:absolute;top:-80px">Skip to content</a><h1>${req.url === "/about" ? "About" : "Home"}</h1><a href="/about">About us</a><a href="/logout">Sign out</a><a href="https://other.ch/">Other site</a><p style="margin-top:800px">Page bottom</p></body></html>`,
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -101,7 +101,10 @@ async function main() {
     }>;
     assert.deepEqual(new Set(pages.map((p) => p.url)), new Set([base, `${base}about`]));
     assert.deepEqual(new Set(pages.map((p) => p.width)), new Set([390, 1440]));
+    // The hidden "Skip to content" link sits above the screen: pressing it failed
+    // the desktop pass of every page that has one.
     assert(pages.every((p) => p.result === "visited"));
+    assert(!events.some((e) => e.kind === "finding"), "a sound site has no findings");
     assert(events.some((e) => e.kind === "finished"));
     assert(
       events.some(

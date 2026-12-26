@@ -262,11 +262,16 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
           // Use a visible link where it exists; otherwise open the discovered route directly.
           const link = page.locator("a[href]").filter({ visible: true });
           let clicked = false;
-          for (const candidate of (await link.all()).slice(0, 100)) {
-            if (
-              reviewUrl((await candidate.getAttribute("href")) ?? "", page.url()) === url &&
-              page.url() !== "about:blank"
-            ) {
+          // Already there (the second width): it is opened again, not followed. A
+          // link within the page, like the hidden "Skip to content", leads nowhere
+          // else; pressing it failed, and every page got a false finding.
+          const candidates =
+            page.url() === "about:blank" || reviewUrl(page.url(), plan.url) === url
+              ? []
+              : (await link.all()).slice(0, 100);
+          for (const candidate of candidates) {
+            const href = (await candidate.getAttribute("href")) ?? "";
+            if (!href.startsWith("#") && reviewUrl(href, page.url()) === url) {
               await checkpoint();
               await candidate.evaluate((el) => {
                 (el as HTMLElement).style.outline = "3px solid #ff5c00";
@@ -281,9 +286,15 @@ export async function runInspection(configPath: string, requestAllowed = reviewR
                 box ?? undefined,
               );
               await checkpoint();
-              await candidate.click({ timeout: 5000, noWaitAfter: true });
-              await page.waitForURL(url, { timeout: 12000 });
-              clicked = true;
+              // A link that cannot be pressed says nothing about the page behind
+              // it: that is opened directly below.
+              clicked = await candidate
+                .click({ timeout: 5000, noWaitAfter: true })
+                .then(() => page!.waitForURL(url, { timeout: 12000 }))
+                .then(
+                  () => true,
+                  () => false,
+                );
               break;
             }
           }
