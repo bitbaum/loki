@@ -87,6 +87,8 @@ type ProjectWorkspaceViewProps = {
   folderSite?: FolderSiteView | null;
   /** What each session left for the next one, newest first. Owner only. */
   handoffs?: SessionHandoffEntry[];
+  /** What the project's plan says comes next, when it has one. */
+  planNext?: string | null;
 };
 
 /**
@@ -126,6 +128,7 @@ export function ProjectWorkspaceView({
   joined = false,
   folderSite = null,
   handoffs = [],
+  planNext = null,
 }: ProjectWorkspaceViewProps) {
   const { detail, userProject } = dossier;
   const project = detail.project;
@@ -155,7 +158,7 @@ export function ProjectWorkspaceView({
   });
   const timeoutStreak = timeoutStreakOf(dossier.runs);
   const latestDevLogEntry = [...(detail.devLog ?? [])].reverse()[0] ?? null;
-  const nextStep = answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
+  const nextStep = planNext ?? answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
   const primaryOrangeCatLink = primaryOrangeCatLinkOf(dossier.orangecatLinks);
   // One derived answer to "is something being built?", from the runner's last
   // observation and the run ledger. Both the strip at the top of Now and the
@@ -311,6 +314,7 @@ export function ProjectWorkspaceView({
                       {!showKickoff && !isBuildActive(buildStatus) && (
                         <NextSection
                           dossier={dossier}
+                          planNext={planNext}
                           interactive={false}
                           showGoals={false}
                           ownerView={!dossier.readonly}

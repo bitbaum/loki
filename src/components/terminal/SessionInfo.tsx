@@ -267,16 +267,20 @@ export function SessionInfo({
     <>
       <button
         type="button"
-        className="ui-box-chip"
+        className="ui-box-chip ui-box-chip-model"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Model: ${chip}${modeWords ? `, ${modeWords}` : ""}. Change the model, effort or mode`}
       >
-        <Cpu className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate">{chip}</span>
+        <span>
+          <Cpu className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{chip}</span>
+        </span>
         {level !== "unknown" && (
-          <span className="ui-badge" title={permissionLevelLabel(level)}>
-            {permissionBadge(level)}
+          <span>
+            <span className="ui-badge" title={permissionLevelLabel(level)}>
+              {permissionBadge(level)}
+            </span>
           </span>
         )}
       </button>

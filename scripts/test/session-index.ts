@@ -24,6 +24,7 @@ import {
 } from "../../src/lib/agent-session-limit";
 import { classifyExecutionFailure } from "../../src/lib/execution-status";
 import { sanitizePaneSessionFacts } from "../../src/db/schema/runtime-snapshots";
+import { heldReasons } from "../../src/lib/queue-wait";
 import { newlyAskingTabs } from "../../src/lib/session-waiting-events";
 
 let n = 0;
@@ -620,6 +621,64 @@ check("a crashed session stays listed, with where its work stands (R137.7)", () 
   assert.equal(row.branch, "prd-remainder");
   assert.equal(row.lastCommit, "fd0f25352 feat: links");
   assert.equal(row.ended?.outOfMemory, true);
+});
+
+check("a session that prints after its run ended is working; a quiet one is not", () => {
+  const stateWith = (printed: number, ended: number) =>
+    buildSessionIndex({
+      snapshots: [
+        {
+          channel: "cloud",
+          observedAt: fresh,
+          openTabs: ["Heidi~8ff7d94e"],
+          panes: [
+            {
+              tab: "Heidi~8ff7d94e",
+              paneIndex: 0,
+              agentCli: "claude",
+              lastOutputAt: new Date(now - printed).toISOString(),
+            },
+          ],
+        },
+      ],
+      runs: [{ ...lane, finishedAt: new Date(now - ended), outcome: "success" }],
+      now,
+    } as unknown as Parameters<typeof buildSessionIndex>[0])[0]!.state;
+  assert.equal(stateWith(10_000, 30 * 60_000), "working", "asked again after its run ended");
+  assert.equal(stateWith(10_000, 20_000), "done", "its last words are not a new turn");
+  assert.equal(stateWith(5 * 60_000, 30 * 60_000), "done", "quiet for five minutes");
+});
+
+check("a start that never found a place stops waiting after a day", () => {
+  const stateAfter = (ms: number) =>
+    buildSessionIndex({
+      snapshots: [],
+      runs: [
+        {
+          ...lane,
+          startedAt: new Date(now - ms - 60_000),
+          finishedAt: new Date(now - ms),
+          outcome: "error",
+          delivered: false,
+          error: "builder-full",
+        },
+      ],
+      now,
+    })[0]!.state;
+  assert.equal(stateAfter(60_000), "queued");
+  assert.equal(stateAfter(6 * 24 * 60 * 60_000), "failed");
+});
+
+check("held starts wait for what the first in line waits for", () => {
+  const a = { payload: { channel: "cloud", heldLane: "2 of 2 in use" } };
+  const b = { payload: { channel: "cloud", heldLane: "6.5 GB free" } };
+  const c = { payload: { channel: "local", heldLane: "low memory" } };
+  const d = { payload: { channel: "cloud", heldReason: "no place report" } };
+  const said = heldReasons([a, b, c, d]);
+  assert.deepEqual(
+    [a, b, c, d].map((r) => said.get(r)),
+    ["2 of 2 in use", "2 of 2 in use", "low memory", undefined],
+  );
 });
 
 console.log(`session-index: ${n} checks ok`);

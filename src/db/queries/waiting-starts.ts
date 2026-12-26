@@ -13,7 +13,7 @@ import { builderSlotWaitLine, executionLineFor, waitingStartLine } from "@/lib/e
 import { providerLabel } from "@/lib/agent-labels";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
-import { waitEstimate } from "@/lib/queue-wait";
+import { heldReasons, waitEstimate } from "@/lib/queue-wait";
 import { sessionTitleFor } from "@/lib/session-model";
 
 const LOOK_BACK_MS = 24 * 60 * 60_000;
@@ -66,12 +66,13 @@ export async function listWaitingStarts(userId: string, now = Date.now()): Promi
   };
   // Only asked when something is held: this list is read on every page.
   const waits = rows.some(isHeld) ? await lastHeldWaits(userId, now).catch(() => []) : [];
+  const reasonNow = heldReasons(rows.filter(isHeld));
   return rows.flatMap((r) => {
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = typeof p.tab === "string" ? p.tab : null;
     if (!tab) return [];
     const starting = r.claimedAt !== null;
-    const reason = p.heldLane ?? p.heldReason ?? null;
+    const reason = reasonNow.get(r) ?? p.heldLane ?? p.heldReason ?? null;
     return [
       {
         id: r.id,

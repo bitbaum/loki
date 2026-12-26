@@ -275,6 +275,29 @@ function openSinceLastList(
   );
 }
 
+/** As long as the queue itself is looked back (db/queries/waiting-starts). */
+const WAITS_AT_MOST_MS = 24 * 60 * 60_000;
+/** An agent at work redraws its screen all the time, even while it thinks. */
+const PRINTING_MS = 120_000;
+/** What a finished turn still prints: its last words and an empty box. */
+const LAST_WORDS_MS = 60_000;
+
+/**
+ * The screen was moving when the machine looked. A run that ended says nothing
+ * about the turn the person asked for after it: such a session read "Finished"
+ * while its agent worked, and Compute said "working" (26 Dec 2026).
+ */
+function printingNow(
+  pane: Pick<PaneRecord, "lastOutputAt" | "agentCli"> | undefined,
+  observedAt: Date | null,
+  runEndedAt: Date | null,
+): boolean {
+  const last = pane?.agentCli && pane.lastOutputAt ? Date.parse(pane.lastOutputAt) : NaN;
+  if (!Number.isFinite(last) || !observedAt) return false;
+  if (observedAt.getTime() - last >= PRINTING_MS) return false;
+  return !runEndedAt || last - runEndedAt.getTime() > LAST_WORDS_MS;
+}
+
 export function buildSessionIndex(input: {
   snapshots: readonly IndexSnapshot[];
   runs: readonly IndexRun[];
@@ -300,7 +323,9 @@ export function buildSessionIndex(input: {
         waitingReason: waiting,
         // At the heavy-step lock (waiting its turn, or running under it) is
         // at work, however quiet the screen is.
-        turnInProgress: Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince),
+        turnInProgress:
+          Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince) ||
+          printingNow(pane, snap.observedAt, run?.finishedAt ?? null),
         run: run
           ? {
               finished: run.finishedAt !== null,
@@ -380,7 +405,7 @@ export function buildSessionIndex(input: {
       liveKeys.add(lower(run.sessionTab));
       if (run.folder) liveFolders.add(run.folder);
     }
-    const { state } = sessionStateOf({
+    const { state: said } = sessionStateOf({
       live: open,
       run: {
         finished: run.finishedAt !== null,
@@ -389,6 +414,12 @@ export function buildSessionIndex(input: {
         error: run.error,
       },
     });
+    // Nothing waits longer than a day: a start from last week was "Waiting for
+    // a place" for good (26 Dec 2026). It never began.
+    const state =
+      said === "queued" && run.finishedAt && now - run.finishedAt.getTime() > WAITS_AT_MOST_MS
+        ? "failed"
+        : said;
     out.push({
       id: sessionIdOf(machine, run.sessionTab),
       tab: run.sessionTab,

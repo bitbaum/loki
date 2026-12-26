@@ -7,6 +7,7 @@ import {
   prdItemPrompt,
   prdItemSessionTitle,
 } from "../../src/lib/prd/start";
+import { planBuildOf } from "../../src/lib/prd/next-build";
 import { ASKED_OWNER, sessionsFromRuns } from "../../src/lib/prd/sessions";
 
 const item = {
@@ -70,6 +71,32 @@ assert.equal(prdItemCanStart("not-started"), true);
 assert.equal(prdItemCanStart("held"), true);
 assert.equal(prdItemCanStart("in-progress"), false, "work is already linked to it");
 assert.equal(prdItemCanStart("verified"), false);
+
+// "Make it happen" builds the plan's next item, linked to it.
+{
+  const page = {
+    slug: "own",
+    version: null,
+    versionWhen: null,
+    walkSet: null,
+    statusLists: [],
+    private: false,
+    nextItemId: "R2",
+    phases: [
+      {
+        items: [
+          { ...item, id: "R1" },
+          { ...item, id: "R2", title: "Book a table" },
+        ],
+      },
+    ],
+  } as unknown as Parameters<typeof planBuildOf>[0];
+  const next = planBuildOf(page, "Heidi");
+  assert.match(next!.prompt, /^Build item R2 of the PRD "own": Book a table\./);
+  assert.deepEqual([next!.mark.slug, next!.mark.item, next!.mark.tab], ["own", "R2", "Heidi"]);
+  assert.match(planBuildOf(page, "Heidi", "R1")!.prompt, /^Build item R1/);
+  assert.equal(planBuildOf({ ...page, nextItemId: null }, "Heidi"), null);
+}
 
 // A run that carries an item is a session on that item, for the page.
 {

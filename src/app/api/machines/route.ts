@@ -61,6 +61,8 @@ import type { MachineRow } from "@/db/schema";
 import { knownMachines, mainMachine, type KnownMachine } from "@/lib/machines/identity";
 import { aboutMachine, aboutUnlisted, type MachineAbout } from "@/lib/machines/about";
 import { getUserProjects } from "@/db/queries/user-projects";
+import { getProjectsLastDispatch } from "@/db/queries/projects";
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
@@ -73,9 +75,15 @@ import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCapacity(userId: string): Promise<CapacitySummary> {
-  const { machines, snapshots } = await loadLaunchMachines(userId);
+  const [{ machines, snapshots }, starts] = await Promise.all([
+    loadLaunchMachines(userId),
+    listWaitingStarts(userId).catch(() => []),
+  ]);
+  const inLine = (channel: string) =>
+    starts.filter((s) => s.held && !s.starting && (s.channel ?? "cloud") === channel).length;
   return capacitySummary({
     machines,
+    queued: { cloud: inLine("cloud"), local: inLine("local") },
     extras: snapshots.map((s): CapacityExtras => {
       const ollama = s.machine?.software?.tools.find((t) => t.id === "ollama" && t.installed);
       return {
@@ -96,7 +104,13 @@ const keptCiJobs = keepAndRefresh<CiRead>({ freshMs: 60_000, keepMs: 5 * 60_000,
 async function readCiJobs(userId: string): Promise<CiRead> {
   const token = await getGithubToken(userId).catch(() => null);
   if (!token) return { jobs: [], error: "GitHub is not connected, so CI jobs cannot be read." };
-  const projects = await getUserProjects(userId).catch(() => []);
+  const [projects, worked] = await Promise.all([
+    getUserProjects(userId).catch(() => []),
+    getProjectsLastDispatch(userId).catch((): Record<string, string> => ({})),
+  ]);
+  // Only a few are asked: the ones worked on last, not the first by name.
+  const at = (id: string | null) => (id ? (worked[id] ?? "") : "");
+  projects.sort((a, b) => at(b.entityProjectId).localeCompare(at(a.entityProjectId)));
   const jobs: CiJob[] = [];
   let failed = 0;
   const ask = githubAsk(token);

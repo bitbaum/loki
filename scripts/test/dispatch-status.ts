@@ -301,6 +301,7 @@ const labels: [number, string | null][] = [
   [305, "5m"],
   [3600, "1h"],
   [4500, "1h 15m"],
+  [8_676_000, "100 days"],
 ];
 for (const [secs, expected] of labels) {
   const got = elapsedLabel(new Date(T0).toISOString(), at(secs));

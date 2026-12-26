@@ -162,6 +162,9 @@ function isHarnessText(text: string): boolean {
     t.startsWith("<command-message>") ||
     t.startsWith("<local-command-stdout>") ||
     t.startsWith("<system-reminder>") ||
+    // A helper it started has finished: a note to the agent, shown as if the
+    // person or Loki had sent raw markup (26 Dec 2026).
+    t.startsWith("<task-notification>") ||
     t.startsWith("Caveat: The messages below were generated")
   );
 }
@@ -359,6 +362,8 @@ export type TranscriptBlock =
 export function groupTranscript(items: TranscriptItem[]): TranscriptBlock[] {
   const out: TranscriptBlock[] = [];
   for (const item of items) {
+    // A computer with an older Loki Desktop still sends the notes to the agent.
+    if (item.kind === "user" && isHarnessText(item.text)) continue;
     if (item.kind === "tool") {
       const last = out[out.length - 1];
       if (last?.type === "tools") last.items.push(item);

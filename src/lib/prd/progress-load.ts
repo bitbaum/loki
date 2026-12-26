@@ -54,6 +54,30 @@ async function progressOf(
   };
 }
 
+/** The project page does not wait longer than this for it. */
+const NEXT_WAIT_MS = 1_500;
+
+/**
+ * What the plan says comes next. null: no plan, nothing left in it, or not
+ * read in time; the next visit has it, since the reading goes on.
+ */
+export async function planNext(
+  userId: string,
+  project: { gitUrl: string | null; liveUrl: string | null; entityProjectId: string },
+): Promise<string | null> {
+  const { gitUrl, liveUrl, entityProjectId } = project;
+  const read = kept(`${userId} ${entityProjectId}`, () =>
+    progressOf(userId, gitUrl, liveUrl, entityProjectId),
+  ).catch(() => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), NEXT_WAIT_MS);
+  });
+  const prd = await Promise.race([read, late]);
+  clearTimeout(timer);
+  return prd && typeof prd === "object" ? prd.next : null;
+}
+
 export async function loadProjectsProgress(
   userId: string,
 ): Promise<{ projects: ProjectProgress[]; total: number }> {

@@ -164,8 +164,11 @@ export function NextSection({
   interactive = true,
   showGoals = true,
   ownerView = false,
+  planNext = null,
 }: {
   dossier: ProjectDossier;
+  /** The plan's next item, when the project has a plan. */
+  planNext?: string | null;
   interactive?: boolean;
   showGoals?: boolean;
   /** Owner view: the empty-state copy may point at the page's own controls.
@@ -179,7 +182,9 @@ export function NextSection({
   // while Plan named a different next step for the same project. The handoff
   // is the agent talking to the next agent; it belongs with its run.
   const topOpenGoal = goals.find((g) => (g.progress ?? 0) < 100);
+  // The plan comes first: a step typed by hand stays there long after it is done.
   const next =
+    planNext ||
     answer(dossier.detail.attrs.next_step) ||
     (topOpenGoal ? `Advance: ${topOpenGoal.title}` : null);
 

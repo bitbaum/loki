@@ -55,6 +55,9 @@ assert.equal(
 assert.equal(isTestFixtureText("QA TEST delete me 2"), true);
 assert.equal(isTestFixtureText("Please fix the footer"), false);
 assert.equal(isTestFixtureText("Testing 123"), true);
+assert.equal(isTestFixtureText("TEST from the QA bot, please ignore"), true);
+assert.equal(isTestFixtureText("TEST NOTE from the walk of 3 November"), true);
+assert.equal(isTestFixtureText("Test from the phone fails"), false);
 assert.equal(isTestFixtureText("This is just a test."), true);
 assert.equal(isTestFixtureText("Test the contact form on a phone"), false);
 

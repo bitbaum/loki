@@ -111,11 +111,13 @@ export function projectSiteView(input: {
       : "This project has no live site yet. Loki can still read its code."
     : walking
       ? "Loki is walking through the site now."
-      : review.status === "paused"
-        ? `A walk is paused. ${pages.length} ${pages.length === 1 ? "page" : "pages"} so far, ${found}.`
-        : review.status === "failed"
-          ? `The last walk failed on ${dateWords(review.updatedAt, timeZone)}. ${pages.length === 1 ? "1 page was" : `${pages.length} pages were`} opened, ${found}.`
-          : `Last walk: ${dateWords(review.updatedAt, timeZone)}. ${pages.length} ${pages.length === 1 ? "page" : "pages"} opened, ${found}.`;
+      : pages.length === 0 && n === 0
+        ? `The last walk, on ${dateWords(review.updatedAt, timeZone)}, could not open any page, so it says nothing about the site.`
+        : review.status === "paused"
+          ? `A walk is paused. ${pages.length} ${pages.length === 1 ? "page" : "pages"} so far, ${found}.`
+          : review.status === "failed"
+            ? `The last walk failed on ${dateWords(review.updatedAt, timeZone)}. ${pages.length === 1 ? "1 page was" : `${pages.length} pages were`} opened, ${found}.`
+            : `Last walk: ${dateWords(review.updatedAt, timeZone)}. ${pages.length} ${pages.length === 1 ? "page" : "pages"} opened, ${found}.`;
   return {
     address,
     url: input.liveUrl,

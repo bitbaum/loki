@@ -16,11 +16,9 @@ import { notifyPerson } from "@/lib/notify/person";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import { newVersionNote } from "@/lib/prd/controls";
 import type { PrdPageData } from "@/lib/prd/page-data";
-import { itemBrief } from "@/lib/prd/item-brief";
+import { planBuildOf } from "@/lib/prd/next-build";
 import { loadProjectPrd } from "@/lib/prd/project-load";
 import { ASKED_OWNER, PAUSED_BY_OWNER } from "@/lib/prd/sessions";
-import { prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
-import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { handoverStep, type HandoverNotice } from "./handover-step";
 
 type Adapter = (typeof ORCHESTRATION_ADAPTER_IDS)[number];
@@ -88,37 +86,22 @@ async function startItem(
   data: PrdPageData,
   itemId: string,
 ): Promise<{ ok: true } | { ok: false; why: string }> {
-  const item = data.phases.flatMap((p) => p.items).find((i) => i.id === itemId)!;
+  const build = planBuildOf(data, project.name, itemId)!;
   const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(row.tool?.agent ?? "")
     ? (row.tool!.agent as Adapter)
     : undefined;
-  const prompt = prdItemPrompt({
-    slug: data.slug,
-    version: data.version,
-    versionWhen: data.versionWhen,
-    item,
-    walkSet: data.walkSet ?? data.statusLists[0]?.set ?? null,
-    keptPrivate: data.private,
-    brief: itemBrief(item, data.private, data.slug),
-  });
   try {
     const { status, body } = await injectPrompt(
       {
         tab: project.name,
         projectId: row.projectId,
-        customPrompt: `${prompt}\n\n${prdBuildClosing()}`,
-        title: prdItemSessionTitle(item),
+        customPrompt: build.prompt,
+        title: build.title,
         adapter,
         builderChannel: row.tool?.channel,
         model: row.tool?.model ?? undefined,
         session: "fresh",
-        freshPrd: {
-          slug: data.slug,
-          tab: project.name,
-          item: item.id,
-          step: null,
-          prdVersion: data.version,
-        },
+        freshPrd: build.mark,
         allowHostedFallback: false,
       },
       row.userId,

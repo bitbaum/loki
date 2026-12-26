@@ -116,7 +116,11 @@ type SessionInput = Pick<
   | "stopped"
   | "ended"
   | "waitingReason"
-> & { openUrl?: string | null; activity?: SessionActivity | null };
+> &
+  Partial<Pick<SessionRecord, "branch">> & {
+    openUrl?: string | null;
+    activity?: SessionActivity | null;
+  };
 
 function toRow(
   s: SessionInput,
@@ -137,7 +141,11 @@ function toRow(
   return {
     id: s.id,
     project: s.projectKey,
-    name: humanSessionTitle(s.title, untitledSessionTitle(s.lastActivityAt, timeZone)),
+    // Without a title it is called by its branch, as in the Terminal.
+    name: humanSessionTitle(
+      s.title,
+      s.branch?.trim() || untitledSessionTitle(s.lastActivityAt, timeZone),
+    ),
     state: ended ? "Ended" : (idle ?? sessionStateWord(s)),
     tone:
       s.state === "failed"

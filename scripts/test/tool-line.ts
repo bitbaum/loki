@@ -19,6 +19,8 @@ const cases: Array<[Parameters<typeof humanToolLine>[0], string]> = [
   [bash("NODE_OPTIONS=--max-old-space-size=1536 npx tsx scripts/test/tool-line.ts"), "Ran tests"],
   [bash("pnpm install"), "Installed packages"],
   [bash("sleep 20"), "Waited"],
+  [bash("for f in failed passed; do rg $f log; done", "running"), "Searching the code"],
+  [bash("for f in a b; do convert $f; done", "running"), "Running convert"],
   [bash(""), "Ran a command"],
   [{ name: "Edit", summary: "src/components/Header.tsx", status: "done" }, "Edited Header.tsx"],
   [{ name: "Read", summary: "/a/b/README.md", status: "running" }, "Reading README.md"],
