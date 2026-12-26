@@ -82,7 +82,7 @@ export default async function ProjectPage({
     entityProjectId: id,
     gitUrl: dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl ?? null,
     liveUrl: dossier.userProject?.liveUrl ?? null,
-  }).catch(() => null);
+  }).catch(() => ({ next: null, late: false }));
 
   const share =
     dossier.ownerId === session.user.id
@@ -116,7 +116,8 @@ export default async function ProjectPage({
         viewerHasGithub={viewerHasGithub}
         folderSite={folderSite}
         handoffs={handoffs}
-        planNext={next}
+        planNext={next.next}
+        planLate={next.late}
         // The owner and every Builder get a pass: it is what makes a note on
         // the site build at once (lib/feedback/pass-rule.ts, mayHoldPass).
         ownerPass={mayHoldPass(dossier.viewerRole) ? createOwnerPass(id, session.user.id) : null}

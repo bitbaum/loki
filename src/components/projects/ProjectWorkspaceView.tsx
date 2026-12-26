@@ -89,6 +89,8 @@ type ProjectWorkspaceViewProps = {
   handoffs?: SessionHandoffEntry[];
   /** What the project's plan says comes next, when it has one. */
   planNext?: string | null;
+  /** The plan was not read in time for this visit. */
+  planLate?: boolean;
 };
 
 /**
@@ -129,6 +131,7 @@ export function ProjectWorkspaceView({
   folderSite = null,
   handoffs = [],
   planNext = null,
+  planLate = false,
 }: ProjectWorkspaceViewProps) {
   const { detail, userProject } = dossier;
   const project = detail.project;
@@ -158,7 +161,9 @@ export function ProjectWorkspaceView({
   });
   const timeoutStreak = timeoutStreakOf(dossier.runs);
   const latestDevLogEntry = [...(detail.devLog ?? [])].reverse()[0] ?? null;
-  const nextStep = planNext ?? answer(latestDevLogEntry?.next) ?? answer(attrs.next_step);
+  const nextStep = planLate
+    ? null
+    : (planNext ?? answer(latestDevLogEntry?.next) ?? answer(attrs.next_step));
   const primaryOrangeCatLink = primaryOrangeCatLinkOf(dossier.orangecatLinks);
   // One derived answer to "is something being built?", from the runner's last
   // observation and the run ledger. Both the strip at the top of Now and the
@@ -296,7 +301,7 @@ export function ProjectWorkspaceView({
                         workspaceKey={workspaceKey}
                         readonly={dossier.readonly}
                         setupNeeded={showKickoff}
-                        hasNextStep={Boolean(nextStep)}
+                        hasNextStep={planLate || Boolean(nextStep)}
                       />
                       {!dossier.readonly && <ProjectQueue workspaceKey={workspaceKey} />}
                       {/* A site that is a row: what is public, Publish, Undo. Owner only —
@@ -315,6 +320,7 @@ export function ProjectWorkspaceView({
                         <NextSection
                           dossier={dossier}
                           planNext={planNext}
+                          planLate={planLate}
                           interactive={false}
                           showGoals={false}
                           ownerView={!dossier.readonly}
