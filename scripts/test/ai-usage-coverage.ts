@@ -52,7 +52,6 @@ check("every transport that reaches a vendor records what it learned", () => {
   // One line per transport. A new one that forgets this is the failure mode
   // that made the page confidently wrong rather than visibly incomplete.
   for (const [file, why] of [
-    ["src/lib/groq.ts", "the shared text client (19 callers)"],
     ["src/lib/vision.ts", "the vision chain — same vendor pools, own transport"],
     ["src/lib/agent/llm.ts", "the tool loop"],
   ] as const) {
@@ -62,6 +61,14 @@ check("every transport that reaches a vendor records what it learned", () => {
       `${file} calls a vendor and must meter it — ${why}`,
     );
   }
+  // The shared text client (19 callers) sends through the shared AI package,
+  // which reads the vendor's headers itself and hands them over: the hook is
+  // the meter here, on the chat request and on transcription.
+  const hooks = groq.match(/onQuota: recordReadings,/g) ?? [];
+  assert.ok(
+    hooks.length >= 2,
+    "src/lib/groq.ts asks a vendor through the AI package and must pass `onQuota: recordReadings` on both requests",
+  );
 });
 
 check("a completed call is charged to a named feature", () => {

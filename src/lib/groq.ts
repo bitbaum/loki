@@ -24,18 +24,20 @@ import {
   stripReasoning,
   type StreamSink,
 } from "@/lib/agent/llm";
-import { readSseChunks } from "@/lib/agent/sse-stream";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
-import { recordVendorQuota, recordRefusal, recordReadings } from "@/lib/ai/record-quota";
+import { recordRefusal, recordReadings } from "@/lib/ai/record-quota";
 import { spokenSegments, spokenText, type WhisperVerbose } from "@/lib/voice/whisper-silence";
 import { admitPayer, chargePayer, type AiPayer } from "@/lib/ai-budget/payer";
 import {
   TurnUnanswered,
+  complete,
+  completeStream,
   createTurnMemory,
   retryAfterSeconds as groqRetryAfterSeconds,
   runTurn,
   speechChain,
   transcribe,
+  type ChatMessage,
   type TurnMemory,
 } from "@bitbaum/ai-kit";
 
@@ -210,57 +212,80 @@ function recordUsage(provider: string, model: string, feature: string, tokens: n
     .catch(() => undefined);
 }
 
+/** What the vendor said when it refused: the words callers and the turn's memory read. */
+function linkError(
+  link: ChatLink,
+  failure: (Error & { status?: number; retryAfter?: number | null }) | undefined,
+  fallback: unknown,
+): Error {
+  if (!failure) return fallback instanceof Error ? fallback : new Error(String(fallback));
+  if (failure.status === undefined) return failure;
+  // A 200 the package refused (an empty answer) is not the vendor saying no.
+  if (failure.status < 400)
+    return Object.assign(new Error(`${link.provider.id} returned empty content`), {
+      status: failure.status,
+    });
+  // Which limit was hit and how long to wait is in the body the package quotes.
+  // Without it a rate-limited caller cannot tell "retry in 12s" from "you are
+  // out for the day".
+  recordRefusal(
+    link,
+    failure.message,
+    failure.retryAfter ?? groqRetryAfterSeconds(failure.message),
+    "requests",
+  );
+  // `status` is for the turn's memory: a 429 is "busy", not broken.
+  return Object.assign(
+    new Error(`${link.provider.id} ${failure.status}: ${failure.message.slice(0, 300)}`),
+    {
+      status: failure.status,
+    },
+  );
+}
+
+/**
+ * One request to one link, sent by the shared AI package (`complete`,
+ * `completeStream`): the address, the key, the deadline that also covers the
+ * reply, the money rule and the free-call loop guard are its own. Loki sent
+ * this request itself until 2026-12-26. Which link is asked, and what happens
+ * after it fails, stays with `runTurn` in the caller: the chain handed over
+ * here is this one link.
+ */
 async function callOneLink(
   link: ChatLink,
   prompt: string,
   o: Required<Pick<GroqOptions, "maxTokens" | "temperature" | "timeoutMs" | "reasoningEffort">> &
-    Pick<GroqOptions, "systemPrompt" | "sink">,
+    Pick<GroqOptions, "systemPrompt" | "sink"> & { feature: string },
 ): Promise<{ text: string; tokens: number }> {
   const key = process.env[link.provider.keyEnv];
   if (!key) throw new Error(`${link.provider.keyEnv} not set`);
 
-  const messages: Array<{ role: string; content: string }> = [];
+  const messages: ChatMessage[] = [];
   if (o.systemPrompt) messages.push({ role: "system", content: o.systemPrompt });
   messages.push({ role: "user", content: prompt });
 
-  const res = await fetch(`${link.provider.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model: link.model,
-      messages,
-      max_tokens: o.maxTokens,
-      temperature: o.temperature,
-      ...(supportsReasoningEffort(link.model) ? { reasoning_effort: o.reasoningEffort } : {}),
-      ...(o.sink ? { stream: true } : {}),
-    }),
-    signal: AbortSignal.timeout(o.timeoutMs),
-  });
+  let failure: (Error & { status?: number; retryAfter?: number | null }) | undefined;
+  const request = {
+    messages,
+    chain: [link],
+    env: process.env,
+    app: "LOKI",
+    feature: o.feature,
+    maxTokens: o.maxTokens,
+    temperature: o.temperature,
+    timeoutMs: o.timeoutMs,
+    ...(supportsReasoningEffort(link.model)
+      ? { extraBody: { reasoning_effort: o.reasoningEffort } }
+      : {}),
+    // What is left at this vendor, learned from the answer we already paid
+    // for. Success AND refusal both disclose it, and the refusal is the more
+    // valuable reading: it corrects a counter that had drifted optimistic.
+    onQuota: recordReadings,
+    onLinkFailure: (_link: unknown, error: Error) => {
+      failure = error;
+    },
+  };
 
-  // Learn what is left at this vendor from the answer we already paid for.
-  //
-  // This one line is why fifteen features were invisible. They all reach the
-  // vendor through here, and this helper read the body and threw the headers
-  // away — so every digest, brief and form-fill drew on the same Groq pool the
-  // capacity page was drawing, and the page never saw them. The tool loop's own
-  // seam has recorded this since the meter existed; this path never did.
-  //
-  // Success AND refusal both disclose it, and the refusal is the more valuable
-  // reading: it corrects a counter that had drifted optimistic.
-  recordVendorQuota(res.headers, link);
-
-  // Keep the body: a 429 says WHICH limit was hit (tokens-per-minute vs
-  // per-day) and how long to wait. Without it a rate-limited caller cannot tell
-  // "retry in 12s" from "you are out for the day".
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    recordRefusal(link, body, groqRetryAfterSeconds(body), "requests");
-    // `status` is for the turn's memory: a 429 is "busy", not broken.
-    throw Object.assign(
-      new Error(`${link.provider.id} ${res.status}${body ? `: ${body.slice(0, 300)}` : ""}`),
-      { status: res.status },
-    );
-  }
   let text: string;
   let tokens = 0;
   if (o.sink) {
@@ -270,20 +295,27 @@ async function callOneLink(
     // the tool loop cannot run and EVERY turn arrives here, so a fallback that
     // did not stream meant the operator saw no streaming at all on exactly the
     // days the answers were slowest.
-    const body = res.body;
-    if (!body) throw new Error(`${link.provider.id} streamed response had no body`);
     let acc = "";
     const gate = createProseGate(o.sink.delta, o.sink.reset);
-    await readSseChunks(body, (chunk) => {
-      const piece = chunk.choices?.[0]?.delta?.content;
-      if (!piece) return;
-      acc += piece;
-      gate.push(piece);
-    });
+    try {
+      for await (const delta of completeStream(request)) {
+        if (delta.type !== "text") continue;
+        acc += delta.text;
+        gate.push(delta.text);
+      }
+    } catch (error) {
+      throw linkError(link, failure, error);
+    }
     gate.end();
     text = normaliseCitations(stripReasoning(acc)).trim();
   } else {
-    const data = (await res.json()) as {
+    let raw: unknown;
+    try {
+      raw = (await complete(request)).raw;
+    } catch (error) {
+      throw linkError(link, failure, error);
+    }
+    const data = raw as {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { total_tokens?: number };
     };
@@ -383,6 +415,7 @@ export async function callTextDetailed(
             systemPrompt,
             reasoningEffort,
             sink: attemptSink,
+            feature,
           }).catch((e) => {
             if (emitted) sink?.reset();
             throw e;
