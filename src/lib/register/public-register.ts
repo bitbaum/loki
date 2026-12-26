@@ -24,7 +24,7 @@ import {
   type RegisterProjectInput,
   type RegisterRow,
 } from "./build";
-import { projectWhat } from "./map";
+import { projectWhat, publicProfilePath } from "./map";
 
 /**
  * The rows /fleet lists. One function for the page and the signed-out API so
@@ -55,6 +55,35 @@ export function fleetPageRows(
  */
 export function withProjectWhat(rows: RegisterRow[]): RegisterRow[] {
   return rows.map((r) => ({ ...r, description: projectWhat(r.slug) }));
+}
+
+/** One listed project as the site footer prints it. */
+export type ListedProject = {
+  slug: string;
+  /** The title on its /fleet card. */
+  name: string;
+  /** Its reviewed line, or null. */
+  what: string | null;
+  /** Its site; null when it has none, and `page` is the link. */
+  site: string | null;
+  /** Its /fleet/[slug] page. */
+  page: string;
+};
+
+/** The footer's list: every row it is given, by name, and only the fields named here. */
+export function listedProjects(
+  rows: RegisterRow[],
+  titleOf: (r: RegisterRow) => string,
+): ListedProject[] {
+  return rows
+    .map((r) => ({
+      slug: r.slug,
+      name: titleOf(r),
+      what: projectWhat(r.slug),
+      site: r.site?.url ?? null,
+      page: publicProfilePath(r.slug),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
 /** A row as /fleet renders it. Nothing else leaves the server signed out. */

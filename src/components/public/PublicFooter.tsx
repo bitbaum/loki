@@ -1,11 +1,11 @@
 "use client";
 
+import { Suspense, use } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { SiteFooter } from "@bitbaum/sitekit/react";
 import { APP_NAME } from "@/config/brand";
-import { FLEET_SITES } from "@/config/fleet-sites";
 import { PUBLIC_ELSEWHERE, PUBLIC_GROUPS } from "@/config/public-chrome";
 import {
   NextLink,
@@ -13,6 +13,7 @@ import {
   publicLinkName,
   reportData,
 } from "@/components/public/PublicMasthead";
+import { useListedProjects } from "@/components/public/ListedProjects";
 import { BrandMark } from "@/components/shell/BrandMark";
 import { useT } from "@/components/i18n/Messages";
 
@@ -69,43 +70,74 @@ export function PublicFooter() {
               </a>
             ))}
           </span>
-          {/* Sites the studio builds and runs. Every one had no inbound link
-              from anywhere else until this block existed (config/fleet-sites).
-              Plain anchors, not next/link: these are other origins, and the
-              point is that a crawler follows them. Folded by default; the
-              links are in the page whether or not a person opens it. A line
-              of its own above the copyright (globals.css).
-
-              Not "the fleet": this list is one account's sites, the studio's,
-              and it says whose they are. Everyone's own catalogue is one line
-              below. */}
-          <details className="ui-public-footer-fleet">
-            <summary className="ui-public-footer-fleet-summary">
-              {t("publicChrome.studioSites", { count: FLEET_SITES.length })}
-              <ChevronDown className="ui-public-footer-fleet-chevron" aria-hidden />
-            </summary>
-            <div className="mt-3">
-              <Link href="/fleet" className="ui-public-link-standalone text-sm">
-                {t("publicChrome.catalogue")}
-              </Link>
-            </div>
-            <div className="ui-public-footer-fleet-grid mt-4">
-              {FLEET_SITES.map((site) => (
-                <a
-                  key={site.url}
-                  href={site.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ui-tap flex flex-col justify-center"
-                >
-                  <span className="ui-public-footer-fleet-name">{site.name}</span>
-                  <span className="ui-public-footer-fleet-blurb">{site.blurb}</span>
-                </a>
-              ))}
-            </div>
-          </details>
+          <Suspense fallback={<CatalogueLink />}>
+            <Catalogue />
+          </Suspense>
         </>
       }
     />
+  );
+}
+
+function CatalogueLink() {
+  const t = useT();
+  return (
+    <Link href="/fleet" className="ui-public-link-standalone text-sm">
+      {t("publicChrome.catalogue")}
+    </Link>
+  );
+}
+
+/**
+ * The public catalogue, folded: the projects /fleet lists, from /fleet's own
+ * loader (loadListedProjects). It was a second list generated from the hosting
+ * register until 2026-12-26, and named projects nobody had listed.
+ *
+ * Plain anchors to the sites, not next/link: these are other origins, and many
+ * have no other inbound link for a crawler to follow. The links are in the page
+ * whether or not a person opens it. A line of its own above the copyright
+ * (globals.css). With nothing listed, or no answer, only the link to /fleet.
+ */
+function Catalogue() {
+  const t = useT();
+  const pending = useListedProjects();
+  const projects = pending ? use(pending) : [];
+  if (projects.length === 0) return <CatalogueLink />;
+  return (
+    <details className="ui-public-footer-fleet">
+      <summary className="ui-public-footer-fleet-summary">
+        {t("publicChrome.listedProjects", { count: projects.length })}
+        <ChevronDown className="ui-public-footer-fleet-chevron" aria-hidden />
+      </summary>
+      <div className="mt-3">
+        <CatalogueLink />
+      </div>
+      <div className="ui-public-footer-fleet-grid mt-4">
+        {projects.map((project) => {
+          const words = (
+            <>
+              <span className="ui-public-footer-fleet-name">{project.name}</span>
+              {project.what && <span className="ui-public-footer-fleet-blurb">{project.what}</span>}
+            </>
+          );
+          const className = "ui-tap flex flex-col justify-center";
+          return project.site ? (
+            <a
+              key={project.slug}
+              href={project.site}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={className}
+            >
+              {words}
+            </a>
+          ) : (
+            <Link key={project.slug} href={project.page} className={className}>
+              {words}
+            </Link>
+          );
+        })}
+      </div>
+    </details>
   );
 }
