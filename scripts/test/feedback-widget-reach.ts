@@ -70,9 +70,8 @@ for (const p of FEEDBACK_WIDGET_EXCLUDED_PREFIXES) {
   ok(!isFeedbackWidgetRoute(`${p}/nested`), `excluded: ${p}/nested`);
 }
 
-// /terminal and /loki reach the widget without a corner button over the PTY or
-// the composer: both pages ask for the edge-tab shape (loki#1037). Never
-// "hidden" — a page where the launcher silently is not there is exactly the
+// /terminal and /loki reach the widget too: the feedback tab is on the side
+// edge, off the PTY's and the composer's corners (loki#1037). Never "hidden" — a page where the launcher silently is not there is exactly the
 // unpredictability this rule exists to end.
 for (const [route, file] of [
   ["/terminal", "src/app/(app)/terminal/page.tsx"],
@@ -138,8 +137,8 @@ ok(
 ok(isFeedbackWidgetRoute("/settings"), "/settings is an app page, not an auth page");
 
 // /loki was excluded once, measured: at 390px the corner launcher's centre
-// resolved to `textarea.ui-loki-composer-input`. The edge tab (asserted above)
-// keeps it off the composer, so the page is back in.
+// resolved to `textarea.ui-loki-composer-input`. The tab on the side edge is off
+// the composer, so the page is back in.
 ok(isFeedbackWidgetRoute("/lokis"), "/lokis is a page like any other");
 
 // The claim that justified the old scoping must not silently return. If Loki

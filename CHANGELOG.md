@@ -8,6 +8,11 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-26 — Decisions reach the plan
 
+- **One feedback button, in one place, and you can move it.** {#one-feedback-tab}
+  On every site it is now the same slim tab in the middle of the right edge, for
+  visitors and for you, away from the corner where chats are. Drag it anywhere
+  along either edge, or use the arrow keys, and it stays there. Hold it down for
+  its menu: start talking, put it back, or hide it.
 - **What you decide waits at the top of the plan.** {#decisions-in-the-plan}
   Any AI session can write down a decision. It stands first on the project's
   PRD page until you put it in the plan with one press or set it aside, and

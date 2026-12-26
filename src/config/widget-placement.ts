@@ -1,70 +1,33 @@
 /**
- * SSOT for where the embedded feedback launcher sits on a customer's page.
+ * Which side of a customer's page the feedback tab sits on.
  *
- * The problem this exists to solve: every mainstream chat/support widget
- * (Intercom, Crisp, Tawk, Drift, and most in-house AI assistants) defaults to
- * the bottom-right corner. So does ours. On any site running both, one covers
- * the other — and because our launcher carries a near-maximum z-index, we are
- * usually the one on top, hiding *their* control.
+ * The tab is the same on every site: slim, flush with a side edge, in the
+ * middle of it (widget/placement.ts). The operator chooses the side; each
+ * person can drag it further for themselves. The choice travels with the TOKEN
+ * and is served by /api/widget-boot, so changing it is one tap in Loki and
+ * nothing in the customer's code.
  *
- * Before this file the only escape was a `data-fc-bottom` attribute on the
- * script tag, which means editing the customer's HTML: not something an
- * operator can do in one click, and impossible on a site we do not deploy.
- *
- * Placement now travels with the TOKEN and is served by /api/widget-boot, so
- * changing it is a dashboard action that reaches every page load within the
- * boot cache window. The snippet stays a pointer, exactly like the pause
- * switch — that is the whole design idea of the boot call.
- *
- * Three layers cooperate, deliberately, because none of them is reliable
- * alone:
- *   1. AUTO — the widget looks at its corner and steps aside if occupied.
- *      Handles sites nobody has configured, including ones we do not know run
- *      a chat widget. Cannot know intent.
- *   2. OPERATOR — the value in this file, chosen in Loki. Knows intent,
- *      but only after a human notices.
- *   3. VISITOR — move/hide in the widget itself, kept in localStorage. Catches
- *      what the other two got wrong, for the one person it is hurting.
+ * What is stored is older than that: one of four corners, two offsets and
+ * whether to step aside, from when the button looked for a free corner on each
+ * page. The shape stays (old rows, and widget copies still cached in a
+ * browser), and only the side of the corner counts.
  */
 
-/** The four corners a launcher may occupy. Ordered as they read in the picker. */
+/** The corners a stored placement may name. */
 export const WIDGET_CORNERS = ["bottom-right", "bottom-left", "top-right", "top-left"] as const;
 export type WidgetCorner = (typeof WIDGET_CORNERS)[number];
 
-export const WIDGET_CORNER_LABELS: Record<WidgetCorner, string> = {
-  "bottom-right": "Bottom right",
-  "bottom-left": "Bottom left",
-  "top-right": "Top right",
-  "top-left": "Top left",
-};
+export type WidgetSide = "left" | "right";
 
-/**
- * Distance from the two edges of the chosen corner, in CSS pixels.
- *
- * Bounded rather than free: a negative value pushes the launcher off-screen
- * where nobody can reach it, and a very large one parks it in the middle of
- * the page looking like a bug. 240 is enough to clear any stacked launcher
- * plus a cookie bar, which is the real reason anyone reaches for this.
- */
+/** Bounds and default of the stored offsets, in CSS px. */
 export const WIDGET_OFFSET_MIN = 0;
 export const WIDGET_OFFSET_MAX = 240;
-
-/** Matches the CSS in widget/main.ts. Changing one without the other makes the
- *  dashboard preview lie about where the launcher actually lands. */
 export const WIDGET_OFFSET_DEFAULT = 16;
 
 export interface WidgetPlacement {
   corner: WidgetCorner;
-  /** From the left or right edge, depending on the corner. */
   offsetX: number;
-  /** From the top or bottom edge, depending on the corner. */
   offsetY: number;
-  /**
-   * Whether the widget may move itself when it finds the corner occupied.
-   * On by default: a launcher covering a customer's support button is worse
-   * than one that moved somewhere the operator did not pick. An operator who
-   * has deliberately positioned it can turn this off so it stays put.
-   */
   autoAvoid: boolean;
 }
 
@@ -103,13 +66,13 @@ export function normalizeWidgetPlacement(input: unknown): WidgetPlacement {
   };
 }
 
-/** True when the placement is the default — lets the UI say "default" instead
- *  of echoing coordinates nobody chose. */
-export function isDefaultPlacement(p: WidgetPlacement): boolean {
-  return (
-    p.corner === WIDGET_PLACEMENT_DEFAULT.corner &&
-    p.offsetX === WIDGET_PLACEMENT_DEFAULT.offsetX &&
-    p.offsetY === WIDGET_PLACEMENT_DEFAULT.offsetY &&
-    p.autoAvoid === WIDGET_PLACEMENT_DEFAULT.autoAvoid
-  );
+/** The side a stored placement means. Mirrored by sideOf in
+ *  widget/placement.ts, which cannot import from here. */
+export function widgetSide(placement: unknown): WidgetSide {
+  return normalizeWidgetPlacement(placement).corner.endsWith("left") ? "left" : "right";
+}
+
+/** What is stored when an operator chooses a side. */
+export function placementForSide(side: WidgetSide): WidgetPlacement {
+  return { ...WIDGET_PLACEMENT_DEFAULT, corner: side === "left" ? "bottom-left" : "bottom-right" };
 }

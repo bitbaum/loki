@@ -1,14 +1,13 @@
-// The launcher must never sit on the host page's own UI — proven in a real
-// browser, because the failure modes are layout ones no pure test can see.
+// The feedback tab on real host pages, in a real browser: it stays in its one
+// place whatever the page is made of, the page's own controls keep their
+// clicks, and the host contract (data-fc-avoid / data-fc-place) and the
+// Loki.hide()/show() switch are honoured. Several fixtures are pages an earlier
+// button was wrong on. Same place for visitor and owner, dragging and the
+// keyboard: widget-tab-browser.ts.
 //
-// Each fixture is a host page the launcher has actually been wrong on, or one
-// the host contract (data-fc-avoid / data-fc-place) promises to handle. The
-// bundle under test is built from widget/main.ts exactly as `build:widget`
+// The bundle under test is built from widget/main.ts exactly as `build:widget`
 // does, and served with a mocked boot endpoint, so nothing touches the network.
-//
-// Mutation-proven: pointing WIDGET_JS at the pre-fix bundle (origin/main
-// before this test existed) fails the sheet, avoid, place, late-mount and
-// all-blocked fixtures. Run: npx tsx scripts/test/widget-host-avoid-browser.ts
+// Run: npx tsx scripts/test/widget-host-avoid-browser.ts
 //
 // Needs Chromium. CI installs it (ci.yml); a machine without it skips with a
 // reason — except under CI, where a missing browser is a failure, because a
@@ -98,10 +97,10 @@ async function open(browser: Browser, html: string, width: number, height: numbe
   return { p, close: () => ctx.close() };
 }
 
-/** Past the widget's 800ms re-check and one mutation-throttle window. */
-const settle = (p: Page) => p.waitForTimeout(1300);
+/** Past one mutation-throttle window and the slide to a new height. */
+const settle = (p: Page) => p.waitForTimeout(600);
 
-async function fab(p: Page): Promise<(Box & { visible: boolean; tab: boolean }) | null> {
+async function fab(p: Page): Promise<(Box & { visible: boolean }) | null> {
   return p.evaluate(() => {
     const el = document.getElementById("loki-feedback-host")?.shadowRoot?.querySelector(".fab");
     if (!el) return null;
@@ -113,16 +112,17 @@ async function fab(p: Page): Promise<(Box & { visible: boolean; tab: boolean }) 
       right: r.right,
       bottom: r.bottom,
       visible: cs.visibility !== "hidden" && cs.display !== "none",
-      tab: el.classList.contains("tab"),
     };
   });
 }
 
-/** The edge tab, flush against the right edge of a `vw`-wide viewport, and
- *  44px wide: the touch minimum. It was a 24px sliver until OrangeCat's UX
- *  audit (2026-11-12) found it the hardest control on the page to hit. */
-const isRightTab = (f: (Box & { tab: boolean }) | null, vw: number) =>
-  !!f && f.tab && f.right >= vw - 1 && f.right - f.left >= 44 && f.right - f.left <= 48;
+/** At its home: flush right, vertically centred, 44px to hit. */
+const isHome = (f: (Box & { visible: boolean }) | null, vw: number, vh: number) =>
+  !!f &&
+  f.visible &&
+  Math.round(f.right) === vw &&
+  Math.round(f.right - f.left) === 44 &&
+  Math.abs((f.top + f.bottom) / 2 - vh / 2) <= 1;
 
 async function box(p: Page, sel: string): Promise<Box> {
   return p.$eval(sel, (el) => {
@@ -160,21 +160,15 @@ async function main() {
   chatJs = await chatBundle();
 
   try {
-    // 1. Nothing in the corner: the launcher stays exactly where configured.
+    // 1. Nothing special on the page: its home.
     {
       const { p, close } = await open(browser, page(filler), 1440, 900, js);
-      const f = await fab(p);
-      ok(
-        !!f && f.visible && Math.round(1440 - f.right) === 16 && Math.round(900 - f.bottom) === 16,
-        "clean page: launcher sits at its configured bottom-right 16/16",
-      );
+      ok(isHome(await fab(p), 1440, 900), "clean page: the middle of the right edge");
       await close();
     }
 
-    // 1b. REGRESSION (loki /sign-in at 390): the bottom band is all buttons, and
-    //     the first slot up the edge that holds no control is a centred line of
-    //     words ("or sign in"). Words are not free: the launcher must climb past
-    //     them to the empty space above, and never sit on the line.
+    // 1b. Loki's /sign-in at 390: a column of buttons and fields down to the
+    //     bottom.
     {
       const html = page(
         `<h1 style="text-align:center;margin:24px 0 0">Welcome back</h1>
@@ -194,17 +188,15 @@ async function main() {
          </div>`,
       );
       const { p, close } = await open(browser, html, 390, 844, js);
-      const f = await fab(p);
-      const divider = await box(p, "#divider");
-      ok(!!f && f.visible, "sign-in: launcher still shown (empty space exists above the words)");
-      ok(!!f && !overlap(f, divider), "sign-in: launcher does NOT sit on the line of words");
+      ok(isHome(await fab(p), 390, 844), "sign-in: the same place");
       ok(await clickReaches(p, "button"), "sign-in: the first provider button receives its click");
       await close();
     }
 
-    // 2. REGRESSION (substrata /atlas at 390): a full-width bottom sheet with a
-    //    scrolling body and a control in its corner. The old engine ignored any
-    //    layer wider than 90% of the viewport and parked on the sheet's text.
+    // 2. substrata /atlas at 390: a full-width bottom sheet with a scrolling
+    //    body and a tab bar under it. The sheet's close button happens to be at
+    //    the edge, half way up: exactly where the tab lives. The tab does not
+    //    guess, so the page marks the button, and the tab steps past it.
     {
       const html = page(
         `${filler}<nav id="tabbar" style="position:fixed;left:0;right:0;bottom:0;height:64px;background:#eee;display:flex">
@@ -212,15 +204,13 @@ async function main() {
             .map((t) => `<a href="#${t}" style="flex:1;display:grid;place-items:center">${t}</a>`)
             .join("")}</nav>
          <section id="sheet" style="position:fixed;left:0;right:0;bottom:64px;height:46vh;background:#fff;border-top:1px solid #ccc;overflow-y:auto">
-           ${filler}<button id="sheet-btn" style="position:absolute;right:8px;top:8px;width:44px;height:44px">×</button>
+           ${filler}<button id="sheet-btn" data-fc-avoid style="position:absolute;right:8px;top:8px;width:44px;height:44px">×</button>
          </section>`,
       );
       const { p, close } = await open(browser, html, 390, 844, js);
       const f = await fab(p);
-      const sheet = await box(p, "#sheet");
-      ok(!!f && f.visible, "sheet: launcher still shown (a free slot exists above the sheet)");
-      ok(!!f && !overlap(f, sheet), "sheet: launcher does NOT overlap the bottom sheet");
-      ok(!!f && !overlap(f, await box(p, "#tabbar")), "sheet: nor the tab bar under it");
+      ok(!!f && f.visible && f.right === 390, "sheet: on its edge");
+      ok(!!f && !overlap(f, await box(p, "#tabbar")), "sheet: off the tab bar");
       ok(await clickReaches(p, "#sheet-btn"), "sheet: the sheet's own button receives its click");
       ok(
         await clickReaches(p, "#tabbar a:last-child"),
@@ -229,25 +219,8 @@ async function main() {
       await close();
     }
 
-    // 2b. The real /atlas shape: everything above the sheet is a pannable map
-    //     (a focusable control), so no slot is free. A corner of a huge
-    //     control costs less than covering the sheet's content.
-    {
-      const html = page(
-        `<div id="map" tabindex="0" style="position:fixed;inset:0;background:#cde;cursor:grab"></div>
-         <section id="sheet" style="position:fixed;left:0;right:0;bottom:0;height:50vh;background:#fff;overflow-y:auto">${filler}</section>`,
-      );
-      const { p, close } = await open(browser, html, 390, 844, js);
-      const f = await fab(p);
-      ok(
-        !!f && f.visible && !overlap(f, await box(p, "#sheet")),
-        "map + sheet: launcher sits on the map, not the sheet",
-      );
-      await close();
-    }
-
-    // 3. REGRESSION (OrangeCat /messages, 18 days): an in-flow composer whose
-    //    Send button sits exactly in the corner at desktop width.
+    // 3. OrangeCat /messages (18 days of a covered Send): a composer whose Send
+    //    button sits exactly in the corner at desktop width.
     {
       const html = page(
         `${filler}<form style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:#fafafa;display:flex;gap:8px">
@@ -255,18 +228,12 @@ async function main() {
       );
       const { p, close } = await open(browser, html, 1440, 900, js);
       ok(await clickReaches(p, "#send"), "composer: Send receives its click at 1440");
-      const f = await fab(p);
-      ok(
-        !!f && f.visible && !overlap(f, await box(p, "#send")),
-        "composer: launcher clear of Send",
-      );
+      ok(isHome(await fab(p), 1440, 900), "composer: the same place");
       await close();
     }
 
-    // 4. REGRESSION (substrata, 2026-10-17): a host's own fixed Ask/chat
-    //    button in our corner. The rule was "stack above it with a gap", and
-    //    that drew two assistants as one tower at 390px and floated ours 300px
-    //    up the edge at 1280px. The corner is the host's: take the other one.
+    // 4. A host's own Ask button in the corner (substrata, 2026-10-17: two
+    //    assistants drawn as one tower). The corner is the site's.
     for (const [w, hgt] of [
       [390, 760],
       [1440, 900],
@@ -279,39 +246,61 @@ async function main() {
       const { p, close } = await open(browser, html, w, hgt, js);
       const f = await fab(p);
       ok(await clickReaches(p, "#ask"), `ask button ${w}: receives its click`);
-      ok(!!f && f.visible && f.right <= w / 2, `ask button ${w}: launcher takes the other corner`);
-      ok(
-        !!f && f.bottom >= hgt - 64 - 272 - 48,
-        `ask button ${w}: …and stays in it, not halfway up the page`,
-      );
+      ok(isHome(f, w, hgt), `ask button ${w}: the same place`);
       ok(!!f && !overlap(f, await box(p, "#tabbar")), `ask button ${w}: off the tab bar`);
       await close();
     }
 
-    // 4b. Both corners hold the host's buttons: the edge tab, never a tower.
+    // 5. data-fc-avoid: the page's own word is the one thing that moves the tab
+    //    along its edge, also for an overlay no click would find, also when it
+    //    arrives later, and only as far as needed.
     {
-      const btn = (side: string, id: string) =>
-        `<button id="${id}" style="position:fixed;${side}:20px;bottom:20px;width:60px;height:60px">${id}</button>`;
-      const html = page(`${filler}${btn("right", "ask")}${btn("left", "help")}`);
-      const { p, close } = await open(browser, html, 390, 844, js);
-      const f = await fab(p);
-      ok(!!f && f.visible && isRightTab(f, 390), "two floats: the edge tab");
-      ok(await clickReaches(p, "#ask"), "two floats: Ask receives its click");
-      ok(await clickReaches(p, "#help"), "two floats: Help receives its click");
+      const mark = (style: string) =>
+        `<div id="legend" data-fc-avoid style="position:fixed;right:0;width:220px;pointer-events:none;background:#ddd;${style}">Legend</div>`;
+      const { p, close } = await open(
+        browser,
+        page(filler + mark("top:430px;height:220px")),
+        1440,
+        900,
+        js,
+      );
+      let f = await fab(p);
+      ok(!!f && f.visible && f.right === 1440, "data-fc-avoid: still on its edge");
+      ok(!!f && !overlap(f, await box(p, "#legend")), "data-fc-avoid: never overlapped");
+      ok(!!f && f.bottom >= 400, "data-fc-avoid: moved no further than needed");
+      await p.evaluate(() => document.getElementById("legend")?.remove());
+      await settle(p);
+      ok(isHome(await fab(p), 1440, 900), "data-fc-avoid gone: home again");
+      await p.evaluate(
+        (html) => document.body.insertAdjacentHTML("beforeend", html),
+        mark("top:300px;height:200px"),
+      );
+      await settle(p);
+      f = await fab(p);
+      ok(!!f && !overlap(f, await box(p, "#legend")), "data-fc-avoid arriving later: stepped past");
       await close();
     }
-
-    // 5. data-fc-avoid: something heuristics cannot see (a pointer-events:none
-    //    overlay a host still wants readable).
+    // 5b. A marked bottom bar stays clear of a tab dragged down to it.
     {
-      const html = page(
-        `${filler}<div id="legend" data-fc-avoid style="position:absolute;right:0;bottom:0;width:220px;height:220px;pointer-events:none;background:rgba(0,0,0,.05)">Legend</div>`,
+      const { p, close } = await open(
+        browser,
+        page(
+          `${filler}<nav id="bar" data-fc-avoid style="position:fixed;left:0;right:0;bottom:0;height:200px;background:#ddd">Bar</nav>`,
+        ),
+        390,
+        844,
+        js,
       );
-      const { p, close } = await open(browser, html, 1440, 900, js);
-      const f = await fab(p);
+      const start = (await fab(p))!;
+      await p.mouse.move(370, (start.top + start.bottom) / 2);
+      await p.mouse.down();
+      await p.mouse.move(370, 830, { steps: 6 });
+      await p.mouse.up();
+      await settle(p);
+      const f = (await fab(p))!;
       ok(
-        !!f && f.visible && !overlap(f, await box(p, "#legend")),
-        "data-fc-avoid: never overlapped",
+        f.top > start.top && !overlap(f, await box(p, "#bar")),
+        "a marked bar: dragged onto it, above it",
       );
       await close();
     }
@@ -320,7 +309,8 @@ async function main() {
     {
       const { p, close } = await open(browser, page(filler, 'data-fc-place="left"'), 1440, 900, js);
       const f = await fab(p);
-      ok(!!f && f.visible && f.left < 100, 'data-fc-place="left" on <html>: launcher on the left');
+      ok(!!f && f.visible && f.left === 0, 'data-fc-place="left" on <html>: the left edge');
+      ok(!!f && (f.top + f.bottom) / 2 === 450, "…in the middle of it");
       await close();
     }
 
@@ -384,35 +374,35 @@ async function main() {
       await close();
     }
 
-    // 8. A sheet mounted AFTER load (no resize, no navigation): the launcher
-    //    does NOT jump on the mutation (G, 2026-10-22: "it jumps around") —
-    //    it re-checks on the next route change, which is when a new screen
-    //    actually arrives in an SPA.
+    // 7c. A region that arrives while the panel is open counts when it closes.
     {
-      const { p, close } = await open(browser, page(filler), 390, 844, js);
-      await p.waitForTimeout(1500); // past the 2.5s load re-check
-      const before = await fab(p);
+      const { p, close } = await open(browser, page(filler), 1440, 900, js);
+      await p.evaluate(() => (window as unknown as { Loki: { report(): void } }).Loki.report());
       await p.evaluate(() => {
-        const s = document.createElement("section");
-        s.id = "late";
-        s.style.cssText =
-          "position:fixed;left:0;right:0;bottom:0;height:40vh;background:#fff;overflow-y:auto";
-        s.innerHTML = Array.from({ length: 30 }, (_, i) => `<p>Late row ${i}</p>`).join("");
-        document.body.append(s);
+        const region = document.createElement("main");
+        region.setAttribute("data-fc-place", "hidden");
+        region.textContent = "Checkout";
+        document.body.prepend(region);
       });
       await settle(p);
-      const still = await fab(p);
-      ok(
-        !!before && !!still && before.top === still.top && before.left === still.left,
-        "late-mounted sheet: launcher stays put (no mutation-driven jump)",
-      );
-      await p.evaluate(() => history.pushState(null, "", "/next"));
-      await p.waitForTimeout(2800);
-      const f = await fab(p);
-      ok(
-        !!f && f.visible && !overlap(f, await box(p, "#late")),
-        "late-mounted sheet: launcher moves off it on the next route change",
-      );
+      await p.keyboard.press("Escape");
+      ok((await fab(p))?.visible === false, "hidden region behind the open panel: no tab after it");
+      await close();
+    }
+
+    // 8. A sheet that arrives later, a new address, time: none of them moves it.
+    {
+      const { p, close } = await open(browser, page(filler), 390, 844, js);
+      await p.evaluate(() => {
+        const s = document.createElement("section");
+        s.style.cssText =
+          "position:fixed;left:0;right:0;bottom:0;height:70vh;background:#fff;overflow-y:auto";
+        s.innerHTML = Array.from({ length: 30 }, (_, i) => `<p>Late row ${i}</p>`).join("");
+        document.body.append(s);
+        history.pushState(null, "", "/next");
+      });
+      await p.waitForTimeout(3000);
+      ok(isHome(await fab(p), 390, 844), "a late sheet and a new address: the same place");
       await close();
     }
 
@@ -443,163 +433,7 @@ async function main() {
       await close();
     }
 
-    // 8c. Drag: a tap still opens; a press-and-move moves it, snaps it to the
-    //     nearest side edge at the dropped height, does not open the panel,
-    //     and the spot survives a reload. No "Move to other corner" item.
-    {
-      const { p, close } = await open(browser, page(filler), 1440, 900, js);
-      const panelOpen = () =>
-        p.evaluate(() => {
-          const panel = document
-            .getElementById("loki-feedback-host")
-            ?.shadowRoot?.querySelector(".panel");
-          return !!panel && panel.getClientRects().length > 0;
-        });
-      const start = (await fab(p))!;
-      const cx = (start.left + start.right) / 2;
-      const cy = (start.top + start.bottom) / 2;
-      await p.mouse.move(cx, cy);
-      await p.mouse.down();
-      await p.mouse.move(cx - 3, cy - 2);
-      await p.mouse.up();
-      ok(await panelOpen(), "drag: a tap (under the threshold) still opens Loki");
-      await p.evaluate(() =>
-        (
-          document
-            .getElementById("loki-feedback-host")
-            ?.shadowRoot?.querySelector('[aria-label="Close"]') as HTMLButtonElement | null
-        )?.click(),
-      );
-      await p.waitForTimeout(300);
-      await p.mouse.move(cx, cy);
-      await p.mouse.down();
-      for (let i = 1; i <= 10; i++) await p.mouse.move(cx - i * 100, cy - i * 40);
-      await p.mouse.up();
-      await p.waitForTimeout(400);
-      ok(!(await panelOpen()), "drag: the drop does not open Loki");
-      const dropped = (await fab(p))!;
-      ok(Math.round(dropped.left) === 16, `drag: snapped to the left edge (left=${dropped.left})`);
-      ok(
-        Math.abs(dropped.top - (start.top - 400)) < 3,
-        `drag: kept the dropped height (top=${dropped.top}, want≈${start.top - 400})`,
-      );
-      await settle(p);
-      await p.setViewportSize({ width: 1400, height: 900 });
-      await settle(p);
-      const afterResize = (await fab(p))!;
-      ok(
-        Math.round(afterResize.left) === 16 && Math.abs(afterResize.top - dropped.top) < 3,
-        "drag: a resize does not move a dragged launcher",
-      );
-      await p.reload();
-      await p.waitForFunction(() =>
-        Boolean(document.getElementById("loki-feedback-host")?.shadowRoot?.querySelector(".fab")),
-      );
-      await settle(p);
-      const reloaded = (await fab(p))!;
-      ok(
-        Math.round(reloaded.left) === 16 && Math.abs(reloaded.top - dropped.top) < 3,
-        "drag: the spot is remembered on this site after a reload",
-      );
-      const items = await p.evaluate(() =>
-        Array.from(
-          document
-            .getElementById("loki-feedback-host")
-            ?.shadowRoot?.querySelectorAll(".fabmenu-item") ?? [],
-        ).map((e) => e.textContent),
-      );
-      ok(!items.includes("Move to other corner"), "drag: no 'Move to other corner' menu item");
-      await close();
-    }
-
-    // 8d. Minimize: the long-press / right-click menu folds the pill into the
-    //     slim edge tab where the person left it; the tab opens Loki, survives
-    //     a reload, keeps its own menu with Expand, and Expand brings the
-    //     button back. A pill left over the text someone is reading was the
-    //     owner's complaint (2026-10-22: "kind of disturbing").
-    {
-      const { p, close } = await open(browser, page(filler), 390, 844, js);
-      const menuItems = () =>
-        p.evaluate(() =>
-          Array.from(
-            document
-              .getElementById("loki-feedback-host")
-              ?.shadowRoot?.querySelectorAll(".fabmenu-item") ?? [],
-          )
-            .filter((e) => getComputedStyle(e).display !== "none")
-            .map((e) => e.textContent),
-        );
-      const press = async (label: string) =>
-        p.evaluate((label) => {
-          const item = Array.from(
-            document
-              .getElementById("loki-feedback-host")!
-              .shadowRoot!.querySelectorAll(".fabmenu-item"),
-          ).find((e) => e.textContent === label) as HTMLElement | undefined;
-          item?.click();
-        }, label);
-      const holdMenu = async () => {
-        const f = (await fab(p))!;
-        await p.mouse.click((f.left + f.right) / 2, (f.top + f.bottom) / 2, { button: "right" });
-        await p.waitForTimeout(200);
-      };
-      const isTab = () =>
-        p.evaluate(() =>
-          document
-            .getElementById("loki-feedback-host")
-            ?.shadowRoot?.querySelector(".fab")
-            ?.classList.contains("tab"),
-        );
-
-      const full = (await fab(p))!;
-      await holdMenu();
-      const first = await menuItems();
-      ok(first[0] === "Minimize", `minimize: the menu leads with Minimize (${first.join(" | ")})`);
-      ok(first.includes("Hide on this site"), "minimize: Hide on this site is still there");
-      await press("Minimize");
-      await p.waitForTimeout(300);
-      const small = (await fab(p))!;
-      ok(!!(await isTab()), "minimize: the launcher is the edge tab");
-      ok(
-        isRightTab(small, 390),
-        `minimize: flush right, 44px to hit (w=${small.right - small.left})`,
-      );
-      // What it covers is the handle you see; the 12px of transparent padding
-      // inside it is only there to be easier to hit.
-      const handle = await p.evaluate(() => {
-        const el = document.getElementById("loki-feedback-host")?.shadowRoot?.querySelector(".fab");
-        return el ? parseFloat(getComputedStyle(el, "::after").width) : NaN;
-      });
-      ok(
-        handle < full.right - full.left,
-        `minimize: the handle is narrower than the button was (${handle} < ${full.right - full.left})`,
-      );
-      ok(small.visible, "minimize: still on screen, never gone");
-      await p.reload();
-      await p.waitForFunction(() =>
-        Boolean(document.getElementById("loki-feedback-host")?.shadowRoot?.querySelector(".fab")),
-      );
-      await settle(p);
-      ok(!!(await isTab()), "minimize: remembered on this site after a reload");
-
-      await holdMenu();
-      const second = await menuItems();
-      ok(second[0] === "Expand", `minimize: the tab's menu offers Expand (${second.join(" | ")})`);
-      await press("Expand");
-      await p.waitForTimeout(300);
-      ok(!(await isTab()), "minimize: Expand brings the button back");
-      await p.reload();
-      await p.waitForFunction(() =>
-        Boolean(document.getElementById("loki-feedback-host")?.shadowRoot?.querySelector(".fab")),
-      );
-      await settle(p);
-      ok(!(await isTab()), "minimize: Expand is remembered too");
-      await close();
-    }
-
-    // 9. Every corner slot is a control: the launcher becomes the edge tab —
-    //    narrow, flush against the side — instead of vanishing. A launcher
-    //    that is there on some pages and gone on others reads as broken.
+    // 9. A page that is one wall of controls: still there, still in its place.
     {
       const grid = Array.from(
         { length: 400 },
@@ -609,14 +443,12 @@ async function main() {
         `<div style="position:fixed;inset:0;display:flex;flex-wrap:wrap;overflow:hidden">${grid}</div>`,
       );
       const { p, close } = await open(browser, html, 390, 844, js);
-      const f = await fab(p);
-      ok(!!f && f.visible, "wall of controls: the launcher is still on screen");
-      ok(isRightTab(f, 390), "…as the edge tab, flush right");
+      ok(isHome(await fab(p), 390, 844), "wall of controls: the same place");
       await close();
     }
 
-    // 10. data-fc-place="tab" on a region (the Terminal, /loki): edge tab while
-    //     the region is rendered, the corner button once it is gone.
+    // 10. data-fc-place="tab", from when there were other shapes: accepted, and
+    //     it changes nothing, on arrival or on leaving.
     {
       const { p, close } = await open(browser, page(filler), 1440, 900, js);
       await p.evaluate(() => {
@@ -627,31 +459,10 @@ async function main() {
         document.body.prepend(pane);
       });
       await settle(p);
-      let f = await fab(p);
-      ok(!!f && f.visible && isRightTab(f, 1440), 'data-fc-place="tab": edge tab');
-      ok(!!f && f.top > 200 && f.bottom < 700, "…at the middle of the edge, where it always is");
-      const says = await p.evaluate(() => {
-        const el = document
-          .getElementById("loki-feedback-host")
-          ?.shadowRoot?.querySelector<HTMLElement>(".fab");
-        const label = el?.querySelector<HTMLElement>(".fab-label");
-        const glyph = el?.querySelector<HTMLElement>(".fab-tabicon");
-        return {
-          name: el?.getAttribute("aria-label"),
-          label: label && getComputedStyle(label).display !== "none" ? label.textContent : null,
-          glyph: !!glyph && glyph.getBoundingClientRect().width >= 14,
-        };
-      });
-      ok(says.name === "Send feedback", `…named "Send feedback" (${says.name})`);
-      ok(
-        says.label === "Feedback" && says.glyph,
-        `…and says so: a speech bubble and "${says.label}"`,
-      );
-
+      ok(isHome(await fab(p), 1440, 900), 'data-fc-place="tab": the same place');
       await p.evaluate(() => document.getElementById("pane")?.remove());
       await settle(p);
-      f = await fab(p);
-      ok(!!f && f.visible && f.bottom > 800, "region gone: the corner button is back");
+      ok(isHome(await fab(p), 1440, 900), "region gone: the same place");
       await close();
     }
 

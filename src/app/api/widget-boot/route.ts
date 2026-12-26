@@ -34,7 +34,7 @@ const CORS_HEADERS = {
  * `placement` rides along with the render verdict rather than getting its own
  * call: the widget already blocks on this response before drawing anything, so
  * folding position in costs no extra round trip and removes any window where
- * the launcher paints in one corner and then jumps to another.
+ * the tab paints on one side and then jumps to the other.
  *
  * Theme colors also travel with boot so the widget never hardcodes hex values.
  * Colors come from PALETTE.widgetThemes (light and dark, generated from

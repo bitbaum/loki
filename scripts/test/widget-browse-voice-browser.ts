@@ -105,42 +105,34 @@ async function main() {
       await page.waitForFunction(
         () => (window as unknown as { Loki?: { ready: boolean } }).Loki?.ready,
       );
-      // Talk without opening Loki: the owner's launcher has a microphone inside
-      // it, and one tap starts recording with the panel still closed.
-      const quick = host.locator(".fab-talk");
+      // Talk without opening Loki: Talk in the menu of the owner's feedback tab
+      // starts recording with the panel still closed.
+      const tab = host.locator(".fab");
+      const talk = host.getByRole("menuitem", { name: "Talk" });
       if (owner) {
-        // The owner arrives with the panel open; the microphone is for when it is not.
+        // The owner arrives with the panel open; the menu is for when it is not.
         await page.waitForTimeout(500);
         if (await host.locator(".panel").count()) await page.keyboard.press("Escape");
-        await quick.waitFor({ state: "visible" });
+        await tab.click({ button: "right" });
         await page.screenshot({ path: `${out}/320-quick-talk.png` });
-        const [mic, fab] = [await quick.boundingBox(), await host.locator(".fab").boundingBox()];
-        assert(mic && fab, "both on screen");
-        assert(
-          mic.x >= fab.x - 0.5 &&
-            mic.x + mic.width <= fab.x + fab.width + 0.5 &&
-            mic.y >= fab.y - 0.5 &&
-            mic.y + mic.height <= fab.y + fab.height + 0.5,
-          "inside the launcher's own pill, never a second thing beside it",
-        );
-        assert(mic.width >= 44 && mic.height >= 44, "a thumb-sized target");
-        await quick.click();
+        await talk.click();
         await host.locator(".browse-voice").waitFor();
         assert.equal(await host.locator(".panel").count(), 0, "the panel stays closed");
-        assert.equal(await quick.isVisible(), false, "the dock replaces it while recording");
+        assert.equal(await tab.isVisible(), false, "the dock replaces the tab while recording");
         await host
           .locator(".browse-voice")
           .getByRole("button", { name: "Cancel this recording", exact: true })
           .click();
-        await quick.waitFor({ state: "visible" });
+        await tab.waitFor({ state: "visible" });
       } else {
-        await page.waitForTimeout(300);
-        assert.equal(await quick.isVisible(), false, "a visitor's launcher stays quiet");
+        await tab.click({ button: "right" });
+        assert.equal(await talk.isVisible(), false, "a visitor's menu does not offer it");
+        await page.keyboard.press("Escape");
       }
       await page.evaluate(() =>
         (window as unknown as { Loki: { report(input: object): void } }).Loki.report({}),
       );
-      assert.equal(await quick.isVisible(), false, "not beside an open panel");
+      assert.equal(await tab.isVisible(), false, "no tab beside an open panel");
       assert.equal(
         await host.getAttribute("data-lk-theme"),
         owner ? "dark" : "light",
