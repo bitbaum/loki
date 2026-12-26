@@ -114,19 +114,21 @@ export async function ensureUserProjectEntityLinks(userId: string): Promise<User
   return linked;
 }
 
+/**
+ * One person's projects as /u/[username] shows them: the ones they listed on
+ * /fleet (the same stored consent, PUBLIC_CATALOGUE_WHERE) that have a
+ * repository to link to. "Active, has a repo" alone used to be enough, and the
+ * page named projects nobody had listed (2026-12-26).
+ */
 export async function getPublicProjects(userId: string): Promise<UserProject[]> {
   const rows = await db
     .select()
     .from(userProjects)
     .where(
-      and(
-        eq(userProjects.userId, userId),
-        eq(userProjects.isActive, true),
-        isNotNull(userProjects.gitUrl),
-      ),
+      and(PUBLIC_CATALOGUE_WHERE, eq(userProjects.userId, userId), isNotNull(userProjects.gitUrl)),
     )
     .orderBy(asc(userProjects.position), asc(userProjects.createdAt));
-  // Defense-in-depth for the public face (landing hero, /u profiles): never
+  // Defense-in-depth for the public face (/u profiles): never
   // surface a smoke/dogfood artifact even if one leaks into the DB. See
   // isPublicTestArtifact. Client work only with the client's consent
   // (src/lib/register/client-work.ts): a profile is the user speaking, but the
@@ -137,9 +139,8 @@ export async function getPublicProjects(userId: string): Promise<UserProject[]> 
 /**
  * Projects whose owner has opted them into Loki's OWN public catalogue (/fleet).
  *
- * Distinct from getPublicProjects, and the difference is who is speaking. A
- * profile at /u/[username] is the USER showing their work, so "active, has a
- * repo" is a fair reading of intent. /fleet is the PRODUCT showing a catalogue,
+ * getPublicProjects is the same consent narrowed to one person. /fleet is the
+ * PRODUCT showing a catalogue,
  * and a multi-tenant product may not enrol a tenant by inference — so this asks
  * for a stored decision (listed_publicly) and nothing else will do.
  *

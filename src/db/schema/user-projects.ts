@@ -117,8 +117,7 @@ export const userProjects = pgTable(
     // Consent to appear in Loki's OWN public catalogue at /fleet. Default false,
     // and that default is the point: Loki is multi-tenant, so a page that speaks
     // for the product must never enrol a tenant's projects by existing. A user's
-    // own profile (/u/[username]) is a different question — that page is the user
-    // speaking, and it has always been scoped by getPublicProjects.
+    // own profile (/u/[username]) asks the same column, through getPublicProjects.
     //
     // Before this column, /fleet called getUserProjects on whichever account owns
     // the oldest entity named "loki" and listed EVERY row it got back — the only
