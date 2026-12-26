@@ -132,6 +132,13 @@ const before = items.length;
 feed(L({ type: "user", uuid: "n1", message: { content: "<command-name>/clear</command-name>" } }));
 feed(
   L({
+    type: "user",
+    uuid: "n1b",
+    message: { content: "<task-notification>\n<summary>Agent finished</summary>" },
+  }),
+);
+feed(
+  L({
     type: "assistant",
     uuid: "n2",
     isSidechain: true,

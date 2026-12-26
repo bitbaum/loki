@@ -180,3 +180,23 @@ export function placeInLine(position: number | null): string | null {
     tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][position % 10] ?? "th");
   return `${position}${suffix} in line`;
 }
+
+/**
+ * Why each held start waits now. A computer tries the first in line again and
+ * again and writes down why it still waits; the ones behind keep what was true
+ * hours ago ("6.5 GB free" while 11 GB were free, 26 Dec 2026). So on each
+ * computer they all wait for what the first one waits for. Oldest first.
+ */
+export function heldReasons<T extends { payload: unknown }>(held: readonly T[]): Map<T, unknown> {
+  const first = new Map<unknown, unknown>();
+  const out = new Map<T, unknown>();
+  for (const row of held) {
+    const p = (row.payload ?? {}) as Record<string, unknown>;
+    // A start held for a reason of its own (no place report) keeps it.
+    if (!p.heldLane) continue;
+    const channel = p.channel ?? null;
+    if (!first.has(channel)) first.set(channel, p.heldLane);
+    out.set(row, first.get(channel));
+  }
+  return out;
+}

@@ -10,6 +10,7 @@ import { isDemoUserId } from "@/lib/demo-guard";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
 import { listMachines } from "@/db/queries/machines";
+import { getProjectsLastDispatch } from "@/db/queries/projects";
 import { knownMachines } from "@/lib/machines/identity";
 import { adviseProject, type ProjectAdvice } from "@/lib/compute/adviser";
 import { loadPriceList } from "@/lib/compute/price-list";
@@ -55,7 +56,12 @@ export async function GET(req: Request) {
     return reply({ error: "Unavailable in demo accounts." }, 403);
 
   const rows = await db
-    .select({ id: userProjects.id, name: userProjects.name, gitUrl: userProjects.gitUrl })
+    .select({
+      id: userProjects.id,
+      name: userProjects.name,
+      gitUrl: userProjects.gitUrl,
+      entityId: userProjects.entityProjectId,
+    })
     .from(userProjects)
     .where(
       and(
@@ -78,7 +84,16 @@ export async function GET(req: Request) {
   if (projects.length === 0) return none("None of your projects has its code on GitHub yet.");
 
   const asked = new URL(req.url).searchParams.get("project");
-  const project = projects.find((p) => p.id === asked) ?? (asked ? null : projects[0]!);
+  // Nobody chose one yet: the one worked on last, which has something to show.
+  // The first by name was a project with no runs at all.
+  const newest = async () => {
+    const last = await getProjectsLastDispatch(actor.userId).catch(
+      (): Record<string, string> => ({}),
+    );
+    const at = (id: string) => last[rows.find((r) => r.id === id)?.entityId ?? ""] ?? "";
+    return [...projects].sort((a, b) => at(b.id).localeCompare(at(a.id)))[0]!;
+  };
+  const project = asked ? projects.find((p) => p.id === asked) : await newest();
   if (!project) return reply({ error: "That project is not one of yours." }, 404);
 
   const advise = async (report: Report): Promise<ProjectAdvice> => {

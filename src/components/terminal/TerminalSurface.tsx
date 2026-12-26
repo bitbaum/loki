@@ -572,7 +572,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       {newSessionOpen && launchProps && (
         <TerminalNewSessionSheet {...launchProps} onClose={() => setNewSessionOpen(false)} />
       )}
-      {explainer.sheetOpen && projectKey && (
+      {explainer.sheetOpen && projectKey && (wide || !railShown) && (
         <TerminalLokiSheet onClose={() => explainer.setSheetOpen(false)}>
           {renderLokiRail("sheet")}
         </TerminalLokiSheet>

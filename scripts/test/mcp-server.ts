@@ -589,6 +589,10 @@ async function main() {
     "a project without a plan says how to start one",
     !reads.isError && reads.content[0].text.includes("loki_plan_write"),
   );
+  check(
+    "the plan is its text: totals beside it hide the items in some apps",
+    reads.structuredContent === undefined,
+  );
   calls.length = 0;
   const put = await call(
     "loki_plan_write",
@@ -604,6 +608,10 @@ async function main() {
   check(
     "an item is added under the tool's name",
     !put.isError && calls.join() === "plan:add:Codex",
+  );
+  check(
+    "an app that shows only the structured part still gets the sentence",
+    put.structuredContent?.said === put.content[0].text,
   );
   calls.length = 0;
   for (const bad of [

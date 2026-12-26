@@ -18,6 +18,7 @@ import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getGithubToken } from "@/lib/github-token";
 import { getFolderSiteView, type FolderSiteView } from "@/lib/previews/ladder-view";
 
+import { planNext } from "@/lib/prd/progress-load";
 import { FleetProjectRoute } from "@/components/projects/FleetProjectRoute";
 
 export const metadata = { title: "Project" };
@@ -77,6 +78,12 @@ export default async function ProjectPage({
         }),
       ).catch(() => []);
 
+  const next = await planNext(session.user.id, {
+    entityProjectId: id,
+    gitUrl: dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl ?? null,
+    liveUrl: dossier.userProject?.liveUrl ?? null,
+  }).catch(() => null);
+
   const share =
     dossier.ownerId === session.user.id
       ? await getActiveProjectShare(session.user.id, id).catch(() => null)
@@ -109,6 +116,7 @@ export default async function ProjectPage({
         viewerHasGithub={viewerHasGithub}
         folderSite={folderSite}
         handoffs={handoffs}
+        planNext={next}
         // The owner and every Builder get a pass: it is what makes a note on
         // the site build at once (lib/feedback/pass-rule.ts, mayHoldPass).
         ownerPass={mayHoldPass(dossier.viewerRole) ? createOwnerPass(id, session.user.id) : null}

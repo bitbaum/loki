@@ -37,6 +37,8 @@ const ORANGECAT = "https://orangecat.ch";
 export function capacitySummary(input: {
   machines: readonly LaunchMachineView[];
   extras: readonly CapacityExtras[];
+  /** Starts already in line on each machine: a new one comes after them. */
+  queued?: Partial<Record<"cloud" | "local", number>>;
   timeZone?: string;
 }): CapacitySummary {
   const online = input.machines.filter((m) => m.online);
@@ -69,9 +71,15 @@ export function capacitySummary(input: {
   });
   const where = input.machines.find((m) => m.id === pick.machineId);
   const tool = where?.tools.find((t) => t.id === pick.toolId && t.startable && !t.lastResort);
+  const ahead = where ? (input.queued?.[where.id] ?? 0) : 0;
+  const when = where?.wait
+    ? `. ${where.wait}`
+    : ahead > 0
+      ? `, after the ${ahead === 1 ? "one" : ahead} already waiting there.`
+      : " and starts at once.";
   const next =
     where && tool
-      ? `A new session goes to ${tool.label} on ${where.name}${where.wait ? `. ${where.wait}` : " and starts at once."}`
+      ? `A new session goes to ${tool.label} on ${where.name}${when}`
       : online.length === 0
         ? "No machine is online, so new work waits."
         : "No AI tool can take a job now, so new work waits.";

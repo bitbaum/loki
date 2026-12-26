@@ -11,6 +11,11 @@ import type { TranscriptItem } from "./claude-transcript";
 
 type Tool = Pick<Extract<TranscriptItem, { kind: "tool" }>, "name" | "summary" | "status">;
 
+/** They start a line and name no program. */
+const SHELL_WORDS = new Set(
+  "cd export set echo for do done then else fi case esac test [ [[ { ( true false sleep".split(" "),
+);
+
 /** Commands people name by what they do, first match wins: [pattern, done, running]. */
 const COMMANDS: Array<[RegExp, string, string]> = [
   [/\bgit\s+push\b/, "Pushed the branch", "Pushing the branch"],
@@ -62,10 +67,13 @@ function program(command: string): string | null {
     .split(/&&|\|\||;|\|/)
     .map((p) => p.trim());
   for (const part of parts) {
-    const words = part.split(/\s+/).filter((w) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
+    // The shell's own words say how it runs, not what: the program comes after.
+    const words = part
+      .replace(/^(?:(?:do|then|else|if|while|until|time|!)\s+)+/, "")
+      .split(/\s+/)
+      .filter((w) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
     const first = words[0] === "sudo" || words[0] === "timeout" ? words[1] : words[0];
-    if (!first || first === "cd" || first === "export" || first === "set" || first === "echo")
-      continue;
+    if (!first || SHELL_WORDS.has(first)) continue;
     if (/^[0-9-]/.test(first)) continue;
     return first.replace(/^.*\//, "").replace(/[^\w.+-]/g, "") || null;
   }

@@ -161,28 +161,37 @@ assert.equal(readableSessionName("5a7e9040-a961-4c75-9abc-1234567890ab", "x"), "
 assert.equal(isWaitingSession("waiting", "ended_resumable"), false);
 assert.equal(isWaitingSession("waiting", "live_pty"), true);
 
-const ci = ciForCompute([
-  {
-    repo: "bitbaum/loki",
-    conclusion: null,
-    startedAt: "2026-12-23T08:00:00Z",
-  },
-  {
-    repo: "bitbaum/loki",
-    conclusion: "success",
-    startedAt: "2026-12-23T07:00:00Z",
-  },
-  {
-    repo: "bitbaum/loki",
-    conclusion: "failure",
-    startedAt: "2026-12-22T07:00:00Z",
-  },
-  {
-    repo: "bitbaum/fleet",
-    conclusion: "success",
-    startedAt: "2026-12-23T06:00:00Z",
-  },
-]);
+const ci = ciForCompute(
+  [
+    {
+      repo: "bitbaum/loki",
+      conclusion: null,
+      startedAt: "2026-12-23T08:00:00Z",
+    },
+    {
+      repo: "bitbaum/loki",
+      conclusion: "success",
+      startedAt: "2026-12-23T07:00:00Z",
+    },
+    {
+      repo: "bitbaum/loki",
+      conclusion: "failure",
+      startedAt: "2026-12-22T07:00:00Z",
+    },
+    {
+      repo: "bitbaum/fleet",
+      conclusion: "success",
+      startedAt: "2026-12-23T06:00:00Z",
+    },
+    // Three months old: it says nothing about now ("2409h 58m", 26 Dec 2026).
+    {
+      repo: "bitbaum/old-site",
+      conclusion: "failure",
+      startedAt: "2026-09-16T06:00:00Z",
+    },
+  ],
+  Date.parse("2026-12-23T09:00:00Z"),
+);
 assert.equal(ci.running.length, 1);
 assert.equal(ci.latest.length, 2);
 

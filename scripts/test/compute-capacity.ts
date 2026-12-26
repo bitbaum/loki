@@ -76,6 +76,15 @@ assert.match(
   capacitySummary({ machines: [full], extras: [extras("cloud")] }).next,
   /codex on Loki Cloud\. Waiting for a free place: 2 of 2 in use\./,
 );
+// Free places say nothing to a start that comes after others in line.
+assert.match(
+  capacitySummary({
+    machines: [machine("local", "laptop", [tool("codex", "ready")])],
+    extras: [],
+    queued: { local: 2 },
+  }).next,
+  /codex on laptop, after the 2 already waiting there\./,
+);
 assert.deepEqual(low.local, [{ machine: "laptop", models: ["qwen3:8b"] }]);
 const offered = low.advice.map((a) => a.label);
 assert.deepEqual(offered, [

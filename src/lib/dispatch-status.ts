@@ -328,6 +328,7 @@ export function elapsedLabel(since: string | Date | null, now: number = Date.now
   const mins = Math.floor(secs / 60);
   if (mins < 60) return `${mins}m`;
   const hours = Math.floor(mins / 60);
+  if (hours >= 48) return `${Math.floor(hours / 24)} days`;
   const rem = mins % 60;
   return rem === 0 ? `${hours}h` : `${hours}h ${rem}m`;
 }

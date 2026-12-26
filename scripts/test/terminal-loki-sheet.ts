@@ -56,6 +56,8 @@ assert.ok(!rail.includes("Continue in Loki chat"), "with the chat link in its he
 // The surface renders the one panel in the split as the rail and in the
 // phone's sheet as the sheet — one component, told which it is.
 const surface = readFileSync("src/components/terminal/TerminalSurface.tsx", "utf8");
+const explain = readFileSync("src/components/terminal/TerminalExplain.tsx", "utf8");
+assert.doesNotMatch(explain, /className="lg:hidden"/, "the answer opens on a computer too");
 assert.match(surface, /<TerminalLokiSheet[^]*?renderLokiRail\("sheet"\)/, "the sheet is the sheet");
 assert.match(surface, /ui-term-split-rail[^]*?renderLokiRail\("rail"\)/, "the split is the rail");
 

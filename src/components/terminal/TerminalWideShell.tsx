@@ -162,8 +162,12 @@ export function TerminalWideShell({
       />
       <div className="ui-term-shell-main">
         <div className="ui-term-shell-header">
-          <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
-          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Side pane">
+          {session && <WideSessionHeader {...session} />}
+          <div
+            className="ml-auto flex shrink-0 items-center gap-0.5"
+            role="group"
+            aria-label="Side pane"
+          >
             {offered.details && paneButton("details", "Details", Info)}
             {canMirror && paneButton("terminal", "Terminal", SquareTerminal)}
             {browserHere && paneButton("browser", "Browser", Globe)}
@@ -243,19 +247,21 @@ export function WideSessionHeader({
   bar: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="min-w-0">
-        <h2 className="truncate text-sm font-medium text-text-primary">{title}</h2>
-        {where && <p className="ui-term-where">{where}</p>}
+    <>
+      <div className="ui-term-shell-name">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-medium text-text-primary">{title}</h2>
+          {where && <p className="ui-term-where">{where}</p>}
+        </div>
+        {LIVE_WORD[state] && (
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-tertiary">
+            <span className={LIVE_DOT[state]} aria-hidden="true" />
+            {LIVE_WORD[state]}
+          </span>
+        )}
       </div>
-      {LIVE_WORD[state] && (
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-tertiary">
-          <span className={LIVE_DOT[state]} aria-hidden="true" />
-          {LIVE_WORD[state]}
-        </span>
-      )}
       <div className="ui-term-shell-switches">{bar}</div>
-    </div>
+    </>
   );
 }
 

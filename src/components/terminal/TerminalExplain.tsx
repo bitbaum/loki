@@ -45,8 +45,9 @@ export function useTerminalExplain(
 }
 
 /** The Loki rail as a bottom sheet, where it cannot sit beside the session.
- *  lg:hidden — on wide screens the same rail is in the split instead, and one
- *  React element must never be mounted in both. */
+ *  Shown at any width: on a computer the session has no rail beside it, and
+ *  hiding the sheet there made the question do nothing (26 Dec 2026). The rail
+ *  and the sheet are never both open: whoever shows it checks. */
 export function TerminalLokiSheet({
   onClose,
   children,
@@ -55,16 +56,8 @@ export function TerminalLokiSheet({
   children: React.ReactNode;
 }) {
   return (
-    <div className="lg:hidden">
-      <Modal
-        onClose={onClose}
-        position="bottom-mobile"
-        size="lg"
-        padded={false}
-        className="ui-sheet"
-      >
-        <div className="ui-term-loki-sheet">{children}</div>
-      </Modal>
-    </div>
+    <Modal onClose={onClose} position="bottom-mobile" size="lg" padded={false} className="ui-sheet">
+      <div className="ui-term-loki-sheet">{children}</div>
+    </Modal>
   );
 }

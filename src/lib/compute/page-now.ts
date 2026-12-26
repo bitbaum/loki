@@ -157,9 +157,12 @@ export function computePageNow(input: {
 }
 
 /** Last finished check per repository, running ones kept separately. */
+/** A result from a month ago says nothing about now. */
+const CI_RESULT_MS = 14 * 24 * 60 * 60_000;
+
 export function ciForCompute<
   T extends { repo: string; conclusion: string | null; startedAt: string | null },
->(jobs: readonly T[]): { running: T[]; latest: T[] } {
+>(jobs: readonly T[], now: number = Date.now()): { running: T[]; latest: T[] } {
   const running = jobs
     .filter((j) => !j.conclusion)
     .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
@@ -167,7 +170,7 @@ export function ciForCompute<
   for (const job of [...jobs].sort((a, b) =>
     (b.startedAt ?? "").localeCompare(a.startedAt ?? ""),
   )) {
-    if (!job.conclusion) continue;
+    if (!job.conclusion || now - Date.parse(job.startedAt ?? "") > CI_RESULT_MS) continue;
     if (!latestByRepo.has(job.repo)) latestByRepo.set(job.repo, job);
   }
   return { running, latest: [...latestByRepo.values()] };

@@ -3971,7 +3971,7 @@
     @apply flex min-h-0 min-w-0 flex-col gap-2;
   }
   .ui-term-shell-header {
-    @apply flex min-h-9 items-center gap-2;
+    @apply flex min-h-9 flex-wrap items-center gap-2;
   }
   .ui-term-sidebar {
     @apply flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle pr-3;
@@ -4041,13 +4041,15 @@
     @apply absolute left-0 top-full z-20 mt-1 block w-max max-w-full whitespace-normal rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-start text-sm text-text-primary;
     box-shadow: var(--shadow-panel-strong);
   }
-  /* One row: the name gives way, the switches do not. They used to wrap to a
-     second row that the header's fixed height cut off. */
-  .ui-term-shell-switches {
-    @apply ml-auto shrink-0;
+  /* One row while the column is wide enough for the name and the switches;
+     beside two open panes it is not, and the switches take a row of their own.
+     Held to one row they lay over the pane beside them (26 Dec 2026). */
+  .ui-term-shell-name {
+    @apply flex min-w-0 items-center gap-3;
+    flex: 1 1 12rem;
   }
-  .ui-term-shell-switches .ui-term-toolbar-session {
-    @apply flex-nowrap;
+  .ui-term-shell-switches {
+    @apply max-w-full;
   }
   .ui-term-monitor {
     @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle pe-3 ps-3;
@@ -4920,6 +4922,10 @@
   .ui-dlist-filters {
     @apply flex gap-2 overflow-x-auto;
     scrollbar-width: none;
+    /* A mouse has no finger to swipe with: every choice is in sight. */
+    @media (hover: hover) and (pointer: fine) {
+      @apply flex-wrap overflow-x-visible;
+    }
   }
   .ui-dlist-filter {
     @apply inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-border-subtle px-4 text-sm text-text-secondary hover:text-text-primary;
@@ -9144,6 +9150,15 @@
      also holds Keys, and the model's name truncates rather than wrap the row. */
   .ui-box-chip {
     @apply inline-flex min-h-11 min-w-0 max-w-44 shrink items-center gap-1.5 rounded-full border border-border-subtle bg-surface-raised px-3.5 text-sm text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
+  }
+  /* The model's name comes first; the badge beside it drops out of sight when
+     both do not fit. Shown together they left one letter of the name. */
+  .ui-box-chip-model {
+    @apply h-11 min-w-20 flex-wrap content-start overflow-hidden;
+  }
+  .ui-box-chip-model > * {
+    @apply flex min-w-0 max-w-full items-center gap-1.5;
+    height: calc(2.75rem - 2px);
   }
   .ui-box-chip-active {
     @apply inline-flex min-h-11 min-w-0 max-w-44 shrink items-center gap-1.5 rounded-full border border-accent-primary/30 bg-accent-muted px-3.5 text-sm text-text-primary transition-colors;

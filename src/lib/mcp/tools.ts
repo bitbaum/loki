@@ -52,9 +52,18 @@ type McpToolDef<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   run: (args: z.infer<S>, ctx: ToolContext) => Promise<McpToolResult>;
 };
 
+/** A longer answer is a list whose facts are all in the structured part. */
+const SAID_MAX = 2_000;
+
+/**
+ * Some AI apps show their model only the structured part when there is one, so
+ * the sentence ("not booked yet", "No work was started") has to be in it too.
+ */
 const text = (t: string, structured?: Record<string, unknown>): McpToolResult => ({
   content: [{ type: "text", text: t }],
-  ...(structured ? { structuredContent: structured } : {}),
+  ...(structured
+    ? { structuredContent: t.length <= SAID_MAX ? { ...structured, said: t } : structured }
+    : {}),
 });
 
 export const toolError = (t: string): McpToolResult => ({
@@ -554,13 +563,9 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
     async run(args, { userId, services }) {
       const read = await services.readPlan(userId, args.project, args);
       if (!read) return toolError(NO_PROJECT(args.project));
-      return text(describePlan(read, args.item), {
-        project: read.project,
-        plan: read.data?.slug ?? null,
-        plans: read.plans,
-        counts: read.data?.counts ?? null,
-        next: read.data?.nextItemId ?? null,
-      });
+      // The plan is its text. Beside it stood only totals, and an app that
+      // shows the structured part alone saw those and no items (26 Dec 2026).
+      return text(describePlan(read, args.item));
     },
   }),
 

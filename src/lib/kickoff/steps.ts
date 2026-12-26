@@ -57,6 +57,9 @@ import { injectPrompt } from "@/lib/inject-core";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_DISPATCH_KINDS, SAFE_BRANCH } from "@/lib/project-dispatch";
 import { composeDispatchPrompt } from "@/lib/project-dispatch-prompt";
+import { planBuildOf } from "@/lib/prd/next-build";
+import { loadProjectPrd } from "@/lib/prd/project-load";
+import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import type { RerouteWhy } from "@/lib/provider-switch";
 import { agentAvoidingSpent } from "@/lib/dispatch-agent-route";
 import { holdForTool } from "@/lib/runs/tool-choice";
@@ -598,11 +601,28 @@ export async function dispatchStep(
             : false,
         })
       : null;
-  const composed = composeDispatchPrompt(input.kind, input.signalKey, dossier, {
-    builtFrom: kit?.applies ? renderKickoffKitBlocks(kit.plan, kit) : undefined,
-    pr: input.pr,
-    branch: input.branch,
-  });
+  // What comes next is what the plan says, and the run is linked to that item.
+  const planned =
+    input.kind === "next_step"
+      ? await loadProjectPrd({
+          viewerId: userId,
+          ownerId: access.ownerUserId,
+          project: { id, name: dossier.detail.project.name },
+          userProject: dossier.userProject ?? null,
+          gitUrl: dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl ?? null,
+        })
+          .then((p) =>
+            p.state === "ready" ? planBuildOf(p.data, dossier.detail.project.name) : null,
+          )
+          .catch(() => null)
+      : null;
+  const composed =
+    planned ??
+    composeDispatchPrompt(input.kind, input.signalKey, dossier, {
+      builtFrom: kit?.applies ? renderKickoffKitBlocks(kit.plan, kit) : undefined,
+      pr: input.pr,
+      branch: input.branch,
+    });
   if (composed.error) return json({ error: composed.error }, 409);
 
   // Don't walk into a known wall: the same pre-dispatch check Feedback's
@@ -643,6 +663,15 @@ export async function dispatchStep(
       allowHostedFallback: false,
       customPrompt: composed.prompt,
       adapter,
+      ...(planned
+        ? {
+            title: planned.title,
+            // A hosted builder has no session of its own to link to the item.
+            ...(isHostedBuilderPref(up?.builderPref)
+              ? {}
+              : { session: "fresh" as const, freshPrd: planned.mark }),
+          }
+        : {}),
       // The first build is the saved project itself: whoever takes it over
       // starts it again from there, and the owner is told below.
       ...(input.kind === "kickoff" ? { forLoki: "leave" as const } : {}),
