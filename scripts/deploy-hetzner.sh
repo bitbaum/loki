@@ -705,6 +705,12 @@ if timeout 120 bash "$PROJECT_DIR/scripts/install-hetzner-crons.sh" >/dev/null 2
 else
   echo "  ⚠ could not refresh the cron timers — run scripts/install-hetzner-crons.sh by hand" >&2
 fi
+# The sibling apps' timers and their shared runner (/opt/_appcron/run.sh).
+if timeout 120 bash "$PROJECT_DIR/scripts/hetzner/install-app-crons.sh" >/dev/null 2>&1; then
+  echo "  ✓ app cron timers match scripts/hetzner/install-app-crons.sh"
+else
+  echo "  ⚠ could not refresh the app cron timers — run scripts/hetzner/install-app-crons.sh by hand" >&2
+fi
 
 # 1b. Private builders: the unit template and the root timer that reconciles
 #     users.private_builder into tenant units (new-tenant.sh). The template is
