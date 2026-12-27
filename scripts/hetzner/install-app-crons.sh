@@ -106,7 +106,9 @@ REG
 # Shared runner: reads CRON_SECRET from the app .env (if present) and calls the
 # local app. The secret never leaves the box and isn't duplicated into units.
 install -d /opt/_appcron
-cat > /opt/_appcron/run.sh <<'SH'
+# Written beside and moved into place: a job may be running the old file, and bash
+# reads a script as it goes.
+cat > /opt/_appcron/run.sh.new <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 app="$1"; port="$2"; path="$3"; method="${4:-GET}"
@@ -127,9 +129,61 @@ if [ -f "$envf" ]; then
 fi
 args=(-fsS -X "$method" -m 300 "http://127.0.0.1:${port}${path}")
 [ -n "$sec" ] && args+=(-H "Authorization: Bearer ${sec}")
-curl "${args[@]}" -o /dev/null -w "appcron ${app} ${method} ${path}: HTTP %{http_code}\n"
+
+# A deploy restarts the app. The same window fc-cron.sh handles for Loki's own
+# jobs (scripts/install-hetzner-crons.sh), in two halves:
+#  - nothing listens yet (curl 7): the app never saw the request, so any job may
+#    be tried again.
+#  - the request was accepted and the old process was then stopped under it
+#    (empty reply 52, reset 56). substrata's science job paged on 2026-12-27
+#    because its deploy landed on the :02 run. Such a job runs again only when
+#    the app's start time really moved, and only when it is listed here.
+# RERUN_SAFE is opt-in: these jobs only upsert public data on a unique key. A
+# job that mails people or spends model budget may have done so before the cut,
+# so it fails as before and a person looks.
+RERUN_SAFE=" substrata/api/cron/science substrata/api/cron/filings substrata/api/cron/series substrata/api/cron/jobs substrata/api/cron/quality "
+RETRY_ATTEMPTS=5
+RETRY_SLEEP_SECS=4
+# The restart lands after the cut: the new process starts once the old one stopped.
+RESTART_WAIT_SECS=60
+RESTART_POLL_SECS=2
+MAX_RERUNS=3
+app_started() { systemctl show -p ActiveEnterTimestampMonotonic --value "${app}-app.service" 2>/dev/null || echo 0; }
+app_restarted_since() { # $1 = start time when the run began; waits for a restart to land
+  local deadline=$((SECONDS + RESTART_WAIT_SECS)) now
+  while :; do
+    now="$(app_started)"
+    # 0 or empty: the unit is down between the two processes, not started again.
+    [ "${now:-0}" != 0 ] && [ "$now" != "$1" ] && return 0
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep "$RESTART_POLL_SECS"
+  done
+}
+started="$(app_started)"
+attempt=1
+reruns=0
+while :; do
+  rc=0
+  curl "${args[@]}" -o /dev/null -w "appcron ${app} ${method} ${path}: HTTP %{http_code}\n" || rc=$?
+  if [ "$rc" -eq 7 ] && [ "$attempt" -lt "$RETRY_ATTEMPTS" ]; then
+    attempt=$((attempt + 1))
+    sleep "$RETRY_SLEEP_SECS"
+    continue
+  fi
+  if { [ "$rc" -eq 52 ] || [ "$rc" -eq 56 ]; } && [ "$reruns" -lt "$MAX_RERUNS" ] &&
+    [[ "$RERUN_SAFE" == *" ${app}${path} "* ]] && app_restarted_since "$started"; then
+    reruns=$((reruns + 1))
+    attempt=1
+    started="$(app_started)"
+    echo "appcron ${app} ${method} ${path}: ${app}-app restarted during this run (curl exit $rc); running it again ($reruns/$MAX_RERUNS)"
+    sleep "$RETRY_SLEEP_SECS"
+    continue
+  fi
+  exit "$rc"
+done
 SH
-chmod +x /opt/_appcron/run.sh
+chmod +x /opt/_appcron/run.sh.new
+mv -f /opt/_appcron/run.sh.new /opt/_appcron/run.sh
 
 emit() {  # parse a row -> sets app port oncal path method job unit
   IFS='|' read -r app port oncal path method <<< "$1"
