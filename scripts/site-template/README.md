@@ -36,7 +36,8 @@ the suite recreates its schema).
 - **A header, a phone tab bar and an account corner** with the product's places,
   its pages about itself, the languages and the way in (`components/Masthead.tsx`).
 - **A chat** at `/chat`, streaming, with a microphone; what the assistant knows
-  is one text in `lib/chat.ts`.
+  about the product is `ABOUT` in `lib/chat.ts`: write it with the first page.
+  While it is empty, `/api/health` lists `chatKnowsProduct` under `off`.
 - **Roadmap and changelog** at `/roadmap` and `/changelog`, from `ROADMAP.md`
   and `CHANGELOG.md` in this repository, and **privacy** at `/privacy`.
 

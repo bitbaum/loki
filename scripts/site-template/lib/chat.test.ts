@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { servedBy } from "./ai";
-import { Conversation, REMEMBERED, reply, type Turn } from "./chat";
+import { ABOUT, Conversation, REMEMBERED, reply, type Turn } from "./chat";
 
 const user = (content: string): Turn => ({ role: "user", content });
 
@@ -51,4 +51,18 @@ it("streams the answer, with the rules first and the person's words after", asyn
   expect(said).toBe("The street.");
   expect(sent[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
   expect(sent[0]!.messages[1]!.content).toBe("a grey morning");
+});
+
+/** What the model is told before the conversation. */
+async function rules(): Promise<string> {
+  const sent: { messages: { role: string; content: string }[] }[] = [];
+  const served = servedBy({ GROQ_API_KEY: "k" })!;
+  for await (const _ of reply([user("hi")], served, undefined, streaming(["Hi."], sent))) void _;
+  return sent[0]?.messages[0]?.content ?? "";
+}
+
+it("tells the model what the product is, or to say that it does not know", async () => {
+  const told = await rules();
+  expect(told).toContain("is the product, not you");
+  expect(told).toContain(ABOUT || "You have not been told more than the promise");
 });
