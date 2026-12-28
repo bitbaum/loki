@@ -8,7 +8,9 @@
  *
  * May be removed (regenerable only): a finished lane's worktree idle for a
  * day or more, package and compile caches, old build output of a project with
- * no running session, a stopped lane image no lane uses.
+ * no running session, a stopped lane image no lane uses. And one thing that
+ * is closed, not removed: a browser without a window that a stopped job left
+ * running (lib/machines/forgotten).
  *
  * Never removed, whatever asks: backups, dumps, archives, database volumes
  * and data folders; a repository or worktree with uncommitted work or a tip
@@ -18,8 +20,10 @@
  * anything but Loki's own folders, the package caches named one by one, and
  * the trash that person filled themselves.
  */
+import { FORGOTTEN_AFTER_MS } from "./forgotten";
+
 export type CleanupKind =
-  "worktree" | "cache" | "build-output" | "container" | "lane-image" | "trash";
+  "worktree" | "cache" | "build-output" | "container" | "lane-image" | "trash" | "program";
 
 /** What podman holds: named, not a folder, so no path rule applies to it. */
 const IN_PODMAN: readonly CleanupKind[] = ["container", "lane-image"];
@@ -45,6 +49,9 @@ export type CleanupCandidate = {
   boundToSession?: boolean;
   /** For a container or a lane image: it runs, or some lane still uses it. */
   usedByLane?: boolean;
+  /** For a program: what started it has ended, and something is connected to it. */
+  starterGone?: boolean;
+  connected?: boolean;
 };
 
 export type CleanupRules = {
@@ -119,6 +126,17 @@ export function cleanupVerdict(
     const since = Date.parse(c.lastUsedAt);
     if (!Number.isFinite(since)) return keep("when it was last used is not known");
     if (now - since < ageFloor(rules)) return keep("it was used too recently");
+    return { remove: true };
+  }
+
+  if (c.kind === "program") {
+    if (c.starterGone !== true) return keep("what started it still runs, or that is not known");
+    if (c.connected !== false) {
+      return keep(c.connected ? "something is connected to it" : "whether it is used is not known");
+    }
+    const since = Date.parse(c.lastUsedAt);
+    if (!Number.isFinite(since)) return keep("when it was last used is not known");
+    if (now - since < FORGOTTEN_AFTER_MS) return keep("it was used in the last hour");
     return { remove: true };
   }
 

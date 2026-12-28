@@ -16,6 +16,8 @@ const Body = z.object({
     .string()
     .regex(/^[0-9a-f]{8}$/)
     .optional(),
+  /** Look only at programs left running, not at folders. */
+  only: z.literal("program").optional(),
 });
 
 /**
@@ -35,7 +37,10 @@ export async function POST(req: NextRequest) {
     const commandId = await enqueuePendingCommand({
       userId,
       type: "machine_cleanup",
-      payload: { ...target, ...(body.planId ? { planId: body.planId } : {}) },
+      payload: {
+        ...target,
+        ...(body.planId ? { planId: body.planId } : body.only ? { only: body.only } : {}),
+      },
     });
     return jsonOk({ commandId, resultUrl: `/api/machines/cleanup/${commandId}` });
   } catch (err) {

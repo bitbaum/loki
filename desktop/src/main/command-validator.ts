@@ -171,7 +171,7 @@ export interface ProviderCheckCommand {
 export interface MachineCleanupCommand {
   type: 'machine_cleanup'
   /** No plan id: make a plan. With one: do that plan, which a person confirmed. */
-  payload: { planId?: string }
+  payload: { planId?: string; only?: 'program' }
 }
 
 export interface AppUpdateCommand {
@@ -306,7 +306,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       if (planId !== undefined && (typeof planId !== 'string' || !/^[0-9a-f]{8}$/.test(planId))) {
         return { ok: false, error: 'machine_cleanup: not a plan id' }
       }
-      return { ok: true, command: { type, payload: planId ? { planId } : {} } }
+      const only = payload.only === 'program' ? { only: 'program' as const } : {}
+      return { ok: true, command: { type, payload: planId ? { planId } : only } }
     }
     case 'app_update':
       return { ok: true, command: { type, payload: { anyway: payload.anyway === true } } }

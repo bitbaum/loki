@@ -20,6 +20,7 @@
  *
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
+import type { Forgotten } from "@/lib/machines/forgotten";
 import { diskNow, improveComputer, needLine } from "@/lib/machines/improve";
 import type { MachineProfile } from "@/lib/machines/profile";
 import type { Strain } from "@/lib/machines/strain";
@@ -189,6 +190,8 @@ export type MachineStatus = {
   warned: WarnedLane[];
   /** The last cleanup a person confirmed; undefined where Loki cannot clean. */
   lastCleanup?: CleanupRecord | null;
+  /** Programs left running that nothing uses; only while the machine is on. */
+  forgotten?: Forgotten;
   /** What would make the computer better, in one line (lib/machines/improve). */
   needs: string | null;
   /** What the machine needs, most useful first (lib/machines/suggestions). */
@@ -410,6 +413,7 @@ export function machineStatusOf(
     ...(snapshot.machine?.lastCleanup !== undefined
       ? { lastCleanup: snapshot.machine.lastCleanup }
       : {}),
+    ...(on && snapshot.machine?.forgotten ? { forgotten: snapshot.machine.forgotten } : {}),
     warned: recentWarnings(snapshot.machine?.warned ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools
