@@ -377,7 +377,10 @@ jobs:
   # it is ever too early, or this fails, the hourly sweep merges instead.
   merge-when-green:
     needs: gate
-    if: ${{ needs.gate.result == 'success' && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    # !cancelled(): `tree` is skipped on a pull request, and without a status
+    # function GitHub then skips every job behind it. From 24 to 28 December 2026
+    # this never ran, and green work waited hours for the timer.
+    if: ${{ !cancelled() && needs.gate.result == 'success' && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true

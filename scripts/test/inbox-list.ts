@@ -221,6 +221,26 @@ assert.equal(failed[0]!.failed!.runIds.length, 4, "putting it away puts all of t
   );
   assert.equal(line!.action, "Free up space");
   assert.deepEqual(line!.cleanup, { machine: "local", computer: "c0ffee00-1111" });
+  // Programs a stopped job left running have their own line and press (R958).
+  const left = {
+    count: 7,
+    name: "Brave",
+    memoryMb: 2100,
+    cpuHours: 1.9,
+    since: "2026-12-06T09:00:00Z",
+  };
+  const both = machineCareItems([{ ...full, forgotten: left }], "2026-12-10T09:00:00Z", () => true);
+  assert.equal(both.length, 2, "the disk is still said");
+  assert.equal(
+    both[0]!.text,
+    "7 copies of Brave without a window run and nothing uses them, the oldest for 4 days. They hold 2.1 GB of memory and used 1.9 hours of processor time.",
+  );
+  assert.deepEqual(both[0]!.cleanup, {
+    machine: "local",
+    computer: "c0ffee00-1111",
+    only: "program",
+  });
+  assert.deepEqual(machineCareItems([{ ...full, care: [], forgotten: left }], ""), []);
   const [others] = machineCareItems([{ ...full, channel: "cloud" }], "", (m) => m === "local");
   assert.equal(others!.cleanup, undefined, "a shared machine is its operator's to clean");
   assert.equal(others!.action, "Open");

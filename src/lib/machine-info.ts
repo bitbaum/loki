@@ -24,6 +24,7 @@ import {
   type MachineProfile,
 } from "@/lib/machines/profile";
 import { sanitizeStrain, type Strain } from "@/lib/machines/strain";
+import { sanitizeForgotten, type Forgotten } from "@/lib/machines/forgotten";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
 export type MachineGpu = {
@@ -98,6 +99,8 @@ export type MachineInfo = {
   /** What uses its memory and how often it ran short. Absent from a runner
    *  that does not watch. */
   strain?: Strain;
+  /** Programs a stopped job left running, that nothing uses (R958). Absent: none. */
+  forgotten?: Forgotten;
   /**
    * The disk that holds the machine's home folder, and its swap, as the
    * runner measured them (redesign PRD 7.3.1). Absent from a runner that does
@@ -258,6 +261,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
   const profile = sanitizeProfile(r.profile);
   const battery = sanitizeBattery(r.battery);
   const strain = sanitizeStrain(r.strain);
+  const forgotten = sanitizeForgotten(r.forgotten);
   const gpus = Array.isArray(r.gpus)
     ? r.gpus
         .slice(0, 16)
@@ -280,6 +284,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(profile ? { profile } : {}),
     ...(battery ? { battery } : {}),
     ...(strain ? { strain } : {}),
+    ...(forgotten ? { forgotten } : {}),
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),

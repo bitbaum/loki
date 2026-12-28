@@ -3,6 +3,7 @@ import { explainRunFailure } from "@/lib/feedback/failure-reason";
 import type { StalledSession } from "@/lib/session-stall";
 import type { RunFollowUp } from "@/lib/runs/follow-up";
 import { bytesWords } from "@/lib/machines/cleanup-record";
+import { forgottenWords, type Forgotten } from "@/lib/machines/forgotten";
 import { baseProjectKey } from "@/lib/run-tab";
 import { failureKey, sessionKey, workKey } from "./subject";
 
@@ -74,7 +75,7 @@ export type InboxItem = {
   waste?: { id: string; go: string; going: string };
   /** A machine with a full disk that Loki can clean: the panel looks at what
    *  may go, shows the list with its size, and asks before anything goes (R0.6). */
-  cleanup?: { machine: "cloud" | "local"; computer?: string };
+  cleanup?: { machine: "cloud" | "local"; computer?: string; only?: "program" };
   /**
    * What the line is about (lib/inbox/subject). A line about something an
    * earlier kind of line already covers is not listed.
@@ -123,7 +124,7 @@ export const INBOX_GROUPS: ReadonlyArray<{ id: InboxGroupId; label: string }> = 
 /**
  * A machine's needs as Inbox lines: only what needs attention now (a limit
  * crossed), never what is merely worth knowing, and one line per machine,
- * its most pressing. Pure.
+ * its most pressing, and one for programs left running there (R958). Pure.
  */
 export function machineCareItems(
   machines: ReadonlyArray<{
@@ -133,6 +134,7 @@ export function machineCareItems(
     care: ReadonlyArray<{ level: "bad" | "warn"; text: string; action?: string | null }>;
     computer?: string;
     disk?: { totalBytes: number; freeBytes: number } | null;
+    forgotten?: Forgotten;
   }>,
   readAt: string,
   /** Whether this person may clean that machine (lib/machines/cleanup-access). */
@@ -140,10 +142,24 @@ export function machineCareItems(
 ): InboxItem[] {
   const items: InboxItem[] = [];
   for (const machine of machines) {
-    const worst = machine.care.find((c) => c.level === "bad");
-    if (!worst) continue;
     const name = machine.name ?? (machine.channel === "cloud" ? "Loki Cloud" : "Computer");
     const channel = machine.channel === "cloud" ? "cloud" : "local";
+    const computer = machine.computer ? { computer: machine.computer } : {};
+    if (machine.forgotten && mayClean(channel)) {
+      items.push({
+        id: `forgotten:${machine.computer ?? machine.channel}`,
+        group: "machines",
+        who: name,
+        text: forgottenWords(machine.forgotten, Date.parse(readAt)),
+        reason: "A job that has ended left this running. You see each one before anything closes.",
+        at: machine.forgotten.since,
+        action: "Close",
+        href: "/compute",
+        cleanup: { machine: channel, ...computer, only: "program" },
+      });
+    }
+    const worst = machine.care.find((c) => c.level === "bad");
+    if (!worst) continue;
     if (worst.action === "clean" && machine.disk && mayClean(channel)) {
       const { freeBytes, totalBytes } = machine.disk;
       items.push({
@@ -156,7 +172,7 @@ export function machineCareItems(
         at: machine.lastSeen ?? readAt,
         action: "Free up space",
         href: "/compute",
-        cleanup: { machine: channel, ...(machine.computer ? { computer: machine.computer } : {}) },
+        cleanup: { machine: channel, ...computer },
       });
       continue;
     }

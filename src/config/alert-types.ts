@@ -398,6 +398,14 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/lib/waste/watch.ts",
   },
+  waste_day: {
+    label: "What a day of checks wasted, with one press that has the cause fixed",
+    audience: "operator",
+    decision: true,
+    action: "Open the Inbox",
+    freshForDays: 14,
+    producer: "src/lib/waste/day-read.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;

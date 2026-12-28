@@ -273,6 +273,20 @@ export const MACHINES_COPY = {
     noAnswer: "The machine did not answer. It is off, busy, or runs an older Loki.",
     waitMs: 10 * 60_000,
   },
+  /** The same panel, for programs left running (R958). */
+  programs: {
+    title: "Programs left running",
+    why: "Looking closes nothing. A browser with a window, and one that something uses, always stay.",
+    look: "See which ones",
+    looking: "Looking…",
+    cleaning: "Closing…",
+    confirm: (n: number) => `Close ${n === 1 ? "it" : `these ${n}`}`,
+    would: (n: number) =>
+      `${n} can be closed. Open the line to see ${n === 1 ? "it" : "each one"}.`,
+    nothing: "Nothing to close. What was found is in use, or was in the last hour.",
+    closed: (r: { removed: number; left: number }) =>
+      `${r.removed === 0 ? "Nothing was closed." : `${r.removed} closed.`}${r.left > 0 ? ` ${r.left} left: in use again, or stuck.` : ""}`,
+  },
 
   loki: {
     title: "Loki Cloud",

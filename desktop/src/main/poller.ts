@@ -1227,8 +1227,8 @@ async function handleCommand(
         // meanwhile. A row served again while it runs is the same job.
         if (underWay.has(command.id)) return
         underWay.add(command.id)
-        const { planId } = validation.command.payload
-        void cleanMachine(planId)
+        const { planId, only } = validation.command.payload
+        void cleanMachine(planId, only)
           .then((text) => ackCommand(base, token, command, { ok: true, text }))
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
@@ -1393,9 +1393,9 @@ async function handleCommand(
 const underWay = new Set<string>()
 
 /** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
-async function cleanMachine(planId: string | undefined): Promise<string> {
+async function cleanMachine(planId: string | undefined, only?: 'program'): Promise<string> {
   const { cleanupPlaces, machineInUse, planCleanup, runCleanup } = await import('./machine-cleanup')
-  if (!planId) return JSON.stringify({ plan: await planCleanup(cleanupPlaces(), await machineInUse()) })
+  if (!planId) return JSON.stringify({ plan: await planCleanup(cleanupPlaces(), await machineInUse(), Date.now, only) })
   const done = await runCleanup(planId, cleanupPlaces(), machineInUse)
   if (done.ok) await pushNow()
   return JSON.stringify({ done })

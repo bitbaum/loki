@@ -59,5 +59,9 @@ export const CLEANUP_KIND_WORDS: Record<CleanupKind, { title: string; why: strin
   cache: { title: "Package caches", why: "Downloaded again when needed." },
   trash: { title: "Trash", why: "What you threw away more than a day ago. It is gone for good." },
   container: { title: "Stopped session containers", why: "The sessions in them have ended." },
+  program: {
+    title: "Browsers without a window",
+    why: "A job that has ended left them running, and nothing has used them for an hour.",
+  },
   "lane-image": { title: "Old container images", why: "No session uses them." },
 };
