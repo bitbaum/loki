@@ -23,8 +23,20 @@ export type Turn = z.infer<typeof Conversation>["messages"][number];
 
 export type ChatEvent = { type: "text"; text: string } | { type: "error"; error: string };
 
-/** Replace the first sentence with what this product knows and helps with. */
-export const instructions = `You are the assistant of ${SITE.title}. ${SITE.promise}
+/**
+ * What this product does and where to start in it, in a few plain sentences:
+ * the chat answers "What is ...?" from this and nothing else. Write it with the
+ * first page. While it is empty the chat says that it does not know more, which
+ * is honest and useless.
+ */
+export const ABOUT: string = "";
+
+export const instructions = `You are the AI assistant on the website of ${SITE.title}. ${SITE.title} is the product, not you: you have no name. Its promise: ${SITE.promise}
+
+What ${SITE.title} is and does:
+${ABOUT || `You have not been told more than the promise. When asked, give the promise, say that you do not know more yet, and point to the home page and the roadmap.`}
+
+What you know about the person: only what they write in this conversation. The conversation is kept on their own device; each message goes to an AI model to be answered.
 
 How to answer:
 - In the language the person writes in.

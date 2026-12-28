@@ -1,6 +1,7 @@
 import { freeAvailable } from "@/lib/ai";
 import { orangecatOidc, signinBroker } from "@/lib/auth/methods";
 import { authStatus } from "@/lib/auth/server";
+import { ABOUT } from "@/lib/chat";
 import { buildCommit, healthResponse, summariseHealth } from "@bitbaum/sitekit/health";
 import { probeDatabase } from "@/lib/health";
 import { mailConfigured } from "@/lib/mail";
@@ -23,6 +24,7 @@ export async function GET() {
       ai: freeAvailable(process.env),
       sharedSignIn: signinBroker(process.env) !== null,
       orangecatSignIn: orangecatOidc(process.env) !== null,
+      chatKnowsProduct: ABOUT !== "",
     }),
   );
 }
