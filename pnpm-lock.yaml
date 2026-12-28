@@ -45,8 +45,8 @@ importers:
         specifier: ^1.7.14
         version: 1.7.14(@better-auth/core@1.7.14(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.4(zod@4.6.7))(jose@6.2.14)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.14(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(better-sqlite3@13.0.3)(kysely@0.29.7)(pg@8.23.1)(postgres@3.4.9))(next@16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-call@1.4.4(zod@4.6.7))(nanostores@1.5.5)
       '@bitbaum/accountkit':
-        specifier: ^0.40.0
-        version: 0.40.0(62c398a9ac0e82ee996bb9fe524ecdbe)
+        specifier: ^0.47.0
+        version: 0.47.0(62c398a9ac0e82ee996bb9fe524ecdbe)
       '@bitbaum/adminkit':
         specifier: ^0.10.0
         version: 0.10.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
@@ -54,8 +54,8 @@ importers:
         specifier: ^1.46.1
         version: 1.46.1(react@19.3.1)
       '@bitbaum/bip-kit':
-        specifier: ^0.15.0
-        version: 0.15.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
+        specifier: ^0.18.0
+        version: 0.18.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
       '@bitbaum/chartkit':
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
@@ -72,11 +72,11 @@ importers:
         specifier: ^0.7.0
         version: 0.7.0(react@19.3.1)
       '@bitbaum/searchkit':
-        specifier: ^0.2.4
-        version: 0.2.4(react@19.3.1)
+        specifier: ^0.2.5
+        version: 0.2.5(react@19.3.1)
       '@bitbaum/sitekit':
-        specifier: 0.13.6
-        version: 0.13.6(react@19.3.1)
+        specifier: 0.16.0
+        version: 0.16.0(react@19.3.1)
       '@bitbaum/whenkit':
         specifier: ^0.3.4
         version: 0.3.4(react@19.3.1)
@@ -564,8 +564,8 @@ packages:
   '@better-fetch/fetch@1.3.3':
     resolution: {integrity: sha512-U6SlDt/GUWtK2JAxS/NhdoYTEim+EL1G5byz2TUj83KjLZBUpYzb5SmX0aXaCnbGkAjFKnV/o/0+cyXMbEcqqg==}
 
-  '@bitbaum/accountkit@0.40.0':
-    resolution: {integrity: sha512-bvE8RroO4tYOB3DWl3PG88x6HSBH62crdH+GRKaZNf7dRMXGxdm28iz8n3SJ+HWK2q03QPVA5qgTAWAnPWNnoA==}
+  '@bitbaum/accountkit@0.47.0':
+    resolution: {integrity: sha512-AawG96ITj49Dc9tS1xj14p97dEN0t3zu1W0lciyqrziDW25oVG4RlClGSEQA6PbOpwQl51vkqM2ns/DJAwqIKw==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -616,9 +616,10 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/bip-kit@0.15.0':
-    resolution: {integrity: sha512-WeKbNDFEigj2wfQx5y842/+bAfbxuSDWxUoBXYtdcjnx8v6+IbC2OOitz2fL156r4wPyJHxFsZJCXuJRAQ7pxg==}
+  '@bitbaum/bip-kit@0.18.0':
+    resolution: {integrity: sha512-C6f53Gloxnpy3dbc+EEOOmvTsAfXEmWoAQAo2f8Rx5ii2iJsMJ+B1NYiI1TB2DdGXSeDbfNLzGUdtzXqwI3eJQ==}
     engines: {node: '>=20'}
+    hasBin: true
     peerDependencies:
       katex: ^0.18.2
       mermaid: '>=10'
@@ -676,17 +677,18 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/searchkit@0.2.4':
-    resolution: {integrity: sha512-swZA3604+48e97ARPnp4RACUS4/b1ckQXAxG0pkrnKoJFqTVuYPLIVIRBUjdth/dWNoDi6qp649WmXMeISkBHg==}
+  '@bitbaum/searchkit@0.2.5':
+    resolution: {integrity: sha512-cQtGbXD8eS2naDYT3NsxAzCFLPPjkNiUsZ/vphZ4+OikNuIVurA4RyuYskHN6OanI+zXTIWu7RUGKdS8mC4Vhw==}
     peerDependencies:
       react: '>=18'
     peerDependenciesMeta:
       react:
         optional: true
 
-  '@bitbaum/sitekit@0.13.6':
-    resolution: {integrity: sha512-hBli8MV7wRUI48VoTE4nnhFhLEvP23ibIdyY1t/IVwYnKUUMJf8CCasy4THDt1D8HJvZzpZZHT634vpTy22xug==}
+  '@bitbaum/sitekit@0.16.0':
+    resolution: {integrity: sha512-lW0O7LCSiGgywkXI4I5aUALXJOJIV+r/u6VoJRTJUpMLva/5hFYsszCUTUER1lT/fDAQUjJbirZ37R809urzvw==}
     engines: {node: '>=20'}
+    hasBin: true
     peerDependencies:
       react: '>=18'
 
@@ -6069,7 +6071,7 @@ snapshots:
 
   '@better-fetch/fetch@1.3.3': {}
 
-  '@bitbaum/accountkit@0.40.0(62c398a9ac0e82ee996bb9fe524ecdbe)':
+  '@bitbaum/accountkit@0.47.0(62c398a9ac0e82ee996bb9fe524ecdbe)':
     dependencies:
       '@noble/curves': 2.4.0
       '@scure/base': 2.4.0
@@ -6104,7 +6106,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/bip-kit@0.15.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)':
+  '@bitbaum/bip-kit@0.18.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -6136,11 +6138,11 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/searchkit@0.2.4(react@19.3.1)':
+  '@bitbaum/searchkit@0.2.5(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/sitekit@0.13.6(react@19.3.1)':
+  '@bitbaum/sitekit@0.16.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
       zod: 4.6.7
