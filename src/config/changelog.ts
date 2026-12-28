@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.106",
+    tag: "fleet-runner-v0.8.106",
+    date: "2026-12-28T13:00:00Z",
+    highlights: [
+      "On Linux, Loki finds hidden browsers that a finished job left running on your computer, says what they use, and closes them when you say yes.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.104",
     tag: "fleet-runner-v0.8.104",
     date: "2026-12-26T23:00:00Z",
