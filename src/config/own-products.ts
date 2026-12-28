@@ -18,6 +18,7 @@ const KNOWN: Readonly<Record<string, { office?: string; url?: string }>> = {
   evig: { office: "/admin" },
   heidi: { office: "/manage", url: "https://fragheidi.ch" },
   orangecat: { office: "/manage" },
+  skif: { office: "/manage" },
   solon: { office: "/manage" },
   substrata: { office: "/manage" },
   tlonix: { office: "/manage", url: "https://tlonix.com" },
