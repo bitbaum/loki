@@ -62,6 +62,7 @@ export const MACHINES_COPY = {
       confirm: (name: string) => `Add ${name}?`,
       warning:
         "Say yes only if this is your machine and you see the code on it. It can then use Loki as you.",
+      shows: (code: string) => `The code: ${code}`,
       yes: "Yes, add it",
       no: "No",
       adding: "Adding…",
