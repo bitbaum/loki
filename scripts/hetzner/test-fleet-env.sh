@@ -83,4 +83,33 @@ grep -q "^AI_USAGE_DIR=\"$T/usage\"$" "$FLEET_ENV" || fail "usage-log sets AI_US
 RESTART=0 FLEET_USAGE_DIR="$T/usage" bash "$HERE/fleet-env.sh" usage-log | grep -q already || fail "usage-log is idempotent"
 [ "$(grep -c '^AI_USAGE_DIR=' "$FLEET_ENV")" = 1 ] || fail "usage-log never adds a second line"
 grep -q '^GROQ_API_KEY=' "$FLEET_ENV" || fail "usage-log touches no key"
+
+# reserve: one line that says whose a free model is (ai-kit AI_RESERVED_MODELS).
+# Not a key, so it is printed; an app this box does not have is refused, because
+# a misspelt owner would lock the real one out.
+mkdir -p "$T/heidi" "$T/aoz-wohnen"
+kept='groq/openai/gpt-oss-120b=HEIDI'
+out="$(RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve "$kept")"
+grep -q "^AI_RESERVED_MODELS=\"$kept\"\$" "$FLEET_ENV" || fail "reserve sets the line in the fleet file"
+grep -q "set to $kept" <<<"$out" || fail "reserve says what it set"
+again="$(RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve "$kept")"
+grep -q already <<<"$again" || fail "reserve is idempotent"
+[ "$(grep -c '^AI_RESERVED_MODELS=' "$FLEET_ENV")" = 1 ] || fail "reserve never adds a second line"
+two='groq/a=HEIDI+AOZ_WOHNEN,groq/b=heidi'
+out="$(RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve "$two")"
+grep -q "^AI_RESERVED_MODELS=\"$two\"\$" "$FLEET_ENV" || fail "reserve replaces the line: several models, several apps"
+grep -q "was $kept" <<<"$out" || fail "reserve says what was there before"
+[ "$(grep -c '^AI_RESERVED_MODELS=' "$FLEET_ENV")" = 1 ] || fail "replacing leaves one line"
+for bad in 'groq/a=HEIDY' 'groq/a' 'groq/a=' '=HEIDI' 'groq/a=+' 'groq/a=HEIDI;id' 'groq/a=HEIDI x' '$(id)=HEIDI' ''; do
+  if RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve "$bad" >/dev/null 2>&1; then fail "reserve refuses '$bad'"; fi
+done
+grep -q "^AI_RESERVED_MODELS=\"$two\"\$" "$FLEET_ENV" || fail "a refused line changes nothing"
+grep -q "^AI_RESERVED_MODELS = $two\$" <<<"$(bash "$HERE/fleet-env.sh" show)" || fail "show prints what is kept"
+out="$(RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve off)"
+grep -q '^AI_RESERVED_MODELS=' "$FLEET_ENV" && fail "reserve off removes the line"
+grep -q "was $two" <<<"$out" || fail "reserve off says what was kept"
+grep -q 'nothing was kept' <<<"$(RESTART=0 APPS_ROOT="$T" bash "$HERE/fleet-env.sh" reserve off)" || fail "reserve off twice is quiet"
+grep -q '^AI_RESERVED_MODELS = (nothing)$' <<<"$(bash "$HERE/fleet-env.sh" show)" || fail "show says when nothing is kept"
+grep -q '^GROQ_API_KEY=' "$FLEET_ENV" || fail "reserve touches no key"
+grep -q '^AI_USAGE_DIR=' "$FLEET_ENV" || fail "reserve touches no other setting"
 echo "fleet-env: all checks passed"
