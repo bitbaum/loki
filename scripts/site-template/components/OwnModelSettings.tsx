@@ -3,6 +3,7 @@
 import { BYOK_VENDORS, type ByokVendorId } from "@bitbaum/ai-kit/byok";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { AiChoices } from "@/components/AiChoices";
 import { button, buttonQuiet, card, errorText, input, label, link, notice } from "@/components/ui";
 
 type Saved = { vendor: string; model: string; hint: string } | null;
@@ -103,116 +104,119 @@ export function OwnModelSettings() {
   const chosen = BYOK_VENDORS.find((v) => v.id === vendor);
 
   return (
-    <section className={card} aria-labelledby="own-model">
-      <h2 id="own-model" className="mb-2 text-lg font-semibold">
-        {t("title")}
-      </h2>
-      <p className="mb-4 text-sm text-fg-secondary">{t("lede")}</p>
+    <>
+      <section className={card} aria-labelledby="own-model">
+        <h2 id="own-model" className="mb-2 text-lg font-semibold">
+          {t("title")}
+        </h2>
+        <p className="mb-4 text-sm text-fg-secondary">{t("lede")}</p>
 
-      {saved && (
-        <div className={`${notice} mb-4 flex flex-wrap items-center justify-between gap-3`}>
-          <span>{t("savedAs", { model: saved.model, hint: saved.hint })}</span>
-          <button type="button" className={buttonQuiet} onClick={remove} disabled={busy}>
-            {t("remove")}
-          </button>
-        </div>
-      )}
-
-      {!canSave ? (
-        <p className={notice}>{t("unavailable")}</p>
-      ) : (
-        <div className="grid gap-4">
-          <fieldset>
-            <legend className={label}>{t("provider")}</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {BYOK_VENDORS.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  aria-pressed={v.id === vendor}
-                  onClick={() => {
-                    setVendor(v.id);
-                    setProbe(null);
-                  }}
-                  className={`${buttonQuiet} aria-pressed:border-accent aria-pressed:font-semibold`}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          {chosen && (
-            <a href={chosen.keyUrl} className={link} rel="noreferrer" target="_blank">
-              {t("getKey", { provider: chosen.label })}
-            </a>
-          )}
-          <div className="grid gap-1.5">
-            <label htmlFor="model-key" className={label}>
-              {t("key")}
-            </label>
-            <input
-              id="model-key"
-              type="password"
-              className={input}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={chosen?.keyHint}
-              value={apiKey}
-              onChange={(e) => {
-                setApiKey(e.target.value);
-                setProbe(null);
-              }}
-            />
+        {saved && (
+          <div className={`${notice} mb-4 flex flex-wrap items-center justify-between gap-3`}>
+            <span>{t("savedAs", { model: saved.model, hint: saved.hint })}</span>
+            <button type="button" className={buttonQuiet} onClick={remove} disabled={busy}>
+              {t("remove")}
+            </button>
           </div>
-          {checking && <p role="status">{t("checking")}</p>}
-          {probe && !probe.ok && (
-            <p role="alert" className={errorText}>
-              {probe.status === null ? t("couldNotCheck") : probe.message}
-            </p>
-          )}
-          {probe?.ok && (
+        )}
+
+        {!canSave ? (
+          <p className={notice}>{t("unavailable")}</p>
+        ) : (
+          <div className="grid gap-4">
+            <fieldset>
+              <legend className={label}>{t("provider")}</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {BYOK_VENDORS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={v.id === vendor}
+                    onClick={() => {
+                      setVendor(v.id);
+                      setProbe(null);
+                    }}
+                    className={`${buttonQuiet} aria-pressed:border-accent aria-pressed:font-semibold`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {chosen && (
+              <a href={chosen.keyUrl} className={link} rel="noreferrer" target="_blank">
+                {t("getKey", { provider: chosen.label })}
+              </a>
+            )}
             <div className="grid gap-1.5">
-              <label htmlFor="model" className={label}>
-                {t("model")}
+              <label htmlFor="model-key" className={label}>
+                {t("key")}
               </label>
-              {probe.models.length > 0 ? (
-                <select
-                  id="model"
-                  className={input}
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                >
-                  {probe.models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="model"
-                  className={input}
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                />
-              )}
+              <input
+                id="model-key"
+                type="password"
+                className={input}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={chosen?.keyHint}
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setProbe(null);
+                }}
+              />
             </div>
-          )}
-          {error && (
-            <p role="alert" className={errorText}>
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            className={button}
-            onClick={save}
-            disabled={busy || !probe?.ok || !model}
-          >
-            {t("save")}
-          </button>
-        </div>
-      )}
-    </section>
+            {checking && <p role="status">{t("checking")}</p>}
+            {probe && !probe.ok && (
+              <p role="alert" className={errorText}>
+                {probe.status === null ? t("couldNotCheck") : probe.message}
+              </p>
+            )}
+            {probe?.ok && (
+              <div className="grid gap-1.5">
+                <label htmlFor="model" className={label}>
+                  {t("model")}
+                </label>
+                {probe.models.length > 0 ? (
+                  <select
+                    id="model"
+                    className={input}
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                  >
+                    {probe.models.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="model"
+                    className={input}
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+            {error && (
+              <p role="alert" className={errorText}>
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              className={button}
+              onClick={save}
+              disabled={busy || !probe?.ok || !model}
+            >
+              {t("save")}
+            </button>
+          </div>
+        )}
+      </section>
+      <AiChoices saved={saved} onAddKey={() => document.getElementById("model-key")?.focus()} />
+    </>
   );
 }
