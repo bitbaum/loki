@@ -196,8 +196,8 @@ usage_log() {
 # One free key serves every app here, and the vendor counts its day per model.
 # Every app asks the same strongest model first, so the app with the longest
 # prompts spends that model's day for all of them. On 2026-12-28 it was used up
-# before noon, while Heidi, the one product with work only that model may do
-# (correcting Zurich German), had asked it twice.
+# before noon, and Heidi, the one product with work only that model may do
+# (correcting Zurich German), found it empty.
 #
 # @bitbaum/ai-kit 1.45 reads one line that says whose a model is
 # (AI_RESERVED_MODELS): no other app asks that link, the rest of their models
