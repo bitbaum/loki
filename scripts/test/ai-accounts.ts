@@ -84,6 +84,22 @@ assert.match(says("cursor"), /team_of_ten/, "an unknown plan is said as the tool
 assert.match(says("deepseek"), /12 times.*110\.50 USD left/);
 assert.match(says("openrouter"), /balance not known/);
 
+// An older agent says the plan only beside the limits.
+const older = lokiAccounts({
+  tools: [
+    tool({
+      id: "codex",
+      label: "Codex",
+      limits: { windows: [], plan: "plus", readAt: "2026-12-28T11:34:00Z", source: "test" },
+    }),
+  ],
+  keys: [],
+  balances: {},
+  usage: [],
+  now: Date.parse("2026-12-28T12:00:00Z"),
+});
+assert.match(accountSentence(older[0]!), /ChatGPT Plus, CHF 20 a month/);
+
 // ── asked in words ──
 for (const q of [
   "Which AI subscriptions do I have?",
