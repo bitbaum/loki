@@ -25,8 +25,12 @@
 #   fleet-env.sh retire KEY    # switch KEY off everywhere: its line in /opt/fleet/env and in
 #                              # every app env becomes a dated comment (the value is kept, so
 #                              # it can be restored by hand), and the units that held it restart
+#   fleet-env.sh reserve SPEC  # keep a free model for the app that needs it: sets
+#                              # AI_RESERVED_MODELS in /opt/fleet/env and restarts the apps.
+#                              # SPEC is '<provider/model>=<APP>[+<APP>]', several with commas;
+#                              # 'off' keeps nothing. Not a key: the value is printed
 #
-# Overridable for tests (test-fleet-env.sh): FLEET_ENV, ENV_FILES, KEYS_FILE.
+# Overridable for tests (test-fleet-env.sh): FLEET_ENV, ENV_FILES, KEYS_FILE, APPS_ROOT.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,6 +56,11 @@ show() {
     if [ -n "$v" ]; then printf '%-20s set     %s\n' "$k" "$(fingerprint "$v")"
     else printf '%-20s not set\n' "$k"; fi
   done < <(keys)
+  # Settings, not keys: the value is the whole point, so it is printed.
+  for k in AI_USAGE_DIR AI_RESERVED_MODELS; do
+    v="$( [ -f "$FLEET_ENV" ] && value_of "$FLEET_ENV" "$k" || true)"
+    printf '%s = %s\n' "$k" "${v:-(nothing)}"
+  done
 }
 
 # The value most app env files already agree on: that is the shared key.
@@ -184,6 +193,65 @@ usage_log() {
   restart_apps
 }
 
+# One free key serves every app here, and the vendor counts its day per model.
+# Every app asks the same strongest model first, so the app with the longest
+# prompts spends that model's day for all of them. On 2026-12-28 it was used up
+# before noon, and Heidi, the one product with work only that model may do
+# (correcting Zurich German), found it empty.
+#
+# @bitbaum/ai-kit 1.45 reads one line that says whose a model is
+# (AI_RESERVED_MODELS): no other app asks that link, the rest of their models
+# stay as they are. An app on an older ai-kit ignores the line. Whose a model
+# is limits the other products, so it is the owner's decision; the run that
+# sets it is the record.
+#
+# An app is named by the name it has on this box (heidi, HEIDI): a name with no
+# /opt/<name> is refused, because a misspelt owner locks the real one out.
+reserve() {
+  local spec="${1:-}" old entry link apps app name
+  local root="${APPS_ROOT:-/opt}"
+  [ -n "$spec" ] || { echo "usage: fleet-env.sh reserve '<provider/model>=<APP>[+<APP>]' | off" >&2; exit 2; }
+  mkdir -p "$(dirname "$FLEET_ENV")"
+  [ -f "$FLEET_ENV" ] || { umask 077; : > "$FLEET_ENV"; }
+  chmod 600 "$FLEET_ENV"
+  old="$(value_of "$FLEET_ENV" AI_RESERVED_MODELS)"
+
+  if [ "$spec" = off ]; then
+    if [ -z "$old" ]; then echo "AI_RESERVED_MODELS: nothing was kept"; return 0; fi
+    sed -i -E '/^[[:space:]]*(export[[:space:]]+)?AI_RESERVED_MODELS=/d' "$FLEET_ENV"
+    echo "AI_RESERVED_MODELS removed (was $old)"
+    restart_apps
+    return 0
+  fi
+
+  case "$spec" in
+    *[!A-Za-z0-9._:/+=,-]*) echo "refused: model ids, app names and = + , only" >&2; exit 2 ;;
+  esac
+  local -a entries
+  IFS=, read -r -a entries <<<"$spec"
+  for entry in "${entries[@]}"; do
+    # The last "=": no model id holds one.
+    link="${entry%=*}"; apps="${entry##*=}"
+    case "$entry" in
+      *=*) ;;
+      *) echo "refused: '$entry' is not <provider/model>=<APP>" >&2; exit 2 ;;
+    esac
+    if [ -z "$link" ] || [ -z "${apps//+/}" ]; then
+      echo "refused: '$entry' needs a model and an app" >&2; exit 2
+    fi
+    for app in ${apps//+/ }; do
+      name="$(printf '%s' "$app" | tr 'A-Z_' 'a-z-')"
+      [ -d "$root/$name" ] || { echo "refused: no app '$name' on this box ($root/$name)" >&2; exit 2; }
+    done
+  done
+
+  if [ "$old" = "$spec" ]; then echo "AI_RESERVED_MODELS already $spec"; return 0; fi
+  sed -i -E '/^[[:space:]]*(export[[:space:]]+)?AI_RESERVED_MODELS=/d' "$FLEET_ENV"
+  printf 'AI_RESERVED_MODELS="%s"\n' "$spec" >> "$FLEET_ENV"
+  echo "AI_RESERVED_MODELS set to $spec${old:+ (was $old)}"
+  restart_apps
+}
+
 case "${1:-show}" in
   show) show ;;
   seed) seed; show ;;
@@ -191,5 +259,6 @@ case "${1:-show}" in
   usage-log) usage_log ;;
   where) where "${2:-}" ;;
   retire) retire "${2:-}" ;;
-  *) echo "usage: fleet-env.sh show|seed|secret KEY|usage-log|where KEY|retire KEY" >&2; exit 2 ;;
+  reserve) reserve "${2:-}" ;;
+  *) echo "usage: fleet-env.sh show|seed|secret KEY|usage-log|where KEY|retire KEY|reserve SPEC" >&2; exit 2 ;;
 esac

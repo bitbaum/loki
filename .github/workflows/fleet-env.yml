@@ -10,19 +10,30 @@ name: Fleet env
 # file) and restarts them. "where" lists every env file on the box that sets the key named in `key`;
 # "retire" switches that key off in all of them (the line becomes a dated
 # comment) and restarts the apps, one at a time, so none keeps the old value.
+# "reserve" keeps a free model for the app that needs it: one line
+# (AI_RESERVED_MODELS, read by @bitbaum/ai-kit 1.45 and later) says whose it is,
+# no other app then asks that model, and the apps restart. `value` is
+# "<provider/model>=<APP>[+<APP>]" (groq/openai/gpt-oss-120b=HEIDI), several
+# with commas, or "off". It limits the other products, so it is the owner's
+# decision, and this run is the record of it.
 #
 # Manual on purpose: it writes to the box.
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: "show, seed, usage-log, where or retire"
+        description: "show, seed, usage-log, where, retire or reserve"
         required: true
         default: show
         type: choice
-        options: [show, seed, usage-log, where, retire]
+        options: [show, seed, usage-log, where, retire, reserve]
       key:
         description: "where / retire: the env name, e.g. GEMINI_API_KEY"
+        required: false
+        default: ""
+        type: string
+      value:
+        description: "reserve: <provider/model>=<APP>[+<APP>], e.g. groq/openai/gpt-oss-120b=HEIDI, or off"
         required: false
         default: ""
         type: string
@@ -54,11 +65,16 @@ jobs:
         env:
           ACTION: ${{ inputs.action }}
           KEY: ${{ inputs.key }}
+          VALUE: ${{ inputs.value }}
         run: |
           set -euo pipefail
           case "$KEY" in *[!A-Z0-9_]*) echo "key must be an env name" >&2; exit 2 ;; esac
+          # Nothing a shell reads as more than one word: the script checks the rest.
+          case "$VALUE" in *[!A-Za-z0-9._:/+=,-]*) echo "value: model ids, app names and = + , only" >&2; exit 2 ;; esac
+          ARG="$KEY"
+          if [ "$ACTION" = reserve ]; then ARG="$VALUE"; fi
           BOX="ubuntu@$HETZNER_IP"
           SSH="ssh -o BatchMode=yes -i $HOME/.ssh/id_deploy"
           $SSH "$BOX" 'sudo mkdir -p /opt/fleet/bin /opt/fleet/ai-usage && sudo chown ubuntu:ubuntu /opt/fleet /opt/fleet/bin /opt/fleet/ai-usage'
           scp -q -o BatchMode=yes -i ~/.ssh/id_deploy scripts/hetzner/fleet-env.sh scripts/hetzner/fleet-keys.conf "$BOX:/opt/fleet/bin/"
-          $SSH "$BOX" "test -f /opt/fleet/env || { touch /opt/fleet/env && chmod 600 /opt/fleet/env; }; bash /opt/fleet/bin/fleet-env.sh $ACTION $KEY"
+          $SSH "$BOX" "test -f /opt/fleet/env || { touch /opt/fleet/env && chmod 600 /opt/fleet/env; }; bash /opt/fleet/bin/fleet-env.sh $ACTION $ARG"
