@@ -9,6 +9,7 @@
 import {
   AI_OFFERS,
   aiAccounts,
+  planWord,
   priceWords,
   type AiAccount,
   type Balance,
@@ -60,8 +61,10 @@ export function lokiAccounts(input: {
   const { keys, balances, usage, now, timeZone } = input;
   const at = (t: ReportedTool) => Date.parse(t.limits?.readAt ?? "") || 0;
   // Two machines are often on one plan: one that names it first, then the newest.
+  // An agent from before 0.8.107 names it only beside the limits.
   const tools = input.tools
     .filter((t) => t.auth === "login" && COMPANY_OF_TOOL[t.id])
+    .map((t) => ({ ...t, plan: t.plan ?? planWord(t.limits?.plan) ?? undefined }))
     .sort((a, b) => Number(Boolean(b.plan)) - Number(Boolean(a.plan)) || at(b) - at(a));
   const plans = tools.map((t) => ({
     company: COMPANY_OF_TOOL[t.id]!,

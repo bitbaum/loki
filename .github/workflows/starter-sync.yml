@@ -2,12 +2,11 @@ name: Starter sync
 
 # scripts/site-template is bitbaum/fleet templates/app — the one starter every
 # new product is created from — pinned to a fleet commit. When fleet's starter
-# moves, this opens the pull request that moves the copy (and the kickoff's
-# generated file map) with it; CI and the auto-merge sweep take it from there.
-# Daily, and on demand after a fleet change that should reach new sites now.
+# moves, fleet's own starter-to-loki.yml opens the pull request that moves the
+# copy (and the kickoff's generated file map) here. This one is the same by
+# hand: GitHub lets no workflow of this repository open a pull request without
+# the organisation's token, so its daily run could only fail.
 on:
-  schedule:
-    - cron: "37 4 * * *"
   workflow_dispatch: {}
 
 permissions:
