@@ -154,6 +154,9 @@ biaslens|OWNER_EMAILS|owner
 orangecat|OWNER_EMAILS|owner
 substrata|OWNER_EMAILS|owner
 tlonix|OWNER_EMAILS|owner
+# skif: where Operations alerts go (a booking to assign, an incident, a
+# complaint). They carry no names, places or text, only a link to /ops.
+skif|SKIF_OPS_EMAIL|owner
 # "Sign in with OrangeCat" for the apps that had no OrangeCat client
 # (orangecat scripts/oauth/client-specs.ts holds the rows). The hirnli client
 # is served by revamp-info, as above; AOZ's box name is aoz-wohnen.
