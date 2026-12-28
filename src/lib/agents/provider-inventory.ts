@@ -69,6 +69,9 @@ export type ProviderInventoryEntry = {
   /** Its limits as the tool itself reports them. Absent when it reports none:
    *  that is unknown, never plenty. */
   limits?: ToolLimits | null;
+  /** The plan the sign-in is on, in the tool's own word ("max_20x", "plus").
+   *  Absent when it says none: a key, or a tool that keeps it to itself. */
+  plan?: string;
   /** What Loki last did about its version there (lib/agents/tool-updates). */
   update?: ToolUpdate | null;
   /** Commands Loki knows that this version does not (R62), and whether that
@@ -347,6 +350,43 @@ export function authOf(
   return { auth: "none", via: null };
 }
 
+/** One short word, or nothing: a plan's name can carry no more than that. */
+const PLAN_WORD = /^[a-z][a-z0-9_ .-]{1,30}$/i;
+export const planWord = (v: unknown): string | null =>
+  typeof v === "string" && PLAN_WORD.test(v) ? v : null;
+
+/**
+ * The plan in what a tool says about its sign-in. `claude auth status` prints
+ * the level ("max_20x") beside the plan's name ("max"); the level says more.
+ * Everything else in that answer (address, organisation) stays on the machine.
+ */
+export function planFromStatus(out: string): string | null {
+  try {
+    const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)) as {
+      planTier?: unknown;
+      subscriptionType?: unknown;
+    };
+    return planWord(j.planTier) ?? planWord(j.subscriptionType);
+  } catch {
+    return null;
+  }
+}
+
+/** Codex keeps its plan in the claims of its own sign-in. One word is read; the
+ *  token itself never leaves this function. */
+export function readCodexPlan(home = HOME): string | null {
+  try {
+    const file = path.join(process.env.CODEX_HOME || path.join(home, ".codex"), "auth.json");
+    const j = JSON.parse(fs.readFileSync(file, "utf8")) as { tokens?: { id_token?: string } };
+    const claims = JSON.parse(
+      Buffer.from(j.tokens?.id_token?.split(".")[1] ?? "", "base64url").toString(),
+    ) as Record<string, { chatgpt_plan_type?: unknown } | undefined>;
+    return planWord(claims["https://api.openai.com/auth"]?.chatgpt_plan_type);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sign-in as the CLI itself reports it. A key in the environment still wins.
  * The status command is asked first; login-file existence is the fallback
@@ -357,14 +397,20 @@ export async function resolveAuth(
   bin: string | null,
   env: NodeJS.ProcessEnv = process.env,
   home = HOME,
-): Promise<{ auth: AuthState; via: string | null }> {
+): Promise<{ auth: AuthState; via: string | null; plan?: string }> {
   const key = spec.keyEnvs.find((k) => (env[k] ?? "").trim().length > 0);
   if (key) return { auth: "key", via: key };
   if (bin && spec.statusArgs?.length) {
     const r = await run(bin, spec.statusArgs, 15_000);
     const said = statusSaysSignedIn(spec.id, r.out, r.ok);
-    if (said === true)
-      return { auth: "login", via: `${spec.bins[0] ?? spec.id} ${spec.statusArgs.join(" ")}` };
+    if (said === true) {
+      const plan = planFromStatus(r.out) ?? (spec.id === "codex" ? readCodexPlan(home) : null);
+      return {
+        auth: "login",
+        via: `${spec.bins[0] ?? spec.id} ${spec.statusArgs.join(" ")}`,
+        ...(plan ? { plan } : {}),
+      };
+    }
     if (said === false) return { auth: "none", via: null };
   }
   return authOf(spec, env, home);
@@ -516,6 +562,7 @@ export async function probeProviderInventory(
     via: string | null;
     disabled: string | null;
     limits: ToolLimits | null;
+    plan: string | null;
   }> = [];
   for (const spec of PROVIDERS) {
     const bin = spec.kind === "cli" ? findBin(spec.bins) : null;
@@ -528,12 +575,14 @@ export async function probeProviderInventory(
       version = v.ok ? maskSecrets(versionRaw) || null : null;
     }
     const wrongTool = Boolean(bin && version && !versionBelongsTo(spec.id, versionRaw));
-    const { auth, via } = wrongTool
-      ? { auth: "none" as const, via: null }
+    const signIn: Awaited<ReturnType<typeof resolveAuth>> = wrongTool
+      ? { auth: "none", via: null }
       : await resolveAuth(spec, bin);
+    const { auth, via } = signIn;
     const disabled = spec.kind === "cli" && !bin ? findDisabledBin(spec.bins) : null;
     const limits = installed ? limitsOf(spec.id) : null;
-    measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled, limits });
+    const plan = auth === "login" ? (signIn.plan ?? planWord(limits?.plan)) : null;
+    measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled, limits, plan });
     const seen = wrongTool || auth === "none" ? null : answeredSince(cache[spec.id], limits, now);
     if (seen && !force) {
       cache[spec.id] = seen;
@@ -567,7 +616,7 @@ export async function probeProviderInventory(
   cache = readCache();
   const out: ProviderInventoryEntry[] = [];
   for (const m of measured) {
-    const { spec, bin, installed, version, wrongTool, auth, via, disabled, limits } = m;
+    const { spec, bin, installed, version, wrongTool, auth, via, disabled, limits, plan } = m;
     const probe = cache[spec.id] ?? null;
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
     const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none" && !wrongTool);
@@ -589,6 +638,7 @@ export async function probeProviderInventory(
           }
         : {}),
       ...(limits ? { limits } : {}),
+      ...(plan ? { plan } : {}),
       ...(disabled ? { disabled: true, disabledNote: parkedNote(disabled) } : {}),
       ...(models ? { models, modelsReadAt } : {}),
       ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
@@ -640,6 +690,7 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     .slice(0, PROVIDERS.length)
     .map((e) => ({
       ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
+      ...(planWord(e.plan) ? { plan: e.plan } : {}),
       ...(e.update ? { update: sanitizeToolUpdate(e.update) } : {}),
       ...(e.commands && Array.isArray(e.commands.unknown)
         ? {

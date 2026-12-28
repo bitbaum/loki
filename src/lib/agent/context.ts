@@ -35,6 +35,7 @@ import {
   economyFacts,
   feedbackFacts,
   fleetMapFacts,
+  aiAccountFacts,
   fleetStatusFacts,
   goalFacts,
   habitFacts,
@@ -90,6 +91,8 @@ async function fetchSource(
       return alertFacts(userId, limit);
     case "fleet_status":
       return fleetStatusFacts(userId);
+    case "ai_accounts":
+      return aiAccountFacts(userId);
     case "fleet_map":
       return fleetMapFacts(userId);
     case "approvals":

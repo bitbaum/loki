@@ -32,6 +32,8 @@ import { askPath, capabilitiesForRole, sharedProjectLine } from "@/lib/project-c
 import { APP_URL } from "@/config/brand";
 import { getPendingActions } from "@/db/queries/actions";
 import { readUserBudget } from "@/lib/ai/budget";
+import { accountSentence, READ_ON } from "@/lib/compute/ai-accounts";
+import { readAiAccounts } from "@/lib/compute/read-ai-accounts";
 import { inlineUntrusted } from "@/lib/feedback/untrusted";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { ORCH_STATE, type OrchestrationState } from "@/lib/orchestration/contract";
@@ -250,6 +252,20 @@ export async function fleetStatusFacts(userId: string): Promise<Fact[]> {
         // to "how much do I have left" cannot disagree with the screen.
         ai_budget_today: budget === null ? null : budget.headline,
       },
+    }),
+  ];
+}
+
+/** Plans, what is left, API credits and balances: the sentences Compute shows (R132). */
+export async function aiAccountFacts(userId: string): Promise<Fact[]> {
+  const accounts = await readAiAccounts(userId).catch(() => null);
+  if (!accounts?.length) return [];
+  return [
+    makeFact({
+      kind: "fleet_status",
+      subject: "your AI subscriptions, API balances and what they went to",
+      source: `the plan as the tool on each computer reports it; prices and credits from the companies' own pages, read ${READ_ON}; a balance only where the company tells it`,
+      values: Object.fromEntries(accounts.map((a) => [a.id, accountSentence(a)])),
     }),
   ];
 }

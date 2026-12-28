@@ -41,6 +41,7 @@ import {
   USAGE_CUES,
   FLEET_MAP_CUES,
   THREAD_CUES,
+  AI_ACCOUNT_CUES,
 } from "@/lib/agent/cues";
 
 /** Every source the seed builder knows how to fetch. */
@@ -64,6 +65,7 @@ export const SOURCE_IDS = [
   "usage",
   "projects",
   "fleet_map",
+  "ai_accounts",
   "threads",
 ] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
@@ -169,6 +171,7 @@ export function planRetrieval(message: string): RetrievalPlan {
   }
   if (FEEDBACK_CUES.test(m)) push("feedback");
   if (APPROVAL_CUES.test(m)) push("approvals");
+  if (AI_ACCOUNT_CUES.test(m)) push("ai_accounts");
   if (GOAL_CUES.test(m)) push("goals");
   if (HABIT_CUES.test(m)) push("habits");
   if (COMMITMENT_CUES.test(m)) push("commitments");
@@ -272,6 +275,8 @@ const TOOLS_FOR_SOURCE: Record<SourceId, readonly string[]> = {
   projects: ["list_projects"],
   // The map is a computed view (register + profiles + runs); no tool reads it.
   fleet_map: [],
+  // Asked of the companies for this one answer; read as a seed fact.
+  ai_accounts: [],
   // Read as seed facts when asked about; no tool reads other threads.
   threads: [],
 };
