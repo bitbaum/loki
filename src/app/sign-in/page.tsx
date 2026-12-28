@@ -1,4 +1,5 @@
 import { SignInForm } from "@/components/auth/SignInForm";
+import { KeepPairingCode } from "@/components/compute/machine/KeepPairingCode";
 import { getEnabledAuthProviders, sharedSigninLabel } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 import { redirect } from "next/navigation";
@@ -31,18 +32,21 @@ export default async function SignInPage({
     redirect(safeCallbackUrl([callbackUrl].flat()[0], ROUTES.APP_HOME));
   const providers = getEnabledAuthProviders();
   return (
-    <SignInForm
-      githubEnabled={providers.github}
-      googleEnabled={providers.google}
-      twitterEnabled={providers.x}
-      orangecatEnabled={providers.orangecat}
-      signinLabel={sharedSigninLabel(providers)}
-      passkeyEnabled={providers.passkey}
-      magicLinkEnabled={providers.magicLink}
-      localAuthEnabled={providers.localOwnerKeyTab}
-      demoEnabled={providers.demo}
-      signupsPaused={!signupsOpen()}
-      accountKit={accountKitMethods()}
-    />
+    <>
+      <KeepPairingCode />
+      <SignInForm
+        githubEnabled={providers.github}
+        googleEnabled={providers.google}
+        twitterEnabled={providers.x}
+        orangecatEnabled={providers.orangecat}
+        signinLabel={sharedSigninLabel(providers)}
+        passkeyEnabled={providers.passkey}
+        magicLinkEnabled={providers.magicLink}
+        localAuthEnabled={providers.localOwnerKeyTab}
+        demoEnabled={providers.demo}
+        signupsPaused={!signupsOpen()}
+        accountKit={accountKitMethods()}
+      />
+    </>
   );
 }

@@ -96,6 +96,17 @@ async function main() {
       assert.deepEqual(sent, [{ code: "BCDF-2345", yes: false }], "asked, not added");
       assert.equal(await page.evaluate(() => window.location.hash), "", "gone from the address");
       await shot("filled-in");
+      // Kept while they signed in: the same question, with nothing in the address.
+      sent.length = 0;
+      await page.evaluate(() =>
+        window.localStorage.setItem(
+          "loki:pair-code",
+          JSON.stringify({ code: "BCDF-2345", until: Date.now() + 60_000 }),
+        ),
+      );
+      await stage.mount(page, "code");
+      await page.getByText("The code: BCDF-2345").waitFor();
+      assert.deepEqual(sent, [{ code: "BCDF-2345", yes: false }], "asked, not added");
       assert.deepEqual(stageErrors(page), []);
       await page.close();
     }

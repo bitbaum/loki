@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { PairingAnswer } from "@/app/api/agent-tokens/pair/route";
 import { MACHINES_COPY } from "@/config/machines";
 import { postJson } from "@/lib/api/fetch";
+import { codeInAddress, takeCode } from "@/lib/compute/kept-code";
 
 const C = MACHINES_COPY.add.code;
-const CODE_IN_ADDRESS = /^#([A-Z0-9]{4}-[A-Z0-9]{4})$/;
 
 /**
  * The code a machine shows: type it, read which machine it is, say yes. A
@@ -34,7 +34,8 @@ export function PairByCode({ autoFocus = false }: { autoFocus?: boolean }) {
 
   useEffect(() => {
     const read = () => {
-      const given = CODE_IN_ADDRESS.exec(window.location.hash)?.[1];
+      // In the address, or kept while the person signed in.
+      const given = codeInAddress(window.location.hash) ?? takeCode();
       if (!given) return;
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
       setCode(given);
