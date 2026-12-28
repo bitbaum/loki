@@ -2,11 +2,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FLEET_SITES } from "../../src/config/fleet-sites";
-import { metricsTokenName, ownProducts } from "../../src/config/own-products";
+import { metricsTokenName, ownProducts, UNLISTED } from "../../src/config/own-products";
 
 const products = ownProducts({ ADMIN_METRICS_TOKEN_HEIDI: "h", ADMIN_METRICS_TOKEN: "loki's own" });
-assert.equal(products.length, FLEET_SITES.length + 1, "every live site, and OrangeCat");
-assert.equal(new Set(products.map((p) => p.id)).size, products.length, "no key twice");
+assert.equal(
+  products.length,
+  FLEET_SITES.length + UNLISTED.length,
+  "every live site, and those not listed",
+);
+assert.equal(
+  new Set(products.map((p) => p.id)).size,
+  products.length,
+  "no key twice: listed now? Drop it from UNLISTED",
+);
 assert.ok(products.every((p) => p.url.startsWith("https://")));
 
 const heidi = products.find((p) => p.id === "heidi")!;

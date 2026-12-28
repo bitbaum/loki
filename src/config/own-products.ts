@@ -3,8 +3,10 @@ import { FLEET_SITES } from "@/config/fleet-sites";
 
 /**
  * The owner's products, for Business › All products. The LIST is the
- * register's (fleet-sites.ts, derived from apps.conf) plus OrangeCat, which is
- * not in it, so a new live site is on the page without anybody adding it.
+ * register's (fleet-sites.ts, derived from apps.conf), so a new live site is on
+ * the page without anybody adding it, plus UNLISTED: OrangeCat, which is not in
+ * the register, and a product that is there but not yet on the public site list
+ * (status `prospect`). This page is private, so it shows those too.
  * Here is only what the register does not say: where its back office is, and
  * its own domain where the fleet address only redirects (a token is never sent
  * through a redirect).
@@ -24,7 +26,12 @@ const KNOWN: Readonly<Record<string, { office?: string; url?: string }>> = {
   tlonix: { office: "/manage", url: "https://tlonix.com" },
 };
 
-const SITES = [{ name: "OrangeCat", url: "https://orangecat.ch" }, ...FLEET_SITES];
+export const UNLISTED = [
+  { name: "OrangeCat", url: "https://orangecat.ch" },
+  { name: "Skif", url: "https://skif.orangecat.ch" },
+];
+
+const SITES = [...UNLISTED, ...FLEET_SITES];
 
 /** `https://surf-your-life.orangecat.ch` is `surf-your-life`. */
 const keyOf = (url: string) => new URL(url).hostname.split(".")[0]!;
