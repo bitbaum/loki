@@ -187,6 +187,36 @@
       "save": "Der Schlüssel konnte nicht gespeichert werden. Prüfe ihn und versuch es nochmals."
     }
   },
+  "AiChoices": {
+    "yours": "Welche KI du hier hast",
+    "none": "Noch kein Schlüssel. Ein kostenloser genügt für den Anfang.",
+    "others": "Was es sonst noch gibt",
+    "othersNote": "Nach den Kosten geordnet. Kein Unternehmen kann sich einen besseren Platz kaufen.",
+    "free": "Kostenlos",
+    "perMonth": "{price} im Monat",
+    "asUsed": "Du zahlst, was du brauchst",
+    "readOn": "Preis gelesen am {day}",
+    "withKey": "Dein Schlüssel ist hier",
+    "left": "Noch {money} übrig",
+    "spent": "{money} in diesem Monat ausgegeben",
+    "freeLeft": "Heute noch {n, number} kostenlose Anfragen",
+    "noAnswer": "Das Unternehmen hat gerade nicht geantwortet.",
+    "notTold": "Das Unternehmen verrät das Guthaben keinem Programm.",
+    "question": "Eine Frage kostet etwa {from} bis {to}",
+    "questionOne": "Eine Frage kostet etwa {from}",
+    "addKey": "Schlüssel hinzufügen",
+    "look": "Ansehen",
+    "pages": {
+      "plan": "Abo",
+      "limits": "Was noch übrig ist",
+      "balance": "Guthaben",
+      "costs": "Wofür es ausgegeben wurde"
+    },
+    "notes": {
+      "openrouter-free": "50 Anfragen am Tag; 1000, sobald einmal für 10 Dollar Guthaben gekauft wurde. Das Unternehmen hinter einem kostenlosen Modell darf behalten, was du schreibst.",
+      "google-free": "Nicht für die grössten Modelle."
+    }
+  },
   "Mail": {
     "verify": {
       "subject": "Bestätige deine E-Mail für {site}",
