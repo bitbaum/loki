@@ -187,6 +187,36 @@
       "save": "La clé n’a pas pu être enregistrée. Vérifiez-la et réessayez."
     }
   },
+  "AiChoices": {
+    "yours": "L’IA dont vous disposez ici",
+    "none": "Pas encore de clé. Une clé gratuite suffit pour commencer.",
+    "others": "Ce qui existe d’autre",
+    "othersNote": "Dans l’ordre du coût. Aucune entreprise ne peut acheter une meilleure place.",
+    "free": "Gratuit",
+    "perMonth": "{price} par mois",
+    "asUsed": "Vous payez ce que vous utilisez",
+    "readOn": "Prix relevé le {day}",
+    "withKey": "Votre clé est ici",
+    "left": "Il reste {money}",
+    "spent": "{money} dépensés ce mois-ci",
+    "freeLeft": "Encore {n, number} requêtes gratuites aujourd’hui",
+    "noAnswer": "L’entreprise n’a pas répondu à l’instant.",
+    "notTold": "L’entreprise ne communique le solde à aucun programme.",
+    "question": "Une question coûte environ {from} à {to}",
+    "questionOne": "Une question coûte environ {from}",
+    "addKey": "Ajouter une clé",
+    "look": "Voir",
+    "pages": {
+      "plan": "Abonnement",
+      "limits": "Ce qu’il reste",
+      "balance": "Solde",
+      "costs": "À quoi il a servi"
+    },
+    "notes": {
+      "openrouter-free": "50 requêtes par jour ; 1000 dès que 10 dollars de crédit ont été achetés une fois. L’entreprise qui fait tourner un modèle gratuit peut conserver ce que vous écrivez.",
+      "google-free": "Pas pour les plus grands modèles."
+    }
+  },
   "Mail": {
     "verify": {
       "subject": "Confirmez votre e-mail pour {site}",

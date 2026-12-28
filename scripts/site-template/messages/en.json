@@ -187,6 +187,36 @@
       "save": "The key could not be saved. Check it and try again."
     }
   },
+  "AiChoices": {
+    "yours": "What AI you have here",
+    "none": "No key yet. A free one is enough to begin.",
+    "others": "What else there is",
+    "othersNote": "In the order of what it costs. No company can buy a better place.",
+    "free": "Free",
+    "perMonth": "{price} a month",
+    "asUsed": "You pay for what you use",
+    "readOn": "Price read on {day}",
+    "withKey": "Your key is here",
+    "left": "{money} left",
+    "spent": "{money} spent this month",
+    "freeLeft": "{n, number} free requests left today",
+    "noAnswer": "The company did not answer just now.",
+    "notTold": "The company tells the balance to no program.",
+    "question": "A question costs about {from} to {to}",
+    "questionOne": "A question costs about {from}",
+    "addKey": "Add a key",
+    "look": "Look at it",
+    "pages": {
+      "plan": "Plan",
+      "limits": "What is left",
+      "balance": "Balance",
+      "costs": "What it went to"
+    },
+    "notes": {
+      "openrouter-free": "50 requests a day; 1,000 once $10 of credit was ever bought. The company that runs a free model may keep what you say.",
+      "google-free": "Not for the largest models."
+    }
+  },
   "Mail": {
     "verify": {
       "subject": "Confirm your email for {site}",
