@@ -72,6 +72,7 @@ export type StatusSnapshot = {
     software?: MachineSoftware | null;
     profile?: MachineProfile | null;
     strain?: Strain;
+    forgotten?: Forgotten;
     sessions?: SessionCensus | null;
     lastCleanup?: CleanupRecord | null;
     capacity?: { machine_id: string } | null;
