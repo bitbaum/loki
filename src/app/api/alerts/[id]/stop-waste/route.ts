@@ -7,7 +7,7 @@ import { wasteMeta } from "@/lib/waste/model";
 import { endWaste } from "@/lib/waste/stop";
 
 // POST /api/alerts/:id/stop-waste: the one press on a waste alert (PRD
-// compute-continuity R951). Only the account the alert was raised for, on its
+// compute-continuity R951, R957). Only the account the alert was raised for, on its
 // own project and with its own GitHub sign-in.
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getApiUserId();
@@ -15,7 +15,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const id = await readIdParam(params);
   if (id instanceof NextResponse) return id;
   if (await isDemoUserId(userId)) return jsonError("The demo cannot stop real work.", 403);
-  const alert = await getOpenAlert(userId, id, "waste_now");
+  const alert =
+    (await getOpenAlert(userId, id, "waste_now")) ?? (await getOpenAlert(userId, id, "waste_day"));
   const waste = wasteMeta(alert?.metadata);
   if (!waste) return jsonError("This is over already.", 404);
   const ended = await endWaste(userId, waste.act);

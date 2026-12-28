@@ -22,6 +22,7 @@ async function ask(body: {
   machine: string;
   computer?: string;
   planId?: string;
+  only?: "program";
 }): Promise<CleanupAnswer> {
   const failed = (error: string): CleanupAnswer => ({ status: "error", error });
   const r = await postJson("/api/machines/cleanup", body).catch(() => null);
@@ -73,12 +74,15 @@ function Group({ kind, items }: { kind: CleanupKind; items: CleanupPlan["remove"
 export function CleanupPanel({
   machineId,
   computer,
+  only,
   last,
   onDone,
 }: {
   machineId: "cloud" | "local";
   /** Which of the person's computers is cleaned; no other one answers. */
   computer?: string;
+  /** Only the programs left running there: the words say so. */
+  only?: "program";
   last: CleanupRecord | null;
   onDone: () => void;
 }) {
@@ -92,7 +96,7 @@ export function CleanupPanel({
         await ask({
           machine: machineId,
           ...(computer ? { computer } : {}),
-          ...(planId ? { planId } : {}),
+          ...(planId ? { planId } : only ? { only } : {}),
         }),
       );
       if (planId) onDone();
@@ -100,28 +104,31 @@ export function CleanupPanel({
       setBusy(null);
     }
   };
+  const words = only ? { ...C, ...MACHINES_COPY.programs } : C;
   const kinds = plan ? [...new Set(plan.remove.map((r) => r.kind))] : [];
   return (
-    <section className="flex flex-col gap-2" aria-label={C.title}>
+    <section className="flex flex-col gap-2" aria-label={words.title}>
       <div>
         <h3 className="ui-machine-engines-title">
-          {C.title} <WhereFrom of="machine-cleanup" readAt={last?.at ?? null} />
+          {words.title} <WhereFrom of="machine-cleanup" readAt={last?.at ?? null} />
         </h3>
         <p className="text-xs text-text-tertiary">
           {last && answer?.status !== "done"
             ? `${ownerClock(Date.parse(last.at))}: ${cleanupWords(last)}`
-            : C.why}
+            : words.why}
         </p>
       </div>
 
       {plan && (
         <>
           {plan.remove.length === 0 ? (
-            <p className="text-sm text-text-secondary">{C.nothing}</p>
+            <p className="text-sm text-text-secondary">{words.nothing}</p>
           ) : (
             <>
               <p className="text-sm text-text-secondary">
-                {C.would(plan.remove.length, bytesWords(plan.bytes))}
+                {only
+                  ? MACHINES_COPY.programs.would(plan.remove.length)
+                  : C.would(plan.remove.length, bytesWords(plan.bytes))}
               </p>
               <div>
                 {kinds.map((kind) => (
@@ -179,7 +186,9 @@ export function CleanupPanel({
       {answer && answer.status !== "plan" && (
         <p className="text-sm text-text-secondary" role="status">
           {answer.status === "done"
-            ? cleanupWords(answer.record)
+            ? only
+              ? MACHINES_COPY.programs.closed(answer.record)
+              : cleanupWords(answer.record)
             : answer.status === "pending"
               ? null
               : answer.error}
@@ -194,7 +203,7 @@ export function CleanupPanel({
             disabled={busy !== null}
             onClick={() => go(plan.id)}
           >
-            {busy === "clean" ? C.cleaning : C.confirm(plan.remove.length)}
+            {busy === "clean" ? words.cleaning : words.confirm(plan.remove.length)}
           </button>
         )}
         <button
@@ -203,7 +212,7 @@ export function CleanupPanel({
           disabled={busy !== null}
           onClick={() => go()}
         >
-          {busy === "look" ? C.looking : plan ? C.again : C.look}
+          {busy === "look" ? words.looking : plan ? words.again : words.look}
         </button>
       </div>
     </section>

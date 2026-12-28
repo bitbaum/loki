@@ -38,7 +38,8 @@ export async function loadNeedsYouAlerts(
       .filter((a) => !locked || a.type === "session_ended_unexpectedly")
       .map((a) => {
         const project = a.metadata?.projectKey;
-        const waste = a.type === "waste_now" ? wasteMeta(a.metadata) : null;
+        const waste =
+          a.type === "waste_now" || a.type === "waste_day" ? wasteMeta(a.metadata) : null;
         return {
           id: a.id,
           at: a.createdAt.toISOString(),

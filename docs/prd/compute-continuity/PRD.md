@@ -155,6 +155,9 @@ On 15 Dec a session ran the whole test suite and a build on the owner's laptop f
   **Linked evidence:** #1941
 - **R951** Every such alert is clear and actionable (G, 15 Dec): one sentence saying what is being wasted and how much so far, and one press that stops it or moves it. An alert that cannot say what to press is not sent. Built 24 December 2026 in the Inbox: the sentence follows the time as it runs, "Stop it" or "Run it on Loki Cloud" ends it, "Leave it" puts it away, and the line goes by itself when the waste is over. The press works only on the person's own alert and project, with their own GitHub sign-in. It shows no notification on the phone, because minutes of waste are not worth an interruption. Tests: `waste-now`, `alert-registry`, `api-route-auth`.
   **Linked evidence:** #1941
+- **R957** Loki looks for waste by itself, over a whole day (the owner, 28 December 2026: "there needs to be watch for waste like that … having it as a part of the product would make sense"). R950 sees one run that goes on for nothing; on 26 December a look by hand found 1,047 GitHub runs in 24 hours, and nearly all of the waste was a habit no single run shows. Every morning Loki reads the last day of every project and says at most three things in the Inbox, the most expensive first, each one sentence with what it cost: long checks of unfinished work stopped halfway by the next push; one automatic update tested again and again in many projects; a timer whose check has failed every time for days. The press is "Have it fixed": an AI tool goes to the project with the cause and opens a pull request. It never removes a check, and "Leave it" keeps it quiet for two weeks. A check that failed on somebody's work is not waste. No model is used. Test: `waste-day`.
+- **R958** The same watch on a person's own computer, Tlonix included (the owner, the same day: "whether it's Loki or tlonix or whatever else"). Built 28 December 2026 for what is certain enough to name: browsers without a window that a stopped job left running. That morning eight of them ran on the owner's laptop for nobody, the oldest for almost four days. Every five minutes the computer looks for one whose starter has ended and that nothing has been connected to for an hour; the Inbox then says how many, for how long and what memory and processor time they hold, and "Close" shows each one and closes them after a yes. It is the cleanup of R74 with one more kind of thing, so every one is read again just before it closes. Only the name, the count, the age and the use leave the computer, never what a program was started with. A full disk already had its own line there (R0.6). Linux first. Not built: the same on macOS and Windows; small servers left behind, because one started on purpose looks the same. Tests: `forgotten-programs`, `inbox-list`.
+- **R959** What AI use costs and where it is wasted: sessions that run with nothing left to do, the same work done twice, a large model on a small job. Needs the usage records of R923. Not built.
 
 ## How this plan is kept
 
@@ -230,6 +233,9 @@ An item is checked off by the page, when its proof is there. An item that no lon
 | R949 | 8 | Change that setting from Loki | 1 | — | The three choices; the change arrives as a pull request | 1 |
 | R950 | 8 | The analyzer watches live | 2, 3 | — | A duplicate run is raised within a minute of starting | 1 |
 | R951 | 8 | Alerts are clear and actionable | 1 | — | Every alert has the waste so far and one press | 1 |
+| R957 | 8 | Loki looks for waste over a whole day | 1 | — | Each finding has its cost and one press; honest failures are left alone | 1 |
+| R958 | 8 | The same watch on a person's computer | 1 | — | A browser left by a stopped job is named after an hour without use, and closed after a yes | 1 |
+| R959 | 8 | What AI use costs and wastes | 1 | — | A finding names the session and what it used for nothing | 1 |
 
 ## Appendix E: suggestions waiting for R909
 

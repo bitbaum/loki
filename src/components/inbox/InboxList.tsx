@@ -172,6 +172,7 @@ function Decide({ row, onDone }: { row: InboxRow; onDone: () => void }) {
         <CleanupPanel
           machineId={row.cleanup.machine}
           computer={row.cleanup.computer}
+          only={row.cleanup.only}
           last={null}
           onDone={onDone}
         />

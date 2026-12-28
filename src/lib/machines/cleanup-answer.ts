@@ -16,6 +16,7 @@ const KINDS: readonly CleanupKind[] = [
   "container",
   "lane-image",
   "trash",
+  "program",
 ];
 
 /** Why a machine refused a confirmed plan, as the person reads it. */

@@ -165,7 +165,7 @@ assert.equal(
 {
   const own = parsePrd(readFileSync("docs/prd/compute-continuity/PRD.md", "utf8"));
   assert.deepEqual(own.problems, []);
-  assert.equal(own.items.length + (own.dropped?.length ?? 0), 56, "no item is lost");
+  assert.equal(own.items.length + (own.dropped?.length ?? 0), 59, "no item is lost");
   assert.ok(
     own.items.some((i) => (i.linked?.length ?? 0) > 0),
     "the items built inside another change link it",

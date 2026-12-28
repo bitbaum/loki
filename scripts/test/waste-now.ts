@@ -29,6 +29,7 @@ const run = (id: number, startedMin: number, over: Partial<CheckRun> = {}): Chec
   tree: `tree-${id}`,
   createdAt: ago(startedMin),
   startedAt: ago(startedMin),
+  endedAt: null,
   title: "Fix the login",
   onPull: true,
   ...over,

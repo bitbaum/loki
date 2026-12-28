@@ -24,6 +24,8 @@ import {
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { LANE_CONTAINER_PREFIX, LANE_LIVE_QUIET_MS } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
+import { longWords } from "@/lib/machines/forgotten";
+import { closeProgram, hiddenPrograms, type HiddenProgram } from "./forgotten-programs";
 
 /** Caches a package manager fills again by itself, under the home folder. */
 const CACHES = [
@@ -310,6 +312,21 @@ async function podmanFacts(): Promise<CleanupCandidate[]> {
   return out;
 }
 
+/** A browser without a window. Its name and age stand where a folder has its path. */
+function programFacts(p: HiddenProgram, now: number): CleanupCandidate {
+  return {
+    id: idOf("program", p.key),
+    kind: "program",
+    path: `${p.name}, running for ${longWords(now - p.startedAt)}, ${Math.round(p.memoryMb)} MB of memory`,
+    realPath: p.key,
+    // It frees memory, not disk.
+    bytes: null,
+    lastUsedAt: isoOf(p.lastUsedAt),
+    starterGone: p.starterGone,
+    connected: p.connected,
+  };
+}
+
 /** An allowed folder as the rules read it. */
 const rootOf = (folder: string): string => plain(real(folder) ?? folder);
 /** One allowed by its own name. When it is itself a link it is not followed:
@@ -332,6 +349,7 @@ export function rulesFor(kind: CleanupCandidate["kind"], places: CleanupPlaces):
     "build-output": [places.worktrees, ...(places.devRoot ? [places.devRoot] : [])],
     container: [],
     "lane-image": [],
+    program: [],
   };
   return {
     allowedRoots: [...roots[kind].map(rootOf), ...named],
@@ -349,6 +367,10 @@ async function readAgain(
   c: Pick<CleanupCandidate, "id" | "kind" | "path">,
   inUse: InUse,
 ): Promise<CleanupCandidate | null> {
+  if (c.kind === "program") {
+    const now = Date.now();
+    return hiddenPrograms(now).map((p) => programFacts(p, now)).find((p) => p.id === c.id) ?? null;
+  }
   if (c.kind === "container" || c.kind === "lane-image") {
     return (await podmanFacts()).find((p) => p.id === c.id) ?? null;
   }
@@ -369,8 +391,12 @@ export async function cleanupCandidates(
   places: CleanupPlaces,
   inUse: InUse,
   now: number,
+  only?: "program",
 ): Promise<CleanupCandidate[]> {
-  const found: CleanupCandidate[] = [];
+  const found: CleanupCandidate[] = places.personalComputer
+    ? hiddenPrograms(now).map((p) => programFacts(p, now))
+    : [];
+  if (only) return found;
   const checkouts: string[] = [];
   for (const dir of list(places.worktrees)) {
     for (const lane of list(path.join(places.worktrees, dir))) {
@@ -421,7 +447,7 @@ export async function cleanupCandidates(
 
   // Only what may go is measured: sizing a folder reads all of it.
   for (const c of found) {
-    if (c.path === backups || c.kind === "container" || c.kind === "lane-image") continue;
+    if (c.path === backups || c.kind === "program" || c.kind === "container" || c.kind === "lane-image") continue;
     c.bytes = cleanupVerdict(c, rulesFor(c.kind, places), now).remove ? await sizeOf(c.path) : null;
   }
   return found;
@@ -434,10 +460,12 @@ export async function planCleanup(
   places: CleanupPlaces,
   inUse: InUse,
   clock: () => number = Date.now,
+  /** Programs alone: no folder is read, so the answer takes a second. */
+  only?: "program",
 ): Promise<CleanupPlan> {
-  const found = await cleanupCandidates(places, inUse, clock());
+  const found = await cleanupCandidates(places, inUse, clock(), only);
   lastPlan = buildCleanupPlan(found, (c) => rulesFor(c.kind, places), clock());
-  if (!places.personalComputer) return lastPlan;
+  if (only || !places.personalComputer) return lastPlan;
   return { ...lastPlan, largest: await largestFolders(places.home) };
 }
 
@@ -451,6 +479,7 @@ function freeBytes(home: string): number | null {
 }
 
 async function removeOne(c: CleanupCandidate): Promise<boolean> {
+  if (c.kind === "program") return closeProgram(c.realPath);
   if (c.kind === "container") return (await closeLaneContainer(c.path, { exec: run })).gone;
   if (c.kind === "lane-image") {
     // Without --force: podman itself refuses an image something uses.

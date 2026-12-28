@@ -36,6 +36,7 @@ import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { batteryNow, machineProfile } from './machine-profile'
 import { machineStrain } from './machine-strain'
+import { forgottenPrograms } from './forgotten-programs'
 import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
 import { quietExec } from '@/lib/quiet-exec'
 
@@ -164,6 +165,7 @@ export async function readMachineInfo(): Promise<MachineInfo> {
   const profile = await fact('profile', machineProfile)
   const battery = await fact('battery', batteryNow)
   const strain = await fact('memory use', () => machineStrain(now))
+  const forgotten = await fact('forgotten programs', () => forgottenPrograms(now))
   const load = os.loadavg()[0]
   return {
     hostname: os.hostname(),
@@ -184,6 +186,7 @@ export async function readMachineInfo(): Promise<MachineInfo> {
     ...(profile ? { profile } : {}),
     ...(battery ? { battery } : {}),
     ...(strain ? { strain } : {}),
+    ...(forgotten ? { forgotten } : {}),
     ...(await fact('disk', readDisk)),
     ...(await fact('swap', readSwap)),
     productSwap: await fact('swap per product', () =>
