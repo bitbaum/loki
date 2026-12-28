@@ -1,7 +1,8 @@
 /**
  * Compute, adding a machine by the code it shows: a wrong code says so and
  * keeps the field, a right one names the machine before the yes, "No" adds
- * nothing, and a link from the machine opens with the field ready.
+ * nothing, and a link from the machine opens with the field ready, or with the
+ * question itself when the machine filled its code in.
  *
  *   npx tsx scripts/test/compute-pair-browser.ts
  */
@@ -85,6 +86,15 @@ async function main() {
       await page.getByRole("button", { name: "Yes, add it" }).click();
       await page.getByText("g-latitude5420 is being added.").waitFor();
       assert.deepEqual(sent.at(-1), { code: "BCDF-2345", yes: true });
+      // A computer with a screen fills its code in: the question stands there at once.
+      sent.length = 0;
+      await page.evaluate(() => void (window.location.hash = "BCDF-2345"));
+      await stage.mount(page, "code");
+      await page.getByText("Add g-latitude5420?").waitFor();
+      await page.getByText("The code: BCDF-2345").waitFor();
+      assert.deepEqual(sent, [{ code: "BCDF-2345", yes: false }], "asked, not added");
+      assert.equal(await page.evaluate(() => window.location.hash), "", "gone from the address");
+      await shot("filled-in");
       assert.deepEqual(stageErrors(page), []);
       await page.close();
     }

@@ -54,6 +54,16 @@ export function AddMachineDrawer({
         {C.add.title}
       </h2>
 
+      {/* Sent here by a machine: its question comes before every other way. */}
+      {codeFirst && (
+        <div className="ui-madd">
+          <SquareTerminal className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <PairByCode autoFocus />
+          </div>
+        </div>
+      )}
+
       <div className="ui-madd">
         <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -96,9 +106,11 @@ export function AddMachineDrawer({
             label="Copy the command"
             text={`curl -fsSL ${APP_URL}/api/agent/install | node - init`}
           />
-          <div className="mt-3">
-            <PairByCode autoFocus={codeFirst} />
-          </div>
+          {!codeFirst && (
+            <div className="mt-3">
+              <PairByCode />
+            </div>
+          )}
           <p className="mt-2 text-sm text-text-tertiary">{C.add.ownServer.goodFor}</p>
         </div>
       </div>
