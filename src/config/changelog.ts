@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.107",
+    tag: "fleet-runner-v0.8.107",
+    date: "2026-12-28T14:00:00Z",
+    highlights: [
+      "Loki sees which plan Claude Code and Codex are signed in with on your computer, and shows it under Compute.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.106",
     tag: "fleet-runner-v0.8.106",
     date: "2026-12-28T13:00:00Z",

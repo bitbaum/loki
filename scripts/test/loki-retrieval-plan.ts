@@ -345,6 +345,7 @@ async function main() {
         "list my projects",
         "what do we have, name the three pillars",
         "what did I ask you to do today",
+        "which AI subscriptions do I have",
         "zxcvbnm",
       ];
       const reached = new Set<string>();
