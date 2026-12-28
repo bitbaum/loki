@@ -9,10 +9,8 @@
  * free-model requests are left today
  * (https://openrouter.ai/docs/api-reference/limits, read 2026-11-15).
  *
- * DeepSeek publishes it too: GET /user/balance (api-docs.deepseek.com/api/
- * get-user-balance, read 2026-12-28). Groq, OpenAI and Anthropic publish no
- * balance for a plain key; the card says so rather than drawing a number it
- * does not have.
+ * Groq and OpenAI publish no balance for a plain key; the card says so rather
+ * than drawing a number it does not have.
  */
 
 export interface OpenRouterKeyInfo {
@@ -62,51 +60,6 @@ export function openRouterBalanceLines(info: OpenRouterKeyInfo): string[] {
 }
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
-
-/** DeepSeek's answer, a sentence per currency. Pure. */
-export function deepSeekBalanceLines(body: unknown): string[] {
-  const infos = (body as { balance_infos?: unknown } | null)?.balance_infos;
-  if (!Array.isArray(infos)) return [];
-  return infos.flatMap((i: { currency?: unknown; total_balance?: unknown }) =>
-    typeof i?.currency === "string" && Number.isFinite(Number(i.total_balance))
-      ? [`Left: ${Number(i.total_balance).toFixed(2)} ${i.currency}.`]
-      : [],
-  );
-}
-
-const ASK: Record<string, { url: string; lines: (body: unknown) => string[] }> = {
-  openrouter: {
-    url: "https://openrouter.ai/api/v1/key",
-    lines: (b) => {
-      const { data } = (b ?? {}) as { data?: OpenRouterKeyInfo };
-      return data ? openRouterBalanceLines(data) : [];
-    },
-  },
-  deepseek: { url: "https://api.deepseek.com/user/balance", lines: deepSeekBalanceLines },
-};
-
-/**
- * What one company says about one key. Undefined: it tells no program. Null:
- * it was asked and did not answer. The key goes to that company and nowhere else.
- */
-export async function balanceOf(
-  vendor: string,
-  key: string,
-  fetchImpl: Fetch = fetch,
-): Promise<string[] | null | undefined> {
-  const ask = ASK[vendor];
-  if (!ask || !key.trim()) return undefined;
-  try {
-    const res = await fetchImpl(ask.url, {
-      headers: { Authorization: `Bearer ${key.trim()}` },
-      signal: AbortSignal.timeout(5000),
-    });
-    const lines = res.ok ? ask.lines(await res.json()) : [];
-    return lines.length ? lines : null;
-  } catch {
-    return null;
-  }
-}
 
 let cached: { at: number; key: string; lines: string[] | null } | null = null;
 const FRESH_MS = 5 * 60_000;

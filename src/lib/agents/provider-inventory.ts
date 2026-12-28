@@ -13,6 +13,7 @@
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
+import { claudePlanWord, codexPlanWord, planWord } from "@bitbaum/ai-kit/market";
 import { sanitizeToolUpdate, type ToolUpdate } from "./tool-updates";
 import { parkedNote } from "./turned-off";
 import { parseClaudeModelAliases } from "./claude-models";
@@ -350,38 +351,12 @@ export function authOf(
   return { auth: "none", via: null };
 }
 
-/** One short word, or nothing: a plan's name can carry no more than that. */
-const PLAN_WORD = /^[a-z][a-z0-9_ .-]{1,30}$/i;
-export const planWord = (v: unknown): string | null =>
-  typeof v === "string" && PLAN_WORD.test(v) ? v : null;
-
-/**
- * The plan in what a tool says about its sign-in. `claude auth status` prints
- * the level ("max_20x") beside the plan's name ("max"); the level says more.
- * Everything else in that answer (address, organisation) stays on the machine.
- */
-export function planFromStatus(out: string): string | null {
-  try {
-    const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)) as {
-      planTier?: unknown;
-      subscriptionType?: unknown;
-    };
-    return planWord(j.planTier) ?? planWord(j.subscriptionType);
-  } catch {
-    return null;
-  }
-}
-
 /** Codex keeps its plan in the claims of its own sign-in. One word is read; the
  *  token itself never leaves this function. */
 export function readCodexPlan(home = HOME): string | null {
   try {
     const file = path.join(process.env.CODEX_HOME || path.join(home, ".codex"), "auth.json");
-    const j = JSON.parse(fs.readFileSync(file, "utf8")) as { tokens?: { id_token?: string } };
-    const claims = JSON.parse(
-      Buffer.from(j.tokens?.id_token?.split(".")[1] ?? "", "base64url").toString(),
-    ) as Record<string, { chatgpt_plan_type?: unknown } | undefined>;
-    return planWord(claims["https://api.openai.com/auth"]?.chatgpt_plan_type);
+    return codexPlanWord(fs.readFileSync(file, "utf8"));
   } catch {
     return null;
   }
@@ -404,7 +379,7 @@ export async function resolveAuth(
     const r = await run(bin, spec.statusArgs, 15_000);
     const said = statusSaysSignedIn(spec.id, r.out, r.ok);
     if (said === true) {
-      const plan = planFromStatus(r.out) ?? (spec.id === "codex" ? readCodexPlan(home) : null);
+      const plan = claudePlanWord(r.out) ?? (spec.id === "codex" ? readCodexPlan(home) : null);
       return {
         auth: "login",
         via: `${spec.bins[0] ?? spec.id} ${spec.statusArgs.join(" ")}`,

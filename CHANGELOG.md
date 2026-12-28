@@ -14,6 +14,8 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   how to claim them. With your OpenRouter or DeepSeek key in Loki the balance
   stands there too. Where a company tells that to no program, there is a link
   straight to the page that has it. Ask Loki and it answers from the same data.
+  Below it stands what else there is, in the order of what it costs, with what
+  one question costs and the way to get it.
 
 ## 2026-12-26 — Decisions reach the plan
 

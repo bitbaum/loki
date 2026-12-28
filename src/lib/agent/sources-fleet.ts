@@ -265,7 +265,7 @@ export async function aiAccountFacts(userId: string): Promise<Fact[]> {
       kind: "fleet_status",
       subject: "your AI subscriptions, API balances and what they went to",
       source: `the plan as the tool on each computer reports it; prices and credits from the companies' own pages, read ${READ_ON}; a balance only where the company tells it`,
-      values: Object.fromEntries(accounts.map((a) => [a.id, accountSentence(a)])),
+      values: Object.fromEntries(accounts.map((a) => [a.company.id, accountSentence(a)])),
     }),
   ];
 }

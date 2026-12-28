@@ -119,6 +119,8 @@ export const SOURCE_LIMITS: Record<SourceId, { lead: number; background: number 
   projects: { lead: 40, background: 10 },
   // One fact: the whole studio map as one overview block (lead only).
   fleet_map: { lead: 1, background: 0 },
+  // One fact: every plan, balance and API credit, a sentence per company.
+  ai_accounts: { lead: 1, background: 0 },
   // The operator's own recent chats — only when they ask about them.
   threads: { lead: 12, background: 0 },
 };
