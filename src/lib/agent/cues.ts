@@ -34,6 +34,10 @@ export const RUN_CUES =
 export const OPS_CUES =
   /\b(fleet|status|health|healthy|needs? me|need my|what'?s (?:up|new|happening|going on)|overview|summary|pulse|runner|offline|online|alert|alerts|budget|tokens|quota|rate.?limit|check on|anything (?:wrong|broken)|everything ok|how are things)\b/i;
 
+/** What a person pays AI companies, what is left there, and where it went (R132). */
+export const AI_ACCOUNT_CUES =
+  /\b(subscriptions?|subscribed|api (?:keys?|credits?|balance|costs?|money)|credits?|balances?|(?:claude|chatgpt|openai|anthropic|gemini|google ai|grok|cursor|openrouter|deepseek)(?:'s)? (?:plan|max|pro|plus|ultra|bill|costs?|limits?)|(?:my|which|what) (?:ai )?plans?|quota|compute)\b/i;
+
 /** Goals, progress, targets. */
 export const GOAL_CUES = /\b(goal|goals|milestone|progress|target|objective|okr|roadmap)\w*/i;
 

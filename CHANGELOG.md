@@ -6,6 +6,17 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-28 — Your AI plans and balances
+
+- **Compute knows what you have at each AI company.** {#ai-plans-and-balances}
+  Compute → AI tools begins with your plans: which one Claude Code and Codex are
+  signed in with, what is left of it, and the API credits that come with it and
+  how to claim them. With your OpenRouter or DeepSeek key in Loki the balance
+  stands there too. Where a company tells that to no program, there is a link
+  straight to the page that has it. Ask Loki and it answers from the same data.
+  Below it stands what else there is, in the order of what it costs, with what
+  one question costs and the way to get it.
+
 ## 2026-12-26 — Decisions reach the plan
 
 - **One feedback button, in one place, and you can move it.** {#one-feedback-tab}
