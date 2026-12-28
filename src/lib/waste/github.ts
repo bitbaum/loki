@@ -27,6 +27,7 @@ export function toCheckRuns(body: unknown): CheckRun[] {
         tree: text(commit.tree_id),
         createdAt,
         startedAt: text(r.run_started_at) ?? createdAt,
+        endedAt: r.status === "completed" ? text(r.updated_at) : null,
         title: text(r.display_title) ?? text(commit.message)?.split("\n")[0] ?? workflow,
         onPull: Array.isArray(r.pull_requests) && r.pull_requests.length > 0,
       },

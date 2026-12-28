@@ -32,6 +32,8 @@ export type CheckRun = {
   tree: string | null;
   createdAt: string;
   startedAt: string;
+  /** Null while it goes on. */
+  endedAt: string | null;
   /** The change's title, or the commit's first line. */
   title: string;
   /** It belongs to an open pull request. */
@@ -40,7 +42,9 @@ export type CheckRun = {
 
 export type WasteAct =
   | { do: "stop-check"; projectId: string; runId: number }
-  | { do: "move-starts"; commandIds: string[] };
+  | { do: "move-starts"; commandIds: string[] }
+  /** Send an AI tool to the project with this task (day.ts). */
+  | { do: "have-fixed"; project: string; task: string };
 
 export type Waste = {
   /** One per occurrence: put away once, it is not raised again. */
@@ -71,7 +75,7 @@ const RELEASE = /deploy|release|publish|\bcd\b/i;
 const ms = (iso: string) => Date.parse(iso);
 
 /** "4 min", "less than a minute", "1 h 5 min". */
-function lostWords(lostMs: number): string {
+export function lostWords(lostMs: number): string {
   const minutes = Math.floor(lostMs / 60_000);
   if (minutes < 1) return "less than a minute";
   if (minutes < 60) return `${minutes} min`;
@@ -175,9 +179,14 @@ export function fullMachine(input: {
 
 /** The words on the one press. */
 export function pressWords(act: WasteAct): { go: string; going: string } {
-  return act.do === "stop-check"
-    ? { go: "Stop it", going: "Stopping it…" }
-    : { go: "Run it on Loki Cloud", going: "Moving it…" };
+  switch (act.do) {
+    case "stop-check":
+      return { go: "Stop it", going: "Stopping it…" };
+    case "move-starts":
+      return { go: "Run it on Loki Cloud", going: "Moving it…" };
+    case "have-fixed":
+      return { go: "Have it fixed", going: "Sending it…" };
+  }
 }
 
 /** The recorded waste of an alert, or null when it is not one Loki can act on. */
@@ -203,6 +212,8 @@ export function wasteMeta(raw: unknown): WasteMeta | null {
     const commandIds = act.commandIds.filter((id): id is string => typeof id === "string");
     return commandIds.length > 0 ? { ...base, act: { do: "move-starts", commandIds } } : null;
   }
+  if (act.do === "have-fixed" && typeof act.project === "string" && typeof act.task === "string")
+    return { ...base, act: { do: "have-fixed", project: act.project, task: act.task } };
   return null;
 }
 

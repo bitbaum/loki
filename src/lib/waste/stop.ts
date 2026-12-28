@@ -1,12 +1,13 @@
 /**
- * The press on a waste alert (PRD compute-continuity R951): stop the run or
- * move the waiting work. The alert says which run; whose repository it is, is
+ * The press on a waste alert (PRD compute-continuity R951, R957): stop the run,
+ * move the waiting work, or send an AI tool to change the cause. The alert says which run; whose repository it is, is
  * read from the person's own project, never from the alert.
  */
 import { getUserProject } from "@/db/queries/user-projects";
 import { GITHUB_API_BASE } from "@/lib/github-api";
 import { parseGithubRepo } from "@/lib/github-commits";
 import { getGithubToken } from "@/lib/github-token";
+import { dispatchToProjects } from "@/lib/multi-project-dispatch";
 import { rerouteQueuedToCloud } from "@/lib/reroute-queue";
 import type { WasteAct } from "./model";
 
@@ -20,6 +21,17 @@ export async function endWaste(userId: string, act: WasteAct): Promise<Stopped> 
     if (!moved.ok) return moved;
     // Nothing left to move: they started, or were cancelled. That is an end too.
     return { ok: true };
+  }
+  if (act.do === "have-fixed") {
+    // Beside what the project is doing now, never behind it or into it.
+    const sent = await dispatchToProjects(
+      { task: act.task, projects: [act.project], whenBusy: "lane", notifyOnClose: true },
+      userId,
+    );
+    if (!sent.ok) return { ok: false, status: sent.status, error: sent.error };
+    const one = sent.results[0];
+    if (one?.ok) return { ok: true };
+    return { ok: false, status: 502, error: one?.message ?? "It was not sent. Try again." };
   }
   const project = await getUserProject(act.projectId, userId);
   const repo = project ? parseGithubRepo(project.gitUrl ?? "") : null;
