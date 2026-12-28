@@ -51,8 +51,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
-        specifier: ^1.46.0
-        version: 1.46.0(react@19.3.1)
+        specifier: ^1.46.1
+        version: 1.46.1(react@19.3.1)
       '@bitbaum/bip-kit':
         specifier: ^0.15.0
         version: 0.15.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
@@ -60,8 +60,8 @@ importers:
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
       '@bitbaum/chatkit':
-        specifier: ^0.70.0
-        version: 0.70.0(react@19.3.1)
+        specifier: ^0.71.0
+        version: 0.71.0(react@19.3.1)
       '@bitbaum/limitkit':
         specifier: ^0.2.2
         version: 0.2.2
@@ -606,8 +606,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/ai-kit@1.46.0':
-    resolution: {integrity: sha512-NuKB1NfvjBKUvg/gw9v2dVTun8l8bhGboBj22/XUHuh8a6lLkuIAfP1Ss7MaBIB5kERAhrN9fwGOgnMUE3wjkw==}
+  '@bitbaum/ai-kit@1.46.1':
+    resolution: {integrity: sha512-MADpq4sasV8xNwTaQFwCjv1znC/4yfyq6bQhhMfhQwcjF+FAPfYalMqmSlk2LkFNk60MvhITusPethdSXMWxKg==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -638,8 +638,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/chatkit@0.70.0':
-    resolution: {integrity: sha512-GeJosBwlM29vh0cuHiBrx6DAsZmqrel46Df3i7KQVGdGpTvdKsqZT+Mch31MZvpqSTTjh0tW2sWowQUal0Ga4A==}
+  '@bitbaum/chatkit@0.71.0':
+    resolution: {integrity: sha512-H0JrS/KdhQyJKBW2ZbA3A7Rzd7V9Euymbj3QzPQUO8YOicCnrFm9sqM/PU6igd8I6keLTNPS3yTtFOPQfWv6Dw==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -6094,7 +6094,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/ai-kit@1.46.0(react@19.3.1)':
+  '@bitbaum/ai-kit@1.46.1(react@19.3.1)':
     dependencies:
       '@mozilla/readability': 0.6.0
       ai-forms: 0.1.3(react@19.3.1)
@@ -6116,7 +6116,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/chatkit@0.70.0(react@19.3.1)':
+  '@bitbaum/chatkit@0.71.0(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.3
       pdfjs-dist: 6.4.299
