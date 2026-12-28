@@ -8,6 +8,11 @@
  * brand-new private site stopped one step before going live — with nobody told
  * (probe-loop, 2026-09-26). Loki provisions repos private by default, so every
  * new site would have hit it.
+ *
+ * And a job behind one that can be skipped must say `!cancelled()` or
+ * `always()`. Without it GitHub skips the job too, whatever its own condition
+ * says, however far behind it is, and nothing turns red: the job that starts
+ * the merge of a green pull request did not run from 24 to 28 December 2026.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,6 +43,29 @@ for (const file of FILES) {
     );
   });
 }
+const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+const jobs = new Map(
+  ci
+    .slice(ci.search(/^jobs:\s*$/m))
+    .split(/^(?= {2}[A-Za-z0-9_-]+:\s*$)/m)
+    .slice(1)
+    .map((job) => {
+      const needs = job.match(/^ {4}needs:\s*\[?([^\]\n]+)/m)?.[1]?.split(",") ?? [];
+      return [
+        job.match(/[A-Za-z0-9_-]+/)![0],
+        { needs: needs.map((n) => n.trim()), when: job.match(/^ {4}if:\s*(.+)$/m)?.[1] ?? "" },
+      ] as const;
+    }),
+);
+const maySkip = (name: string): boolean => {
+  const job = jobs.get(name)!;
+  return job.when !== "" || job.needs.some(maySkip);
+};
+for (const [name, job] of jobs)
+  if (job.needs.some(maySkip))
+    assert.match(job.when, /!cancelled\(\)|always\(\)/, `ci.yml job "${name}" is skipped unseen`);
+assert.ok(jobs.has("merge-when-green") && maySkip("gate"), "the jobs were read");
+
 assert.ok(checked >= 2, `expected to check the ship jobs, checked ${checked}`);
 console.log(
   `ci-jobs-can-read-their-repo: ${checked} job(s) with a permissions block can read their repo`,
