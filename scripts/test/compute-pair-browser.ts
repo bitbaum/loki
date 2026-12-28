@@ -88,7 +88,8 @@ async function main() {
       assert.deepEqual(sent.at(-1), { code: "BCDF-2345", yes: true });
       // A computer with a screen fills its code in: the question stands there at once.
       sent.length = 0;
-      await page.evaluate(() => void (window.location.hash = "BCDF-2345"));
+      // (Set without a "hashchange", or the drawer still open from above takes the code.)
+      await page.evaluate(() => window.history.replaceState(null, "", "#BCDF-2345"));
       await stage.mount(page, "code");
       await page.getByText("Add g-latitude5420?").waitFor();
       await page.getByText("The code: BCDF-2345").waitFor();
