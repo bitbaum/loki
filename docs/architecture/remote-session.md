@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Revised design for person-only pairing, consent, the legacy screen path, Tlonix, revocation, view-only enforcement, audit logs, and a single laptop test script.
+last_modified_summary: View mode opens no input channel. A key is issued only when a client asks to pair. Unattended viewing stays, behind a per-machine setting. Re-pairing can keep the existing machine.
 
 This note is the design #2030 implements. No further remote-control code lands
 until this note is accepted. The Linux install and Nix package are #2031.
@@ -10,11 +10,11 @@ until this note is accepted. The Linux install and Nix package are #2031.
 ## Pairing
 
 A machine key is minted only after a signed-in person approves it in the Loki
-web app.
+web app, and only when the client asks to pair.
 
-1. The machine calls `POST /api/agent/pair`. It receives a short code and a
-   secret. The code lasts 10 minutes (`PAIRING_MS`). The machine shows the code
-   on its own screen.
+1. The machine calls `POST /api/agent/pair` and says it wants to pair. It
+   receives a short code and a secret. The code lasts 10 minutes (`PAIRING_MS`).
+   The machine shows the code on its own screen.
 2. The person opens the approval screen while signed in as a person. The
    screen shows the machine name and when it asked. The person types the code
    and says yes. `POST /api/agent-tokens/pair` uses `getPersonSessionUserId`,
@@ -22,9 +22,16 @@ web app.
    token, and a browser session opened with one, are refused. Twenty tries in
    ten minutes are allowed; further tries wait.
 3. The machine calls `POST /api/agent/pair/claim` with its secret, once. The
-   server issues the machine id and the key. The machine stores the id in
-   `~/.loki/machine-id` and the key in `~/.loki/machine-key`, both mode 0600.
-   The server stores only a sha256 of the key.
+   server issues the machine id and the key only because that client asked to
+   pair. The machine stores the id in `~/.loki/machine-id` and the key in
+   `~/.loki/machine-key`, both mode 0600. The server stores only a sha256 of
+   the key.
+
+Older clients share that claim route (`packages/agent/bin/loki-agent.js`
+around line 111). They call claim without asking to pair. The claim still
+returns the token those clients already expect. It does not issue a machine
+key and does not create a machine row. A key and a machine row are issued
+only when the client explicitly asked for pairing.
 
 An account token alone cannot mint a machine key. Auto-mint issues a `ck_*`
 token and nothing else. A machine id the client invents is refused for host
@@ -32,16 +39,17 @@ actions: the server issued the id with the key, and a host request names that
 id together with the key and the token issued at pairing. That token may host.
 A different `ck_*` token of the same account may not.
 
-An older computer already on the account pairs again the same way. The server
-issues a new id. The old row stays listed until the person removes it, and
-work already tied to the old id stays on that row. Pairing is started again
-from Loki Desktop, or from the machine page in Compute, which tells the person
-to open Loki Desktop on that computer and show a new code.
+Re-pairing lets the person replace the existing machine and keep its id,
+name, shares and listings. The approval screen offers the machines already on
+the account. If the person picks one, the new key and token attach to that
+row. Work, shares and listings tied to that id stay on it. If the person does
+not pick one, the server issues a new id. Pairing is started again from Loki
+Desktop, or from the machine page in Compute, which tells the person to open
+Loki Desktop on that computer and show a new code.
 
-Clients that ignore the new fields keep working for ordinary commands. They
-do not receive a key, so they cannot host. A claim that the client never
-collects expires with the code and leaves no machine row. A collected pairing
-creates one row, the server-issued id.
+A claim that the client never collects expires with the code and leaves no
+machine row. A collected pairing that asked to pair creates or updates one
+row.
 
 The key is rotated by pairing again. It is revoked when the person removes
 the machine, signs out that computer, or revokes the token issued with the
@@ -50,7 +58,7 @@ key. After revocation the old key cannot host, and a live session ends.
 ## Consent
 
 Viewing and control are asked of the person at the computer at the moment of
-use.
+use, unless that machine allows the same thing while the person is away.
 
 - Loki Desktop shows the dialogs. Deny is the default. A dialog left
   unanswered for two minutes counts as Deny.
@@ -63,17 +71,36 @@ use.
   open, still for this machine, and still the same permission.
 - A banner stays visible for the whole session, with Stop.
 
+Watching a computer while the person is away stays. It is allowed only for a
+machine the person has paired, and only when the person turned on "allow
+viewing while I'm away" for that machine in the Loki web app. The machine
+shows a visible indicator for the whole unattended view. The server writes an
+audit record when that view opens and when it ends. The person can turn the
+setting off, and turning it off ends an unattended view at once.
+
+Unattended control stays off unless the person separately turns on "allow
+control while I'm away" for that same machine, in the same web app. That
+setting has its own indicator, its own audit record, and the same revocation.
+Viewing while away does not turn control on.
+
 The consenting process is Loki Desktop in the graphical session, outside any
 sandboxed agent. Sandboxed work cannot answer the dialog. In-memory consent
 is enough only while that process is the one that shows the dialog. A file
 under `~/.loki` is not a consent record, because sandboxed work can write it.
+The away settings live on the server, on the paired machine's row, and only
+the signed-in person can change them.
 
 ## Legacy screen path
 
-The JPEG path is deleted in this pull request: `/api/screen/live`,
-`/api/screen/frame`, `/api/screen/input`, and the `screen_start`,
-`screen_stop` and `screen_input` commands. `ScreenPane` uses the WebRTC
-viewer. Leaving those routes reachable would keep a second consent path.
+The old JPEG path is replaced by the new path. Watching while away stays.
+
+`/api/screen/live` and `screen_start` use the same checks as the new viewer:
+the signed-in person, a paired machine, and either a yes at the computer or
+"allow viewing while I'm away" for that machine. `/api/screen/frame`,
+`/api/screen/input` and `screen_input` are gated behind those same checks.
+Input on those routes also requires control to be allowed for that session.
+Once the new path covers a route, that route is removed. `ScreenPane` uses
+the new viewer.
 
 ## Who may open a live session
 
@@ -82,15 +109,16 @@ live session. A cookie session opened with an agent token is refused. The
 host presents the machine key and the token issued with that key. Another
 token of the same account cannot take the machine.
 
-The host takes the permission from the server. In view mode the server drops
-input and the host drops input. A browser share stays view-only. Signal types
+The host takes the permission from the server. In view mode the host opens
+no input data channel at all. A browser share stays view-only. Signal types
 are limited by role. At most 8 live sessions exist for one account. A
 `remote_start` older than two minutes is refused, and remote commands are not
 retried.
 
 Control does not ask for the shell PIN. The person at the computer has
-already said yes in the dialog, and the banner stays visible. The shell PIN
-stays the gate for a plain shell.
+already said yes in the dialog, or has turned on control while away for that
+machine, and the indicator stays visible. The shell PIN stays the gate for a
+plain shell.
 
 ## Expiry and revocation
 
@@ -99,16 +127,18 @@ drops, no viewer heartbeat arrives for 45 seconds, or two hours have passed.
 If the host cannot reach the server, it stops capture after 45 seconds
 without a successful heartbeat. A refused heartbeat stops it at once.
 
-Sign-out, token revocation, and removing the machine end a live session on
-that machine. The server refuses further signals, and the host stops when its
-next heartbeat is refused or cannot be sent.
+Sign-out, token revocation, removing the machine, and turning off the away
+setting for that permission end a live session on that machine. The server
+refuses further signals, and the host stops when its next heartbeat is
+refused or cannot be sent.
 
 ## Logs
 
 Logs and error messages contain no frames, typed input, keys, pairing codes,
 machine keys or tokens. Opening a session writes an audit record: who opened
-which machine, when, and with which permission. The record does not include
-screen content.
+which machine, when, and with which permission. An unattended view or an
+unattended control writes the same kind of record, including that the person
+was away. The record does not include screen content.
 
 ## Tlonix
 
@@ -145,7 +175,12 @@ The walk then checks: the desktop shows a pairing code; a person approves it;
 viewing asks on the laptop; control asks separately; the banner stays
 visible; Stop ends the session; a refused control leaves watching on; a
 `ck_*` token cannot open or host; an idle session expires; revoking the token
-ends the session.
+ends the session; an older client that claims without asking to pair gets no
+key and no machine row; viewing while away works only after the person turns
+that setting on for the paired machine, shows the indicator, and stops when
+the setting is turned off; control while away stays off until it is turned on
+separately; re-pairing a chosen machine keeps its id, name, shares and
+listings; a view session opens no input channel.
 
 ## Rollback
 
