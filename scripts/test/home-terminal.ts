@@ -13,6 +13,7 @@ import {
   HOME_MUX_SESSION,
   HOME_SEALED_LINE,
   HOME_TAB,
+  existingZellijCommand,
   homeAttachCommand,
   homeCommandRefusal,
   homeLaunchCommand,
@@ -103,6 +104,17 @@ check("the attach command is the one the owner types, or absent when it would no
   assert.equal(homeAttachCommand("none", "ubuntu", "bitbaum"), null);
   assert.equal(homeAttachCommand("zellij", "ubuntu; rm -rf ~", "bitbaum"), null);
   assert.equal(homeAttachCommand("zellij", "ubuntu", "host name"), null);
+});
+
+check("an explicitly configured Zellij session attaches by name", () => {
+  assert.equal(existingZellijCommand("heidi-dev"), "exec zellij attach 'heidi-dev'");
+  assert.equal(
+    homeAttachCommand("zellij", "ubuntu", "bitbaum", "heidi-dev"),
+    "ssh ubuntu@bitbaum -t zellij attach heidi-dev",
+  );
+  for (const name of ["", "--create", "one;two", "two words", "line\nbreak"]) {
+    assert.throws(() => existingZellijCommand(name), /LOKI_HOME_ZELLIJ_SESSION/);
+  }
 });
 
 check("what the builder answered is read back strictly", () => {

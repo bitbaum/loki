@@ -299,3 +299,17 @@ Decisions made while building:
 - **node-pty loads when a terminal opens**, not at import, so tests that only
   import the runner's modules run in a lane's sandbox.
 
+
+
+### Attach a terminal session you started yourself
+
+On an unsealed builder, set `LOKI_HOME_ZELLIJ_SESSION` in the builder service
+environment to the exact name of a running Zellij session, such as
+`heidi-dev`, and restart the builder. Start that session in your terminal
+emulator under the same OS account and Zellij socket directory as the builder.
+Open Terminal in Loki on that builder to join the same Zellij session. Kitty
+and Loki are two clients of it. Closing Loki leaves the original session running.
+
+If the named session is unavailable, Loki reports the error. With the setting
+unset, Terminal opens the usual Loki home session. Sealed builders continue to
+open their isolated home terminal.
