@@ -18,7 +18,10 @@ export function MachineAway({ machineId }: { machineId: string }) {
       permission,
       on,
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { error?: string; waiting?: boolean } | null;
+    const body = (await res?.json().catch(() => null)) as {
+      error?: string;
+      waiting?: boolean;
+    } | null;
     setBusy(false);
     if (!res?.ok) {
       setSaid(body?.error ?? "That did not work.");
@@ -37,13 +40,28 @@ export function MachineAway({ machineId }: { machineId: string }) {
         Watching or controlling while you are away needs a fresh sign-in and a yes on this computer.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="ui-btn-secondary min-h-11" disabled={busy} onClick={() => void ask("view", true)}>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          disabled={busy}
+          onClick={() => void ask("view", true)}
+        >
           Allow viewing while I am away
         </button>
-        <button type="button" className="ui-btn-secondary min-h-11" disabled={busy} onClick={() => void ask("control", true)}>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          disabled={busy}
+          onClick={() => void ask("control", true)}
+        >
           Allow control while I am away
         </button>
-        <button type="button" className="ui-btn-ghost min-h-11" disabled={busy} onClick={() => void ask("view", false)}>
+        <button
+          type="button"
+          className="ui-btn-ghost min-h-11"
+          disabled={busy}
+          onClick={() => void ask("view", false)}
+        >
           Turn away access off
         </button>
       </div>

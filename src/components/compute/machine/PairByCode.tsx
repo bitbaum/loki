@@ -36,7 +36,9 @@ export function PairByCode({ autoFocus = false }: { autoFocus?: boolean }) {
     setBusy(false);
     if (res?.ok && body) {
       if (!body.added) {
-        const list = await fetch("/api/machines").then((r) => r.json()).catch(() => null);
+        const list = await fetch("/api/machines")
+          .then((r) => r.json())
+          .catch(() => null);
         const cards = [list?.computer, list?.loki, ...(list?.others ?? [])].filter(
           (m: { computer?: string; name?: string } | null) => m?.computer,
         ) as { computer: string; name: string }[];

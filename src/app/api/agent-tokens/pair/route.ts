@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
   if (!code || !found) return jsonError(UNKNOWN, 404);
   if (body.yes) {
     try {
-      if (!(await approvePairing(code, userId, body.replaceMachineId))) return jsonError(UNKNOWN, 404);
+      if (!(await approvePairing(code, userId, body.replaceMachineId)))
+        return jsonError(UNKNOWN, 404);
     } catch (e) {
       if (e instanceof DemoBlockedError) return jsonError(e.message, 403);
       throw e;

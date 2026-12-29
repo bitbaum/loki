@@ -37,7 +37,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       .set(
         body.permission === "control"
           ? { allowControlAway: false, awayAsk: null, awayAskExpiresAt: null }
-          : { allowViewAway: false, allowControlAway: false, awayAsk: null, awayAskExpiresAt: null },
+          : {
+              allowViewAway: false,
+              allowControlAway: false,
+              awayAsk: null,
+              awayAskExpiresAt: null,
+            },
       )
       .where(and(eq(machines.userId, userId), eq(machines.machineId, machineId)));
     stopRemoteSessionsForMachine(userId, machineId);

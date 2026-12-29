@@ -23,8 +23,7 @@ export async function POST(req: NextRequest) {
     rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
       ? rawMachine
       : undefined;
-  if (!machineId)
-    return NextResponse.json({ error: "Name the paired computer." }, { status: 400 });
+  if (!machineId) return NextResponse.json({ error: "Name the paired computer." }, { status: 400 });
   const row = await getOwnMachine(userId, machineId);
   if (!row?.hostKeyHash)
     return NextResponse.json({ error: "That computer is not paired." }, { status: 403 });
