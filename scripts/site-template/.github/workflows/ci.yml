@@ -76,6 +76,22 @@ jobs:
       - name: Verify
         run: pnpm run verify
 
+      - name: Check out the shared language audit
+        uses: actions/checkout@v7
+        with:
+          repository: bitbaum/kits
+          ref: 789ad5077a23b1cc27b8136e3d5e6ee651e99637
+          sparse-checkout: packages/langkit/src
+          path: .ci-langkit
+          persist-credentials: false
+
+      - name: Check rendered homepage in every language
+        env:
+          LANGKIT_RENDERED_SOURCE: ${{ github.workspace }}/.ci-langkit/packages/langkit/src/rendered.ts
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          bash scripts/check-rendered-language.sh
+
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
