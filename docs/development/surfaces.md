@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: Setting a first password needs a fresh sign-in, the same as away viewing.
+last_modified_summary: Adding a passkey and changing the email need the Loki fresh-auth stamp.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

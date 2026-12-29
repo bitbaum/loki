@@ -15,7 +15,13 @@ export async function sessionKeyFromHeaders(
   const shared = await sharedAuth.sessionFor(headers);
   if (!shared?.user.id || !shared.session.id) return null;
   const { tokenSessionState } = await import("@/db/queries/token-sessions");
-  const token = await tokenSessionState(shared.session.id).catch(() => null);
+  let token: { live: boolean } | null;
+  try {
+    token = await tokenSessionState(shared.session.id);
+  } catch {
+    // A lookup that failed cannot prove this is a person. Refuse the session.
+    return null;
+  }
   if (token) return null;
   return { userId: shared.user.id, sessionKey: `accountkit:${shared.session.id}` };
 }

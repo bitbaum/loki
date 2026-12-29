@@ -194,6 +194,24 @@ async function main() {
       assert.equal(await freshAuthAt(userId, `accountkit:${windowSession.session.id}`), null);
     });
 
+    await check(
+      "a stale session plus a handoff cannot add a passkey, change the email, or gain a stamp",
+      async () => {
+        const windowSession = await sessionOf();
+        assert.ok(windowSession?.session.id, "the handoff session is still open");
+        await db.delete(freshAuth).where(eq(freshAuth.userId, userId));
+        const passkey = await sharedAuth.GET(
+          new Request(`${SITE}/api/auth/passkey/generate-register-options`, {
+            headers: { origin: SITE, cookie },
+          }),
+        );
+        assert.equal(passkey.status, 403, await passkey.clone().text());
+        const emailChange = await post("/change-email", { newEmail: "hooks-next@example.test" });
+        assert.equal(emailChange.status, 403, await emailChange.clone().text());
+        assert.equal(await freshAuthAt(userId, `accountkit:${windowSession.session.id}`), null);
+      },
+    );
+
     await check("a stale session cannot link an OAuth provider", async () => {
       const current = await sessionOf();
       assert.ok(current?.session.id);

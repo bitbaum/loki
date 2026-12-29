@@ -25,8 +25,11 @@ import { signupsOpen } from "../signup-gate";
 import { ensureLokiUser, hasLokiUser } from "./accounts";
 import { isFreshOrphan, signupsPausedApiError } from "./signup-gate-plugin";
 
-/** A callback that finishes while a session is already open is a link, not a sign-in. */
-const linking = new WeakSet<object>();
+/** Adding a passkey is a new way into the account, so it needs the Loki stamp. */
+const PASSKEY_REGISTER = new Set([
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+]);
 
 export function lokiSignInHook(): BetterAuthPlugin {
   return {
@@ -34,7 +37,7 @@ export function lokiSignInHook(): BetterAuthPlugin {
     hooks: {
       before: [
         {
-          matcher: (ctx) => ctx.path === "/link-social",
+          matcher: (ctx) => ctx.path === "/link-social" || PASSKEY_REGISTER.has(ctx.path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {
             const current = await getSessionFromCtx(ctx).catch(() => null);
             if (!current?.user.id || !current.session.id) {
@@ -46,16 +49,12 @@ export function lokiSignInHook(): BetterAuthPlugin {
             );
             if (!fresh) {
               throw new APIError("FORBIDDEN", {
-                message: "Sign in again, then connect that account.",
+                message:
+                  ctx.path === "/link-social"
+                    ? "Sign in again, then connect that account."
+                    : "Sign in again, then add a passkey.",
               });
             }
-          }),
-        },
-        {
-          matcher: (ctx) => Boolean(ctx.path?.startsWith("/callback/")),
-          handler: createAuthMiddleware(async (ctx) => {
-            const current = await getSessionFromCtx(ctx).catch(() => null);
-            if (current?.session.id) linking.add(ctx);
           }),
         },
         {
@@ -112,10 +111,8 @@ export function lokiSignInHook(): BetterAuthPlugin {
               console.error(`[auth] Loki sign-in hook failed: ${(error as Error).name}`);
             }
             try {
-              if (!linking.has(ctx)) {
-                const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
-                await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
-              }
+              const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
+              await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
             } catch (error) {
               console.error(
                 `[auth] fresh authentication was not recorded: ${(error as Error).name}`,

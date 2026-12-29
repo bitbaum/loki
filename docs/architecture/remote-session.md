@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Setting a first password and linking a provider need a fresh sign-in. An email code stamps. The laptop walk seeds a person and can run AccountKit.
+last_modified_summary: Adding a passkey and changing the email need the Loki stamp. A handoff session does not count as fresh. The laptop walk uses its own Postgres and treats a local health 503 as ready.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -77,9 +77,11 @@ needs both a local dialog on that paired machine and a fresh authentication
 recorded on the server for that session. Only a real interactive sign-in
 stamps it: credentials, OAuth, a magic link, an email code, or a passkey,
 completed in that request. A desktop-window handoff does not stamp. Setting
-a first password, and linking an OAuth provider, need a stamp that is
-already fresh, and neither one writes a new stamp. A password check on the same session stamps it
-again, and that check uses AccountKit's own verifier, so an old password
+a first password, linking an OAuth provider, adding a passkey, and changing
+the email need a stamp that is already fresh, and none of them writes a new
+stamp. A handoff session is new, so AccountKit's session age would call it
+fresh; the stamp is what those actions check. A password check on the same
+session stamps it again, and that check uses AccountKit's own verifier, so an old password
 fails after a reset. A person with no password signs in again, or uses a
 passkey if they have one. Sign-out clears the stamp on the server. A time
 sent by the browser is ignored. This holds for an Auth.js session and for an
@@ -175,9 +177,9 @@ The script:
    directory.
 2. Quits a running `loki-desktop` of this user, because a second start can
    stop the installed app even with another home.
-3. Creates database `loki_remote_test`, creates the pgvector extension, and applies this commit's schema.
+3. Checks for Node, pnpm, and Postgres with pgvector, and names anything missing. On NixOS or Tlonix it offers to run inside `nix shell nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ]) nixpkgs#nodejs_22 nixpkgs#pnpm`. It starts its own Postgres in the throwaway home, on a port other than 5432, creates `loki_remote_test`, creates the pgvector extension, and applies this commit's schema. It does not use the system Postgres.
 4. Sets a local `AUTH_SECRET`, `AUTH_TRUST_HOST`, `AUTH_RUNTIME=accountkit`, and seeds a test person with an email and password.
-5. Builds the Nix desktop package when Nix is there, so Wayland control has PyGObject and xdotool. Otherwise it builds the Electron app and refuses to start without those programs. Then it starts the server bound to `127.0.0.1:3010`.
+5. Builds the Nix desktop package when Nix is there, so Wayland control has PyGObject and xdotool. Otherwise it builds the Electron app and refuses to start without those programs. Then it starts the server bound to `127.0.0.1:3010`. The server is ready when `/api/health` answers as Loki, including the local 503 that a production start returns when mail or the public URL is unset.
 6. Starts the built desktop against that URL, with the throwaway home.
 7. Uses a separate browser profile for the approval page.
 
@@ -196,7 +198,7 @@ opens no input channel.
 ## Rollback
 
 The same script stops the desktop and the test server first, restores the
-previous `HOME`, removes the throwaway home only when its name starts with
-`/tmp/loki-remote-home.`, removes `/tmp/fc-cmd-*` files created by the test,
-and drops `loki_remote_test`. The real home, the installed Loki Desktop, and
-any production token stay unchanged.
+previous `HOME`, stops the throwaway Postgres, removes the throwaway home
+only when its name starts with `/tmp/loki-remote-home.`, and removes
+`/tmp/fc-cmd-*` files created by the test. The real home, the system
+Postgres, the installed Loki Desktop, and any production token stay unchanged.

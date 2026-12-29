@@ -1,22 +1,93 @@
 #!/usr/bin/env bash
 # Laptop walk for remote view and control. Throwaway home, localhost server,
-# its own database. Never a production token. Rollback is the last step.
+# its own Postgres. Never a production token. Rollback is the last step.
 #
 # AccountKit can run on this walk: the server starts with AUTH_RUNTIME=accountkit
 # against loki_remote_test. The AccountKit stamp, re-auth, and sign-out paths
 # are also covered by scripts/test/fresh-auth-hooks.ts and
 # scripts/test/fresh-auth-reauth.ts.
+#
+# /api/health answers 503 on this local production start when mail or the
+# public URL is unset (src/lib/env.ts). The walk treats that Loki body as
+# ready: the server answered.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REAL_HOME="${HOME}"
+
+NIX_SHELL_CMD='nix shell nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ]) nixpkgs#nodejs_22 nixpkgs#pnpm'
+
+on_nixos() {
+  [[ -f /etc/os-release ]] || return 1
+  grep -Eq '^(ID|ID_LIKE)=.*(nixos|tlonix)' /etc/os-release
+}
+
+# Debian and Ubuntu keep initdb off the default PATH.
+if ! command -v initdb >/dev/null 2>&1; then
+  for bindir in /usr/lib/postgresql/*/bin; do
+    if [[ -x "$bindir/initdb" ]]; then
+      PATH="$bindir:$PATH"
+      break
+    fi
+  done
+fi
+
+missing_tools() {
+  local missing=()
+  command -v node >/dev/null 2>&1 || missing+=("Node")
+  command -v pnpm >/dev/null 2>&1 || missing+=("pnpm")
+  command -v psql >/dev/null 2>&1 || missing+=("psql (Postgres)")
+  command -v initdb >/dev/null 2>&1 || missing+=("initdb (Postgres)")
+  command -v pg_ctl >/dev/null 2>&1 || missing+=("pg_ctl (Postgres)")
+  if command -v pg_config >/dev/null 2>&1; then
+    local shared
+    shared="$(pg_config --sharedir 2>/dev/null || true)"
+    if [[ -z "$shared" || ! -f "$shared/extension/vector.control" ]]; then
+      missing+=("pgvector (Postgres extension vector)")
+    fi
+  else
+    missing+=("pgvector (Postgres extension vector)")
+  fi
+  if ((${#missing[@]})); then
+    printf '%s\n' "${missing[@]}"
+    return 1
+  fi
+  return 0
+}
+
+if [[ "${LOKI_REMOTE_LAPTOP:-}" != "1" ]]; then
+  echo "Set LOKI_REMOTE_LAPTOP=1 to run the laptop walk."
+  exit 1
+fi
+
+if ! missing_report="$(missing_tools)"; then
+  echo "This walk cannot start. Missing:"
+  echo "$missing_report" | sed 's/^/  - /'
+  if on_nixos && command -v nix >/dev/null 2>&1 && [[ "${LOKI_REMOTE_NIX_SHELL:-}" != "1" ]]; then
+    echo "On NixOS or Tlonix, run it inside:"
+    echo "  $NIX_SHELL_CMD --command bash scripts/test-remote-laptop.sh"
+    if [[ -t 0 ]]; then
+      printf 'Start that shell now? [y/N] '
+      read -r answer
+      if [[ "$answer" == "y" || "$answer" == "Y" ]]; then
+        exec env LOKI_REMOTE_LAPTOP=1 LOKI_REMOTE_NIX_SHELL=1 \
+          nix shell "nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ])" \
+          nixpkgs#nodejs_22 nixpkgs#pnpm \
+          --command bash "$ROOT/scripts/test-remote-laptop.sh"
+      fi
+    fi
+  fi
+  exit 1
+fi
+
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 WORK="$(mktemp -d /tmp/loki-remote-src.XXXXXX)"
 TEST_HOME="$(mktemp -d /tmp/loki-remote-home.XXXXXX)"
 DB_NAME="loki_remote_test"
 SERVER_PID=""
 DESKTOP_PID=""
-CREATED_DB=0
+PG_STARTED=0
+PG_PORT=""
 FC_BEFORE="$(mktemp)"
 find /tmp -maxdepth 1 -name 'fc-cmd-*' -print 2>/dev/null | sort > "$FC_BEFORE" || true
 
@@ -31,6 +102,9 @@ stop_group() {
 rollback() {
   stop_group "$DESKTOP_PID"
   stop_group "$SERVER_PID"
+  if [[ "$PG_STARTED" == 1 && -d "$TEST_HOME/pgdata" ]]; then
+    pg_ctl -D "$TEST_HOME/pgdata" -m fast stop >/dev/null 2>&1 || true
+  fi
   export HOME="$REAL_HOME"
   case "$TEST_HOME" in
     /tmp/loki-remote-home.*) rm -rf "$TEST_HOME" ;;
@@ -41,19 +115,11 @@ rollback() {
     done
     rm -f "$FC_BEFORE"
   fi
-  if [[ "$CREATED_DB" == 1 ]] && command -v dropdb >/dev/null 2>&1; then
-    dropdb --if-exists "$DB_NAME" >/dev/null 2>&1 || true
-  fi
   if [[ "$WORK" == /tmp/loki-remote-src.* ]]; then
     git -C "$ROOT" worktree remove --force "$WORK" >/dev/null 2>&1 || rm -rf "$WORK"
   fi
 }
 trap rollback EXIT
-
-if [[ "${LOKI_REMOTE_LAPTOP:-}" != "1" ]]; then
-  echo "Set LOKI_REMOTE_LAPTOP=1 to run the laptop walk."
-  exit 1
-fi
 
 if pgrep -u "$(id -u)" -x loki-desktop >/dev/null || pgrep -u "$(id -u)" -x loki-desktop-bin >/dev/null; then
   echo "Quit Loki Desktop first. This walk does not stop it."
@@ -73,38 +139,30 @@ case "$LOKI_WEB_URL" in
   *) echo "LOKI_WEB_URL must be localhost."; exit 1 ;;
 esac
 
-# Only the database this script creates. Any other name is refused before the schema push.
-DB_URL="${TEST_DATABASE_URL:-postgresql://127.0.0.1:5432/${DB_NAME}}"
-db_parts="$(python3 - "$DB_URL" <<'PY'
-import sys
-from urllib.parse import urlparse
-parsed = urlparse(sys.argv[1])
-print((parsed.hostname or "") + " " + (parsed.path or "").lstrip("/"))
+# Throwaway Postgres under the throwaway home, on a port that is not 5432.
+# The system Postgres is left alone.
+PGDATA="$TEST_HOME/pgdata"
+PG_PORT="$(python3 - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+port = s.getsockname()[1]
+s.close()
+print(port if port != 5432 else 5433)
 PY
 )"
-db_host="${db_parts%% *}"
-db_path="${db_parts#* }"
-case "$db_host" in
-  127.0.0.1|localhost|::1) ;;
-  *) echo "TEST_DATABASE_URL must be localhost."; exit 1 ;;
-esac
-if [[ "$db_path" != "$DB_NAME" ]]; then
-  echo "TEST_DATABASE_URL must name loki_remote_test."
+if [[ "$PG_PORT" == "5432" ]]; then
+  echo "The throwaway Postgres must not use port 5432."
   exit 1
 fi
+initdb -D "$PGDATA" --auth-local=trust --auth-host=trust >/dev/null
+pg_ctl -D "$PGDATA" -l "$TEST_HOME/pg.log" -o "-p $PG_PORT -k $TEST_HOME -h 127.0.0.1" -w start >/dev/null
+PG_STARTED=1
 
-if command -v psql >/dev/null 2>&1 && psql -d postgres -Atqc "select 1 from pg_database where datname='${DB_NAME}'" | grep -qx 1; then
-  echo "loki_remote_test already exists. Drop it or use a machine where this walk can create it."
-  exit 1
-fi
-createdb "$DB_NAME"
-CREATED_DB=1
-if ! command -v psql >/dev/null 2>&1; then
-  echo "This walk needs psql, so it can create the pgvector extension."
-  exit 1
-fi
-if ! psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;" >/dev/null; then
-  echo "This walk needs the pgvector extension. Install the Postgres pgvector package, then run: CREATE EXTENSION vector;"
+DB_URL="postgresql://127.0.0.1:${PG_PORT}/${DB_NAME}"
+createdb -h 127.0.0.1 -p "$PG_PORT" "$DB_NAME"
+if ! psql -h 127.0.0.1 -p "$PG_PORT" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;" >/dev/null; then
+  echo "This walk needs the pgvector extension in its own Postgres."
   exit 1
 fi
 
@@ -170,6 +228,18 @@ setsid env -i \
   ' &
 SERVER_PID=$!
 
+server_ready() {
+  local body code
+  body="$(mktemp)"
+  code="$(curl -sS -o "$body" -w '%{http_code}' "http://127.0.0.1:3010/api/health" || true)"
+  if grep -q '"app":"loki"' "$body" && { [[ "$code" == "200" ]] || [[ "$code" == "503" ]]; }; then
+    rm -f "$body"
+    return 0
+  fi
+  rm -f "$body"
+  return 1
+}
+
 # A production build and the desktop package take longer than a few minutes.
 ready=0
 for _ in $(seq 1 1200); do
@@ -177,7 +247,7 @@ for _ in $(seq 1 1200); do
     echo "The test server stopped before it was ready."
     exit 1
   fi
-  if [[ -x "$WORK/desktop-nix/bin/loki-desktop" || -x "$WORK/desktop/dist/linux-unpacked/loki-desktop" ]] && curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then
+  if [[ -x "$WORK/desktop-nix/bin/loki-desktop" || -x "$WORK/desktop/dist/linux-unpacked/loki-desktop" ]] && server_ready; then
     ready=1
     break
   fi
