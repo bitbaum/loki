@@ -12,7 +12,13 @@ import { APP_NAME, APP_URL } from "@/config/brand";
 
 type PlatformId = DesktopDownloadPlatform["id"];
 
-export function DesktopDownload({ start }: { start: { label: string; href: string } }) {
+export function DesktopDownload({
+  start,
+  version,
+}: {
+  start: { label: string; href: string };
+  version: string | null;
+}) {
   const detected = useClientPlatform();
   const [selectedPlatformId, setSelectedPlatformId] = useState<PlatformId | null>(null);
   // A handheld visitor gets the handoff panel instead of install instructions
@@ -47,6 +53,21 @@ export function DesktopDownload({ start }: { start: { label: string; href: strin
       {showInstall && (
         <section id="download">
           <h2>Download</h2>
+          {version && <p className="text-sm text-text-secondary">Loki Desktop {version}</p>}
+          {activePlatformId === "linux" && (
+            <div className="ui-public-download-command">
+              <p>
+                On Linux, paste this one line. It reads which Linux this is and installs the right
+                package.
+              </p>
+              <CopyableCommand command="curl -fsSL https://loki.orangecat.ch/install.sh | sh" />
+              <p className="text-sm text-text-secondary">
+                On NixOS you can also run{" "}
+                <code>nix profile install github:bitbaum/loki#desktop</code>. On Tlonix, keep the
+                agent that is already there (<code>tlonix.loki</code>). Do not install a second one.
+              </p>
+            </div>
+          )}
           <div className="ui-dl" data-wide>
             <div className="ui-dl-systems" role="group" aria-label="Which computer it is for">
               {platforms.map((p) => (
@@ -62,7 +83,16 @@ export function DesktopDownload({ start }: { start: { label: string; href: strin
                 </button>
               ))}
             </div>
-            {active.status === "ready" ? (
+            {active.id === "linux" ? (
+              <details className="ui-public-download-panel">
+                <summary>Other ways</summary>
+                {active.status === "ready" ? (
+                  <ReadyPlatformPanel platform={active} />
+                ) : (
+                  <ComingSoonPanel platform={active} />
+                )}
+              </details>
+            ) : active.status === "ready" ? (
               <ReadyPlatformPanel platform={active} />
             ) : (
               <ComingSoonPanel platform={active} />

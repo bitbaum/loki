@@ -1,5 +1,14 @@
 # Loki Desktop
 
+created_date: 2026-04-05
+last_modified_date: 2026-12-29
+last_modified_summary: Linux install is one line. NixOS builds Loki Desktop as a packaged app. Tlonix keeps tlonix.loki and does not start a second agent.
+
+Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
+Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
+The NixOS module `programs.loki-desktop` installs the package. When `loki-agent`
+is already a user service, the module does not start Loki Desktop.
+
 This is the native desktop application — the **local runtime** for Loki
 on the user's own machine. It is optional: cloud is
 the default builder, and a project runs here only when its stored routing
