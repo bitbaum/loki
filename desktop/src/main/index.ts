@@ -643,6 +643,10 @@ function createWindow(): void {
   })
 
   ipcHandle('load-token', async () => loadToken())
+  ipcHandle('save-machine-key', async (_event, id: string, key: string) => {
+    const { rememberPairedIdentity } = await import('./machine-id')
+    rememberPairedIdentity(id, key)
+  })
 
   // Used by the in-window auto-mint flow (and Settings UI) when the user
   // wants to disconnect this machine from the control plane without quitting
@@ -1088,7 +1092,9 @@ function terminateStaleRunnerInstances(): void {
   } catch { /* pgrep unavailable */ }
 }
 
-const gotLock = app.requestSingleInstanceLock()
+// The helper must not take the app lock: opening Loki Desktop while the
+// helper runs would otherwise land inside the helper and show no window.
+const gotLock = SCREEN_HELPER || app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
   process.exit(0)
@@ -1264,13 +1270,15 @@ app.whenReady().then(async () => {
   // together are what make "Loki Desktop online" reliable across sleep cycles.
   powerMonitor.on('resume', () => {
     console.log('[desktop] system resumed — forcing poller + bridge reconnect')
-    restartPoller()
-    restartPusher()
-    restartCalendarDrain()
+    if (!otherAgentRunning()) {
+      restartPoller()
+      restartPusher()
+      restartCalendarDrain()
+    }
   })
   powerMonitor.on('unlock-screen', () => {
     console.log('[desktop] screen unlocked — refreshing poller + bridge')
-    restartPoller()
+    if (!otherAgentRunning()) restartPoller()
   })
 
   // Updates (app-update.ts). Not in development, where there is nothing to replace.

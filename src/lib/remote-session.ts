@@ -294,7 +294,7 @@ export const REMOTE_COPY = {
   consent:
     "On that computer, turn on “Show this screen in Loki” in Loki Desktop’s tray. Only that computer can say yes.",
   controlOff:
-    "Watching is on. To click and type, turn on “Let Loki take over” in the tray on that computer.",
+    "Watching is on. Keyboard and mouse need a yes on that computer for this session. On macOS and Windows, control is not supported yet.",
   noDirectPath:
     "This phone or network could not open a direct path to that computer. Try the same Wi‑Fi, or watch from a computer on that network. Loki does not run a paid relay.",
 } as const;

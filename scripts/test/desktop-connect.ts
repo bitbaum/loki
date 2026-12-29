@@ -56,7 +56,12 @@ async function main() {
     fetcher: (async (url: URL, init: RequestInit) => {
       assert.equal(String(url), `${BASE}/api/agent/pair/desktop`);
       sent.push(JSON.parse(String(init.body)));
-      return Response.json({ token: "ck_x", window: "win_x" });
+      return Response.json({
+        token: "ck_x",
+        window: "win_x",
+        machineId: "11111111-1111-4111-8111-111111111111",
+        machineKey: `mk_${"ab".repeat(32)}`,
+      });
     }) as unknown as typeof fetch,
     open: async (url) => {
       const ask = read(url);
@@ -71,7 +76,13 @@ async function main() {
       assert.equal(back.headers.get("location"), `${BASE}/add-computer?done=1`);
     },
   });
-  assert.deepEqual(answer, { ok: true, token: "ck_x", window: "win_x" });
+  assert.deepEqual(answer, {
+    ok: true,
+    token: "ck_x",
+    window: "win_x",
+    machineId: "11111111-1111-4111-8111-111111111111",
+    machineKey: `mk_${"ab".repeat(32)}`,
+  });
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.grant, grant);
   assert.equal(challengeOf(sent[0]!.verifier), challenge, "the secret behind the page's hash");

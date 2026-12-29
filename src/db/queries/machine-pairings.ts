@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { agentTokens, machinePairings } from "@/db/schema";
 import { getOwnerOrgId } from "@/db/queries/orgs";
 import { generateToken } from "@/db/queries/agent-tokens";
-import { rememberPairedMachine } from "@/db/queries/machines";
+import { getOwnMachine, rememberPairedMachine } from "@/db/queries/machines";
 import { requireNotDemo } from "@/lib/demo-guard";
 import { DAY_MS } from "@/lib/constants/time";
 import { randomUUID } from "node:crypto";
@@ -48,6 +48,40 @@ async function tokenFor(
     id: agentTokens.id,
   });
   return { token, tokenId: row!.id };
+}
+
+/**
+ * A computer already on the account gets a key after its person said yes
+ * there. The id it already uses is kept, so the row is the same machine.
+ */
+export async function issueKeyForExistingMachine(input: {
+  userId: string;
+  machineId: string;
+  tokenId: string;
+  name: string;
+}): Promise<{ machineId: string; machineKey: string } | { error: string }> {
+  const existing = await getOwnMachine(input.userId, input.machineId);
+  if (existing?.hostKeyHash) return { error: "This computer already has a key." };
+  return bindMachineKey(input);
+}
+
+/** A new key for this machine, bound to this token. Auto-mint uses this after a revoke. */
+export async function bindMachineKey(input: {
+  userId: string;
+  machineId: string;
+  tokenId: string;
+  name: string;
+}): Promise<{ machineId: string; machineKey: string }> {
+  const existing = await getOwnMachine(input.userId, input.machineId);
+  const machineKey = newMachineKey();
+  await rememberPairedMachine({
+    userId: input.userId,
+    machineId: input.machineId,
+    hostKeyHash: pairingHash(machineKey),
+    hostTokenId: input.tokenId,
+    name: existing?.name || input.name,
+  });
+  return { machineId: input.machineId, machineKey };
 }
 
 /** Server-issued id and key, once, after the person said yes. */
@@ -125,27 +159,35 @@ export async function claimPairing(
   | { state: "added"; token: string; machineId: string; machineKey: string }
 > {
   const hash = pairingHash(secret);
-  return db.transaction(async (tx) => {
-    const [taken] = await tx
-      .update(machinePairings)
-      .set({ claimedAt: new Date() })
-      .where(and(eq(machinePairings.secretHash, hash), ready()))
-      .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
-    if (taken?.userId) {
-      const issued = await tokenFor(tx, taken.userId, taken.name);
-      return { state: "added" as const, token: issued.token, tokenId: issued.tokenId, userId: taken.userId, name: taken.name };
-    }
-    const [open] = await tx
-      .select({ id: machinePairings.id })
-      .from(machinePairings)
-      .where(and(eq(machinePairings.secretHash, hash), waiting()))
-      .limit(1);
-    return { state: open ? ("waiting" as const) : ("over" as const) };
-  }).then(async (claimed) => {
-    if (claimed.state !== "added") return claimed;
-    const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
-    return { state: "added" as const, token: claimed.token, ...machine };
-  });
+  return db
+    .transaction(async (tx) => {
+      const [taken] = await tx
+        .update(machinePairings)
+        .set({ claimedAt: new Date() })
+        .where(and(eq(machinePairings.secretHash, hash), ready()))
+        .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
+      if (taken?.userId) {
+        const issued = await tokenFor(tx, taken.userId, taken.name);
+        return {
+          state: "added" as const,
+          token: issued.token,
+          tokenId: issued.tokenId,
+          userId: taken.userId,
+          name: taken.name,
+        };
+      }
+      const [open] = await tx
+        .select({ id: machinePairings.id })
+        .from(machinePairings)
+        .where(and(eq(machinePairings.secretHash, hash), waiting()))
+        .limit(1);
+      return { state: open ? ("waiting" as const) : ("over" as const) };
+    })
+    .then(async (claimed) => {
+      if (claimed.state !== "added") return claimed;
+      const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+      return { state: "added" as const, token: claimed.token, ...machine };
+    });
 }
 
 /**
@@ -182,36 +224,44 @@ export async function claimDesktop(
   verifier: string,
 ): Promise<{ token: string; window: string; machineId: string; machineKey: string } | null> {
   if (!DESKTOP_GRANT_RE.test(grant)) return null;
-  return db.transaction(async (tx) => {
-    const [taken] = await tx
-      .update(machinePairings)
-      .set({ claimedAt: new Date() })
-      .where(
-        and(
-          eq(machinePairings.codeHash, pairingHash(grant)),
-          eq(machinePairings.secretHash, pairingHash(verifier)),
-          ready(),
-        ),
-      )
-      .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
-    if (!taken?.userId) return null;
-    const issued = await tokenFor(tx, taken.userId, taken.name);
-    // The window's code is one more thing collected once, by the same rules.
-    const window = newWindowCode();
-    await tx.insert(machinePairings).values({
-      codeHash: pairingHash(window),
-      secretHash: pairingHash(newPairingSecret()),
-      machineName: taken.name,
-      userId: taken.userId,
-      approvedAt: new Date(),
-      expiresAt: new Date(Date.now() + DESKTOP_GRANT_MS),
+  return db
+    .transaction(async (tx) => {
+      const [taken] = await tx
+        .update(machinePairings)
+        .set({ claimedAt: new Date() })
+        .where(
+          and(
+            eq(machinePairings.codeHash, pairingHash(grant)),
+            eq(machinePairings.secretHash, pairingHash(verifier)),
+            ready(),
+          ),
+        )
+        .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
+      if (!taken?.userId) return null;
+      const issued = await tokenFor(tx, taken.userId, taken.name);
+      // The window's code is one more thing collected once, by the same rules.
+      const window = newWindowCode();
+      await tx.insert(machinePairings).values({
+        codeHash: pairingHash(window),
+        secretHash: pairingHash(newPairingSecret()),
+        machineName: taken.name,
+        userId: taken.userId,
+        approvedAt: new Date(),
+        expiresAt: new Date(Date.now() + DESKTOP_GRANT_MS),
+      });
+      return {
+        token: issued.token,
+        tokenId: issued.tokenId,
+        window,
+        userId: taken.userId,
+        name: taken.name,
+      };
+    })
+    .then(async (claimed) => {
+      if (!claimed) return null;
+      const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+      return { token: claimed.token, window: claimed.window, ...machine };
     });
-    return { token: issued.token, tokenId: issued.tokenId, window, userId: taken.userId, name: taken.name };
-  }).then(async (claimed) => {
-    if (!claimed) return null;
-    const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
-    return { token: claimed.token, window: claimed.window, ...machine };
-  });
 }
 
 /** Whose window this code signs in; it works once. */

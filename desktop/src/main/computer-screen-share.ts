@@ -32,21 +32,26 @@ const SETTINGS_FILE = join(homedir(), '.loki', 'screen-share.json')
 /** An unchanged screen is still sent this often, so a viewer knows it is live. */
 const HEARTBEAT_MS = 10_000
 
+/** Control lasts for this process only. It is never read back from disk. */
+let liveControl = false
+
 export function readScreenShareSettings(): ScreenShareSettings {
   try {
     const raw = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8')) as Partial<ScreenShareSettings>
     const show = raw.show === true
-    return { show, control: show && raw.control === true }
+    return { show, control: show && liveControl }
   } catch {
     return { show: false, control: false }
   }
 }
 
-/** Written by the tray only: the person at this computer. */
+/** Written by the tray only: the person at this computer. Control is not stored. */
 export function writeScreenShareSettings(next: ScreenShareSettings): void {
+  liveControl = next.show && next.control
   mkdirSync(join(homedir(), '.loki'), { recursive: true })
-  const settings = { show: next.show, control: next.show && next.control }
-  writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 })
+  writeFileSync(SETTINGS_FILE, JSON.stringify({ show: next.show, control: false }, null, 2) + '\n', {
+    mode: 0o600,
+  })
 }
 
 type Loop = { timer: ReturnType<typeof setInterval>; base: string; token: string }

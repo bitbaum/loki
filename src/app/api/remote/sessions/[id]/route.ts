@@ -5,7 +5,11 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
-import { iceServersFromEnv, remoteSessionExpired, REMOTE_START_MAX_AGE_MS } from "@/lib/remote-session";
+import {
+  iceServersFromEnv,
+  remoteSessionExpired,
+  REMOTE_START_MAX_AGE_MS,
+} from "@/lib/remote-session";
 import {
   beatRemoteSession,
   bindHostToken,

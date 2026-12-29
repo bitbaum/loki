@@ -103,6 +103,17 @@ async function collect(call: typeof fetch, base: string, grant: string, verifier
         machineId: body.machineId,
         machineKey: body.machineKey,
       }
+    // A laptop walk against a preview of this change sets LOKI_WEB_URL.
+    // Production pairing is not required for that walk. An older server that
+    // does not issue a key can still sign the computer in; Control waits.
+    if (res.ok && body?.token && body.window && process.env.LOKI_WEB_URL)
+      return {
+        ok: true,
+        token: body.token,
+        window: body.window,
+        machineId: body.machineId ?? '',
+        machineKey: body.machineKey ?? '',
+      }
     return { ok: false, error: body?.error ?? 'Loki did not answer. Try again.' }
   } catch {
     return { ok: false, error: 'Loki could not be reached. Check the internet connection and try again.' }

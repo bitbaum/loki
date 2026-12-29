@@ -21,6 +21,11 @@ export function sanitizeScreenCapability(raw: unknown): ScreenCapability | undef
 
 /** The machine reported a live graphical session that can share its screen. */
 export function machineCanShareScreen(screen: ScreenCapability | undefined): boolean {
+  return screen?.graphical === true;
+}
+
+/** Keyboard and mouse need the Linux portal. macOS and Windows report portal false. */
+export function machineCanControl(screen: ScreenCapability | undefined): boolean {
   return screen?.graphical === true && screen.portal === true;
 }
 

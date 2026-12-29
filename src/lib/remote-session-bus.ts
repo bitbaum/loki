@@ -80,7 +80,10 @@ export function listRemoteSessions(ownerUserId: string): RemoteSession[] {
   return [...store.sessions.values()].filter((s) => s.ownerUserId === ownerUserId && !s.stopped);
 }
 
-export function beatRemoteSession(id: string, who: "viewer" | "host" = "viewer"): RemoteSession | null {
+export function beatRemoteSession(
+  id: string,
+  who: "viewer" | "host" = "viewer",
+): RemoteSession | null {
   const s = getRemoteSession(id);
   if (!s || s.stopped) return null;
   const now = Date.now();

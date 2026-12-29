@@ -10,11 +10,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { authorizeViewerForMachine, personActor } from "@/lib/remote-auth";
-import {
-  iceServersFromEnv,
-  REMOTE_HOST_KINDS,
-  REMOTE_PERMISSIONS,
-} from "@/lib/remote-session";
+import { iceServersFromEnv, REMOTE_HOST_KINDS, REMOTE_PERMISSIONS } from "@/lib/remote-session";
 import { createRemoteSession, listRemoteSessions } from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getOwnMachine } from "@/db/queries/machines";
@@ -57,7 +53,10 @@ export async function POST(req: NextRequest) {
     if (offer === "none") return jsonError("This machine has no screen to share.", 409);
     if (offer === "update") return jsonError("Update Loki Desktop", 409);
     if (!row.hostKeyHash)
-      return jsonError("Add this computer again so Loki can tell it from another sign-in.", 409);
+      return jsonError(
+        "On that computer, confirm Pair this machine. Loki then knows it from another sign-in.",
+        409,
+      );
   }
   if (liveSessionCount(auth.userId) >= REMOTE_SESSION_CAP)
     return jsonError("Too many live sessions. Stop one and try again.", 429);

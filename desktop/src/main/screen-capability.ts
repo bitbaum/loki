@@ -11,14 +11,23 @@ import type { ScreenCapability } from '@/lib/remote-capability'
 const FILE = join(homedir(), '.loki', 'screen-capability.json')
 const FRESH_MS = 30_000
 
-export function graphicalSession(env: NodeJS.ProcessEnv = process.env): boolean {
+export function graphicalSession(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === 'darwin' || platform === 'win32') return true
   return Boolean(env.WAYLAND_DISPLAY || env.DISPLAY)
 }
 
-export function portalPresent(): boolean {
+export function portalPresent(
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  // The desktop portal is a Linux path. macOS and Windows can show the
+  // screen; keyboard and mouse control is not supported there yet.
+  if (platform !== 'linux') return false
   const runtime = process.env.XDG_RUNTIME_DIR
   if (runtime && existsSync(join(runtime, 'bus'))) return true
-  return existsSync('/run/dbus/system_bus_socket') || graphicalSession()
+  return existsSync('/run/dbus/system_bus_socket')
 }
 
 /** The helper's last word, if it is still fresh. */
@@ -42,6 +51,9 @@ export function writeHelperCapability(cap: ScreenCapability): void {
 export function screenCapability(): ScreenCapability {
   const helper = readHelperCapability()
   if (helper) return helper
+  // A headless agent with DISPLAY set is not the screen. Only the graphical
+  // helper, or Loki Desktop itself, reports a screen.
+  if (!process.versions.electron) return { graphical: false, portal: false }
   const graphical = graphicalSession()
   return { graphical, portal: graphical && portalPresent() }
 }

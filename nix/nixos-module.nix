@@ -45,6 +45,14 @@ in
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/loki-desktop --screen-helper";
         Restart = "on-failure";
+        # Portal access needs the user bus, the home folder and the display.
+        # These options do not take those away.
+        NoNewPrivileges = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        SystemCallArchitectures = "native";
+        PrivateTmp = true;
       };
     };
     systemd.user.services.loki-desktop = lib.mkIf (cfg.autostart && !existingAgent) {
@@ -54,6 +62,12 @@ in
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/loki-desktop --background";
         Restart = "on-failure";
+        NoNewPrivileges = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        SystemCallArchitectures = "native";
+        PrivateTmp = true;
       };
     };
   };

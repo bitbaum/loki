@@ -23,7 +23,11 @@ import {
 } from "../../src/lib/remote-session-bus";
 import { setPersonActorForTests } from "../../src/lib/remote-auth";
 import { pairingHash } from "../../src/lib/machines/pairing";
-import { listenHostSignals, postHostBeat, watchHostDeadline } from "../../desktop/src/main/remote-host-link";
+import {
+  listenHostSignals,
+  postHostBeat,
+  watchHostDeadline,
+} from "../../desktop/src/main/remote-host-link";
 import { dropRemoteInput, applyRemoteInput, linuxKey } from "../../desktop/src/main/remote-input";
 import { readFileSync } from "node:fs";
 
@@ -36,7 +40,9 @@ const check = async (name: string, fn: () => void | Promise<void>) => {
 
 async function main() {
   await check("the owner signed in as a person may open a session", () => {
-    assert.deepEqual(canOpenRemoteSession({ userId: "owner", person: true }, "owner"), { ok: true });
+    assert.deepEqual(canOpenRemoteSession({ userId: "owner", person: true }, "owner"), {
+      ok: true,
+    });
   });
 
   await check("a session with no viewer heartbeat expires", () => {
@@ -101,8 +107,19 @@ async function main() {
   });
 
   await check("Stop drops input that has not been applied yet", async () => {
+    const { releaseRemoteInput } = await import("../../desktop/src/main/remote-input");
+    let applied = 0;
+    const pending = applyRemoteInput({ kind: "clipboard", text: "held" }).then(() => {
+      applied++;
+    });
     dropRemoteInput();
-    await applyRemoteInput({ kind: "key", key: "a", down: false }).catch(() => {});
+    await pending;
+    await releaseRemoteInput();
+    assert.equal(applied, 1, "the queued promise settles");
+    const before = applied;
+    dropRemoteInput();
+    await applyRemoteInput({ kind: "clipboard", text: "after-stop" });
+    assert.equal(applied, before, "nothing new is counted after Stop dropped the queue");
   });
 
   if (!process.env.DATABASE_URL) {
@@ -239,35 +256,38 @@ async function main() {
         assert.equal(res.status, 403);
       });
 
-      await check("opening a desktop session needs the pairing key on the machine row", async () => {
-        setPersonActorForTests({ userId: owner, person: true });
-        const bare = randomUUID();
-        await db.insert(machines).values({
-          userId: owner,
-          machineId: bare,
-          channel: "local",
-          runnerVersion: "0.8.109",
-          info: {
-            hostname: "bare",
-            platform: "linux",
-            cpus: 4,
-            load1: 0,
-            memTotalMb: 8000,
-            memAvailableMb: 4000,
-            gpus: [],
-            screen: { graphical: true, portal: true },
-          },
-        });
-        const res = await sessionsRoute.POST(
-          new NextRequest("https://loki.test/api/remote/sessions", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ machineId: bare, permission: "view", hostKind: "desktop" }),
-          }),
-        );
-        setPersonActorForTests(null);
-        assert.equal(res.status, 409);
-      });
+      await check(
+        "opening a desktop session needs the pairing key on the machine row",
+        async () => {
+          setPersonActorForTests({ userId: owner, person: true });
+          const bare = randomUUID();
+          await db.insert(machines).values({
+            userId: owner,
+            machineId: bare,
+            channel: "local",
+            runnerVersion: "0.8.109",
+            info: {
+              hostname: "bare",
+              platform: "linux",
+              cpus: 4,
+              load1: 0,
+              memTotalMb: 8000,
+              memAvailableMb: 4000,
+              gpus: [],
+              screen: { graphical: true, portal: true },
+            },
+          });
+          const res = await sessionsRoute.POST(
+            new NextRequest("https://loki.test/api/remote/sessions", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ machineId: bare, permission: "view", hostKind: "desktop" }),
+            }),
+          );
+          setPersonActorForTests(null);
+          assert.equal(res.status, 409);
+        },
+      );
     } finally {
       setPersonActorForTests(null);
       await db.delete(users).where(eq(users.id, owner));

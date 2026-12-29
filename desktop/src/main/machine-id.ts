@@ -50,7 +50,7 @@ export function machineKey(file = keyFile()): string | null {
     if (file === keyFile()) cachedKey = key
     return key
   } catch {
-    if (file === keyFile()) cachedKey = null
+    // Do not cache a missing key: pairing can write it while this process runs.
     return null
   }
 }

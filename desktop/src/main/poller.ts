@@ -284,6 +284,17 @@ export function startPoller(): void {
   console.log(`[poller] starting against ${currentStatus.baseUrl}`)
   running = true
   lifetimeCtrl = new AbortController()
+  if (!process.versions.electron) {
+    void import('./machine-id').then(async ({ machineKey }) => {
+      if (machineKey()) return
+      const helper = await import('./screen-helper')
+      await helper.askScreenHelper({ type: 'pair_confirm', base: currentStatus.baseUrl })
+    })
+  } else {
+    void import('./pair-this-machine').then(({ askPairLocally, pairThisMachine }) =>
+      pairThisMachine({ base: currentStatus.baseUrl, token, ask: askPairLocally }),
+    )
+  }
   updateStatus({
     state: 'connecting',
     tokenPrefix: token.slice(0, 12) + '…',
@@ -1316,7 +1327,9 @@ async function handleCommand(
       }
       case 'remote_start':
       case 'remote_stop': {
-        const electronHere = await import('electron').then(() => true).catch(() => false)
+        // The bundled headless agent stubs electron as an empty module, so a
+        // successful import proves nothing. Only a real Electron process hosts.
+        const electronHere = Boolean(process.versions.electron)
         if (!electronHere) {
           const helper = await import('./screen-helper')
           const started = await helper.askScreenHelper({
@@ -1352,6 +1365,20 @@ async function handleCommand(
         // not at the top: it reaches for Electron, which the headless cloud
         // builder does not have (see browser_task below). Consent is checked
         // inside, from the tray's switches, never from the command.
+        if (!process.versions.electron) {
+          const helper = await import('./screen-helper')
+          const asked = await helper.askScreenHelper({
+            type: validation.command.type,
+            base,
+            input:
+              validation.command.type === 'screen_input'
+                ? validation.command.payload.input
+                : undefined,
+          })
+          ok = asked.ok
+          if (asked.error) error = asked.error
+          break
+        }
         const share = await import('./computer-screen-share')
         if (validation.command.type === 'screen_start') share.startScreen(base, token)
         else if (validation.command.type === 'screen_stop') share.stopScreen()

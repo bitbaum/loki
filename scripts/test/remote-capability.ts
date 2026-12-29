@@ -3,7 +3,11 @@
  * access. A server label does not decide it.
  */
 import assert from "node:assert/strict";
-import { controlOffer, machineCanShareScreen, sanitizeScreenCapability } from "../../src/lib/remote-capability";
+import {
+  controlOffer,
+  machineCanShareScreen,
+  sanitizeScreenCapability,
+} from "../../src/lib/remote-capability";
 import { sanitizeMachineInfo } from "../../src/lib/machine-info";
 
 let n = 0;
@@ -15,9 +19,16 @@ const check = (name: string, fn: () => void) => {
 
 check("a graphical session with portal access can share", () => {
   assert.equal(machineCanShareScreen({ graphical: true, portal: true }), true);
-  assert.equal(machineCanShareScreen({ graphical: true, portal: false }), false);
+  assert.equal(machineCanShareScreen({ graphical: true, portal: false }), true);
   assert.equal(machineCanShareScreen({ graphical: false, portal: true }), false);
   assert.equal(machineCanShareScreen(undefined), false);
+});
+
+check("macOS and Windows can share the picture; control needs the portal", () => {
+  assert.equal(
+    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: false } }),
+    "control",
+  );
 });
 
 check("Control is offered from the report, including a machine listed as a server", () => {
@@ -63,6 +74,8 @@ check("the NixOS module starts a helper when loki-agent is already there", () =>
   assert.match(nix, /--screen-helper/);
   assert.match(nix, /existingAgent/);
   assert.match(nix, /!existingAgent/);
+  assert.match(nix, /NoNewPrivileges/);
+  assert.match(nix, /PrivateTmp/);
 });
 
 console.log(`remote-capability: ${n} checks passed`);

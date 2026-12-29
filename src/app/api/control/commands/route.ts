@@ -71,7 +71,10 @@ export async function GET(request: NextRequest) {
   if (runnerMachine && (await machineNeedsHostKey(userId, runnerMachine))) {
     const key = request.headers.get("x-loki-machine-key")?.trim() ?? "";
     if (!key || !(await machineHostKeyMatches(userId, runnerMachine, key)))
-      return NextResponse.json({ error: "Only this computer can take its commands." }, { status: 403 });
+      return NextResponse.json(
+        { error: "Only this computer can take its commands." },
+        { status: 403 },
+      );
   }
   // A server the person added takes only what names it (lib/machines/server-role).
   const addressedOnly = roleOf(request.nextUrl.searchParams.get("role")) !== null;

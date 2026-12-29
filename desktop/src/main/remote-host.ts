@@ -10,6 +10,7 @@ import {
   REMOTE_START_MAX_AGE_MS,
   type RemotePermission,
 } from '@/lib/remote-session'
+import { APP_URL } from '@/config/brand'
 import { machineHeaders, machineId } from './machine-id'
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import {
@@ -23,6 +24,8 @@ import { listenHostSignals, postHostBeat, watchHostDeadline } from './remote-hos
 type Host = {
   sessionId: string
   permission: RemotePermission
+  /** Control granted for this session only. Never written to disk. */
+  sessionControl: boolean
   base: string
   token: string
   window: import('electron').BrowserWindow
@@ -37,6 +40,17 @@ type Host = {
 let host: Host | null = null
 let stopBanner: (() => void) | null = null
 let captureSession: import('electron').Session | null = null
+
+/** Tests replace Electron with a stand-in. Production always imports the real one. */
+let electronForTests: typeof import('electron') | null = null
+export function setRemoteHostElectronForTests(electron: typeof import('electron') | null): void {
+  electronForTests = electron
+}
+
+async function loadElectron(): Promise<typeof import('electron')> {
+  if (electronForTests) return electronForTests
+  return import('electron')
+}
 
 export function remoteHostActive(): boolean {
   return host !== null
@@ -112,7 +126,7 @@ function preloadFile(name: string): string {
 }
 
 async function showSessionBanner(stop: () => void) {
-  const { BrowserWindow, ipcMain } = await import('electron')
+  const { BrowserWindow, ipcMain } = await loadElectron()
   const banner = new BrowserWindow({
     width: 360,
     height: 88,
@@ -148,12 +162,27 @@ async function endOnServer(base: string, token: string, sessionId: string) {
   }).catch(() => {})
 }
 
+/** The only Loki origin this process may send its token and machine key to. */
+export function pinnedLokiOrigin(base: string): string | null {
+  const configured = (process.env.LOKI_WEB_URL || APP_URL).replace(/\/$/, '')
+  try {
+    const asked = new URL(base).origin
+    if (asked !== new URL(configured).origin) return null
+    return asked
+  } catch {
+    return null
+  }
+}
+
 export async function startRemoteHost(
   base: string,
   token: string,
   sessionId: string,
   _permission: RemotePermission,
 ): Promise<{ ok: boolean; error?: string }> {
+  const pinned = pinnedLokiOrigin(base)
+  if (!pinned) return { ok: false, error: 'That address is not this computer’s Loki.' }
+  base = pinned
   const live = await readSession(base, token, sessionId)
   if (!live?.session || live.session.stopped) {
     return { ok: false, error: 'That session is gone.' }
@@ -166,18 +195,18 @@ export async function startRemoteHost(
   }
   let permission = live.session.permission
   let settings = readScreenShareSettings()
-  if (!settings.show && process.argv.includes('--screen-helper')) {
-    const { dialog } = await import('electron')
+  if (!settings.show) {
+    const { dialog } = await loadElectron()
     const answer = await dialog.showMessageBox({
       type: 'question',
       buttons: ['Not now', 'Share this screen'],
       defaultId: 0,
       cancelId: 0,
       message: 'Show this screen in Loki?',
-      detail: 'Someone signed in as you asked to see this computer. Nothing is shared until you say yes.',
+      detail: 'Someone signed in as you asked to see this computer. Nothing is shared until you say yes. This does not allow the keyboard or mouse.',
     })
     if (answer.response === 1) {
-      writeScreenShareSettings({ show: true, control: permission === 'control' })
+      writeScreenShareSettings({ show: true, control: false })
       settings = readScreenShareSettings()
     }
   }
@@ -185,25 +214,26 @@ export async function startRemoteHost(
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'not-shared' })
     return { ok: false, error: 'Show this screen in Loki is off.' }
   }
-  if (permission === 'control' && !settings.control && process.argv.includes('--screen-helper')) {
-    const { dialog } = await import('electron')
+  // Stop any earlier session before the portal opens. Stopping afterwards
+  // would kill the portal session this start just created.
+  stopRemoteHost()
+  let sessionControl = false
+  if (permission === 'control') {
+    const { dialog } = await loadElectron()
     const answer = await dialog.showMessageBox({
       type: 'question',
-      buttons: ['Watch only', 'Let Loki take over'],
+      buttons: ['Watch only', 'Allow control for this session'],
       defaultId: 0,
       cancelId: 0,
       message: 'Let Loki use this keyboard and mouse?',
+      detail: 'This lasts only for this session. Watching does not need it.',
     })
-    if (answer.response === 1) writeScreenShareSettings({ show: true, control: true })
-    settings = readScreenShareSettings()
+    sessionControl = answer.response === 1 && (await prepareRemoteControl())
+    if (!sessionControl) permission = 'view'
   }
-  if (permission === 'control' && (!settings.control || !(await prepareRemoteControl()))) {
-    permission = 'view'
-  }
-  stopRemoteHost()
   let electron: typeof import('electron')
   try {
-    electron = await import('electron')
+    electron = await loadElectron()
   } catch {
     return { ok: false, error: 'This builder has no screen.' }
   }
@@ -268,6 +298,7 @@ export async function startRemoteHost(
   host = {
     sessionId,
     permission,
+    sessionControl,
     base,
     token,
     window: win,
@@ -290,8 +321,7 @@ export async function startRemoteHost(
     void postSignal(base, token, sessionId, parsed.signal)
   }
   const onInput = (_e: unknown, raw: unknown) => {
-    if (host?.permission !== 'control') return
-    if (!readScreenShareSettings().control) return
+    if (host?.permission !== 'control' || !host.sessionControl) return
     const parsed = parseRemoteInput(raw)
     if (parsed.ok) void applyRemoteInput(parsed.input).catch(() => {})
   }

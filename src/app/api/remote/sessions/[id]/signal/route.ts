@@ -7,7 +7,11 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
-import { parseRemoteSignal, remoteSessionExpired, signalAllowedForRole } from "@/lib/remote-session";
+import {
+  parseRemoteSignal,
+  remoteSessionExpired,
+  signalAllowedForRole,
+} from "@/lib/remote-session";
 import {
   beatRemoteSession,
   bindHostToken,

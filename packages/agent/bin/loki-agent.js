@@ -204,7 +204,8 @@ async function init(args) {
     );
 
   // The same command again is an update: it keeps the connection it has.
-  const paired = args.token || (kept && !args.replace ? kept : "") ? null : await pair(args.baseUrl);
+  const paired =
+    args.token || (kept && !args.replace ? kept : "") ? null : await pair(args.baseUrl);
   const token = args.token || (kept && !args.replace ? kept : "") || paired.token;
   if (paired && paired.machineId && paired.machineKey) {
     const dir = path.join(os.homedir(), ".loki");

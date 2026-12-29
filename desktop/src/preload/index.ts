@@ -18,6 +18,8 @@ const desktopBridge = {
   // session can hand a freshly-minted ck_* down to the local poller + pusher
   // without copy-paste.
   saveToken: (token: string) => ipcRenderer.invoke('save-token', token),
+  saveMachineKey: (machineId: string, machineKey: string) =>
+    ipcRenderer.invoke('save-machine-key', machineId, machineKey),
   loadToken: () => ipcRenderer.invoke('load-token'),
   clearToken: () => ipcRenderer.invoke('clear-token'),
   // "Continue in your browser": the browser, where this person is signed in,

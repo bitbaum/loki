@@ -39,6 +39,7 @@ export type LocalDevProject = {
 
 export type FleetRunnerBridge = {
   saveToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
+  saveMachineKey?: (machineId: string, machineKey: string) => Promise<void>;
   loadToken: () => Promise<string | null>;
   clearToken: () => Promise<{ ok: boolean; error?: string }>;
   /** Ask the browser for a yes, then open the signed-in page here. v0.8.99+. */

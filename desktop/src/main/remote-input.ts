@@ -255,7 +255,7 @@ function sendPortal(payload: Record<string, unknown>): void {
 
 export function remoteControlAvailable(): boolean {
   if (process.platform !== 'linux') return false
-  if (process.env.WAYLAND_DISPLAY) return portalReady || hasProgram('ydotool')
+  if (process.env.WAYLAND_DISPLAY) return portalReady
   return hasProgram('xdotool')
 }
 
@@ -263,8 +263,9 @@ export function remoteControlAvailable(): boolean {
 export async function prepareRemoteControl(): Promise<boolean> {
   if (process.platform !== 'linux') return false
   if (process.env.WAYLAND_DISPLAY) {
-    if (await ensurePortal()) return true
-    return hasProgram('ydotool')
+    // A refused portal stays refused. Falling through to ydotool would take
+    // the keyboard after the person said no.
+    return ensurePortal()
   }
   return hasProgram('xdotool')
 }

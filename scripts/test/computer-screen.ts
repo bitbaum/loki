@@ -89,8 +89,9 @@ check(
       /if \(!settings\.show\) return await sendOff\(base, token, 'not-shared'\)/,
     );
     assert.match(runner, /if \(!readScreenShareSettings\(\)\.control\)/);
-    // control can never be on while showing is off
-    assert.match(runner, /control: show && raw\.control === true/);
+    // control lasts for this process only and is never read back from disk
+    assert.match(runner, /control: show && liveControl/);
+    assert.match(runner, /control: false/);
     const tray = src("desktop/src/main/index.ts");
     assert.match(tray, /label: 'Show this screen in Loki'/);
     assert.match(tray, /writeScreenShareSettings/);

@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Pairing issues a server machine id and key; host actions need that key. Sessions expire before any other answer. The host honours heartbeats. The Wayland portal sends the real screen stream. The Nix binary is packaged.
+last_modified_summary: Existing machines get a key after a local yes. Control consent lasts one session. The helper pins the Loki origin. The headless agent asks the screen helper. A laptop walk can use a preview without production pairing.
 
 ## Why this engine
 
@@ -33,7 +33,8 @@ machine. Today only the owner's person session may open one.
 ## Consent
 
 - Browser share: the person picks the screen; the tab must stay open; view only.
-- Loki Desktop: tray “Show this screen in Loki” and “Let Loki take over”.
+- Loki Desktop: tray “Show this screen in Loki”. Watching and control are
+  asked separately. Control lasts only for that session.
   A banner on the controlled machine has Stop, and Stop ends the session.
   Turning sharing off stops a live stream. Capture uses its own browser
   session, not the main window. Starts on login when that tray option is on.
@@ -44,7 +45,57 @@ machine. Today only the owner's person session may open one.
   instead of waiting.
 - Adding a computer issues a machine id and a key, once, after the person says
   yes. Watching and control need that key. Another sign-in on the same account
-  cannot take the machine. A computer added before this key must be added again.
+  cannot take the machine.
+- A computer already on the account, including one signed in before this key
+  existed, keeps its id. On the next start it asks “Pair this machine”. After
+  that yes, `POST /api/agent/pair/key` issues the key. Auto-mint in the
+  signed-in Loki Desktop window issues the key with the new token, and binds
+  it again after a revoked token.
+- Watching and control are separate questions. A yes to show the screen does
+  not allow the keyboard or mouse. Control lasts only for that session and is
+  not written to disk.
+- The screen helper sends the token and the machine key only to the Loki
+  origin it was started with (`LOKI_WEB_URL`, otherwise the product URL). Any
+  other address is refused.
+- The bundled headless agent stubs Electron, so a successful import is not
+  proof that Electron is there. Screen, input, start and stop go to the helper
+  on `~/.loki/screen-helper.sock`.
+- macOS and Windows report a graphical session and `portal: false`. Watching
+  can be offered. Keyboard and mouse control is not supported there yet.
+- The NixOS user services set `NoNewPrivileges`, `LockPersonality`,
+  `RestrictRealtime`, `RestrictSUIDSGID`, `SystemCallArchitectures=native`
+  and `PrivateTmp`. They do not hide the home folder, the user bus or the
+  display, because the portal needs those.
+
+## Laptop walk before merge
+
+Production pairing does not issue a machine key until this change is live.
+A walk on a laptop uses a preview or a local server of this branch, not
+production pairing.
+
+1. Run this branch’s server, or open its preview, and note that origin.
+2. On the laptop, set `LOKI_WEB_URL` to that origin and start Loki Desktop
+   or the screen helper from this branch.
+3. Sign in or pair against that origin. The client accepts a sign-in from
+   that origin even if an older answer has no key; Control waits until the
+   key is issued.
+4. On the laptop, say yes to “Pair this machine” if asked, then yes to show
+   the screen. Control asks separately and lasts only for that session.
+
+## Tlonix companion change
+
+This repository does not change Tlonix. `bitbaum/tlonix`
+`distro/pkgs/loki/tlonix-loki.sh` keeps only the token today, around the
+claim that reads `.token` (about line 77). After that claim succeeds, the
+script must also keep the machine id and the machine key the same answer
+now returns:
+
+- `machineId` → `~/.loki/machine-id`, mode 0600
+- `machineKey` → `~/.loki/machine-key`, mode 0600
+
+`sign-out` must remove those two files with the token. A computer that
+signed in before this change gets the key later, when the updated agent
+asks the screen helper to confirm “Pair this machine”.
 
 ## Install
 
