@@ -205,7 +205,6 @@ async function main() {
       });
       assert.equal(refused.status, 403, await refused.clone().text());
     });
-
   } finally {
     await db
       .delete(users)
