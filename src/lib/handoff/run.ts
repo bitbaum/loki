@@ -45,6 +45,9 @@ import {
   type HandoffMachine,
   type HandoffPayload,
 } from "./plan";
+import { getProjectContext } from "@/db/queries/project-context";
+import { redactSecrets } from "@/lib/secret-redact";
+import { handoffPacket } from "./packet";
 import { successorBrief } from "./successor-brief";
 import { rememberedOf } from "./remembered";
 
@@ -183,7 +186,16 @@ export async function startHandoff(
     sentTo,
     remembered: rememberedOf(userId, tab, fromChannel),
   };
-  const context = handoffContext(work);
+  const context =
+    process.env.LOKI_CONTEXT_PACKET === "1"
+      ? handoffPacket({
+          ...work,
+          profile: redactSecrets(
+            (await getProjectContext(userId, project.name).catch(() => null)) ?? "",
+          ),
+          now: Date.now(),
+        }).text
+      : handoffContext(work);
   const initialPrompt = moves ? successorBrief(context, "", "") : context;
   const commandId = await enqueueLaunchAgentCommand(userId, {
     tab: nextTab,
@@ -199,7 +211,8 @@ export async function startHandoff(
     ...(session?.title ? { name: session.title } : {}),
     ...(permission ? { permission } : {}),
     initialPrompt,
-  });
+  }).catch(() => null);
+  if (!commandId) return { ok: false, error: "Loki could not queue the session handoff." };
   if (sentTo)
     await enqueueTabCommand(userId, "close_tab", {
       tab,

@@ -33,7 +33,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.109",
     date: "2026-12-29T15:00:00Z",
     highlights: [
-      "Loki reads reset times from AI tool refusals and can continue a stopped session with the next available engine.",
+      "Loki reads reset times from AI tool refusals and can continue a stopped session with the next available AI tool.",
     ],
     breaking: [],
     notes: "",

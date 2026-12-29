@@ -14,7 +14,6 @@ import {
   type ProviderSpec,
 } from "./provider-specs";
 import type { ToolRoom } from "./tool-order";
-import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
 
 export type LaunchEffortChoice = { id: string; label: string; means: string };
 
@@ -69,6 +68,8 @@ function toLaunchTool(spec: ProviderSpec): LaunchToolSpec {
 }
 
 /** Every tool New session can start, Grok last. */
+const SESSION_TOOL_ORDER = ["claude", "codex", "gemini", "grok"] as const;
+
 export const LAUNCH_TOOLS: readonly LaunchToolSpec[] = sessionToolSpecs().map(toLaunchTool);
 
 export function launchTool(id: string): LaunchToolSpec | undefined {
@@ -87,8 +88,8 @@ export function extraReportedTools(
 
 /** Engine order for the start and continuation of a terminal session. */
 export function sessionEngineOrder(saved?: readonly string[] | null): string[] {
-  return [...new Set([...(saved ?? []), ...AGENT_FALLBACK_ORDER])].filter(
-    (id) => id !== "cursor" && (AGENT_FALLBACK_ORDER as readonly string[]).includes(id),
+  return [...new Set([...(saved ?? []), ...SESSION_TOOL_ORDER])].filter((id) =>
+    SESSION_TOOL_ORDER.some((tool) => id === tool),
   );
 }
 
@@ -99,8 +100,14 @@ export function pickLaunchTool(
   order?: readonly string[],
 ): string {
   const ready = tools.filter((t) => t.startable && t.left !== 0);
-  if (preferred && ready.some((t) => t.id === preferred && !t.lastResort)) return preferred;
-  const ranked = sessionEngineOrder(order).flatMap((id) => {
+  const ordered = sessionEngineOrder(order);
+  if (
+    preferred &&
+    ordered.includes(preferred) &&
+    ready.some((t) => t.id === preferred && !t.lastResort)
+  )
+    return preferred;
+  const ranked = ordered.flatMap((id) => {
     const tool = ready.find((t) => t.id === id);
     return tool ? [tool] : [];
   });

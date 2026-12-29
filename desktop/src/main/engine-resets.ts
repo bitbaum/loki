@@ -3,7 +3,12 @@ import path from 'node:path'
 import { lokiStateFile } from '@/lib/agent-execution/state-dir'
 import type { ProviderInventoryEntry } from '@/lib/agents/provider-inventory'
 
-const names: Record<string, string> = { claude: 'claude-cli', codex: 'codex-cli', gemini: 'gemini-cli' }
+const names: Record<string, string> = {
+  claude: 'claude-cli',
+  codex: 'codex-cli',
+  gemini: 'gemini-cli',
+  grok: 'grok-cli',
+}
 const file = () => lokiStateFile('engine-resets.json')
 
 function resets(now: number): Record<string, number> {

@@ -9,9 +9,8 @@ import { conversationExcerpt } from '@/lib/continue-in-cloud'
 import { isTranscriptProvider } from '@/lib/transcript-providers'
 import { redactSecrets } from '@/lib/secret-redact'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
-import { peekPtyBuffer } from './pty-runtime'
 import { execFileSync } from 'node:child_process'
-import { successorBrief } from '@/lib/handoff/successor-brief'
+import { HANDOFF_DIFF_PATHS, successorBrief } from '@/lib/handoff/successor-brief'
 import { providerLabel } from '@/config/quota-alternatives'
 import type { AgentOption } from '@/lib/agent-registry'
 import type { SessionEnd } from '@/lib/session-end'
@@ -20,6 +19,7 @@ import {
   injectPty,
   isPtyBacked,
   launchAgentPty,
+  peekPtyBuffer,
   ptyAtLimit,
   ptyAgentForTab,
   ptyDirForTab,
@@ -74,14 +74,13 @@ export async function takeOverSession(input: {
     }
   }
   const branch = git(['branch', '--show-current'])
-  const diff = git(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '.',
-    ':(exclude,glob)**/.env*', ':(exclude,glob)**/*.pem', ':(exclude,glob)**/*.key'])
+  const diff = git(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', ...HANDOFF_DIFF_PATHS])
   const provider = isTranscriptProvider(input.from) ? input.from : undefined
   const transcript = provider ? await readSessionTranscript({
     tab, dir: folder, provider, sessionId: started?.sessionId, last: 12,
   }).catch(() => null) : null
-  const messages = transcript ? conversationExcerpt(transcript.items.flatMap((item) =>
-    (item.kind === 'user' || item.kind === 'assistant') ? [{ ...item, text: redactSecrets(item.text) }] : []
+  const messages = transcript ? conversationExcerpt(transcript.items.flatMap(({ role, text, at }, index) =>
+    role === 'tool' ? [] : [{ kind: role, id: String(index), at, text: redactSecrets(text) }]
   )) : ''
   const context = messages && !input.context?.includes('The last messages (newest last):')
     ? [input.context, 'The last messages (newest last):', messages].filter(Boolean).join('\n\n')
@@ -94,10 +93,14 @@ export async function takeOverSession(input: {
   })
   const ready = await waitForPtyReady(tab)
   await new Promise((r) => setTimeout(r, ready ? 1_500 : 0))
-  if (!ready) throw new Error('The next engine did not become ready. Open its terminal to see what it needs.')
+  if (!ready) throw new Error('The next AI tool did not become ready. Open its terminal to see what it needs.')
   if (detectSessionWaiting(agent, peekPtyBuffer(tab)?.slice(-6000))) {
-    throw new Error('The next engine needs a response in its terminal before it can continue.')
+    throw new Error('The next AI tool needs a response in its terminal before it can continue.')
   }
-  injectPty(tab, brief)
+  try {
+    injectPty(tab, brief)
+  } catch {
+    throw new Error('Loki could not deliver the session handoff.')
+  }
   updateSessionEnd(tab, { resumedAt: new Date().toISOString(), handedTo: providerLabel(agent) })
 }

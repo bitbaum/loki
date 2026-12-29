@@ -1172,30 +1172,9 @@ async function injectPromptOnce(
   let eventAdapter = resolveEventAdapter(adapter, dbMatch);
   let orderedModel: string | null = null;
   let pickedForStart = false;
-  if (!adapter && !ptyBacked && customPrompt && !params.runId) {
-    const channel =
-      projectChannelLock(dbMatch) ?? params.builderChannel ?? pickDispatchChannel(dbMatch);
-    const launch = await loadLaunchMachines(userId).catch(() => null);
-    const machine = launch?.machines.find((m) => m.id === channel && m.online && !m.disabledReason);
-    const live = machine?.sessions.some((tab) => tab.toLowerCase() === canonical.toLowerCase());
-    if (machine && (!live || params.session === "fresh")) {
-      const first = pickLaunchTool(
-        machine.tools.filter((tool) => !tool.billed),
-        null,
-        launch?.engineOrder,
-      );
-      const selected = machine.tools.find((tool) => tool.id === first);
-      if (selected && (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(selected.id)) {
-        eventAdapter = selected.id as ResolvedAdapter;
-        orderedModel = selected.modelDefault ?? null;
-        pickedForStart = true;
-      }
-    }
-  }
-
   // Nobody pinned an agent (a chat message, a voice turn): do not walk into
   // one Loki has just watched run out (lib/dispatch-agent-route).
-  if (!adapter && !pickedForStart) {
+  if (!adapter) {
     const routed = await agentAvoidingSpent(userId, dbMatch, eventAdapter);
     // Never on another tool without the person's word (R70). A run already
     // opened by its caller is that caller's to settle.
@@ -1222,6 +1201,27 @@ async function injectPromptOnce(
     ) {
       eventAdapter = routed.agent as ResolvedAdapter;
       sink.reroute = routed.rerouted;
+    } else if (!routed.hold && !ptyBacked && customPrompt && !params.runId) {
+      const channel =
+        projectChannelLock(dbMatch) ?? params.builderChannel ?? pickDispatchChannel(dbMatch);
+      const launch = await loadLaunchMachines(userId).catch(() => null);
+      const machine = launch?.machines.find(
+        (m) => m.id === channel && m.online && !m.disabledReason,
+      );
+      const live = machine?.sessions.some((tab) => tab.toLowerCase() === canonical.toLowerCase());
+      if (machine && (!live || params.session === "fresh")) {
+        const first = pickLaunchTool(
+          machine.tools.filter((tool) => !tool.billed),
+          null,
+          launch?.engineOrder,
+        );
+        const selected = machine.tools.find((tool) => tool.id === first);
+        if (selected && (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(selected.id)) {
+          eventAdapter = selected.id as ResolvedAdapter;
+          orderedModel = selected.modelDefault ?? null;
+          pickedForStart = true;
+        }
+      }
     }
   }
 

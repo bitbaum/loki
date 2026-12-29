@@ -5,6 +5,7 @@
  * with its true state, models from the machine report, and the recommended
  * machine / tool / Auto. Nothing here is a hardcoded tool or model list.
  */
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import { launchProjects } from "@/lib/terminal/launch-projects";
 import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
@@ -42,14 +43,23 @@ export async function GET(req: Request) {
   const preferredChannel = (parsed.success ? parsed.data.channel : undefined) ?? null;
   const activeProject = parsed.success ? (parsed.data.project ?? null) : null;
 
-  const [projects, { machines, snapshots, engineOrder }, ownerDefaults, sessions] =
-    await Promise.all([
-      getUserProjects(userId).catch(() => []),
-      loadLaunchMachines(userId, { eachComputer: true }),
-      isFleetInfrastructureAllowed(userId).catch(() => false),
-      loadSessionIndex(userId).catch(() => []),
-    ]);
+  const [
+    projects,
+    { machines: reportedMachines, snapshots, engineOrder },
+    ownerDefaults,
+    sessions,
+  ] = await Promise.all([
+    getUserProjects(userId).catch(() => []),
+    loadLaunchMachines(userId, { eachComputer: true }),
+    isFleetInfrastructureAllowed(userId).catch(() => false),
+    loadSessionIndex(userId).catch(() => []),
+  ]);
 
+  const allowedTools = new Set(sessionEngineOrder());
+  const machines = reportedMachines.map((machine) => {
+    const tools = machine.tools.filter((tool) => allowedTools.has(tool.id));
+    return { ...machine, tools, readyTools: tools.filter((t) => t.startable).map((t) => t.label) };
+  });
   const launchable = launchProjects(projects).map((p) => ({
     name: p.name,
     title: p.name,

@@ -80,7 +80,7 @@ export function resetClockIn(text: string, now: number): number | null {
  * out (R101).
  */
 const TOOL_SAYS_OUT =
-  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|(?:resource_exhausted|quota exceeded|you have exhausted your[^\n]{0,60}capacity)|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
+  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|(?:resource_exhausted|quota exceeded|(?:402 Payment Required:\s*)?Grok Build usage balance exhausted|you have exhausted your[^\n]{0,60}capacity)|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
 
 /** The limit a tool's screen says is reached now; null when it says none. */
 export function limitReachedOn(

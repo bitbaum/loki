@@ -1,3 +1,4 @@
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import { START_TASK_LIMIT } from "@/lib/terminal/start-task";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { NextRequest, NextResponse } from "next/server";
@@ -349,7 +350,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(body, { status });
   }
   if (dataOrResp.startAgent)
-    return startSelectedEngine(userId, project, staged, {
+    return startSelectedTool(userId, project, staged, {
       agent: dataOrResp.startAgent,
       channel: dataOrResp.channel,
       model: askedModel,
@@ -444,7 +445,7 @@ export async function POST(req: NextRequest) {
     const { status, body } = await sendThroughCore(userId, project, staged, {
       ...(openThere ? { builderChannel: askedChannel } : {}),
     });
-    return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
+    return NextResponse.json(body, { status });
   }
 
   // A lane tab (Heidi~b1d5bd70) is a session of a project, not a project:
@@ -663,7 +664,7 @@ export async function POST(req: NextRequest) {
   );
 }
 
-async function startSelectedEngine(
+async function startSelectedTool(
   userId: string,
   project: UserProject | undefined,
   staged: { prompt: string; images: AgentImage[] },
@@ -672,6 +673,8 @@ async function startSelectedEngine(
   if (!project || !asked.channel) {
     return NextResponse.json({ error: "Choose a project and machine to start." }, { status: 400 });
   }
+  if (!sessionEngineOrder().includes(asked.agent))
+    return NextResponse.json({ error: "Choose an AI tool from the list." }, { status: 400 });
   const { machines } = await loadLaunchMachines(userId);
   const lock = projectChannelLock(project);
   if (lock && lock !== asked.channel) {
@@ -690,7 +693,7 @@ async function startSelectedEngine(
   const selected = machine?.tools.find((t) => t.id === asked.agent);
   if (!selected?.startable || machine?.disabledReason || selected.left === 0) {
     return NextResponse.json(
-      { error: machine?.disabledReason ?? selected?.reason ?? "This engine is not ready." },
+      { error: machine?.disabledReason ?? selected?.reason ?? "This AI tool is not ready." },
       { status: 409 },
     );
   }
@@ -711,12 +714,12 @@ async function startSelectedEngine(
     session: "fresh",
     allowHostedFallback: false,
   });
-  return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
+  return NextResponse.json(body, { status });
 }
 
 /** What was typed here, sent by the inject core: it picks the builder and opens
  *  the run, and keeps the words when a person at Loki has to start it. */
-function sendThroughCore(
+async function sendThroughCore(
   userId: string,
   project: UserProject,
   staged: { prompt: string; images: AgentImage[] },
@@ -725,7 +728,7 @@ function sendThroughCore(
     "adapter" | "builderChannel" | "model" | "session" | "allowHostedFallback"
   > = {},
 ) {
-  return injectPrompt(
+  const { status, body } = await injectPrompt(
     {
       tab: project.name,
       ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
@@ -736,4 +739,5 @@ function sendThroughCore(
     },
     userId,
   );
+  return { status, body: status === 200 ? await withHold(body) : body };
 }

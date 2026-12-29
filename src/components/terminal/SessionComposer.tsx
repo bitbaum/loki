@@ -79,7 +79,12 @@ export function SessionComposer({
   sendRequest = null,
   start,
 }: {
-  start?: { model: string | null; blockedReason: string | null; onStarted: (tab: string) => void };
+  start?: {
+    tool: string | null;
+    model: string | null;
+    blockedReason: string | null;
+    onStarted?: (tab: string) => void;
+  };
   /** Opens the key deck (terminal view); offered in the "+" sheet on phones. */
   onOpenKeys?: () => void;
   /** Words to SEND, chosen outside the box (a reply row under the answer).
@@ -279,16 +284,18 @@ export function SessionComposer({
         channel,
         prompt: message,
         attachments,
-        ...(start ? { startAgent: agent, ...(start.model ? { model: start.model } : {}) } : {}),
+        ...(start?.tool
+          ? { startAgent: start.tool, ...(start.model ? { model: start.model } : {}) }
+          : {}),
       });
       if (!data) return false;
       if (start) {
         setText("");
         const startedTab = data.sessionTab ?? data.tab;
-        if (typeof startedTab === "string") start.onStarted(startedTab);
+        if (typeof startedTab === "string") start.onStarted?.(startedTab);
         else if (typeof data.openUrl === "string") {
           const opened = new URL(data.openUrl, window.location.origin).searchParams.get("tab");
-          if (opened) start.onStarted(opened);
+          if (opened) start.onStarted?.(opened);
         }
       }
       setSent({

@@ -22,6 +22,8 @@ import {
 } from "@/lib/execution-access";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from "@/lib/run-tab";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
+import { redactedErrorText } from "@/lib/secret-redact";
 import { getOrgProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
@@ -257,20 +259,25 @@ export async function POST(req: NextRequest) {
         { status: 409 },
       );
     }
-    if (!dir)
-      return NextResponse.json(
-        { error: "Choose a project folder on this machine." },
-        { status: 400 },
-      );
     let launchDir = dir;
     if (worktreeDir) {
       const { existingWorktree } = await import("@/lib/agent-execution/worktree-workspace");
       const kept = existingWorktree(worktreeDir, tab);
       if (!kept) return NextResponse.json({ error: WORKTREE_GONE }, { status: 409 });
       launchDir = kept;
-    } else if (baseBranch?.trim()) {
-      const { ensureWorktreeWorkspace } = await import("@/lib/agent-execution/worktree-workspace");
-      launchDir = ensureWorktreeWorkspace(tab, dir, `${tab}-local`, baseBranch.trim());
+    } else {
+      launchDir ??= await cloneRegisteredProject(userId, tab, Boolean(baseBranch?.trim()));
+      if (!launchDir) {
+        return NextResponse.json(
+          { error: "This project needs a folder or repository." },
+          { status: 400 },
+        );
+      }
+      if (baseBranch?.trim()) {
+        const { ensureWorktreeWorkspace } =
+          await import("@/lib/agent-execution/worktree-workspace");
+        launchDir = ensureWorktreeWorkspace(tab, launchDir, `${tab}-local`, baseBranch.trim());
+      }
     }
     await provisionAgentWorkspace(userId, {
       projectKey: tab,
@@ -301,7 +308,26 @@ export async function POST(req: NextRequest) {
         : {}),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = redactedErrorText(err);
     return NextResponse.json({ error: `Launch failed: ${message}` }, { status: 500 });
   }
+}
+
+/** The same registered repository and checkout reference used by the runner. */
+async function cloneRegisteredProject(userId: string, tab: string, forWorktree: boolean) {
+  const name = baseProjectKey(tab).toLowerCase();
+  const project = (await getOrgProjects(userId)).find((p) => p.name.toLowerCase() === name);
+  if (!project?.gitUrl || projectChannelLock(project)) return undefined;
+  const dir = coldStartWorkspaceDir(project.name, project.gitUrl);
+  if (!dir) return undefined;
+  const write = await getRepoWriteToken(userId, {
+    lokiKept: lokiKeepsRepo(project.gitUrl, project),
+  }).catch(() => null);
+  const { ensureBoxWorkspace } = await import("@/lib/agent-execution/box-workspace");
+  return ensureBoxWorkspace(
+    tab,
+    dir,
+    { gitUrl: project.gitUrl, token: write?.token ?? null },
+    { pull: !forWorktree },
+  );
 }

@@ -27,13 +27,14 @@ export function TerminalStartBox({
   offline: boolean;
   /** Which project, and where it runs. */
   choices?: ReactNode;
-  onSent: (tab: string) => void;
+  onSent?: (tab: string) => void;
 }) {
   const [options, setOptions] = useState<LaunchOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [engine, setEngine] = useState<string | null>(null);
   const [model, setModel] = useState<string | null>(null);
   useEffect(() => {
+    if (offline) return;
     const controller = new AbortController();
     const refresh = async () => {
       try {
@@ -43,6 +44,7 @@ export function TerminalStartBox({
         });
         if (!response.ok) throw new Error();
         const data = (await response.json()) as LaunchOptions;
+        if (!Array.isArray(data.machines) || !Array.isArray(data.projects)) throw new Error();
         if (!controller.signal.aborted) {
           setOptions(data);
           setLoadError(false);
@@ -57,7 +59,7 @@ export function TerminalStartBox({
       controller.abort();
       window.clearInterval(interval);
     };
-  }, [channel]);
+  }, [channel, offline]);
 
   const machine = options?.machines.find((m) => m.id === channel);
   const tools = machine?.tools ?? [];
@@ -71,18 +73,21 @@ export function TerminalStartBox({
   const unavailable = order.flatMap((id) =>
     tools.filter((t) => t.id === id && (t.state === "out_of_limit" || t.state === "needs_g")),
   );
-  const blockedReason = loadError
-    ? "The engines could not be read. Loki will check again."
-    : (machine?.disabledReason ??
-      (machine
-        ? projectBlockedOn(
-            options?.projects.find((p) => p.name === project.name),
-            machine,
-          )
-        : null) ??
-      (!tool?.startable || tool.left === 0
-        ? (tool?.reason ?? (options ? "No engine is ready on this machine." : "Reading engines…"))
-        : null));
+  const blockedReason = offline
+    ? null
+    : loadError
+      ? "Loki could not read the AI tools. It will check again."
+      : (machine?.disabledReason ??
+        (machine
+          ? projectBlockedOn(
+              options?.projects.find((p) => p.name === project.name),
+              machine,
+            )
+          : null) ??
+        (!tool?.startable || tool.left === 0
+          ? (tool?.reason ??
+            (options ? "No AI tool is ready on this machine." : "Reading AI tools…"))
+          : null));
   return (
     <section className="flex w-full min-w-0 flex-col gap-3">
       <div>
@@ -91,7 +96,7 @@ export function TerminalStartBox({
         </h2>
         <p className="mt-1 text-sm text-text-secondary">
           {offline
-            ? "Reconnect this computer to start a session."
+            ? "Your task will wait until the builder connects."
             : "The session opens here when it starts."}
         </p>
       </div>
@@ -101,9 +106,14 @@ export function TerminalStartBox({
           project={project.name}
           channel={channel}
           live={false}
-          agent={tool?.id}
+          agent={tool?.id ?? project.agentPref}
           agentLabel={tool?.label}
-          start={{ model: selectedModel, blockedReason, onStarted: onSent }}
+          start={{
+            tool: offline ? null : (tool?.id ?? null),
+            model: selectedModel,
+            blockedReason,
+            onStarted: onSent,
+          }}
           onKey={async () => {
             throw new Error("No session is running yet. Send a task to start one.");
           }}
@@ -113,7 +123,7 @@ export function TerminalStartBox({
         {choices}
         {ready.length > 0 && (
           <ChoiceMenu
-            label="Engine"
+            label="AI tool"
             value={tool?.id ?? ""}
             options={ready.map((t) => ({ value: t.id, label: t.label, hint: t.reason }))}
             onChange={(id) => {
@@ -127,7 +137,7 @@ export function TerminalStartBox({
             label="Model"
             value={selectedModel ?? ""}
             options={[
-              ...(!tool.modelDefault ? [{ value: "", label: "Engine default" }] : []),
+              ...(!tool.modelDefault ? [{ value: "", label: "Tool default" }] : []),
               ...[...new Set([...tool.models, ...(selectedModel ? [selectedModel] : [])])].map(
                 (id) => ({
                   value: id,
@@ -155,7 +165,7 @@ export function TerminalStartBox({
             <>
               {" "}
               <Link className="ui-link-subtle" href="/settings#agent">
-                Manage engines
+                Manage AI tools
               </Link>
             </>
           )}
