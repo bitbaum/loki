@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: The Nix package puts the app icons where the packaged app reads them. The installer removes the earlier install layout and keeps the hidden launcher hidden.
+last_modified_summary: The Nix package fetches only the desktop build dependencies. The .deb is installed before the earlier layout is removed.
 
 Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
 Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.

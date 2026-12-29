@@ -1,0 +1,20 @@
+{
+  "name": "loki-desktop-nix-deps",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "description": "Root packages the Nix desktop build resolves while compiling src/ and home/. desktop/ itself installs from its own package-lock.json.",
+  "dependencies": {
+    "@bitbaum/accountkit": "0.48.0",
+    "@bitbaum/ai-kit": "1.48.1",
+    "@bitbaum/mail-kit": "0.4.1",
+    "date-fns": "4.4.0",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "next-auth": "5.0.0-beta.32",
+    "postgres": "3.4.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "undici": "7.30.1",
+    "zod": "4.6.7"
+  }
+}

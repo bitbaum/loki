@@ -3,9 +3,10 @@
 #   bash scripts/nix/desktop-hashes.sh --check
 #   bash scripts/nix/desktop-hashes.sh --write
 #
-# desktop/package-lock.json feeds npmDeps. The root pnpm lockfile feeds
-# pnpmDeps, because the desktop build compiles src/ and home/ as well.
-# A lockfile change fails --check and prints the hash to put back.
+# desktop/package-lock.json feeds npmDeps. nix/desktop-deps/pnpm-lock.yaml
+# feeds pnpmDeps: only the packages the desktop build resolves. The root
+# pnpm lockfile is not an input. A change to either desktop lockfile fails
+# --check and prints the hash to put back.
 
 set -eu
 cd "$(dirname "$0")/../.."
@@ -25,7 +26,7 @@ fake='sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 # before it can report a hash, so the check uses a copy without it.
 clean=$(mktemp -d)
 trap 'rm -rf "$clean"' EXIT
-tar --exclude=./node_modules --exclude=./desktop/node_modules --exclude=./.git \
+tar --exclude=./node_modules --exclude=./desktop/node_modules --exclude=./nix/desktop-deps/node_modules --exclude=./.git \
   --exclude=./result --exclude=./.next -cf - . | tar -xf - -C "$clean"
 
 got_hash() {
@@ -47,8 +48,8 @@ got_hash() {
   printf '%s\n' "$hash"
 }
 
-npm_expr='let pkgs = import (builtins.getFlake "nixpkgs") {}; in pkgs.fetchNpmDeps { src = ./desktop; hash = "'"$fake"'"; }'
-pnpm_expr='let pkgs = import (builtins.getFlake "nixpkgs") {}; in pkgs.fetchPnpmDeps { pname = "loki-root"; version = "0"; src = ./.; fetcherVersion = 5; hash = "'"$fake"'"; }'
+npm_expr='let pkgs = import (builtins.getFlake (toString ./.)).inputs.nixpkgs { system = "x86_64-linux"; }; in pkgs.fetchNpmDeps { src = ./desktop; hash = "'"$fake"'"; }'
+pnpm_expr='let pkgs = import (builtins.getFlake (toString ./.)).inputs.nixpkgs { system = "x86_64-linux"; }; in pkgs.fetchPnpmDeps { pname = "loki-desktop-deps"; version = "0"; src = ./nix/desktop-deps; fetcherVersion = 5; hash = "'"$fake"'"; }'
 
 pinned_npm=$(sed -n '/npmDeps = fetchNpmDeps/,/hash = /s/.*hash = "\(sha256-[^"]*\)".*/\1/p' nix/desktop.nix | head -n 1)
 pinned_pnpm=$(sed -n '/pnpmDeps = fetchPnpmDeps/,/hash = /s/.*hash = "\(sha256-[^"]*\)".*/\1/p' nix/desktop.nix | head -n 1)

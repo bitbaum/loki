@@ -159,8 +159,8 @@ EOF
 
 remove_old() {
   # Earlier names, the old ~/Applications/FleetRunner layout, its user units,
-  # leftover AppImages, and extracted trees. Called after a verified download,
-  # so a failed fetch leaves the previous install alone.
+  # leftover AppImages, and extracted trees. Called after the new install
+  # succeeds, so a failed download or package install leaves the previous one.
   # Do not delete ~/.local/share/applications/fleet-runner.desktop when it is
   # the Hidden=true stub that keeps an old system launcher of the earlier name hidden.
   apps="$HOME/.local/share/applications"
@@ -261,8 +261,8 @@ case "$PKG" in
     fi
     fetch -o "$tmp/loki.deb" "$DOWNLOAD/Loki-Desktop-linux-amd64.deb"
     verify_download "$tmp/loki.deb" "Loki-Desktop-linux-amd64.deb"
-    remove_old
     as_root apt-get install -y "$tmp/loki.deb"
+    remove_old
     rm -rf "$tmp"
     write_autostart "/usr/bin/$BIN_NAME"
     say "Installed Loki Desktop $VERSION from the .deb. Start-on-login is registered."

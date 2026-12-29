@@ -48,6 +48,12 @@ check("the install script uses the same families", () => {
   assert.match(sh, /curl --proto '=https'/);
   assert.match(sh, /sha512/);
   assert.match(sh, /apt-get install -y/);
+  const deb = sh.slice(sh.indexOf("  deb)"), sh.indexOf("  rpm)"));
+  assert.ok(deb.indexOf("apt-get install -y") < deb.indexOf("remove_old"), "the .deb is installed before the old layout is removed");
+  const desktopNix = readFileSync("nix/desktop.nix", "utf8");
+  assert.match(desktopNix, /src = \.\.\/nix\/desktop-deps;/);
+  assert.match(desktopNix, /pnpmRoot = "nix\/desktop-deps"/);
+  assert.doesNotMatch(desktopNix, /pname = "loki-root"/);
   assert.match(sh, /will ask for sudo/);
   assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
   assert.match(sh, /programs\.loki-desktop/);

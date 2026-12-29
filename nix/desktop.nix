@@ -51,12 +51,14 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-Z4oKqX/6HtmCp3HZifObLHavR3m3rF/QDL3ntk8hdVA=";
   };
 
+  # Only the packages the desktop bundle resolves. The root lockfile is not
+  # an input, so an unrelated app dependency change does not move this hash.
   pnpmDeps = fetchPnpmDeps {
-    pname = "loki-root";
+    pname = "loki-desktop-deps";
     inherit version;
-    src = ../.;
+    src = ../nix/desktop-deps;
     fetcherVersion = 5;
-    hash = "sha256-g7iFaSaftzY4JcyrfXd6fh88g23tSicOE+ZYoBDZX7g=";
+    hash = "sha256-h6FUlVcPlgUCk21OEbXGkfMfQWCTuN6KhNGdLq0UhqI=";
   };
 
   nativeBuildInputs = [
@@ -108,8 +110,10 @@ stdenv.mkDerivation (finalAttrs: {
     })
   ];
 
-  # Root tree is needed: desktop main imports ../src and ../home.
+  # desktop/ installs from its own package-lock.json. The packages src/ and
+  # home/ import come from nix/desktop-deps, not the root pnpm lockfile.
   npmRoot = "desktop";
+  pnpmRoot = "nix/desktop-deps";
 
   ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
   autoPatchelfIgnoreMissingDeps = [ "libc.musl-x86_64.so.1" ];
@@ -120,8 +124,21 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p desktop/node_modules/electron/dist
     unzip -q ${electronZip} -d desktop/node_modules/electron/dist
     chmod +x desktop/node_modules/electron/dist/electron
-    # Root packages the desktop bundle resolves while compiling src/ and home/.
-    pnpm install --offline --frozen-lockfile --ignore-scripts
+    # electron-vite resolves src/ and home/ imports from the repo root.
+    # Those packages were installed in nix/desktop-deps by pnpmConfigHook.
+    mkdir -p node_modules
+    dep_modules=nix/desktop-deps/node_modules
+    for entry in "$dep_modules"/* "$dep_modules"/@*/*; do
+      [ -e "$entry" ] || continue
+      name=''${entry#"$dep_modules"/}
+      case "$name" in
+        .*) continue ;;
+        @*/*) ;;
+        @*) continue ;;
+      esac
+      mkdir -p "node_modules/$(dirname "$name")"
+      ln -sfn "$PWD/$entry" "node_modules/$name"
+    done
     (cd desktop && npx electron-vite build)
     runHook postBuild
   '';
