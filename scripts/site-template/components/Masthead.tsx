@@ -75,6 +75,7 @@ export function Masthead({ person }: { person: Person | null }) {
         href: localPath(pathname, locale),
         label: localeNames[locale],
         hreflang: locale,
+        data: { "data-langkit-exception": `language-name-${locale}` },
         current: locale === current,
       }))}
       localesLabel={t("language")}
