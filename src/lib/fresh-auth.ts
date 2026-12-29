@@ -4,9 +4,12 @@
  *
  * Only two things may write the stamp:
  * - a real interactive sign-in completed in this request (credentials, OAuth,
- *   a magic link, or a passkey);
+ *   a magic link, an email code, or a passkey);
  * - the re-auth endpoint, after AccountKit's own verifier accepts the password.
- * A desktop-window handoff, a token session, and setting a first password do not.
+ * A desktop-window handoff, a token session, setting a first password, and
+ * linking an OAuth provider do not. Those last two also require a stamp that
+ * is already fresh, so a stale session cannot mint a credential and then
+ * pass re-auth with it.
  */
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -25,6 +28,7 @@ export function interactiveSignInPath(path: string | null | undefined): boolean 
     return true;
   if (path.startsWith("/callback/") || path.startsWith("/oauth2/callback/")) return true;
   if (path.startsWith("/magic-link/verify")) return true;
+  if (path === "/sign-in/email-otp") return true;
   if (path === "/passkey/verify-authentication") return true;
   return (
     path === "/two-factor/verify-totp" ||

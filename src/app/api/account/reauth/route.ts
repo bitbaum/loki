@@ -6,9 +6,9 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { getPersonSessionUserId } from "@/lib/session";
+import { currentSessionKey, sessionKeyFromHeaders } from "@/lib/session-key";
 import { getUserById } from "@/db/queries/users";
 import { verifyPassword } from "@/lib/password";
-import { currentSessionKey } from "@/lib/session-key";
 import { stampFreshAuth } from "@/lib/fresh-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
@@ -20,8 +20,9 @@ import {
 
 const Body = z.object({ password: z.string().min(1).max(200) });
 
-export async function GET() {
-  const userId = await getPersonSessionUserId();
+export async function GET(req: NextRequest) {
+  const fromCookie = await sessionKeyFromHeaders(req.headers);
+  const userId = fromCookie?.userId ?? (await getPersonSessionUserId());
   if (!userId) return jsonError("Sign in as yourself.", 401);
   if (sharedRuntimeEnabled()) {
     return jsonOk({
@@ -36,7 +37,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const userId = await getPersonSessionUserId();
+  const fromCookie = await sessionKeyFromHeaders(req.headers);
+  const userId = fromCookie?.userId ?? (await getPersonSessionUserId());
   if (!userId) return jsonError("Sign in as yourself.", 401);
   if (!checkRateLimit(`reauth:${userId}`, 8, 10 * 60_000))
     return jsonError("Too many tries. Wait ten minutes.", 429);
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
       return jsonError("That password did not match.", 401);
   }
 
-  const current = await currentSessionKey();
+  const current = fromCookie ?? (await currentSessionKey());
   if (!current || current.userId !== userId) return jsonError("Sign in again, then try this.", 401);
   await stampFreshAuth(userId, current.sessionKey);
   return jsonOk({ fresh: true });

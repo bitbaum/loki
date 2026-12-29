@@ -568,6 +568,15 @@ const nextAuth = NextAuth({
   },
   callbacks: {
     async signIn({ user, account, profile }) {
+      // Linking a provider while already signed in creates a credential.
+      // A stale session must not do that, or it could then pass re-auth.
+      const linking = hasAuthJsSessionCookie(
+        (await cookies()).getAll().map((cookie) => cookie.name),
+      );
+      if (linking && (account?.type === "oauth" || account?.type === "oidc")) {
+        const { personSignedInFreshly } = await import("@/lib/session");
+        if (!(await personSignedInFreshly())) return false;
+      }
       // While sign-ups are closed a first-time OAuth/OIDC visitor goes to the
       // waitlist; the adapter's createUser refuses them regardless.
       const waitlist = await authJsSignInRedirect(
@@ -673,7 +682,11 @@ const nextAuth = NextAuth({
         token.sid = randomUUID();
         const sid = token.sid;
         const userId = user.id;
-        if (typeof sid === "string" && userId) {
+        const linking = hasAuthJsSessionCookie(
+          (await cookies()).getAll().map((cookie) => cookie.name),
+        );
+        // A link while already signed in is not a fresh sign-in.
+        if (!linking && typeof sid === "string" && userId) {
           void import("@/lib/fresh-auth").then(({ stampFreshAuth }) =>
             stampFreshAuth(userId, `authjs:${sid}`),
           );

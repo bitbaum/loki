@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Laptop walk for remote view and control. Throwaway home, localhost server,
 # its own database. Never a production token. Rollback is the last step.
+#
+# AccountKit can run on this walk: the server starts with AUTH_RUNTIME=accountkit
+# against loki_remote_test. The AccountKit stamp, re-auth, and sign-out paths
+# are also covered by scripts/test/fresh-auth-hooks.ts and
+# scripts/test/fresh-auth-reauth.ts.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -103,6 +108,10 @@ if ! psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS ve
   exit 1
 fi
 
+WALK_EMAIL="laptop-walk@example.test"
+WALK_PASSWORD="laptop-walk-$(openssl rand -hex 8)"
+DESKTOP_BIN=""
+
 SESSION_TYPE="x11"
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
   SESSION_TYPE="wayland"
@@ -126,6 +135,10 @@ setsid env -i \
   AUTH_SECRET="$(openssl rand -hex 32)" \
   AUTH_TRUST_HOST=true \
   AUTH_URL="$LOKI_WEB_URL" \
+  AUTH_RUNTIME=accountkit \
+  LOKI_SIGNUPS_OPEN=true \
+  WALK_EMAIL="$WALK_EMAIL" \
+  WALK_PASSWORD="$WALK_PASSWORD" \
   bash -c '
     set -euo pipefail
     pnpm install --frozen-lockfile
@@ -136,9 +149,23 @@ setsid env -i \
       pnpm --dir desktop install
     fi
     pnpm exec drizzle-kit push --force
+    npx tsx scripts/dev/seed-remote-laptop-user.ts "$WALK_EMAIL" "$WALK_PASSWORD"
     pnpm run build
-    pnpm --dir desktop run dist:linux
-    test -x desktop/dist/linux-unpacked/loki-desktop
+    if command -v nix >/dev/null 2>&1; then
+      nix build .#desktop --out-link desktop-nix
+      test -x desktop-nix/bin/loki-desktop
+    else
+      python3 -c "import gi; gi.require_version(\"Gio\", \"2.0\")" || {
+        echo "Wayland control needs PyGObject. Install python3-gi, or build with Nix."
+        exit 1
+      }
+      command -v xdotool >/dev/null || {
+        echo "X11 control needs xdotool. Install xdotool, or build with Nix."
+        exit 1
+      }
+      pnpm --dir desktop run dist:linux
+      test -x desktop/dist/linux-unpacked/loki-desktop
+    fi
     pnpm exec next start -H 127.0.0.1 -p 3010
   ' &
 SERVER_PID=$!
@@ -150,7 +177,7 @@ for _ in $(seq 1 1200); do
     echo "The test server stopped before it was ready."
     exit 1
   fi
-  if [[ -x "$WORK/desktop/dist/linux-unpacked/loki-desktop" ]] && curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then
+  if [[ -x "$WORK/desktop-nix/bin/loki-desktop" || -x "$WORK/desktop/dist/linux-unpacked/loki-desktop" ]] && curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then
     ready=1
     break
   fi
@@ -159,6 +186,12 @@ done
 if [[ "$ready" != 1 ]]; then
   echo "The build did not finish in time."
   exit 1
+fi
+
+if [[ -x "$WORK/desktop-nix/bin/loki-desktop" ]]; then
+  DESKTOP_BIN="$WORK/desktop-nix/bin/loki-desktop"
+else
+  DESKTOP_BIN="$WORK/desktop/dist/linux-unpacked/loki-desktop"
 fi
 
 setsid env -i \
@@ -170,10 +203,11 @@ setsid env -i \
   XDG_SESSION_TYPE="$SESSION_TYPE" \
   XAUTHORITY="${XAUTHORITY:-}" \
   LOKI_WEB_URL="$LOKI_WEB_URL" \
-  "$WORK/desktop/dist/linux-unpacked/loki-desktop" &
+  "$DESKTOP_BIN" &
 DESKTOP_PID=$!
 
 echo "Laptop walk is up on http://127.0.0.1:3010 with HOME=$TEST_HOME."
+echo "AccountKit is on for this walk. Sign in as $WALK_EMAIL with password $WALK_PASSWORD."
 echo "Approve the pairing code, then check view, control, Stop, away settings, and revoke."
 echo "Press Enter to roll back."
 read -r _

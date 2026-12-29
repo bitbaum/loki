@@ -19,17 +19,45 @@
  * gets the same refusal every sign-up path gives.
  */
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { bootstrapAfterSignIn } from "../bootstrap";
 import { signupsOpen } from "../signup-gate";
 import { ensureLokiUser, hasLokiUser } from "./accounts";
 import { isFreshOrphan, signupsPausedApiError } from "./signup-gate-plugin";
+
+/** A callback that finishes while a session is already open is a link, not a sign-in. */
+const linking = new WeakSet<object>();
 
 export function lokiSignInHook(): BetterAuthPlugin {
   return {
     id: "loki-sign-in",
     hooks: {
       before: [
+        {
+          matcher: (ctx) => ctx.path === "/link-social",
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx).catch(() => null);
+            if (!current?.user.id || !current.session.id) {
+              throw new APIError("UNAUTHORIZED", { message: "Sign in as yourself." });
+            }
+            const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+            const fresh = freshAuthHolds(
+              await freshAuthAt(current.user.id, `accountkit:${current.session.id}`),
+            );
+            if (!fresh) {
+              throw new APIError("FORBIDDEN", {
+                message: "Sign in again, then connect that account.",
+              });
+            }
+          }),
+        },
+        {
+          matcher: (ctx) => Boolean(ctx.path?.startsWith("/callback/")),
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx).catch(() => null);
+            if (current?.session.id) linking.add(ctx);
+          }),
+        },
         {
           matcher: (ctx) => ctx.path === "/sign-out",
           handler: createAuthMiddleware(async (ctx) => {
@@ -84,8 +112,10 @@ export function lokiSignInHook(): BetterAuthPlugin {
               console.error(`[auth] Loki sign-in hook failed: ${(error as Error).name}`);
             }
             try {
-              const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
-              await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
+              if (!linking.has(ctx)) {
+                const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
+                await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
+              }
             } catch (error) {
               console.error(
                 `[auth] fresh authentication was not recorded: ${(error as Error).name}`,
