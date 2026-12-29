@@ -29,6 +29,7 @@ const desktopBridge = {
   getConfigDir: () => ipcRenderer.invoke('get-config-dir'),
   getMachineIdentity: (): Promise<{ machineId: string; hostname: string }> =>
     ipcRenderer.invoke('get-machine-id'),
+  machinePaired: (): Promise<boolean> => ipcRenderer.invoke('machine-paired'),
 
   // Command poller status. Renderers either pull a snapshot
   // (`getPollerStatus`) for an immediate read or subscribe via

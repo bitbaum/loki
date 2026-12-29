@@ -2,7 +2,6 @@
 // Electron is imported lazily: the headless cloud builder loads the poller
 // under plain Node and must not pull Electron in.
 
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   parseRemoteInput,
@@ -122,8 +121,7 @@ function resourceFile(name: string, packaged: boolean): string {
 }
 
 function preloadFile(name: string): string {
-  const mjs = join(__dirname, `../preload/${name}.mjs`)
-  return existsSync(mjs) ? mjs : join(__dirname, `../preload/${name}.js`)
+  return join(__dirname, `../preload/${name}.js`)
 }
 
 async function showSessionBanner(stop: () => void) {

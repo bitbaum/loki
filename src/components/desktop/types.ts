@@ -217,6 +217,8 @@ export type UpdateState = {
 /** Canonical bridge type exposed by Loki Desktop (`window.lokiDesktop`). */
 export type LokiDesktopBridge = FleetRunnerBridge & {
   getMachineIdentity: () => Promise<{ machineId: string; hostname: string }>;
+  /** True when this install already has the key pairing issued. */
+  machinePaired?: () => Promise<boolean>;
 };
 
 /** Read the Loki Desktop preload bridge (supports both canonical and legacy aliases). */

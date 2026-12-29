@@ -38,6 +38,8 @@ import { peekPtyBuffer } from './pty-runtime'
 import { recordOpenSessionsClosed, startOpenSessionRecord } from './open-sessions'
 import { startSessionHeal } from './session-heal'
 import { loadToken, saveToken, clearToken, tokenDir } from './token-store'
+import { otherAgentRunning } from './other-agent'
+import { machineKey } from './machine-id'
 import { ensureCaptureHook } from './capture-hook'
 import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
 import { DesktopTabManager, type BrowserTabBounds } from './tab-views'
@@ -74,6 +76,12 @@ app.setPath('userData', join(app.getPath('appData'), 'Fleet Runner'))
 // Wayland screen capture goes through PipeWire and the desktop portal.
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer')
+}
+
+// Automated walks only. Off unless the walk sets LOKI_WALK_DEVTOOLS=1.
+if (process.env.LOKI_WALK_DEVTOOLS === '1') {
+  app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
+  app.commandLine.appendSwitch('remote-debugging-port', '9229')
 }
 
 const RAW_URL_OVERRIDE = (process.env.LOKI_WEB_URL || '').trim()
@@ -448,15 +456,6 @@ function showMainWindow(path?: string): void {
   }
 }
 
-/** True when Tlonix or another install already runs the agent for this user. */
-function otherAgentRunning(): boolean {
-  try {
-    execFileSync('systemctl', ['--user', 'is-active', '--quiet', 'loki-agent.service'], { stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
 
 /** Started by the login service: no window until a person opens it. */
 const START_IN_BACKGROUND = process.argv.includes('--background')
@@ -668,6 +667,10 @@ function createWindow(): void {
       import('node:os'),
     ])
     return { machineId: machineId(), hostname: hostname() }
+  })
+  ipcHandle('machine-paired', async () => {
+    const { machineKey } = await import('./machine-id')
+    return Boolean(machineKey())
   })
 
   // Live connection status — the renderer (and any in-window React tree
@@ -1371,22 +1374,23 @@ function createTray() {
       { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
       { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
       {
-        label: 'Re-pair this computer',
+        label: machineKey() ? 'Re-pair this computer' : 'Connect this computer',
         click: () => {
           void (async () => {
+            const paired = Boolean(machineKey())
             const { machineId } = await import('./machine-id')
             const profile = await machineProfile().catch(() => undefined)
             const answer = await connectInBrowser({
               base: WEB_SHELL_URL,
               name: friendlyName(profile) ?? hostname(),
-              replaceMachineId: machineId(),
+              ...(paired ? { replaceMachineId: machineId() } : {}),
               open: (url) => shell.openExternal(url),
             })
             if (!answer.ok) {
               const { dialog } = await import('electron')
               await dialog.showMessageBox({
                 type: 'info',
-                message: 'This computer was not paired again.',
+                message: paired ? 'This computer was not paired again.' : 'This computer was not connected.',
                 detail: answer.error === 'again' ? 'The earlier ask was replaced. Try again.' : 'Nothing was changed. Open Loki and try again.',
               })
               return
@@ -1396,7 +1400,7 @@ function createTray() {
               const { dialog } = await import('electron')
               await dialog.showMessageBox({
                 type: 'info',
-                message: 'This computer was not paired again.',
+                message: paired ? 'This computer was not paired again.' : 'This computer was not connected.',
                 detail: 'The new sign-in could not be kept. Check the disk and try again.',
               })
               return

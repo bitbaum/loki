@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { installDeviceOf, installHelpFor, type InstallHelp } from "@/lib/install-help";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
+import { useHideDesktopDownload } from "@/components/desktop/ConnectThisComputer";
 
 const noop = () => () => undefined;
 
@@ -31,6 +32,7 @@ function useInstallHelp(): InstallHelp | null {
 export function InstallHelpCard() {
   const help = useInstallHelp();
   const prompt = useInstallPrompt();
+  const insideDesktop = useHideDesktopDownload();
   if (!help) return null;
   return (
     <section className="ui-settings-section" aria-label={help.title}>
@@ -52,7 +54,7 @@ export function InstallHelpCard() {
         </ol>
       )}
       {help.note && <p className="text-sm text-text-tertiary">{help.note}</p>}
-      {!help.installed && help.steps.length === 2 && (
+      {!insideDesktop && !help.installed && help.steps.length === 2 && (
         <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
           Get Loki Desktop
         </Link>

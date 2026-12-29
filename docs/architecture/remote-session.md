@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Adding a passkey and changing the email need the Loki stamp. A handoff session does not count as fresh. The laptop walk uses its own Postgres and treats a local health 503 as ready.
+last_modified_summary: Each desktop preload is one CommonJS file. Inside Loki Desktop, an unpaired computer offers Connect this computer. A throwaway HOME is not the loki-agent service.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -177,11 +177,13 @@ The script:
    directory.
 2. Quits a running `loki-desktop` of this user, because a second start can
    stop the installed app even with another home.
-3. Checks for Node, pnpm, and Postgres with pgvector, and names anything missing. On NixOS or Tlonix it offers to run inside `nix shell nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ]) nixpkgs#nodejs_22 nixpkgs#pnpm`. It starts its own Postgres in the throwaway home, on a port other than 5432, creates `loki_remote_test`, creates the pgvector extension, and applies this commit's schema. It does not use the system Postgres.
-4. Sets a local `AUTH_SECRET`, `AUTH_TRUST_HOST`, `AUTH_RUNTIME=accountkit`, and seeds a test person with an email and password.
-5. Builds the Nix desktop package when Nix is there, so Wayland control has PyGObject and xdotool. Otherwise it builds the Electron app and refuses to start without those programs. Then it starts the server bound to `127.0.0.1:3010`. The server is ready when `/api/health` answers as Loki, including the local 503 that a production start returns when mail or the public URL is unset.
+3. Checks for Node, pnpm, python3, gcc, make, openssl, pg_config, and Postgres with pgvector, and names anything missing. On NixOS or Tlonix it offers to run inside `nix shell --impure --expr` with `postgresql_17.withPackages` and pgvector, plus `pg_config`, `nodejs_22`, `pnpm`, `python3`, `openssl`, `gcc` and `gnumake`. It starts its own Postgres in the throwaway home, on a port other than 5432, creates `loki_remote_test`, creates the pgvector extension, and applies this commit's schema. The database URL names the current user. It does not use the system Postgres.
+4. Sets a local `AUTH_SECRET`, `AUTH_TRUST_HOST`, `AUTH_RUNTIME=accountkit`, and seeds a test person with an email and password. pnpm uses a store under the real home's `~/.local/state`.
+5. Builds the Nix desktop package when Nix is there, so Wayland control has PyGObject and xdotool, and skips the desktop npm install. Otherwise it builds the Electron app and refuses to start without those programs. Then it builds with `CI=1` and starts `.next/standalone/server.js` bound to `127.0.0.1:3010`, after copying static files and `public`. The server is ready when `/api/health` answers as Loki, including the local 503 that a production start returns when mail or the public URL is unset. `LOKI_WALK_DEVTOOLS=1` opens the desktop debugger on `127.0.0.1:9229` only.
 6. Starts the built desktop against that URL, with the throwaway home.
 7. Uses a separate browser profile for the approval page.
+
+Each desktop preload is one CommonJS file, `index.js`, `remote.js` and `remote-banner.js`, with no import or export, requiring only `electron`, and with no shared chunk. The preload build marks `electron` external, because `externalizeDepsPlugin` alone left a shared `chunks/electron-*.mjs`. `scripts/check-desktop.sh` fails if that is not true, and opens a sandboxed window to check that `window.lokiDesktop` is an object. Inside Loki Desktop, Terminal, Compute and the tray offer Connect this computer when this install is not paired, and they do not offer Get Loki Desktop. A different HOME does not count as the `loki-agent` service.
 
 The walk then checks: the desktop shows a pairing code; a person approves it;
 viewing asks on the laptop; control asks separately; the banner stays

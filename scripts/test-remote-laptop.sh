@@ -15,7 +15,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REAL_HOME="${HOME}"
 
-NIX_SHELL_CMD='nix shell nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ]) nixpkgs#nodejs_22 nixpkgs#pnpm'
+NIX_SHELL_CMD="nix shell --impure --expr 'with import <nixpkgs> {}; let pg = postgresql_17.withPackages (p: [ p.pgvector ]); in [ pg pg.pg_config nodejs_22 pnpm python3 openssl gcc gnumake ]'"
 
 on_nixos() {
   [[ -f /etc/os-release ]] || return 1
@@ -36,7 +36,12 @@ missing_tools() {
   local missing=()
   command -v node >/dev/null 2>&1 || missing+=("Node")
   command -v pnpm >/dev/null 2>&1 || missing+=("pnpm")
+  command -v python3 >/dev/null 2>&1 || missing+=("python3")
+  command -v gcc >/dev/null 2>&1 || missing+=("gcc")
+  command -v make >/dev/null 2>&1 || missing+=("make")
+  command -v openssl >/dev/null 2>&1 || missing+=("openssl")
   command -v psql >/dev/null 2>&1 || missing+=("psql (Postgres)")
+  command -v pg_config >/dev/null 2>&1 || missing+=("pg_config")
   command -v initdb >/dev/null 2>&1 || missing+=("initdb (Postgres)")
   command -v pg_ctl >/dev/null 2>&1 || missing+=("pg_ctl (Postgres)")
   if command -v pg_config >/dev/null 2>&1; then
@@ -71,8 +76,7 @@ if ! missing_report="$(missing_tools)"; then
       read -r answer
       if [[ "$answer" == "y" || "$answer" == "Y" ]]; then
         exec env LOKI_REMOTE_LAPTOP=1 LOKI_REMOTE_NIX_SHELL=1 \
-          nix shell "nixpkgs#postgresql_17.withPackages(ps: [ ps.pgvector ])" \
-          nixpkgs#nodejs_22 nixpkgs#pnpm \
+          nix shell --impure --expr 'with import <nixpkgs> {}; let pg = postgresql_17.withPackages (p: [ p.pgvector ]); in [ pg pg.pg_config nodejs_22 pnpm python3 openssl gcc gnumake ]' \
           --command bash "$ROOT/scripts/test-remote-laptop.sh"
       fi
     fi
@@ -121,7 +125,7 @@ rollback() {
 }
 trap rollback EXIT
 
-if pgrep -u "$(id -u)" -x loki-desktop >/dev/null || pgrep -u "$(id -u)" -x loki-desktop-bin >/dev/null; then
+if pgrep -u "$(id -u)" -f 'loki-desktop' >/dev/null; then
   echo "Quit Loki Desktop first. This walk does not stop it."
   exit 1
 fi
@@ -159,7 +163,9 @@ initdb -D "$PGDATA" --auth-local=trust --auth-host=trust >/dev/null
 pg_ctl -D "$PGDATA" -l "$TEST_HOME/pg.log" -o "-p $PG_PORT -k $TEST_HOME -h 127.0.0.1" -w start >/dev/null
 PG_STARTED=1
 
-DB_URL="postgresql://127.0.0.1:${PG_PORT}/${DB_NAME}"
+DB_URL="postgresql://$(id -un)@127.0.0.1:${PG_PORT}/${DB_NAME}"
+PNPM_STORE="${REAL_HOME}/.local/state/loki-remote-pnpm-store"
+mkdir -p "$PNPM_STORE"
 createdb -h 127.0.0.1 -p "$PG_PORT" "$DB_NAME"
 if ! psql -h 127.0.0.1 -p "$PG_PORT" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;" >/dev/null; then
   echo "This walk needs the pgvector extension in its own Postgres."
@@ -187,6 +193,14 @@ setsid env -i \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
   XDG_SESSION_TYPE="$SESSION_TYPE" \
   XAUTHORITY="${XAUTHORITY:-}" \
+  DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
+  XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-}" \
+  XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-}" \
+  XDG_DATA_DIRS="${XDG_DATA_DIRS:-}" \
+  USER="$(id -un)" \
+  LANG="${LANG:-C.UTF-8}" \
+  SSL_CERT_FILE="${SSL_CERT_FILE:-}" \
+  PNPM_STORE="$PNPM_STORE" \
   LOKI_WEB_URL="$LOKI_WEB_URL" \
   DATABASE_URL="$DB_URL" \
   DATABASE_POOL_URL="$DB_URL" \
@@ -199,20 +213,26 @@ setsid env -i \
   WALK_PASSWORD="$WALK_PASSWORD" \
   bash -c '
     set -euo pipefail
-    pnpm install --frozen-lockfile
-    # desktop/ has its own lockfile and is outside the pnpm workspace.
-    if [[ -f desktop/package-lock.json ]]; then
-      npm ci --prefix desktop
-    else
-      pnpm --dir desktop install
-    fi
+    pnpm config set store-dir "$PNPM_STORE" --global
+    pnpm install --frozen-lockfile --store-dir "$PNPM_STORE" --prefer-offline --network-concurrency 4
     pnpm exec drizzle-kit push --force
     npx tsx scripts/dev/seed-remote-laptop-user.ts "$WALK_EMAIL" "$WALK_PASSWORD"
-    pnpm run build
+    CI=1 pnpm run build
+    test -f .next/standalone/server.js
+    mkdir -p .next/standalone/.next
+    rm -rf .next/standalone/.next/static .next/standalone/public
+    cp -r .next/static .next/standalone/.next/static
+    cp -r public .next/standalone/public
     if command -v nix >/dev/null 2>&1; then
       nix build .#desktop --out-link desktop-nix
       test -x desktop-nix/bin/loki-desktop
     else
+      # desktop/ has its own lockfile and is outside the pnpm workspace.
+      if [[ -f desktop/package-lock.json ]]; then
+        npm ci --prefix desktop
+      else
+        pnpm --dir desktop install
+      fi
       python3 -c "import gi; gi.require_version(\"Gio\", \"2.0\")" || {
         echo "Wayland control needs PyGObject. Install python3-gi, or build with Nix."
         exit 1
@@ -224,8 +244,8 @@ setsid env -i \
       pnpm --dir desktop run dist:linux
       test -x desktop/dist/linux-unpacked/loki-desktop
     fi
-    pnpm exec next start -H 127.0.0.1 -p 3010
-  ' &
+    HOSTNAME=127.0.0.1 PORT=3010 node .next/standalone/server.js
+  ' </dev/null &
 SERVER_PID=$!
 
 server_ready() {
@@ -272,8 +292,17 @@ setsid env -i \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
   XDG_SESSION_TYPE="$SESSION_TYPE" \
   XAUTHORITY="${XAUTHORITY:-}" \
+  DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
+  XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-}" \
+  XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-}" \
+  XDG_DATA_DIRS="${XDG_DATA_DIRS:-}" \
+  USER="$(id -un)" \
+  LANG="${LANG:-C.UTF-8}" \
+  SSL_CERT_FILE="${SSL_CERT_FILE:-}" \
   LOKI_WEB_URL="$LOKI_WEB_URL" \
-  "$DESKTOP_BIN" &
+  LOKI_WALK_DEVTOOLS="${LOKI_WALK_DEVTOOLS:-}" \
+  "$DESKTOP_BIN" \
+  ${LOKI_WALK_DEVTOOLS:+--remote-debugging-address=127.0.0.1 --remote-debugging-port=9229} &
 DESKTOP_PID=$!
 
 echo "Laptop walk is up on http://127.0.0.1:3010 with HOME=$TEST_HOME."

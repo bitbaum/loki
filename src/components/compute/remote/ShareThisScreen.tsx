@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { REMOTE_COPY } from "@/lib/remote-session";
+import { useHideDesktopDownload } from "@/components/desktop/ConnectThisComputer";
 import { listenSignals, postSignal, type IceServer } from "./webrtc";
 
 export function ShareThisScreen() {
+  const insideDesktop = useHideDesktopDownload();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [watchUrl, setWatchUrl] = useState<string | null>(null);
@@ -147,9 +149,11 @@ export function ShareThisScreen() {
             Stop sharing
           </button>
         )}
-        <Link href="/download" className="ui-btn-secondary min-h-11">
-          Get Loki Desktop for full control
-        </Link>
+        {!insideDesktop && (
+          <Link href="/download" className="ui-btn-secondary min-h-11">
+            Get Loki Desktop for full control
+          </Link>
+        )}
       </div>
       {watchUrl && (
         <p className="break-all text-sm text-text-secondary">
