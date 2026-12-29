@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { installDeviceOf, installHelpFor, type InstallHelp } from "@/lib/install-help";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
-import { useHideDesktopDownload } from "@/components/desktop/ConnectThisComputer";
 
 const noop = () => () => undefined;
 
@@ -32,7 +31,11 @@ function useInstallHelp(): InstallHelp | null {
 export function InstallHelpCard() {
   const help = useInstallHelp();
   const prompt = useInstallPrompt();
-  const insideDesktop = useHideDesktopDownload();
+  const insideDesktop = useSyncExternalStore(
+    noop,
+    () => Boolean(window.lokiDesktop ?? window.fleetRunner),
+    () => false,
+  );
   if (!help) return null;
   return (
     <section className="ui-settings-section" aria-label={help.title}>

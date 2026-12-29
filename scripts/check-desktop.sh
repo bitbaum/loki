@@ -69,7 +69,17 @@ if ! command -v xvfb-run >/dev/null 2>&1; then
   echo "[check:desktop] no xvfb-run; preload smoke skipped"
 else
   echo "[check:desktop] preload smoke"
-  xvfb-run -a ./node_modules/.bin/electron scripts/preload-smoke.cjs
+  # GitHub's runner leaves chrome-sandbox unprivileged, and Electron then
+  # aborts before the window opens. The window itself still uses sandbox: true.
+  if [ -f node_modules/electron/dist/chrome-sandbox ]; then
+    sudo chown root:root node_modules/electron/dist/chrome-sandbox 2>/dev/null || true
+    sudo chmod 4755 node_modules/electron/dist/chrome-sandbox 2>/dev/null || true
+  fi
+  smoke=(./node_modules/.bin/electron scripts/preload-smoke.cjs)
+  if [ ! -u node_modules/electron/dist/chrome-sandbox ]; then
+    smoke+=(--no-sandbox)
+  fi
+  xvfb-run -a "${smoke[@]}"
 fi
 
 echo "[check:desktop] ok"
