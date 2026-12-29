@@ -6,13 +6,14 @@
  * computer allowed taking over. Session auth only.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
+import { getOwnMachine } from "@/db/queries/machines";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { parseScreenInput } from "@/lib/computer-screen";
 import { lastScreenFrame } from "@/lib/computer-screen-bus";
 
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const parsed = parseScreenInput(raw);
@@ -22,10 +23,15 @@ export async function POST(req: NextRequest) {
     rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
       ? rawMachine
       : undefined;
+  if (!machineId)
+    return NextResponse.json({ error: "Name the paired computer." }, { status: 400 });
+  const row = await getOwnMachine(userId, machineId);
+  if (!row?.hostKeyHash)
+    return NextResponse.json({ error: "That computer is not paired." }, { status: 403 });
   const frame = lastScreenFrame(userId, machineId);
   if (!frame || frame.state !== "live")
     return NextResponse.json({ error: "That machine's screen is not live." }, { status: 409 });
-  if (!frame.control)
+  if (!frame.control && !row.allowControlAway)
     return NextResponse.json(
       {
         error: "Taking over is off on that machine. Turn on “Let Loki take over” in its tray menu.",

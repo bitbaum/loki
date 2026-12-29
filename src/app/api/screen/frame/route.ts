@@ -8,7 +8,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
-import { getApiUserId } from "@/lib/session";
+import { authorizeDesktopMachine } from "@/lib/remote-auth";
 import { emitScreenFrame } from "@/lib/computer-screen-bus";
 import { SCREEN_FRAME_MAX_CHARS } from "@/lib/computer-screen";
 
@@ -35,11 +35,13 @@ const Body = z.union([
 ]);
 
 export async function POST(req: NextRequest) {
-  const userId = await getApiUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const host = await authorizeDesktopMachine(req);
+  if (!host.ok) return NextResponse.json({ error: host.error }, { status: host.status });
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   const { machineId, ...frame } = body;
-  emitScreenFrame(userId, { ...frame, at: Date.now() }, machineId);
+  if (machineId && machineId !== host.machineId)
+    return NextResponse.json({ error: "Only this computer can host." }, { status: 403 });
+  emitScreenFrame(host.userId, { ...frame, at: Date.now() }, host.machineId);
   return NextResponse.json({ ok: true });
 }

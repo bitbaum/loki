@@ -3,7 +3,7 @@
 **Status:** SHIPPED (this change). **Date:** 2026-11-26.
 created_date: 2026-11-26
 last_modified_date: 2026-12-29
-last_modified_summary: Compute Control uses WebRTC; the JPEG pane stays for older Loki Desktop.
+last_modified_summary: The machine page uses the WebRTC viewer. The JPEG routes now require a paired computer, the host key, and a person session.
 **Related:** `lib/bot-browser.ts` (the browser), `lib/bot-browser-rules.ts`
 (its bounds), OrangeCat `docs/PARITY.md` (Cat Bot ↔ Grok Bot),
 `docs/handoffs/2026-11-13-cat-bot-parity.md`.
@@ -13,8 +13,10 @@ last_modified_summary: Compute Control uses WebRTC; the JPEG pane stays for olde
 > watched and taken over the same way (`lib/computer-screen.ts`). The plan
 > for a whole desktop in the cloud is `cloud-desktop.md`.
 >
-> **2026-12-29:** Compute’s Control button uses WebRTC (`docs/architecture/remote-session.md`)
-> so the picture is live. The 2 fps JPEG pane stays for older Loki Desktop.
+> **2026-12-29:** Compute’s Control button and the machine page use WebRTC
+> (`docs/architecture/remote-session.md`). `/api/screen/frame` requires the
+> paired computer’s key. `/api/screen/input` and `/api/screen/live` require a
+> person session and a paired machine.
 
 ## What it is
 

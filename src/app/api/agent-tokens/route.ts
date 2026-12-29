@@ -60,5 +60,7 @@ export async function DELETE(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
   await deleteAgentToken(dataOrResp.id, userId);
+  const { stopRemoteSessionsForUser } = await import("@/lib/remote-session-bus");
+  stopRemoteSessionsForUser(userId);
   return NextResponse.json({ ok: true });
 }

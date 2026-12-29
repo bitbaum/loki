@@ -107,6 +107,21 @@ export function markHostReady(id: string): void {
   if (s && !s.stopped) s.hostReady = true;
 }
 
+export function stopRemoteSessionsForMachine(ownerUserId: string, machineId: string): void {
+  sweep();
+  for (const session of store.sessions.values()) {
+    if (session.ownerUserId === ownerUserId && session.machineId === machineId && !session.stopped)
+      stopRemoteSession(session.id);
+  }
+}
+
+export function stopRemoteSessionsForUser(ownerUserId: string): void {
+  sweep();
+  for (const session of store.sessions.values()) {
+    if (session.ownerUserId === ownerUserId && !session.stopped) stopRemoteSession(session.id);
+  }
+}
+
 export function stopRemoteSession(id: string): RemoteSession | null {
   const s = store.sessions.get(id);
   if (!s) return null;

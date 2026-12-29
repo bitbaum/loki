@@ -2,7 +2,7 @@ import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import type { MachineInfo } from "@/lib/machine-info";
 import type { MachineProfile } from "@/lib/machines/profile";
 import type { SealReport } from "@/lib/guest-work/contract";
-import { jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
 /**
@@ -41,6 +41,13 @@ export const machines = pgTable(
     hostKeyHash: text("host_key_hash"),
     /** The agent token issued with that key. Another token cannot claim it. */
     hostTokenId: uuid("host_token_id"),
+    /** On only after a fresh web sign-in and a yes on this computer. */
+    allowViewAway: boolean("allow_view_away").notNull().default(false),
+    /** On only after its own local yes and a fresh web sign-in. */
+    allowControlAway: boolean("allow_control_away").notNull().default(false),
+    /** Pending enable: "view" or "control", until the computer answers. */
+    awayAsk: text("away_ask"),
+    awayAskExpiresAt: timestamp("away_ask_expires_at", { withTimezone: true }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
   },

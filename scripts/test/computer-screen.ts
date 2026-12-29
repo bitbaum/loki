@@ -99,7 +99,9 @@ check(
     // nothing reachable from the web writes the switches
     assert.doesNotMatch(src("desktop/src/main/poller.ts"), /writeScreenShareSettings/);
     const route = src("src/app/api/screen/input/route.ts");
-    assert.match(route, /if \(!frame\.control\)/);
+    assert.match(route, /if \(!frame\.control && !row\.allowControlAway\)/);
+    assert.match(route, /getPersonSessionUserId/);
+    assert.match(route, /hostKeyHash/);
   },
 );
 

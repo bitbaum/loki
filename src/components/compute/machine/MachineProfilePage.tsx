@@ -30,9 +30,10 @@ import { RentedAs, ServerProfilePage } from "./ServerProfilePage";
 /** Its own chunk: most computers are shared with nobody. */
 const MachineSharing = dynamic(() => import("@/components/redesign/compute/MachineSharing"));
 /** Lazy-loaded only when the owner clicks "View & control screen" on this machine. */
-const ComputerScreenPane = dynamic(() =>
-  import("@/components/screen/ComputerScreenPane").then((m) => m.ComputerScreenPane),
+const RemoteViewer = dynamic(() =>
+  import("@/components/compute/remote/RemoteViewer").then((m) => m.RemoteViewer),
 );
+const MachineAway = dynamic(() => import("./MachineAway").then((m) => m.MachineAway));
 
 const C = MACHINES_COPY.profile;
 const BACK = { href: "/compute", label: MACHINES_COPY.title };
@@ -224,9 +225,14 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     {screenOpen ? "Hide screen" : "View & control screen"}
                   </button>
                 </div>
-                {screenOpen && (
+                {machine.computer && <MachineAway machineId={machine.computer} />}
+                {screenOpen && machine.computer && (
                   <div className="min-h-80">
-                    <ComputerScreenPane initialMachineId={machine.computer ?? null} />
+                    <RemoteViewer
+                      machineId={machine.computer}
+                      machineName={machine.name}
+                      permission="control"
+                    />
                   </div>
                 )}
               </div>

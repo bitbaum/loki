@@ -80,6 +80,15 @@ export function personUserIdFrom(caller: SessionCaller | null): string | null {
  * where only a person may pass (lib/shell-access.ts). `resolve` is the session
  * lookup, replaceable in a test.
  */
+/** A sign-in this recent may ask to turn an away setting on. */
+export const FRESH_SIGN_IN_MS = 10 * 60_000;
+
+export async function personSignedInFreshly(): Promise<boolean> {
+  const session = await auth();
+  const at = session?.user?.signedInAt;
+  return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
+}
+
 export async function getPersonSessionUserId(
   resolve: () => Promise<SessionCaller | null> = resolveSessionCaller,
 ): Promise<string | null> {

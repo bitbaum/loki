@@ -86,6 +86,27 @@ export async function machineKeyHeader(req?: Request): Promise<string | null> {
   return raw || null;
 }
 
+/** The paired computer itself: its key and the token issued with that key. */
+export async function authorizeDesktopMachine(
+  req: Request,
+): Promise<
+  | { ok: true; userId: string; machineId: string; tokenId: string }
+  | { ok: false; status: 401 | 403; error: string }
+> {
+  const token = await bearerHostToken(req);
+  if (!token) return { ok: false, status: 401, error: "Only this computer can host." };
+  if (token.label === "event-stream")
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  const machineId = await machineHeader(req);
+  const key = await machineKeyHeader(req);
+  if (!machineId || !key || !(await machineHostKeyMatches(token.userId, machineId, key)))
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  const row = await getOwnMachine(token.userId, machineId);
+  if (!row?.hostKeyHash || (row.hostTokenId && row.hostTokenId !== token.id))
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  return { ok: true, userId: token.userId, machineId, tokenId: token.id };
+}
+
 /** Desktop host: the pairing key of this machine, never a cookie or another token. */
 export async function authorizeDesktopHost(
   session: RemoteSession,

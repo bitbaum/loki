@@ -1347,6 +1347,39 @@ async function handleCommand(
         }
         break
       }
+      case 'away_ask': {
+        if (!process.versions.electron) {
+          ok = false
+          error = 'Only Loki Desktop can confirm this.'
+          break
+        }
+        const { dialog } = await import('electron')
+        const permission = validation.command.payload.permission
+        const answer = await dialog.showMessageBox({
+          type: 'question',
+          buttons: ['Not now', permission === 'control' ? 'Allow control while away' : 'Allow viewing while away'],
+          defaultId: 0,
+          cancelId: 0,
+          message:
+            permission === 'control'
+              ? 'Allow control of this computer while you are away?'
+              : 'Allow viewing of this computer while you are away?',
+          detail: 'Loki asked because you signed in again and asked for this. A web page alone cannot turn it on.',
+        })
+        const { machineHeaders } = await import('./machine-id')
+        const res = await fetch(`${base}/api/machines/${encodeURIComponent(machineId())}/away/confirm`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            ...machineHeaders(),
+          },
+          body: JSON.stringify({ yes: answer.response === 1 }),
+        }).catch(() => null)
+        ok = Boolean(res?.ok)
+        if (!ok) error = 'This computer could not confirm that setting.'
+        break
+      }
       case 'screen_start':
       case 'screen_stop':
       case 'screen_input': {
@@ -1369,7 +1402,8 @@ async function handleCommand(
           break
         }
         const share = await import('./computer-screen-share')
-        if (validation.command.type === 'screen_start') share.startScreen(base, token)
+        if (validation.command.type === 'screen_start')
+          share.startScreen(base, token, validation.command.payload.allowViewAway)
         else if (validation.command.type === 'screen_stop') share.stopScreen()
         else {
           const pressed = await share.pressScreen(validation.command.payload.input)

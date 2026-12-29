@@ -90,6 +90,8 @@ async function readSession(base: string, token: string, sessionId: string) {
       permission: RemotePermission
       stopped: boolean
       createdAt: number
+      allowViewAway?: boolean
+      allowControlAway?: boolean
     }
     iceServers?: unknown
   } | null
@@ -153,6 +155,28 @@ async function showSessionBanner(stop: () => void) {
   }
 }
 
+/** A dialog left unanswered for two minutes counts as Deny. */
+async function askOnThisComputer(input: {
+  buttons: [string, string]
+  message: string
+  detail: string
+}): Promise<number> {
+  const { dialog } = await loadElectron()
+  const asked = dialog.showMessageBox({
+    type: 'question',
+    buttons: input.buttons,
+    defaultId: 0,
+    cancelId: 0,
+    message: input.message,
+    detail: input.detail,
+  })
+  const timeout = new Promise<{ response: number }>((resolve) => {
+    setTimeout(() => resolve({ response: 0 }), 120_000)
+  })
+  const answer = await Promise.race([asked, timeout])
+  return answer.response
+}
+
 async function endOnServer(base: string, token: string, sessionId: string) {
   await fetch(`${base}/api/remote/sessions/${sessionId}`, {
     method: 'POST',
@@ -193,20 +217,19 @@ export async function startRemoteHost(
     return { ok: false, error: 'That session is too old to start.' }
   }
   let permission = live.session.permission
-  // Asked every session. A file under ~/.loki cannot answer for the person.
-  let sessionShow = false
-  {
-    const { dialog } = await loadElectron()
-    const answer = await dialog.showMessageBox({
-      type: 'question',
+  const awayView = live.session.allowViewAway === true
+  const awayControl = live.session.allowControlAway === true
+  // Asked every session, unless this machine already allowed viewing while away.
+  // A file under ~/.loki cannot answer for the person.
+  let sessionShow = awayView
+  if (!sessionShow) {
+    const answer = await askOnThisComputer({
       buttons: ['Not now', 'Share this screen'],
-      defaultId: 0,
-      cancelId: 0,
       message: 'Show this screen in Loki?',
       detail:
         'Someone signed in as you asked to see this computer. Nothing is shared until you say yes. This lasts only for this session, and it does not allow the keyboard or mouse.',
     })
-    sessionShow = answer.response === 1
+    sessionShow = answer === 1
   }
   if (!sessionShow) {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'not-shared' })
@@ -217,17 +240,23 @@ export async function startRemoteHost(
   stopRemoteHost()
   let sessionControl = false
   if (permission === 'control') {
-    const { dialog } = await loadElectron()
-    const answer = await dialog.showMessageBox({
-      type: 'question',
-      buttons: ['Watch only', 'Allow control for this session'],
-      defaultId: 0,
-      cancelId: 0,
-      message: 'Let Loki use this keyboard and mouse?',
-      detail: 'This lasts only for this session. Watching does not need it.',
-    })
-    sessionControl = answer.response === 1 && (await prepareRemoteControl())
+    if (awayControl) sessionControl = await prepareRemoteControl()
+    else {
+      const answer = await askOnThisComputer({
+        buttons: ['Watch only', 'Allow control for this session'],
+        message: 'Let Loki use this keyboard and mouse?',
+        detail: 'This lasts only for this session. Watching does not need it.',
+      })
+      sessionControl = answer === 1 && (await prepareRemoteControl())
+    }
     if (!sessionControl) permission = 'view'
+  }
+  const again = await readSession(base, token, sessionId)
+  if (!again?.session || again.session.stopped || again.session.machineId !== machineId()) {
+    return { ok: false, error: 'That session is gone.' }
+  }
+  if (again.session.permission !== live.session.permission) {
+    return { ok: false, error: 'That session changed while this computer was asking.' }
   }
   let electron: typeof import('electron')
   try {

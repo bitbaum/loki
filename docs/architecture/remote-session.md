@@ -2,10 +2,9 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: View mode opens no input channel. A key is issued only when a client asks to pair. Unattended viewing stays, behind a per-machine setting. Re-pairing can keep the existing machine.
+last_modified_summary: Unattended viewing and unattended control each need a local dialog on the paired machine and a fresh sign-in in the web app. A web session alone cannot turn either on. Re-pairing revokes the old key and resets the away settings.
 
-This note is the design #2030 implements. No further remote-control code lands
-until this note is accepted. The Linux install and Nix package are #2031.
+This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
 ## Pairing
 
@@ -42,10 +41,11 @@ A different `ck_*` token of the same account may not.
 Re-pairing lets the person replace the existing machine and keep its id,
 name, shares and listings. The approval screen offers the machines already on
 the account. If the person picks one, the new key and token attach to that
-row. Work, shares and listings tied to that id stay on it. If the person does
-not pick one, the server issues a new id. Pairing is started again from Loki
-Desktop, or from the machine page in Compute, which tells the person to open
-Loki Desktop on that computer and show a new code.
+row. The old key is revoked, and the away settings on that machine are reset
+to off. Work, shares and listings tied to that id stay on it. If the person
+does not pick one, the server issues a new id. Pairing is started again from
+Loki Desktop, or from the machine page in Compute, which tells the person to
+open Loki Desktop on that computer and show a new code.
 
 A claim that the client never collects expires with the code and leaves no
 machine row. A collected pairing that asked to pair creates or updates one
@@ -72,23 +72,26 @@ use, unless that machine allows the same thing while the person is away.
 - A banner stays visible for the whole session, with Stop.
 
 Watching a computer while the person is away stays. It is allowed only for a
-machine the person has paired, and only when the person turned on "allow
-viewing while I'm away" for that machine in the Loki web app. The machine
+machine the person has paired. Turning on "allow viewing while I'm away"
+needs both a local dialog on that paired machine and a fresh sign-in in the
+Loki web app. A single web session alone can never turn it on. The machine
 shows a visible indicator for the whole unattended view. The server writes an
 audit record when that view opens and when it ends. The person can turn the
 setting off, and turning it off ends an unattended view at once.
 
-Unattended control stays off unless the person separately turns on "allow
-control while I'm away" for that same machine, in the same web app. That
-setting has its own indicator, its own audit record, and the same revocation.
-Viewing while away does not turn control on.
+Unattended control stays off unless it is turned on separately, the same way:
+a local dialog on that paired machine and a fresh sign-in in the web app. A
+single web session alone can never turn it on. That setting has its own
+indicator, its own audit record, and the same revocation. Viewing while away
+does not turn control on.
 
 The consenting process is Loki Desktop in the graphical session, outside any
 sandboxed agent. Sandboxed work cannot answer the dialog. In-memory consent
 is enough only while that process is the one that shows the dialog. A file
 under `~/.loki` is not a consent record, because sandboxed work can write it.
 The away settings live on the server, on the paired machine's row, and only
-the signed-in person can change them.
+the signed-in person can ask to change them. The machine's yes is what turns
+a setting on.
 
 ## Legacy screen path
 
@@ -96,11 +99,11 @@ The old JPEG path is replaced by the new path. Watching while away stays.
 
 `/api/screen/live` and `screen_start` use the same checks as the new viewer:
 the signed-in person, a paired machine, and either a yes at the computer or
-"allow viewing while I'm away" for that machine. `/api/screen/frame`,
-`/api/screen/input` and `screen_input` are gated behind those same checks.
-Input on those routes also requires control to be allowed for that session.
-Once the new path covers a route, that route is removed. `ScreenPane` uses
-the new viewer.
+"allow viewing while I'm away" for that machine. `/api/screen/frame` requires
+the host key and the token issued with that key. `/api/screen/input` and
+`screen_input` use the same person, paired-machine and session checks, and
+input also requires control to be allowed for that session. Once the new path
+covers a route, that route is removed. `ScreenPane` uses the new viewer.
 
 ## Who may open a live session
 
@@ -176,11 +179,12 @@ viewing asks on the laptop; control asks separately; the banner stays
 visible; Stop ends the session; a refused control leaves watching on; a
 `ck_*` token cannot open or host; an idle session expires; revoking the token
 ends the session; an older client that claims without asking to pair gets no
-key and no machine row; viewing while away works only after the person turns
-that setting on for the paired machine, shows the indicator, and stops when
-the setting is turned off; control while away stays off until it is turned on
-separately; re-pairing a chosen machine keeps its id, name, shares and
-listings; a view session opens no input channel.
+key and no machine row; turning on viewing while away needs the local dialog
+and a fresh sign-in, and a web session alone leaves it off; the same is true
+for control while away; the indicator shows; turning the setting off stops
+the view; re-pairing a chosen machine keeps its id, name, shares and
+listings, revokes the old key, and resets the away settings; a view session
+opens no input channel.
 
 ## Rollback
 

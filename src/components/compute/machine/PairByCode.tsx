@@ -20,14 +20,30 @@ export function PairByCode({ autoFocus = false }: { autoFocus?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const send = useCallback(async (code: string, yes: boolean) => {
+  const [replaceMachineId, setReplaceMachineId] = useState("");
+  const [machines, setMachines] = useState<{ id: string; name: string }[]>([]);
+
+  const send = useCallback(async (code: string, yes: boolean, replace?: string) => {
     setBusy(true);
     setError(null);
-    const res = await postJson("/api/agent-tokens/pair", { code, yes }).catch(() => null);
+    const res = await postJson("/api/agent-tokens/pair", {
+      code,
+      yes,
+      ...(yes && replace ? { replaceMachineId: replace } : {}),
+    }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as
       (PairingAnswer & { error?: string }) | null;
     setBusy(false);
-    if (res?.ok && body) return setFound(body);
+    if (res?.ok && body) {
+      if (!body.added) {
+        const list = await fetch("/api/machines").then((r) => r.json()).catch(() => null);
+        const cards = [list?.computer, list?.loki, ...(list?.others ?? [])].filter(
+          (m: { computer?: string; name?: string } | null) => m?.computer,
+        ) as { computer: string; name: string }[];
+        setMachines(cards.map((m) => ({ id: m.computer, name: m.name })));
+      }
+      return setFound(body);
+    }
     setFound(null);
     setError(body?.error ?? C.failed);
   }, []);
@@ -62,12 +78,29 @@ export function PairByCode({ autoFocus = false }: { autoFocus?: boolean }) {
         <p className="font-medium text-text-primary">{C.confirm(found.machineName)}</p>
         <p className="text-sm text-text-secondary">{C.warning}</p>
         <p className="text-sm text-text-secondary">{C.shows(code.toUpperCase())}</p>
+        {machines.length > 0 && (
+          <label className="flex flex-col gap-1 text-sm text-text-secondary">
+            Replace a computer already on this account
+            <select
+              className="ui-input min-h-11"
+              value={replaceMachineId}
+              onChange={(e) => setReplaceMachineId(e.target.value)}
+            >
+              <option value="">Add as a new computer</option>
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             className="ui-btn-primary min-h-11"
             disabled={busy}
-            onClick={() => void send(code, true)}
+            onClick={() => void send(code, true, replaceMachineId)}
           >
             {busy ? C.adding : C.yes}
           </button>

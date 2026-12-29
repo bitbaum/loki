@@ -24,7 +24,7 @@ import {
   type ScreenInput,
   type ScreenOffReason,
 } from '@/lib/computer-screen'
-import { machineId } from './machine-id'
+import { machineHeaders, machineId } from './machine-id'
 
 export type ScreenShareSettings = { show: boolean; control: boolean }
 
@@ -56,7 +56,11 @@ let lastOff: ScreenOffReason | null = null
 async function post(base: string, token: string, body: Record<string, unknown>): Promise<void> {
   await fetch(`${base}/api/screen/frame`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...machineHeaders(),
+    },
     body: JSON.stringify({ ...body, machineId: machineId() }),
   }).catch(() => { /* transient: the next tick sends again */ })
 }
@@ -164,7 +168,8 @@ async function tick(base: string, token: string, force: boolean): Promise<void> 
 }
 
 /** A viewer is watching: capture now, then SCREEN_FPS times a second. */
-export function startScreen(base: string, token: string): void {
+export function startScreen(base: string, token: string, allowViewAway = false): void {
+  if (allowViewAway && !liveShow) liveShow = true
   if (loop && loop.base === base && loop.token === token) {
     void tick(base, token, true) // a new viewer gets a frame at once
     return

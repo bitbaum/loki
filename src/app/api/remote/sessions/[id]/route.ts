@@ -44,6 +44,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const stale =
     Date.now() - found.session.createdAt > REMOTE_START_MAX_AGE_MS && !found.session.hostReady;
   if (stale) stopRemoteSession(found.session.id);
+  const { getOwnMachine } = await import("@/db/queries/machines");
+  const row =
+    found.session.hostKind === "desktop"
+      ? await getOwnMachine(found.session.ownerUserId, found.session.machineId)
+      : null;
   return jsonOk({
     session: {
       id: found.session.id,
@@ -53,6 +58,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       hostReady: found.session.hostReady,
       stopped: found.session.stopped || stale,
       createdAt: found.session.createdAt,
+      allowViewAway: Boolean(row?.allowViewAway),
+      allowControlAway: Boolean(row?.allowControlAway),
     },
     iceServers: iceServersFromEnv(),
   });

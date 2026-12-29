@@ -55,9 +55,25 @@ async function issueMachine(
   userId: string,
   name: string,
   tokenId: string,
-): Promise<{ machineId: string; machineKey: string }> {
-  const machineId = randomUUID();
+  replaceMachineId?: string | null,
+): Promise<{ machineId: string; machineKey: string } | null> {
   const machineKey = newMachineKey();
+  if (replaceMachineId) {
+    const { getOwnMachine } = await import("@/db/queries/machines");
+    const row = await getOwnMachine(userId, replaceMachineId);
+    if (!row) return null;
+    await rememberPairedMachine({
+      userId,
+      machineId: row.machineId,
+      hostKeyHash: pairingHash(machineKey),
+      hostTokenId: tokenId,
+      name: row.name ?? name,
+    });
+    const { stopRemoteSessionsForMachine } = await import("@/lib/remote-session-bus");
+    stopRemoteSessionsForMachine(userId, row.machineId);
+    return { machineId: row.machineId, machineKey };
+  }
+  const machineId = randomUUID();
   await rememberPairedMachine({
     userId,
     machineId,
@@ -79,6 +95,7 @@ const waiting = () =>
 /** A machine asks to be added. The code and the secret exist only in this answer. */
 export async function startPairing(
   machineName: string,
+  wantsHostKey = false,
 ): Promise<{ code: string; secret: string; expiresAt: Date }> {
   await clearOld();
   const code = newPairingCode();
@@ -88,6 +105,7 @@ export async function startPairing(
     codeHash: pairingHash(code),
     secretHash: pairingHash(secret),
     machineName,
+    wantsHostKey,
     expiresAt,
   });
   return { code, secret, expiresAt };
@@ -104,11 +122,19 @@ export async function findPairing(code: string) {
 }
 
 /** That person's yes. False when it is over, or somebody else was first. */
-export async function approvePairing(code: string, userId: string): Promise<boolean> {
+export async function approvePairing(
+  code: string,
+  userId: string,
+  replaceMachineId?: string | null,
+): Promise<boolean> {
   await requireNotDemo(userId, "credentials");
+  if (replaceMachineId) {
+    const { getOwnMachine } = await import("@/db/queries/machines");
+    if (!(await getOwnMachine(userId, replaceMachineId))) return false;
+  }
   const rows = await db
     .update(machinePairings)
-    .set({ userId, approvedAt: new Date() })
+    .set({ userId, approvedAt: new Date(), replaceMachineId: replaceMachineId ?? null })
     .where(and(eq(machinePairings.codeHash, pairingHash(code)), waiting()))
     .returning({ id: machinePairings.id });
   return rows.length === 1;
@@ -122,7 +148,7 @@ export async function claimPairing(
   secret: string,
 ): Promise<
   | { state: "waiting" | "over" }
-  | { state: "added"; token: string; machineId: string; machineKey: string }
+  | { state: "added"; token: string; machineId?: string; machineKey?: string }
 > {
   const hash = pairingHash(secret);
   return db
@@ -131,7 +157,12 @@ export async function claimPairing(
         .update(machinePairings)
         .set({ claimedAt: new Date() })
         .where(and(eq(machinePairings.secretHash, hash), ready()))
-        .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
+        .returning({
+          userId: machinePairings.userId,
+          name: machinePairings.machineName,
+          wantsHostKey: machinePairings.wantsHostKey,
+          replaceMachineId: machinePairings.replaceMachineId,
+        });
       if (taken?.userId) {
         const issued = await tokenFor(tx, taken.userId, taken.name);
         return {
@@ -140,6 +171,8 @@ export async function claimPairing(
           tokenId: issued.tokenId,
           userId: taken.userId,
           name: taken.name,
+          wantsHostKey: taken.wantsHostKey,
+          replaceMachineId: taken.replaceMachineId,
         };
       }
       const [open] = await tx
@@ -151,7 +184,14 @@ export async function claimPairing(
     })
     .then(async (claimed) => {
       if (claimed.state !== "added") return claimed;
-      const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+      if (!claimed.wantsHostKey) return { state: "added" as const, token: claimed.token };
+      const machine = await issueMachine(
+        claimed.userId,
+        claimed.name,
+        claimed.tokenId,
+        claimed.replaceMachineId,
+      );
+      if (!machine) return { state: "over" as const };
       return { state: "added" as const, token: claimed.token, ...machine };
     });
 }
@@ -164,8 +204,13 @@ export async function grantDesktop(
   challenge: string,
   machineName: string,
   userId: string,
+  replaceMachineId?: string | null,
 ): Promise<string | null> {
   await requireNotDemo(userId, "credentials");
+  if (replaceMachineId) {
+    const { getOwnMachine } = await import("@/db/queries/machines");
+    if (!(await getOwnMachine(userId, replaceMachineId))) return null;
+  }
   await clearOld();
   const grant = newDesktopGrant();
   const now = Date.now();
@@ -176,6 +221,8 @@ export async function grantDesktop(
       secretHash: challenge,
       machineName,
       userId,
+      wantsHostKey: true,
+      replaceMachineId: replaceMachineId ?? null,
       approvedAt: new Date(now),
       expiresAt: new Date(now + DESKTOP_GRANT_MS),
     })
@@ -202,7 +249,11 @@ export async function claimDesktop(
             ready(),
           ),
         )
-        .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
+        .returning({
+          userId: machinePairings.userId,
+          name: machinePairings.machineName,
+          replaceMachineId: machinePairings.replaceMachineId,
+        });
       if (!taken?.userId) return null;
       const issued = await tokenFor(tx, taken.userId, taken.name);
       // The window's code is one more thing collected once, by the same rules.
@@ -221,11 +272,18 @@ export async function claimDesktop(
         window,
         userId: taken.userId,
         name: taken.name,
+        replaceMachineId: taken.replaceMachineId,
       };
     })
     .then(async (claimed) => {
       if (!claimed) return null;
-      const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+      const machine = await issueMachine(
+        claimed.userId,
+        claimed.name,
+        claimed.tokenId,
+        claimed.replaceMachineId,
+      );
+      if (!machine) return null;
       return { token: claimed.token, window: claimed.window, ...machine };
     });
 }

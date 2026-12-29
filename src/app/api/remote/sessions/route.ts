@@ -79,6 +79,17 @@ export async function POST(req: NextRequest) {
       },
     }).catch(() => {});
   }
+  const { recordControlAuditEvent } = await import("@/db/queries/control-audit-events");
+  const row = body.hostKind === "desktop" ? await getOwnMachine(auth.userId, machineId) : null;
+  const away =
+    permission === "control" ? Boolean(row?.allowControlAway) : Boolean(row?.allowViewAway);
+  await recordControlAuditEvent({
+    userId: auth.userId,
+    event: "remote_session",
+    source: "remote",
+    action: "open",
+    meta: { machineId, permission, away },
+  });
   return jsonOk({
     session: {
       id: session.id,
@@ -88,4 +99,13 @@ export async function POST(req: NextRequest) {
     },
     iceServers: iceServersFromEnv(),
   });
+}
+
+/** Signing out ends every live session on this account. */
+export async function DELETE() {
+  const actor = await personActor();
+  if (!actor.userId || !actor.person) return jsonError("Sign in to watch this computer.", 401);
+  const { stopRemoteSessionsForUser } = await import("@/lib/remote-session-bus");
+  stopRemoteSessionsForUser(actor.userId);
+  return jsonOk();
 }

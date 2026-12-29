@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Laptop walk for remote view and control. Throwaway home, localhost server,
+# its own database. Never a production token. Rollback is the last step.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REAL_HOME="${HOME}"
+COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+WORK="$(mktemp -d /tmp/loki-remote-src.XXXXXX)"
+TEST_HOME="$(mktemp -d /tmp/loki-remote-home.XXXXXX)"
+DB_NAME="loki_remote_test"
+SERVER_PID=""
+DESKTOP_PID=""
+FC_BEFORE="$(mktemp)"
+find /tmp -maxdepth 1 -name 'fc-cmd-*' -print 2>/dev/null | sort > "$FC_BEFORE" || true
+
+rollback() {
+  if [[ -n "${DESKTOP_PID}" ]]; then kill "$DESKTOP_PID" 2>/dev/null || true; fi
+  if [[ -n "${SERVER_PID}" ]]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+  export HOME="$REAL_HOME"
+  case "$TEST_HOME" in
+    /tmp/loki-remote-home.*) rm -rf "$TEST_HOME" ;;
+  esac
+  if [[ -f "$FC_BEFORE" ]]; then
+    find /tmp -maxdepth 1 -name 'fc-cmd-*' -print 2>/dev/null | sort | comm -13 "$FC_BEFORE" - | while read -r f; do
+      rm -f "$f"
+    done
+    rm -f "$FC_BEFORE"
+  fi
+  if command -v dropdb >/dev/null 2>&1; then
+    dropdb --if-exists "$DB_NAME" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$WORK"
+}
+trap rollback EXIT
+
+if [[ "${LOKI_REMOTE_LAPTOP:-}" != "1" ]]; then
+  echo "Set LOKI_REMOTE_LAPTOP=1 to run the laptop walk."
+  exit 1
+fi
+
+# Quit a running desktop of this user before the throwaway home starts.
+pkill -u "$(id -u)" -x loki-desktop 2>/dev/null || true
+
+git -C "$ROOT" worktree add --detach "$WORK" "$COMMIT" >/dev/null
+
+export HOME="$TEST_HOME"
+export LOKI_WEB_URL="http://127.0.0.1:3010"
+case "$HOME" in
+  /tmp/loki-remote-home.*) ;;
+  *) echo "HOME is not the throwaway directory."; exit 1 ;;
+esac
+case "$LOKI_WEB_URL" in
+  http://127.0.0.1|http://localhost|http://127.0.0.1:*|http://localhost:*) ;;
+  *) echo "LOKI_WEB_URL must be localhost."; exit 1 ;;
+esac
+
+# Fresh environment: display, throwaway home, test database. No checkout .env.
+DB_URL="${TEST_DATABASE_URL:-postgresql://127.0.0.1:5432/${DB_NAME}}"
+createdb "$DB_NAME" 2>/dev/null || true
+
+cd "$WORK"
+env -i \
+  HOME="$TEST_HOME" \
+  PATH="$PATH" \
+  DISPLAY="${DISPLAY:-}" \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+  LOKI_WEB_URL="$LOKI_WEB_URL" \
+  DATABASE_URL="$DB_URL" \
+  DATABASE_POOL_URL="$DB_URL" \
+  AUTH_SECRET="$(openssl rand -hex 32)" \
+  bash -c '
+    set -euo pipefail
+    pnpm install --frozen-lockfile
+    pnpm exec drizzle-kit push --force
+    pnpm run build
+    pnpm --dir desktop run build
+    pnpm exec next start -H 127.0.0.1 -p 3010
+  ' &
+SERVER_PID=$!
+
+for _ in $(seq 1 60); do
+  if curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then break; fi
+  sleep 1
+done
+
+env -i \
+  HOME="$TEST_HOME" \
+  PATH="$PATH" \
+  DISPLAY="${DISPLAY:-}" \
+  LOKI_WEB_URL="$LOKI_WEB_URL" \
+  "$WORK/desktop/dist/linux-unpacked/loki-desktop" &
+DESKTOP_PID=$!
+
+echo "Laptop walk is up on http://127.0.0.1:3010 with HOME=$TEST_HOME."
+echo "Approve the pairing code, then check view, control, Stop, away settings, and revoke."
+echo "Press Enter to roll back."
+read -r _
+
+# Rollback runs on exit: desktop and server stop, throwaway home goes,
+# loki_remote_test is dropped, the real home and any production token stay.

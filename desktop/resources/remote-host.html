@@ -24,15 +24,16 @@
         });
         pc = new RTCPeerConnection({ iceServers });
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
-        channel = pc.createDataChannel("input", { ordered: true });
-        channel.onmessage = (ev) => {
-          if (permission !== "control") return;
-          try {
-            window.lokiRemote.input(JSON.parse(String(ev.data)));
-          } catch {
-            /* ignore bad input */
-          }
-        };
+        if (permission === "control") {
+          channel = pc.createDataChannel("input", { ordered: true });
+          channel.onmessage = (ev) => {
+            try {
+              window.lokiRemote.input(JSON.parse(String(ev.data)));
+            } catch {
+              /* ignore bad input */
+            }
+          };
+        }
         pc.onicecandidate = (ev) => {
           if (ev.candidate) post({ type: "ice", candidate: ev.candidate.toJSON() });
         };

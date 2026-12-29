@@ -64,5 +64,10 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { row } = await ownRow(userId, (await params).id);
   if (!row) return jsonError(GONE, 404);
   if (row.channel === "cloud") return jsonError(C.cloudStays, 400);
-  return (await forgetMachine(userId, row.machineId)) ? jsonOk() : jsonError(GONE, 404);
+  const gone = await forgetMachine(userId, row.machineId);
+  if (gone) {
+    const { stopRemoteSessionsForMachine } = await import("@/lib/remote-session-bus");
+    stopRemoteSessionsForMachine(userId, row.machineId);
+  }
+  return gone ? jsonOk() : jsonError(GONE, 404);
 }

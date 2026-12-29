@@ -213,7 +213,9 @@ export interface PeekStreamCommand {
 /** The computer's screen in Loki (lib/computer-screen). The input is parsed
  *  again here, so a row can only ever press an allowed key or a point. */
 export type ScreenCommand =
-  | { type: 'screen_start' | 'screen_stop'; payload: Record<string, never> }
+  | { type: 'screen_start'; payload: { allowViewAway: boolean } }
+  | { type: 'screen_stop'; payload: Record<string, never> }
+  | { type: 'away_ask'; payload: { permission: 'view' | 'control' } }
   | { type: 'screen_input'; payload: { input: ScreenInput } }
 
 export type RemoteCommand =
@@ -328,8 +330,17 @@ export function validateCommand(raw: unknown): ValidationResult {
     case 'peek_stop':
       return validatePeekStream(type, payload)
     case 'screen_start':
+      return {
+        ok: true,
+        command: { type: 'screen_start', payload: { allowViewAway: payload.allowViewAway === true } },
+      }
     case 'screen_stop':
-      return { ok: true, command: { type, payload: {} } }
+      return { ok: true, command: { type: 'screen_stop', payload: {} } }
+    case 'away_ask': {
+      const permission = payload.permission === 'control' ? 'control' : payload.permission === 'view' ? 'view' : null
+      if (!permission) return { ok: false, error: 'away_ask: permission missing' }
+      return { ok: true, command: { type: 'away_ask', payload: { permission } } }
+    }
     case 'screen_input': {
       const parsed = parseScreenInput(payload.input)
       if (!parsed.ok) return { ok: false, error: `screen_input: ${parsed.error}` }

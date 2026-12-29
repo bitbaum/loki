@@ -7,7 +7,11 @@ import { DemoBlockedError } from "@/lib/demo-guard";
 import { CHALLENGE_RE } from "@/lib/machines/desktop-connect";
 import { pairingName } from "@/lib/machines/pairing";
 
-const Body = z.object({ challenge: z.string().regex(CHALLENGE_RE), name: z.string().max(200) });
+const Body = z.object({
+  challenge: z.string().regex(CHALLENGE_RE),
+  name: z.string().max(200),
+  replaceMachineId: z.string().trim().min(1).max(120).optional(),
+});
 
 /**
  * "Yes, it's mine": the grant the browser takes back to the Loki Desktop on
@@ -21,7 +25,12 @@ export async function POST(req: NextRequest) {
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   try {
-    const grant = await grantDesktop(body.challenge, pairingName(body.name), userId);
+    const grant = await grantDesktop(
+      body.challenge,
+      pairingName(body.name),
+      userId,
+      body.replaceMachineId,
+    );
     if (!grant) return jsonError("This was answered already. Start again in Loki Desktop.", 409);
     return jsonOk({ grant });
   } catch (e) {

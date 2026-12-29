@@ -77,6 +77,10 @@ export async function rememberPairedMachine(input: {
       set: {
         hostKeyHash: input.hostKeyHash,
         hostTokenId: input.hostTokenId,
+        allowViewAway: false,
+        allowControlAway: false,
+        awayAsk: null,
+        awayAskExpiresAt: null,
         lastSeenAt: now,
       },
     });

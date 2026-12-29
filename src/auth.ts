@@ -114,6 +114,8 @@ declare module "next-auth" {
        * the token's power, no more. Set only on the shared runtime.
        */
       viaToken?: boolean;
+      /** When this person last signed in. Away settings need a fresh one. */
+      signedInAt?: number | null;
     };
   }
 }
@@ -121,6 +123,7 @@ declare module "next-auth" {
 declare module "@auth/core/jwt" {
   interface JWT {
     onboardingComplete?: boolean;
+    signedInAt?: number;
   }
 }
 
@@ -651,6 +654,7 @@ const nextAuth = NextAuth({
       if (dbUser?.deletionScheduledAt && user?.id) {
         await cancelAccountDeletion(dbUser.id).catch(() => false);
       }
+      if (user?.id) token.signedInAt = Date.now();
       if (dbUser) {
         dbUser = await healReturningUserOnboarding(dbUser);
         token.id = dbUser.id;
@@ -680,6 +684,7 @@ const nextAuth = NextAuth({
           // browser never learned it was the demo: the "you're in the demo"
           // strip never rendered, so blocked controls read as a broken app.
           isDemo: isDemoEmail(token.email as string | null | undefined),
+          signedInAt: typeof token.signedInAt === "number" ? token.signedInAt : null,
         },
       };
     },

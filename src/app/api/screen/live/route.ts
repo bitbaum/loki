@@ -15,6 +15,7 @@ import {
   screenChannel,
 } from "@/lib/computer-screen-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
+import { getOwnMachine } from "@/db/queries/machines";
 import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
 import type { ScreenFrame } from "@/lib/computer-screen";
 
@@ -34,11 +35,26 @@ export async function GET(req: NextRequest) {
     rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
       ? rawMachine
       : undefined;
+  if (!machineId)
+    return new Response(JSON.stringify({ error: "Name the paired computer." }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  const row = await getOwnMachine(userId, machineId);
+  if (!row?.hostKeyHash)
+    return new Response(JSON.stringify({ error: "That computer is not paired." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
   const queue = (type: "screen_start" | "screen_stop") =>
     enqueuePendingCommand({
       userId,
       type,
-      payload: { channel: "local", ...(machineId ? { machineId } : {}) },
+      payload: {
+        channel: "local",
+        machineId,
+        ...(type === "screen_start" ? { allowViewAway: row.allowViewAway } : {}),
+      },
     }).catch(() => {});
 
   const stream = new ReadableStream({

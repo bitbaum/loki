@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { approvePairing, findPairing } from "@/db/queries/machine-pairings";
@@ -8,7 +8,11 @@ import { readPairingCode } from "@/lib/machines/pairing";
 
 export type PairingAnswer = { machineName: string; askedAt: string; added: boolean };
 
-const Body = z.object({ code: z.string().max(40), yes: z.boolean().default(false) });
+const Body = z.object({
+  code: z.string().max(40),
+  yes: z.boolean().default(false),
+  replaceMachineId: z.string().trim().min(1).max(120).optional(),
+});
 
 const UNKNOWN = "Loki does not know this code. Codes work for ten minutes; get a new one there.";
 
@@ -18,8 +22,8 @@ const UNKNOWN = "Loki does not know this code. Codes work for ten minutes; get a
  * machines.
  */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
-  if (!userId) return jsonError("Unauthorized", 401);
+  const userId = await getPersonSessionUserId();
+  if (!userId) return jsonError("Sign in as yourself to add a computer.", 401);
   if (!checkRateLimit(`pair-code:${userId}`, 20, 10 * 60_000))
     return jsonError("Too many tries. Wait ten minutes.", 429);
   const body = await readJsonBody(req, Body);
@@ -29,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!code || !found) return jsonError(UNKNOWN, 404);
   if (body.yes) {
     try {
-      if (!(await approvePairing(code, userId))) return jsonError(UNKNOWN, 404);
+      if (!(await approvePairing(code, userId, body.replaceMachineId))) return jsonError(UNKNOWN, 404);
     } catch (e) {
       if (e instanceof DemoBlockedError) return jsonError(e.message, 403);
       throw e;

@@ -24,9 +24,29 @@ check("pairing issues the machine id on the server after a person's yes", () => 
   const pair = readFileSync("src/db/queries/machine-pairings.ts", "utf8");
   assert.match(pair, /randomUUID\(\)/);
   assert.match(pair, /newMachineKey\(\)/);
+  assert.match(pair, /wantsHostKey/);
+  assert.match(pair, /replaceMachineId/);
   assert.doesNotMatch(pair, /issueKeyForExistingMachine|bindMachineKey/);
   const desktop = readFileSync("src/app/api/agent-tokens/desktop/route.ts", "utf8");
   assert.match(desktop, /getPersonSessionUserId/);
+  const approve = readFileSync("src/app/api/agent-tokens/pair/route.ts", "utf8");
+  assert.match(approve, /getPersonSessionUserId/);
+  assert.doesNotMatch(approve, /getSessionUserId/);
+});
+
+check("view mode opens no input channel, and the old screen routes check the host", () => {
+  const host = readFileSync("desktop/resources/remote-host.html", "utf8");
+  assert.match(host, /permission === "control"/);
+  assert.match(host, /createDataChannel\("input"/);
+  const frame = readFileSync("src/app/api/screen/frame/route.ts", "utf8");
+  assert.match(frame, /authorizeDesktopMachine/);
+  const input = readFileSync("src/app/api/screen/input/route.ts", "utf8");
+  assert.match(input, /getPersonSessionUserId/);
+  assert.match(input, /hostKeyHash/);
+  const away = readFileSync("src/app/api/machines/[id]/away/route.ts", "utf8");
+  assert.match(away, /personSignedInFreshly/);
+  const confirm = readFileSync("src/app/api/machines/[id]/away/confirm/route.ts", "utf8");
+  assert.match(confirm, /authorizeDesktopMachine/);
 });
 
 check("opening a live session needs the pairing key, not a self-chosen id", () => {
