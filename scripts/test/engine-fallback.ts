@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { buildLaunchMachine } from "@/lib/agents/launch-options";
+import { asksForPin, detectSessionWaiting } from "@/lib/agents/session-steering";
 import { engineLimit } from "@/lib/handoff/limit-screen";
 import { handoffContext } from "@/lib/handoff/plan";
 import { successorBrief } from "@/lib/handoff/successor-brief";
@@ -14,6 +16,13 @@ for (const [engine, text, reset] of [
     "gemini",
     "Error: You have exhausted your capacity. Retry in 1h 12m 4s.",
     "2026-12-29T15:12:04Z",
+  ],
+  ["codex", "You've hit your usage limit. Try again at 23:20.", "2026-12-29T23:20:00Z"],
+  ["claude", "You've hit your weekly limit · resets Thu 07:00", "2026-12-31T07:00:00Z"],
+  [
+    "gemini",
+    "You have exhausted your capacity on this model. Your quota will reset after 12m4s.",
+    "2026-12-29T14:12:04Z",
   ],
 ]) {
   assert.deepEqual(engineLimit(engine!, "reported-model", text!, now), {
@@ -39,6 +48,25 @@ assert.equal(
 );
 assert.equal(transcriptActivity([], now, true, "Claude Code", "limit").working, false);
 assert.match(transcriptActivity([], now, true, "Codex", "sign_in").label ?? "", /^Needs G/);
+
+const pinPrompt = "Enter the PIN";
+assert.equal(asksForPin(pinPrompt), true);
+assert.equal(detectSessionWaiting("codex", pinPrompt), "sign_in");
+const machine = buildLaunchMachine({
+  id: "cloud",
+  connected: true,
+  allowed: true,
+  turnedOn: ["codex"],
+  now,
+  snapshot: {
+    channel: "cloud",
+    observedAt: new Date(now),
+    panes: [{ agentCli: "codex", waiting: "sign_in", needsPin: true }],
+  },
+});
+const needsPin = machine.tools.find((tool) => tool.id === "codex");
+assert.equal(needsPin?.startable, false);
+assert.match(needsPin?.reason ?? "", /^Needs G: enter the sign-in code/);
 
 const fakeToken = ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_");
 const context = {

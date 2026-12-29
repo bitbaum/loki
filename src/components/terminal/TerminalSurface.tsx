@@ -495,7 +495,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                 }}
                 {...{ rawTab, writeToSession, immersive, font, setGeometry, paneActions }}
                 focusTerminal={focusTerminal}
-                waitingReason={activeSession?.waitingReason ?? null}
+                waitingReason={activeSession?.needsPin ? "pin" : activeSession?.waitingReason}
                 engineNotice={activeSession?.engineNotice}
                 permission={activeSession?.permission ?? null}
                 showTerminal={() => setView("terminal")}

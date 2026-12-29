@@ -259,6 +259,7 @@ export function ClaudeChatView({
             )}
             {(activity.quiet ||
               last?.kind === "tool" ||
+              waitingReason === "pin" ||
               waitingReason === "sign_in" ||
               waitingReason === "dialog") && (
               <button

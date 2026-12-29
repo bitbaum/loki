@@ -207,11 +207,11 @@ export function TerminalLaunch({
   });
   const machine =
     data?.machines.find((m) => launchMachineKey(m) === machineId) ??
-    (pinChannel ? data?.machines.find((m) => m.id === "cloud") : null) ??
-    data?.machines.find(
-      (m) => m.id === suggested.machineId && (m.computer ?? null) === suggested.computer,
-    ) ??
-    data?.machines[0] ??
+    (pinChannel
+      ? data?.machines.find((m) => m.id === "cloud")
+      : (data?.machines.find(
+          (m) => m.id === suggested.machineId && (m.computer ?? null) === suggested.computer,
+        ) ?? data?.machines[0])) ??
     null;
   const blocked = machine && (machine.disabledReason ?? projectBlockedOn(project, machine));
   const tools = machine?.tools ?? [];

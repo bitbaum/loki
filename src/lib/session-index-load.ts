@@ -59,6 +59,7 @@ export type SessionIndexRow = SessionRecord & {
   /** When its AI tool's used-up limit starts again (ISO), while it waits for that. */
   limitBackAt?: string | null;
   engineNotice?: string | null;
+  needsPin?: boolean;
   /** The plan item it builds, when it was started for one. */
   prdItem?: string | null;
   activity?: SessionActivity | null;
@@ -259,6 +260,13 @@ export async function loadSessionIndex(
     paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
     limitBackAt: limitBackAtOf(r),
     engineNotice: engineNotice(r),
+    needsPin:
+      r.waitingReason === "sign_in" &&
+      Boolean(
+        snapshots
+          .find((s) => s.channel === r.machine)
+          ?.panes?.some((p) => p.tab.toLowerCase() === r.tab?.toLowerCase() && p.needsPin),
+      ),
     prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),

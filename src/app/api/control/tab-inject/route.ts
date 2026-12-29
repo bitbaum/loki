@@ -673,7 +673,19 @@ async function startSelectedEngine(
     return NextResponse.json({ error: "Choose a project and machine to start." }, { status: 400 });
   }
   const { machines } = await loadLaunchMachines(userId);
-  const channel = projectChannelLock(project) ?? asked.channel;
+  const lock = projectChannelLock(project);
+  if (lock && lock !== asked.channel) {
+    return NextResponse.json(
+      {
+        error:
+          lock === "cloud"
+            ? "This project's files are only on Loki Cloud."
+            : "This project's files are only on your computer.",
+      },
+      { status: 409 },
+    );
+  }
+  const channel = asked.channel;
   const machine = machines.find((m) => m.id === channel);
   const selected = machine?.tools.find((t) => t.id === asked.agent);
   if (!selected?.startable || machine?.disabledReason || selected.left === 0) {

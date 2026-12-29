@@ -91,7 +91,7 @@ export type LaunchSnapshot = {
     sessions?: { sessions?: Array<{ tool: string }> } | null;
     newSessionHold?: LaneHold | null;
   } | null;
-  panes?: Array<{ agentCli?: string; waiting?: string | null }> | null;
+  panes?: Array<{ agentCli?: string; waiting?: string | null; needsPin?: boolean }> | null;
 };
 
 function iso(value: Date | string | null | undefined): string | null {
@@ -159,8 +159,9 @@ export function buildLaunchMachine(input: {
       ...tool,
       state: "needs_g",
       startable: false,
-      reason:
-        waiting.waiting === "sign_in"
+      reason: waiting.needsPin
+        ? "Needs G: enter the sign-in code in the terminal."
+        : waiting.waiting === "sign_in"
           ? "Needs G: complete sign-in in the terminal."
           : "Needs G: respond to the dialog in the terminal.",
     };

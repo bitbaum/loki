@@ -149,6 +149,8 @@ export function transcriptActivity(
   const last = lastConversationItem(items);
   if (waitingReason === "limit")
     return { working: false, asking: false, label: "AI usage ran out", quiet: false };
+  if (waitingReason === "pin")
+    return { working: false, asking: true, label: "Needs G: enter the sign-in code", quiet: false };
   if (waitingReason === "sign_in")
     return { working: false, asking: true, label: "Needs G: complete sign-in", quiet: false };
   if (waitingReason === "dialog")

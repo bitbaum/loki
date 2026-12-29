@@ -72,7 +72,7 @@ import {
   adoptPtySettings,
   openAgentSessions,
 } from './pty-runtime'
-import { detectSessionWaiting } from '@/lib/agents/session-steering'
+import { asksForPin, detectSessionWaiting } from '@/lib/agents/session-steering'
 import { ASKING_LOOK_MS, createAskingWatch } from '@/lib/session-waiting-events'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from '@/lib/pane-tabs'
@@ -416,6 +416,7 @@ function sessionFacts(
     ...(started?.name ? { label: started.name } : {}),
     ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
     ...(waiting ? { waiting } : {}),
+    ...(waiting === 'sign_in' && asksForPin(peekPtyBuffer(tab)?.slice(-6000)) ? { needsPin: true } : {}),
     ...(waitingSince ? { waitingSince: new Date(waitingSince).toISOString() } : {}),
     ...(lastOutput ? { lastOutputAt: new Date(lastOutput).toISOString() } : {}),
     ...sessionLiveness(tab, pid, parents, lock, waiters),

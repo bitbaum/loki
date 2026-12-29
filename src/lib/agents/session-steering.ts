@@ -220,19 +220,20 @@ const SIGN_IN_ONLY: Readonly<Record<string, (frame: string) => SessionWaitingRea
   grok: waitingBy([{ reason: "sign_in", test: /grok login|Not (?:logged|signed) in/i }]),
 };
 
+const PIN_PROMPT =
+  /(?:enter|type|provide) (?:the |your |a )?(?:PIN|(?:one.time |verification |device )code)\b/i;
+
+export function asksForPin(frame: string | null | undefined): boolean {
+  return Boolean(frame && PIN_PROMPT.test(foot(frame)));
+}
+
 /** Why a session's screen is waiting on the person, for whichever CLI runs it. */
 export function detectSessionWaiting(
   agent: string | null | undefined,
   frame: string | null | undefined,
 ): SessionWaitingReason {
   if (!frame) return null;
-  if (
-    /(?:enter|type|provide) (?:the |your |a )?(?:PIN|(?:one.time |verification |device )code)\b/i.test(
-      foot(frame),
-    )
-  ) {
-    return "sign_in";
-  }
+  if (asksForPin(frame)) return "sign_in";
   const spec = steeringFor(agent);
   if (spec) return spec.detectWaiting(frame);
   return agent ? (SIGN_IN_ONLY[agent]?.(frame) ?? null) : null;
