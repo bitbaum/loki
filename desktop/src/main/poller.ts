@@ -284,17 +284,6 @@ export function startPoller(): void {
   console.log(`[poller] starting against ${currentStatus.baseUrl}`)
   running = true
   lifetimeCtrl = new AbortController()
-  if (!process.versions.electron) {
-    void import('./machine-id').then(async ({ machineKey }) => {
-      if (machineKey()) return
-      const helper = await import('./screen-helper')
-      await helper.askScreenHelper({ type: 'pair_confirm', base: currentStatus.baseUrl })
-    })
-  } else {
-    void import('./pair-this-machine').then(({ askPairLocally, pairThisMachine }) =>
-      pairThisMachine({ base: currentStatus.baseUrl, token, ask: askPairLocally }),
-    )
-  }
   updateStatus({
     state: 'connecting',
     tokenPrefix: token.slice(0, 12) + '…',

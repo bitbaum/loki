@@ -6,7 +6,7 @@
  * Session auth only: the owner watching their own computer.
  */
 import { NextRequest } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
 import { sseBus } from "@/lib/sse-bus";
 import {
   addScreenViewer,
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
 export async function GET(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId)
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,

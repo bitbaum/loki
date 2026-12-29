@@ -107,19 +107,22 @@ async function main() {
   });
 
   await check("Stop drops input that has not been applied yet", async () => {
-    const { releaseRemoteInput } = await import("../../desktop/src/main/remote-input");
-    let applied = 0;
-    const pending = applyRemoteInput({ kind: "clipboard", text: "held" }).then(() => {
-      applied++;
-    });
-    dropRemoteInput();
-    await pending;
-    await releaseRemoteInput();
-    assert.equal(applied, 1, "the queued promise settles");
-    const before = applied;
-    dropRemoteInput();
-    await applyRemoteInput({ kind: "clipboard", text: "after-stop" });
-    assert.equal(applied, before, "nothing new is counted after Stop dropped the queue");
+    const input = await import("../../desktop/src/main/remote-input");
+    const before = input.remoteInputAppliedCount();
+    const queued = input.applyRemoteInput({ kind: "clipboard", text: "queued-before-stop" });
+    input.dropRemoteInput();
+    await queued;
+    assert.equal(
+      input.remoteInputAppliedCount(),
+      before,
+      "an event queued before Stop never reaches the computer",
+    );
+    await input.applyRemoteInput({ kind: "clipboard", text: "after-stop" }).catch(() => {});
+    assert.equal(
+      input.remoteInputAppliedCount(),
+      before + 1,
+      "an event after Stop is a new event and can be applied",
+    );
   });
 
   if (!process.env.DATABASE_URL) {

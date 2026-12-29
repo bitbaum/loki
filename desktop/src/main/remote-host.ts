@@ -12,7 +12,6 @@ import {
 } from '@/lib/remote-session'
 import { APP_URL } from '@/config/brand'
 import { machineHeaders, machineId } from './machine-id'
-import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import {
   applyRemoteInput,
   dropRemoteInput,
@@ -194,8 +193,9 @@ export async function startRemoteHost(
     return { ok: false, error: 'That session is too old to start.' }
   }
   let permission = live.session.permission
-  let settings = readScreenShareSettings()
-  if (!settings.show) {
+  // Asked every session. A file under ~/.loki cannot answer for the person.
+  let sessionShow = false
+  {
     const { dialog } = await loadElectron()
     const answer = await dialog.showMessageBox({
       type: 'question',
@@ -203,14 +203,12 @@ export async function startRemoteHost(
       defaultId: 0,
       cancelId: 0,
       message: 'Show this screen in Loki?',
-      detail: 'Someone signed in as you asked to see this computer. Nothing is shared until you say yes. This does not allow the keyboard or mouse.',
+      detail:
+        'Someone signed in as you asked to see this computer. Nothing is shared until you say yes. This lasts only for this session, and it does not allow the keyboard or mouse.',
     })
-    if (answer.response === 1) {
-      writeScreenShareSettings({ show: true, control: false })
-      settings = readScreenShareSettings()
-    }
+    sessionShow = answer.response === 1
   }
-  if (!settings.show) {
+  if (!sessionShow) {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'not-shared' })
     return { ok: false, error: 'Show this screen in Loki is off.' }
   }
@@ -285,7 +283,7 @@ export async function startRemoteHost(
     void sendBeat()
   }, 15_000)
   const watch = setInterval(() => {
-    if (!readScreenShareSettings().show) {
+    if (!sessionShow) {
       void endOnServer(base, token, sessionId)
       stopRemoteHost(sessionId)
     }

@@ -2,119 +2,127 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Existing machines get a key after a local yes. Control consent lasts one session. The helper pins the Loki origin. The headless agent asks the screen helper. A laptop walk can use a preview without production pairing.
+last_modified_summary: Design note for pairing, consent, session opening, expiry, and a laptop test that never sends a production token to a test server.
 
-## Why this engine
+This note is the design #2030 implements. The earlier patches on that pull
+request are not the design.
 
-The owner wants to sit at a computer from another laptop or a phone: live
-picture, keyboard, mouse, low latency, Linux and Wayland first.
+## Pairing
 
-| Option | Why it was not chosen |
-|---|---|
-| JPEG frames at 2 fps (`lib/computer-screen`) | Already shipped; too slow to feel like sitting there. Kept as a fallback for older Loki Desktop. |
-| RustDesk | A second product and daemon, its own identity, harder to bind to the Loki account only. |
-| GNOME Remote Desktop | GNOME and RDP; not a phone browser. |
-| Sunshine / Moonlight | Game streaming, extra clients, ports. |
-| **WebRTC + getDisplayMedia / PipeWire portals** | Browser viewer on any device, DTLS-SRTP end to end, outbound only, Wayland capture through the desktop portal. Chosen. |
+A machine key is minted only after the signed-in person approves it in the
+Loki web app.
 
-Loki carries signalling only (`/api/remote/...`). The picture and input travel
-peer to peer. STUN (`stun.l.google.com`) finds a direct path. A TURN relay is
-not provided: paid relays are not added. If `LOKI_TURN_URL` is already set on
-the server, it is used and still cannot read DTLS-SRTP. When the direct path
-fails, the viewer says so in plain words and suggests the same Wi‑Fi.
+1. The machine asks Loki for a short code and shows that code on its own
+   screen.
+2. The person, signed in as a person in the Loki web app, types the code and
+   says yes.
+3. The machine collects the key once, with the secret it was given with the
+   code.
 
-## Session model (generic per machine)
-
-One session: owner, `machineId`, host kind (`desktop` or `browser`),
-permission (`view` or `control`). Later, a rented or Tlonix machine uses the
-same session: the owner's consent and the permission level stay on the
-machine. Today only the owner's person session may open one.
+An account token alone cannot mint a machine key. `POST /api/agent/pair/key`
+and auto-mint do not issue one. A machine id the client invents is refused:
+the server issues the id with the key, and a host action names that id
+together with the key. An older computer already on the account pairs the
+same way. It does not keep a self-chosen id.
 
 ## Consent
 
-- Browser share: the person picks the screen; the tab must stay open; view only.
-- Loki Desktop: tray “Show this screen in Loki”. Watching and control are
-  asked separately. Control lasts only for that session.
-  A banner on the controlled machine has Stop, and Stop ends the session.
-  Turning sharing off stops a live stream. Capture uses its own browser
-  session, not the main window. Starts on login when that tray option is on.
-- A session ends if the viewer tab closes, the signal drops, or no viewer
-  heartbeat arrives for 45 seconds. A browser share beats while its tab stays
-  open. The desktop host stops when its own heartbeat is refused, or when none
-  succeeds for 45 seconds. An older Loki Desktop shows “Update Loki Desktop”
-  instead of waiting.
-- Adding a computer issues a machine id and a key, once, after the person says
-  yes. Watching and control need that key. Another sign-in on the same account
-  cannot take the machine.
-- A computer already on the account, including one signed in before this key
-  existed, keeps its id. On the next start it asks “Pair this machine”. After
-  that yes, `POST /api/agent/pair/key` issues the key. Auto-mint in the
-  signed-in Loki Desktop window issues the key with the new token, and binds
-  it again after a revoked token.
-- Watching and control are separate questions. A yes to show the screen does
-  not allow the keyboard or mouse. Control lasts only for that session and is
-  not written to disk.
-- The screen helper sends the token and the machine key only to the Loki
-  origin it was started with (`LOKI_WEB_URL`, otherwise the product URL). Any
-  other address is refused.
-- The bundled headless agent stubs Electron, so a successful import is not
-  proof that Electron is there. Screen, input, start and stop go to the helper
-  on `~/.loki/screen-helper.sock`.
-- macOS and Windows report a graphical session and `portal: false`. Watching
-  can be offered. Keyboard and mouse control is not supported there yet.
-- The NixOS user services set `NoNewPrivileges`, `LockPersonality`,
-  `RestrictRealtime`, `RestrictSUIDSGID`, `SystemCallArchitectures=native`
-  and `PrivateTmp`. They do not hide the home folder, the user bus or the
-  display, because the portal needs those.
+Viewing and control are asked of the person at the computer at the moment of
+use. Each ask is an OS or app dialog, and a banner stays visible for the
+whole session, with Stop.
 
-## Laptop walk before merge
+- A yes to see the screen does not allow the keyboard or mouse.
+- Control is a second yes, for that session only.
+- Both answers live in memory for that session. They are never written to
+  `~/.loki/screen-share.json` or any other file that sandboxed work can write.
+- Stop, the end of the session, or the person leaving ends both.
 
-Production pairing does not issue a machine key until this change is live.
-A walk on a laptop uses a preview or a local server of this branch, not
-production pairing.
+The older JPEG screen path (`/api/screen/live`, `screen_start`) is removed
+from the live Control page, or it uses the same person-only open, the same
+in-memory consent, the same banner, and the same expiry. A token session
+cannot watch.
 
-1. Run this branch’s server, or open its preview, and note that origin.
-2. On the laptop, set `LOKI_WEB_URL` to that origin and start Loki Desktop
-   or the screen helper from this branch.
-3. Sign in or pair against that origin. The client accepts a sign-in from
-   that origin even if an older answer has no key; Control waits until the
-   key is issued.
-4. On the laptop, say yes to “Pair this machine” if asked, then yes to show
-   the screen. Control asks separately and lasts only for that session.
+## Who may open a live session
 
-## Tlonix companion change
+Only the signed-in owner, as a person, may open a live session. A cookie
+session opened with an agent token is refused. A `ck_*` token cannot open,
+watch, or host. The host must present the machine key issued at pairing, and
+the token issued with that key. Another token of the same account cannot
+take the machine.
 
-This repository does not change Tlonix. `bitbaum/tlonix`
-`distro/pkgs/loki/tlonix-loki.sh` keeps only the token today, around the
-claim that reads `.token` (about line 77). After that claim succeeds, the
-script must also keep the machine id and the machine key the same answer
-now returns:
+## Expiry
 
-- `machineId` → `~/.loki/machine-id`, mode 0600
-- `machineKey` → `~/.loki/machine-key`, mode 0600
+A session ends when the viewer leaves, the signal drops, no viewer heartbeat
+arrives for 45 seconds, or two hours have passed. The host stops locally when
+its heartbeat is refused. Stop on the banner ends capture at once.
 
-`sign-out` must remove those two files with the token. A computer that
-signed in before this change gets the key later, when the updated agent
-asks the screen helper to confirm “Pair this machine”.
+## Laptop test plan
 
-## Install
+Never send a production token to a test server. Never reuse the installed
+app's home folder.
 
-`curl -fsSL https://loki.orangecat.ch/install.sh | sh` reads `/etc/os-release`.
-On NixOS it runs `nix profile install github:bitbaum/loki#desktop`, which
-builds the full agent (tray, share, control, autostart). The NixOS module is
-`programs.loki-desktop`.
-Tlonix already runs that agent as `loki-agent` (`tlonix.loki`, on in a new
-machine's flake). Its docs say not to run Loki Desktop beside it: both read
-the same key and would be two agents. On Tlonix the install script does not
-run `nix profile install`. The module sees `loki-agent` and starts only a
-per-user screen helper on `graphical-session.target`. The helper reports
-whether a graphical session and the portal are there, and hosts the screen
-when the existing agent asks. Control is offered from that report, not from
-whether the machine is listed as a server. The .deb route says it will ask for sudo, then
-installs with apt. Each download is checked against the sha512 in
-`latest-linux.yml`. A desktop release is cut only by dispatching the release
-workflow on main, not by every push.
-The Nix package renames the Electron binary to `loki-desktop`, so the app
-runs packaged. The Nix desktop workflow installs Nix with `https://nixos.org/nix/install`.
-A third-party install action is not on the organisation allow-list, and GitHub
-then refuses the workflow before any job starts.
+Named test server: `loki-remote-test`, a local Next.js server of this branch
+with its own database `loki_remote_test`, not the production database and not
+the laptop's saved Loki sign-in.
+
+Pin the commit under test:
+
+```bash
+git rev-parse HEAD
+```
+
+Prepare a throwaway home, and keep the real one untouched:
+
+```bash
+export LOKI_TEST_HOME="$(mktemp -d /tmp/loki-remote-home.XXXXXX)"
+export HOME="$LOKI_TEST_HOME"
+export XDG_CONFIG_HOME="$LOKI_TEST_HOME/.config"
+export XDG_DATA_HOME="$LOKI_TEST_HOME/.local/share"
+export XDG_CACHE_HOME="$LOKI_TEST_HOME/.cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+```
+
+Start the test database and server. Use a database URL that is not
+production:
+
+```bash
+export DATABASE_URL="postgres://loki@127.0.0.1:5432/loki_remote_test"
+export LOKI_WEB_URL="http://127.0.0.1:3010"
+# apply this branch's migrations to loki_remote_test only
+pnpm exec next dev --port 3010
+```
+
+On the laptop, with the throwaway home still exported, start this branch's
+desktop against that server only:
+
+```bash
+LOKI_WEB_URL="$LOKI_WEB_URL" desktop/node_modules/.bin/electron desktop
+```
+
+Then:
+
+1. The desktop shows a pairing code. It does not read `~/.config/loki` from
+   the real home.
+2. In a browser, sign in to `http://127.0.0.1:3010` as the test account, type
+   the code, and say yes.
+3. Open Control for that machine. On the laptop, say yes to see the screen.
+   A second dialog asks for keyboard and mouse.
+4. Confirm the banner is visible, Stop ends the session, and a refused
+   control leaves watching on.
+
+## Rollback
+
+```bash
+# stop the desktop and the test server started above
+rm -rf "$LOKI_TEST_HOME"
+unset HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME LOKI_WEB_URL LOKI_TEST_HOME
+dropdb loki_remote_test
+```
+
+The real home, the installed Loki Desktop, and any production token are
+unchanged, because the test never pointed at them.
+
+## What this pull request does not include
+
+The one-line Linux install, the download page, the Nix package, and the Nix
+CI job are a separate pull request from `main`.

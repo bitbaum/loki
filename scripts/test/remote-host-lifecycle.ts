@@ -48,7 +48,7 @@ function fakeElectron() {
       app: { isPackaged: false },
       BrowserWindow,
       dialog: {
-        showMessageBox: async () => ({ response: 0 }),
+        showMessageBox: async () => ({ response: 1 }),
       },
       session: {
         fromPartition: () => ({

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { agentTokens, machinePairings } from "@/db/schema";
 import { getOwnerOrgId } from "@/db/queries/orgs";
 import { generateToken } from "@/db/queries/agent-tokens";
-import { getOwnMachine, rememberPairedMachine } from "@/db/queries/machines";
+import { rememberPairedMachine } from "@/db/queries/machines";
 import { requireNotDemo } from "@/lib/demo-guard";
 import { DAY_MS } from "@/lib/constants/time";
 import { randomUUID } from "node:crypto";
@@ -48,40 +48,6 @@ async function tokenFor(
     id: agentTokens.id,
   });
   return { token, tokenId: row!.id };
-}
-
-/**
- * A computer already on the account gets a key after its person said yes
- * there. The id it already uses is kept, so the row is the same machine.
- */
-export async function issueKeyForExistingMachine(input: {
-  userId: string;
-  machineId: string;
-  tokenId: string;
-  name: string;
-}): Promise<{ machineId: string; machineKey: string } | { error: string }> {
-  const existing = await getOwnMachine(input.userId, input.machineId);
-  if (existing?.hostKeyHash) return { error: "This computer already has a key." };
-  return bindMachineKey(input);
-}
-
-/** A new key for this machine, bound to this token. Auto-mint uses this after a revoke. */
-export async function bindMachineKey(input: {
-  userId: string;
-  machineId: string;
-  tokenId: string;
-  name: string;
-}): Promise<{ machineId: string; machineKey: string }> {
-  const existing = await getOwnMachine(input.userId, input.machineId);
-  const machineKey = newMachineKey();
-  await rememberPairedMachine({
-    userId: input.userId,
-    machineId: input.machineId,
-    hostKeyHash: pairingHash(machineKey),
-    hostTokenId: input.tokenId,
-    name: existing?.name || input.name,
-  });
-  return { machineId: input.machineId, machineKey };
 }
 
 /** Server-issued id and key, once, after the person said yes. */

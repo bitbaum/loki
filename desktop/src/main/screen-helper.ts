@@ -15,7 +15,6 @@ import type { ScreenInput } from '@/lib/computer-screen'
 import { graphicalSession, portalPresent, writeHelperCapability } from './screen-capability'
 import { pinnedLokiOrigin, startRemoteHost, stopRemoteHost } from './remote-host'
 import { loadToken } from './token-store'
-import { askPairLocally, pairThisMachine } from './pair-this-machine'
 
 export const helperSocket = () => join(homedir(), '.loki', 'screen-helper.sock')
 
@@ -63,10 +62,6 @@ export function startScreenHelper(): void {
     server = null
   })
   server.listen(path, () => chmodSync(path, 0o600))
-  const token = loadToken()
-  if (token) {
-    void pairThisMachine({ base: configuredBase(), token, ask: askPairLocally })
-  }
 }
 
 async function handle(line: string): Promise<{ ok: boolean; error?: string }> {
@@ -85,24 +80,12 @@ async function handle(line: string): Promise<{ ok: boolean; error?: string }> {
   if (msg.base && !pinnedLokiOrigin(msg.base))
     return { ok: false, error: 'That address is not this computer’s Loki.' }
   const base = configuredBase()
-  if (msg.type === 'pair_confirm') {
-    const token = loadToken()
-    if (!token) return { ok: false, error: 'This computer is not signed in to Loki.' }
-    return pairThisMachine({ base, token, ask: askPairLocally })
-  }
   if (msg.type === 'remote_stop' && msg.sessionId) {
     stopRemoteHost(msg.sessionId)
     return { ok: true }
   }
   if (msg.type === 'screen_start' || msg.type === 'screen_stop' || msg.type === 'screen_input') {
-    const token = loadToken()
-    if (!token) return { ok: false, error: 'This computer is not signed in to Loki.' }
-    const share = await import('./computer-screen-share')
-    if (msg.type === 'screen_start') share.startScreen(base, token)
-    else if (msg.type === 'screen_stop') share.stopScreen()
-    else if (msg.input) return share.pressScreen(msg.input)
-    else return { ok: false, error: 'bad request' }
-    return { ok: true }
+    return { ok: false, error: 'The older screen path is not offered by the helper.' }
   }
   if (msg.type !== 'remote_start' || !msg.sessionId) return { ok: false, error: 'unknown request' }
   const token = loadToken()

@@ -89,9 +89,10 @@ check(
       /if \(!settings\.show\) return await sendOff\(base, token, 'not-shared'\)/,
     );
     assert.match(runner, /if \(!readScreenShareSettings\(\)\.control\)/);
-    // control lasts for this process only and is never read back from disk
-    assert.match(runner, /control: show && liveControl/);
-    assert.match(runner, /control: false/);
+    // viewing and control live in memory, never in a file sandboxed work can write
+    assert.match(runner, /show: liveShow/);
+    assert.match(runner, /control: liveShow && liveControl/);
+    assert.doesNotMatch(runner, /screen-share\.json/);
     const tray = src("desktop/src/main/index.ts");
     assert.match(tray, /label: 'Show this screen in Loki'/);
     assert.match(tray, /writeScreenShareSettings/);

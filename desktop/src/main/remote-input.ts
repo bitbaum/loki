@@ -276,7 +276,14 @@ export function dropRemoteInput(): void {
   queue = Promise.resolve()
 }
 
+let appliedInputs = 0
+/** How many input events reached the computer. Tests read this. */
+export function remoteInputAppliedCount(): number {
+  return appliedInputs
+}
+
 async function applyOne(input: RemoteInput): Promise<void> {
+  appliedInputs += 1
   if (input.kind === 'clipboard') {
     await setClipboard(input.text)
     return

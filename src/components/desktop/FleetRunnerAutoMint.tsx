@@ -26,7 +26,7 @@ import { AUTO_MINT_SESSION_FLAG as SESSION_FLAG } from "@/config/brand-storage";
 
 function hasAutoMintBridge(
   b: Partial<LokiDesktopBridge> | undefined,
-): b is Pick<LokiDesktopBridge, "loadToken" | "saveToken" | "getMachineIdentity" | "saveMachineKey"> {
+): b is Pick<LokiDesktopBridge, "loadToken" | "saveToken"> {
   return typeof b?.loadToken === "function" && typeof b?.saveToken === "function";
 }
 
@@ -58,33 +58,20 @@ export function FleetRunnerAutoMint() {
       }
 
       try {
-        const identity =
-          typeof bridge.getMachineIdentity === "function"
-            ? await bridge.getMachineIdentity()
-            : null;
         const res = await fetch("/api/agent-tokens", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({
-            label: "Loki Desktop (auto)",
-            ...(identity?.machineId ? { machineId: identity.machineId } : {}),
-          }),
+          body: JSON.stringify({ label: "Loki Desktop (auto)" }),
         });
         if (!res.ok) {
           // 401 → user is not yet signed in (mount fired during the sign-in
           // page render). The next navigation re-runs this effect.
           return;
         }
-        const body = (await res.json()) as {
-          token?: string;
-          machineId?: string;
-          machineKey?: string;
-        };
+        const body = (await res.json()) as { token?: string };
         if (cancelled || !body.token) return;
         await bridge.saveToken(body.token);
-        if (body.machineId && body.machineKey && typeof bridge.saveMachineKey === "function")
-          await bridge.saveMachineKey(body.machineId, body.machineKey);
         console.info("[loki-desktop] auto-mint complete; main-process poller restarted");
       } catch (err) {
         console.warn("[loki-desktop] auto-mint failed:", (err as Error).message);
