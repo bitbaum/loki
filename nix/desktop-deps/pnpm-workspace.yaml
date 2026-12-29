@@ -3,7 +3,7 @@
 packages: []
 
 minimumReleaseAgeExclude:
-  - '@bitbaum/ai-kit@1.48.1'
+  - "@bitbaum/ai-kit@1.48.1"
 
 overrides:
   "browserslist@<=4.28.6": ">=4.28.7"

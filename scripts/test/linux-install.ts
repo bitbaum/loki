@@ -49,7 +49,10 @@ check("the install script uses the same families", () => {
   assert.match(sh, /sha512/);
   assert.match(sh, /apt-get install -y/);
   const deb = sh.slice(sh.indexOf("  deb)"), sh.indexOf("  rpm)"));
-  assert.ok(deb.indexOf("apt-get install -y") < deb.indexOf("remove_old"), "the .deb is installed before the old layout is removed");
+  assert.ok(
+    deb.indexOf("apt-get install -y") < deb.indexOf("remove_old"),
+    "the .deb is installed before the old layout is removed",
+  );
   const desktopNix = readFileSync("nix/desktop.nix", "utf8");
   assert.match(desktopNix, /src = \.\.\/nix\/desktop-deps;/);
   assert.match(desktopNix, /pnpmRoot = "nix\/desktop-deps"/);
