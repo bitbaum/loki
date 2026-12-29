@@ -1314,6 +1314,24 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'remote_start':
+      case 'remote_stop': {
+        const remote = await import('./remote-host')
+        if (validation.command.type === 'remote_start') {
+          const started = await remote.startRemoteHost(
+            base,
+            token,
+            validation.command.payload.sessionId,
+            validation.command.payload.permission,
+          )
+          ok = started.ok
+          if (started.error) error = started.error
+        } else {
+          remote.stopRemoteHost(validation.command.payload.sessionId)
+          ok = true
+        }
+        break
+      }
       case 'screen_start':
       case 'screen_stop':
       case 'screen_input': {

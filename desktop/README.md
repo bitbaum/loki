@@ -1,5 +1,11 @@
 # Loki Desktop
 
+created_date: 2026-04-05
+last_modified_date: 2026-12-29
+last_modified_summary: Linux one-line install, Nix flake, live WebRTC view and control.
+
+Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
+
 This is the native desktop application — the **local runtime** for Loki
 on the user's own machine. It is optional: cloud is
 the default builder, and a project runs here only when its stored routing

@@ -100,6 +100,7 @@ Web and mobile become genuine remote control surfaces, not eventually-consistent
 - [x] When your computer is offline, its work waits in a visible queue instead of going somewhere else
 - [ ] The local app opens an authenticated outbound WebSocket when remote control is on
 - [ ] Scoped credentials through the existing agent token system
+- [x] Live view of this computer from a browser tab, and Control of a machine from Compute over WebRTC (docs/architecture/remote-session.md)
 
 ### Mobile fleet control
 Native iOS and Android apps on the remote control channel, made for steering and approval rather than authoring. No-screen mode (shipped) is the web form of this; a native shell is what it needs if the browser suspends the page when the screen locks.

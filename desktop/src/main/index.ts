@@ -1,5 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
+import { onRemoteHostChange, remoteHostActive, stopRemoteHost } from './remote-host'
+
+function remoteSessionVisible(): boolean {
+  return remoteHostActive()
+}
 import type { MenuItemConstructorOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { installUpdate, startUpdates, updateState } from './app-update'
@@ -65,6 +70,11 @@ import { getLocalGitDiff, listLocalFiles, readLocalFile } from './local-workspac
 // the folder Fleet Runner used: Electron names that folder after the product,
 // and a rename must not forget a person's window and settings.
 app.setPath('userData', join(app.getPath('appData'), 'Fleet Runner'))
+
+// Wayland screen capture goes through PipeWire and the desktop portal.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer')
+}
 
 const RAW_URL_OVERRIDE = (process.env.LOKI_WEB_URL || '').trim()
 const isHttpOverride = RAW_URL_OVERRIDE.startsWith('http://') || RAW_URL_OVERRIDE.startsWith('https://')
@@ -1347,6 +1357,14 @@ function createTray() {
           tray?.setContextMenu(buildTrayMenu())
         },
       },
+      {
+        label: 'Someone is using this computer — Stop',
+        visible: remoteSessionVisible(),
+        click: () => {
+          stopRemoteHost()
+          tray?.setContextMenu(buildTrayMenu())
+        },
+      },
       { type: 'separator' },
       ...(canStartAtLogin()
         ? [
@@ -1366,6 +1384,7 @@ function createTray() {
   }
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
   tray.setContextMenu(buildTrayMenu())
+  onRemoteHostChange(() => tray?.setContextMenu(buildTrayMenu()))
   tray.on('click', () => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
     else showMainWindow()

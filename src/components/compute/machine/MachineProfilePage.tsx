@@ -168,15 +168,14 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                 <SquareTerminal className="h-4 w-4" aria-hidden="true" />
                 Open terminal
               </Link>
-              {machine.id !== "cloud" && (
-                <button
-                  type="button"
+              {machine.id !== "cloud" && machine.computer && (
+                <Link
+                  href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
                   className="ui-btn-secondary min-h-11"
-                  onClick={() => setScreenOpen((open) => !open)}
                 >
                   <Monitor className="h-4 w-4" aria-hidden="true" />
-                  {screenOpen ? "Hide screen" : "Control screen"}
-                </button>
+                  Control
+                </Link>
               )}
             </div>
           )}

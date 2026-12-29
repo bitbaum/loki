@@ -1,0 +1,25 @@
+name: Nix desktop
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: nix build .#desktop
+        run: nix build .#desktop --print-build-logs
+      - name: nix flake check
+        run: nix flake check --print-build-logs

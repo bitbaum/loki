@@ -1,8 +1,8 @@
 # Surfaces: component map and views
 
 created_date: 2026-04-05
-last_modified_date: 2026-12-23
-last_modified_summary: Compute adds Get more power, the four-door Add drawer, GPU cards and perks (/compute/more); ProjectHandoffs, closed under a project's Changelog, lists what each session left for the next one.
+last_modified_date: 2026-12-29
+last_modified_summary: Compute can share this computer’s screen from the browser (/compute/share) and open a WebRTC Control view of a machine (/compute/machines/[id]/control).
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -78,7 +78,8 @@ src/
 │   │                 StartToday on /loki: one next action, what runs now and where, what needs you, projects with PRD progress.
 │   ├── redesign/app/ → loading and error shells for the signed-in work pages rebuilt 23 Dec 2026.
 │   ├── redesign/compute/ → ComputePage (/compute): the machines first, each a card that opens its page, then what runs, AI tools and next job. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer waits for a new computer and asks its name. GpuMachineCard shows a connected GPU. MachineSharing (on a machine's page) and SharedWithMe hold guest work, drawn by GuestWork: docs/architecture/compute-many-machines.md.
-│   ├── compute/machine/ → MachineProfilePage (/compute/machines/[id]): name and note, how it is doing, what runs, AI tools, facts, sharing, remove. MachineTile is its card on Compute. Names come from lib/machines/names. A rented server has a page at the same address (ServerProfilePage, its card ServerTile): read from Hetzner, with a name and note of one's own, or written down by hand for any other company (ServerForm; rules in lib/machines/own-servers, table own_servers). One that Loki works on opens as that machine.
+│   ├── compute/remote/ → ShareThisScreen (/compute/share): view-only browser share. RemoteViewer (/compute/machines/[id]/control, /compute/watch/[id]): WebRTC picture, touch to mouse, on-screen keyboard. docs/architecture/remote-session.md.
+│   ├── compute/machine/ → MachineProfilePage (/compute/machines/[id]): name and note, how it is doing, what runs, AI tools, facts, sharing, remove. Control opens the live view. MachineTile is its card on Compute. Names come from lib/machines/names. A rented server has a page at the same address (ServerProfilePage, its card ServerTile): read from Hetzner, with a name and note of one's own, or written down by hand for any other company (ServerForm; rules in lib/machines/own-servers, table own_servers). One that Loki works on opens as that machine.
 │   ├── redesign/marketplace/ → MorePowerPage (/compute/more): with the marketplace open, Use, Offer, Cloud, Rent; closed, Rent elsewhere, From Loki Cloud, Offer your machine; plus perks. ListingPage (/compute/more/[id]): one computer on offer. Rules: /terms/marketplace. The site owner answers and pauses in /admin/marketplace.
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,

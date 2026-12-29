@@ -359,8 +359,8 @@ export const DESKTOP_DOWNLOAD = {
         // Most Loki users are on Ubuntu/Debian derivatives where .deb
         // Just Works. AppImage stays as a secondary for Arch / Fedora /
         // immutable distros where .deb isn't the right format.
-        label: "Download for Ubuntu, Debian or Mint",
-        note: "Open it and choose Install",
+        label: "Download the .deb",
+        note: "Debian, Ubuntu, Mint and similar",
         url: `${desktopArtifacts.path}/${desktopArtifacts.linux.primary}`,
       },
       secondary: [

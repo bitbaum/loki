@@ -7,6 +7,8 @@ import { ROUTES } from "@/config/auth";
 import { auth } from "@/auth";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction, storyLink } from "@/lib/public-story";
+import { publishedDesktopVersion } from "@/lib/desktop-releases";
+import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 
 export const metadata = {
   title: "Download Loki Desktop",
@@ -47,9 +49,10 @@ export default async function DownloadPage() {
     signedIn: Boolean((await auth())?.user),
     signupsAreOpen: open,
   });
+  const version = publishedDesktopVersion() ?? FLEET_RUNNER_RELEASES[0]?.version ?? null;
   return (
     <PublicPage title={DESKTOP_DOWNLOAD.hero.title} lede={DESKTOP_DOWNLOAD.hero.lede}>
-      <DesktopDownload start={start} />
+      <DesktopDownload start={start} version={version} />
     </PublicPage>
   );
 }

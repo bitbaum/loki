@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Loki remote host</title>
+  </head>
+  <body>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const sessionId = params.get("session");
+      const permission = params.get("permission") === "control" ? "control" : "view";
+      const iceServers = JSON.parse(params.get("ice") || "[]");
+
+      const post = (signal) => window.lokiRemote.signal(signal);
+      let pc = null;
+      let channel = null;
+
+      async function start() {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        pc = new RTCPeerConnection({ iceServers });
+        for (const track of stream.getTracks()) pc.addTrack(track, stream);
+        channel = pc.createDataChannel("input", { ordered: true });
+        channel.onmessage = (ev) => {
+          if (permission !== "control") return;
+          try {
+            window.lokiRemote.input(JSON.parse(String(ev.data)));
+          } catch {
+            /* ignore bad input */
+          }
+        };
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate) post({ type: "ice", candidate: ev.candidate.toJSON() });
+        };
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        post({ type: "offer", sdp: offer.sdp });
+        post({
+          type: "host-ready",
+          permission,
+          control: permission === "control",
+        });
+        window.lokiRemote.onSignal(async (signal) => {
+          if (!pc) return;
+          if (signal.type === "answer") await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
+          if (signal.type === "ice" && signal.candidate) await pc.addIceCandidate(signal.candidate);
+          if (signal.type === "hangup") stop();
+        });
+        stream.getVideoTracks()[0].addEventListener("ended", () => {
+          post({ type: "hangup" });
+          stop();
+        });
+      }
+
+      function stop() {
+        if (pc) pc.close();
+        pc = null;
+      }
+
+      start().catch((err) => {
+        post({ type: "need-consent", reason: "cannot-capture" });
+        window.lokiRemote.failed(String(err && err.message ? err.message : err));
+      });
+    </script>
+  </body>
+</html>

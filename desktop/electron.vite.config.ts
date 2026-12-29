@@ -39,7 +39,13 @@ export default defineConfig({
   preload: {
     plugins: [externalizeDepsPlugin()],
     build: {
-      outDir: 'out/preload'
+      outDir: 'out/preload',
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          remote: resolve(__dirname, 'src/preload/remote.ts')
+        }
+      }
     }
   }
 })

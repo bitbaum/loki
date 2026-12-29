@@ -235,6 +235,14 @@ export function ComputePage() {
                       <MachineTile key={m.about.key} machine={m} />
                     ))}
                   </div>
+                  <p className="text-sm text-text-secondary">
+                    <Link href="/compute/share" className="underline underline-offset-2">
+                      Share this computer’s screen
+                    </Link>
+                    {" · "}
+                    watch it from another device. The tab must stay open. Full control needs Loki
+                    Desktop.
+                  </p>
                 </section>
               )}
               {computers.length === 0 && view.role !== "client" && (

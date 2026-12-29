@@ -216,6 +216,10 @@ export type ScreenCommand =
   | { type: 'screen_start' | 'screen_stop'; payload: Record<string, never> }
   | { type: 'screen_input'; payload: { input: ScreenInput } }
 
+export type RemoteCommand =
+  | { type: 'remote_start'; payload: { sessionId: string; permission: 'view' | 'control' } }
+  | { type: 'remote_stop'; payload: { sessionId: string } }
+
 /** A form to fill in Loki's browser window. Resolved from a named recipe on
  *  THIS side too, so a row can never carry free-form steps or a raw url. */
 export interface BrowserTaskCommand {
@@ -243,6 +247,7 @@ export type ValidatedCommand =
   | PeekStreamCommand
   | BrowserTaskCommand
   | ScreenCommand
+  | RemoteCommand
 
 export type ValidationResult =
   | { ok: true; command: ValidatedCommand }
@@ -329,6 +334,21 @@ export function validateCommand(raw: unknown): ValidationResult {
       const parsed = parseScreenInput(payload.input)
       if (!parsed.ok) return { ok: false, error: `screen_input: ${parsed.error}` }
       return { ok: true, command: { type: 'screen_input', payload: { input: parsed.input } } }
+    }
+    case 'remote_start': {
+      const sessionId = payload.sessionId
+      if (typeof sessionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
+        return { ok: false, error: 'remote_start: session missing' }
+      }
+      const permission = payload.permission === 'control' ? 'control' : 'view'
+      return { ok: true, command: { type: 'remote_start', payload: { sessionId, permission } } }
+    }
+    case 'remote_stop': {
+      const sessionId = payload.sessionId
+      if (typeof sessionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
+        return { ok: false, error: 'remote_stop: session missing' }
+      }
+      return { ok: true, command: { type: 'remote_stop', payload: { sessionId } } }
     }
     case 'browser_task': {
       const task = resolveBrowserTask(payload.recipe, payload.params)

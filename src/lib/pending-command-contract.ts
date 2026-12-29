@@ -46,6 +46,9 @@ export const PENDING_COMMAND_TYPES = [
   "screen_start",
   "screen_stop",
   "screen_input",
+  // Live WebRTC view and control of one machine (lib/remote-session).
+  "remote_start",
+  "remote_stop",
 ] as const;
 
 export type PendingCommandType = (typeof PENDING_COMMAND_TYPES)[number];
@@ -73,6 +76,8 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   "screen_start",
   "screen_stop",
   "screen_input",
+  "remote_start",
+  "remote_stop",
 ] as const satisfies readonly PendingCommandType[];
 
 export type FleetRunnerCommandType = (typeof FLEET_RUNNER_COMMAND_TYPES)[number];

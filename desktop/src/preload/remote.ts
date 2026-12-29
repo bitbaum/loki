@@ -1,0 +1,11 @@
+import { contextBridge, ipcRenderer } from 'electron'
+
+contextBridge.exposeInMainWorld('lokiRemote', {
+  signal: (signal: unknown) => ipcRenderer.send('remote-host-signal', signal),
+  input: (input: unknown) => ipcRenderer.send('remote-host-input', input),
+  failed: (message: string) => ipcRenderer.send('remote-host-failed', message),
+  onSignal: (cb: (signal: unknown) => void) => {
+    const handler = (_event: unknown, signal: unknown) => cb(signal)
+    ipcRenderer.on('remote-viewer-signal', handler)
+  },
+})
