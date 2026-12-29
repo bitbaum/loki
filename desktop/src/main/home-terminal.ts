@@ -7,6 +7,8 @@
  * The PTY is a client of the session, not the session: closing the tab or
  * restarting the builder detaches, and the next open attaches again.
  */
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -14,6 +16,7 @@ import { executor } from '@/lib/agent-execution'
 import {
   HOME_INNER_SCRIPT,
   HOME_TAB,
+  existingZellijCommand,
   homeAttachCommand,
   homeLaunchCommand,
   isHomeTab,
@@ -79,12 +82,28 @@ function sshHost(): string {
 }
 
 const SEALED = process.env.LOKI_EXECUTOR === 'sandbox'
+const existingSession = SEALED ? undefined : process.env.LOKI_HOME_ZELLIJ_SESSION?.trim() || undefined
+const run = promisify(execFile)
+
+async function existingSessionCommand(session: string): Promise<string> {
+  const command = existingZellijCommand(session)
+  const { stdout } = await run('bash', ['-lc', 'zellij list-sessions --no-formatting'], {
+    timeout: 5000,
+  }).catch(() => {
+    throw new Error('Could not list Zellij sessions on this builder.')
+  })
+  const active = stdout.split('\n').some((line) =>
+    line.split(/\s+/, 1)[0] === session && !line.includes('(EXITED'),
+  )
+  if (!active) throw new Error(`Zellij session "${session}" is not running on this builder.`)
+  return command
+}
 
 function info(mux: HomeMux): HomeTerminalInfo {
   return {
     tab: HOME_TAB,
     mux,
-    attach: SEALED ? null : homeAttachCommand(mux, os.userInfo().username, sshHost()),
+    attach: SEALED ? null : homeAttachCommand(mux, os.userInfo().username, sshHost(), existingSession),
     ...(SEALED ? { sealed: true } : {}),
   }
 }
@@ -106,15 +125,17 @@ export async function openHomePty(
   // and its socket would be inside the sandbox, where ssh cannot reach).
   // Starting it on the machine itself from a sealed builder would be a way
   // out of the seal; that is the owner's decision (lib/home-terminal).
-  const mux = SEALED ? 'none' : pickHomeMux((bin) => hasProgram(bin))
-  const inner = ensureHomeInnerScript()
+  const mux = SEALED ? 'none' : pickHomeMux((bin) => bin === 'zellij' && Boolean(existingSession) || hasProgram(bin))
+  const command = existingSession
+    ? await existingSessionCommand(existingSession)
+    : homeLaunchCommand(mux, ensureHomeInnerScript())
   await executor.provision({
     id,
     cwd: os.homedir(),
     command: 'bash',
     // A login shell, so PATH is the person's (~/.local/bin, nvm): the same
     // `claude` and the same multiplexer they get over ssh.
-    args: ['-lc', homeLaunchCommand(mux, inner)],
+    args: ['-lc', command],
     // Its Claude Code once updated itself in here and kept the new file open,
     // so that no new session could start (R137.9). Loki updates it instead.
     ...(lokiUpdatesTools() ? { env: { DISABLE_AUTOUPDATER: '1' } } : {}),

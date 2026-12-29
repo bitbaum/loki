@@ -105,13 +105,29 @@ export function homeLaunchCommand(mux: HomeMux, inner: string): string {
   return `exec ${q(inner)}`;
 }
 
+/** An opt-in session name from the builder's environment, never a web request. */
+export function existingZellijCommand(session: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(session)) {
+    throw new Error(
+      "LOKI_HOME_ZELLIJ_SESSION must be a Zellij session name (letters, digits, dots, underscores and hyphens).",
+    );
+  }
+  return `exec zellij attach ${q(session)}`;
+}
+
 /** The one command that opens the same screen from another computer, or null
  *  when the session is not in a multiplexer and so cannot be attached. */
-export function homeAttachCommand(mux: HomeMux, user: string, host: string): string | null {
+export function homeAttachCommand(
+  mux: HomeMux,
+  user: string,
+  host: string,
+  zellijSession = HOME_MUX_SESSION,
+): string | null {
   const safe = (v: string) => /^[A-Za-z0-9._-]+$/.test(v);
   if (mux === "none" || !safe(user) || !safe(host)) return null;
+  if (mux === "zellij") existingZellijCommand(zellijSession);
   const attach =
-    mux === "zellij" ? `zellij attach ${HOME_MUX_SESSION}` : `tmux attach -t ${HOME_MUX_SESSION}`;
+    mux === "zellij" ? `zellij attach ${zellijSession}` : `tmux attach -t ${HOME_MUX_SESSION}`;
   return `ssh ${user}@${host} -t ${attach}`;
 }
 
