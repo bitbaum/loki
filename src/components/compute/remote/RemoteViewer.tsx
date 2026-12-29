@@ -53,7 +53,9 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
         sessionId = body.session.id;
         if (body.iceServers) iceServers = body.iceServers;
       } else {
-        const ice = await fetch("/api/remote/ice").then((r) => r.json()).catch(() => null);
+        const ice = await fetch("/api/remote/ice")
+          .then((r) => r.json())
+          .catch(() => null);
         if (ice?.iceServers) iceServers = ice.iceServers;
       }
       if (closed || !sessionId) return;
@@ -63,11 +65,13 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
       pc.ontrack = (ev) => {
-        if (videoRef.current) videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
+        if (videoRef.current)
+          videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
         setStatus(permission === "control" ? REMOTE_COPY.liveControl : REMOTE_COPY.liveView);
       };
       pc.onicecandidate = (ev) => {
-        if (ev.candidate) void postSignal(sessionId!, "viewer", { type: "ice", candidate: ev.candidate.toJSON() });
+        if (ev.candidate)
+          void postSignal(sessionId!, "viewer", { type: "ice", candidate: ev.candidate.toJSON() });
       };
       pc.ondatachannel = (ev) => {
         channelRef.current = ev.channel;
@@ -75,14 +79,13 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
-          setProblem(
-            signal.reason === "view-only" ? REMOTE_COPY.controlOff : REMOTE_COPY.consent,
-          );
+          setProblem(signal.reason === "view-only" ? REMOTE_COPY.controlOff : REMOTE_COPY.consent);
           return;
         }
         if (signal.type === "host-ready") {
           setCanControl(signal.control === true && permission === "control");
-          if (signal.control !== true && permission === "control") setProblem(REMOTE_COPY.controlOff);
+          if (signal.control !== true && permission === "control")
+            setProblem(REMOTE_COPY.controlOff);
         }
         if (signal.type === "offer" && typeof signal.sdp === "string") {
           await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });

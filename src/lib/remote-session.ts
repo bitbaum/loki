@@ -35,7 +35,10 @@ export type RemoteSession = {
 export type RemoteSignal =
   | { type: "offer"; sdp: string }
   | { type: "answer"; sdp: string }
-  | { type: "ice"; candidate: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null } }
+  | {
+      type: "ice";
+      candidate: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
+    }
   | { type: "hangup" }
   | { type: "host-ready"; permission: RemotePermission; control: boolean }
   | { type: "need-consent"; reason: "not-shared" | "view-only" | "cannot-capture" };
@@ -53,7 +56,11 @@ export function canOpenRemoteSession(
 ): { ok: true } | { ok: false; status: 401 | 403; error: string } {
   if (!actor.userId) return { ok: false, status: 401, error: "Sign in to watch this computer." };
   if (!actor.person)
-    return { ok: false, status: 403, error: "Only you, signed in, can watch or control this computer." };
+    return {
+      ok: false,
+      status: 403,
+      error: "Only you, signed in, can watch or control this computer.",
+    };
   if (actor.userId !== machineOwnerUserId)
     return { ok: false, status: 403, error: "That computer is not on this account." };
   return { ok: true };
@@ -81,7 +88,8 @@ export type RemoteInput =
   | { kind: "type"; text: string }
   | { kind: "clipboard"; text: string };
 
-const KEY_OK = /^[A-Za-z0-9]|^(Enter|Escape|Backspace|Tab| |ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Delete|Shift|Control|Alt|Meta|F[1-9]|F1[0-2])$/;
+const KEY_OK =
+  /^[A-Za-z0-9]|^(Enter|Escape|Backspace|Tab| |ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Delete|Shift|Control|Alt|Meta|F[1-9]|F1[0-2])$/;
 
 function buttonOf(v: unknown): "left" | "right" | "middle" {
   return v === "right" || v === "middle" ? v : "left";
@@ -101,7 +109,9 @@ export function parseRemoteInput(
   switch (r.kind) {
     case "move": {
       const p = point(r);
-      return p ? { ok: true, input: { kind: "move", ...p } } : { ok: false, error: "move needs a point" };
+      return p
+        ? { ok: true, input: { kind: "move", ...p } }
+        : { ok: false, error: "move needs a point" };
     }
     case "down":
     case "up": {
@@ -113,7 +123,10 @@ export function parseRemoteInput(
     case "tap": {
       const p = point(r);
       return p
-        ? { ok: true, input: { kind: "tap", ...p, button: r.button === "right" ? "right" : "left" } }
+        ? {
+            ok: true,
+            input: { kind: "tap", ...p, button: r.button === "right" ? "right" : "left" },
+          }
         : { ok: false, error: "tap needs a point" };
     }
     case "scroll": {
@@ -132,7 +145,9 @@ export function parseRemoteInput(
     case "type": {
       if (typeof r.text !== "string" || !r.text) return { ok: false, error: "type needs text" };
       const text = r.text.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").slice(0, 500);
-      return text ? { ok: true, input: { kind: "type", text } } : { ok: false, error: "type needs text" };
+      return text
+        ? { ok: true, input: { kind: "type", text } }
+        : { ok: false, error: "type needs text" };
     }
     case "clipboard": {
       if (typeof r.text !== "string") return { ok: false, error: "clipboard needs text" };

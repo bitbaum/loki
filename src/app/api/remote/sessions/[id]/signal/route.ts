@@ -32,7 +32,8 @@ async function roleOf(
   if (!session) return jsonError("That session is gone.", 404);
   if (asked === "host") {
     const host = await hostUserId();
-    if (host !== session.ownerUserId) return jsonError("Only this computer can host.", host ? 403 : 401);
+    if (host !== session.ownerUserId)
+      return jsonError("Only this computer can host.", host ? 403 : 401);
     return { role: "host" };
   }
   const viewer = await authorizeViewerForSession(session);

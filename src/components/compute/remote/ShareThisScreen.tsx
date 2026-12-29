@@ -9,7 +9,9 @@ export function ShareThisScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [watchUrl, setWatchUrl] = useState<string | null>(null);
-  const [status, setStatus] = useState("Share this computer’s screen so you can watch it from another device.");
+  const [status, setStatus] = useState(
+    "Share this computer’s screen so you can watch it from another device.",
+  );
   const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -24,14 +26,18 @@ export function ShareThisScreen() {
   async function start() {
     setError(null);
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      setError("This browser cannot share the screen. Open Loki in a current browser on the computer.");
+      setError(
+        "This browser cannot share the screen. Open Loki in a current browser on the computer.",
+      );
       return;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
     } catch {
-      setError("Screen sharing was not allowed. Choose Share this screen again and pick the screen.");
+      setError(
+        "Screen sharing was not allowed. Choose Share this screen again and pick the screen.",
+      );
       return;
     }
     streamRef.current = stream;
@@ -60,7 +66,8 @@ export function ShareThisScreen() {
     pcRef.current = pc;
     for (const track of stream.getTracks()) pc.addTrack(track, stream);
     pc.onicecandidate = (ev) => {
-      if (ev.candidate) void postSignal(id, "host", { type: "ice", candidate: ev.candidate.toJSON() });
+      if (ev.candidate)
+        void postSignal(id, "host", { type: "ice", candidate: ev.candidate.toJSON() });
     };
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -128,7 +135,13 @@ export function ShareThisScreen() {
           </a>
         </p>
       )}
-      <video ref={videoRef} className="max-h-64 w-full bg-surface-base" autoPlay playsInline muted />
+      <video
+        ref={videoRef}
+        className="max-h-64 w-full bg-surface-base"
+        autoPlay
+        playsInline
+        muted
+      />
     </div>
   );
 }

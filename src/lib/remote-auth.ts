@@ -18,10 +18,7 @@ export async function personActor(): Promise<RemoteActor> {
   return { userId, person: Boolean(userId) && caller?.viaToken !== true };
 }
 
-export async function ownerOfMachine(
-  userId: string,
-  machineId: string,
-): Promise<string | null> {
+export async function ownerOfMachine(userId: string, machineId: string): Promise<string | null> {
   if (machineId === "browser") return userId;
   const row = await getOwnMachine(userId, machineId);
   return row ? userId : null;
@@ -29,10 +26,15 @@ export async function ownerOfMachine(
 
 export async function authorizeViewerForMachine(machineId: string) {
   const actor = await personActor();
-  if (!actor.userId) return { ok: false as const, status: 401 as const, error: "Sign in to watch this computer." };
+  if (!actor.userId)
+    return { ok: false as const, status: 401 as const, error: "Sign in to watch this computer." };
   const owner = await ownerOfMachine(actor.userId, machineId);
   if (!owner)
-    return { ok: false as const, status: 403 as const, error: "That computer is not on this account." };
+    return {
+      ok: false as const,
+      status: 403 as const,
+      error: "That computer is not on this account.",
+    };
   const verdict = canOpenRemoteSession(actor, owner);
   if (!verdict.ok) return verdict;
   return { ok: true as const, userId: actor.userId, actor };

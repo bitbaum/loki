@@ -53,15 +53,17 @@ export function DesktopDownload({
       {showInstall && (
         <section id="download">
           <h2>Download</h2>
-          {version && (
-            <p className="text-sm text-text-secondary">Loki Desktop {version}</p>
-          )}
+          {version && <p className="text-sm text-text-secondary">Loki Desktop {version}</p>}
           {activePlatformId === "linux" && (
             <div className="ui-public-download-command">
-              <p>On Linux, paste this one line. It reads which Linux this is and installs the right package.</p>
+              <p>
+                On Linux, paste this one line. It reads which Linux this is and installs the right
+                package.
+              </p>
               <CopyableCommand command="curl -fsSL https://loki.orangecat.ch/install.sh | sh" />
               <p className="text-sm text-text-secondary">
-                On NixOS you can also run <code>nix profile install github:bitbaum/loki#desktop</code>.
+                On NixOS you can also run{" "}
+                <code>nix profile install github:bitbaum/loki#desktop</code>.
               </p>
             </div>
           )}

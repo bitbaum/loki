@@ -46,7 +46,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const actor = await personActor();
   const host = await hostUserId();
   const allowed =
-    (actor.person && actor.userId === found.session.ownerUserId) || host === found.session.ownerUserId;
+    (actor.person && actor.userId === found.session.ownerUserId) ||
+    host === found.session.ownerUserId;
   if (!allowed) return jsonError("Only you can stop this session.", actor.userId ? 403 : 401);
   const body = (await req.json().catch(() => ({}))) as { stop?: boolean };
   if (body.stop !== true) return jsonError("Nothing to do.", 400);

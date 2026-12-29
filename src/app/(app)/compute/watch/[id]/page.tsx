@@ -9,7 +9,12 @@ export default async function WatchScreenPage({ params }: { params: Promise<{ id
   const { id } = await params;
   return (
     <PageLayout title="Watch screen" back={{ href: "/compute", label: "Compute" }} pushed>
-      <RemoteViewer machineId="browser" machineName="This computer" permission="view" sessionId={id} />
+      <RemoteViewer
+        machineId="browser"
+        machineName="This computer"
+        permission="view"
+        sessionId={id}
+      />
     </PageLayout>
   );
 }

@@ -51,12 +51,12 @@ check("the install script uses the same families", () => {
 
 check("a browser may say Linux, never a distro", () => {
   assert.equal(browserSystem({ userAgent: "Mozilla/5.0 (X11; Linux x86_64)" }).system, "linux");
-  assert.equal(
-    browserSystem({ userAgent: "Mozilla/5.0", uaPlatform: "Linux" }).system,
-    "linux",
-  );
+  assert.equal(browserSystem({ userAgent: "Mozilla/5.0", uaPlatform: "Linux" }).system, "linux");
   assert.equal(browserSystem({ userAgent: "Mozilla/5.0 (Windows NT 10.0)" }).system, "win");
-  assert.equal(browserSystem({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)" }).system, "mac");
+  assert.equal(
+    browserSystem({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)" }).system,
+    "mac",
+  );
   const linux = browserSystem({ userAgent: "Mozilla/5.0 (X11; Ubuntu; Linux x86_64)" });
   assert.equal(linux.system, "linux");
   assert.equal("distro" in linux, false);

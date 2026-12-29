@@ -5,7 +5,12 @@
  */
 import { APP_SLUG } from "@/config/brand";
 import { sseBus } from "@/lib/sse-bus";
-import type { RemoteHostKind, RemotePermission, RemoteSession, RemoteSignal } from "@/lib/remote-session";
+import type {
+  RemoteHostKind,
+  RemotePermission,
+  RemoteSession,
+  RemoteSignal,
+} from "@/lib/remote-session";
 
 type Store = {
   sessions: Map<string, RemoteSession>;
