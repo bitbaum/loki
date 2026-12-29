@@ -53,7 +53,7 @@ export function HomeTerminalBar({
     <div className="flex flex-col gap-1.5">
       {openWith && (
         <div
-          className="ui-filter-chip-row"
+          className="flex flex-wrap items-center gap-1.5"
           role="toolbar"
           aria-label="Terminal tool or Zellij session"
         >

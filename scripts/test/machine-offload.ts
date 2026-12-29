@@ -121,4 +121,44 @@ const parsed = parseHomeTerminalInfo(
 assert.equal(parsed?.zellijSession, "dev-work");
 assert.equal(parsed?.tool, "gemini");
 
+// 6. Universal external session adoption (Tier 1 Zellij live attach + Tier 2 plain terminal continue)
+import { parseProcMuxEnv } from "@/lib/control-fast-state";
+import {
+  mergeCensus,
+  sanitizeCensus,
+  summarizeExternalSessions,
+} from "@/lib/agents/session-census";
+import { aiToolName } from "@/lib/prd-build/tool-name";
+
+assert.deepEqual(parseProcMuxEnv("HOME=/home/g\0ZELLIJ_SESSION_NAME=wise-quasar\0PATH=/usr/bin"), {
+  zellijSession: "wise-quasar",
+  tmux: false,
+});
+assert.deepEqual(parseProcMuxEnv("TMUX=/tmp/tmux-1000/default,123,0\0TERM=screen-256color"), {
+  zellijSession: null,
+  tmux: true,
+});
+assert.deepEqual(parseProcMuxEnv("ZELLIJ_SESSION_NAME=bad;rm -rf /\0"), {
+  zellijSession: null,
+  tmux: false,
+});
+
+const merged = mergeCensus(
+  [],
+  [
+    { agentId: "gemini", cwd: "/home/g/dev/loki", pid: 42, zellijSession: "wise-quasar" },
+    { agentId: "codex", cwd: "/home/g/dev/tlonix", pid: 99 },
+  ],
+  (cwd) => cwd,
+);
+const cleaned = sanitizeCensus({ readAt: Date.now(), sessions: merged });
+assert.equal(cleaned?.sessions[0]?.zellijSession, "wise-quasar");
+const external = summarizeExternalSessions(cleaned?.sessions, [], ["wise-quasar"], aiToolName);
+assert.equal(external.length, 2);
+assert.equal(external[0]?.mode, "attach");
+assert.equal(external[0]?.zellijSession, "wise-quasar");
+assert.equal(external[0]?.label, "Antigravity");
+assert.equal(external[1]?.mode, "continue");
+assert.equal(external[1]?.repo, "tlonix");
+
 console.log("machine-offload: ok");

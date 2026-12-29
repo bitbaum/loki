@@ -101,7 +101,7 @@ export async function continueInCloud(
     } else if (!access.presence.local) {
       return { ok: false, status: 409, error: "No owned computer is online right now." };
     } else {
-      targetName = "Your computer";
+      targetName = "the other machine";
     }
   }
 

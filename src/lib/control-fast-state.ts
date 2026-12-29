@@ -67,7 +67,34 @@ export type AgentProcess = {
   sessionLifecycleSignals: boolean;
   /** OS pid. Lets callers key a process stably and read its /proc entry. */
   pid: number;
+  /** Live Zellij session name read from `/proc/<pid>/environ` when running inside Zellij. */
+  zellijSession?: string | null;
+  /** True when running inside tmux (read from `/proc/<pid>/environ`). */
+  tmux?: boolean;
 };
+
+/** Parse `ZELLIJ_SESSION_NAME` and `TMUX` from a NUL-separated `/proc/<pid>/environ` buffer. */
+export function parseProcMuxEnv(raw: string): { zellijSession: string | null; tmux: boolean } {
+  let zellijSession: string | null = null;
+  let tmux = false;
+  for (const entry of raw.split("\0")) {
+    if (entry.startsWith("ZELLIJ_SESSION_NAME=")) {
+      const val = entry.slice("ZELLIJ_SESSION_NAME=".length).trim();
+      if (val && val.length <= 80 && /^[A-Za-z0-9._-]+$/.test(val)) zellijSession = val;
+    } else if (entry.startsWith("TMUX=") && entry.length > "TMUX=".length) {
+      tmux = true;
+    }
+  }
+  return { zellijSession, tmux };
+}
+
+function readProcMuxEnv(pidEntry: string): { zellijSession: string | null; tmux: boolean } {
+  try {
+    return parseProcMuxEnv(fs.readFileSync(`/proc/${pidEntry}/environ`, "utf-8"));
+  } catch {
+    return { zellijSession: null, tmux: false };
+  }
+}
 
 export function getAgentProcesses(
   agents: Array<{
@@ -101,11 +128,14 @@ export function getAgentProcesses(
         );
         if (!agent) continue;
         const cwd = fs.readlinkSync(`/proc/${entry}/cwd`);
+        const mux = readProcMuxEnv(entry);
         processes.push({
           agentId: agent.id,
           cwd,
           sessionLifecycleSignals: agent.capabilities.sessionLifecycleSignals,
           pid: Number(entry),
+          ...(mux.zellijSession ? { zellijSession: mux.zellijSession } : {}),
+          ...(mux.tmux ? { tmux: true } : {}),
         });
       } catch {
         // process disappeared mid-scan

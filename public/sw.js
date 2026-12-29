@@ -43,36 +43,8 @@ const OFFLINE_PAGE = `<!doctype html>
 </body>
 </html>`;
 
-const STATIC_CACHE = "loki-static-v1";
-
-function isImmutableStaticAsset(request) {
-  if (request.method !== "GET") return false;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return false;
-  return (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/app-icons/") ||
-    url.pathname === "/icon.svg"
-  );
-}
-
 self.addEventListener("fetch", (event) => {
-  // Never cache private HTML pages or API responses. Cache only immutable
-  // static bundles and app icons so installed mobile PWA launches feel instant.
-  if (isImmutableStaticAsset(event.request)) {
-    event.respondWith(
-      caches.open(STATIC_CACHE).then((cache) =>
-        cache.match(event.request).then((cached) => {
-          if (cached) return cached;
-          return fetch(event.request).then((res) => {
-            if (res.ok) cache.put(event.request, res.clone());
-            return res;
-          });
-        }),
-      ),
-    );
-    return;
-  }
+  // Only page loads. Everything else goes to the network untouched.
   if (event.request.mode !== "navigate") return;
   event.respondWith(
     fetch(event.request).catch(
@@ -90,14 +62,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k))),
-      )
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener("push", (event) => {

@@ -39,7 +39,10 @@ import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
 import { ShellBanner, ShellEntryRows, ShellKeys, ShellPinSheet } from "./PlainShell";
 import { HomeTerminalBar } from "./HomeTerminalBar";
+import { AdoptExternalBar } from "./AdoptExternalBar";
 import { MobileDeviceStrip } from "./MobileDeviceStrip";
+import { HOME_TAB } from "@/lib/home-terminal";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
 import { ContinueInCloudBar } from "./ContinueInCloudBar";
 import { useSessionContinue } from "./use-continue-in-cloud";
 import { TerminalPaneActions } from "./TerminalPaneActions";
@@ -327,7 +330,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const renderLokiRail = (presentation: "rail" | "sheet") =>
     projectKey ? (
       <TerminalLokiRailSlot
-        {...{ presentation, channel, readScreenRef, explainer }}
+        {...{ presentation, channel, explainer }}
+        readScreenRef={readScreenRef}
         project={projectKey}
         runId={initialRunId}
         tab={activeTab}
@@ -445,8 +449,9 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       {!quiet && !browserFills && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
       <TerminalSessionAlerts
         {...{ news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported }}
-        {...{ activeSession, channel, moveToCloud }}
+        {...{ activeSession, channel, moveToCloud, activeDevice, quiet, browserFills, home }}
         onOpenTab={setUserSelection}
+        onFocusTerminal={() => setFocusTerminal(true)}
         onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
         onCarriedOn={(nextTab, nextMachine) =>
           openSessionAt(nextMachine === "cloud" ? "cloud" : "machine", nextTab)
@@ -634,14 +639,33 @@ function TerminalSessionAlerts(props: {
   activeSession: ReturnType<typeof useSessionStrip>["activeSession"];
   channel: "cloud" | "local";
   moveToCloud: ReturnType<typeof useSessionContinue>;
+  activeDevice?: FleetDeviceSummary | null;
+  quiet?: boolean;
+  browserFills?: boolean;
+  home: ReturnType<typeof useTerminalAttachment>["home"];
   onOpenTab: (tab: string) => void;
+  onFocusTerminal: () => void;
   onOtherTool?: () => void;
   onCarriedOn: (nextTab: string, nextMachine: "cloud" | "local") => void;
 }) {
   const { news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported } = props;
-  const { activeSession, channel, moveToCloud, onOpenTab, onOtherTool, onCarriedOn } = props;
+  const { activeSession, channel, moveToCloud, activeDevice, quiet, browserFills, home } = props;
+  const { onOpenTab, onFocusTerminal, onOtherTool, onCarriedOn } = props;
   return (
     <>
+      {!quiet && !browserFills && activeDevice?.externalSessions?.length ? (
+        <AdoptExternalBar
+          deviceName={activeDevice.name}
+          sessions={activeDevice.externalSessions}
+          attachedZellij={home.state === "open" ? (home.zellijSession ?? null) : null}
+          onAttachZellij={(zellijSession) => {
+            home.openWith({ zellijSession });
+            onOpenTab(HOME_TAB);
+            onFocusTerminal();
+          }}
+          onContinueInLoki={onOtherTool}
+        />
+      ) : null}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={onOpenTab} />
       {activeTab && activity && (
         <TerminalWorkStatus

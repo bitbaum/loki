@@ -58,5 +58,5 @@
       "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
-  "id": "/loki"
+  "id": "/control"
 }

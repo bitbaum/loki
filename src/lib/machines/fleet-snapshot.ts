@@ -20,7 +20,13 @@ import {
 } from "@/lib/machines/offload";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { isShellTab } from "@/lib/shell-session";
+import {
+  summarizeExternalSessions,
+  type ExternalSessionSummary,
+} from "@/lib/agents/session-census";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+
+export type { ExternalSessionSummary };
 
 export type FleetToolSummary = {
   id: string;
@@ -49,6 +55,7 @@ export type FleetDeviceSummary = {
   gpus: string[];
   openTabs: string[];
   zellijSessions: string[];
+  externalSessions: ExternalSessionSummary[];
   tools: FleetToolSummary[];
   terminalUrl: string;
   offload: OffloadAdvice | null;
@@ -159,6 +166,12 @@ export async function readFleetDevices(
         gpus: info?.gpus?.map((g) => g.name) ?? [],
         openTabs,
         zellijSessions: info?.zellijSessions ?? [],
+        externalSessions: summarizeExternalSessions(
+          info?.sessions?.sessions,
+          openTabs,
+          info?.zellijSessions ?? [],
+          aiToolName,
+        ),
         tools,
         terminalUrl: terminalUrlFor("local", machineId),
       },
@@ -212,6 +225,14 @@ export async function readFleetDevices(
         gpus: operator ? (info?.gpus?.map((g) => g.name) ?? []) : [],
         openTabs,
         zellijSessions: operator ? (info?.zellijSessions ?? []) : [],
+        externalSessions: operator
+          ? summarizeExternalSessions(
+              info?.sessions?.sessions,
+              openTabs,
+              info?.zellijSessions ?? [],
+              aiToolName,
+            )
+          : [],
         tools,
         terminalUrl: terminalUrlFor("cloud", null),
       },
