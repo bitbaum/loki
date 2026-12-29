@@ -45,7 +45,7 @@ export function MachineNow({
       className="flex flex-col gap-3"
     >
       {!machine.online && <p className="text-sm text-text-secondary">{C.offNow}</p>}
-      <MachineCare care={machine.care} />
+      <MachineCare care={machine.care} machine={machine} />
       <UpdateMachine machine={machine} />
       <div className="ui-mrow gap-4 p-4 sm:flex-row">
         <ComputeMeter
@@ -85,12 +85,14 @@ export function MachineNow({
         </p>
       )}
       {machine.online && machine.lastCleanup !== undefined && (
-        <CleanupPanel
-          machineId={machine.id}
-          computer={machine.computer}
-          last={machine.lastCleanup}
-          onDone={onChange}
-        />
+        <div id="machine-cleanup">
+          <CleanupPanel
+            machineId={machine.id}
+            computer={machine.computer}
+            last={machine.lastCleanup}
+            onDone={onChange}
+          />
+        </div>
       )}
     </Section>
   );

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Monitor, Pencil } from "lucide-react";
+import { Monitor, Pencil, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
 import { MachineProjects } from "@/components/redesign/compute/MachineProjects";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -126,34 +126,59 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
           }}
         />
       ) : (
-        <div className="flex items-center gap-4">
-          <MachinePicture look={about.look} on={machine.online} />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <MachineState m={machine} />
-              {isCurrentMachine(current, machine) && (
-                <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs font-medium text-text-primary">
-                  You are here
-                </span>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <MachinePicture look={about.look} on={machine.online} />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <MachineState m={machine} />
+                {isCurrentMachine(current, machine) && <span className="ui-tag">You are here</span>}
+              </div>
+              <p className="text-sm text-text-secondary">
+                {[machine.kind, modelOf(machine)].filter(Boolean).join(" · ")}
+              </p>
+              {about.note ? (
+                <p className="break-words text-sm text-text-primary">{about.note}</p>
+              ) : (
+                about.canName && (
+                  <button
+                    type="button"
+                    className="ui-btn-ghost -ml-2 min-h-11 self-start px-2 text-sm"
+                    onClick={() => setEditing(true)}
+                  >
+                    {C.addNote}
+                  </button>
+                )
               )}
             </div>
-            <p className="text-sm text-text-secondary">
-              {[machine.kind, modelOf(machine)].filter(Boolean).join(" · ")}
-            </p>
-            {about.note ? (
-              <p className="break-words text-sm text-text-primary">{about.note}</p>
-            ) : (
-              about.canName && (
+          </div>
+          {machine.online && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={
+                  machine.id === "cloud"
+                    ? "/terminal?source=cloud"
+                    : machine.computer
+                      ? `/terminal?source=machine&machine=${encodeURIComponent(machine.computer)}`
+                      : "/terminal?source=machine"
+                }
+                className="ui-btn-primary min-h-11"
+              >
+                <SquareTerminal className="h-4 w-4" aria-hidden="true" />
+                Open terminal
+              </Link>
+              {machine.id !== "cloud" && (
                 <button
                   type="button"
-                  className="ui-btn-ghost -ml-2 min-h-11 self-start px-2 text-sm"
-                  onClick={() => setEditing(true)}
+                  className="ui-btn-secondary min-h-11"
+                  onClick={() => setScreenOpen((open) => !open)}
                 >
-                  {C.addNote}
+                  <Monitor className="h-4 w-4" aria-hidden="true" />
+                  {screenOpen ? "Hide screen" : "Control screen"}
                 </button>
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

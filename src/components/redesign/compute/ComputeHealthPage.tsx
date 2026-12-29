@@ -60,7 +60,7 @@ export function ComputeHealthPage() {
                       : "Never connected"}
                 </span>
               </h2>
-              <MachineCare care={m.care} />
+              <MachineCare care={m.care} machine={m} />
               <HealthLine
                 label="Disk"
                 text={m.disk}

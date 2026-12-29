@@ -30,11 +30,7 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
             <Link href={machineHref(about.key)} className="ui-mtile-link">
               {machine.name}
             </Link>
-            {here && (
-              <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs font-medium text-text-primary">
-                You are here
-              </span>
-            )}
+            {here && <span className="ui-tag">You are here</span>}
           </span>
           <MachineState m={machine} />
         </span>
