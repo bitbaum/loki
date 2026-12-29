@@ -23,7 +23,13 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { listMachines } from "@/db/queries/machines";
 import { enqueueLaunchAgentCommand, getCommandById } from "@/db/queries/pending-commands";
-import { HOME_TAB, HOME_TOOLS, isHomeTab, parseHomeTerminalInfo } from "@/lib/home-terminal";
+import {
+  ATTACH_TARGET_RE,
+  HOME_TAB,
+  HOME_TOOLS,
+  isHomeTab,
+  parseHomeTerminalInfo,
+} from "@/lib/home-terminal";
 import { MACHINE_ONLINE_MS } from "@/lib/machines/identity";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 
@@ -32,11 +38,7 @@ export const runtime = "nodejs";
 const Body = z.object({
   channel: z.enum(BUILDER_CHANNELS),
   machineId: z.string().trim().min(1).max(120).optional(),
-  zellijSession: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/)
-    .optional(),
+  zellijSession: z.string().trim().regex(ATTACH_TARGET_RE).optional(),
   tool: z.enum(HOME_TOOLS as [string, ...string[]]).optional(),
 });
 

@@ -162,8 +162,12 @@ fetch_and_install() {
   log "extracting…"
   ( cd "$WORK_DIR" && ./"$ASSET" --appimage-extract >/dev/null ) \
     || die "extraction failed"
-  [ -x "$WORK_DIR/squashfs-root/fleet-runner" ] \
-    || die "extracted tree has no runnable fleet-runner binary — refusing to install"
+  if [ -x "$WORK_DIR/squashfs-root/loki-desktop" ] && [ ! -e "$WORK_DIR/squashfs-root/fleet-runner" ]; then
+    # Keep compatibility with existing desktop entries and units referencing fleet-runner.
+    ln -sf loki-desktop "$WORK_DIR/squashfs-root/fleet-runner"
+  fi
+  [ -x "$WORK_DIR/squashfs-root/loki-desktop" ] || [ -x "$WORK_DIR/squashfs-root/fleet-runner" ] \
+    || die "extracted tree has no runnable loki-desktop or fleet-runner binary — refusing to install"
 
   dest="$APP_DIR/fleet-runner-$version"
   rm -rf "$dest"

@@ -13,6 +13,7 @@ import { emitScreenFrame } from "@/lib/computer-screen-bus";
 import { SCREEN_FRAME_MAX_CHARS } from "@/lib/computer-screen";
 
 const px = z.number().int().positive().max(20_000);
+const MachineId = z.string().trim().min(1).max(120).optional();
 const Body = z.union([
   z.object({
     state: z.literal("live"),
@@ -23,11 +24,13 @@ const Body = z.union([
     screenWidth: px,
     screenHeight: px,
     control: z.boolean(),
+    machineId: MachineId,
   }),
   z.object({
     state: z.literal("off"),
     reason: z.enum(["not-shared", "cannot-capture", "no-display"]),
     detail: z.string().max(300).optional(),
+    machineId: MachineId,
   }),
 ]);
 
@@ -36,6 +39,7 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
-  emitScreenFrame(userId, { ...body, at: Date.now() });
+  const { machineId, ...frame } = body;
+  emitScreenFrame(userId, { ...frame, at: Date.now() }, machineId);
   return NextResponse.json({ ok: true });
 }

@@ -8,7 +8,12 @@ import {
   terminalWaitView,
   type TerminalWaitAction,
 } from "@/lib/terminal-wait";
-import { HOME_NO_MUX_LINE, HOME_SEALED_LINE, type HomeTool } from "@/lib/home-terminal";
+import {
+  attachSessionLabel,
+  HOME_NO_MUX_LINE,
+  HOME_SEALED_LINE,
+  type HomeTool,
+} from "@/lib/home-terminal";
 import type { HomeTerminalState, useHomeFront } from "./use-home-terminal";
 import { cloudIsUp } from "./use-continue-in-cloud";
 
@@ -81,9 +86,9 @@ export function HomeTerminalBar({
                   className={active ? "ui-chip-toggle ui-chip-toggle-active" : "ui-chip-toggle"}
                   aria-pressed={active}
                   onClick={() => openWith({ zellijSession: name })}
-                  title={`Attach to running Zellij session "${name}"`}
+                  title={`Attach to running terminal session "${attachSessionLabel(name)}"`}
                 >
-                  Zellij: {name}
+                  {attachSessionLabel(name)}
                 </button>
               );
             })}

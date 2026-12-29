@@ -12,7 +12,7 @@ import { createServer, IncomingMessage, ServerResponse } from "http";
 import { Pool } from "pg";
 import { URL } from "url";
 import { validateToken } from "./auth.js";
-import { ListenLoop } from "./listen.js";
+import { createEventBus } from "./bus.js";
 import * as subs from "./subscriptions.js";
 import * as presence from "./presence.js";
 import type { ChangeEvent, Subscription } from "./types.js";
@@ -170,7 +170,15 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/healthz") {
       const { users, connections } = subs.stats();
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: true, users, connections, eventLogSize: eventLog.length }));
+      res.end(
+        JSON.stringify({
+          ok: true,
+          bus: eventBus.kind,
+          users,
+          connections,
+          eventLogSize: eventLog.length,
+        }),
+      );
       return;
     }
     if (req.method === "GET" && url.pathname === "/sse") {
@@ -199,22 +207,26 @@ const server = createServer(async (req, res) => {
   }
 });
 
-// ── Wire LISTEN → fanout ──────────────────────────────────────────────────
+// ── Wire EventBus (Postgres LISTEN or Redis Pub/Sub) → fanout ─────────────
 
-const listenLoop = new ListenLoop(DATABASE_URL, (event) => {
-  // Fast-lane events (rawkey/resize) are non-durable: fan them out immediately
-  // with NO id so they never enter the replay buffer (a replayed keystroke on
-  // reconnect would be wrong). Everything else is a durable change event.
-  if ("kind" in event) {
-    subs.fanoutRaw(event);
-    return;
-  }
-  const id = logEvent(event);
-  subs.fanout(event, id);
+const eventBus = createEventBus({
+  databaseUrl: DATABASE_URL,
+  redisUrl: process.env.BRIDGE_REDIS_URL,
+  onEvent: (event) => {
+    // Fast-lane events (rawkey/resize) are non-durable: fan them out immediately
+    // with NO id so they never enter the replay buffer (a replayed keystroke on
+    // reconnect would be wrong). Everything else is a durable change event.
+    if ("kind" in event) {
+      subs.fanoutRaw(event);
+      return;
+    }
+    const id = logEvent(event);
+    subs.fanout(event, id);
+  },
 });
 
 server.listen(PORT, () => {
-  console.log(`[bridge] listening on http://localhost:${PORT}`);
+  console.log(`[bridge] listening on http://localhost:${PORT} (bus=${eventBus.kind})`);
   console.log(`[bridge] SSE endpoint: /sse?token=ck_*`);
   console.log(`[bridge] health: /healthz`);
   // This fresh process holds zero connections, so clear any presence rows a
@@ -226,8 +238,8 @@ server.listen(PORT, () => {
 });
 
 // Fire-and-forget — start() runs forever (or until stop()).
-listenLoop.start().catch((err) => {
-  console.error("[bridge] LISTEN loop failed:", err);
+eventBus.start().catch((err) => {
+  console.error("[bridge] event bus failed:", err);
   process.exit(1);
 });
 
@@ -235,7 +247,7 @@ listenLoop.start().catch((err) => {
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
     console.log(`[bridge] received ${sig}, shutting down`);
-    listenLoop.stop();
+    eventBus.stop();
     server.close(() => {
       pool.end().catch(() => {});
       process.exit(0);

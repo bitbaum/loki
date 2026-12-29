@@ -132,14 +132,17 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 
 assert.deepEqual(parseProcMuxEnv("HOME=/home/g\0ZELLIJ_SESSION_NAME=wise-quasar\0PATH=/usr/bin"), {
   zellijSession: "wise-quasar",
+  ptySession: null,
   tmux: false,
 });
 assert.deepEqual(parseProcMuxEnv("TMUX=/tmp/tmux-1000/default,123,0\0TERM=screen-256color"), {
   zellijSession: null,
+  ptySession: null,
   tmux: true,
 });
 assert.deepEqual(parseProcMuxEnv("ZELLIJ_SESSION_NAME=bad;rm -rf /\0"), {
   zellijSession: null,
+  ptySession: null,
   tmux: false,
 });
 
