@@ -3,7 +3,6 @@ import { createTranslator } from "next-intl";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
-import { withFallback } from "@bitbaum/langkit";
 import { defaultLocale, toLocale, type Locale } from "@/i18n/routing";
 import { SITE } from "@/lib/site";
 
@@ -18,8 +17,8 @@ export type AuthMail = "verify" | "magicLink" | "reset";
 type Messages = typeof en;
 const MESSAGES: Record<Locale, Messages> = {
   en,
-  de: withFallback(en, de) as Messages,
-  fr: withFallback(en, fr) as Messages,
+  de,
+  fr,
 };
 
 /**
