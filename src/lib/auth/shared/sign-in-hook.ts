@@ -70,7 +70,9 @@ export function lokiSignInHook(): BetterAuthPlugin {
               const { stampFreshAuth } = await import("@/lib/fresh-auth");
               await stampFreshAuth(user.id, `accountkit:${session.id}`);
             } catch (error) {
-              console.error(`[auth] fresh authentication was not recorded: ${(error as Error).name}`);
+              console.error(
+                `[auth] fresh authentication was not recorded: ${(error as Error).name}`,
+              );
             }
           }),
         },
