@@ -29,6 +29,15 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.108",
+    tag: "fleet-runner-v0.8.108",
+    date: "2026-12-29T08:36:00Z",
+    highlights: ["Terminal can join a running Zellij session started in your terminal emulator."],
+    breaking: [],
+    notes:
+      "Set LOKI_HOME_ZELLIJ_SESSION on your unsealed builder to the session’s name. Keep your terminal emulator open and use Terminal in Loki to join the same session.",
+  },
+  {
     version: "0.8.107",
     tag: "fleet-runner-v0.8.107",
     date: "2026-12-28T14:00:00Z",
