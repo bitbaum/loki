@@ -1,3 +1,4 @@
+import { getLokiDesktop } from "@/components/desktop/types";
 import {
   placeWorkbenchWindow,
   windowKey,
@@ -105,7 +106,7 @@ export async function openWorkbenchWindow(opts: {
   name: string;
   placement: WorkbenchPlacement;
 }): Promise<WindowOpening> {
-  const bridge = window.fleetRunner?.openWorkbenchWindow;
+  const bridge = getLokiDesktop()?.openWorkbenchWindow;
   if (bridge) {
     const result = await bridge(opts.url, opts.placement).catch(() => ({ ok: false as const }));
     if (result.ok) return { how: "desktop" };

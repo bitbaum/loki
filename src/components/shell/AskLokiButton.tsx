@@ -21,6 +21,7 @@ import {
 } from "@/components/projects/ProjectActionButtons";
 import { deviceTimeZone } from "@/lib/device-time-zone";
 import { postJson } from "@/lib/api/fetch";
+import { getLokiDesktop } from "@/components/desktop/types";
 import { LOKI_OPEN_EVENT } from "@/lib/client-events";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { ProvenanceFooter } from "@/components/loki/ProvenanceFooter";
@@ -179,7 +180,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
       }
     };
     window.addEventListener("keydown", keyHandler);
-    const unsubDesktop = window.fleetRunner?.onDesktopCommand?.((cmd) => {
+    const unsubDesktop = getLokiDesktop()?.onDesktopCommand?.((cmd) => {
       if (cmd === "toggle-chat-dock") setOpen((v) => !v);
     });
     return () => {

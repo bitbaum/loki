@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getLokiDesktop } from "@/components/desktop/types";
 
 export type CurrentMachineIdentity = {
   machineId: string;
@@ -13,11 +14,7 @@ let inflight: Promise<CurrentMachineIdentity | null> | null = null;
 function readCurrentMachine(): Promise<CurrentMachineIdentity | null> {
   if (cached !== undefined) return Promise.resolve(cached);
   if (inflight) return inflight;
-  const bridge = (
-    window as unknown as {
-      fleetRunner?: { getMachineIdentity?: () => Promise<CurrentMachineIdentity> };
-    }
-  ).fleetRunner;
+  const bridge = getLokiDesktop();
   if (!bridge?.getMachineIdentity) {
     cached = null;
     return Promise.resolve(null);

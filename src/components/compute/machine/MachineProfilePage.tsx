@@ -19,6 +19,7 @@ import { MachinePicture, MachineState } from "./look";
 import { MachineFacts, MachineSeen } from "./MachineFacts";
 import { MachineImprove } from "./MachineImprove";
 import { MachineNow } from "./MachineNow";
+import { MachineSecurity } from "./MachineSecurity";
 import { MachineUpkeep } from "./MachineUpkeep";
 import { MachineRuns, MachineTools } from "./MachineWork";
 import { EditMachine } from "./NameMachine";
@@ -243,6 +244,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
           )}
         </div>
         <div className="ui-compute-side">
+          <MachineSecurity machine={machine} />
           <MachineFacts machine={machine} />
           <RentedAs server={servers.find((s) => s.machineKey === about.key)} />
           <MachineSeen machine={machine} />

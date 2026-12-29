@@ -6,10 +6,10 @@
  * read is left out, and the page says "unknown".
  */
 import os from 'os'
-import { existsSync, readdirSync, readFileSync, statfsSync, statSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statfsSync, statSync } from 'fs'
 import path from 'path'
 import { execFileSync } from 'child_process'
-import type { MachineGpu, MachineInfo, TopProcess } from '@/lib/machine-info'
+import type { MachineGpu, MachineInfo, OsUpdate, TopProcess } from '@/lib/machine-info'
 import { readAmdCards } from './amd-graphics'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { isHealCheckTab } from '@/lib/heal-check'
@@ -26,6 +26,12 @@ import {
   type MachineSoftware,
   ollamaModels,
 } from '@/lib/machines/software'
+import {
+  sanitizeSecurityPosture,
+  type AgentSafetyLevel,
+  type FirewallState,
+  type MachineSecurityPosture,
+} from '@/lib/machines/security'
 import { readSessionCensus } from './session-census'
 import { readWorkQueue } from './work-queue'
 import { laneLimits, laneMemoryLimits } from '@/lib/agent-execution/lane-admission'
@@ -224,6 +230,8 @@ async function fact<T>(name: string, read: () => T | Promise<T>): Promise<T | un
 
 const trackSwapGrowth = swapGrowthTracker()
 let software: MachineSoftware | null = null
+let securityPosture: MachineSecurityPosture | null = null
+let securityCheckedAt = 0
 
 /**
  * Which of the tools a job can need are installed here (lib/machines/software).
@@ -314,7 +322,168 @@ export async function readMachineInfo(): Promise<MachineInfo> {
       const topProcesses = await readTopProcesses(now)
       return topProcesses?.length ? { topProcesses } : {}
     })),
+    ...(await fact('os update', () => {
+      const osUpdate = readTlonixUpdate()
+      return osUpdate ? { osUpdate } : {}
+    })),
+    ...(await fact('security posture', async () => {
+      const security = await readSecurityPosture(now)
+      return security ? { security } : {}
+    })),
   }
+}
+
+/**
+ * Tlonix writes `/var/lib/tlonix/update/pending.json` (world-readable) when a
+ * newer OS build is staged for the next boot or `tlonix update`. Compare its
+ * store path against `/run/current-system` so already-applied builds stay quiet.
+ */
+function readTlonixUpdate(): OsUpdate | undefined {
+  if (process.platform !== 'linux') return undefined
+  const pendingPath = '/var/lib/tlonix/update/pending.json'
+  if (!existsSync(pendingPath)) return undefined
+  try {
+    const raw = JSON.parse(readFileSync(pendingPath, 'utf8')) as {
+      system?: unknown
+      built?: unknown
+      changes?: unknown
+    }
+    if (typeof raw?.system !== 'string' || !raw.system.startsWith('/nix/store/')) return undefined
+    let current = ''
+    try {
+      current = realpathSync('/run/current-system')
+    } catch {
+      current = ''
+    }
+    if (current && current === raw.system) return undefined
+    return {
+      ready: true,
+      ...(typeof raw.built === 'string' && Number.isFinite(Date.parse(raw.built))
+        ? { builtAt: raw.built }
+        : {}),
+      ...(Array.isArray(raw.changes) ? { changeCount: raw.changes.length } : {}),
+    }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read concrete, root-free security signals once every 30 minutes (matching
+ * software probes). Unreadable signals are omitted — never guessed.
+ */
+async function readSecurityPosture(now: number): Promise<MachineSecurityPosture | undefined> {
+  if (securityCheckedAt > 0 && now - securityCheckedAt < SOFTWARE_REREAD_MS) {
+    return securityPosture ?? undefined
+  }
+  securityCheckedAt = now
+  const raw: Record<string, unknown> = { readAt: now }
+
+  // 1. Disk encryption (LUKS/dm-crypt on Linux, FileVault on macOS)
+  if (process.platform === 'linux') {
+    const lsblk = await quietExec('lsblk', ['-ndo', 'TYPE'], { timeout: 3_000 })
+    if (lsblk.ok && lsblk.stdout.trim()) {
+      const types = lsblk.stdout
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+      if (types.length > 0) raw.diskEncrypted = types.includes('crypt')
+    }
+  } else if (process.platform === 'darwin') {
+    const fv = await quietExec('fdesetup', ['isactive'], { timeout: 3_000 })
+    const out = (fv.stdout || fv.stderr).trim().toLowerCase()
+    if (out === 'true') raw.diskEncrypted = true
+    else if (out === 'false') raw.diskEncrypted = false
+  }
+
+  // 2. Firewall (root-free systemd unit check on Linux, Application Firewall on macOS)
+  if (process.platform === 'linux') {
+    const units = ['firewall.service', 'nftables.service', 'ufw.service', 'firewalld.service']
+    const st = await quietExec('systemctl', ['is-active', ...units], { timeout: 3_000 })
+    const lines = (st.stdout || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+    if (lines.length > 0) {
+      const fw: FirewallState = lines.includes('active') ? 'on' : 'off'
+      raw.firewall = fw
+    }
+  } else if (process.platform === 'darwin') {
+    const fw = await quietExec(
+      '/usr/libexec/ApplicationFirewall/socketfilterfw',
+      ['--getglobalstate'],
+      { timeout: 3_000 },
+    )
+    if (fw.ok) {
+      if (/enabled/i.test(fw.stdout)) raw.firewall = 'on'
+      else if (/disabled/i.test(fw.stdout)) raw.firewall = 'off'
+    }
+  }
+
+  // 3. Coding agent isolation (Tlonix safety level or sealed sandbox executor)
+  const agentSafety = readAgentSafetyLevel()
+  if (agentSafety) raw.agentSafety = agentSafety
+
+  // 4. Electron renderer sandbox (only when running inside Loki Desktop)
+  if (process.versions.electron) {
+    raw.desktopSandbox = process.argv.includes('--no-sandbox') ? 'off' : 'on'
+  }
+
+  // 5. SSH password authentication (Linux, world-readable sshd_config)
+  if (process.platform === 'linux') {
+    const sshPw = readSshPasswordAuth()
+    if (sshPw) raw.sshPasswordAuth = sshPw
+  }
+
+  securityPosture = sanitizeSecurityPosture(raw) ?? null
+  return securityPosture ?? undefined
+}
+
+function readAgentSafetyLevel(): AgentSafetyLevel | undefined {
+  if (process.env.LOKI_EXECUTOR === 'sandbox') return 'sandbox'
+  const cfgBase = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config')
+  const safetyFile = path.join(cfgBase, 'tlonix', 'coding-safety.json')
+  if (!existsSync(safetyFile)) return undefined
+  try {
+    const parsed = JSON.parse(readFileSync(safetyFile, 'utf8')) as { level?: unknown }
+    if (parsed.level === 'locked' || parsed.level === 'protected' || parsed.level === 'open') {
+      return parsed.level
+    }
+  } catch {
+    /* ignore malformed file */
+  }
+  return undefined
+}
+
+function readSshPasswordAuth(): 'on' | 'off' | undefined {
+  const paths: string[] = []
+  const dropInDir = '/etc/ssh/sshd_config.d'
+  try {
+    if (existsSync(dropInDir)) {
+      for (const name of readdirSync(dropInDir).sort()) {
+        if (name.endsWith('.conf')) paths.push(path.join(dropInDir, name))
+      }
+    }
+  } catch {
+    /* drop-in dir unreadable */
+  }
+  if (existsSync('/etc/ssh/sshd_config')) paths.push('/etc/ssh/sshd_config')
+  if (paths.length === 0) return undefined
+  // OpenSSH uses first-match-wins across Include / main config.
+  for (const filePath of paths) {
+    try {
+      const content = readFileSync(filePath, 'utf8')
+      for (const rawLine of content.split('\n')) {
+        const line = rawLine.replace(/#.*$/, '').trim()
+        if (!line) continue
+        const match = /^PasswordAuthentication\s+(yes|no)\b/i.exec(line)
+        if (match) return match[1]!.toLowerCase() === 'yes' ? 'on' : 'off'
+      }
+    } catch {
+      /* file unreadable */
+    }
+  }
+  return undefined
 }
 
 function productPid(unit: string): string | null {

@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { AGENT_LABELS, type AnyAgentId } from "@/lib/agent-labels";
-import type { FleetRunnerBridge, InstalledCLIs } from "@/components/desktop/types";
+import {
+  getLokiDesktop,
+  type InstalledCLIs,
+  type LokiDesktopBridge,
+} from "@/components/desktop/types";
 import { postJson } from "@/lib/api/fetch";
 
 const AI_TOOLS: AnyAgentId[] = ["claude", "codex", "grok", "gemini", "cursor"];
 
-type Scan = Pick<FleetRunnerBridge, "getInstalledCLIs">;
-const canScan = (bridge: Window["fleetRunner"]): bridge is Scan =>
+type Scan = Pick<LokiDesktopBridge, "getInstalledCLIs">;
+const canScan = (bridge: Partial<LokiDesktopBridge> | undefined): bridge is Scan =>
   typeof bridge?.getInstalledCLIs === "function";
 
 /**
@@ -25,7 +29,7 @@ export function MissingAiTools() {
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
-    const bridge = window.fleetRunner;
+    const bridge = getLokiDesktop();
     if (!canScan(bridge)) return;
     let cancelled = false;
     bridge

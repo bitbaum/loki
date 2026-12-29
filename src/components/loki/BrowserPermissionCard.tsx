@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { RotateCw, Shield, ShieldAlert, ShieldCheck } from "lucide-react";
-import type { DomainPermission } from "@/components/desktop/types";
+import { getLokiDesktop, type DomainPermission } from "@/components/desktop/types";
 
 const HOST_RE = /`?([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9-]+)+)`?/gi;
 const PERM_HINT_RE =
@@ -65,8 +65,7 @@ export function BrowserPermissionCard({
   const [saved, setSaved] = useState<DomainPermission | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const hasDesktopVault =
-    typeof window !== "undefined" && Boolean(window.fleetRunner?.browserPermissions);
+  const hasDesktopVault = Boolean(getLokiDesktop()?.browserPermissions);
 
   if (!domain || !hasDesktopVault) return null;
 
@@ -74,7 +73,7 @@ export function BrowserPermissionCard({
     if (busy) return;
     setBusy(true);
     try {
-      await window.fleetRunner?.browserPermissions?.set(domain, perm);
+      await getLokiDesktop()?.browserPermissions?.set(domain, perm);
       setSaved(perm);
     } finally {
       setBusy(false);

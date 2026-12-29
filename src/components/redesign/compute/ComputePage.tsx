@@ -7,6 +7,7 @@ import { Boxes } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Fold } from "@/components/ui/fold";
 import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
 import { WhereFrom } from "@/components/ui/where-from";
@@ -149,10 +150,16 @@ export function ComputePage() {
 
   const rented = rentedOnly(view);
   const serversListed = (view.loki ? 1 : 0) + ownServers.length + rented.length;
+  const gpuCards = gpuCardsFor(view);
+  const rentedGpus = (view.typedServers ?? []).filter((s) => s.graphics);
+  const hasGpus = gpuCards.length + rentedGpus.length > 0;
   const empty =
     preview === "empty" ||
     (!view.computer && !view.loki && view.known.length === 0 && rented.length === 0);
   const added = [...computers, ...ownServers].filter((m) => m.about.isNew && m.online);
+  const outdated = [...computers, ...ownServers].filter(
+    (m) => m.about.desktop?.behind || m.about.osUpdate?.ready,
+  );
   const ci = ciForCompute(view.ciJobs ?? []);
   return (
     <PageLayout
@@ -187,6 +194,34 @@ export function ComputePage() {
           {added.map((m) => (
             <NameNewMachine key={m.about.key} machine={m} onSaved={refetch} />
           ))}
+          {outdated.length > 0 && (
+            <div className="ui-mrow gap-2 p-4" role="status">
+              <p className="font-medium text-text-primary">
+                {outdated.length === 1
+                  ? `Update available for ${outdated[0]!.name}`
+                  : `Updates available on ${outdated.length} machines`}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {outdated.map((m) => {
+                  const parts = [
+                    m.about.desktop?.behind
+                      ? `Loki Desktop ${m.about.desktop.version} → ${m.about.desktop.latest}`
+                      : null,
+                    m.about.osUpdate?.ready ? `${m.about.osName ?? "Tlonix"} update ready` : null,
+                  ].filter(Boolean);
+                  return (
+                    <Link
+                      key={m.about.key}
+                      href={machineHref(m.about.key)}
+                      className="ui-btn-secondary min-h-11 px-3 text-sm"
+                    >
+                      {m.name}: {parts.join(" · ")}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="ui-compute">
             <div className="ui-compute-main">
               {computers.length > 0 && (
@@ -256,55 +291,67 @@ export function ComputePage() {
                 )}
               </section>
 
-              <IsThatEverything
-                view={view}
-                onAdd={(what) => setAdding(what === "server" ? "server" : "any")}
-              />
+              {hasGpus ? (
+                <GpuSection view={view} onOpen={setOpenGpu} />
+              ) : (
+                <Fold title="GPUs" note="none yet">
+                  <GpuSection view={view} onOpen={setOpenGpu} />
+                </Fold>
+              )}
 
               <SharedWithMe openShare={params.get("shared")} />
 
-              <p className="ui-mnext">
-                <span className="min-w-0 flex-1">
-                  <strong>Need more power?</strong> Rent a server or GPU, ask for Loki Cloud room,
-                  or offer a machine you already have.
-                </span>
-                <Link
-                  href="/compute/more"
-                  className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm"
-                >
-                  Get more power
-                </Link>
-              </p>
+              <Fold title="More on Compute" note="Setup check, perks & extra power">
+                <div className="flex flex-col gap-6">
+                  <IsThatEverything
+                    view={view}
+                    onAdd={(what) => setAdding(what === "server" ? "server" : "any")}
+                  />
 
-              <GpuSection view={view} onOpen={setOpenGpu} />
+                  <p className="ui-mnext">
+                    <span className="min-w-0 flex-1">
+                      <strong>Need more power?</strong> Rent a server or GPU, ask for Loki Cloud
+                      room, or offer a machine you already have.
+                    </span>
+                    <Link
+                      href="/compute/more"
+                      className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm"
+                    >
+                      Get more power
+                    </Link>
+                  </p>
 
-              <PerksSection
-                perks={perkData?.perks ?? []}
-                emailOptIn={perkData?.emailOptIn ?? false}
-                advice={perkData?.advice ?? null}
-                onChange={refetchPerks}
-              />
+                  <PerksSection
+                    perks={perkData?.perks ?? []}
+                    emailOptIn={perkData?.emailOptIn ?? false}
+                    advice={perkData?.advice ?? null}
+                    onChange={refetchPerks}
+                  />
 
-              {(robots?.robots?.length ?? 0) > 0 && (
-                <section className="ui-mgroup">
-                  <h2 className="text-sm font-medium text-text-secondary">
-                    Robots{" "}
-                    <span className="font-normal text-text-tertiary">{robots!.robots!.length}</span>
-                  </h2>
-                  {robots!.robots!.map((robot) => (
-                    <ListRow
-                      key={robot.id}
-                      href={`/robots/${robot.id}`}
-                      title={robot.name}
-                      secondary={
-                        robot.robotClass ? String(robot.robotClass) : "Robot · status only"
-                      }
-                      trailing="Status only"
-                      chevron
-                    />
-                  ))}
-                </section>
-              )}
+                  {(robots?.robots?.length ?? 0) > 0 && (
+                    <section className="ui-mgroup">
+                      <h2 className="text-sm font-medium text-text-secondary">
+                        Robots{" "}
+                        <span className="font-normal text-text-tertiary">
+                          {robots!.robots!.length}
+                        </span>
+                      </h2>
+                      {robots!.robots!.map((robot) => (
+                        <ListRow
+                          key={robot.id}
+                          href={`/robots/${robot.id}`}
+                          title={robot.name}
+                          secondary={
+                            robot.robotClass ? String(robot.robotClass) : "Robot · status only"
+                          }
+                          trailing="Status only"
+                          chevron
+                        />
+                      ))}
+                    </section>
+                  )}
+                </div>
+              </Fold>
             </div>
 
             <div className="ui-compute-side">

@@ -64,8 +64,8 @@ export function FillHandoff({
   task: BrowserTask;
 }) {
   // Read from the document, not React state: null on the server, the real
-  // answer on the client. Neither the marker nor window.fleetRunner changes
-  // after load, so there is nothing to subscribe to.
+  // answer on the client. Neither the marker nor the Loki Desktop bridge
+  // changes after load, so there is nothing to subscribe to.
   const filler = useSyncExternalStore<Filler | null>(noSubscription, detectFiller, () => null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);

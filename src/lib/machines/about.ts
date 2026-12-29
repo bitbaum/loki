@@ -13,6 +13,7 @@ import type { Strain } from "./strain";
 import { compareVersions } from "@/lib/prd/changes";
 import { isServerMachine, type NamedRow } from "./names";
 import { DISK_WORDS, FORM_WORDS, friendlyName, type MachineProfile } from "./profile";
+import { assessMachineSecurity, type MachineSecurityAssessment } from "./security";
 
 const C = MACHINES_COPY.profile;
 
@@ -42,6 +43,12 @@ export type MachineAbout = {
   /** The advice as a request on Evig's page; null when there is nothing to get. */
   evig: string | null;
   desktop: { version: string; latest: string; behind: boolean } | null;
+  /** OS name & version from `/etc/os-release` (e.g. "Tlonix 26.11", "Ubuntu 24.04"). */
+  osName?: string | null;
+  /** Pending OS update staged on the machine (e.g. Tlonix). */
+  osUpdate?: { ready: true; builtAt: string | null; changeCount: number } | null;
+  /** Truthful security posture checks measured on this machine. */
+  security?: MachineSecurityAssessment | null;
   canName: boolean;
   canRemove: boolean;
 };
@@ -140,6 +147,25 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
       ]),
     },
   ];
+  const desktop = desktopOf(row);
+  const osName = profile.system ?? (info?.platform ? (C.platforms[info.platform] ?? null) : null);
+  const osUpdate = info?.osUpdate?.ready
+    ? {
+        ready: true as const,
+        builtAt: info.osUpdate.builtAt ?? null,
+        changeCount: info.osUpdate.changeCount ?? 0,
+      }
+    : null;
+  const security =
+    !cloud && seesReadings
+      ? assessMachineSecurity({
+          posture: info?.security ?? null,
+          desktop,
+          osName,
+          osUpdate,
+          server: isServerMachine(row),
+        })
+      : null;
   return {
     key: cloud ? "cloud" : row.machineId,
     look: lookOf(row),
@@ -154,7 +180,10 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
     strain: info?.strain ?? null,
     improve,
     evig: improve && evigRequest(profile, improve),
-    desktop: desktopOf(row),
+    desktop,
+    osName,
+    osUpdate,
+    security,
     canName: true,
     canRemove: !cloud,
   };

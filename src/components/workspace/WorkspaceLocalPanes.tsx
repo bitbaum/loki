@@ -11,10 +11,11 @@ import {
   RotateCw,
   Send,
 } from "lucide-react";
-import type {
-  DesktopLocalFileEntry,
-  DesktopLocalGitDiff,
-  LocalDevProject,
+import {
+  getLokiDesktop,
+  type DesktopLocalFileEntry,
+  type DesktopLocalGitDiff,
+  type LocalDevProject,
 } from "@/components/desktop/types";
 import type { FixTarget } from "@/lib/browser-fix";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
@@ -24,21 +25,22 @@ function useLocalRepos() {
   const [selected, setSelected] = useState<string>("");
   const [loaded, setLoaded] = useState(false);
 
+  const desktop = getLokiDesktop();
   const hasLocalWorkspace =
-    typeof window !== "undefined" &&
-    Boolean(window.fleetRunner?.localWorkspace) &&
-    Boolean(window.fleetRunner?.getLocalDevProjects);
+    Boolean(desktop?.localWorkspace) && Boolean(desktop?.getLocalDevProjects);
 
   useEffect(() => {
     if (!hasLocalWorkspace) return;
     let alive = true;
-    void window.fleetRunner?.getLocalDevProjects?.().then((res) => {
-      if (!alive) return;
-      const list = res?.projects ?? [];
-      setRepos(list);
-      if (list[0]?.path) setSelected((prev) => prev || list[0]!.path);
-      setLoaded(true);
-    });
+    void getLokiDesktop()
+      ?.getLocalDevProjects?.()
+      .then((res) => {
+        if (!alive) return;
+        const list = res?.projects ?? [];
+        setRepos(list);
+        if (list[0]?.path) setSelected((prev) => prev || list[0]!.path);
+        setLoaded(true);
+      });
     return () => {
       alive = false;
     };
@@ -73,10 +75,11 @@ export function DiffTabPane({ fix }: { fix?: FixTarget }) {
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async (repoPath: string) => {
-    if (!repoPath || !window.fleetRunner?.localWorkspace) return;
+    const ws = getLokiDesktop()?.localWorkspace;
+    if (!repoPath || !ws) return;
     setLoading(true);
     try {
-      const next = await window.fleetRunner.localWorkspace.gitDiff(repoPath);
+      const next = await ws.gitDiff(repoPath);
       setResult(next);
     } finally {
       setLoading(false);
@@ -84,9 +87,10 @@ export function DiffTabPane({ fix }: { fix?: FixTarget }) {
   }, []);
 
   useEffect(() => {
-    if (!selected || !window.fleetRunner?.localWorkspace) return;
+    const ws = getLokiDesktop()?.localWorkspace;
+    if (!selected || !ws) return;
     let alive = true;
-    void window.fleetRunner.localWorkspace.gitDiff(selected).then((next) => {
+    void ws.gitDiff(selected).then((next) => {
       if (alive) setResult(next);
     });
     return () => {
@@ -211,9 +215,10 @@ export function FilesTabPane() {
   const [error, setError] = useState<string | null>(null);
 
   const loadDir = useCallback(async (repoPath: string, relDir: string) => {
-    if (!repoPath || !window.fleetRunner?.localWorkspace) return;
+    const ws = getLokiDesktop()?.localWorkspace;
+    if (!repoPath || !ws) return;
     setError(null);
-    const res = await window.fleetRunner.localWorkspace.listFiles(repoPath, relDir);
+    const res = await ws.listFiles(repoPath, relDir);
     if (!res.ok) {
       setError(res.error ?? "Could not list files.");
       setEntries([]);
@@ -233,9 +238,10 @@ export function FilesTabPane() {
   if (!hasLocalWorkspace) return <DesktopRequiredHint title="Local Files" />;
 
   const openFile = async (relPath: string) => {
-    if (!selected || !window.fleetRunner?.localWorkspace) return;
+    const ws = getLokiDesktop()?.localWorkspace;
+    if (!selected || !ws) return;
     setError(null);
-    const res = await window.fleetRunner.localWorkspace.readFile(selected, relPath);
+    const res = await ws.readFile(selected, relPath);
     if (!res.ok) {
       setError(res.error ?? "Could not read file.");
     } else {

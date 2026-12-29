@@ -52,12 +52,22 @@ export function MachineFacts({ machine }: { machine: MachineCard }) {
 
 /** Loki Desktop's version there, and when Loki first and last heard from it. */
 export function MachineSeen({ machine }: { machine: MachineCard }) {
-  const { desktop, firstSeen } = machine.about;
+  const { desktop, firstSeen, look, osName, osUpdate } = machine.about;
   const facts: Fact[] = [];
   if (desktop)
     facts.push({
       label: C.desktop,
       value: `${desktop.version}, ${desktop.behind ? C.behind(desktop.latest) : C.latest}`,
+    });
+  else if (look !== "cloud")
+    facts.push({
+      label: C.desktop,
+      value: machine.version ? `Not installed (agent ${machine.version})` : "Not installed",
+    });
+  if (osUpdate?.ready)
+    facts.push({
+      label: osName ?? "Tlonix",
+      value: "Update ready",
     });
   if (firstSeen) facts.push({ label: C.firstSeen, value: formatViewerDateTime(firstSeen) });
   if (machine.lastSeen)
@@ -70,6 +80,11 @@ export function MachineSeen({ machine }: { machine: MachineCard }) {
       className="flex flex-col gap-3"
     >
       <FactList facts={facts} />
+      {!desktop && look !== "cloud" && !machine.server && (
+        <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
+          Install Loki Desktop
+        </Link>
+      )}
     </Section>
   );
 }

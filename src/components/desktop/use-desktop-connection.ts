@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PollerState } from "./types";
+import { getLokiDesktop, type PollerState } from "./types";
 
 /**
  * Is Loki Desktop, on the computer this page is open on, in touch with Loki?
@@ -11,7 +11,7 @@ import type { PollerState } from "./types";
 export function useDesktopConnection(): PollerState | null {
   const [state, setState] = useState<PollerState | null>(null);
   useEffect(() => {
-    const bridge = window.fleetRunner;
+    const bridge = getLokiDesktop();
     if (!bridge?.getPollerStatus || !bridge.onPollerStatus) return;
     let cancelled = false;
     bridge
