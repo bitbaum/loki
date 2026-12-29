@@ -10,7 +10,7 @@ export function ShareThisScreen() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [watchUrl, setWatchUrl] = useState<string | null>(null);
   const [status, setStatus] = useState(
-    "Share this computer’s screen so you can watch it from another device.",
+    "Share this screen so you can watch it from another device.",
   );
   const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);

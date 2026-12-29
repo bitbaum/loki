@@ -11,7 +11,7 @@ export default async function WatchScreenPage({ params }: { params: Promise<{ id
     <PageLayout title="Watch screen" back={{ href: "/compute", label: "Compute" }} pushed>
       <RemoteViewer
         machineId="browser"
-        machineName="This computer"
+        machineName="Shared screen"
         permission="view"
         sessionId={id}
       />

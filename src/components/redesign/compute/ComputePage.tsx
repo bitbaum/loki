@@ -237,7 +237,7 @@ export function ComputePage() {
                   </div>
                   <p className="text-sm text-text-secondary">
                     <Link href="/compute/share" className="underline underline-offset-2">
-                      Share this computer’s screen
+                      Share this screen
                     </Link>
                     {" · "}
                     watch it from another device. The tab must stay open. Full control needs Loki

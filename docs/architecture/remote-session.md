@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Nix package is the full desktop agent. Release 0.8.109 ships Control. TURN is optional; without it a failed path says so.
+last_modified_summary: The headless agent bundle no longer needs Electron toolkit packages. Control names the machine. Optional TURN variables are in the flag registry.
 
 ## Why this engine
 

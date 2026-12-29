@@ -70,10 +70,8 @@ async function listen(base: string, token: string, sessionId: string, win: impor
   }
 }
 
-function resourceFile(name: string): string {
-  const { app } = require('electron') as typeof import('electron')
-  const { is } = require('@electron-toolkit/utils') as typeof import('@electron-toolkit/utils')
-  if (is.dev) return join(__dirname, '..', '..', 'resources', name)
+function resourceFile(name: string, packaged: boolean): string {
+  if (!packaged) return join(__dirname, '..', '..', 'resources', name)
   return join(process.resourcesPath, name)
 }
 
@@ -132,7 +130,7 @@ export async function startRemoteHost(
   } catch {
     return { ok: false, error: 'This builder has no screen.' }
   }
-  const { BrowserWindow, session, desktopCapturer } = electron
+  const { app, BrowserWindow, session, desktopCapturer } = electron
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] })
     callback({ video: sources[0] })
@@ -148,7 +146,7 @@ export async function startRemoteHost(
     },
   })
   const ice = encodeURIComponent(JSON.stringify(iceServersFromEnv()))
-  const file = resourceFile('remote-host.html')
+  const file = resourceFile('remote-host.html', app.isPackaged)
   await win.loadFile(file, { query: { session: sessionId, permission, ice: JSON.stringify(iceServersFromEnv()) } })
   void ice
   const ac = new AbortController()

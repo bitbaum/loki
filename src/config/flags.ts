@@ -880,6 +880,31 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_TURN_PASS",
+    kind: "secret",
+    owner: "Machines",
+    default: "unset: a TURN relay, when one is set, is used without a password",
+    changes: "The password for the optional TURN relay named by LOKI_TURN_URL.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_URL",
+    kind: "setting",
+    owner: "Machines",
+    default: "unset: live view uses STUN only, and a failed direct path says so",
+    changes:
+      "An optional TURN relay for live view and control when a direct path cannot be opened. Loki does not provide a paid relay.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_USER",
+    kind: "setting",
+    owner: "Machines",
+    default: "unset: a TURN relay, when one is set, is used without a user name",
+    changes: "The user name for the optional TURN relay named by LOKI_TURN_URL.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_WORKFLOW_OWNER",
     kind: "setting",
     owner: "Sites",

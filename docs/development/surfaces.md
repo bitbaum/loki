@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: Compute can share this computer’s screen from the browser (/compute/share) and open a WebRTC Control view of a machine (/compute/machines/[id]/control).
+last_modified_summary: Compute can share this screen from the browser (/compute/share) and open a WebRTC Control view of a machine (/compute/machines/[id]/control).
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

@@ -291,6 +291,8 @@
   --text-app-title: 1.75rem; /* 28px — the screen's name on a phone: the large title */
   --modal-max-height: 85vh; /* standard tall-modal cap */
   --page-min-height: 60vh; /* error / empty / placeholder page min */
+  --remote-stage-min-height: 60vh; /* live view of a machine */
+  --remote-stage-max-height: 80vh; /* the picture stays on the page with its controls */
   --tracking-display: -0.03em;
   --tracking-label: 0.1em;
   --tracking-caps: 0.16em;
@@ -7644,6 +7646,17 @@
   .ui-empty-page {
     min-height: var(--page-min-height);
     @apply flex flex-col items-center justify-center;
+  }
+
+  /* Live view and control of a machine */
+  .ui-remote-stage {
+    min-height: var(--remote-stage-min-height);
+    background: var(--surface-page);
+  }
+  .ui-remote-video {
+    max-height: var(--remote-stage-max-height);
+    width: 100%;
+    background: var(--surface-base);
   }
 
   /* Overlay backdrop — the click-to-dismiss scrim behind modals, drawers and

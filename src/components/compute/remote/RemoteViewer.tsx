@@ -47,7 +47,7 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
           iceServers?: IceServer[];
         };
         if (!res.ok || !body.session) {
-          setProblem(body.error ?? "Could not start watching this computer.");
+          setProblem(body.error ?? "Could not start watching that machine.");
           return;
         }
         sessionId = body.session.id;
@@ -132,7 +132,7 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
   }
 
   return (
-    <div ref={stageRef} className="flex min-h-[60vh] flex-col gap-3 bg-surface-page">
+    <div ref={stageRef} className="ui-remote-stage flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-text-secondary" role="status">
           {machineName}: {status}
@@ -176,7 +176,7 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
       )}
       <video
         ref={videoRef}
-        className="max-h-[80vh] w-full bg-surface-base"
+        className="ui-remote-video"
         autoPlay
         playsInline
         muted
