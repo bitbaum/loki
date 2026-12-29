@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: The headless agent bundle no longer needs Electron toolkit packages. Control names the machine. Optional TURN variables are in the flag registry.
+last_modified_summary: Nix CI installs Nix with the official installer. The organisation allow-list refused cachix/install-nix-action, so that workflow never started.
 
 ## Why this engine
 
@@ -45,3 +45,6 @@ builds the full agent (tray, share, control, autostart). The NixOS module is
 `programs.loki-desktop`. After this change merges, CI on main mints
 `fleet-runner-v0.8.109` and the existing desktop-release workflow publishes
 the deb and AppImage; `/download` and `install.sh` then serve that version.
+The Nix desktop workflow installs Nix with `https://nixos.org/nix/install`.
+A third-party install action is not on the organisation allow-list, and GitHub
+then refuses the workflow before any job starts.

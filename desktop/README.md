@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: Linux one-line install, Nix flake, live WebRTC view and control.
+last_modified_summary: Nix CI installs Nix with the official installer, because a third-party install action is not allowed here.
 
 Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
 
