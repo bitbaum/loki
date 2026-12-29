@@ -69,6 +69,9 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
           videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
         setStatus(permission === "control" ? REMOTE_COPY.liveControl : REMOTE_COPY.liveView);
       };
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === "failed") setProblem(REMOTE_COPY.noDirectPath);
+      };
       pc.onicecandidate = (ev) => {
         if (ev.candidate)
           void postSignal(sessionId!, "viewer", { type: "ice", candidate: ev.candidate.toJSON() });

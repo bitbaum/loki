@@ -486,9 +486,10 @@ jobs:
   # ---------------------------------------------------------------------------
   release-desktop:
     needs: check
-    # Only an explicit dispatch on main cuts a release. A merge that happens
-    # to touch desktop/ does not mint a tag or start the three-OS build.
-    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    # A merge to main that bumped desktop/package.json cuts the release.
+    # The bump is the author's statement; the tag and the three-OS build
+    # follow without a second manual step. Dispatch on main still works.
+    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

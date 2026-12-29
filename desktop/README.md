@@ -103,8 +103,9 @@ npm run dist:linux    # AppImage + deb
 ## Cutting a release
 
 `.github/workflows/desktop-release.yml` builds Loki Desktop for macOS, Windows,
-and Linux from one tag push and uploads the signed installers to a GitHub
-Release. To cut a release:
+and Linux and uploads the installers. A merge to main that bumps
+`desktop/package.json` mints `fleet-runner-v<version>` and starts that
+workflow; no second manual tag is needed. To cut a release by hand:
 
 ```bash
 cd desktop

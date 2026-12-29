@@ -134,9 +134,15 @@ case "$PKG" in
     say "  nix run github:bitbaum/loki#desktop"
     say "Tlonix: import the Loki Desktop module from that flake."
     if command -v nix >/dev/null 2>&1; then
-      say "nix is on this computer. Installing the profile now."
+      say "nix is on this computer. Installing the full Loki Desktop agent now."
       nix profile install github:bitbaum/loki#desktop
-      say "Installed Loki Desktop $VERSION with nix profile."
+      mkdir -p "$HOME/.local/share/applications" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+      if [ -f "$HOME/.nix-profile/share/applications/loki-desktop.desktop" ]; then
+        cp "$HOME/.nix-profile/share/applications/loki-desktop.desktop" \
+          "$HOME/.local/share/applications/loki-desktop.desktop"
+      fi
+      write_autostart "$HOME/.nix-profile/bin/$BIN_NAME"
+      say "Installed Loki Desktop with nix profile. Icon and start-on-login are registered."
     else
       die "nix is not on PATH. Install Nix, then run the line above."
     fi

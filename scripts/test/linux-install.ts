@@ -46,6 +46,7 @@ check("the install script uses the same families", () => {
   assert.match(sh, /nixos/);
   assert.match(sh, /opensuse/);
   assert.match(sh, /curl -fsSL/);
+  assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
   assert.doesNotMatch(sh, /echo \$TOKEN|AUTH_SECRET/);
 });
 

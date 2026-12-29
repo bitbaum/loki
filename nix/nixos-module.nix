@@ -1,13 +1,20 @@
-# NixOS / Tlonix module: Loki Desktop as a user service, with optional autostart.
+# NixOS / Tlonix module: the full Loki Desktop agent, with optional autostart.
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.loki-desktop;
-in {
+in
+{
   options.programs.loki-desktop = {
     enable = lib.mkEnableOption "Loki Desktop";
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ./desktop.nix { };
+      default = pkgs.callPackage ./desktop.nix {
+        npmConfigHook = pkgs.npmHooks.npmConfigHook;
+        fetchNpmDeps = pkgs.fetchNpmDeps;
+        pnpmConfigHook = pkgs.pnpmConfigHook;
+        fetchPnpmDeps = pkgs.fetchPnpmDeps;
+        pnpm = pkgs.pnpm;
+      };
       description = "The Loki Desktop package.";
     };
     autostart = lib.mkOption {
