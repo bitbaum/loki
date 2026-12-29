@@ -130,9 +130,6 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/agents", "dispatch"],
   // Queues a form for Loki Desktop's browser window on the owner's machine.
   ["/api/browser-task", "dispatch"],
-  // The screen of the owner's own computer (lib/computer-screen): watched and
-  // pressed through Loki Desktop. A shared demo account never reaches a computer.
-  ["/api/screen", "dispatch"],
   // Live view and control of the owner's computer (lib/remote-session).
   ["/api/remote", "dispatch"],
   // Review discussion spends credit and findings can dispatch; the public ticket worker also checks in-handler.
@@ -277,8 +274,6 @@ export const DEMO_WRITE_CARVEOUTS: readonly string[] = [
 export const DEMO_DENIED_GET_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
   ["/api/v1/desk", "tenancy"],
   ["/api/v1/ideas", "tenancy"],
-  // Opening the stream queues screen_start for the computer.
-  ["/api/screen", "dispatch"],
   ["/api/frontier", "spend"],
   ["/api/hermes", "spend"],
 ] as const;

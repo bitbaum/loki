@@ -1,5 +1,9 @@
 # A desktop in the cloud: watch and take over an agent with the laptop off
 
+created_date: 2026-12-08
+last_modified_date: 2026-12-29
+last_modified_summary: The planned cloud desktop picture and take-over use a live session. The JPEG screen routes are gone.
+
 Last verified: 2026-12-08
 
 **Status:** PLAN, not built. **Date:** 2026-12-08.
@@ -32,16 +36,14 @@ app box:
 - **The agent's hands:** Claude's computer-use tool (or any agent) drives it
   through `xdotool` and screenshots, the same calls `computer-screen` already
   uses (`xdotoolCalls`), never a shell string.
-- **The picture:** the same `ScreenFrame` protocol and the same pane. The
-  runner captures `:N` with `ffmpeg -f x11grab` (or `import -window root`) at
-  `SCREEN_FPS`, only while someone watches, and posts to `/api/screen/frame`
-  with a `source` of `cloud:<tab>`. The Browser view's switch gets a third
-  choice, "Cloud desktop", so watching works the same everywhere.
-- **Take over:** `/api/screen/input` gets a matching target; the cloud runner
-  presses on `:N`. The consent rule changes shape: no person sits at a cloud
-  desktop, so the owner's account owns it and a take-over pauses the agent
-  until "Hand back", exactly as Loki's browser does (`screen.md`, "Who
-  drives").
+- **The picture:** a live session, the same viewer as a computer's screen
+  (`docs/architecture/remote-session.md`). The runner captures `:N` with
+  `ffmpeg -f x11grab` (or `import -window root`) only while someone watches.
+  The Browser view's switch gets a third choice, "Cloud desktop".
+- **Take over:** the live session carries input. The cloud runner presses on
+  `:N`. The consent rule changes shape: no person sits at a cloud desktop, so
+  the owner's account owns it and a take-over pauses the agent until "Hand
+  back", exactly as Loki's browser does (`screen.md`, "Who drives").
 
 ## Why not on the app box now
 
