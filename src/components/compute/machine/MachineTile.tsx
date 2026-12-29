@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { MachineCard } from "@/app/api/machines/route";
 import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
+import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
 import { MachinePicture, MachineState } from "./look";
 import { machineHref } from "@/lib/machines/machine-href";
 
@@ -12,6 +13,8 @@ import { machineHref } from "@/lib/machines/machine-href";
  * and memory are left. The whole card opens its page, where the rest is.
  */
 export function MachineTile({ machine }: { machine: MachineCard }) {
+  const current = useCurrentMachine();
+  const here = isCurrentMachine(current, machine);
   const { about } = machine;
   // Loki Cloud is shared: an invited account sees what it gets of it.
   const shared = about.look === "cloud" && machine.disk === null && machine.memory === null;
@@ -23,9 +26,12 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
       <div className="flex items-center gap-4">
         <MachinePicture look={about.look} on={machine.online} />
         <span className="ui-mrow-id">
-          <Link href={machineHref(about.key)} className="ui-mtile-link">
-            {machine.name}
-          </Link>
+          <span className="flex flex-wrap items-center gap-2">
+            <Link href={machineHref(about.key)} className="ui-mtile-link">
+              {machine.name}
+            </Link>
+            {here && <span className="ui-tag">You are here</span>}
+          </span>
           <MachineState m={machine} />
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />

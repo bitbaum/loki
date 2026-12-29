@@ -9,7 +9,7 @@ import os from 'os'
 import { existsSync, readdirSync, readFileSync, statfsSync, statSync } from 'fs'
 import path from 'path'
 import { execFileSync } from 'child_process'
-import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
+import type { MachineGpu, MachineInfo, TopProcess } from '@/lib/machine-info'
 import { readAmdCards } from './amd-graphics'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { isHealCheckTab } from '@/lib/heal-check'
@@ -43,6 +43,50 @@ import { quietExec } from '@/lib/quiet-exec'
 let gpus: MachineGpu[] | null = null
 let zellijCache: { at: number; sessions: string[] } | null = null
 const ZELLIJ_REREAD_MS = 15_000
+let topProcCache: { at: number; list: TopProcess[] } | null = null
+
+/** Top running apps / processes grouped by basename (`ps -o comm,%cpu,rss`),
+ *  with zero command-line arguments so no secrets or file paths ever leak. */
+async function readTopProcesses(now: number): Promise<TopProcess[] | undefined> {
+  if (process.platform === 'win32' || process.env.LOKI_EXECUTOR === 'sandbox') return undefined
+  if (topProcCache && now - topProcCache.at < ZELLIJ_REREAD_MS) return topProcCache.list
+  const args =
+    process.platform === 'darwin'
+      ? ['-Ao', 'comm,%cpu,rss']
+      : ['-eo', 'comm,%cpu,rss', '--no-headers', '--sort=-rss']
+  const r = await quietExec('ps', args, { timeout: 2_000 })
+  if (!r.ok) return topProcCache?.list
+  const byName = new Map<string, { cpuPct: number; memMb: number }>()
+  for (const rawLine of r.stdout.split('\n')) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('COMM')) continue
+    const parts = line.split(/\s+/)
+    if (parts.length < 3) continue
+    const rssKb = Number(parts.pop())
+    const cpu = Number(parts.pop())
+    const rawName = parts.join(' ').split('/').pop()?.trim() ?? ''
+    if (!rawName || !Number.isFinite(rssKb) || !Number.isFinite(cpu)) continue
+    const memMb = rssKb / 1024
+    if (memMb < 10 && cpu < 1) continue
+    const prev = byName.get(rawName)
+    if (prev) {
+      prev.cpuPct += cpu
+      prev.memMb += memMb
+    } else {
+      byName.set(rawName, { cpuPct: cpu, memMb })
+    }
+  }
+  const list: TopProcess[] = [...byName.entries()]
+    .map(([name, v]) => ({
+      name: name.slice(0, 48),
+      cpuPct: Math.round(v.cpuPct * 10) / 10,
+      memMb: Math.round(v.memMb),
+    }))
+    .sort((a, b) => b.memMb - a.memMb || b.cpuPct - a.cpuPct)
+    .slice(0, 8)
+  topProcCache = { at: now, list }
+  return list
+}
 
 /** Active live-attachable multiplexer sessions on this machine:
  *  - Zellij sessions (`wise-quasar`)
@@ -265,6 +309,10 @@ export async function readMachineInfo(): Promise<MachineInfo> {
     ...(await fact('zellij sessions', async () => {
       const zellijSessions = await readZellijSessions(now)
       return zellijSessions ? { zellijSessions } : {}
+    })),
+    ...(await fact('top processes', async () => {
+      const topProcesses = await readTopProcesses(now)
+      return topProcesses?.length ? { topProcesses } : {}
     })),
   }
 }

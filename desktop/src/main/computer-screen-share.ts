@@ -224,9 +224,16 @@ export async function pressScreen(input: ScreenInput): Promise<{ ok: boolean; er
     if (loop) setTimeout(() => loop && void tick(loop.base, loop.token, true), 120)
     return { ok: true }
   } catch (e) {
+    const msg = (e as Error).message.slice(0, 200)
+    if (!useX11 && /uinput|ydotoold|socket|permission/i.test(msg)) {
+      return {
+        ok: false,
+        error: 'Wayland control needs ydotoold running with /dev/uinput access (on Tlonix or Ubuntu: enable ydotoold).',
+      }
+    }
     return {
       ok: false,
-      error: `${useX11 ? 'xdotool' : 'ydotool'} failed: ${(e as Error).message.slice(0, 200)}`,
+      error: `${useX11 ? 'xdotool' : 'ydotool'} failed: ${msg}`,
     }
   }
 }

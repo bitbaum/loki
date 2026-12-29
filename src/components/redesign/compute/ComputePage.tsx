@@ -13,6 +13,7 @@ import { WhereFrom } from "@/components/ui/where-from";
 import { usePoll } from "@/hooks/use-poll";
 import { useFetch } from "@/hooks/use-fetch";
 import { useStatus } from "@/hooks/use-status";
+import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { rentedOnly } from "@/lib/machines/own-servers";
@@ -56,13 +57,23 @@ export function ComputePage() {
   const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const { status } = useStatus();
+  const currentMachine = useCurrentMachine();
   const offline = preview === "offline";
   const raw = offline && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
   const others = view?.others ?? [];
   const own = [view?.computer, ...others].flatMap((m) => (m ? [m] : []));
   const ownServers = own.filter((m) => m.server);
-  const computers = own.filter((m) => !m.server);
+  // Always surface the exact computer you are sitting at first, then online peers, then offline.
+  const computers = own
+    .filter((m) => !m.server)
+    .sort((a, b) => {
+      const aHere = isCurrentMachine(currentMachine, a) ? 1 : 0;
+      const bHere = isCurrentMachine(currentMachine, b) ? 1 : 0;
+      if (aHere !== bHere) return bHere - aHere;
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return 0;
+    });
 
   const gpu = view && openGpu ? gpuCardsFor(view).find((card) => card.id === openGpu) : undefined;
 

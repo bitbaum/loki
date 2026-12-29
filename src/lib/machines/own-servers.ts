@@ -65,6 +65,43 @@ export function readServerKey(key: string): { provider: ServerProvider; id: stri
   return id ? { provider: provider as ServerProvider, id } : null;
 }
 
+const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+
+/** One-line command run on any Linux server to install & pair the Loki agent. */
+export function serverInstallCommand(appUrl: string): string {
+  const base = appUrl.replace(/\/+$/, "");
+  return `curl -fsSL ${base}/api/agent/install | node - init`;
+}
+
+/**
+ * Guided SSH command run inside the user's OWN laptop terminal (so Loki's
+ * central servers never touch or store a tenant's SSH keys or root passwords).
+ * Returns null if `ipv4` is missing or not a strict dotted-quad IPv4 address.
+ */
+export function serverSshConnectCommand(
+  ipv4: string | null | undefined,
+  appUrl: string,
+): string | null {
+  const ip = ipv4?.trim() ?? "";
+  if (!IPV4_RE.test(ip)) return null;
+  const install = serverInstallCommand(appUrl).replace(/'/g, "'\\''");
+  return `ssh -t root@${ip} '${install}'`;
+}
+
+/** Cloud-init snippet for newly created Hetzner/VPS boxes so they boot Loki-ready with zero SSH. */
+export function serverCloudInitYaml(appUrl: string): string {
+  const base = appUrl.replace(/\/+$/, "");
+  return [
+    "#cloud-config",
+    "package_update: true",
+    "packages:",
+    "  - curl",
+    "  - nodejs",
+    "runcmd:",
+    `  - curl -fsSL ${base}/api/agent/install | node - init`,
+  ].join("\n");
+}
+
 type Row = Omit<OwnServerRow, "userId" | "createdAt" | "updatedAt">;
 
 const same = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
