@@ -2,12 +2,12 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: Tlonix keeps its existing Loki agent. The NixOS module adds a screen helper, and the install script does not run nix profile install there.
+last_modified_summary: The Nix package fetches only the desktop build dependencies. The .deb is installed before the earlier layout is removed.
 
 Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
 Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
-Enable `programs.loki-desktop` from this flake: it starts a screen helper in
-the graphical session, and that helper talks to the existing agent.
+The NixOS module `programs.loki-desktop` installs the package. When `loki-agent`
+is already a user service, the module does not start Loki Desktop.
 
 This is the native desktop application — the **local runtime** for Loki
 on the user's own machine. It is optional: cloud is
@@ -106,9 +106,8 @@ npm run dist:linux    # AppImage + deb
 ## Cutting a release
 
 `.github/workflows/desktop-release.yml` builds Loki Desktop for macOS, Windows,
-and Linux and uploads the installers. A merge to main that bumps
-`desktop/package.json` mints `fleet-runner-v<version>` and starts that
-workflow; no second manual tag is needed. To cut a release by hand:
+and Linux from one tag push and uploads the signed installers to a GitHub
+Release. To cut a release:
 
 ```bash
 cd desktop

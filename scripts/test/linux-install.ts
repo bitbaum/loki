@@ -48,12 +48,33 @@ check("the install script uses the same families", () => {
   assert.match(sh, /curl --proto '=https'/);
   assert.match(sh, /sha512/);
   assert.match(sh, /apt-get install -y/);
+  const deb = sh.slice(sh.indexOf("  deb)"), sh.indexOf("  rpm)"));
+  assert.ok(
+    deb.indexOf("apt-get install -y") < deb.indexOf("remove_old"),
+    "the .deb is installed before the old layout is removed",
+  );
+  const desktopNix = readFileSync("nix/desktop.nix", "utf8");
+  assert.match(desktopNix, /src = \.\.\/nix\/desktop-deps;/);
+  assert.match(desktopNix, /pnpmRoot = "nix\/desktop-deps"/);
+  assert.doesNotMatch(desktopNix, /pname = "loki-root"/);
   assert.match(sh, /will ask for sudo/);
   assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
-  assert.match(sh, /programs\.loki-desktop\.enable = true/);
+  assert.match(sh, /programs\.loki-desktop/);
   assert.match(sh, /Do not install a second agent/);
+  assert.match(sh, /tlonix\.loki/);
+  assert.doesNotMatch(sh, /screen helper/);
+  const nix = readFileSync("nix/nixos-module.nix", "utf8");
+  assert.match(nix, /existingAgent/);
+  assert.match(nix, /!existingAgent/);
+  assert.doesNotMatch(nix, /screen-helper/);
   assert.doesNotMatch(sh, /echo \$TOKEN|AUTH_SECRET/);
   assert.doesNotMatch(sh, /install_icons \/usr/);
+  assert.match(sh, /fleet-runner-update\.timer/);
+  assert.match(sh, /Applications\/FleetRunner/);
+  assert.match(sh, /Hidden=true/);
+  assert.doesNotMatch(sh, /rm -f "\$HOME\/\.local\/share\/applications\/fleet-runner\.desktop"/);
+  assert.match(sh, /id -u/);
+  assert.doesNotMatch(sh, /See and control|watch this computer/);
 });
 
 check("a browser may say Linux, never a distro", () => {
