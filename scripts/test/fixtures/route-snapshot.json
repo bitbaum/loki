@@ -535,6 +535,7 @@
     "/docs/quickstart page",
     "/download page",
     "/download/desktop/[file] handler",
+    "/install.sh handler",
     "/events page",
     "/f/[token] page",
     "/feedback/[id]/watch-fix handler",
