@@ -449,9 +449,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       {!quiet && !browserFills && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
       <TerminalSessionAlerts
         {...{ news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported }}
-        {...{ activeSession, channel, moveToCloud, activeDevice, quiet, browserFills, home }}
+        {...{ activeSession, channel, machineId, moveToCloud, activeDevice, quiet, browserFills }}
+        home={home}
         onOpenTab={setUserSelection}
         onFocusTerminal={() => setFocusTerminal(true)}
+        onResumedInLoki={launchStarted}
         onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
         onCarriedOn={(nextTab, nextMachine) =>
           openSessionAt(nextMachine === "cloud" ? "cloud" : "machine", nextTab)
@@ -638,6 +640,7 @@ function TerminalSessionAlerts(props: {
   sendReported: React.ComponentProps<typeof TerminalWorkStatus>["sendKey"];
   activeSession: ReturnType<typeof useSessionStrip>["activeSession"];
   channel: "cloud" | "local";
+  machineId?: string | null;
   moveToCloud: ReturnType<typeof useSessionContinue>;
   activeDevice?: FleetDeviceSummary | null;
   quiet?: boolean;
@@ -645,17 +648,21 @@ function TerminalSessionAlerts(props: {
   home: ReturnType<typeof useTerminalAttachment>["home"];
   onOpenTab: (tab: string) => void;
   onFocusTerminal: () => void;
+  onResumedInLoki: (tab: string, commandId?: string) => void;
   onOtherTool?: () => void;
   onCarriedOn: (nextTab: string, nextMachine: "cloud" | "local") => void;
 }) {
   const { news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported } = props;
-  const { activeSession, channel, moveToCloud, activeDevice, quiet, browserFills, home } = props;
-  const { onOpenTab, onFocusTerminal, onOtherTool, onCarriedOn } = props;
+  const { activeSession, channel, machineId, moveToCloud, activeDevice, quiet, browserFills } =
+    props;
+  const { home, onOpenTab, onFocusTerminal, onResumedInLoki, onOtherTool, onCarriedOn } = props;
   return (
     <>
       {!quiet && !browserFills && activeDevice?.externalSessions?.length ? (
         <AdoptExternalBar
           deviceName={activeDevice.name}
+          channel={channel}
+          machineId={machineId}
           sessions={activeDevice.externalSessions}
           attachedZellij={home.state === "open" ? (home.zellijSession ?? null) : null}
           onAttachZellij={(zellijSession) => {
@@ -663,7 +670,8 @@ function TerminalSessionAlerts(props: {
             onOpenTab(HOME_TAB);
             onFocusTerminal();
           }}
-          onContinueInLoki={onOtherTool}
+          onResumedInLoki={onResumedInLoki}
+          onFallbackLaunch={onOtherTool}
         />
       ) : null}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={onOpenTab} />
