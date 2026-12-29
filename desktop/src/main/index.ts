@@ -1305,8 +1305,10 @@ function createTray() {
     const share = readScreenShareSettings()
     return Menu.buildFromTemplate([
       { label: 'Show Loki Desktop', click: () => surfaceAt('/control') },
+      { label: 'Open Terminal',      click: () => surfaceAt('/terminal') },
       { type: 'separator' },
       { label: 'Open Control',       click: () => surfaceAt('/control') },
+      { label: 'Compute & Devices',  click: () => surfaceAt('/compute') },
       { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
       { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
       { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },

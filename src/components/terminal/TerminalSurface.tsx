@@ -39,6 +39,10 @@ import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
 import { ShellBanner, ShellEntryRows, ShellKeys, ShellPinSheet } from "./PlainShell";
 import { HomeTerminalBar } from "./HomeTerminalBar";
+import { AdoptExternalBar } from "./AdoptExternalBar";
+import { MobileDeviceStrip } from "./MobileDeviceStrip";
+import { HOME_TAB } from "@/lib/home-terminal";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
 import { ContinueInCloudBar } from "./ContinueInCloudBar";
 import { useSessionContinue } from "./use-continue-in-cloud";
 import { TerminalPaneActions } from "./TerminalPaneActions";
@@ -77,6 +81,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     immersive = false,
     onToggleImmersive,
     initialSource,
+    initialMachineId = null,
     initialTab,
     initialRunId = null,
     initialExplain = false,
@@ -86,12 +91,15 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     quiet = false,
     toolbarExtra,
   } = props;
-  const termSource = useTerminalSource({ local, initialSource, initialTab });
+  const termSource = useTerminalSource({ local, initialSource, initialTab, initialMachineId });
   const {
     sources,
     source,
     setSource,
     channel,
+    machineId,
+    devices,
+    activeDevice,
     tabs,
     gatedMessage,
     offline,
@@ -198,9 +206,18 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const openNames = useOpenNames(sessions, tabsBySource, contextBySource);
   const machineNames = useMachineNames(); // each machine under its own name
 
-  // A session on either machine: switch to its machine, then to its tab.
-  const openSessionAt = (where: TerminalSource | null, tab: string | null) => {
-    if (where && where !== source && sources.includes(where)) setSource(where);
+  // A session on any device (laptop, always-on Hetzner server, Loki Cloud):
+  // switch to that machine, then to its tab.
+  const openSessionAt = (
+    where: TerminalSource | null,
+    tab: string | null,
+    targetMachineId?: string | null,
+  ) => {
+    if (where && sources.includes(where)) {
+      if (where !== source || (targetMachineId !== undefined && targetMachineId !== machineId)) {
+        setSource(where, targetMachineId);
+      }
+    }
     if (tab) {
       setUserSelection(tab);
       setFocusTerminal(true);
@@ -263,18 +280,16 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     onStarted: launchStarted,
     where: launchWhere(sources, source, setSource, presence, machineNames),
   });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return;
-      if (event.key.toLowerCase() !== "n") return;
-      if (!launchProps) return;
-      event.preventDefault();
-      setNewSessionOpen(true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [launchProps]);
-  const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
+  useNewSessionShortcut(Boolean(launchProps), () => setNewSessionOpen(true));
+  const cont = {
+    termSource,
+    setUserSelection,
+    liveState,
+    activeAgentId,
+    rawTab,
+    activeTab,
+    offload: activeDevice?.offload ?? null,
+  };
   const moveToCloud = useSessionContinue(cont);
   const canLaunch = launchable(launchProps, !gatedMessage && !offline);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
@@ -295,22 +310,19 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   });
   const mobileHeader = (
     <TerminalMobileHeader
+      {...{ view, viewOptions: switchViews, activityLabel, extra: toolbarExtra }}
       title={headerTitle}
       agent={headerAgent}
       runsOn={toolLine}
       state={headerState}
       status={activeStrip?.status ?? null}
-      activityLabel={activityLabel}
       builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("profile", projectKey ?? fleetProject)}
       onOpenSheet={() => setSheetOpen(true)}
       onOpenMore={() => setMoreOpen(true)}
       moreHasExplain={explainInMore}
-      view={view}
       onViewChange={activeTab && canSwitchView ? setView : undefined}
-      viewOptions={switchViews}
-      extra={toolbarExtra}
     />
   );
 
@@ -318,17 +330,15 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const renderLokiRail = (presentation: "rail" | "sheet") =>
     projectKey ? (
       <TerminalLokiRailSlot
-        presentation={presentation}
+        {...{ presentation, channel, explainer }}
+        readScreenRef={readScreenRef}
         project={projectKey}
-        channel={channel}
         runId={initialRunId}
         tab={activeTab}
         ptyState={liveState}
         projectId={tabContext?.projectId ?? null}
         canSwitchAgent={!agentSwitchDisabledReason}
         onSwitchAgent={(id) => void ta.switchAgent(id)}
-        readScreenRef={readScreenRef}
-        explainer={explainer}
         setDraft={setSessionDraft}
         indexed={activeSession}
         agent={activeAgentId}
@@ -389,16 +399,12 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const sessionBar =
     activeTab && !rawTab ? (
       <TerminalSessionBar
-        agents={agents}
-        // The one the runner reports, never the preference (R102).
+        {...{ agents, view, viewOptions: switchViews, agentSwitch: !quiet }}
         activeAgentId={reportedAgentFor(tabContext?.liveAgents, activeAgentId)}
         onSwitchAgent={(id) => void ta.switchAgent(id)}
         switchingAgent={ta.switchingAgent}
         agentSwitchDisabledReason={agentSwitchDisabledReason}
-        view={view}
         onViewChange={canSwitchView ? setView : undefined}
-        viewOptions={switchViews}
-        agentSwitch={!quiet}
         model={activeSession?.model ? modelLabel(activeSession.model) : null}
         memory={activeSession?.memory}
       />
@@ -413,6 +419,14 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         />
       )}
       {activeTab && <div className="md:hidden">{mobileHeader}</div>}
+      {!wide && !quiet && !immersive && devices.length > 0 && (
+        <MobileDeviceStrip
+          devices={devices}
+          activeSource={source}
+          activeMachineId={machineId}
+          onSelectDevice={(where, tab, nextMachineId) => openSessionAt(where, tab, nextMachineId)}
+        />
+      )}
       {toolbarExtra && activeTab && !rawTab && <ProviderBanner agentId={activeAgentId} />}
       {!wide && !quiet && !isHome && !homePending && (stripTabs.length > 0 || ta.launchOpen) && (
         <TerminalAgentTabs
@@ -433,29 +447,22 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         />
       )}
       {!quiet && !browserFills && <ContinueHere onOpen={(s) => openSessionAt(s.source, s.tab)} />}
-      <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
-      {activeTab && activity && (
-        <TerminalWorkStatus
-          key={`${channel}:${activeTab}`}
-          activity={activity}
-          label={activityLabel}
-          viewState={headerState}
-          sendKey={sendReported}
-        />
-      )}
-      <SessionMemoryNotice
-        memory={activeSession?.memory}
-        live={headerState === "live"}
-        sendKey={sendReported}
-      />
-      <SessionSignIn session={activeSession} channel={channel} />
-      <SessionRanOut
-        session={activeSession}
+      <TerminalSessionAlerts
+        {...{ news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported }}
+        {...{ activeSession, channel, machineId, moveToCloud, activeDevice, quiet, browserFills }}
+        home={home}
+        onOpenTab={setUserSelection}
+        onFocusTerminal={() => setFocusTerminal(true)}
+        onResumedInLoki={launchStarted}
         onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
+        onCarriedOn={(nextTab, nextMachine) =>
+          openSessionAt(nextMachine === "cloud" ? "cloud" : "machine", nextTab)
+        }
       />
-      <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
-      {isHome && <HomeTerminalBar home={home} />}
+      {isHome && (
+        <HomeTerminalBar home={home} zellijSessions={activeDevice?.zellijSessions ?? []} />
+      )}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">
           <TerminalSessionBody
@@ -537,10 +544,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       {activeTab && pane === "browser" && <BrowserSessionBox tab={activeTab} {...sessionBox} />}
       {activeTab && pane === "terminal" && !rawTab && (
         <TerminalMobileDock
-          onKey={sendKey}
-          keysOpen={keysOpen}
-          onKeysOpenChange={setKeysOpen}
-          immersive={immersive}
+          {...{ onKey: sendKey, keysOpen, onKeysOpenChange: setKeysOpen, immersive }}
           session={{
             tab: activeTab,
             channel,
@@ -554,10 +558,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
             <SessionComposer
               tab={activeTab}
               {...sessionBox}
-              // Hide suggestions while the keys are open to leave room for the terminal.
               suggestions={keysOpen ? [] : screenNext.steps.slice(0, 2)}
               offerFeedback={!keysOpen && screenNext.asksForFeedback}
-              // Beside the rail, its header already asks this; one ask a screen.
               onExplain={projectKey && !keysOpen && !railShown ? explainer.ask : undefined}
               density={immersive ? "compact" : "comfortable"}
               tools={tools}
@@ -590,6 +592,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         openNames,
         sources,
         source,
+        activeMachineId: machineId,
+        devices,
         activeTab,
         status: machineStatuses(presence),
         onOpen: openSessionAt,
@@ -610,5 +614,84 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         fix: fixTarget,
       }}
     />
+  );
+}
+
+function useNewSessionShortcut(enabled: boolean, onOpen: () => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return;
+      if (event.key.toLowerCase() !== "n" || !enabled) return;
+      event.preventDefault();
+      onOpen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled, onOpen]);
+}
+
+function TerminalSessionAlerts(props: {
+  news: ReturnType<typeof useSessionStatuses>;
+  stripTabs: ReturnType<typeof useSessionStrip>["stripTabs"];
+  activeTab: string | null;
+  activity: React.ComponentProps<typeof TerminalWorkStatus>["activity"] | null;
+  activityLabel: React.ComponentProps<typeof TerminalWorkStatus>["label"];
+  headerState: React.ComponentProps<typeof TerminalWorkStatus>["viewState"];
+  sendReported: React.ComponentProps<typeof TerminalWorkStatus>["sendKey"];
+  activeSession: ReturnType<typeof useSessionStrip>["activeSession"];
+  channel: "cloud" | "local";
+  machineId?: string | null;
+  moveToCloud: ReturnType<typeof useSessionContinue>;
+  activeDevice?: FleetDeviceSummary | null;
+  quiet?: boolean;
+  browserFills?: boolean;
+  home: ReturnType<typeof useTerminalAttachment>["home"];
+  onOpenTab: (tab: string) => void;
+  onFocusTerminal: () => void;
+  onResumedInLoki: (tab: string, commandId?: string) => void;
+  onOtherTool?: () => void;
+  onCarriedOn: (nextTab: string, nextMachine: "cloud" | "local") => void;
+}) {
+  const { news, stripTabs, activeTab, activity, activityLabel, headerState, sendReported } = props;
+  const { activeSession, channel, machineId, moveToCloud, activeDevice, quiet, browserFills } =
+    props;
+  const { home, onOpenTab, onFocusTerminal, onResumedInLoki, onOtherTool, onCarriedOn } = props;
+  return (
+    <>
+      {!quiet && !browserFills && activeDevice?.externalSessions?.length ? (
+        <AdoptExternalBar
+          deviceName={activeDevice.name}
+          channel={channel}
+          machineId={machineId}
+          sessions={activeDevice.externalSessions}
+          attachedZellij={home.state === "open" ? (home.zellijSession ?? null) : null}
+          onAttachZellij={(zellijSession) => {
+            home.openWith({ zellijSession });
+            onOpenTab(HOME_TAB);
+            onFocusTerminal();
+          }}
+          onResumedInLoki={onResumedInLoki}
+          onFallbackLaunch={onOtherTool}
+        />
+      ) : null}
+      <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={onOpenTab} />
+      {activeTab && activity && (
+        <TerminalWorkStatus
+          key={`${channel}:${activeTab}`}
+          activity={activity}
+          label={activityLabel}
+          viewState={headerState}
+          sendKey={sendReported}
+        />
+      )}
+      <SessionMemoryNotice
+        memory={activeSession?.memory}
+        live={headerState === "live"}
+        sendKey={sendReported}
+      />
+      <SessionSignIn session={activeSession} channel={channel} />
+      <SessionRanOut session={activeSession} onOtherTool={onOtherTool} onCarriedOn={onCarriedOn} />
+      <ContinueInCloudBar move={moveToCloud} />
+    </>
   );
 }

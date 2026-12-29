@@ -37,6 +37,8 @@ export interface RawKeyEvent {
   ts?: number;
   /** Target builder (box-runner vs desktop). Omit = any connected runner with a PTY. */
   ch?: BuilderChannel;
+  /** Target machine UUID (R914). Omit = any connected runner on `ch`. */
+  m?: string;
 }
 
 export interface ResizeEvent {
@@ -46,6 +48,7 @@ export interface ResizeEvent {
   c: number;
   r: number;
   ch?: BuilderChannel;
+  m?: string;
 }
 
 export type FastLaneEvent = RawKeyEvent | ResizeEvent;
@@ -67,4 +70,8 @@ export interface Subscription {
   isRunner: boolean;
   /** The runner's builder channel (`channel=cloud|local`, default local). */
   channel: BuilderChannel;
+  /** The runner's stable machine id (R914), when sent on `/sse?machine=...`. */
+  machineId?: string;
+  /** Runner role (`server` for always-on user servers vs `desktop`). */
+  role?: "server" | "desktop";
 }

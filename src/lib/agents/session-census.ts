@@ -35,6 +35,10 @@ export type ReportedSession = {
   pid: number | null;
   /** "cli": the tool's own list. "process": a running process, nothing more known. */
   from: "cli" | "process";
+  /** Running Zellij session name when detected via `/proc/<pid>/environ` (Tier 1 live attach). */
+  zellijSession?: string | null;
+  /** Running inside tmux when detected via `/proc/<pid>/environ`. */
+  tmux?: boolean;
 };
 
 export type SessionCensus = { readAt: number; sessions: ReportedSession[] };
@@ -95,7 +99,13 @@ export function parseClaudeAgents(raw: string): ReportedSession[] {
  */
 export function mergeCensus(
   listed: readonly ReportedSession[],
-  processes: ReadonlyArray<{ agentId: string; cwd: string; pid: number }>,
+  processes: ReadonlyArray<{
+    agentId: string;
+    cwd: string;
+    pid: number;
+    zellijSession?: string | null;
+    tmux?: boolean;
+  }>,
   worktreeOf: (cwd: string) => string | null = () => null,
 ): ReportedSession[] {
   // Claude keeps a finished background session in its list as "blocked" for
@@ -103,16 +113,26 @@ export function mergeCensus(
   // pid, and no process of that tool in its folder that another entry does
   // not account for, is over.
   const claimed = new Set(listed.map((s) => s.pid).filter((p): p is number => p !== null));
+  const procByPid = new Map(processes.map((p) => [p.pid, p]));
+  const procByKey = new Map(processes.map((p) => [`${p.agentId}\n${p.cwd}`, p]));
   const runsIn = new Set(
     processes.filter((p) => !claimed.has(p.pid)).map((p) => `${p.agentId}\n${p.cwd}`),
   );
   const over = (s: ReportedSession) =>
     s.from === "cli" && s.pid === null && !runsIn.has(`${s.tool}\n${s.cwd}`);
-  const out = listed.map((s) => ({
-    ...s,
-    worktree: s.worktree ?? worktreeOf(s.cwd),
-    state: over(s) ? ("ended" as const) : s.state,
-  }));
+  const out: ReportedSession[] = listed.map((s) => {
+    const match =
+      (s.pid !== null ? procByPid.get(s.pid) : undefined) ?? procByKey.get(`${s.tool}\n${s.cwd}`);
+    const zellijSession = s.zellijSession ?? match?.zellijSession ?? null;
+    const tmux = Boolean(s.tmux || match?.tmux);
+    return {
+      ...s,
+      worktree: s.worktree ?? worktreeOf(s.cwd),
+      state: over(s) ? ("ended" as const) : s.state,
+      ...(zellijSession ? { zellijSession } : {}),
+      ...(tmux ? { tmux: true } : {}),
+    };
+  });
   const pids = new Set(out.map((s) => s.pid).filter((p): p is number => p !== null));
   const folders = new Set(out.map((s) => `${s.tool}\n${s.cwd}`));
   for (const p of processes) {
@@ -131,6 +151,8 @@ export function mergeCensus(
       startedAt: null,
       pid: p.pid,
       from: "process",
+      ...(p.zellijSession ? { zellijSession: p.zellijSession } : {}),
+      ...(p.tmux ? { tmux: true } : {}),
     });
   }
   return out;
@@ -214,6 +236,7 @@ export function sanitizeCensus(raw: unknown): SessionCensus | null {
     const id = str(e.id, 80);
     const cwd = str(e.cwd, 400);
     if (!tool || !id || !cwd) continue;
+    const zellijSession = str(e.zellijSession, 80);
     sessions.push({
       tool,
       id,
@@ -224,6 +247,8 @@ export function sanitizeCensus(raw: unknown): SessionCensus | null {
       startedAt: num(e.startedAt),
       pid: num(e.pid),
       from: e.from === "cli" ? "cli" : "process",
+      ...(zellijSession && /^[A-Za-z0-9._-]+$/.test(zellijSession) ? { zellijSession } : {}),
+      ...(e.tmux === true ? { tmux: true } : {}),
     });
   }
   return { readAt, sessions };
@@ -255,3 +280,54 @@ export const CENSUS_STATE: Record<CensusState, string> = {
   ended: "Ended",
   unknown: "Open",
 };
+
+/**
+ * A live AI tool session running outside Loki's managed tabs on a machine:
+ * - mode "attach": inside Zellij (live multi-attach, zero restart)
+ * - mode "continue": plain terminal like Ghostty/Kitty/Alacritty/WezTerm (continue inside Loki)
+ */
+export type ExternalSessionSummary = {
+  id: string;
+  tool: string;
+  label: string;
+  name: string | null;
+  cwd: string;
+  repo: string;
+  zellijSession: string | null;
+  tmux: boolean;
+  mode: "attach" | "continue";
+};
+
+export function summarizeExternalSessions(
+  censusSessions: readonly ReportedSession[] | null | undefined,
+  openTabs: readonly string[],
+  knownZellij: readonly string[] = [],
+  nameOf: (tool: string) => string | null = () => null,
+): ExternalSessionSummary[] {
+  if (!censusSessions?.length) return [];
+  const openLower = new Set(openTabs.map((t) => t.toLowerCase()));
+  const zellijSet = new Set(knownZellij);
+  const out: ExternalSessionSummary[] = [];
+  for (const s of censusSessions) {
+    if (!liveCensusSession(s)) continue;
+    const base = (s.worktree ?? s.cwd).replace(/\/+$/, "").split("/").pop() || s.cwd;
+    const zj =
+      s.zellijSession && (!zellijSet.size || zellijSet.has(s.zellijSession))
+        ? s.zellijSession
+        : null;
+    if (!zj && openLower.has(base.toLowerCase())) continue;
+    out.push({
+      id: s.id,
+      tool: s.tool,
+      label: nameOf(s.tool) ?? s.tool,
+      name: s.name,
+      cwd: s.cwd,
+      repo: base,
+      zellijSession: zj,
+      tmux: Boolean(s.tmux),
+      mode: zj ? "attach" : "continue",
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
+}

@@ -20,6 +20,7 @@ import { executor } from '@/lib/agent-execution'
 import { isPersonTab } from '@/lib/home-terminal'
 import { TERMINAL_STREAM_HEARTBEAT_MS } from '@/lib/terminal-stream-timing'
 import { isPtyBacked, peekPtyBuffer, runnerWorkspaceId } from './pty-runtime'
+import { machineId } from './machine-id'
 import { startTranscript, stopAllTranscripts, stopTranscript } from './transcript-streamer'
 
 const MAX_FRAME = 256_000    // matches the cloud route's cap
@@ -62,6 +63,7 @@ async function postFrame(
       ...(join ? { join: true } : {}),
       ...(heartbeat ? { heartbeat: true } : {}),
       ...(channel ? { channel } : {}),
+      machineId: machineId(),
     }),
   }).catch(() => { /* transient — drop this delta; the stream self-heals */ })
 }

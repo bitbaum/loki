@@ -45,10 +45,12 @@ export function useTerminalSource({
   local,
   initialSource,
   initialTab,
+  initialMachineId = null,
 }: {
   local: boolean;
   initialSource?: TerminalSource;
   initialTab?: string | null;
+  initialMachineId?: string | null;
 }) {
   // "shell" — a Loki-owned bash PTY — is only offered where one can
   // actually be provisioned. On the hosted control plane it is absent rather
@@ -62,11 +64,9 @@ export function useTerminalSource({
     deserializeMode,
   );
 
-  // Precedence: what the user just clicked > the deep link that opened the page
-  // > the remembered mode. Reading the deep link on every render instead would
-  // pin the source forever — arriving via ?source=cloud made the toggle inert,
-  // because each click was immediately overruled by the unchanged URL.
   const [pickedSource, setPickedSource] = useState<TerminalSource | null>(null);
+  const [pickedMachineId, setPickedMachineId] = useState<string | null | undefined>(undefined);
+  const machineId = pickedMachineId !== undefined ? pickedMachineId : initialMachineId;
 
   // Auto-switch preparation: poll both sources to see which has the requested tab
   // A deep link that names a PROJECT can never mean the shell source.
@@ -106,7 +106,7 @@ export function useTerminalSource({
         ? "machine"
         : null;
   const otherChannel = otherSource ? channelFor(otherSource) : null;
-  const status = useTerminalStatus(primaryChannel, otherChannel);
+  const status = useTerminalStatus(primaryChannel, otherChannel, machineId);
   const primaryTabs = status.data?.tabs ?? [];
   const otherTabs = status.data?.other?.tabs ?? [];
   const primaryContext = status.data?.context ?? null;
@@ -145,8 +145,21 @@ export function useTerminalSource({
   const loading = status.loading;
   const unavailable =
     source === primarySource ? status.data?.unavailable : status.data?.other?.unavailable;
+  const devices = status.data?.devices ?? [];
+  const activeDevice =
+    channel === "cloud"
+      ? (devices.find((d) => d.channel === "cloud") ?? null)
+      : machineId
+        ? (devices.find((d) => d.machineId === machineId) ?? null)
+        : (devices.find((d) => d.channel === "local" && d.online) ??
+          devices.find((d) => d.channel === "local") ??
+          null);
   const connected =
-    channel === "cloud" ? presence.builderPresence?.cloud : presence.builderPresence?.local;
+    channel === "cloud"
+      ? presence.builderPresence?.cloud
+      : machineId && activeDevice
+        ? activeDevice.online
+        : presence.builderPresence?.local;
   const gatedByPresence =
     channel === "cloud" && presence.cloudBuilderAllowed === false && tabs.length === 0
       ? EXECUTOR_COPY.terminal.cloudNotYoursHint
@@ -161,8 +174,10 @@ export function useTerminalSource({
   // Final resolved tab for the active source
   const resolvedInitialTab = resolveProjectToTab(initialTab, context);
 
-  const setSource = (next: TerminalSource) => {
+  const setSource = (next: TerminalSource, nextMachineId?: string | null) => {
     setPickedSource(next);
+    if (next === "cloud") setPickedMachineId(null);
+    else if (nextMachineId !== undefined) setPickedMachineId(nextMachineId);
     setMode((m) => ({ ...m, source: next }));
   };
 
@@ -187,6 +202,9 @@ export function useTerminalSource({
     source,
     setSource,
     channel,
+    machineId: channel === "cloud" ? null : machineId,
+    devices,
+    activeDevice,
     tabs,
     loading,
     gatedMessage,

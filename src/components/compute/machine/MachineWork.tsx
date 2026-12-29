@@ -17,10 +17,19 @@ const T = MACHINES_COPY.tools;
 /** More than this and what stands below is lost on a phone. */
 const SESSIONS_SHOWN = 6;
 
-function SessionLine({ session, source }: { session: MachineSession; source: string }) {
+function SessionLine({
+  session,
+  source,
+  computer,
+}: {
+  session: MachineSession;
+  source: string;
+  computer?: string;
+}) {
+  const machineQuery = computer ? `&machine=${encodeURIComponent(computer)}` : "";
   return (
     <Link
-      href={`/terminal?source=${source}&tab=${encodeURIComponent(session.tab)}`}
+      href={`/terminal?source=${source}${machineQuery}&tab=${encodeURIComponent(session.tab)}`}
       className="ui-mrow-line ui-mrow-session"
     >
       <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
@@ -65,7 +74,7 @@ export function MachineRuns({ machine }: { machine: MachineCard }) {
       ) : rows.length > 0 ? (
         <div className="ui-mrow">
           {rows.map((s) => (
-            <SessionLine key={s.tab} session={s} source={source} />
+            <SessionLine key={s.tab} session={s} source={source} computer={machine.computer} />
           ))}
           {machine.sessionRows.length > SESSIONS_SHOWN && (
             <button
@@ -99,11 +108,12 @@ export function MachineTools({
   machine: MachineCard;
   onChange: () => void;
 }) {
-  // The Terminal shows the computer that spoke last; another one's would open
-  // on the wrong machine.
-  const terminalHref = machine.sessionsUnread
-    ? undefined
-    : `/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`;
+  const terminalHref =
+    machine.id === "cloud"
+      ? "/terminal?source=cloud"
+      : machine.computer
+        ? `/terminal?source=machine&machine=${encodeURIComponent(machine.computer)}`
+        : "/terminal?source=machine";
   return (
     <Section
       title={C.tools}
@@ -139,9 +149,21 @@ export function MachineTools({
         <Link href="/models" className="ui-btn-secondary min-h-11">
           {T.modelsLink}
         </Link>
-        {terminalHref && machine.online && (
+        {machine.online && (
           <Link href={terminalHref} className="ui-btn-secondary min-h-11">
             Open its terminal
+          </Link>
+        )}
+        {machine.offload && (
+          <Link
+            href={
+              machine.offload.target.machineId
+                ? `/terminal?source=machine&machine=${encodeURIComponent(machine.offload.target.machineId)}`
+                : "/terminal?source=cloud"
+            }
+            className="ui-btn-primary min-h-11"
+          >
+            Move work to {machine.offload.target.name}
           </Link>
         )}
       </div>

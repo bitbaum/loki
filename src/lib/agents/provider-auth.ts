@@ -250,9 +250,9 @@ export function loginPlan(id: string): LoginPlan | null {
         unsetEnv: ["OPENAI_API_KEY", "CODEX_API_KEY"],
       };
     case "gemini":
-      // Google OAuth through the CLI only; never the key, never a Cloud/Vertex project.
+      // Antigravity (`agy`) / Gemini OAuth through the CLI only; never an API key.
       return {
-        argv: ["gemini"],
+        argv: ["agy"],
         unsetEnv: [
           "GEMINI_API_KEY",
           "GOOGLE_API_KEY",

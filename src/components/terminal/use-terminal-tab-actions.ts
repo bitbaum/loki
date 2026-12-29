@@ -74,6 +74,7 @@ export function useTerminalTabActions(
           tab: activeTab,
           dir: activeDir,
           toAgent: agentId,
+          channel,
           ...(activeAgentId ? { fromAgent: activeAgentId } : {}),
         });
       } catch (e) {
@@ -82,7 +83,7 @@ export function useTerminalTabActions(
         setSwitchingAgent(false);
       }
     },
-    [activeTab, activeDir, activeAgentId],
+    [activeTab, activeDir, activeAgentId, channel],
   );
 
   const closeTab = useCallback(

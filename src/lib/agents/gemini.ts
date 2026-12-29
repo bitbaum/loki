@@ -50,7 +50,7 @@ export function findAntigravity(
   return null;
 }
 
-/** `agy` with what the person allowed. It has no resume by a `gemini` conversation id. */
+/** `agy` with what the person allowed. */
 export function agyCommand(
   model: string | undefined,
   permission: AgentRuntimeConfig["permission"],
@@ -62,6 +62,16 @@ export function agyCommand(
         ? " --mode accept-edits"
         : " --dangerously-skip-permissions";
   return `agy${allow}${model ? ` --model ${shellEscape(model)}` : ""}`;
+}
+
+/** Resume by conversation id (`--resume`), newest (`--continue`), or fresh start with safe fallback. */
+export function agyLaunchScript(
+  start: string,
+  opts: { sessionId?: string; resumeLatest?: boolean } = {},
+): string {
+  if (opts.sessionId) return resumeOr(start, opts.sessionId);
+  if (opts.resumeLatest) return `{ ${start} --continue || ${start}; }`;
+  return start;
 }
 
 export const geminiAdapter: AgentAdapter = {
@@ -107,7 +117,13 @@ export const geminiAdapter: AgentAdapter = {
     return help ? parseGeminiHelpModels(help) : null;
   },
 
-  buildLaunchCommand({ dir, model, sessionId, permission }: AgentRuntimeConfig): string {
+  buildLaunchCommand({
+    dir,
+    model,
+    sessionId,
+    resumeLatest,
+    permission,
+  }: AgentRuntimeConfig): string {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
@@ -115,7 +131,7 @@ export const geminiAdapter: AgentAdapter = {
     if (!found) throw new Error("Antigravity is not installed on this machine.");
     if (found.command === "agy") {
       const start = agyCommand(modelForTool(model, null, MODEL_FAMILY.gemini), permission);
-      return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${start}`;
+      return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${agyLaunchScript(start, { sessionId, resumeLatest })}`;
     }
     const binary = found.path;
     let help: string;

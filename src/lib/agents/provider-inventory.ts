@@ -395,21 +395,35 @@ export async function resolveAuth(
  * Expiry of a login, from the credential's metadata field only. Reads the
  * file, returns one ISO date or null; the content never leaves this function.
  */
-type CredMeta = { claudeAiOauth?: { expiresAt?: unknown }; expiry_date?: unknown };
+type CredMeta = {
+  claudeAiOauth?: { expiresAt?: unknown };
+  expiry_date?: unknown;
+  expiresAt?: unknown;
+  expires_at?: unknown;
+};
 export function readLoginExpiry(id: string, home = HOME): string | null {
-  const spec: Record<string, { file: string; pick: (j: CredMeta) => unknown }> = {
-    claude: { file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt },
-    gemini: { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date },
+  const candidates: Record<string, Array<{ file: string; pick: (j: CredMeta) => unknown }>> = {
+    claude: [{ file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt }],
+    gemini: [
+      {
+        file: ".gemini/antigravity-cli/antigravity-oauth-token",
+        pick: (j) => j?.expiresAt ?? j?.expires_at ?? j?.expiry_date,
+      },
+      { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date ?? j?.expiresAt },
+    ],
   };
-  const s = spec[id];
-  if (!s) return null;
-  try {
-    const v = s.pick(JSON.parse(fs.readFileSync(path.join(home, s.file), "utf8")));
-    const t = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
-    return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
-  } catch {
-    return null;
+  const list = candidates[id];
+  if (!list) return null;
+  for (const s of list) {
+    try {
+      const v = s.pick(JSON.parse(fs.readFileSync(path.join(home, s.file), "utf8")));
+      const t = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
+      if (Number.isFinite(t) && t > 0) return new Date(t).toISOString();
+    } catch {
+      // try next credential file
+    }
   }
+  return null;
 }
 
 /**

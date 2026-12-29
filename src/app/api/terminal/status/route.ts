@@ -16,8 +16,10 @@ import { loadTerminalContext } from "@/lib/terminal/context-load";
 import { loadSessionIndex } from "@/lib/session-index-load";
 import { pageSessionIndex } from "@/lib/session-index";
 import { getBuilderPresence, getRunnerConnected } from "@/db/queries/runner-presence";
+import { listMachines } from "@/db/queries/machines";
 import { getUserById } from "@/db/queries/users";
 import { cloudBuilderScope } from "@/lib/cloud-builder-scope";
+import { readFleetDevices } from "@/lib/machines/fleet-snapshot";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 
 export const runtime = "nodejs";
@@ -29,6 +31,7 @@ async function tabsFor(
   userId: string,
   channel: BuilderChannel,
   via: "session" | "token",
+  machineId?: string,
 ): Promise<{ tabs: string[]; unavailable?: { code: string; message: string } }> {
   if (channel === "cloud" && !isRuntimeAvailable()) {
     const access = await getExecutionAccess(userId);
@@ -44,7 +47,11 @@ async function tabsFor(
     }
   }
   let tabs: string[] = [];
-  if (isRuntimeAvailable()) {
+  if (machineId && channel === "local") {
+    const rows = await listMachines(userId).catch(() => []);
+    const row = rows.find((m) => m.machineId === machineId);
+    tabs = row?.info?.openTabs ?? [];
+  } else if (isRuntimeAvailable()) {
     const { listOwnedTabs } = await import("@/lib/agent-execution/owned");
     tabs = channel === "cloud" ? [] : listOwnedTabs(userId);
   } else {
@@ -64,6 +71,11 @@ export async function GET(req: Request) {
   const channel: BuilderChannel = channelParsed.success ? channelParsed.data : "cloud";
   const otherParsed = Channel.safeParse(url.searchParams.get("other"));
   const other = otherParsed.success && otherParsed.data !== channel ? otherParsed.data : null;
+  const rawMachine = url.searchParams.get("machine")?.trim();
+  const machineId =
+    rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
+      ? rawMachine
+      : undefined;
 
   const [
     primaryTabs,
@@ -75,8 +87,9 @@ export async function GET(req: Request) {
     runnerConnected,
     access,
     user,
+    devices,
   ] = await Promise.all([
-    tabsFor(userId, channel, actor.via),
+    tabsFor(userId, channel, actor.via, machineId),
     other ? tabsFor(userId, other, actor.via) : Promise.resolve(null),
     loadTerminalContext(userId, channel),
     other ? loadTerminalContext(userId, other) : Promise.resolve(null),
@@ -85,12 +98,14 @@ export async function GET(req: Request) {
     getRunnerConnected(userId).catch(() => false),
     getExecutionAccess(userId).catch(() => null),
     getUserById(userId).catch(() => null),
+    readFleetDevices(userId).catch(() => []),
   ]);
 
   const page = pageSessionIndex(index, null, 200);
   return NextResponse.json(
     {
       channel,
+      ...(machineId ? { machineId } : {}),
       tabs: primaryTabs.tabs,
       unavailable: primaryTabs.unavailable ?? null,
       context,
@@ -103,6 +118,7 @@ export async function GET(req: Request) {
           }
         : null,
       sessions: page.sessions,
+      devices,
       presence: {
         runtimeAvailable: isRuntimeAvailable(),
         runnerConnected: presence.any ?? runnerConnected,

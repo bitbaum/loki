@@ -56,7 +56,7 @@ export function CarryOnButton({
   );
 }
 
-function CarryOnSheet({
+export function CarryOnSheet({
   tab,
   name,
   onClose,
@@ -65,7 +65,7 @@ function CarryOnSheet({
   tab: string;
   name: string;
   onClose: () => void;
-  onStarted: () => void;
+  onStarted: (nextTab?: string, nextMachine?: "cloud" | "local") => void;
 }) {
   const [options, setOptions] = useState<HandoffTarget[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -106,6 +106,7 @@ function CarryOnSheet({
       const body = (await res.json().catch(() => null)) as {
         error?: string;
         statusUrl?: string;
+        tab?: string;
       } | null;
       if (!res.ok || !body?.statusUrl) {
         setNote(body?.error ?? "It could not be started. Try again.");
@@ -113,7 +114,7 @@ function CarryOnSheet({
       }
       const refused = await commandRefusal(body.statusUrl);
       if (refused) setNote(refused);
-      else onStarted();
+      else onStarted(body.tab ?? tab, target.machine);
     } catch {
       setNote("Could not reach Loki. Check your connection and try again.");
     } finally {

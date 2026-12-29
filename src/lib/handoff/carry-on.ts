@@ -16,33 +16,49 @@ import { canSendWork, projectDirOn, startHandoff } from "./run";
 
 type Refused = { ok: false; status: 404 | 409; error: string };
 
-type Ended = { ok: true; tab: string; machine: HandoffMachine["id"]; tool: string };
+type HandoffSourceSession = {
+  ok: true;
+  tab: string;
+  machine: HandoffMachine["id"];
+  tool: string;
+  live: boolean;
+};
 
-async function endedSession(userId: string, tab: string): Promise<Ended | Refused> {
+async function handoffSession(
+  userId: string,
+  tab: string,
+): Promise<HandoffSourceSession | Refused> {
   const session = await findSession(userId, tab);
   if (!session?.tab) {
     return { ok: false, status: 404, error: "Loki does not know this session." };
   }
-  if (session.liveness === "live_pty" || session.liveness === "waiting_start") {
+  if (session.liveness === "waiting_start") {
     return {
       ok: false,
       status: 409,
-      error: "This session is open again. Open it instead.",
+      error: "This session is still starting. Wait a moment and try again.",
     };
   }
   const machine: HandoffMachine["id"] = session.machine === "local" ? "local" : "cloud";
-  return { ok: true, tab: session.tab, machine, tool: session.provider ?? "" };
+  return {
+    ok: true,
+    tab: session.tab,
+    machine,
+    tool: session.provider ?? "",
+    live: session.liveness === "live_pty",
+  };
 }
 
-/** What can go on with it now, best first. */
+/** What can go on with it now, best first. Works on both ended and live sessions
+ *  (e.g. when Claude or Codex hits a usage limit and you want to switch to Antigravity). */
 export async function carryOnOptions(
   userId: string,
   tab: string,
 ): Promise<{ ok: true; options: HandoffTarget[] } | Refused> {
-  const session = await endedSession(userId, tab);
+  const session = await handoffSession(userId, tab);
   if (!session.ok) return session;
   const [{ machines, snapshots }, projects, prefs] = await Promise.all([
-    loadLaunchMachines(userId),
+    loadLaunchMachines(userId, { eachComputer: true }),
     getUserProjects(userId),
     getUserPreferences(userId).catch(() => null),
   ]);
@@ -54,7 +70,7 @@ export async function carryOnOptions(
     // Only machines that have the project, or can fetch it.
     machines: machines.filter((m) => project && projectDirOn(m.id, project)),
     order: savedProviderOrder(prefs?.agentOrder),
-    sameTool: true,
+    sameTool: !session.live,
   });
   const sends =
     project !== undefined &&
@@ -73,13 +89,15 @@ export async function carryOn(
   userId: string,
   input: { tab: string; tool: string; machine: HandoffMachine["id"] },
 ): Promise<{ ok: true; tab: string; commandId: string } | Refused> {
-  const session = await endedSession(userId, input.tab);
+  const session = await handoffSession(userId, input.tab);
   if (!session.ok) return session;
   if (input.tool === session.tool && input.machine === session.machine) {
     return {
       ok: false,
       status: 409,
-      error: "That is where it ran. Press Resume to go on there.",
+      error: session.live
+        ? "That tool is already open on this machine."
+        : "That is where it ran. Press Resume to go on there.",
     };
   }
   const sent = await startHandoff(userId, {

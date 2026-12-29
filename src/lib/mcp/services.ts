@@ -52,6 +52,8 @@ import {
   startSiteChange,
 } from "@/lib/sites/first-site";
 import type { BookRequest, McpServices, SiteView } from "@/lib/mcp/types";
+import { readFleetDevices } from "@/lib/machines/fleet-snapshot";
+import { continueInCloud } from "@/lib/continue-in-cloud-run";
 
 /** How long a read waits for a builder to answer, and how often it looks. */
 const SESSION_READ_WAIT_MS = 20_000;
@@ -251,6 +253,10 @@ export const lokiMcpServices: McpServices = {
     }
     return { status: "pending" };
   },
+
+  machines: (userId) => readFleetDevices(userId),
+
+  moveWork: (userId, input) => continueInCloud(userId, input),
 
   projects: async (userId) => {
     const [projects, lastDispatch] = await Promise.all([

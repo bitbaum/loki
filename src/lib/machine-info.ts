@@ -26,6 +26,7 @@ import {
 import { sanitizeStrain, type Strain } from "@/lib/machines/strain";
 import { sanitizeForgotten, type Forgotten } from "@/lib/machines/forgotten";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
+import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 
 export type MachineGpu = {
   name: string;
@@ -164,6 +165,15 @@ export type MachineInfo = {
   /** What it can take on now (lib/capacity). Absent: unknown. Added by the
    *  heartbeat route from its own `capacity` field, never read from here. */
   capacity?: CapacitySnapshot;
+  /** Open Loki terminal tabs on this specific machine (R914). */
+  openTabs?: string[];
+  /** Live PTY pane topology on this specific machine (R914). */
+  panes?: PaneRecord[];
+  /** Active (non-EXITED) Zellij sessions running on this machine, so Loki can
+   *  attach straight to a session started in Kitty or over SSH. */
+  zellijSessions?: string[];
+  /** Runner role: "server" for an always-on user server, "desktop" otherwise. */
+  role?: "server" | "desktop";
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -328,6 +338,21 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
             })),
         }
       : {}),
+    ...(Array.isArray(r.zellijSessions)
+      ? {
+          zellijSessions: [
+            ...new Set(
+              r.zellijSessions
+                .filter(
+                  (name): name is string =>
+                    typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name),
+                )
+                .slice(0, 20),
+            ),
+          ],
+        }
+      : {}),
+    ...(r.role === "server" || r.role === "desktop" ? { role: r.role } : {}),
   };
 }
 

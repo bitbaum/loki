@@ -116,13 +116,25 @@ function keepHandoff(userId: string, p: ProjectRuntimePatch, updatedAtS: number)
   }).catch((err) => console.error("[runtime-state] keeping the handoff failed:", err));
 }
 
-/** The machine's readings with its capacity snapshot; a bad one is left out. */
-function machineWithCapacity(machine: unknown, capacity: unknown, machineId: string) {
+/** The machine's readings with its capacity snapshot and per-machine runtime
+ *  tabs/panes so every laptop and always-on server keeps its own live session
+ *  state (R914). */
+function machineWithCapacity(
+  machine: unknown,
+  capacity: unknown,
+  machineId: string,
+  extra?: { openTabs?: string[]; panes?: PaneRecord[]; role?: "server" | "desktop" },
+) {
   const info = sanitizeMachineInfo(machine);
   if (!info) return undefined;
   const snapshot = parseCapacity(capacity);
-  // The id is the one the machine's row is kept under.
-  return snapshot ? { ...info, capacity: { ...snapshot, machine_id: machineId } } : info;
+  return {
+    ...info,
+    ...(snapshot ? { capacity: { ...snapshot, machine_id: machineId } } : {}),
+    ...(extra?.openTabs !== undefined ? { openTabs: extra.openTabs } : {}),
+    ...(extra?.panes !== undefined ? { panes: extra.panes } : {}),
+    ...(extra?.role ? { role: extra.role } : {}),
+  };
 }
 
 /** For a runner that sends capacity: how many starts wait for it. */
@@ -188,13 +200,23 @@ export async function POST(req: NextRequest) {
     const machineId = machineIdOf(body.machineId, channel);
     if (isLegacyMachineId(machineId))
       return NextResponse.json({ error: "A server must send its machine id." }, { status: 400 });
+    const serverOpenTabs = Array.isArray(body.openTabs)
+      ? body.openTabs.filter(
+          (tab): tab is string => typeof tab === "string" && tab.trim().length > 0,
+        )
+      : undefined;
+    const serverPanes = Array.isArray(body.panes) ? sanitizePanes(body.panes) : undefined;
     await seeMachine({
       userId,
       machineId,
       channel: "local",
       seenAt: observedAt,
       runnerVersion,
-      info: machineWithCapacity(body.machine, body.capacity, machineId),
+      info: machineWithCapacity(body.machine, body.capacity, machineId, {
+        openTabs: serverOpenTabs,
+        panes: serverPanes,
+        role: "server",
+      }),
       aiTools: sanitizeInventory(body.providerInventory),
     });
     emitStateChanged(userId);
@@ -274,14 +296,19 @@ export async function POST(req: NextRequest) {
       );
     }
     // The machine by its own identity (R914), beside the per-channel snapshot
-    // above. Its own write, so a failure here can never cost the heartbeat.
+    // above. Stores its own openTabs and panes so a second laptop never loses
+    // session visibility when another computer speaks.
     await seeMachine({
       userId,
       machineId,
       channel,
       seenAt: observedAt,
       runnerVersion,
-      info: machineInfo,
+      info: machineWithCapacity(body.machine, body.capacity, machineId, {
+        openTabs,
+        panes,
+        role: "desktop",
+      }),
       aiTools: providerInventory,
     }).catch((err) => console.error("[runtime-state] machine write failed:", err));
     const ended = sanitizeSessionEnds(

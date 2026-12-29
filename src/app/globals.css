@@ -569,10 +569,14 @@
   body {
     @apply bg-background text-foreground;
     font-size: 16px;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
   }
   html {
     @apply font-sans;
     color-scheme: light dark;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     transition:
@@ -894,11 +898,29 @@
     height: var(--mobile-nav-height);
     background: oklch(from var(--surface-raised) l c h / 0.8);
     backdrop-filter: blur(24px) saturate(1.6);
-    @apply fixed inset-x-2 z-40 mx-auto flex max-w-lg rounded-pill border border-border-subtle p-0.5 shadow-panel-strong md:hidden;
+    -webkit-touch-callout: none;
+    @apply fixed inset-x-2 z-40 mx-auto flex max-w-lg select-none rounded-pill border border-border-subtle p-0.5 shadow-panel-strong md:hidden;
   }
   /* Equal shares, and more for a name that needs it in a longer language. */
   .ui-mobile-nav-item {
-    @apply relative flex min-h-11 min-w-min flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-colors;
+    -webkit-touch-callout: none;
+    @apply relative flex min-h-11 min-w-min flex-1 select-none flex-col items-center justify-center gap-0.5 rounded-pill text-micro font-medium transition-transform duration-100 active:scale-95;
+  }
+  /* Native-style horizontal device strip for 1-tap switching across laptops,
+     always-on Hetzner servers, and Loki Cloud on mobile. */
+  .ui-mobile-device-strip {
+    -webkit-touch-callout: none;
+    scrollbar-width: none;
+    @apply flex items-center gap-2 overflow-x-auto pb-1 select-none md:hidden;
+  }
+  .ui-mobile-device-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-mobile-device-pill {
+    @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill border border-border-subtle bg-surface-raised px-3.5 text-sm font-medium text-text-secondary transition-transform duration-100 active:scale-95;
+  }
+  .ui-mobile-device-pill-active {
+    @apply border-border-strong bg-surface-overlay text-text-primary;
   }
   .ui-mobile-nav-item > svg {
     @apply h-6 w-6;

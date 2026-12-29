@@ -8,28 +8,39 @@ import {
   terminalWaitView,
   type TerminalWaitAction,
 } from "@/lib/terminal-wait";
-import { HOME_NO_MUX_LINE, HOME_SEALED_LINE } from "@/lib/home-terminal";
+import { HOME_NO_MUX_LINE, HOME_SEALED_LINE, type HomeTool } from "@/lib/home-terminal";
 import type { HomeTerminalState, useHomeFront } from "./use-home-terminal";
 import { cloudIsUp } from "./use-continue-in-cloud";
 
+const TOOL_CHOICES: ReadonlyArray<{ id: HomeTool; label: string }> = [
+  { id: "claude", label: "Claude" },
+  { id: "codex", label: "Codex" },
+  { id: "gemini", label: "Antigravity" },
+  { id: "shell", label: "Shell" },
+];
+
 /**
- * One line above the home terminal: the command that opens this same screen
- * from another computer, to copy. Where the machine has no multiplexer, or
- * the terminal runs sealed, it says so instead of showing a command that
- * would not work.
+ * One bar above the home terminal: pick which AI tool or running Zellij
+ * session to attach to on this machine (e.g. a Kitty Zellij session or
+ * Antigravity when Claude runs out), plus the SSH attach command to copy.
  */
-export function HomeTerminalBar({ home }: { home: HomeTerminalState }) {
+export function HomeTerminalBar({
+  home,
+  zellijSessions = [],
+  onOpenWith,
+}: {
+  home: HomeTerminalState & {
+    openWith?: (opts: { zellijSession?: string; tool?: HomeTool }) => void;
+  };
+  zellijSessions?: readonly string[];
+  onOpenWith?: (opts: { zellijSession?: string; tool?: HomeTool }) => void;
+}) {
   const [copied, setCopied] = useState(false);
   if (home.state !== "open") return null;
-  if (!home.attach) {
-    return (
-      <p className="ui-term-homebar" role="note">
-        {home.sealed ? HOME_SEALED_LINE : HOME_NO_MUX_LINE}
-      </p>
-    );
-  }
+  const openWith = onOpenWith ?? home.openWith;
   const attach = home.attach;
   const copy = async () => {
+    if (!attach) return;
     try {
       await navigator.clipboard.writeText(attach);
       setCopied(true);
@@ -39,22 +50,68 @@ export function HomeTerminalBar({ home }: { home: HomeTerminalState }) {
     }
   };
   return (
-    <div className="ui-term-homebar" role="note">
-      <span className="shrink-0 text-text-tertiary">Same screen from your computer</span>
-      <code className="min-w-0 flex-1 truncate">{attach}</code>
-      <button
-        type="button"
-        className="ui-btn-ghost min-h-11 shrink-0"
-        onClick={() => void copy()}
-        aria-label="Copy the command that opens this terminal from another computer"
-      >
-        {copied ? (
-          <Check className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Copy className="h-4 w-4" aria-hidden="true" />
-        )}
-        {copied ? "Copied" : "Copy"}
-      </button>
+    <div className="flex flex-col gap-1.5">
+      {openWith && (
+        <div
+          className="ui-filter-chip-row ui-scroll-fade-right"
+          role="toolbar"
+          aria-label="Terminal tool or Zellij session"
+        >
+          {TOOL_CHOICES.map((t) => {
+            const active = !home.zellijSession && (home.tool ?? "claude") === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={active ? "ui-chip-toggle ui-chip-toggle-active" : "ui-chip-toggle"}
+                aria-pressed={active}
+                onClick={() => openWith({ tool: t.id })}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+          {!home.sealed &&
+            zellijSessions.map((name) => {
+              const active = home.zellijSession === name;
+              return (
+                <button
+                  key={`zj:${name}`}
+                  type="button"
+                  className={active ? "ui-chip-toggle ui-chip-toggle-active" : "ui-chip-toggle"}
+                  aria-pressed={active}
+                  onClick={() => openWith({ zellijSession: name })}
+                  title={`Attach to running Zellij session "${name}"`}
+                >
+                  Zellij: {name}
+                </button>
+              );
+            })}
+        </div>
+      )}
+      {!attach ? (
+        <p className="ui-term-homebar" role="note">
+          {home.sealed ? HOME_SEALED_LINE : HOME_NO_MUX_LINE}
+        </p>
+      ) : (
+        <div className="ui-term-homebar" role="note">
+          <span className="shrink-0 text-text-tertiary">Same screen from your computer</span>
+          <code className="min-w-0 flex-1 truncate">{attach}</code>
+          <button
+            type="button"
+            className="ui-btn-ghost min-h-11 shrink-0"
+            onClick={() => void copy()}
+            aria-label="Copy the command that opens this terminal from another computer"
+          >
+            {copied ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            )}
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

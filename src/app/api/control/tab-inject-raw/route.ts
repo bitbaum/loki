@@ -48,6 +48,7 @@ const Body = z.discriminatedUnion("kind", [
     /** The same write sent again carries the same id (lib/write-once). */
     id: z.string().min(1).max(64).optional(),
     channel: Channel.optional(),
+    machineId: z.string().trim().min(1).max(120).optional(),
   }),
   z.object({
     kind: z.literal("resize"),
@@ -55,6 +56,7 @@ const Body = z.discriminatedUnion("kind", [
     cols: z.number().int().min(1).max(1000),
     rows: z.number().int().min(1).max(1000),
     channel: Channel.optional(),
+    machineId: z.string().trim().min(1).max(120).optional(),
   }),
 ]);
 
@@ -111,6 +113,7 @@ async function postShellInput(req: NextRequest, body: z.infer<typeof Body>) {
       c: geometry.cols,
       r: geometry.rows,
       ch: body.channel,
+      ...(body.machineId ? { m: body.machineId } : {}),
     });
   }
   const res = NextResponse.json({ ok: true, mode: "bridge", tab: body.tab });
@@ -142,9 +145,9 @@ export async function POST(req: NextRequest) {
   const geometry = body.kind === "resize" ? clampPtyGeometry(body) : null;
 
   // Same-box live PTY (local dev): drive the executor directly — lowest latency,
-  // no transport hop.
+  // no transport hop. Skip when targeting a specific remote machineId.
   const wsId = workspaceIdFor(userId, body.tab);
-  const wsHandle = isRuntimeAvailable() ? executor.get(wsId) : null;
+  const wsHandle = isRuntimeAvailable() && !body.machineId ? executor.get(wsId) : null;
   if (wsHandle && wsHandle.status !== "exited") {
     if (body.kind === "key") {
       const once = writeKey(userId, body);
@@ -163,6 +166,7 @@ export async function POST(req: NextRequest) {
   // so a user can only drive their own tabs. Optional channel targets cloud
   // box-runner vs desktop Loki Desktop when both are online.
   const ch = body.channel;
+  const machineId = body.machineId;
   if (ch === "cloud") {
     const access = await getExecutionAccess(userId);
     if (!access.cloudBuilderAllowed) {
@@ -178,7 +182,7 @@ export async function POST(req: NextRequest) {
       try {
         await sendSessionKeys(
           userId,
-          { tab: body.tab, channel: ch },
+          { tab: body.tab, channel: ch, machineId },
           stripTerminalReports(body.data),
         );
       } catch (err) {
@@ -194,6 +198,7 @@ export async function POST(req: NextRequest) {
       c: geometry.cols,
       r: geometry.rows,
       ...(ch ? { ch } : {}),
+      ...(machineId ? { m: machineId } : {}),
     });
   }
   return NextResponse.json({

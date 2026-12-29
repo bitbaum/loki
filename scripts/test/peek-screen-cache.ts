@@ -53,7 +53,7 @@ assert.match(
 
 // The stream sends it marked, and the transport tells the view it is not live.
 const route = readFileSync("src/app/api/control/peek-stream/route.ts", "utf8");
-assert.match(route, /lastScreen\(userId, tab, runnerChannel\)/, "the stream reads it");
+assert.match(route, /lastScreen\(userId, tab, runnerChannel/, "the stream reads it");
 assert.match(route, /append: false, cached: true/, "as a snapshot marked cached");
 const transport = readFileSync("src/components/terminal/terminal-transport.ts", "utf8");
 assert.match(transport, /h\.onCached\?\.\(cached === true\)/, "the transport passes the mark on");

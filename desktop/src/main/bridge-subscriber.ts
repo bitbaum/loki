@@ -64,6 +64,11 @@ export interface BridgeSubscriberCallbacks {
   onResize?: (event: ResizeEvent) => void
   /** Optional: called whenever the connection state changes, for status UI. */
   onStateChange?: (state: BridgeSubscriberState) => void
+  /** Stable machine id (R914) sent on `/sse?machine=...` so fast-lane events
+   *  can target a specific laptop or server. */
+  machineId?: string
+  /** True for an always-on user server (`LOKI_RUNNER_AS=server`). */
+  isServer?: boolean
 }
 
 export type BridgeSubscriberState =
@@ -197,6 +202,8 @@ export function startBridgeSubscriber(
     // sides — /terminal then said "Cloud builder offline" while the journal
     // still said connected and was shipping work. Env wins; otherwise infer.
     sseUrl.searchParams.set('channel', resolveRunnerPresenceChannel())
+    if (callbacks.machineId) sseUrl.searchParams.set('machine', callbacks.machineId)
+    if (callbacks.isServer) sseUrl.searchParams.set('role', 'server')
 
     // One connection attempt schedules at most one reconnect. Destroying a
     // half-dead socket can fire both 'timeout' and 'error'/'end'; without this
@@ -302,9 +309,10 @@ export function startBridgeSubscriber(
     if (eventType === 'rawkey' || eventType === 'resize') {
       if (!data) return
       try {
-        const ev = JSON.parse(data) as { ch?: string }
+        const ev = JSON.parse(data) as { ch?: string; m?: string }
+        if (ev.m && callbacks.machineId && ev.m !== callbacks.machineId) return
         const myChannel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim()
-        if (ev.ch && (ev.ch === 'cloud' || ev.ch === 'local') && myChannel !== ev.ch) return
+        if (!ev.m && ev.ch && (ev.ch === 'cloud' || ev.ch === 'local') && myChannel !== ev.ch) return
         if (eventType === 'rawkey') callbacks.onRawKey?.(ev as RawKeyEvent)
         else callbacks.onResize?.(ev as ResizeEvent)
       } catch {

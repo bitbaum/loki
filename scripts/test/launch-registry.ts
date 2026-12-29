@@ -163,7 +163,7 @@ check("every known session tool appears with a state", () => {
   assert(byId.claude?.state === "ready", `claude ${byId.claude?.state}`);
   assert(byId.codex?.state === "not_signed_in", `codex ${byId.codex?.state}`);
   assert(byId.gemini?.state === "not_installed", `gemini ${byId.gemini?.state}`);
-  assert(byId.gemini?.label === "Gemini", `gemini label ${byId.gemini?.label}`);
+  assert(byId.gemini?.label === "Antigravity", `gemini label ${byId.gemini?.label}`);
   assert(byId.cursor?.state === "turned_off", `cursor ${byId.cursor?.state}`);
   assert(byId.grok?.state === "turned_off", `grok ${byId.grok?.state}`);
 });

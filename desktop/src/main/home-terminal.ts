@@ -14,22 +14,24 @@ import os from 'os'
 import path from 'path'
 import { executor } from '@/lib/agent-execution'
 import {
-  HOME_INNER_SCRIPT,
+  HOME_MUX_SESSION,
   HOME_TAB,
   existingZellijCommand,
   homeAttachCommand,
+  homeInnerScriptFor,
   homeLaunchCommand,
   isHomeTab,
   pickHomeMux,
   type HomeMux,
   type HomeTerminalInfo,
+  type HomeTool,
 } from '@/lib/home-terminal'
 import { lokiUpdatesTools } from '@/lib/agents/tool-updates'
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from './tab-memory'
 import { runnerWorkspaceId } from './pty-runtime'
 
 const exitWatch = new Map<string, () => void>()
-let opened: HomeMux | null = null
+let opened: { mux: HomeMux; session?: string; tool: HomeTool } | null = null
 
 /** System dirs looked in besides PATH and the user's own bin dirs. */
 export const SYSTEM_PROGRAM_DIRS: readonly string[] = ['/usr/local/bin']
@@ -62,8 +64,10 @@ export function hasProgram(
 }
 
 /** Write what runs first in the session, and return where it is. */
-export function ensureHomeInnerScript(home = os.homedir()): string {
-  const file = path.join(home, '.loki', 'bin', 'loki-home-shell')
+export function ensureHomeInnerScript(home = os.homedir(), tool: HomeTool = 'claude'): string {
+  const suffix = tool === 'claude' ? '' : `-${tool}`
+  const file = path.join(home, '.loki', 'bin', `loki-home-shell${suffix}`)
+  const script = homeInnerScriptFor(tool)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   let current = ''
   try {
@@ -71,7 +75,7 @@ export function ensureHomeInnerScript(home = os.homedir()): string {
   } catch {
     // first time
   }
-  if (current !== HOME_INNER_SCRIPT) fs.writeFileSync(file, HOME_INNER_SCRIPT, { mode: 0o755 })
+  if (current !== script) fs.writeFileSync(file, script, { mode: 0o755 })
   fs.chmodSync(file, 0o755)
   return file
 }
@@ -99,42 +103,57 @@ async function existingSessionCommand(session: string): Promise<string> {
   return command
 }
 
-function info(mux: HomeMux): HomeTerminalInfo {
+function info(mux: HomeMux, session?: string, tool: HomeTool = 'claude'): HomeTerminalInfo {
+  const activeSession = session ?? existingSession ?? HOME_MUX_SESSION
   return {
     tab: HOME_TAB,
     mux,
-    attach: SEALED ? null : homeAttachCommand(mux, os.userInfo().username, sshHost(), existingSession),
+    attach: SEALED ? null : homeAttachCommand(mux, os.userInfo().username, sshHost(), activeSession),
     ...(SEALED ? { sealed: true } : {}),
+    ...(!SEALED && mux === 'zellij' ? { zellijSession: activeSession } : {}),
+    tool,
   }
 }
 
 /**
- * Open the home terminal, or say what is already open. Idempotent: the page
- * asks every time it is shown.
+ * Open the home terminal, or say what is already open. Idempotent when the
+ * requested Zellij session and tool match what is already attached; otherwise
+ * detaches the old PTY client (leaving any Zellij session running) and attaches
+ * to the newly requested Zellij session or tool.
  */
 export async function openHomePty(
   tab: string,
-  opts: { cols?: number; rows?: number } = {},
+  opts: { cols?: number; rows?: number; zellijSession?: string; tool?: HomeTool } = {},
 ): Promise<HomeTerminalInfo> {
   if (!isHomeTab(tab)) throw new Error('not the home terminal')
+  const requestedSession = SEALED ? undefined : (opts.zellijSession?.trim() || existingSession)
+  const requestedTool: HomeTool = opts.tool ?? 'claude'
   const id = runnerWorkspaceId(HOME_TAB)
   const live = executor.get(id)
-  if (live && live.status !== 'exited' && opened) return info(opened)
-  // A sealed builder starts everything in a sandbox, this terminal too: the
-  // same Claude Code and the same session list, without a multiplexer (it
-  // and its socket would be inside the sandbox, where ssh cannot reach).
-  // Starting it on the machine itself from a sealed builder would be a way
-  // out of the seal; that is the owner's decision (lib/home-terminal).
-  const mux = SEALED ? 'none' : pickHomeMux((bin) => bin === 'zellij' && Boolean(existingSession) || hasProgram(bin))
-  const command = existingSession
-    ? await existingSessionCommand(existingSession)
-    : homeLaunchCommand(mux, ensureHomeInnerScript())
+  if (
+    live &&
+    live.status !== 'exited' &&
+    opened &&
+    opened.session === requestedSession &&
+    (requestedSession || opened.tool === requestedTool)
+  ) {
+    return info(opened.mux, opened.session, opened.tool)
+  }
+  if (live && live.status !== 'exited') {
+    // Detach the previous PTY client before attaching to the new Zellij session
+    // or starting the newly chosen tool. The underlying Zellij session stays alive.
+    await executor.terminate(id).catch(() => {})
+  }
+  const mux = SEALED ? 'none' : pickHomeMux((bin) => (bin === 'zellij' && Boolean(requestedSession)) || hasProgram(bin))
+  const command = requestedSession
+    ? await existingSessionCommand(requestedSession)
+    : homeLaunchCommand(mux, ensureHomeInnerScript(os.homedir(), requestedTool))
   await executor.provision({
     id,
     cwd: os.homedir(),
     command: 'bash',
     // A login shell, so PATH is the person's (~/.local/bin, nvm): the same
-    // `claude` and the same multiplexer they get over ssh.
+    // tool and multiplexer they get over ssh.
     args: ['-lc', command],
     // Its Claude Code once updated itself in here and kept the new file open,
     // so that no new session could start (R137.9). Loki updates it instead.
@@ -142,7 +161,7 @@ export async function openHomePty(
     cols: opts.cols,
     rows: opts.rows,
   })
-  opened = mux
+  opened = { mux, session: requestedSession, tool: requestedTool }
   // Written down so a builder restart attaches again (tab-memory).
   const gen = rememberTab({ tab: HOME_TAB, dir: os.homedir(), agent: 'home' })
   exitWatch.get(HOME_TAB)?.()
@@ -155,5 +174,5 @@ export async function openHomePty(
     }),
   )
   console.log(`[home-terminal] open (${SEALED ? 'sealed, plain claude' : mux === 'none' ? 'plain claude, no multiplexer' : mux})`)
-  return info(mux)
+  return info(mux, requestedSession, requestedTool)
 }

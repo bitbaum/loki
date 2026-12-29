@@ -93,6 +93,8 @@ export interface RawKeyEvent {
   ts?: number;
   /** Target builder (box-runner vs desktop). Omit = any connected runner with a PTY. */
   ch?: BuilderChannel;
+  /** Target machine UUID (R914). Omit = any connected runner on `ch`. */
+  m?: string;
 }
 
 /** A terminal resize bound for the runner's PTY. */
@@ -105,6 +107,8 @@ export interface ResizeEvent {
   /** Rows. */
   r: number;
   ch?: BuilderChannel;
+  /** Target machine UUID (R914). Omit = any connected runner on `ch`. */
+  m?: string;
 }
 
 export type FastLaneEvent = RawKeyEvent | ResizeEvent;

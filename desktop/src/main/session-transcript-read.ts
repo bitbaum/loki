@@ -108,18 +108,44 @@ export function geminiProjectHash(cwd: string): string {
   return crypto.createHash('sha256').update(cwd).digest('hex')
 }
 
+const ANTIGRAVITY_BRAINS_SCANNED = 25
+
+/** Antigravity CLI keeps transcripts under `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl`. */
+async function antigravityLog(cwd: string, home: string): Promise<string | null> {
+  const root = path.join(home, '.gemini', 'antigravity-cli', 'brain')
+  const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => [])
+  const candidates: Array<{ file: string; mtime: number }> = []
+  for (const e of entries) {
+    if (!e.isDirectory() || !/^[0-9a-f-]{8,64}$/i.test(e.name)) continue
+    const file = path.join(root, e.name, '.system_generated', 'logs', 'transcript.jsonl')
+    const st = await fs.stat(file).catch(() => null)
+    if (st?.isFile()) candidates.push({ file, mtime: st.mtimeMs })
+  }
+  candidates.sort((a, b) => b.mtime - a.mtime)
+  const norm = cwd.replace(/\/+$/, '')
+  for (const { file } of candidates.slice(0, ANTIGRAVITY_BRAINS_SCANNED)) {
+    const sample = await tail(file).catch(() => '')
+    if (sample.includes(norm)) return file
+  }
+  return null
+}
+
 async function geminiLog(cwd: string, home: string): Promise<string | null> {
+  const agy = await antigravityLog(cwd, home)
+  if (agy) return agy
   const chats = path.join(home, '.gemini', 'tmp', geminiProjectHash(cwd), 'chats')
   return newestIn(chats, (n) => n.endsWith('.json') || n.endsWith('.jsonl'))
 }
 
-/** The newest Gemini session id recorded in `cwd`, for `gemini --resume <id>`. */
+/** The newest Antigravity or legacy Gemini session id recorded in `cwd`, for `--resume <id>`. */
 export async function newestGeminiSessionId(
   cwd: string,
   home: string = os.homedir(),
 ): Promise<string | null> {
   const file = await geminiLog(cwd, home)
   if (!file) return null
+  const brainMatch = file.match(/antigravity-cli[/\\]brain[/\\]([0-9a-f-]{8,64})[/\\]/i)
+  if (brainMatch?.[1]) return brainMatch[1]
   try {
     const doc = JSON.parse(await fs.readFile(file, 'utf8')) as { sessionId?: unknown }
     if (typeof doc.sessionId === 'string' && /^[0-9a-f-]{8,64}$/i.test(doc.sessionId)) {

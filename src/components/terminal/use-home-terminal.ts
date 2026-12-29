@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
-import { HOME_TAB, isHomeTab, type HomeMux } from "@/lib/home-terminal";
+import { HOME_TAB, isHomeTab, type HomeMux, type HomeTool } from "@/lib/home-terminal";
 import {
   terminalWaitPhase,
   WAIT_GIVE_UP_MS,
@@ -22,6 +22,8 @@ export type HomeTerminalState =
       mux: HomeMux;
       attach: string | null;
       sealed?: boolean;
+      zellijSession?: string;
+      tool?: HomeTool;
       startedAt: number;
       openedAt: number;
     }
@@ -42,23 +44,27 @@ const timed = (): RequestInit => ({ signal: AbortSignal.timeout(WAIT_REQUEST_TIM
 export function useHomeTerminal(
   channel: BuilderChannel,
   wanted: boolean,
-): HomeTerminalState & { retry: () => void } {
-  const [byChannel, setByChannel] = useState<Partial<Record<BuilderChannel, HomeTerminalState>>>(
-    {},
-  );
-  const asked = useRef(new Set<BuilderChannel>());
+  machineId?: string | null,
+): HomeTerminalState & {
+  retry: () => void;
+  openWith: (opts: { zellijSession?: string; tool?: HomeTool }) => void;
+} {
+  const targetKey = `${channel}:${machineId ?? "default"}`;
+  const [byTarget, setByTarget] = useState<Partial<Record<string, HomeTerminalState>>>({});
+  const asked = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
+  const [launchOpts, setLaunchOpts] = useState<{ zellijSession?: string; tool?: HomeTool }>({});
 
   useEffect(() => {
     const askedSet = asked.current;
-    if (!wanted || askedSet.has(channel)) return;
-    askedSet.add(channel);
+    if (!wanted || askedSet.has(targetKey)) return;
+    askedSet.add(targetKey);
     let gone = false;
     let settled = false;
     const set = (next: HomeTerminalState) => {
       if (gone) return;
       if (next.state !== "opening") settled = true;
-      setByChannel((all) => ({ ...all, [channel]: next }));
+      setByTarget((all) => ({ ...all, [targetKey]: next }));
     };
     const startedAt = Date.now();
     set({ state: "opening", startedAt });
@@ -69,10 +75,17 @@ export function useHomeTerminal(
       try {
         let res: Response | null = null;
         let body: { commandId?: string; error?: string; code?: string } = {};
-        // Presence can lag a live runner by a heartbeat. Wait briefly instead
-        // of telling the person the builder is offline.
         for (let i = 0; i < 6 && !gone; i++) {
-          res = await postJson("/api/terminal/home", { channel }, timed());
+          res = await postJson(
+            "/api/terminal/home",
+            {
+              channel,
+              ...(machineId && channel === "local" ? { machineId } : {}),
+              ...(launchOpts.zellijSession ? { zellijSession: launchOpts.zellijSession } : {}),
+              ...(launchOpts.tool ? { tool: launchOpts.tool } : {}),
+            },
+            timed(),
+          );
           body = (await res.json().catch(() => ({}))) as typeof body;
           if (res.status !== 409 || body.code !== "offline") break;
           await new Promise((r) => setTimeout(r, 1500));
@@ -88,12 +101,14 @@ export function useHomeTerminal(
             cache: "no-store",
             ...timed(),
           }).catch(() => null);
-          if (!poll) continue; // one slow poll is not the end; the deadline is
+          if (!poll) continue;
           const answer = (await poll.json().catch(() => ({}))) as {
             state?: string;
             mux?: HomeMux;
             attach?: string | null;
             sealed?: boolean;
+            zellijSession?: string;
+            tool?: HomeTool;
             error?: string;
           };
           if (answer.state === "open") {
@@ -102,6 +117,8 @@ export function useHomeTerminal(
               mux: answer.mux ?? "none",
               attach: answer.attach ?? null,
               ...(answer.sealed === true ? { sealed: true } : {}),
+              ...(answer.zellijSession ? { zellijSession: answer.zellijSession } : {}),
+              ...(answer.tool ? { tool: answer.tool } : {}),
               startedAt,
               openedAt: Date.now(),
             });
@@ -123,47 +140,45 @@ export function useHomeTerminal(
     })();
     return () => {
       gone = true;
-      // Left before an answer (a re-render that changed `wanted`, or React's
-      // own second run in development): ask again next time. Kept in `asked`,
-      // nothing was left polling and nothing would ask again.
-      if (!settled) askedSet.delete(channel);
+      if (!settled) askedSet.delete(targetKey);
     };
-  }, [channel, wanted, attempt]);
+  }, [channel, machineId, targetKey, wanted, attempt, launchOpts]);
 
   const retry = useCallback(() => {
-    asked.current.delete(channel);
+    asked.current.delete(targetKey);
     setAttempt((n) => n + 1);
-  }, [channel]);
+  }, [targetKey]);
+
+  const openWith = useCallback(
+    (opts: { zellijSession?: string; tool?: HomeTool }) => {
+      asked.current.delete(targetKey);
+      setLaunchOpts(opts);
+      setAttempt((n) => n + 1);
+    },
+    [targetKey],
+  );
 
   // Before the effect runs there is no entry yet: it is opening from now.
   const [mountedAt] = useState(() => Date.now());
   const current: HomeTerminalState = wanted
-    ? (byChannel[channel] ?? { state: "opening", startedAt: mountedAt })
+    ? (byTarget[targetKey] ?? { state: "opening", startedAt: mountedAt })
     : { state: "off" };
-  return { ...current, retry };
+  return { ...current, retry, openWith };
 }
 
-/**
- * The home terminal as the page's front: asked for when no project was named,
- * selected once the builder has it open, and until then nothing else is put
- * in its place (a person's own choice of tab always wins).
- */
 export function useHomeFront(
   channel: BuilderChannel,
   wanted: boolean,
   tabs: readonly string[],
   userSelection: string | null,
+  machineId?: string | null,
 ) {
-  // "Show my sessions" on a home terminal that did not open: stop asking for
-  // it on this machine, so the page shows the sessions instead of waiting.
   const [skipped, setSkipped] = useState<Partial<Record<BuilderChannel, true>>>({});
   const skipHome = useCallback(() => setSkipped((all) => ({ ...all, [channel]: true })), [channel]);
-  // Someone started a session here: home does not come back in its place
-  // (./started-session). Opening the page again starts over.
   const started = useStartedSession();
   useEffect(() => () => noteStartedSession(null), []);
   const wantedNow = wanted && !skipped[channel] && started === null;
-  const home = useHomeTerminal(channel, wantedNow);
+  const home = useHomeTerminal(channel, wantedNow, machineId);
   const homeOpen = tabs.some((t) => isHomeTab(t));
   const homeTab = wantedNow && homeOpen ? HOME_TAB : null;
   const asking =

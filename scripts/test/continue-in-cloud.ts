@@ -115,7 +115,7 @@ check("it refuses with a reason a person can act on", () => {
 check("the cloud session never takes the tab of one already running there", () => {
   const run = readFileSync("src/lib/continue-in-cloud-run.ts", "utf8");
   assert.match(run, /deriveRunTab\(project!\.name, randomUUID\(\)\)/);
-  assert.match(run, /channel: "cloud"/);
+  assert.match(run, /channel: targetChannel/);
   assert.match(run, /if \(handoffAsked\)/);
 });
 

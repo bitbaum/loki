@@ -29,6 +29,7 @@ const Body = z.object({
   join: z.boolean().optional(),
   heartbeat: z.boolean().optional(),
   channel: Channel.optional(),
+  machineId: z.string().trim().min(1).max(120).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -38,7 +39,13 @@ export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const { tab, seq, frame, append, join, heartbeat, channel } = dataOrResp;
-  emitPeekFrame(userId, tab, { seq, frame, at: Date.now(), append, join, heartbeat }, channel);
+  const { tab, seq, frame, append, join, heartbeat, channel, machineId } = dataOrResp;
+  emitPeekFrame(
+    userId,
+    tab,
+    { seq, frame, at: Date.now(), append, join, heartbeat },
+    channel,
+    machineId,
+  );
   return NextResponse.json({ ok: true });
 }

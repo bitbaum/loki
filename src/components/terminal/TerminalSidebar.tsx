@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Cloud, Laptop, Plus } from "lucide-react";
+import { Cloud, Laptop, Plus, Server } from "lucide-react";
 import type { OpenNames } from "./use-session-index";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useFetch } from "@/hooks/use-fetch";
@@ -41,6 +42,8 @@ export function TerminalSidebar({
   openNames = {},
   sources,
   source,
+  activeMachineId = null,
+  devices = [],
   activeTab,
   status,
   onOpen,
@@ -54,9 +57,11 @@ export function TerminalSidebar({
   openNames?: OpenNames;
   sources: readonly TerminalSource[];
   source: TerminalSource;
+  activeMachineId?: string | null;
+  devices?: readonly FleetDeviceSummary[];
   activeTab: string | null;
   status: Partial<Record<TerminalSource, MachineStatus>>;
-  onOpen: (where: TerminalSource, tab: string) => void;
+  onOpen: (where: TerminalSource, tab: string, machineId?: string | null) => void;
   /** Start a session; null when nothing can start here now. */
   onNew: (() => void) | null;
   onResumed: () => void;
@@ -156,28 +161,70 @@ export function TerminalSidebar({
         project={activeTab && !isHomeTab(activeTab) ? baseProjectKey(activeTab) : null}
         onResumed={onResumed}
       />
-      {/* The machines, once, at the bottom: each line opens that machine's
-          own terminal (Claude Code in no project); "Compute" shows them all. */}
+      {/* Every device on the account (laptops, Tlonix computers, always-on
+          Hetzner servers, Loki Cloud): each row opens that device's own terminal
+          (with tool & Zellij session picker). */}
       <footer className="ui-term-sidebar-foot">
-        {machines.map((g) => {
-          const st = status[g] ?? "unknown";
-          const homeHere = isHomeTab(activeTab) && g === source;
-          return (
-            <button
-              key={g}
-              type="button"
-              className={cn("ui-term-sidebar-machine", homeHere && "ui-term-sidebar-row-active")}
-              onClick={() => onOpen(g, HOME_TAB)}
-              title={`Open the terminal on ${machineNameFor(names, g)}`}
-            >
-              {mark(g)}
-              <span className="min-w-0 flex-1 truncate text-left">{machineNameFor(names, g)}</span>
-              <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
-                {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
-              </span>
-            </button>
-          );
-        })}
+        {devices.length > 0
+          ? devices.map((d) => {
+              const targetSource: "cloud" | "machine" = d.channel === "cloud" ? "cloud" : "machine";
+              const homeHere =
+                isHomeTab(activeTab) &&
+                targetSource === source &&
+                (d.channel === "cloud" ||
+                  (activeMachineId ? d.machineId === activeMachineId : !activeMachineId));
+              const Icon = d.kind === "cloud" ? Cloud : d.kind === "server" ? Server : Laptop;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  className={cn(
+                    "ui-term-sidebar-machine",
+                    homeHere && "ui-term-sidebar-row-active",
+                  )}
+                  onClick={() => onOpen(targetSource, HOME_TAB, d.machineId)}
+                  title={
+                    d.offload
+                      ? `${d.name} · ${d.offload.pressure.detail}`
+                      : `Open the terminal on ${d.name}`
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-left">{d.name}</span>
+                  {d.offload && d.online ? (
+                    <span className="text-status-warning">tight</span>
+                  ) : (
+                    <span className={d.online ? "text-status-positive" : "text-text-muted"}>
+                      {d.online ? "online" : "offline"}
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          : machines.map((g) => {
+              const st = status[g] ?? "unknown";
+              const homeHere = isHomeTab(activeTab) && g === source;
+              return (
+                <button
+                  key={g}
+                  type="button"
+                  className={cn(
+                    "ui-term-sidebar-machine",
+                    homeHere && "ui-term-sidebar-row-active",
+                  )}
+                  onClick={() => onOpen(g, HOME_TAB)}
+                  title={`Open the terminal on ${machineNameFor(names, g)}`}
+                >
+                  {mark(g)}
+                  <span className="min-w-0 flex-1 truncate text-left">
+                    {machineNameFor(names, g)}
+                  </span>
+                  <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
+                    {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
+                  </span>
+                </button>
+              );
+            })}
         <Link href="/compute" className="ui-term-sidebar-machines-link">
           Compute
         </Link>

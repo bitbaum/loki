@@ -71,7 +71,12 @@ export type Suggestion = {
     | "choose-backups"
     | "more-power"
     | "see-sessions"
+    | "offload"
     | null;
+  /** When `action === "offload"`, which healthier machine or server can take work. */
+  targetMachineId?: string | null;
+  targetChannel?: "cloud" | "local";
+  targetName?: string;
 };
 
 const GB = 1024 ** 3;

@@ -879,6 +879,95 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
       );
     },
   }),
+
+  loki_machines: define({
+    title: "Your computers and servers",
+    description:
+      "List every computer and always-on server on the owner's account (laptops, Tlonix computers, Hetzner servers, Loki Cloud): whether each is online or offline, CPU/memory/disk/GPU readings, ready or exhausted AI tools, active Zellij sessions, open agent sessions, terminal links, and proactive recommendations to move work when a device is running low on capacity.",
+    input: z.object({}),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    async run(_args, { userId, services }) {
+      const devices = await services.machines(userId);
+      if (devices.length === 0) {
+        return text("No computers or servers are connected to Loki yet.", { machines: [] });
+      }
+      const lines = devices.map((d) => {
+        const state = d.online ? "online" : "offline";
+        const kind = d.kind === "server" ? "always-on server" : d.kind;
+        const mem =
+          d.memFreeGb !== null && d.memTotalGb !== null
+            ? `${d.memFreeGb}/${d.memTotalGb} GB RAM free`
+            : null;
+        const disk =
+          d.diskFreeGb !== null && d.diskTotalGb !== null
+            ? `${d.diskFreeGb}/${d.diskTotalGb} GB disk free`
+            : null;
+        const ready = d.tools
+          .filter((t) => t.ready)
+          .map((t) => (t.limitNote ? `${t.label} (${t.limitNote})` : t.label));
+        const parts = [
+          `${state} · ${kind}`,
+          mem,
+          disk,
+          ready.length ? `AI ready: ${ready.join(", ")}` : null,
+          d.zellijSessions.length ? `Zellij: ${d.zellijSessions.join(", ")}` : null,
+          d.offload ? `LOW CAPACITY → ${d.offload.summary}` : null,
+        ].filter(Boolean);
+        return `- ${d.name}: ${parts.join(" · ")}`;
+      });
+      return text(`${devices.length} devices:\n${lines.join("\n")}`, { machines: devices });
+    },
+  }),
+
+  loki_move_work: define({
+    title: "Move work to another computer or server",
+    description:
+      "Move a running or paused agent session to another online computer, always-on Hetzner server, or Loki Cloud. Saves current work to a handoff branch and resumes it on the target device. Call loki_machines first to see online target devices and their ids.",
+    input: z.object({
+      session: z.string().trim().min(1).max(120).describe("The session tab name to move."),
+      target_machine: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .optional()
+        .describe("Target machineId from loki_machines. Omit when targeting Loki Cloud."),
+      target_channel: z
+        .enum(BUILDER_CHANNELS)
+        .optional()
+        .describe("cloud for Loki Cloud, local for an owned computer or server."),
+      source_channel: z.enum(BUILDER_CHANNELS).optional(),
+      agent: z
+        .string()
+        .trim()
+        .max(40)
+        .optional()
+        .describe("Optional AI tool id (claude, codex, gemini) to continue with on the target."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const moved = await services.moveWork(userId, {
+        tab: args.session,
+        targetChannel: args.target_channel,
+        targetMachineId: args.target_machine ?? null,
+        sourceChannel: args.source_channel,
+        agent: args.agent ?? null,
+      });
+      if (!moved.ok) return toolError(moved.error);
+      const openUrl = sessionOpenUrl(moved.cloudTab, moved.targetChannel);
+      return text(
+        `Moving ${args.session} to ${moved.targetName} on branch ${moved.branch}. Open the new session at ${openUrl}.`,
+        {
+          tab: moved.cloudTab,
+          branch: moved.branch,
+          targetName: moved.targetName,
+          targetChannel: moved.targetChannel,
+          targetMachineId: moved.targetMachineId,
+          openUrl,
+        },
+      );
+    },
+  }),
 };
 
 /** tools/list — every tool, so a model can tell the owner which grant is missing. */

@@ -290,17 +290,17 @@ export function startPoller(): void {
     lastError: null,
     lastErrorAt: null,
   })
-  // Open the bridge SSE subscription alongside the long-poll loop. The
-  // bridge is the fast path (<500ms after INSERT); the long-poll is the
-  // safety net. Both drain the same /api/control/commands endpoint with
-  // FOR UPDATE SKIP LOCKED, so commands go to exactly one consumer.
-  // A server keeps to the poll: a connection there would say "your computer is
-  // online" for a machine nobody sits at (lib/machines/server-role).
-  if (!isServerRunner()) bridgeHandle = startBridgeSubscriber(token, {
+  // Open the bridge SSE subscription alongside the long-poll loop. Both laptops
+  // and always-on user servers connect with their machineId; the bridge keeps
+  // role=server out of local_connected presence while delivering instant wakes,
+  // keystrokes, and terminal resizes straight to that server.
+  bridgeHandle = startBridgeSubscriber(token, {
+    machineId: machineId(),
+    isServer: isServerRunner(),
     onCommandPending: () => {
-        // Wake the polling loop by aborting the in-flight request/sleep. The
-        // loop always drains with wait=0; this just removes up to 2s of idle
-        // delay when the bridge is healthy.
+      // Wake the polling loop by aborting the in-flight request/sleep. The
+      // loop always drains with wait=0; this just removes up to 2s of idle
+      // delay when the bridge is healthy.
       pendingWake = true
       currentFetchCtrl?.abort()
     },
@@ -727,13 +727,17 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir: asked, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
+        const { tab, dir: asked, agent, model, initialPrompt, resume, name, home, zellijSession, homeTool, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
         const dir = makeOwnFolder(asked)
         if (home) {
-          // The home terminal: Claude Code that belongs to no project, in the
-          // machine's multiplexer session. The answer says which one it got
-          // and how to attach from elsewhere (lib/home-terminal).
-          text = JSON.stringify(await openHomePty(tab))
+          // The home terminal: opens the chosen tool (claude, codex, antigravity/gemini,
+          // or shell) or attaches directly to an existing Zellij session on this machine.
+          text = JSON.stringify(
+            await openHomePty(tab, {
+              ...(zellijSession ? { zellijSession } : {}),
+              ...(homeTool ? { tool: homeTool } : {}),
+            }),
+          )
           ok = true
           break
         }

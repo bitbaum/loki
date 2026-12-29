@@ -37,6 +37,7 @@ export function useTerminalLiveState(streamKey: string) {
 export function useTerminalAttachment(
   {
     channel,
+    machineId,
     source,
     tabs,
     resolvedInitialTab,
@@ -65,7 +66,7 @@ export function useTerminalAttachment(
   // opens only when the person asks for it, or a link names it.
   const homeNamed = [initialTab, resolvedInitialTab, userSelection].some((t) => isHomeTab(t));
   const homeWanted = homeNamed && !gatedMessage && !offline && !loading;
-  const front = useHomeFront(channel, homeWanted, tabs, userSelection);
+  const front = useHomeFront(channel, homeWanted, tabs, userSelection, machineId);
   const { home, homeTab, homePending } = front;
   const selected = userSelection ?? resolvedInitialTab ?? homeTab;
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
@@ -107,8 +108,8 @@ export function useTerminalAttachment(
 
   const shellHooks = isShell ? plainShell.transportHooks : undefined;
   const transport = useMemo(
-    () => (activeTab ? runnerTransport(activeTab, channel, shellHooks) : null),
-    [activeTab, channel, shellHooks],
+    () => (activeTab ? runnerTransport(activeTab, channel, shellHooks, machineId) : null),
+    [activeTab, channel, shellHooks, machineId],
   );
   const sendKey = useTerminalInput(transport);
   const sendReported = useCallback((bytes: string) => sendKey(bytes, true), [sendKey]);

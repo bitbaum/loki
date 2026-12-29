@@ -131,7 +131,14 @@ export function machineCareItems(
     channel: string;
     name: string | null;
     lastSeen: string | null;
-    care: ReadonlyArray<{ level: "bad" | "warn"; text: string; action?: string | null }>;
+    care: ReadonlyArray<{
+      level: "bad" | "warn";
+      text: string;
+      action?: string | null;
+      targetMachineId?: string | null;
+      targetChannel?: "cloud" | "local";
+      targetName?: string;
+    }>;
     computer?: string;
     disk?: { totalBytes: number; freeBytes: number } | null;
     forgotten?: Forgotten;
@@ -158,8 +165,27 @@ export function machineCareItems(
         cleanup: { machine: channel, ...computer, only: "program" },
       });
     }
-    const worst = machine.care.find((c) => c.level === "bad");
+    const worst =
+      machine.care.find((c) => c.level === "bad") ??
+      machine.care.find((c) => c.action === "offload");
     if (!worst) continue;
+    if (worst.action === "offload" && worst.targetName) {
+      const targetHref = worst.targetMachineId
+        ? `/terminal?source=machine&machine=${encodeURIComponent(worst.targetMachineId)}`
+        : worst.targetChannel === "cloud"
+          ? "/terminal?source=cloud"
+          : "/compute";
+      items.push({
+        id: `offload:${machine.computer ?? machine.channel}`,
+        group: "machines",
+        who: name,
+        text: `${worst.text.replace(/[.\s]+$/, "")}.`,
+        at: machine.lastSeen ?? readAt,
+        action: `Use ${worst.targetName}`,
+        href: targetHref,
+      });
+      continue;
+    }
     if (worst.action === "clean" && machine.disk && mayClean(channel)) {
       const { freeBytes, totalBytes } = machine.disk;
       items.push({

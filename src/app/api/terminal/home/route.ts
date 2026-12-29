@@ -21,20 +21,32 @@ import { isValidUuid } from "@/lib/utils";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { listMachines } from "@/db/queries/machines";
 import { enqueueLaunchAgentCommand, getCommandById } from "@/db/queries/pending-commands";
-import { HOME_TAB, isHomeTab, parseHomeTerminalInfo } from "@/lib/home-terminal";
+import { HOME_TAB, HOME_TOOLS, isHomeTab, parseHomeTerminalInfo } from "@/lib/home-terminal";
+import { MACHINE_ONLINE_MS } from "@/lib/machines/identity";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ channel: z.enum(BUILDER_CHANNELS) });
+const Body = z.object({
+  channel: z.enum(BUILDER_CHANNELS),
+  machineId: z.string().trim().min(1).max(120).optional(),
+  zellijSession: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/)
+    .optional(),
+  tool: z.enum(HOME_TOOLS as [string, ...string[]]).optional(),
+});
 
 export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
-  const { channel } = body;
+  const { channel, machineId, zellijSession } = body;
+  const homeTool = body.tool as "claude" | "codex" | "gemini" | "shell" | undefined;
   if (channel === "cloud" && !(await isFleetInfrastructureAllowed(userId))) {
     return NextResponse.json(
       {
@@ -44,23 +56,37 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
-  // Presence is the SSE flag AND a fresh heartbeat. Either can lag a runner
-  // that is already up, so wait briefly and accept a fresh heartbeat alone
-  // before telling the person the builder is offline.
+  // When targeting a specific machine (another laptop or always-on Hetzner server),
+  // verify ownership and freshness directly against `machines`.
   let ready = false;
-  for (let i = 0; i < 6; i++) {
-    const presence = await getBuilderPresence(userId).catch(() => null);
-    if (presence?.[channel]) {
-      ready = true;
-      break;
+  if (machineId && channel === "local") {
+    const rows = await listMachines(userId).catch(() => []);
+    const row = rows.find((m) => m.machineId === machineId);
+    if (!row) {
+      return NextResponse.json(
+        { error: "That computer or server was not found on your account.", code: "not-found" },
+        { status: 404 },
+      );
     }
-    const snap = await getRuntimeSnapshot(userId, channel).catch(() => null);
-    const seen = snap?.observedAt?.getTime();
-    if (seen && Date.now() - seen < RUNNER_OFFLINE_THRESHOLD_MS) {
-      ready = true;
-      break;
+    ready = Date.now() - row.lastSeenAt.getTime() <= MACHINE_ONLINE_MS;
+  } else {
+    // Presence is the SSE flag AND a fresh heartbeat. Either can lag a runner
+    // that is already up, so wait briefly and accept a fresh heartbeat alone
+    // before telling the person the builder is offline.
+    for (let i = 0; i < 6; i++) {
+      const presence = await getBuilderPresence(userId).catch(() => null);
+      if (presence?.[channel]) {
+        ready = true;
+        break;
+      }
+      const snap = await getRuntimeSnapshot(userId, channel).catch(() => null);
+      const seen = snap?.observedAt?.getTime();
+      if (seen && Date.now() - seen < RUNNER_OFFLINE_THRESHOLD_MS) {
+        ready = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 700));
     }
-    await new Promise((r) => setTimeout(r, 700));
   }
   if (!ready) {
     return NextResponse.json(
@@ -68,7 +94,9 @@ export async function POST(req: NextRequest) {
         error:
           channel === "cloud"
             ? "The cloud builder is not connected right now."
-            : "Your computer is not connected. Open Loki Desktop on it.",
+            : machineId
+              ? "That computer or server appears offline right now."
+              : "Your computer is not connected. Open Loki Desktop on it.",
         code: "offline",
       },
       { status: 409 },
@@ -77,13 +105,20 @@ export async function POST(req: NextRequest) {
   const commandId = await enqueueLaunchAgentCommand(userId, {
     tab: HOME_TAB,
     channel,
-    // No project, no folder and no agent to choose: the builder opens Claude
-    // Code in its own user's home. These two fields are the command's shape.
+    ...(machineId ? { machineId } : {}),
     dir: "~",
-    agent: "claude",
+    agent: homeTool === "shell" || !homeTool ? "claude" : homeTool,
     home: true,
+    ...(zellijSession ? { zellijSession } : {}),
+    ...(homeTool ? { homeTool } : {}),
   });
-  return NextResponse.json({ ok: true, tab: HOME_TAB, channel, commandId });
+  return NextResponse.json({
+    ok: true,
+    tab: HOME_TAB,
+    channel,
+    ...(machineId ? { machineId } : {}),
+    commandId,
+  });
 }
 
 export async function GET(req: NextRequest) {

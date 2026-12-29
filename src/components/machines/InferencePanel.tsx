@@ -41,10 +41,14 @@ export function InferencePanel({
           {loading ? "Reading machines…" : "This did not load. Reload the page."}
         </p>
       )}
-      {[data?.loki, data?.computer].map(
+      {[data?.loki, data?.computer, ...(data?.others ?? [])].map(
         (machine) =>
           machine && (
-            <section key={machine.id} className="ui-card-shell p-4" data-inference={machine.id}>
+            <section
+              key={machine.computer ?? machine.id}
+              className="ui-card-shell p-4"
+              data-inference={machine.computer ?? machine.id}
+            >
               <h2 className="font-medium">
                 {machine.name} · {machine.online ? "Online" : "Offline"}{" "}
                 <WhereFrom of="machine-tools" readAt={machine.lastSeen} />
@@ -61,16 +65,24 @@ export function InferencePanel({
                 <p className="mt-3 text-sm text-text-secondary">{C.facts.notReported}</p>
               ) : (
                 <ul className="ui-machine-engines mt-3" aria-label={C.tools.title}>
-                  {machine.tools.map((tool) => (
-                    <ToolRow
-                      key={tool.id}
-                      t={tool}
-                      onChange={refetch}
-                      terminalHref={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
-                      machineId={machine.id}
-                      computer={machine.computer}
-                    />
-                  ))}
+                  {machine.tools.map((tool) => {
+                    const termHref =
+                      machine.id === "cloud"
+                        ? "/terminal?source=cloud"
+                        : machine.computer
+                          ? `/terminal?source=machine&machine=${encodeURIComponent(machine.computer)}`
+                          : "/terminal?source=machine";
+                    return (
+                      <ToolRow
+                        key={tool.id}
+                        t={tool}
+                        onChange={refetch}
+                        terminalHref={termHref}
+                        machineId={machine.id}
+                        computer={machine.computer}
+                      />
+                    );
+                  })}
                 </ul>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -81,7 +93,13 @@ export function InferencePanel({
                   onDone={refetch}
                 />
                 <Link
-                  href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
+                  href={
+                    machine.id === "cloud"
+                      ? "/terminal?source=cloud"
+                      : machine.computer
+                        ? `/terminal?source=machine&machine=${encodeURIComponent(machine.computer)}`
+                        : "/terminal?source=machine"
+                  }
                   className="ui-btn-secondary min-h-11"
                 >
                   Open the terminal on {machine.name}

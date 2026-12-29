@@ -16,13 +16,15 @@ const SwitchAgentBody = z.object({
   toAgent: z.string().trim().min(1),
   fromAgent: z.string().trim().optional(),
   model: z.string().trim().optional(),
+  channel: z.enum(["cloud", "local"]).optional(),
+  machineId: z.string().trim().min(1).max(120).optional(),
 });
 
 export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, SwitchAgentBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const { tab, dir, toAgent, fromAgent, model } = dataOrResp;
+  const { tab, dir, toAgent, fromAgent, model, channel, machineId } = dataOrResp;
 
   if (!isAgentId(toAgent)) {
     return NextResponse.json({ error: `Unknown agent: ${toAgent}` }, { status: 400 });
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest) {
     );
     const execution = await resolveQueuedExecution(
       userId,
-      project ? { project } : { defaultChannel: "cloud" },
+      channel ? { requestedChannel: channel } : project ? { project } : { defaultChannel: "cloud" },
     );
     if (!execution.ok) {
       return NextResponse.json(executionAccessErrorBody(execution), { status: execution.status });
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
     const commandId = await enqueueSwitchAgentCommand(userId, {
       tab,
       ...(execution.channel ? { channel: execution.channel } : {}),
+      ...(machineId ? { machineId } : {}),
       dir,
       toAgent,
       fromAgent: resolvedFrom,
