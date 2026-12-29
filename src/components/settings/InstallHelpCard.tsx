@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { installDeviceOf, installHelpFor, type InstallHelp } from "@/lib/install-help";
+import { useInstallPrompt } from "@/hooks/use-install-prompt";
 
 const noop = () => () => undefined;
 
@@ -29,11 +30,21 @@ function useInstallHelp(): InstallHelp | null {
 /** Settings › You and Notifications: how to install Loki on the device in hand. */
 export function InstallHelpCard() {
   const help = useInstallHelp();
+  const prompt = useInstallPrompt();
   if (!help) return null;
   return (
     <section className="ui-settings-section" aria-label={help.title}>
       <h2 className="font-medium text-text-primary">{help.title}</h2>
-      {help.steps.length > 0 && (
+      {prompt.canPrompt && !help.installed && !prompt.installed && (
+        <button
+          type="button"
+          className="ui-btn-primary min-h-11 self-start"
+          onClick={() => void prompt.install()}
+        >
+          Install Loki app
+        </button>
+      )}
+      {help.steps.length > 0 && !prompt.canPrompt && (
         <ol className="ui-install-steps">
           {help.steps.map((step) => (
             <li key={step}>{step}</li>

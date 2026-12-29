@@ -36,6 +36,11 @@ export function TerminalPageClient({ local }: { local: boolean }) {
   }
   const searchParams = opened.from;
   const initialSource = parseSource(searchParams.get("source"));
+  const rawMachine = searchParams.get("machine")?.trim();
+  const initialMachineId =
+    rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
+      ? rawMachine
+      : null;
   const initialTab = searchParams.get("project") ?? searchParams.get("tab");
   const runParam = searchParams.get("run");
   const initialRunId = runParam && isValidUuid(runParam) ? runParam : null;
@@ -45,7 +50,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
   // `?q=` — words for the rail's composer, from "Continue in Loki" on the
   // owner's site. Nothing is sent until they press send.
   const initialPrompt = searchParams.get("q")?.trim().slice(0, 4000) || null;
-  const surfaceKey = `${opened.times}:${initialSource ?? "default"}:${initialTab ?? ""}:${initialRunId ?? ""}:${initialView ?? ""}:${initialPrompt ? "q" : ""}`;
+  const surfaceKey = `${opened.times}:${initialSource ?? "default"}:${initialMachineId ?? ""}:${initialTab ?? ""}:${initialRunId ?? ""}:${initialView ?? ""}:${initialPrompt ? "q" : ""}`;
 
   return (
     <TerminalMobileShell>
@@ -56,6 +61,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           immersive={immersive}
           onToggleImmersive={toggleImmersive}
           initialSource={initialSource}
+          initialMachineId={initialMachineId}
           initialTab={initialTab}
           initialRunId={initialRunId}
           initialExplain={searchParams.get("explain") === "1"}

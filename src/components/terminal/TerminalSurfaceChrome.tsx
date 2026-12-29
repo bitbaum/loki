@@ -196,6 +196,8 @@ export type TerminalSurfaceProps = {
   /** Phone full-screen toggle — rendered inside the mobile control bar. */
   onToggleImmersive?: () => void;
   initialSource?: TerminalSource;
+  /** Specific owned computer or Hetzner server UUID from `?machine=`. */
+  initialMachineId?: string | null;
   /** Tab or project name from URL. When from ?project=, this is the project key
    *  that will be resolved to the actual tab name via context lookup. */
   initialTab?: string | null;
@@ -274,7 +276,7 @@ export function TerminalPhoneSheets({
   columns: MoreSheet["columns"];
   deck: { liveKeys: boolean; setLiveKeys: MoreSheet["onLiveKeysChange"] };
 }) {
-  const { source, sources, setSource, presence } = termSource;
+  const { source, sources, setSource, presence, devices, machineId } = termSource;
   const { activeTab, setUserSelection, plainShell, rawTab } = attachment;
   if (sessionSheet)
     return (
@@ -282,14 +284,16 @@ export function TerminalPhoneSheets({
         onClose={closeSessionSheet}
         source={source}
         sources={sources}
-        onSourceChange={(next) => {
+        onSourceChange={(next, nextMachineId) => {
           setUserSelection(null);
-          setSource(next);
+          setSource(next, nextMachineId);
         }}
-        // The shell substrate owns its own tabs and splits, and runs no agent —
-        // so it gets the source section and none of the per-session ones.
-        // Passing the agent path's activeTab through would offer to switch the
-        // agent in a session the shell is not showing.
+        devices={devices}
+        activeMachineId={machineId}
+        onOpenDeviceTerminal={(where, tab, nextMachineId) => {
+          setSource(where, nextMachineId);
+          setUserSelection(tab);
+        }}
         tabs={source === "shell" ? undefined : stripTabs}
         activeTab={source === "shell" ? null : activeTab}
         onSelectTab={source === "shell" ? undefined : setUserSelection}

@@ -281,6 +281,16 @@ async function main() {
   const dispatchOpts: unknown[] = [];
   const written: unknown[] = [];
   const services: McpServices = {
+    machines: async () => [],
+    moveWork: async () => ({
+      ok: true,
+      cloudTab: "loki~moved",
+      branch: "loki/handoff/test",
+      handoffAsked: true,
+      targetChannel: "cloud",
+      targetMachineId: null,
+      targetName: "Loki Cloud",
+    }),
     readHandoffs: async (_u, project, item) => {
       calls.push(`handoffs:${project}:${item ?? "all"}`);
       if (project !== "loki") return null;

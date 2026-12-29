@@ -348,7 +348,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
     surface,
     /\{!wide &&\s*!quiet &&\s*!isHome &&\s*!homePending &&\s*\(stripTabs\.length > 0 \|\| ta\.launchOpen\) && \(\s*<TerminalAgentTabs/,
   );
-  assert.match(surface, /\{isHome && <HomeTerminalBar home=\{home\} \/>\}/);
+  assert.match(surface, /\{isHome && \(\s*<HomeTerminalBar\s+home=\{home\}/);
   // It is not behind the shell's PIN.
   assert.match(surface, /const shellLocked = isShell &&/);
 });

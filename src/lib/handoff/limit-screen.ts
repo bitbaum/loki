@@ -19,9 +19,12 @@ const WALL = new RegExp(
     words("Claude usage limit reached"),
     `(?:5-hour|weekly|session)\\s*limit\\s*reached`,
     words("out of extra usage"),
-    // Codex and Cursor say "You've hit your usage limit"; Gemini:
+    // Codex and Cursor say "You've hit your usage limit"; Antigravity / Gemini:
     words("usage limit reached for"),
     `you\\s*have\\s*exhausted\\s*your.{0,40}(?:capacity|quota)`,
+    `(?:quota|token\\s*limit|rate\\s*limit)\\s*(?:exceeded|reached|exhausted)`,
+    words("out of tokens"),
+    words("credits exhausted"),
   ].join("|"),
   "i",
 );

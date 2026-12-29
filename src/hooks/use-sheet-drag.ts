@@ -15,14 +15,17 @@ export function dragCloses(distance: number, ms: number): boolean {
 /**
  * Pull a sheet down by its grip to close it, as every phone sheet closes.
  * Spread the result on the grip (SheetGrip), which is the sheet's own first
- * child. The sheet follows the finger without a React render per move.
+ * child. The sheet follows the finger without a React render per move and
+ * animates smoothly off-screen on dismiss (or springs back on release).
  */
 export function useSheetDrag(onClose: () => void) {
   const start = useRef<{ y: number; at: number } | null>(null);
 
-  const place = (event: PointerEvent<HTMLElement>, offset: number) => {
+  const place = (event: PointerEvent<HTMLElement>, offset: number, animate = false) => {
     const sheet = event.currentTarget.parentElement;
-    if (sheet) sheet.style.translate = offset > 0 ? `0 ${offset}px` : "";
+    if (!sheet) return;
+    sheet.style.transition = animate ? "translate 180ms cubic-bezier(0.32, 0.72, 0, 1)" : "";
+    sheet.style.translate = offset > 0 ? `0 ${offset}px` : "";
   };
 
   return {
@@ -31,18 +34,29 @@ export function useSheetDrag(onClose: () => void) {
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (start.current) place(event, event.clientY - start.current.y);
+      if (start.current) place(event, Math.max(0, event.clientY - start.current.y));
     },
     onPointerUp: (event: PointerEvent<HTMLElement>) => {
       const from = start.current;
       if (!from) return;
       start.current = null;
-      place(event, 0);
-      if (dragCloses(event.clientY - from.y, event.timeStamp - from.at)) onClose();
+      const distance = event.clientY - from.y;
+      if (dragCloses(distance, event.timeStamp - from.at)) {
+        const sheet = event.currentTarget.parentElement;
+        if (sheet) {
+          sheet.style.transition = "translate 180ms cubic-bezier(0.32, 0.72, 0, 1)";
+          sheet.style.translate = "0 100%";
+          setTimeout(onClose, 175);
+        } else {
+          onClose();
+        }
+        return;
+      }
+      place(event, 0, true);
     },
     onPointerCancel: (event: PointerEvent<HTMLElement>) => {
       start.current = null;
-      place(event, 0);
+      place(event, 0, true);
     },
   };
 }

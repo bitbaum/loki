@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, Cloud, Laptop, Plus, SquareTerminal, X } from "lucide-react";
+import { Bot, Check, Cloud, Laptop, Plus, Server, SquareTerminal, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import type { AgentEntry } from "@/components/control/agent-switcher-popover";
 import { terminalSourcesNamed, type TerminalSource } from "@/config/terminal-modes";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
+import { HOME_TAB } from "@/lib/home-terminal";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { AGENT_SWITCH_COPY, RUNS_ON_COPY } from "@/config/terminal-copy";
 import { badgeNames } from "./terminal-strip-tabs";
@@ -66,11 +68,14 @@ export function TerminalSessionSheet({
   switchingAgent,
   agentSwitchDisabledReason,
   machineOffline = false,
+  devices = [],
+  activeMachineId = null,
+  onOpenDeviceTerminal,
 }: {
   onClose: () => void;
   source: TerminalSource;
   sources: TerminalSource[];
-  onSourceChange: (source: TerminalSource) => void;
+  onSourceChange: (source: TerminalSource, machineId?: string | null) => void;
   tabs?: SheetTab[];
   activeTab: string | null;
   onSelectTab?: (id: string) => void;
@@ -87,6 +92,15 @@ export function TerminalSessionSheet({
   agentSwitchDisabledReason: string | null;
   /** The owner's own computer is known to be offline right now. */
   machineOffline?: boolean;
+  /** Every computer and always-on server on the account. */
+  devices?: readonly FleetDeviceSummary[];
+  activeMachineId?: string | null;
+  /** Opens that device's home terminal (with Zellij & tool switcher). */
+  onOpenDeviceTerminal?: (
+    where: "cloud" | "machine",
+    tab: string,
+    machineId: string | null,
+  ) => void;
 }) {
   // Closing stops a running agent, so the × arms first and a second tap
   // confirms — the strip's rule on desktop. It disarms on its own.
@@ -219,29 +233,70 @@ export function TerminalSessionSheet({
 
         <QueuedSessions />
 
-        {sourceOptions.length > 1 && (
-          <Section title="Runs on">
+        {devices.length > 0 ? (
+          <Section title="Devices & Terminals">
             <List>
-              {sourceOptions.map((option) => (
-                <ListRow
-                  key={option.id}
-                  icon={SOURCE_ICON[option.id]}
-                  title={option.label}
-                  // Still a choice, but it says what choosing it gets you.
-                  secondary={
-                    option.id === "machine" && machineOffline && source !== "machine"
-                      ? RUNS_ON_COPY.machineOffline
-                      : undefined
-                  }
-                  onClick={() => {
-                    onSourceChange(option.id);
-                    onClose();
-                  }}
-                  trailing={option.id === source ? check : undefined}
-                />
-              ))}
+              {devices.map((d) => {
+                const where: "cloud" | "machine" = d.channel === "cloud" ? "cloud" : "machine";
+                const isCurrent =
+                  where === source &&
+                  (d.channel === "cloud" ||
+                    (activeMachineId ? d.machineId === activeMachineId : !activeMachineId));
+                const Icon = d.kind === "cloud" ? Cloud : d.kind === "server" ? Server : Laptop;
+                const mem =
+                  d.memFreeGb !== null && d.memTotalGb !== null ? `${d.memFreeGb} GB free` : null;
+                const subtitle = [
+                  d.online ? "Online" : "Offline",
+                  d.kind === "server" ? "Always-on server" : null,
+                  mem,
+                  d.offload ? `Tight: ${d.offload.pressure.detail}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <ListRow
+                    key={d.id}
+                    icon={Icon}
+                    title={d.name}
+                    secondary={subtitle}
+                    onClick={() => {
+                      if (onOpenDeviceTerminal) {
+                        onOpenDeviceTerminal(where, HOME_TAB, d.machineId);
+                      } else {
+                        onSourceChange(where, d.machineId);
+                      }
+                      onClose();
+                    }}
+                    trailing={isCurrent ? check : undefined}
+                  />
+                );
+              })}
             </List>
           </Section>
+        ) : (
+          sourceOptions.length > 1 && (
+            <Section title="Runs on">
+              <List>
+                {sourceOptions.map((option) => (
+                  <ListRow
+                    key={option.id}
+                    icon={SOURCE_ICON[option.id]}
+                    title={option.label}
+                    secondary={
+                      option.id === "machine" && machineOffline && source !== "machine"
+                        ? RUNS_ON_COPY.machineOffline
+                        : undefined
+                    }
+                    onClick={() => {
+                      onSourceChange(option.id);
+                      onClose();
+                    }}
+                    trailing={option.id === source ? check : undefined}
+                  />
+                ))}
+              </List>
+            </Section>
+          )
         )}
 
         {activeTab && agents.length > 0 && (

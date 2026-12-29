@@ -41,6 +41,35 @@ import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
 import { quietExec } from '@/lib/quiet-exec'
 
 let gpus: MachineGpu[] | null = null
+let zellijCache: { at: number; sessions: string[] } | null = null
+const ZELLIJ_REREAD_MS = 15_000
+
+/** Active (non-EXITED) Zellij sessions on this machine, so Loki's Terminal can
+ *  attach directly to a session started in Kitty or over SSH. Cached for 15s
+ *  and never runs on sealed sandboxes or Windows. */
+async function readZellijSessions(now: number): Promise<string[] | undefined> {
+  if (process.platform === 'win32' || process.env.LOKI_EXECUTOR === 'sandbox') return undefined
+  if (zellijCache && now - zellijCache.at < ZELLIJ_REREAD_MS) return zellijCache.sessions
+  const r = await quietExec('bash', ['-lc', 'zellij list-sessions --no-formatting'], {
+    timeout: 3_000,
+  })
+  if (!r.ok) {
+    zellijCache = { at: now, sessions: [] }
+    return []
+  }
+  const sessions = [
+    ...new Set(
+      r.stdout
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.includes('(EXITED'))
+        .map((line) => line.split(/\s+/, 1)[0] ?? '')
+        .filter((name) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)),
+    ),
+  ].slice(0, 20)
+  zellijCache = { at: now, sessions }
+  return sessions
+}
 
 async function readNvidiaCards(): Promise<MachineGpu[]> {
   const r = await quietExec(
@@ -209,6 +238,10 @@ export async function readMachineInfo(): Promise<MachineInfo> {
     // Every AI tool session here, Loki's or not (lib/agents/session-census).
     sessions: await fact('AI tool sessions', () => readSessionCensus(now)),
     ...(work ? { work } : {}),
+    ...(await fact('zellij sessions', async () => {
+      const zellijSessions = await readZellijSessions(now)
+      return zellijSessions ? { zellijSessions } : {}
+    })),
   }
 }
 

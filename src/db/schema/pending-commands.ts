@@ -39,6 +39,8 @@ export type InjectPayload = {
   tab: string;
   /** Optional runner target. Cloud-host dispatches default this to "cloud". */
   channel?: RunnerChannel;
+  /** Target machine UUID (R915). */
+  machineId?: string;
   prompt: string;
   /** Screenshots for the agent, written to files by the runner, whose paths
    *  replace the prompt's placeholders (lib/agent-attachments). */
@@ -77,6 +79,8 @@ export type SwitchAgentPayload = {
   tab: string;
   /** Optional runner target. When set, only that builder channel may claim it. */
   channel?: RunnerChannel;
+  /** Target machine UUID (R915). */
+  machineId?: string;
   dir: string;
   toAgent: string;
   fromAgent?: string;
@@ -98,6 +102,8 @@ export type TabPayload = {
   tab: string;
   /** Optional runner target. When set, only that builder channel may claim it. */
   channel?: RunnerChannel;
+  /** Target machine UUID (R915). */
+  machineId?: string;
   /** With `peek_tab`: read the end of the session's conversation from the
    *  CLI's own log file instead of capturing its screen. */
   transcript?: { last: number; provider?: string; dir?: string; sessionId?: string };
@@ -152,6 +158,10 @@ export type LaunchAgentPayload = {
   /** Open the home terminal (lib/home-terminal): `tab` is HOME_TAB, and no
    *  project, folder or agent choice applies. */
   home?: boolean;
+  /** Optional existing Zellij session to attach to in the home terminal. */
+  zellijSession?: string;
+  /** Optional tool to launch inside a fresh home terminal. */
+  homeTool?: "claude" | "codex" | "gemini" | "shell";
 };
 
 /**
@@ -164,6 +174,8 @@ export type DispatchPayload = {
   tab: string;
   /** Optional runner target. When set, only that builder channel may claim it. */
   channel?: RunnerChannel;
+  /** Target machine UUID (R915). */
+  machineId?: string;
   dir: string;
   agent: string;
   prompt: string;

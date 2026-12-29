@@ -18,6 +18,8 @@ import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import type { WorkEntry, WorkNote } from "@/lib/work-handoff";
 import type { Checkpoint } from "@/lib/handoff-checkpoint";
 import type { ContactField, SiteContact } from "@/lib/sites/contact";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
+import type { ContinueInCloudResult } from "@/lib/continue-in-cloud-run";
 
 /** Who is calling, and what they were granted. */
 export type McpCaller = {
@@ -202,6 +204,20 @@ export type McpServices = {
   /** Contact details onto the site, exactly as given; those not named stay. */
   siteContact(userId: string, siteId: string, contact: SiteContact): Promise<SiteOutcome>;
   publishSite(userId: string, siteId: string): Promise<SiteOutcome>;
+  /** Every computer and always-on server on the account, with live capacity,
+   *  AI tools, Zellij sessions, and proactive low-capacity offload advice. */
+  machines(userId: string): Promise<FleetDeviceSummary[]>;
+  /** Move a running or paused session to another owned computer, server, or cloud. */
+  moveWork(
+    userId: string,
+    input: {
+      tab: string;
+      targetChannel?: "cloud" | "local";
+      targetMachineId?: string | null;
+      sourceChannel?: "cloud" | "local";
+      agent?: string | null;
+    },
+  ): Promise<ContinueInCloudResult>;
   /** The /fill link for a known form. Null when the recipe or its parameters
    *  are refused. */
   browserTask(

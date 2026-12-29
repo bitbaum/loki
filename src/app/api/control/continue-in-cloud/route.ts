@@ -12,14 +12,31 @@ export async function POST(req: NextRequest) {
   if (!userId) return jsonError("Unauthorized", 401);
   const body = await readJsonBody(
     req,
-    z.object({ tab: z.string().min(1).max(120), agent: z.string().max(40).optional() }),
+    z.object({
+      tab: z.string().min(1).max(120),
+      agent: z.string().max(40).optional(),
+      targetChannel: z.enum(["cloud", "local"]).optional(),
+      targetMachineId: z.string().trim().min(1).max(120).optional(),
+      sourceChannel: z.enum(["cloud", "local"]).optional(),
+      sourceMachineId: z.string().trim().min(1).max(120).optional(),
+    }),
   );
   if (body instanceof NextResponse) return body;
-  const result = await continueInCloud(userId, { tab: body.tab, agent: body.agent ?? null });
+  const result = await continueInCloud(userId, {
+    tab: body.tab,
+    agent: body.agent ?? null,
+    targetChannel: body.targetChannel,
+    targetMachineId: body.targetMachineId ?? null,
+    sourceChannel: body.sourceChannel,
+    sourceMachineId: body.sourceMachineId ?? null,
+  });
   if (!result.ok) return jsonError(result.error, result.status);
   return jsonOk({
     cloudTab: result.cloudTab,
     branch: result.branch,
     handoffAsked: result.handoffAsked,
+    targetChannel: result.targetChannel,
+    targetMachineId: result.targetMachineId,
+    targetName: result.targetName,
   });
 }

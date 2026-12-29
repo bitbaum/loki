@@ -50,7 +50,11 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
           />
         </div>
       )}
-      {care && machine.online && <p className="text-sm text-status-warning">{care}</p>}
+      {machine.offload && machine.online ? (
+        <p className="text-sm text-status-warning">{machine.offload.summary}</p>
+      ) : (
+        care && machine.online && <p className="text-sm text-status-warning">{care}</p>
+      )}
       {improve && <p className="text-sm text-text-secondary">{improve}.</p>}
     </section>
   );

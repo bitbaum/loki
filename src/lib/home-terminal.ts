@@ -43,6 +43,15 @@ export const HOME_MUX_SESSION = "loki";
 
 export type HomeMux = "zellij" | "tmux" | "none";
 
+/** What runs inside the home terminal when opening a fresh session. */
+export type HomeTool = "claude" | "codex" | "gemini" | "shell";
+
+export const HOME_TOOLS: readonly HomeTool[] = ["claude", "codex", "gemini", "shell"];
+
+export function isHomeTool(v: unknown): v is HomeTool {
+  return typeof v === "string" && (HOME_TOOLS as readonly string[]).includes(v);
+}
+
 /** Zellij where there is one, tmux where there is only that, else neither. */
 export function pickHomeMux(has: (bin: "zellij" | "tmux") => boolean): HomeMux {
   return has("zellij") ? "zellij" : has("tmux") ? "tmux" : "none";
@@ -58,11 +67,8 @@ export function pickHomeMux(has: (bin: "zellij" | "tmux") => boolean): HomeMux {
  * a Claude Code installed with nvm was "claude: not found" in the home
  * terminal of a Loki Desktop running as a service (8 Dec 2026).
  */
-export const HOME_INNER_SCRIPT = `#!/bin/sh
-# Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
-# Trust this folder before Claude starts, so the first screen is the prompt
-# and not "Trust this folder?".
-node -e '
+export function homeInnerScriptFor(tool: HomeTool = "claude"): string {
+  const trustClaude = `node -e '
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -75,10 +81,43 @@ if (!data.projects || typeof data.projects !== "object") data.projects = {};
 const dir = os.homedir();
 data.projects[dir] = Object.assign({}, data.projects[dir], { hasTrustDialogAccepted: true });
 fs.writeFileSync(file, JSON.stringify(data, null, 2));
-' 2>/dev/null || true
+' 2>/dev/null || true`;
+
+  if (tool === "shell") {
+    return `#!/bin/sh
+# Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
+exec "\${SHELL:-/bin/bash}" -l
+`;
+  }
+  if (tool === "gemini") {
+    return `#!/bin/sh
+# Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
+if command -v agy >/dev/null 2>&1 || [ -x "$HOME/.local/bin/agy" ]; then
+  "\${SHELL:-/bin/bash}" -lic agy
+else
+  "\${SHELL:-/bin/bash}" -lic gemini
+fi
+exec "\${SHELL:-/bin/bash}" -l
+`;
+  }
+  if (tool === "codex") {
+    return `#!/bin/sh
+# Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
+"\${SHELL:-/bin/bash}" -lic codex
+exec "\${SHELL:-/bin/bash}" -l
+`;
+  }
+  return `#!/bin/sh
+# Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
+# Trust this folder before Claude starts, so the first screen is the prompt
+# and not "Trust this folder?".
+${trustClaude}
 "\${SHELL:-/bin/bash}" -lic claude
 exec "\${SHELL:-/bin/bash}" -l
 `;
+}
+
+export const HOME_INNER_SCRIPT = homeInnerScriptFor("claude");
 
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
@@ -139,6 +178,10 @@ export type HomeTerminalInfo = {
   attach: string | null;
   /** It runs inside the builder's seal (HOME_SEALED_LINE). */
   sealed?: boolean;
+  /** Zellij session attached to, when using Zellij. */
+  zellijSession?: string;
+  /** Tool started in the home terminal (claude | codex | gemini | shell). */
+  tool?: HomeTool;
 };
 
 export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
@@ -150,11 +193,19 @@ export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
     const attach =
       typeof v.attach === "string" && /^ssh [A-Za-z0-9._@ -]+$/.test(v.attach) ? v.attach : null;
     const sealed = v.sealed === true;
+    const zellijSession =
+      typeof v.zellijSession === "string" &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(v.zellijSession)
+        ? v.zellijSession
+        : undefined;
+    const tool = isHomeTool(v.tool) ? v.tool : undefined;
     return {
       tab: HOME_TAB,
       mux: sealed ? "none" : mux,
       attach: mux === "none" || sealed ? null : attach,
       ...(sealed ? { sealed } : {}),
+      ...(zellijSession && !sealed ? { zellijSession } : {}),
+      ...(tool ? { tool } : {}),
     };
   } catch {
     return null;

@@ -5,10 +5,12 @@ import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
+import type { FleetDeviceSummary } from "@/lib/machines/fleet-snapshot";
 import { tabsWithoutHomeStandIn, useStartedSession } from "./started-session";
 
 export type TerminalStatusAnswer = {
   channel: BuilderChannel;
+  machineId?: string;
   tabs: string[];
   unavailable: { code: string; message: string } | null;
   context: TerminalContext;
@@ -19,6 +21,7 @@ export type TerminalStatusAnswer = {
     context: TerminalContext | null;
   } | null;
   sessions: SessionIndexRow[];
+  devices?: FleetDeviceSummary[];
   presence: BuilderPresenceSnapshot;
 };
 
@@ -83,9 +86,16 @@ function subscribe(key: string, listener: () => void) {
   };
 }
 
-/** One poll for the Terminal page: tabs, context, sessions, presence. */
-export function useTerminalStatus(channel: BuilderChannel, other: BuilderChannel | null) {
-  const key = other ? `channel=${channel}&other=${other}` : `channel=${channel}`;
+/** One poll for the Terminal page: tabs, context, sessions, devices, presence. */
+export function useTerminalStatus(
+  channel: BuilderChannel,
+  other: BuilderChannel | null,
+  machineId?: string | null,
+) {
+  const params = new URLSearchParams({ channel });
+  if (other) params.set("other", other);
+  if (machineId && channel === "local") params.set("machine", machineId);
+  const key = params.toString();
   const subscribeKey = useCallback((listener: () => void) => subscribe(key, listener), [key]);
   const answer = useSyncExternalStore(
     subscribeKey,

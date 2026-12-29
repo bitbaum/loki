@@ -60,7 +60,11 @@ export function rawTargets(subs: Iterable<Subscription>, event: FastLaneEvent): 
   for (const sub of subs) {
     if (sub.userId !== event.u) continue;
     if (!sub.isRunner) continue;
-    if (event.ch !== undefined && event.ch !== sub.channel) continue;
+    if (event.m !== undefined) {
+      if (sub.machineId !== event.m) continue;
+    } else if (event.ch !== undefined && event.ch !== sub.channel) {
+      continue;
+    }
     out.push(sub);
   }
   return out;

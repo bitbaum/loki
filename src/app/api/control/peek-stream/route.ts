@@ -53,16 +53,22 @@ export async function GET(req: NextRequest) {
       headers: { "Content-Type": "application/json" },
     });
 
-  const tab = new URL(req.url).searchParams.get("tab")?.trim();
+  const searchParams = new URL(req.url).searchParams;
+  const tab = searchParams.get("tab")?.trim();
   if (!tab)
     return new Response(JSON.stringify({ error: "tab required" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
-  const channelParam = Channel.safeParse(new URL(req.url).searchParams.get("channel"));
+  const channelParam = Channel.safeParse(searchParams.get("channel"));
   const runnerChannel: RunnerChannel | undefined = channelParam.success
     ? channelParam.data
     : undefined;
+  const rawMachine = searchParams.get("machine")?.trim();
+  const machineId =
+    rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
+      ? rawMachine
+      : undefined;
   // A plain shell's screen is the operator's, unlocked, and nobody else's —
   // checked on the session, not on a bearer token an agent could hold.
   const shell = isShellTab(tab);
@@ -86,7 +92,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const channel = peekChannel(userId, tab, runnerChannel);
+  const channel = peekChannel(userId, tab, runnerChannel, machineId);
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -103,11 +109,11 @@ export async function GET(req: NextRequest) {
       // a second browser cannot replay the frame sent to the first one. The
       // runner de-duplicates the underlying subscription but replays its PTY
       // buffer for each peek_start, so a quiet terminal still paints at once.
-      addPeekViewer(userId, tab, runnerChannel);
+      addPeekViewer(userId, tab, runnerChannel, machineId);
       send(sseEvent("ready", { tab }));
       // The last screen this server saw, at once and marked `cached`: the
       // view shows it as "updating" until the runner's own replay lands.
-      const remembered = lastScreen(userId, tab, runnerChannel);
+      const remembered = lastScreen(userId, tab, runnerChannel, Date.now(), machineId);
       if (remembered) send(sseEvent("frame", { ...remembered, append: false, cached: true }));
 
       // This window is live once it has taken a frame from the machine. From
@@ -134,10 +140,11 @@ export async function GET(req: NextRequest) {
         ended = true;
         clearInterval(keepalive);
         sseBus.off(channel, onFrame);
-        if (removePeekViewer(userId, tab, runnerChannel)) {
+        if (removePeekViewer(userId, tab, runnerChannel, machineId)) {
           void enqueuePeekCommand(userId, "peek_stop", {
             tab,
             ...(runnerChannel ? { channel: runnerChannel } : {}),
+            ...(machineId ? { machineId } : {}),
           }).catch(() => {});
         }
         try {
@@ -175,6 +182,7 @@ export async function GET(req: NextRequest) {
       void enqueuePeekCommand(userId, "peek_start", {
         tab,
         ...(runnerChannel ? { channel: runnerChannel } : {}),
+        ...(machineId ? { machineId } : {}),
       }).catch(() => {});
     },
   });
@@ -194,12 +202,13 @@ const ViewSize = z.object({
   cols: z.number().int().min(1).max(1000),
   rows: z.number().int().min(1).max(1000),
   channel: Channel.optional(),
+  machineId: z.string().trim().min(1).max(120).optional(),
 });
 
 export async function POST(req: NextRequest) {
   const body = await readJsonBody(req, ViewSize);
   if (body instanceof NextResponse) return body;
-  const { tab, channel } = body;
+  const { tab, channel, machineId } = body;
   let userId: string | null;
   if (isShellTab(tab)) {
     if (!channel) return refusalResponse("no-channel", 400);
@@ -216,7 +225,7 @@ export async function POST(req: NextRequest) {
   // running agent to one row, whoever sends it.
   const { cols, rows, clamped } = clampPtyGeometry(body);
   const workspace = workspaceIdFor(userId, tab);
-  const live = isRuntimeAvailable() ? executor.get(workspace) : null;
+  const live = isRuntimeAvailable() && !machineId ? executor.get(workspace) : null;
   if (live && live.status !== "exited") {
     executor.resize(workspace, cols, rows);
     return jsonOk({ mode: "pty", ...(clamped ? { clamped } : {}) });
@@ -234,6 +243,7 @@ export async function POST(req: NextRequest) {
     c: cols,
     r: rows,
     ...(channel ? { ch: channel } : {}),
+    ...(machineId ? { m: machineId } : {}),
   });
   return jsonOk({ mode: "bridge", ...(clamped ? { clamped } : {}) });
 }

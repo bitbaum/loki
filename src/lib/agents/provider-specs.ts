@@ -113,7 +113,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
   {
     id: "gemini",
     label: "Antigravity",
-    sessionLabel: "Gemini",
+    sessionLabel: "Antigravity",
     kind: "cli",
     bins: ["agy", "gemini"],
     versionArgs: ["--version"],

@@ -66,8 +66,12 @@ export function stoppedAtLimit(input: {
   now: number;
 }): Stopped[] {
   const live = new Set(input.liveTabs.map((t) => t.toLowerCase()));
-  // Two things must agree before an open session is touched: its own screen
-  // and the tool's limits as the machine read them.
+  // For tools with readable numeric quota windows (Claude, Codex), wait until
+  // both screen and limits agree; for tools without readable numeric meters
+  // (such as Antigravity `agy`), trust the explicit screen wall after quiet.
+  const hasMeter = new Set(
+    input.inventory.filter((e) => (e.limits?.windows?.length ?? 0) > 0).map((e) => e.id as string),
+  );
   const out = new Set(
     input.inventory.filter((e) => toolQuotaOf(e, input.now).out).map((e) => e.id as string),
   );
@@ -82,7 +86,7 @@ export function stoppedAtLimit(input: {
       : [],
   );
   const waiting = input.panes.flatMap((p): Stopped[] =>
-    p.waiting === "limit" && p.agentCli && out.has(p.agentCli)
+    p.waiting === "limit" && p.agentCli && (out.has(p.agentCli) || !hasMeter.has(p.agentCli))
       ? [{ tab: p.tab, tool: p.agentCli, at: input.now, live: true }]
       : [],
   );

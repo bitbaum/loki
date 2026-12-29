@@ -55,6 +55,8 @@ export const MCP_TOOL_SCOPES = {
   loki_projects: MCP_SCOPE.chat,
   loki_sessions: MCP_SCOPE.chat,
   loki_session_read: MCP_SCOPE.chat,
+  loki_machines: MCP_SCOPE.chat,
+  loki_move_work: MCP_SCOPE.act,
   loki_plan_read: MCP_SCOPE.chat,
   loki_plan_write: MCP_SCOPE.act,
   loki_handoff_read: MCP_SCOPE.chat,

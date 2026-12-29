@@ -50,7 +50,13 @@ export function takesFrame(frame: Pick<PeekFrame, "join">, viewer: { live: boole
 /** Alias of the shared BuilderChannel union — kept for existing importers. */
 export type PeekBuilderChannel = BuilderChannel;
 
-export function peekChannel(userId: string, tab: string, channel?: PeekBuilderChannel): string {
+export function peekChannel(
+  userId: string,
+  tab: string,
+  channel?: PeekBuilderChannel,
+  machineId?: string,
+): string {
+  if (machineId) return `peek:${channel ?? "any"}:${machineId}:${userId}:${tab.toLowerCase()}`;
   return `peek:${channel ?? "any"}:${userId}:${tab.toLowerCase()}`;
 }
 
@@ -59,7 +65,13 @@ export function emitPeekFrame(
   tab: string,
   payload: PeekFrame,
   channel?: PeekBuilderChannel,
+  machineId?: string,
 ): void {
+  if (machineId) {
+    const mk = peekChannel(userId, tab, channel, machineId);
+    rememberScreen(mk, payload);
+    sseBus.emit(mk, payload);
+  }
   rememberScreen(peekChannel(userId, tab, channel), payload);
   sseBus.emit(peekChannel(userId, tab, channel), payload);
   if (channel) {
@@ -109,8 +121,9 @@ export function lastScreen(
   tab: string,
   channel?: PeekBuilderChannel,
   now = Date.now(),
+  machineId?: string,
 ): PeekFrame | null {
-  const screen = lastScreens.get(peekChannel(userId, tab, channel));
+  const screen = lastScreens.get(peekChannel(userId, tab, channel, machineId));
   return screen && now - screen.at < SCREEN_MAX_AGE_MS ? screen : null;
 }
 
@@ -123,8 +136,13 @@ if (!(globalThis as Record<string, unknown>)[VKEY]) {
 const peekViewers = (globalThis as Record<string, unknown>)[VKEY] as Map<string, number>;
 
 /** Register a viewer; returns true if this is the FIRST viewer (→ peek_start). */
-export function addPeekViewer(userId: string, tab: string, channel?: PeekBuilderChannel): boolean {
-  const key = peekChannel(userId, tab, channel);
+export function addPeekViewer(
+  userId: string,
+  tab: string,
+  channel?: PeekBuilderChannel,
+  machineId?: string,
+): boolean {
+  const key = peekChannel(userId, tab, channel, machineId);
   const n = (peekViewers.get(key) ?? 0) + 1;
   peekViewers.set(key, n);
   return n === 1;
@@ -135,8 +153,9 @@ export function removePeekViewer(
   userId: string,
   tab: string,
   channel?: PeekBuilderChannel,
+  machineId?: string,
 ): boolean {
-  const key = peekChannel(userId, tab, channel);
+  const key = peekChannel(userId, tab, channel, machineId);
   const n = (peekViewers.get(key) ?? 1) - 1;
   if (n <= 0) {
     peekViewers.delete(key);

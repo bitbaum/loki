@@ -112,12 +112,22 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
   // decide which connections receive fast-lane frames (subscriptions.rawTargets).
   const isRunner = url.searchParams.get("client") === "runner";
   const channelParam = url.searchParams.get("channel");
+  const machineParam = (url.searchParams.get("machine") ?? "").trim();
+  const machineId =
+    machineParam.length > 0 && machineParam.length <= 120 ? machineParam : undefined;
+  const roleParam = url.searchParams.get("role");
+  const role = roleParam === "server" ? ("server" as const) : ("desktop" as const);
   const presenceChannel =
     channelParam === "cloud"
       ? ("cloud" as const)
       : channelParam === "local"
         ? ("local" as const)
         : ("local" as const);
+
+  // An always-on user server (role=server) joins SSE for instant wakes and
+  // interactive terminal keystrokes/resizes, without incrementing the laptop
+  // `local_connected` presence counter ("your computer is online").
+  const countsTowardChannelPresence = isRunner && role !== "server";
 
   const sub: Subscription = {
     userId: auth.userId,
@@ -126,20 +136,22 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
     heartbeat,
     isRunner,
     channel: presenceChannel,
+    ...(machineId ? { machineId } : {}),
+    ...(isRunner ? { role } : {}),
   };
   subs.add(sub);
-  if (isRunner) {
+  if (countsTowardChannelPresence) {
     void presence
       .markConnect(pool, auth.userId, presenceChannel)
       .catch((err) => console.warn(`[presence] markConnect failed: ${(err as Error).message}`));
   }
   console.log(
-    `[sse] +${sub.userId.slice(0, 8)}${isRunner ? ` (runner:${presenceChannel})` : ""} (replay since=${sinceId}, conns=${subs.stats().connections})`,
+    `[sse] +${sub.userId.slice(0, 8)}${isRunner ? ` (runner:${presenceChannel}${role === "server" ? ":server" : ""}${machineId ? `:${machineId.slice(0, 8)}` : ""})` : ""} (replay since=${sinceId}, conns=${subs.stats().connections})`,
   );
 
   req.on("close", () => {
     subs.remove(sub);
-    if (isRunner) {
+    if (countsTowardChannelPresence) {
       void presence
         .markDisconnect(pool, auth.userId, presenceChannel)
         .catch((err) =>
@@ -147,7 +159,7 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
         );
     }
     console.log(
-      `[sse] -${sub.userId.slice(0, 8)}${isRunner ? ` (runner:${presenceChannel})` : ""} (conns=${subs.stats().connections})`,
+      `[sse] -${sub.userId.slice(0, 8)}${isRunner ? ` (runner:${presenceChannel}${role === "server" ? ":server" : ""}${machineId ? `:${machineId.slice(0, 8)}` : ""})` : ""} (conns=${subs.stats().connections})`,
     );
   });
 }

@@ -82,6 +82,10 @@ export interface LaunchAgentCommand {
     resume?: boolean
     /** Open the home terminal (lib/home-terminal), not a project's agent. */
     home?: boolean
+    /** Optional existing Zellij session to attach to when opening the home terminal. */
+    zellijSession?: string
+    /** Optional tool to launch inside a fresh home terminal (claude | codex | gemini | shell). */
+    homeTool?: 'claude' | 'codex' | 'gemini' | 'shell'
     /** The branch the worktree is cut from. */
     baseBranch?: string
     effort?: string
@@ -533,6 +537,16 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
         initialPrompt: payload.initialPrompt as string | undefined,
         resume: payload.resume === true ? true : undefined,
         ...(payload.home === true ? { home: true } : {}),
+        ...(typeof payload.zellijSession === 'string' &&
+        /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(payload.zellijSession.trim())
+          ? { zellijSession: payload.zellijSession.trim() }
+          : {}),
+        ...(payload.homeTool === 'claude' ||
+        payload.homeTool === 'codex' ||
+        payload.homeTool === 'gemini' ||
+        payload.homeTool === 'shell'
+          ? { homeTool: payload.homeTool }
+          : {}),
         ...(typeof payload.baseBranch === 'string' && payload.baseBranch.trim()
           ? { baseBranch: payload.baseBranch.trim() }
           : {}),

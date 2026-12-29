@@ -35,5 +35,28 @@
       "purpose": "any"
     }
   ],
-  "id": "/control"
+  "shortcuts": [
+    {
+      "name": "Terminal",
+      "short_name": "Terminal",
+      "description": "Open your computers and server terminals",
+      "url": "/terminal",
+      "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Compute & Devices",
+      "short_name": "Compute",
+      "description": "Check laptops, servers, and AI tool limits",
+      "url": "/compute",
+      "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Inbox",
+      "short_name": "Inbox",
+      "description": "See what needs your decision",
+      "url": "/inbox",
+      "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "id": "/loki"
 }

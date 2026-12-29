@@ -181,8 +181,10 @@ export function runnerTransport(
    *  why it was refused (409 and the server's code) and stop saying it once
    *  one is taken (null). */
   shell?: { onLocked: () => void; onKeyResult?: (refusal: string | null) => void },
+  machineId?: string | null,
 ): TerminalTransport {
   const ch = channel ?? undefined;
+  const mid = machineId ?? undefined;
   const onLocked = shell?.onLocked;
   const onKeyResult = shell?.onKeyResult;
   const guarded = async (send: () => Promise<void>) => {
@@ -198,18 +200,12 @@ export function runnerTransport(
     }
   };
   return {
-    key: `runner:${channel ?? "any"}:${tab}`,
-    // Off: every frame of this stream is the PTY's own bytes (the live
-    // deltas, the replay when a window opens, the server's remembered
-    // screen), and there a bare line feed means "down one row, same column".
-    // Turning each into "start of the next line" moved the cursor to column
-    // 0 behind a full-screen tool's back and garbled its drawing (G, 11 Dec
-    // 2026). The one line of text the machine writes itself carries its own
-    // carriage returns.
+    key: `runner:${channel ?? "any"}:${mid ?? "default"}:${tab}`,
     convertEol: false,
     connect: (h) => {
       const params = new URLSearchParams({ tab });
       if (ch) params.set("channel", ch);
+      if (mid) params.set("machine", mid);
       return connectTerminalStream(
         () => `/api/control/peek-stream?${params.toString()}`,
         h,
@@ -266,6 +262,7 @@ export function runnerTransport(
           data: keys,
           id: writeId(),
           ...(ch ? { channel: ch } : {}),
+          ...(mid ? { machineId: mid } : {}),
         }),
       );
     },
@@ -275,6 +272,7 @@ export function runnerTransport(
         cols,
         rows,
         ...(ch ? { channel: ch } : {}),
+        ...(mid ? { machineId: mid } : {}),
       }).catch(() => {}),
   };
 }

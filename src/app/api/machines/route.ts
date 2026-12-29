@@ -54,6 +54,11 @@ import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-i
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
+import {
+  offloadRecommendations,
+  type OffloadAdvice,
+  type OffloadMachine,
+} from "@/lib/machines/offload";
 
 import { listMachines } from "@/db/queries/machines";
 import { listOwnServers } from "@/db/queries/own-servers";
@@ -76,7 +81,7 @@ import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCapacity(userId: string): Promise<CapacitySummary> {
   const [{ machines, snapshots }, starts] = await Promise.all([
-    loadLaunchMachines(userId),
+    loadLaunchMachines(userId, { eachComputer: true }),
     listWaitingStarts(userId).catch(() => []),
   ]);
   const inLine = (channel: string) =>
@@ -292,6 +297,10 @@ export type MachineCard = {
   lastCleanup?: import("@/lib/machines/cleanup-record").CleanupRecord | null;
   /** "1 running · 95 stopped"; absent where the machine uses none. */
   containers?: string;
+  /** Active (non-EXITED) Zellij sessions reported by this machine. */
+  zellijSessions?: string[];
+  /** Proactive recommendation to move work to a healthier owned device/server. */
+  offload?: OffloadAdvice | null;
   /** What the machine needs, most useful first; empty when nothing. */
   care: Suggestion[];
 };
@@ -380,9 +389,9 @@ const sourceOfRow = (row: MachineRow, reporting: boolean): CardSource => ({
   runnerVersion: row.runnerVersion,
   machine: row.info,
   powerSource: null,
-  panes: [],
+  panes: row.info?.panes ?? [],
   providerInventory: row.aiTools,
-  openTabs: [],
+  openTabs: row.info?.openTabs ?? [],
   reporting,
 });
 
@@ -626,6 +635,64 @@ const readingOf = (s: CardSource) => ({
   aiTools: s.providerInventory,
 });
 
+function attachFleetOffloads(
+  allCards: MachineCard[],
+  rows: MachineRow[],
+  snapshots: Awaited<ReturnType<typeof getRuntimeSnapshots>>,
+  computer: MachineCard | null,
+  loki: MachineCard | null,
+) {
+  const offloadInputs: OffloadMachine[] = allCards.map((c) => {
+    const row = c.computer ? rows.find((r) => r.machineId === c.computer) : undefined;
+    const snap =
+      c.id === "cloud"
+        ? snapshots.find((s) => s.channel === "cloud")
+        : snapshots.find((s) => s.channel === "local");
+    const info = (c === computer || c === loki ? snap?.machine : undefined) ?? row?.info ?? null;
+    const isSrv = Boolean(c.server || c.id === "cloud");
+    return {
+      id: c.computer ?? c.id,
+      machineId: c.computer ?? null,
+      channel: c.id,
+      name: c.name,
+      online: c.online,
+      server: isSrv,
+      alwaysOn: isSrv,
+      cpus: info?.cpus ?? null,
+      load1: info?.load1 ?? null,
+      memTotalMb: info?.memTotalMb ?? null,
+      memAvailableMb: info?.memAvailableMb ?? null,
+      swapTotalMb: info?.swapTotalMb ?? null,
+      swapFreeMb: info?.swapFreeMb ?? null,
+      diskTotalMb: info?.diskTotalMb ?? null,
+      diskFreeMb: info?.diskFreeMb ?? null,
+      workingSessions: c.placesTaken ?? c.sessionRows.length,
+      workingMax: c.runnerLimits?.workingMax ?? null,
+      newSessionHold: Boolean(info?.newSessionHold),
+      readyTools: c.tools.filter((t) => t.tone === "positive").map((t) => t.id),
+    };
+  });
+  const offloadMap = offloadRecommendations(offloadInputs);
+  for (const c of allCards) {
+    const advice = offloadMap.get(c.computer ?? c.id) ?? null;
+    c.offload = advice;
+    if (!advice) continue;
+    c.care = [
+      ...c.care,
+      {
+        machine: c.name,
+        kind: "use-idle",
+        level: advice.pressure.severity,
+        text: advice.summary,
+        action: "offload",
+        targetMachineId: advice.target.machineId,
+        targetChannel: advice.target.channel,
+        targetName: advice.target.name,
+      },
+    ];
+  }
+}
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -769,6 +836,9 @@ export async function GET() {
             containers: `${info.containers.running} running · ${info.containers.stopped} stopped`,
           }
         : {}),
+      ...(seesReadings && info?.zellijSessions?.length
+        ? { zellijSessions: info.zellijSessions }
+        : {}),
       care: seesReadings ? (status?.care ?? []) : [],
       // Load is the operator's to see on Loki's shared server.
       busy: info && (!cloud || operator) ? busyLine(info) : null,
@@ -834,6 +904,7 @@ export async function GET() {
       const made = row && card("local", { name: m.name, other: sourceOfRow(row, m.online) });
       if (!made) return [];
       const server = isServerMachine(row);
+      const hasPerMachineTabs = row.info?.openTabs !== undefined;
       return [
         {
           ...made,
@@ -841,11 +912,15 @@ export async function GET() {
           ...(server ? { kind: MACHINES_COPY.known.server } : {}),
           ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
           server,
-          sessionsUnread: true,
+          sessionsUnread: !hasPerMachineTabs,
         },
       ];
     });
   const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
+
+  // Cross-device low-capacity detection across ALL owned computers, always-on
+  // Hetzner servers, and Loki Cloud.
+  attachFleetOffloads([...shown, ...others], rows, snapshots, computer, loki);
   // A rented server Loki works on is that machine, when its card is shown here.
   const cardOn = (host: string): string | null => {
     if (loki && host === cloudHost) return loki.about.key;
@@ -864,15 +939,30 @@ export async function GET() {
   // The rule sees the machines this account sees. A client never sees Loki
   // Cloud, so it takes no part; an invited account sees it without figures.
   const now = new Date();
-  const statuses = snapshots
-    .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
-    .map((s) =>
-      machineStatusOf(readingOf(s), {
-        connected: s.channel === "cloud" ? presence.cloud : presence.local,
-        now,
-        name: s.channel === "cloud" ? cloudAbout.chosen : mainRow?.name,
+  const statuses = [
+    ...snapshots
+      .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
+      .map((s) =>
+        machineStatusOf(readingOf(s), {
+          connected: s.channel === "cloud" ? presence.cloud : presence.local,
+          now,
+          name: s.channel === "cloud" ? cloudAbout.chosen : mainRow?.name,
+        }),
+      ),
+    ...ownMachines
+      .filter((m) => m.id !== mainRow?.id && m.online)
+      .flatMap((m) => {
+        const row = rows.find((r) => r.machineId === m.id);
+        if (!row) return [];
+        return [
+          machineStatusOf(readingOf(sourceOfRow(row, m.online)), {
+            connected: m.online,
+            now,
+            name: row.displayName ?? m.name,
+          }),
+        ];
       }),
-    );
+  ];
   const placement = advisePlacement(statuses, now.getTime(), {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
