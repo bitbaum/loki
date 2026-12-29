@@ -311,6 +311,15 @@ export const FLAGS = [
     aliased: true,
   },
   {
+    name: "LOKI_DESKTOP_BIN",
+    kind: "setting",
+    owner: "Loki Desktop",
+    default: "unset: a terminal keeps the process environment it was given",
+    changes:
+      "When the Nix wrapper sets this to the packaged loki-desktop binary, a terminal the app opens drops NODE_ENV and LD_LIBRARY_PATH so a person's shell does not inherit Electron's values.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_DESKTOP_RELEASES_DIR",
     kind: "setting",
     owner: "Loki Desktop",
