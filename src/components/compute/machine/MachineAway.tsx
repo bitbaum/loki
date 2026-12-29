@@ -10,6 +10,22 @@ import { postJson } from "@/lib/api/fetch";
 export function MachineAway({ machineId }: { machineId: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const [needsPassword, setNeedsPassword] = useState(false);
+
+  const proveAgain = async () => {
+    setBusy(true);
+    const res = await postJson("/api/account/reauth", { password }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+    setBusy(false);
+    if (!res?.ok) {
+      setSaid(body?.error ?? "That password did not match.");
+      return;
+    }
+    setNeedsPassword(false);
+    setPassword("");
+    setSaid("You are confirmed. Ask again to turn the setting on.");
+  };
 
   const ask = async (permission: "view" | "control", on: boolean) => {
     setBusy(true);
@@ -24,6 +40,7 @@ export function MachineAway({ machineId }: { machineId: string }) {
     } | null;
     setBusy(false);
     if (!res?.ok) {
+      if (res?.status === 401 && on) setNeedsPassword(true);
       setSaid(body?.error ?? "That did not work.");
       return;
     }
@@ -65,6 +82,30 @@ export function MachineAway({ machineId }: { machineId: string }) {
           Turn away access off
         </button>
       </div>
+      {needsPassword && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void proveAgain();
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm text-text-secondary">
+            Password
+            <input
+              className="ui-input min-h-11"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          <button type="submit" className="ui-btn-secondary min-h-11" disabled={busy}>
+            Confirm it is you
+          </button>
+        </form>
+      )}
       {said && (
         <p className="text-sm text-text-secondary" role="status">
           {said}

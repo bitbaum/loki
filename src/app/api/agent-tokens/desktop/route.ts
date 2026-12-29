@@ -25,6 +25,11 @@ export async function POST(req: NextRequest) {
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   try {
+    if (body.replaceMachineId) {
+      const { getOwnMachine } = await import("@/db/queries/machines");
+      if (!(await getOwnMachine(userId, body.replaceMachineId)))
+        return jsonError("That computer is not on this account.", 403);
+    }
     const grant = await grantDesktop(
       body.challenge,
       pairingName(body.name),

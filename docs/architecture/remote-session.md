@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: The JPEG screen routes are removed. Away confirmation is bound to the permission and a nonce. Re-pair is available in Loki Desktop and with the agent --repair flag.
+last_modified_summary: Away settings need a server-side fresh authentication stamp, including on the AccountKit session. Re-pair shows the computer's name and asks for an explicit confirm.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -73,8 +73,10 @@ use, unless that machine allows the same thing while the person is away.
 
 Watching a computer while the person is away stays. It is allowed only for a
 machine the person has paired. Turning on "allow viewing while I'm away"
-needs both a local dialog on that paired machine and a fresh sign-in in the
-Loki web app. A single web session alone can never turn it on. The machine
+needs both a local dialog on that paired machine and a fresh authentication
+recorded on the server for that session. Signing in stamps it. A password
+check on the same session stamps it again. A time sent by the browser is
+ignored. This holds for an Auth.js session and for an AccountKit session. A single web session alone can never turn it on. The machine
 shows a visible indicator for the whole unattended view. The server writes an
 audit record when that view opens and when it ends. The person can turn the
 setting off, and turning it off ends an unattended view at once.

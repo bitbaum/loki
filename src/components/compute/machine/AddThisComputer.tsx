@@ -15,17 +15,25 @@ export function AddThisComputer({
   ask,
   account,
   said: answered = null,
+  replaceName = null,
 }: {
   ask?: ConnectAsk;
   account?: string | null;
   /** The page after the answer. */
   said?: "done" | "no" | null;
+  /** The computer this yes replaces, named by the server. */
+  replaceName?: string | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(answered);
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
 
   const yes = async (to: ConnectAsk) => {
+    if (replaceName && !confirmed) {
+      setError("Confirm that this replaces the computer named here.");
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await postJson("/api/agent-tokens/desktop", {
@@ -66,10 +74,21 @@ export function AddThisComputer({
       <AuthCard>
         <div className="space-y-3">
           {account && <p className="ui-auth-hint">{C.account(account)}</p>}
+          {replaceName && (
+            <label className="flex items-start gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              <span>Replace {replaceName}. Its name, shares and listings stay.</span>
+            </label>
+          )}
           <button
             type="button"
             className="ui-auth-submit-btn w-full"
-            disabled={busy}
+            disabled={busy || Boolean(replaceName && !confirmed)}
             onClick={() => void yes(ask)}
           >
             {busy ? C.adding : C.yes}

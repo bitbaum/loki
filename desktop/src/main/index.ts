@@ -1382,9 +1382,25 @@ function createTray() {
               replaceMachineId: machineId(),
               open: (url) => shell.openExternal(url),
             })
-            if (!answer.ok) return
+            if (!answer.ok) {
+              const { dialog } = await import('electron')
+              await dialog.showMessageBox({
+                type: 'info',
+                message: 'This computer was not paired again.',
+                detail: answer.error === 'again' ? 'The earlier ask was replaced. Try again.' : 'Nothing was changed. Open Loki and try again.',
+              })
+              return
+            }
             const saved = saveToken(answer.token)
-            if (!saved.ok) return
+            if (!saved.ok) {
+              const { dialog } = await import('electron')
+              await dialog.showMessageBox({
+                type: 'info',
+                message: 'This computer was not paired again.',
+                detail: 'The new sign-in could not be kept. Check the disk and try again.',
+              })
+              return
+            }
             const { rememberPairedIdentity } = await import('./machine-id')
             rememberPairedIdentity(answer.machineId, answer.machineKey)
             startWithToken()

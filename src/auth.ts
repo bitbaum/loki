@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDemoEmail } from "@/config/demo";
 import { INVITE_COOKIE, offerInviteRebind, inviteWouldAdmit } from "@/lib/auth/signup-invites";
 import NextAuth, { type Session } from "next-auth";
@@ -116,6 +117,8 @@ declare module "next-auth" {
       viaToken?: boolean;
       /** When this person last signed in. Away settings need a fresh one. */
       signedInAt?: number | null;
+      /** Server id for this sign-in. Fresh authentication is stored against it. */
+      sid?: string | null;
     };
   }
 }
@@ -124,6 +127,7 @@ declare module "@auth/core/jwt" {
   interface JWT {
     onboardingComplete?: boolean;
     signedInAt?: number;
+    sid?: string;
   }
 }
 
@@ -654,7 +658,17 @@ const nextAuth = NextAuth({
       if (dbUser?.deletionScheduledAt && user?.id) {
         await cancelAccountDeletion(dbUser.id).catch(() => false);
       }
-      if (user?.id) token.signedInAt = Date.now();
+      if (user?.id) {
+        token.signedInAt = Date.now();
+        token.sid = randomUUID();
+        const sid = token.sid;
+        const userId = user.id;
+        if (typeof sid === "string" && userId) {
+          void import("@/lib/fresh-auth").then(({ stampFreshAuth }) =>
+            stampFreshAuth(userId, `authjs:${sid}`),
+          );
+        }
+      }
       if (dbUser) {
         dbUser = await healReturningUserOnboarding(dbUser);
         token.id = dbUser.id;
@@ -685,6 +699,7 @@ const nextAuth = NextAuth({
           // strip never rendered, so blocked controls read as a broken app.
           isDemo: isDemoEmail(token.email as string | null | undefined),
           signedInAt: typeof token.signedInAt === "number" ? token.signedInAt : null,
+          sid: typeof token.sid === "string" ? token.sid : null,
         },
       };
     },

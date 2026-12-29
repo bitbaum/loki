@@ -11,6 +11,7 @@ TEST_HOME="$(mktemp -d /tmp/loki-remote-home.XXXXXX)"
 DB_NAME="loki_remote_test"
 SERVER_PID=""
 DESKTOP_PID=""
+CREATED_DB=0
 FC_BEFORE="$(mktemp)"
 find /tmp -maxdepth 1 -name 'fc-cmd-*' -print 2>/dev/null | sort > "$FC_BEFORE" || true
 
@@ -35,7 +36,7 @@ rollback() {
     done
     rm -f "$FC_BEFORE"
   fi
-  if command -v dropdb >/dev/null 2>&1; then
+  if [[ "$CREATED_DB" == 1 ]] && command -v dropdb >/dev/null 2>&1; then
     dropdb --if-exists "$DB_NAME" >/dev/null 2>&1 || true
   fi
   if [[ "$WORK" == /tmp/loki-remote-src.* ]]; then
@@ -49,8 +50,10 @@ if [[ "${LOKI_REMOTE_LAPTOP:-}" != "1" ]]; then
   exit 1
 fi
 
-# Quit a running desktop of this user before the throwaway home starts.
-pkill -u "$(id -u)" -x loki-desktop 2>/dev/null || true
+if pgrep -u "$(id -u)" -x loki-desktop >/dev/null || pgrep -u "$(id -u)" -x loki-desktop-bin >/dev/null; then
+  echo "Quit Loki Desktop first. This walk does not stop it."
+  exit 1
+fi
 
 git -C "$ROOT" worktree add --detach "$WORK" "$COMMIT" >/dev/null
 
@@ -65,23 +68,33 @@ case "$LOKI_WEB_URL" in
   *) echo "LOKI_WEB_URL must be localhost."; exit 1 ;;
 esac
 
-# The database must be on this machine. A remote URL is refused before any schema push.
+# Only the database this script creates. Any other name is refused before the schema push.
 DB_URL="${TEST_DATABASE_URL:-postgresql://127.0.0.1:5432/${DB_NAME}}"
-db_host="$(python3 - "$DB_URL" <<'PY'
+db_parts="$(python3 - "$DB_URL" <<'PY'
 import sys
 from urllib.parse import urlparse
-host = urlparse(sys.argv[1]).hostname or ""
-print(host)
+parsed = urlparse(sys.argv[1])
+print((parsed.hostname or "") + " " + (parsed.path or "").lstrip("/"))
 PY
 )"
+db_host="${db_parts%% *}"
+db_path="${db_parts#* }"
 case "$db_host" in
   127.0.0.1|localhost|::1) ;;
   *) echo "TEST_DATABASE_URL must be localhost."; exit 1 ;;
 esac
+if [[ "$db_path" != "$DB_NAME" ]]; then
+  echo "TEST_DATABASE_URL must name loki_remote_test."
+  exit 1
+fi
 
-createdb "$DB_NAME" 2>/dev/null || true
+if command -v psql >/dev/null 2>&1 && psql -d postgres -Atqc "select 1 from pg_database where datname='${DB_NAME}'" | grep -qx 1; then
+  echo "loki_remote_test already exists. Drop it or use a machine where this walk can create it."
+  exit 1
+fi
+createdb "$DB_NAME"
+CREATED_DB=1
 
-# Wayland when the session has it; otherwise the X11 display.
 SESSION_TYPE="x11"
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
   SESSION_TYPE="wayland"
@@ -106,6 +119,12 @@ setsid env -i \
   bash -c '
     set -euo pipefail
     pnpm install --frozen-lockfile
+    # desktop/ has its own lockfile and is outside the pnpm workspace.
+    if [[ -f desktop/package-lock.json ]]; then
+      npm ci --prefix desktop
+    else
+      pnpm --dir desktop install
+    fi
     pnpm exec drizzle-kit push --force
     pnpm run build
     pnpm --dir desktop run dist:linux
@@ -114,11 +133,23 @@ setsid env -i \
   ' &
 SERVER_PID=$!
 
-for _ in $(seq 1 180); do
-  if curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then break; fi
+# A production build and the desktop package take longer than a few minutes.
+ready=0
+for _ in $(seq 1 1200); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "The test server stopped before it was ready."
+    exit 1
+  fi
+  if [[ -x "$WORK/desktop/dist/linux-unpacked/loki-desktop" ]] && curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then
+    ready=1
+    break
+  fi
   sleep 1
 done
-test -x "$WORK/desktop/dist/linux-unpacked/loki-desktop"
+if [[ "$ready" != 1 ]]; then
+  echo "The build did not finish in time."
+  exit 1
+fi
 
 setsid env -i \
   HOME="$TEST_HOME" \
@@ -136,6 +167,3 @@ echo "Laptop walk is up on http://127.0.0.1:3010 with HOME=$TEST_HOME."
 echo "Approve the pairing code, then check view, control, Stop, away settings, and revoke."
 echo "Press Enter to roll back."
 read -r _
-
-# Rollback runs on exit: the desktop and server process groups stop, the
-# throwaway home goes, loki_remote_test is dropped, the real home stays.

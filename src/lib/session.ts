@@ -94,9 +94,11 @@ export function setPersonSessionForTests(
 export async function personSignedInFreshly(): Promise<boolean> {
   if (personSessionForTests)
     return personSessionForTests.fresh && Boolean(personSessionForTests.userId);
-  const session = await auth();
-  const at = session?.user?.signedInAt;
-  return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
+  const { currentSessionKey } = await import("@/lib/session-key");
+  const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+  const current = await currentSessionKey();
+  if (!current) return false;
+  return freshAuthHolds(await freshAuthAt(current.userId, current.sessionKey));
 }
 
 export async function getPersonSessionUserId(
