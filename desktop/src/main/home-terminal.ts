@@ -16,11 +16,14 @@ import { executor } from '@/lib/agent-execution'
 import {
   HOME_MUX_SESSION,
   HOME_TAB,
+  existingAbducoCommand,
+  existingTmuxCommand,
   existingZellijCommand,
   homeAttachCommand,
   homeInnerScriptFor,
   homeLaunchCommand,
   isHomeTab,
+  parseAttachTarget,
   pickHomeMux,
   type HomeMux,
   type HomeTerminalInfo,
@@ -89,17 +92,42 @@ const SEALED = process.env.LOKI_EXECUTOR === 'sandbox'
 const existingSession = SEALED ? undefined : process.env.LOKI_HOME_ZELLIJ_SESSION?.trim() || undefined
 const run = promisify(execFile)
 
-async function existingSessionCommand(session: string): Promise<string> {
-  const command = existingZellijCommand(session)
+async function existingSessionCommand(sessionSpec: string): Promise<string> {
+  const target = parseAttachTarget(sessionSpec)
+  if (target.kind === 'abduco') {
+    const stateBase = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state')
+    const sock = path.join(stateBase, 'tlonix', 'pty', `${target.name}.sock`)
+    let st: fs.Stats
+    try {
+      st = fs.statSync(sock)
+    } catch {
+      throw new Error(`Tlonix PTY session "${target.name}" is not running on this builder.`)
+    }
+    if (!st.isSocket()) {
+      throw new Error(`Tlonix PTY session "${target.name}" is not a live socket.`)
+    }
+    if (typeof process.getuid === 'function' && st.uid !== process.getuid()) {
+      throw new Error(`Tlonix PTY session "${target.name}" is not owned by this user.`)
+    }
+    return existingAbducoCommand(target.name, sock)
+  }
+  if (target.kind === 'tmux') {
+    const command = existingTmuxCommand(target.name)
+    await run('tmux', ['has-session', '-t', target.name], { timeout: 3000 }).catch(() => {
+      throw new Error(`tmux session "${target.name}" is not running on this builder.`)
+    })
+    return command
+  }
+  const command = existingZellijCommand(target.name)
   const { stdout } = await run('bash', ['-lc', 'zellij list-sessions --no-formatting'], {
     timeout: 5000,
   }).catch(() => {
     throw new Error('Could not list Zellij sessions on this builder.')
   })
   const active = stdout.split('\n').some((line) =>
-    line.split(/\s+/, 1)[0] === session && !line.includes('(EXITED'),
+    line.split(/\s+/, 1)[0] === target.name && !line.includes('(EXITED'),
   )
-  if (!active) throw new Error(`Zellij session "${session}" is not running on this builder.`)
+  if (!active) throw new Error(`Zellij session "${target.name}" is not running on this builder.`)
   return command
 }
 

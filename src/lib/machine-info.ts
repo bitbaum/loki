@@ -345,7 +345,8 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
               r.zellijSessions
                 .filter(
                   (name): name is string =>
-                    typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name),
+                    typeof name === "string" &&
+                    /^(?:(?:abduco|tmux|zellij):)?[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name),
                 )
                 .slice(0, 20),
             ),

@@ -144,6 +144,38 @@ export function homeLaunchCommand(mux: HomeMux, inner: string): string {
   return `exec ${q(inner)}`;
 }
 
+/** Valid attach target: plain Zellij name, or prefixed `abduco:<name>` / `tmux:<name>` / `zellij:<name>`. */
+export const ATTACH_TARGET_RE = /^(?:(?:abduco|tmux|zellij):)?[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+
+export type AttachTarget = { kind: "zellij" | "abduco" | "tmux"; name: string };
+
+export function parseAttachTarget(spec: string): AttachTarget {
+  const trimmed = spec.trim();
+  if (!ATTACH_TARGET_RE.test(trimmed)) {
+    throw new Error(
+      "Attach target must be a valid Zellij, tmux, or Tlonix PTY session name (letters, digits, dots, underscores and hyphens).",
+    );
+  }
+  if (trimmed.startsWith("abduco:"))
+    return { kind: "abduco", name: trimmed.slice("abduco:".length) };
+  if (trimmed.startsWith("tmux:")) return { kind: "tmux", name: trimmed.slice("tmux:".length) };
+  if (trimmed.startsWith("zellij:"))
+    return { kind: "zellij", name: trimmed.slice("zellij:".length) };
+  return { kind: "zellij", name: trimmed };
+}
+
+/** Human-readable chip label for a Zellij, tmux, or Tlonix abduco session token. */
+export function attachSessionLabel(spec: string): string {
+  try {
+    const parsed = parseAttachTarget(spec);
+    if (parsed.kind === "abduco") return `PTY: ${parsed.name.replace(/^tlonix-/, "")}`;
+    if (parsed.kind === "tmux") return `tmux: ${parsed.name}`;
+    return `Zellij: ${parsed.name}`;
+  } catch {
+    return spec;
+  }
+}
+
 /** An opt-in session name from the builder's environment, never a web request. */
 export function existingZellijCommand(session: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(session)) {
@@ -152,6 +184,22 @@ export function existingZellijCommand(session: string): string {
     );
   }
   return `exec zellij attach ${q(session)}`;
+}
+
+/** Attach to a live Tlonix `abduco` socket session without killing it on detach. */
+export function existingAbducoCommand(name: string, socketPath: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)) {
+    throw new Error("Invalid Tlonix PTY session name.");
+  }
+  return `exec abduco -a ${q(socketPath)}`;
+}
+
+/** Attach to a live `tmux` session without killing it on detach. */
+export function existingTmuxCommand(name: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)) {
+    throw new Error("Invalid tmux session name.");
+  }
+  return `exec tmux attach-session -t ${q(name)}`;
 }
 
 /** The one command that opens the same screen from another computer, or null

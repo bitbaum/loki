@@ -69,30 +69,44 @@ export type AgentProcess = {
   pid: number;
   /** Live Zellij session name read from `/proc/<pid>/environ` when running inside Zellij. */
   zellijSession?: string | null;
+  /** Live Tlonix transparent abduco session name (`TLONIX_PTY_SESSION`). */
+  ptySession?: string | null;
   /** True when running inside tmux (read from `/proc/<pid>/environ`). */
   tmux?: boolean;
 };
 
-/** Parse `ZELLIJ_SESSION_NAME` and `TMUX` from a NUL-separated `/proc/<pid>/environ` buffer. */
-export function parseProcMuxEnv(raw: string): { zellijSession: string | null; tmux: boolean } {
+/** Parse `ZELLIJ_SESSION_NAME`, `TLONIX_PTY_SESSION`, and `TMUX` from a NUL-separated `/proc/<pid>/environ` buffer. */
+export function parseProcMuxEnv(raw: string): {
+  zellijSession: string | null;
+  ptySession: string | null;
+  tmux: boolean;
+} {
   let zellijSession: string | null = null;
+  let ptySession: string | null = null;
   let tmux = false;
   for (const entry of raw.split("\0")) {
     if (entry.startsWith("ZELLIJ_SESSION_NAME=")) {
       const val = entry.slice("ZELLIJ_SESSION_NAME=".length).trim();
       if (val && val.length <= 80 && /^[A-Za-z0-9._-]+$/.test(val)) zellijSession = val;
+    } else if (entry.startsWith("TLONIX_PTY_SESSION=")) {
+      const val = entry.slice("TLONIX_PTY_SESSION=".length).trim();
+      if (val && val.length <= 80 && /^[A-Za-z0-9._-]+$/.test(val)) ptySession = val;
     } else if (entry.startsWith("TMUX=") && entry.length > "TMUX=".length) {
       tmux = true;
     }
   }
-  return { zellijSession, tmux };
+  return { zellijSession, ptySession, tmux };
 }
 
-function readProcMuxEnv(pidEntry: string): { zellijSession: string | null; tmux: boolean } {
+function readProcMuxEnv(pidEntry: string): {
+  zellijSession: string | null;
+  ptySession: string | null;
+  tmux: boolean;
+} {
   try {
     return parseProcMuxEnv(fs.readFileSync(`/proc/${pidEntry}/environ`, "utf-8"));
   } catch {
-    return { zellijSession: null, tmux: false };
+    return { zellijSession: null, ptySession: null, tmux: false };
   }
 }
 
@@ -135,6 +149,7 @@ export function getAgentProcesses(
           sessionLifecycleSignals: agent.capabilities.sessionLifecycleSignals,
           pid: Number(entry),
           ...(mux.zellijSession ? { zellijSession: mux.zellijSession } : {}),
+          ...(mux.ptySession ? { ptySession: mux.ptySession } : {}),
           ...(mux.tmux ? { tmux: true } : {}),
         });
       } catch {

@@ -14,23 +14,28 @@ import { lastScreenFrame } from "@/lib/computer-screen-bus";
 export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const parsed = parseScreenInput(await req.json().catch(() => null));
+  const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const parsed = parseScreenInput(raw);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  const frame = lastScreenFrame(userId);
+  const rawMachine = typeof raw?.machineId === "string" ? raw.machineId.trim() : "";
+  const machineId =
+    rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
+      ? rawMachine
+      : undefined;
+  const frame = lastScreenFrame(userId, machineId);
   if (!frame || frame.state !== "live")
-    return NextResponse.json({ error: "Your computer's screen is not live." }, { status: 409 });
+    return NextResponse.json({ error: "That machine's screen is not live." }, { status: 409 });
   if (!frame.control)
     return NextResponse.json(
       {
-        error:
-          "Taking over is off on your computer. Turn on “Let Loki take over” in its tray menu.",
+        error: "Taking over is off on that machine. Turn on “Let Loki take over” in its tray menu.",
       },
       { status: 403 },
     );
   await enqueuePendingCommand({
     userId,
     type: "screen_input",
-    payload: { channel: "local", input: parsed.input },
+    payload: { channel: "local", ...(machineId ? { machineId } : {}), input: parsed.input },
   });
   return NextResponse.json({ ok: true });
 }

@@ -37,6 +37,8 @@ export type ReportedSession = {
   from: "cli" | "process";
   /** Running Zellij session name when detected via `/proc/<pid>/environ` (Tier 1 live attach). */
   zellijSession?: string | null;
+  /** Running Tlonix transparent abduco socket session (`TLONIX_PTY_SESSION`). */
+  ptySession?: string | null;
   /** Running inside tmux when detected via `/proc/<pid>/environ`. */
   tmux?: boolean;
 };
@@ -104,6 +106,7 @@ export function mergeCensus(
     cwd: string;
     pid: number;
     zellijSession?: string | null;
+    ptySession?: string | null;
     tmux?: boolean;
   }>,
   worktreeOf: (cwd: string) => string | null = () => null,
@@ -124,12 +127,14 @@ export function mergeCensus(
     const match =
       (s.pid !== null ? procByPid.get(s.pid) : undefined) ?? procByKey.get(`${s.tool}\n${s.cwd}`);
     const zellijSession = s.zellijSession ?? match?.zellijSession ?? null;
+    const ptySession = s.ptySession ?? match?.ptySession ?? null;
     const tmux = Boolean(s.tmux || match?.tmux);
     return {
       ...s,
       worktree: s.worktree ?? worktreeOf(s.cwd),
       state: over(s) ? ("ended" as const) : s.state,
       ...(zellijSession ? { zellijSession } : {}),
+      ...(ptySession ? { ptySession } : {}),
       ...(tmux ? { tmux: true } : {}),
     };
   });
@@ -152,6 +157,7 @@ export function mergeCensus(
       pid: p.pid,
       from: "process",
       ...(p.zellijSession ? { zellijSession: p.zellijSession } : {}),
+      ...(p.ptySession ? { ptySession: p.ptySession } : {}),
       ...(p.tmux ? { tmux: true } : {}),
     });
   }
@@ -237,6 +243,7 @@ export function sanitizeCensus(raw: unknown): SessionCensus | null {
     const cwd = str(e.cwd, 400);
     if (!tool || !id || !cwd) continue;
     const zellijSession = str(e.zellijSession, 80);
+    const ptySession = str(e.ptySession, 80);
     sessions.push({
       tool,
       id,
@@ -248,6 +255,7 @@ export function sanitizeCensus(raw: unknown): SessionCensus | null {
       pid: num(e.pid),
       from: e.from === "cli" ? "cli" : "process",
       ...(zellijSession && /^[A-Za-z0-9._-]+$/.test(zellijSession) ? { zellijSession } : {}),
+      ...(ptySession && /^[A-Za-z0-9._-]+$/.test(ptySession) ? { ptySession } : {}),
       ...(e.tmux === true ? { tmux: true } : {}),
     });
   }
@@ -315,7 +323,10 @@ export function summarizeExternalSessions(
       s.zellijSession && (!zellijSet.size || zellijSet.has(s.zellijSession))
         ? s.zellijSession
         : null;
-    if (!zj && openLower.has(base.toLowerCase())) continue;
+    const ptyToken = s.ptySession ? `abduco:${s.ptySession}` : null;
+    const pty = ptyToken && (!zellijSet.size || zellijSet.has(ptyToken)) ? ptyToken : null;
+    const attachToken = zj ?? pty;
+    if (!attachToken && openLower.has(base.toLowerCase())) continue;
     out.push({
       id: s.id,
       tool: s.tool,
@@ -323,9 +334,9 @@ export function summarizeExternalSessions(
       name: s.name,
       cwd: s.cwd,
       repo: base,
-      zellijSession: zj,
+      zellijSession: attachToken,
       tmux: Boolean(s.tmux),
-      mode: zj ? "attach" : "continue",
+      mode: attachToken ? "attach" : "continue",
     });
     if (out.length >= 6) break;
   }

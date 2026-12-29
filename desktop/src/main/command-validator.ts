@@ -538,7 +538,9 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
         resume: payload.resume === true ? true : undefined,
         ...(payload.home === true ? { home: true } : {}),
         ...(typeof payload.zellijSession === 'string' &&
-        /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(payload.zellijSession.trim())
+        /^(?:(?:abduco|tmux|zellij):)?[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(
+          payload.zellijSession.trim(),
+        )
           ? { zellijSession: payload.zellijSession.trim() }
           : {}),
         ...(payload.homeTool === 'claude' ||

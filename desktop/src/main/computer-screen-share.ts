@@ -13,16 +13,18 @@
 
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   captureSize,
   SCREEN_FPS,
   SCREEN_JPEG_QUALITY,
   xdotoolCalls,
+  ydotoolCalls,
   type ScreenInput,
   type ScreenOffReason,
 } from '@/lib/computer-screen'
+import { machineId } from './machine-id'
 
 export type ScreenShareSettings = { show: boolean; control: boolean }
 
@@ -59,7 +61,7 @@ async function post(base: string, token: string, body: Record<string, unknown>):
   await fetch(`${base}/api/screen/frame`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, machineId: machineId() }),
   }).catch(() => { /* transient: the next tick sends again */ })
 }
 
@@ -72,34 +74,82 @@ async function sendOff(base: string, token: string, reason: ScreenOffReason, det
   await post(base, token, { state: 'off', reason, ...(detail ? { detail } : {}) })
 }
 
+async function captureHeadlessDisplay(): Promise<{
+  image: string
+  width: number
+  height: number
+  screenWidth: number
+  screenHeight: number
+} | null> {
+  if (process.platform !== 'linux' || !process.env.DISPLAY) return null
+  const out = join(tmpdir(), `loki-screen-${process.pid}.jpg`)
+  try {
+    if (hasProgram('scrot')) {
+      await run('scrot', ['-o', '-q', String(SCREEN_JPEG_QUALITY), out])
+    } else if (hasProgram('import')) {
+      await run('import', ['-window', 'root', '-quality', String(SCREEN_JPEG_QUALITY), out])
+    } else {
+      return null
+    }
+    const buf = readFileSync(out)
+    if (!buf.length) return null
+    return {
+      image: buf.toString('base64'),
+      width: 1280,
+      height: 720,
+      screenWidth: 1280,
+      screenHeight: 720,
+    }
+  } catch {
+    return null
+  }
+}
+
 async function tick(base: string, token: string, force: boolean): Promise<void> {
   if (busy) return
   busy = true
   try {
     const settings = readScreenShareSettings()
     if (!settings.show) return await sendOff(base, token, 'not-shared')
-    let electron: typeof import('electron')
+    let electron: typeof import('electron') | null = null
     try {
       electron = await import('electron')
-      if (!electron.desktopCapturer || !electron.screen) throw new Error('no electron')
+      if (!electron.desktopCapturer || !electron.screen) electron = null
     } catch {
-      return await sendOff(base, token, 'no-display')
+      electron = null
     }
-    const display = electron.screen.getPrimaryDisplay()
-    // xdotool and the picture both work in device pixels.
-    const screenWidth = Math.round(display.size.width * display.scaleFactor)
-    const screenHeight = Math.round(display.size.height * display.scaleFactor)
-    const size = captureSize({ width: screenWidth, height: screenHeight })
-    const sources = await electron.desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size })
-    const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0]
-    const img = source?.thumbnail
-    if (!img || img.isEmpty()) return await sendOff(base, token, 'cannot-capture')
-    const image = img.toJPEG(SCREEN_JPEG_QUALITY).toString('base64')
+    let image = ''
+    let width = 0
+    let height = 0
+    let screenWidth = 0
+    let screenHeight = 0
+    if (electron) {
+      const display = electron.screen.getPrimaryDisplay()
+      // xdotool/ydotool and the picture both work in device pixels.
+      screenWidth = Math.round(display.size.width * display.scaleFactor)
+      screenHeight = Math.round(display.size.height * display.scaleFactor)
+      const size = captureSize({ width: screenWidth, height: screenHeight })
+      const sources = await electron.desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size })
+      const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0]
+      const img = source?.thumbnail
+      if (!img || img.isEmpty()) return await sendOff(base, token, 'cannot-capture')
+      image = img.toJPEG(SCREEN_JPEG_QUALITY).toString('base64')
+      const sz = img.getSize()
+      width = sz.width
+      height = sz.height
+    } else {
+      const virtual = await captureHeadlessDisplay()
+      if (!virtual) return await sendOff(base, token, 'no-display')
+      image = virtual.image
+      width = virtual.width
+      height = virtual.height
+      screenWidth = virtual.screenWidth
+      screenHeight = virtual.screenHeight
+    }
     if (!force && image === lastImage && Date.now() - lastSentAt < HEARTBEAT_MS) return
     lastImage = image
     lastSentAt = Date.now()
     lastOff = null
-    const { width, height } = img.getSize()
     await post(base, token, {
       state: 'live',
       seq: ++seq,
@@ -154,18 +204,29 @@ export async function pressScreen(input: ScreenInput): Promise<{ ok: boolean; er
   if (process.platform !== 'linux') {
     return { ok: false, error: `Taking over is not available on ${process.platform} yet; watching is.` }
   }
-  if (!process.env.DISPLAY) {
-    return { ok: false, error: 'Taking over needs an X11 session (DISPLAY is not set).' }
-  }
-  if (!hasProgram('xdotool')) {
-    return { ok: false, error: 'Taking over needs xdotool on this computer: sudo apt install xdotool' }
+  const useX11 = Boolean(process.env.DISPLAY) && hasProgram('xdotool')
+  const useWayland = !useX11 && hasProgram('ydotool')
+  if (!useX11 && !useWayland) {
+    return {
+      ok: false,
+      error: process.env.WAYLAND_DISPLAY
+        ? 'Taking over on Wayland needs ydotool (or XWayland + xdotool).'
+        : 'Taking over needs xdotool on X11 or ydotool on Wayland.',
+    }
   }
   try {
-    for (const args of xdotoolCalls(input)) await run('xdotool', args)
-    // Show the result of the press without waiting for the next tick.
-    if (loop) setTimeout(() => loop && void tick(loop.base, loop.token, true), 150)
+    if (useX11) {
+      for (const args of xdotoolCalls(input)) await run('xdotool', args)
+    } else {
+      for (const args of ydotoolCalls(input)) await run('ydotool', args)
+    }
+    // Show the result of the press quickly without waiting for the next slow tick.
+    if (loop) setTimeout(() => loop && void tick(loop.base, loop.token, true), 120)
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: `xdotool failed: ${(e as Error).message.slice(0, 200)}` }
+    return {
+      ok: false,
+      error: `${useX11 ? 'xdotool' : 'ydotool'} failed: ${(e as Error).message.slice(0, 200)}`,
+    }
   }
 }

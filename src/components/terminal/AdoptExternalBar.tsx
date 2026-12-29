@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, TerminalSquare, X } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
+import { attachSessionLabel } from "@/lib/home-terminal";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { ExternalSessionSummary } from "@/lib/machines/fleet-snapshot";
 
@@ -50,7 +51,7 @@ export function AdoptExternalBar({
   if (candidate.mode === "continue" && !onResumedInLoki && !onFallbackLaunch) return null;
 
   const where = candidate.zellijSession
-    ? `in Zellij (${candidate.zellijSession})`
+    ? `in ${attachSessionLabel(candidate.zellijSession)}`
     : candidate.tmux
       ? "in tmux"
       : deviceName

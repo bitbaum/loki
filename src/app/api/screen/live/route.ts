@@ -29,8 +29,17 @@ export async function GET(req: NextRequest) {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
+  const rawMachine = new URL(req.url).searchParams.get("machine")?.trim();
+  const machineId =
+    rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
+      ? rawMachine
+      : undefined;
   const queue = (type: "screen_start" | "screen_stop") =>
-    enqueuePendingCommand({ userId, type, payload: { channel: "local" } }).catch(() => {});
+    enqueuePendingCommand({
+      userId,
+      type,
+      payload: { channel: "local", ...(machineId ? { machineId } : {}) },
+    }).catch(() => {});
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -43,20 +52,21 @@ export async function GET(req: NextRequest) {
         }
       };
       // Every viewer asks: the runner starts once and sends a frame at once.
-      addScreenViewer(userId);
+      addScreenViewer(userId, machineId);
       await queue("screen_start");
       send(event("ready", {}));
-      const last = lastScreenFrame(userId);
+      const last = lastScreenFrame(userId, machineId);
       if (last) send(event("frame", last));
       const onFrame = (f: ScreenFrame) => send(event("frame", f));
-      sseBus.on(screenChannel(userId), onFrame);
+      const chan = screenChannel(userId, machineId);
+      sseBus.on(chan, onFrame);
       let ended = false;
       const end = () => {
         if (ended) return;
         ended = true;
         clearInterval(keepalive);
-        sseBus.off(screenChannel(userId), onFrame);
-        if (removeScreenViewer(userId)) void queue("screen_stop");
+        sseBus.off(chan, onFrame);
+        if (removeScreenViewer(userId, machineId)) void queue("screen_stop");
         try {
           controller.close();
         } catch {

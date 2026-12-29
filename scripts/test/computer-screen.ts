@@ -13,7 +13,9 @@ import {
   SCREEN_OFF_WORDS,
   SCREEN_TEXT_MAX,
   xdotoolCalls,
+  ydotoolCalls,
 } from "../../src/lib/computer-screen";
+import { screenChannel } from "../../src/lib/computer-screen-bus";
 import { validateCommand } from "../../desktop/src/main/command-validator";
 import { FLEET_RUNNER_COMMAND_TYPES } from "../../src/lib/pending-command-contract";
 
@@ -128,6 +130,18 @@ check("every reason the screen is off says what to do", () => {
   const pane = src("src/components/screen/ComputerScreenPane.tsx");
   assert.match(pane, /NO_FRAME_MS/);
   assert.match(pane, /Update Loki on your computer/);
+});
+
+check("Wayland ydotool calls and per-machine screen routing work safely", () => {
+  assert.deepEqual(ydotoolCalls({ kind: "type", text: "$(reboot)" }), [
+    ["type", "--key-delay", "8", "--", "$(reboot)"],
+  ]);
+  assert.deepEqual(ydotoolCalls({ kind: "tap", x: 10, y: 20, button: "right" }), [
+    ["mousemove", "--absolute", "-x", "10", "-y", "20"],
+    ["click", "0xC1"],
+  ]);
+  assert.equal(screenChannel("u1"), "computer-screen:u1");
+  assert.equal(screenChannel("u1", "laptop-2"), "computer-screen:u1:laptop-2");
 });
 
 console.log(`computer-screen: ${n} checks passed`);

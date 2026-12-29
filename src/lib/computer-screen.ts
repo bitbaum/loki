@@ -169,6 +169,46 @@ export function xdotoolCalls(input: ScreenInput): string[][] {
   }
 }
 
+/** Linux input-event keycodes for Wayland `ydotool key` (from linux/input-event-codes.h). */
+const YDOTOOL_KEYCODE: Record<ScreenKey, number> = {
+  Return: 28,
+  Escape: 1,
+  BackSpace: 14,
+  Tab: 15,
+  Up: 103,
+  Down: 108,
+  Left: 105,
+  Right: 106,
+  Page_Up: 104,
+  Page_Down: 109,
+  space: 57,
+};
+
+/**
+ * Pure: `ydotool` argv calls for Wayland desktops (e.g. Tlonix KDE Plasma 6,
+ * modern Ubuntu Wayland). Each entry is an argv array, never a shell string.
+ */
+export function ydotoolCalls(input: ScreenInput): string[][] {
+  switch (input.kind) {
+    case "tap":
+      return [
+        ["mousemove", "--absolute", "-x", String(input.x), "-y", String(input.y)],
+        ["click", input.button === "right" ? "0xC1" : "0xC0"],
+      ];
+    case "key": {
+      const code = YDOTOOL_KEYCODE[input.key];
+      return [["key", `${code}:1`, `${code}:0`]];
+    }
+    case "type":
+      return [["type", "--key-delay", "8", "--", input.text]];
+    case "scroll":
+      return [
+        ["mousemove", "--absolute", "-x", String(input.x), "-y", String(input.y)],
+        ["mousemove", "--wheel", "-x", "0", "-y", String(-input.dy)],
+      ];
+  }
+}
+
 /** Pure: a point on the frame (frame px) as a point on the real screen (screen px). */
 export function frameToScreen(
   point: { x: number; y: number },

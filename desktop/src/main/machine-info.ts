@@ -6,7 +6,7 @@
  * read is left out, and the page says "unknown".
  */
 import os from 'os'
-import { existsSync, readFileSync, statfsSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, statfsSync, statSync } from 'fs'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
@@ -44,29 +44,53 @@ let gpus: MachineGpu[] | null = null
 let zellijCache: { at: number; sessions: string[] } | null = null
 const ZELLIJ_REREAD_MS = 15_000
 
-/** Active (non-EXITED) Zellij sessions on this machine, so Loki's Terminal can
- *  attach directly to a session started in Kitty or over SSH. Cached for 15s
- *  and never runs on sealed sandboxes or Windows. */
+/** Active live-attachable multiplexer sessions on this machine:
+ *  - Zellij sessions (`wise-quasar`)
+ *  - Tlonix transparent `abduco` sockets (`abduco:tlonix-alacritty-42`)
+ *  - tmux sessions (`tmux:dev`)
+ *  Cached for 15s and never runs on sealed sandboxes or Windows. */
 async function readZellijSessions(now: number): Promise<string[] | undefined> {
   if (process.platform === 'win32' || process.env.LOKI_EXECUTOR === 'sandbox') return undefined
   if (zellijCache && now - zellijCache.at < ZELLIJ_REREAD_MS) return zellijCache.sessions
-  const r = await quietExec('bash', ['-lc', 'zellij list-sessions --no-formatting'], {
+  const found: string[] = []
+  const zj = await quietExec('bash', ['-lc', 'zellij list-sessions --no-formatting'], {
     timeout: 3_000,
   })
-  if (!r.ok) {
-    zellijCache = { at: now, sessions: [] }
-    return []
+  if (zj.ok) {
+    for (const line of zj.stdout.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed || trimmed.includes('(EXITED')) continue
+      const name = trimmed.split(/\s+/, 1)[0] ?? ''
+      if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)) found.push(name)
+    }
   }
-  const sessions = [
-    ...new Set(
-      r.stdout
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0 && !line.includes('(EXITED'))
-        .map((line) => line.split(/\s+/, 1)[0] ?? '')
-        .filter((name) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)),
-    ),
-  ].slice(0, 20)
+  const ptyDir = path.join(
+    process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'),
+    'tlonix',
+    'pty',
+  )
+  try {
+    for (const entry of readdirSync(ptyDir)) {
+      if (!entry.endsWith('.sock')) continue
+      const name = entry.slice(0, -'.sock'.length)
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)) continue
+      try {
+        if (statSync(path.join(ptyDir, entry)).isSocket()) found.push(`abduco:${name}`)
+      } catch {
+        /* socket disappeared */
+      }
+    }
+  } catch {
+    /* not Tlonix or no sockets yet */
+  }
+  const tm = await quietExec('bash', ['-lc', "tmux list-sessions -F '#S'"], { timeout: 2_000 })
+  if (tm.ok) {
+    for (const line of tm.stdout.split('\n')) {
+      const name = line.trim()
+      if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name)) found.push(`tmux:${name}`)
+    }
+  }
+  const sessions = [...new Set(found)].slice(0, 20)
   zellijCache = { at: now, sessions }
   return sessions
 }
