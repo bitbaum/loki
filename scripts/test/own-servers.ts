@@ -13,8 +13,11 @@ import {
   readServerForm,
   readServerKey,
   rentedOnly,
+  serverCloudInitYaml,
+  serverInstallCommand,
   serverKey,
   serverNameTaken,
+  serverSshConnectCommand,
   typedServers,
 } from "@/lib/machines/own-servers";
 
@@ -116,5 +119,18 @@ assert.deepEqual(rentedOnly({ servers: { connected: false } }), []);
 const queries = fs.readFileSync("src/db/queries/own-servers.ts", "utf8");
 assert.equal(queries.match(/\.where\(/g)?.length, 3);
 assert.equal(queries.match(/\.where\((one\(userId|eq\(ownServers\.userId, userId)/g)?.length, 3);
+
+// Guided server connect commands strictly validate IPv4 (no shell injection).
+assert.equal(
+  serverInstallCommand("https://loki.orangecat.ch/"),
+  "curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init",
+);
+assert.equal(
+  serverSshConnectCommand("167.233.22.31", "https://loki.orangecat.ch"),
+  "ssh -t root@167.233.22.31 'curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init'",
+);
+assert.equal(serverSshConnectCommand("167.233.22.31; rm -rf /", "https://loki.orangecat.ch"), null);
+assert.equal(serverSshConnectCommand("999.1.1.1", "https://loki.orangecat.ch"), null);
+assert.match(serverCloudInitYaml("https://loki.orangecat.ch"), /^#cloud-config\n/);
 
 console.log("own-servers: ok");

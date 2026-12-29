@@ -299,6 +299,8 @@ export type MachineCard = {
   containers?: string;
   /** Active (non-EXITED) Zellij sessions reported by this machine. */
   zellijSessions?: string[];
+  /** Top running apps / processes by memory (`ps -o comm,%cpu,rss`). */
+  topProcesses?: import("@/lib/machine-info").TopProcess[];
   /** Proactive recommendation to move work to a healthier owned device/server. */
   offload?: OffloadAdvice | null;
   /** What the machine needs, most useful first; empty when nothing. */
@@ -839,6 +841,7 @@ export async function GET() {
       ...(seesReadings && info?.zellijSessions?.length
         ? { zellijSessions: info.zellijSessions }
         : {}),
+      ...(seesReadings && info?.topProcesses?.length ? { topProcesses: info.topProcesses } : {}),
       care: seesReadings ? (status?.care ?? []) : [],
       // Load is the operator's to see on Loki's shared server.
       busy: info && (!cloud || operator) ? busyLine(info) : null,

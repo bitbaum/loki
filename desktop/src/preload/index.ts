@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('fleetRunner', {
   connectInBrowser: (): Promise<{ ok: true } | { ok: false; error: string }> =>
     ipcRenderer.invoke('connect-in-browser'),
   getConfigDir: () => ipcRenderer.invoke('get-config-dir'),
+  getMachineIdentity: (): Promise<{ machineId: string; hostname: string }> =>
+    ipcRenderer.invoke('get-machine-id'),
 
   // Command poller status. Renderers either pull a snapshot
   // (`getPollerStatus`) for an immediate read or subscribe via

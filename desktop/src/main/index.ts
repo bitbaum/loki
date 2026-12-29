@@ -636,6 +636,13 @@ function createWindow(): void {
   })
 
   ipcHandle('get-config-dir', async () => tokenDir)
+  ipcHandle('get-machine-id', async () => {
+    const [{ machineId }, { hostname }] = await Promise.all([
+      import('./machine-id'),
+      import('node:os'),
+    ])
+    return { machineId: machineId(), hostname: hostname() }
+  })
 
   // Live connection status — the renderer (and any in-window React tree
   // running inside web-shell mode) can call this for an immediate snapshot,

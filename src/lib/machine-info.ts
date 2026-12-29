@@ -82,6 +82,13 @@ function sanitizeWorktrees(raw: unknown[]): KeptWorktree[] {
   });
 }
 
+export type TopProcess = {
+  /** Executable basename only (`ps -o comm`) — never command-line arguments or secrets. */
+  name: string;
+  cpuPct: number;
+  memMb: number;
+};
+
 export type MachineInfo = {
   /** The machine's own name, as the person knows it ("g-latitudee7470"). */
   hostname: string;
@@ -172,6 +179,8 @@ export type MachineInfo = {
   /** Active (non-EXITED) Zellij sessions running on this machine, so Loki can
    *  attach straight to a session started in Kitty or over SSH. */
   zellijSessions?: string[];
+  /** Top running apps / processes by memory (`ps -o comm,%cpu,rss`), no args. */
+  topProcesses?: TopProcess[];
   /** Runner role: "server" for an always-on user server, "desktop" otherwise. */
   role?: "server" | "desktop";
 };
@@ -351,6 +360,28 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
                 .slice(0, 20),
             ),
           ],
+        }
+      : {}),
+    ...(Array.isArray(r.topProcesses)
+      ? {
+          topProcesses: r.topProcesses
+            .filter(
+              (p): p is TopProcess =>
+                Boolean(p) &&
+                typeof p === "object" &&
+                typeof (p as TopProcess).name === "string" &&
+                (p as TopProcess).name.trim().length > 0 &&
+                typeof (p as TopProcess).cpuPct === "number" &&
+                Number.isFinite((p as TopProcess).cpuPct) &&
+                typeof (p as TopProcess).memMb === "number" &&
+                Number.isFinite((p as TopProcess).memMb),
+            )
+            .slice(0, 8)
+            .map((p) => ({
+              name: p.name.trim().slice(0, 48),
+              cpuPct: Math.max(0, Math.min(10_000, Math.round(p.cpuPct * 10) / 10)),
+              memMb: Math.max(0, Math.min(10_000_000, Math.round(p.memMb))),
+            })),
         }
       : {}),
     ...(r.role === "server" || r.role === "desktop" ? { role: r.role } : {}),

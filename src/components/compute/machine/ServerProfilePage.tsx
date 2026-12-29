@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -10,6 +9,7 @@ import { Section } from "@/components/ui/section-heading";
 import { WhereFrom } from "@/components/ui/where-from";
 import { MACHINES_COPY } from "@/config/machines";
 import type { ServerView } from "@/lib/machines/own-servers";
+import { ConnectServerBox } from "./ConnectServerBox";
 import { MachinePicture } from "./look";
 import { FactList } from "./MachineFacts";
 import { EditMachine } from "./NameMachine";
@@ -106,12 +106,7 @@ export function ServerProfilePage({
               {!server.usedByLoki && (
                 <>
                   <p className="mt-2 text-sm text-text-secondary">{C.connectWhy}</p>
-                  <Link
-                    href="/compute?add=code"
-                    className="ui-btn-secondary mt-2 min-h-11 self-start"
-                  >
-                    {C.connect}
-                  </Link>
+                  <ConnectServerBox server={server} />
                 </>
               )}
             </div>
