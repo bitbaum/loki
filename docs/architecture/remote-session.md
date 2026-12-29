@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Unattended viewing and unattended control each need a local dialog on the paired machine and a fresh sign-in in the web app. A web session alone cannot turn either on. Re-pairing revokes the old key and resets the away settings.
+last_modified_summary: The JPEG screen routes are removed. Away confirmation is bound to the permission and a nonce. Re-pair is available in Loki Desktop and with the agent --repair flag.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -97,13 +97,11 @@ a setting on.
 
 The old JPEG path is replaced by the new path. Watching while away stays.
 
-`/api/screen/live` and `screen_start` use the same checks as the new viewer:
-the signed-in person, a paired machine, and either a yes at the computer or
-"allow viewing while I'm away" for that machine. `/api/screen/frame` requires
-the host key and the token issued with that key. `/api/screen/input` and
-`screen_input` use the same person, paired-machine and session checks, and
-input also requires control to be allowed for that session. Once the new path
-covers a route, that route is removed. `ScreenPane` uses the new viewer.
+The JPEG routes `/api/screen/live`, `/api/screen/frame` and `/api/screen/input`
+are removed. `screen_start`, `screen_stop` and `screen_input` are refused.
+Watching while away uses the live session, the away setting, the banner, the
+45 second expiry and the audit record. Turning the setting off stops that
+session at once. `ScreenPane` points at Control.
 
 ## Who may open a live session
 

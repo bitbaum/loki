@@ -68,14 +68,14 @@ check("a heartbeat keeps a well-formed screen report and drops a broken one", ()
   assert.deepEqual(info?.screen, { graphical: true, portal: true });
 });
 
-check("the NixOS module starts a helper when loki-agent is already there", () => {
+check("the NixOS module does not start a second agent or a screen helper", () => {
   const nix = require("node:fs").readFileSync("nix/nixos-module.nix", "utf8") as string;
-  assert.match(nix, /loki-screen-helper/);
-  assert.match(nix, /--screen-helper/);
   assert.match(nix, /existingAgent/);
-  assert.match(nix, /!existingAgent/);
-  assert.match(nix, /NoNewPrivileges/);
-  assert.match(nix, /PrivateTmp/);
+  assert.match(nix, /cfg\.autostart && !existingAgent/);
+  assert.match(nix, /loki-desktop --background/);
+  assert.match(nix, /Restart = "on-failure";/);
+  assert.doesNotMatch(nix, /screen-helper/);
+  assert.doesNotMatch(nix, /--screen-helper/);
 });
 
 console.log(`remote-capability: ${n} checks passed`);

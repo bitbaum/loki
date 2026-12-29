@@ -14,9 +14,17 @@ DESKTOP_PID=""
 FC_BEFORE="$(mktemp)"
 find /tmp -maxdepth 1 -name 'fc-cmd-*' -print 2>/dev/null | sort > "$FC_BEFORE" || true
 
+stop_group() {
+  local pid="$1"
+  [[ -n "$pid" ]] || return 0
+  kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  sleep 0.2
+  kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+}
+
 rollback() {
-  if [[ -n "${DESKTOP_PID}" ]]; then kill "$DESKTOP_PID" 2>/dev/null || true; fi
-  if [[ -n "${SERVER_PID}" ]]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+  stop_group "$DESKTOP_PID"
+  stop_group "$SERVER_PID"
   export HOME="$REAL_HOME"
   case "$TEST_HOME" in
     /tmp/loki-remote-home.*) rm -rf "$TEST_HOME" ;;
@@ -30,7 +38,9 @@ rollback() {
   if command -v dropdb >/dev/null 2>&1; then
     dropdb --if-exists "$DB_NAME" >/dev/null 2>&1 || true
   fi
-  rm -rf "$WORK"
+  if [[ "$WORK" == /tmp/loki-remote-src.* ]]; then
+    git -C "$ROOT" worktree remove --force "$WORK" >/dev/null 2>&1 || rm -rf "$WORK"
+  fi
 }
 trap rollback EXIT
 
@@ -55,17 +65,40 @@ case "$LOKI_WEB_URL" in
   *) echo "LOKI_WEB_URL must be localhost."; exit 1 ;;
 esac
 
-# Fresh environment: display, throwaway home, test database. No checkout .env.
+# The database must be on this machine. A remote URL is refused before any schema push.
 DB_URL="${TEST_DATABASE_URL:-postgresql://127.0.0.1:5432/${DB_NAME}}"
+db_host="$(python3 - "$DB_URL" <<'PY'
+import sys
+from urllib.parse import urlparse
+host = urlparse(sys.argv[1]).hostname or ""
+print(host)
+PY
+)"
+case "$db_host" in
+  127.0.0.1|localhost|::1) ;;
+  *) echo "TEST_DATABASE_URL must be localhost."; exit 1 ;;
+esac
+
 createdb "$DB_NAME" 2>/dev/null || true
 
+# Wayland when the session has it; otherwise the X11 display.
+SESSION_TYPE="x11"
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+  SESSION_TYPE="wayland"
+elif [[ -z "${DISPLAY:-}" ]]; then
+  echo "No Wayland display and no X11 display."
+  exit 1
+fi
+
 cd "$WORK"
-env -i \
+setsid env -i \
   HOME="$TEST_HOME" \
   PATH="$PATH" \
   DISPLAY="${DISPLAY:-}" \
   WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+  XDG_SESSION_TYPE="$SESSION_TYPE" \
+  XAUTHORITY="${XAUTHORITY:-}" \
   LOKI_WEB_URL="$LOKI_WEB_URL" \
   DATABASE_URL="$DB_URL" \
   DATABASE_POOL_URL="$DB_URL" \
@@ -75,20 +108,26 @@ env -i \
     pnpm install --frozen-lockfile
     pnpm exec drizzle-kit push --force
     pnpm run build
-    pnpm --dir desktop run build
+    pnpm --dir desktop run dist:linux
+    test -x desktop/dist/linux-unpacked/loki-desktop
     pnpm exec next start -H 127.0.0.1 -p 3010
   ' &
 SERVER_PID=$!
 
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   if curl -sf "http://127.0.0.1:3010/api/health" >/dev/null; then break; fi
   sleep 1
 done
+test -x "$WORK/desktop/dist/linux-unpacked/loki-desktop"
 
-env -i \
+setsid env -i \
   HOME="$TEST_HOME" \
   PATH="$PATH" \
   DISPLAY="${DISPLAY:-}" \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+  XDG_SESSION_TYPE="$SESSION_TYPE" \
+  XAUTHORITY="${XAUTHORITY:-}" \
   LOKI_WEB_URL="$LOKI_WEB_URL" \
   "$WORK/desktop/dist/linux-unpacked/loki-desktop" &
 DESKTOP_PID=$!
@@ -98,5 +137,5 @@ echo "Approve the pairing code, then check view, control, Stop, away settings, a
 echo "Press Enter to roll back."
 read -r _
 
-# Rollback runs on exit: desktop and server stop, throwaway home goes,
-# loki_remote_test is dropped, the real home and any production token stay.
+# Rollback runs on exit: the desktop and server process groups stop, the
+# throwaway home goes, loki_remote_test is dropped, the real home stays.

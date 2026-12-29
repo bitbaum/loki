@@ -11,7 +11,11 @@ import { machines } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { recordControlAuditEvent } from "@/db/queries/control-audit-events";
 
-const Body = z.object({ yes: z.boolean() });
+const Body = z.object({
+  yes: z.boolean(),
+  permission: z.enum(["view", "control"]),
+  nonce: z.string().regex(/^[0-9a-f]{32}$/),
+});
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const host = await authorizeDesktopMachine(req);
@@ -26,11 +30,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!row || (ask !== "view" && ask !== "control") || !fresh) {
     return jsonError("Nothing is waiting for this computer.", 409);
   }
+  if (body.permission !== ask || body.nonce !== row.awayAskNonce) {
+    return jsonError("That answer is not for the question this computer was shown.", 409);
+  }
   const on = body.yes === true;
   await db
     .update(machines)
     .set({
       awayAsk: null,
+      awayAskNonce: null,
       awayAskExpiresAt: null,
       ...(on && ask === "view" ? { allowViewAway: true } : {}),
       ...(on && ask === "control" ? { allowControlAway: true } : {}),

@@ -38,11 +38,9 @@ check("view mode opens no input channel, and the old screen routes check the hos
   const host = readFileSync("desktop/resources/remote-host.html", "utf8");
   assert.match(host, /permission === "control"/);
   assert.match(host, /createDataChannel\("input"/);
-  const frame = readFileSync("src/app/api/screen/frame/route.ts", "utf8");
-  assert.match(frame, /authorizeDesktopMachine/);
-  const input = readFileSync("src/app/api/screen/input/route.ts", "utf8");
-  assert.match(input, /getPersonSessionUserId/);
-  assert.match(input, /hostKeyHash/);
+  assert.equal(existsSync("src/app/api/screen/frame/route.ts"), false);
+  assert.equal(existsSync("src/app/api/screen/input/route.ts"), false);
+  assert.equal(existsSync("src/app/api/screen/live/route.ts"), false);
   const away = readFileSync("src/app/api/machines/[id]/away/route.ts", "utf8");
   assert.match(away, /personSignedInFreshly/);
   const confirm = readFileSync("src/app/api/machines/[id]/away/confirm/route.ts", "utf8");
@@ -52,9 +50,8 @@ check("view mode opens no input channel, and the old screen routes check the hos
 check("opening a live session needs the pairing key, not a self-chosen id", () => {
   const sessions = readFileSync("src/app/api/remote/sessions/route.ts", "utf8");
   assert.match(sessions, /hostKeyHash/);
-  const live = readFileSync("src/app/api/screen/live/route.ts", "utf8");
-  assert.match(live, /getPersonSessionUserId/);
-  assert.doesNotMatch(live, /getSessionUserId/);
+  const sessionsPerson = readFileSync("src/app/api/remote/sessions/route.ts", "utf8");
+  assert.match(sessionsPerson, /authorizeViewerForMachine/);
 });
 
 console.log(`remote-pairing: ${n} checks passed`);

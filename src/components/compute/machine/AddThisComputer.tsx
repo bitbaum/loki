@@ -31,6 +31,7 @@ export function AddThisComputer({
     const res = await postJson("/api/agent-tokens/desktop", {
       challenge: to.challenge,
       name: to.name,
+      ...(to.replaceMachineId ? { replaceMachineId: to.replaceMachineId } : {}),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { grant?: string; error?: string } | null;
     if (res?.ok && body?.grant) {

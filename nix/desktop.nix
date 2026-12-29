@@ -11,6 +11,7 @@
   pnpm,
   nodejs_22,
   python3,
+  xdotool,
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
@@ -48,7 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   npmDeps = fetchNpmDeps {
     src = ../desktop;
-    hash = "sha256-Z4oKqX/6HtmCp3HZifObLHavR3m3rF/QDL3ntk8hdVA=";
+    hash = "sha256-7FXmeIfN232KV3BWWqrlzv2fQLzGX2oUZZ5WwpQRKHE=";
   };
 
   # Only the packages the desktop bundle resolves. The root lockfile is not
@@ -171,6 +172,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper $out/lib/loki-desktop/loki-desktop \
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
+      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool ]} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     runHook postInstall
   '';

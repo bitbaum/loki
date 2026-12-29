@@ -12,11 +12,11 @@ export default function SignOutPage() {
     const studio = new URLSearchParams(window.location.search).get("then") === "studio";
     // Signing out ends on a page that says it worked (/signed-out), not on
     // the sign-in form.
-    void fetch("/api/remote/sessions", { method: "DELETE" })
-      .catch(() => {})
-      .finally(() => {
+    void import("@/lib/end-remote-sessions").then(({ endRemoteSessionsThen }) =>
+      endRemoteSessionsThen(() => {
         signOut({ callbackUrl: studio ? "/studio/left" : ROUTES.SIGNED_OUT });
-      });
+      }),
+    );
   }, []);
 
   return (

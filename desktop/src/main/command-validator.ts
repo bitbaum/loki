@@ -215,7 +215,7 @@ export interface PeekStreamCommand {
 export type ScreenCommand =
   | { type: 'screen_start'; payload: { allowViewAway: boolean } }
   | { type: 'screen_stop'; payload: Record<string, never> }
-  | { type: 'away_ask'; payload: { permission: 'view' | 'control' } }
+  | { type: 'away_ask'; payload: { permission: 'view' | 'control'; nonce: string } }
   | { type: 'screen_input'; payload: { input: ScreenInput } }
 
 export type RemoteCommand =
@@ -338,8 +338,9 @@ export function validateCommand(raw: unknown): ValidationResult {
       return { ok: true, command: { type: 'screen_stop', payload: {} } }
     case 'away_ask': {
       const permission = payload.permission === 'control' ? 'control' : payload.permission === 'view' ? 'view' : null
-      if (!permission) return { ok: false, error: 'away_ask: permission missing' }
-      return { ok: true, command: { type: 'away_ask', payload: { permission } } }
+      const nonce = typeof payload.nonce === 'string' && /^[0-9a-f]{32}$/.test(payload.nonce) ? payload.nonce : null
+      if (!permission || !nonce) return { ok: false, error: 'away_ask: permission or nonce missing' }
+      return { ok: true, command: { type: 'away_ask', payload: { permission, nonce } } }
     }
     case 'screen_input': {
       const parsed = parseScreenInput(payload.input)

@@ -156,7 +156,11 @@ export function AccountMenu() {
           </div>
         }
         renderLink={(props) => <Link {...props} />}
-        onSignOut={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
+        onSignOut={() => {
+          void import("@/lib/end-remote-sessions").then(({ endRemoteSessionsThen }) =>
+            endRemoteSessionsThen(() => signOut({ callbackUrl: ROUTES.SIGN_IN })),
+          );
+        }}
       />
     </>
   );

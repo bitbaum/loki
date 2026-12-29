@@ -80,6 +80,7 @@ export async function rememberPairedMachine(input: {
         allowViewAway: false,
         allowControlAway: false,
         awayAsk: null,
+        awayAskNonce: null,
         awayAskExpiresAt: null,
         lastSeenAt: now,
       },

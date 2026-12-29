@@ -169,7 +169,7 @@ async function tick(base: string, token: string, force: boolean): Promise<void> 
 
 /** A viewer is watching: capture now, then SCREEN_FPS times a second. */
 export function startScreen(base: string, token: string, allowViewAway = false): void {
-  if (allowViewAway && !liveShow) liveShow = true
+  void allowViewAway
   if (loop && loop.base === base && loop.token === token) {
     void tick(base, token, true) // a new viewer gets a frame at once
     return

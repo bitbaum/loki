@@ -1355,6 +1355,7 @@ async function handleCommand(
         }
         const { dialog } = await import('electron')
         const permission = validation.command.payload.permission
+        const nonce = validation.command.payload.nonce
         const answer = await dialog.showMessageBox({
           type: 'question',
           buttons: ['Not now', permission === 'control' ? 'Allow control while away' : 'Allow viewing while away'],
@@ -1374,7 +1375,7 @@ async function handleCommand(
             'Content-Type': 'application/json',
             ...machineHeaders(),
           },
-          body: JSON.stringify({ yes: answer.response === 1 }),
+          body: JSON.stringify({ yes: answer.response === 1, permission, nonce }),
         }).catch(() => null)
         ok = Boolean(res?.ok)
         if (!ok) error = 'This computer could not confirm that setting.'
@@ -1383,35 +1384,8 @@ async function handleCommand(
       case 'screen_start':
       case 'screen_stop':
       case 'screen_input': {
-        // The computer's screen in Loki (lib/computer-screen). Loaded here,
-        // not at the top: it reaches for Electron, which the headless cloud
-        // builder does not have (see browser_task below). Consent is checked
-        // inside, from the tray's switches, never from the command.
-        if (!process.versions.electron) {
-          const helper = await import('./screen-helper')
-          const asked = await helper.askScreenHelper({
-            type: validation.command.type,
-            base,
-            input:
-              validation.command.type === 'screen_input'
-                ? validation.command.payload.input
-                : undefined,
-          })
-          ok = asked.ok
-          if (asked.error) error = asked.error
-          break
-        }
-        const share = await import('./computer-screen-share')
-        if (validation.command.type === 'screen_start')
-          share.startScreen(base, token, validation.command.payload.allowViewAway)
-        else if (validation.command.type === 'screen_stop') share.stopScreen()
-        else {
-          const pressed = await share.pressScreen(validation.command.payload.input)
-          ok = pressed.ok
-          if (pressed.error) error = pressed.error
-          break
-        }
-        ok = true
+        ok = false
+        error = 'Watching this computer uses the live session.'
         break
       }
       case 'browser_task': {

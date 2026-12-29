@@ -48,7 +48,7 @@ function parseArgs(argv) {
     if (a === "--token" && argv[i + 1]) args.token = argv[++i];
     else if (a === "--base-url" && argv[i + 1]) args.baseUrl = argv[++i].replace(/\/+$/, "");
     else if (a === "--no-install") args.install = false;
-    else if (a === "--replace") args.replace = true;
+    else if (a === "--replace" || a === "--repair") args.replace = true;
     else if (a !== "--install") throw new Error(`Unknown option: ${a}`);
   }
   // Written into a systemd unit: an address and nothing else.
@@ -97,7 +97,7 @@ const postJson = (url, body) =>
 /** Show a code, wait until its person typed it in Loki, and get this machine's
  *  own token. The token is never shown. */
 async function pair(baseUrl) {
-  const started = await postJson(`${baseUrl}/api/agent/pair`, { name: os.hostname() });
+  const started = await postJson(`${baseUrl}/api/agent/pair`, { name: os.hostname(), pair: true });
   if (!started.ok) {
     const said = await started.json().catch(() => ({}));
     throw new Error(said.error || `Loki gave no code (HTTP ${started.status}).`);
@@ -280,6 +280,7 @@ function help() {
   --base-url <url>   Your Loki (default ${DEFAULT_BASE_URL})
   --no-install       Download only, start nothing
   --replace          Connect a computer that is already connected again, with a new code or token
+  --repair           Ask for a new machine key by code, for a computer that is already connected
 
   curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init`);
 }

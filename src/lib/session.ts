@@ -83,7 +83,17 @@ export function personUserIdFrom(caller: SessionCaller | null): string | null {
 /** A sign-in this recent may ask to turn an away setting on. */
 export const FRESH_SIGN_IN_MS = 10 * 60_000;
 
+/** Test seam: route tests set the person without a browser cookie. */
+let personSessionForTests: { userId: string | null; fresh: boolean } | null = null;
+export function setPersonSessionForTests(
+  session: { userId: string | null; fresh: boolean } | null,
+): void {
+  personSessionForTests = session;
+}
+
 export async function personSignedInFreshly(): Promise<boolean> {
+  if (personSessionForTests)
+    return personSessionForTests.fresh && Boolean(personSessionForTests.userId);
   const session = await auth();
   const at = session?.user?.signedInAt;
   return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
@@ -92,6 +102,7 @@ export async function personSignedInFreshly(): Promise<boolean> {
 export async function getPersonSessionUserId(
   resolve: () => Promise<SessionCaller | null> = resolveSessionCaller,
 ): Promise<string | null> {
+  if (personSessionForTests) return personSessionForTests.userId;
   return personUserIdFrom(await resolve());
 }
 

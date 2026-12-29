@@ -47,6 +47,7 @@ export const machines = pgTable(
     allowControlAway: boolean("allow_control_away").notNull().default(false),
     /** Pending enable: "view" or "control", until the computer answers. */
     awayAsk: text("away_ask"),
+    awayAskNonce: text("away_ask_nonce"),
     awayAskExpiresAt: timestamp("away_ask_expires_at", { withTimezone: true }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),

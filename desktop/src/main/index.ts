@@ -1370,6 +1370,28 @@ function createTray() {
       { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
       { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
       { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
+      {
+        label: 'Re-pair this computer',
+        click: () => {
+          void (async () => {
+            const { machineId } = await import('./machine-id')
+            const profile = await machineProfile().catch(() => undefined)
+            const answer = await connectInBrowser({
+              base: WEB_SHELL_URL,
+              name: friendlyName(profile) ?? hostname(),
+              replaceMachineId: machineId(),
+              open: (url) => shell.openExternal(url),
+            })
+            if (!answer.ok) return
+            const saved = saveToken(answer.token)
+            if (!saved.ok) return
+            const { rememberPairedIdentity } = await import('./machine-id')
+            rememberPairedIdentity(answer.machineId, answer.machineKey)
+            startWithToken()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
+        },
+      },
       { type: 'separator' },
       {
         label: 'Show this screen in Loki',

@@ -127,6 +127,15 @@ export function stopRemoteSession(id: string): RemoteSession | null {
   if (!s) return null;
   if (!s.stopped) {
     s.stopped = true;
+    void import("@/db/queries/control-audit-events").then(({ recordControlAuditEvent }) =>
+      recordControlAuditEvent({
+        userId: s.ownerUserId,
+        event: "remote_session",
+        source: "remote",
+        action: "close",
+        meta: { machineId: s.machineId, permission: s.permission, sessionId: s.id },
+      }),
+    );
     const hangup = { type: "hangup" } satisfies RemoteSignal;
     const bag = store.pending.get(id);
     if (bag) {

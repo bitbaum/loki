@@ -26,6 +26,7 @@ let current: { end: (answer: ConnectAnswer) => void } | null = null
 export async function connectInBrowser(input: {
   base: string
   name: string
+  replaceMachineId?: string
   open: (url: string) => unknown
   waitMs?: number
   fetcher?: typeof fetch
@@ -75,7 +76,14 @@ export async function connectInBrowser(input: {
       const address = server?.address()
       if (!address || typeof address === 'string') return end({ ok: false, error: LATE })
       void input.open(
-        connectPage(input.base, { port: address.port, state, challenge: challengeOf(verifier), name: input.name, hearsNo: true }),
+        connectPage(input.base, {
+          port: address.port,
+          state,
+          challenge: challengeOf(verifier),
+          name: input.name,
+          hearsNo: true,
+          ...(input.replaceMachineId ? { replaceMachineId: input.replaceMachineId } : {}),
+        }),
       )
     })
   })

@@ -8,6 +8,8 @@ export type ConnectAsk = {
   challenge: string;
   name: string;
   hearsNo?: true;
+  /** The machine this computer already is, when the person is pairing it again. */
+  replaceMachineId?: string;
 };
 
 /** What stands where the grant would, when the answer is no. */
