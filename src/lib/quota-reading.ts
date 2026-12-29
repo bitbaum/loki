@@ -69,7 +69,7 @@ export function resetClockIn(text: string, now: number): number | null {
  * out (R101).
  */
 const TOOL_SAYS_OUT =
-  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|quota exceeded|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
+  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|(?:resource_exhausted|quota exceeded|you have exhausted your[^\n]{0,60}capacity)|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
 
 /** The limit a tool's screen says is reached now; null when it says none. */
 export function limitReachedOn(
@@ -81,7 +81,19 @@ export function limitReachedOn(
     // The reset is often on the next line of a narrow screen.
     const said = lines.slice(i, i + 2).join(" ");
     const { resetsAt } = quotaFromText(said, "screen", now);
-    return { limit: limitName(said), resetsAt };
+    const delay =
+      /(?:try again|retry) in\s+((?:\d+(?:\.\d+)?\s*(?:days?|hours?|minutes?|seconds?|[dhms])\s*)+)/i.exec(
+        said,
+      )?.[1];
+    const units: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 };
+    const seconds = [...(delay ?? "").matchAll(/(\d+(?:\.\d+)?)\s*([dhms])[a-z]*/gi)].reduce(
+      (sum, [, count, unit]) => sum + Number(count) * (units[unit!.toLowerCase()] ?? 0),
+      0,
+    );
+    return {
+      limit: limitName(said),
+      resetsAt: resetsAt ?? (seconds > 0 ? now + seconds * 1000 : null),
+    };
   }
   return null;
 }

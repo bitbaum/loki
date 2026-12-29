@@ -150,9 +150,23 @@ export function tightestWindow(
 
 /** What is left of a tool: its own reported limits, else what its last check said. */
 export function toolQuotaOf(
-  tool: { id: string; limits?: ToolLimits | null; probe?: { detail?: string | null } | null },
+  tool: {
+    id: string;
+    limits?: ToolLimits | null;
+    probe?: { detail?: string | null } | null;
+    cooldownUntil?: number;
+  },
   now: number,
 ): QuotaRead {
+  if (tool.cooldownUntil && tool.cooldownUntil > now) {
+    return {
+      remaining: 0,
+      resetsAt: tool.cooldownUntil,
+      out: true,
+      source: "CLI refusal",
+      readAt: now,
+    };
+  }
   const window = tightestWindow(tool.limits, now);
   if (!window || !tool.limits) return quotaFromText(tool.probe?.detail, `${tool.id} probe`, now);
   return {

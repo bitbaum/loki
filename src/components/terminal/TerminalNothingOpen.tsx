@@ -113,13 +113,7 @@ export function TerminalNothingOpen({
         label: "Add a project",
         href: "/projects",
       }
-    : resume.agents.length === 0 && !offline
-      ? {
-          line: "Sign in to an AI tool first, then start it on a project here.",
-          label: "Sign in to an AI tool",
-          href: "/settings#agent",
-        }
-      : null;
+    : null;
   const runsOn = terminalSourcesNamed(names).filter((s) => sources.includes(s.id));
   // The wide page has every session in its sidebar; one list a screen.
   const listed = !wide || quiet;
@@ -141,11 +135,11 @@ export function TerminalNothingOpen({
           </>
         ) : (
           <TerminalStartBox
-            key={project.name}
+            key={`${resume.channel}:${project.name}`}
             project={project}
             channel={resume.channel}
             offline={offline}
-            onSent={() => setSentTo(project.name)}
+            onSent={setSentTo}
             choices={
               <>
                 {startable.length > 1 && (

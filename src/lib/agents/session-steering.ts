@@ -226,6 +226,13 @@ export function detectSessionWaiting(
   frame: string | null | undefined,
 ): SessionWaitingReason {
   if (!frame) return null;
+  if (
+    /(?:enter|type|provide) (?:the |your |a )?(?:PIN|(?:one.time |verification |device )code)\b/i.test(
+      foot(frame),
+    )
+  ) {
+    return "sign_in";
+  }
   const spec = steeringFor(agent);
   if (spec) return spec.detectWaiting(frame);
   return agent ? (SIGN_IN_ONLY[agent]?.(frame) ?? null) : null;

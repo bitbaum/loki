@@ -4,17 +4,24 @@
  * folder with a note of where things stood. Who goes on is decided by the
  * server (lib/handoff); this only refuses when the session works again.
  */
-import { healBrief } from '@/lib/session-heal'
+import { readSessionTranscript } from './session-transcript-read'
+import { conversationExcerpt } from '@/lib/continue-in-cloud'
+import { isTranscriptProvider } from '@/lib/transcript-providers'
+import { redactSecrets } from '@/lib/secret-redact'
+import { detectSessionWaiting } from '@/lib/agents/session-steering'
+import { peekPtyBuffer } from './pty-runtime'
+import { execFileSync } from 'node:child_process'
+import { successorBrief } from '@/lib/handoff/successor-brief'
 import { providerLabel } from '@/config/quota-alternatives'
 import type { AgentOption } from '@/lib/agent-registry'
 import type { SessionEnd } from '@/lib/session-end'
-import { healFacts } from './session-heal'
 import { endedSessions, updateSessionEnd } from './session-ends'
 import {
   injectPty,
   isPtyBacked,
   launchAgentPty,
   ptyAtLimit,
+  ptyAgentForTab,
   ptyDirForTab,
   ptyStartedForTab,
   terminatePty,
@@ -33,6 +40,7 @@ export function handoffFolder(tab: string): string | null {
 
 export async function takeOverSession(input: {
   tab: string
+  from: string
   agent: AgentOption
   folder: string
   context?: string
@@ -44,7 +52,7 @@ export async function takeOverSession(input: {
   const key = tab.toLowerCase()
   const started = ptyStartedForTab(tab)
   if (isPtyBacked(tab)) {
-    if (!ptyAtLimit(tab)) throw new Error(HANDOFF_WORKS_AGAIN)
+    if (ptyAgentForTab(tab) !== input.from || !ptyAtLimit(tab)) throw new Error(HANDOFF_WORKS_AGAIN)
     await terminatePty(tab, 'quota')
     await new Promise((r) => setTimeout(r, 400))
   }
@@ -55,7 +63,30 @@ export async function takeOverSession(input: {
     unexpected: true,
     folder,
   }
-  const facts = await healFacts(folder)
+  const git = (args: string[]) => {
+    try {
+      return execFileSync('git', ['-C', folder, ...args], {
+        encoding: 'utf8', timeout: 5000, maxBuffer: 256_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+    } catch {
+      return ''
+    }
+  }
+  const branch = git(['branch', '--show-current'])
+  const diff = git(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '.',
+    ':(exclude,glob)**/.env*', ':(exclude,glob)**/*.pem', ':(exclude,glob)**/*.key'])
+  const provider = isTranscriptProvider(input.from) ? input.from : undefined
+  const transcript = provider ? await readSessionTranscript({
+    tab, dir: folder, provider, sessionId: started?.sessionId, last: 12,
+  }).catch(() => null) : null
+  const messages = transcript ? conversationExcerpt(transcript.items.flatMap((item) =>
+    (item.kind === 'user' || item.kind === 'assistant') ? [{ ...item, text: redactSecrets(item.text) }] : []
+  )) : ''
+  const context = messages && !input.context?.includes('The last messages (newest last):')
+    ? [input.context, 'The last messages (newest last):', messages].filter(Boolean).join('\n\n')
+    : input.context ?? ''
+  const brief = successorBrief(context, branch, diff)
   await launchAgentPty(tab, folder, agent, input.model, undefined, false, {
     name: started?.name ?? end.task,
     effort: input.effort,
@@ -63,6 +94,10 @@ export async function takeOverSession(input: {
   })
   const ready = await waitForPtyReady(tab)
   await new Promise((r) => setTimeout(r, ready ? 1_500 : 0))
-  injectPty(tab, healBrief(end, facts, { by: providerLabel(agent), context: input.context }))
+  if (!ready) throw new Error('The next engine did not become ready. Open its terminal to see what it needs.')
+  if (detectSessionWaiting(agent, peekPtyBuffer(tab)?.slice(-6000))) {
+    throw new Error('The next engine needs a response in its terminal before it can continue.')
+  }
+  injectPty(tab, brief)
   updateSessionEnd(tab, { resumedAt: new Date().toISOString(), handedTo: providerLabel(agent) })
 }

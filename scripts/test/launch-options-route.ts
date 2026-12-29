@@ -4,6 +4,9 @@
  */
 import { readFileSync } from "fs";
 import { join } from "path";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+import vm from "node:vm";
 
 const ROOT = join(import.meta.dirname, "../..");
 const route = readFileSync(join(ROOT, "src/app/api/terminal/launch-options/route.ts"), "utf8");
@@ -41,5 +44,67 @@ check("the dialog loads that route and the check route from #1886", () => {
   assert(dialog.includes("/api/machines/ai-tools"), "dialog cannot Turn on");
 });
 
-console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
-process.exit(failures === 0 ? 0 : 1);
+async function checkRepoOnly() {
+  const mocks: Record<string, string> = {
+    "@/lib/session": "export const getApiUserId = async () => 'viewer';",
+    "@/db/queries/user-projects": `export const getUserProjects = async () => [
+      { name: 'Repository only', gitUrl: 'https://github.com/example/project.git', dirPath: null },
+      { name: 'No checkout or repo', gitUrl: null, dirPath: null },
+    ];`,
+    "@/lib/agents/launch-machines-load":
+      "export const loadLaunchMachines = async () => ({ machines: [], snapshots: [] });",
+    "@/lib/session-index-load": "export const loadSessionIndex = async () => [];",
+    "@/lib/execution-access":
+      "export const projectChannelLock = () => null; export const isFleetInfrastructureAllowed = async () => false;",
+  };
+  const bundle = await build({
+    absWorkingDir: ROOT,
+    entryPoints: ["src/app/api/terminal/launch-options/route.ts"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    packages: "external",
+    plugins: [
+      {
+        name: "launch-options-fixtures",
+        setup(plugin) {
+          plugin.onResolve({ filter: /^@\// }, ({ path }) =>
+            mocks[path] ? { path, namespace: "fixture" } : undefined,
+          );
+          plugin.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
+            contents: mocks[path],
+            loader: "js",
+          }));
+        },
+      },
+    ],
+  });
+  const mod = { exports: {} as { GET: (req: Request) => Promise<Response> } };
+  vm.runInNewContext(bundle.outputFiles[0]!.text, {
+    module: mod,
+    exports: mod.exports,
+    require: createRequire(import.meta.url),
+    console,
+    URL,
+  });
+  const result = await mod.exports.GET(new Request("http://localhost/api/terminal/launch-options"));
+  const body = (await result.json()) as { projects: Array<{ name: string; dir: string | null }> };
+  assert(result.status === 200, "launch options did not succeed");
+  assert(body.projects.length === 1, "expected only the repo-backed project");
+  assert(
+    body.projects[0]?.name === "Repository only" && body.projects[0].dir === null,
+    "repo-only project should have no folder",
+  );
+}
+
+void checkRepoOnly()
+  .then(() => {
+    console.log("  ✓ launch-options returns repo-only projects");
+    console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
+    process.exitCode = failures === 0 ? 0 : 1;
+  })
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

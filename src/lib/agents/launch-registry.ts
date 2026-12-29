@@ -13,7 +13,8 @@ import {
   type ModelListHow,
   type ProviderSpec,
 } from "./provider-specs";
-import { byRoom, type ToolRoom } from "./tool-order";
+import type { ToolRoom } from "./tool-order";
+import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
 
 export type LaunchEffortChoice = { id: string; label: string; means: string };
 
@@ -84,21 +85,26 @@ export function extraReportedTools(
   ).map((p) => ({ id: p.id, label: p.label, install: p.install }));
 }
 
-/**
- * The tool New session preselects: the one asked for, else the one with the
- * most of its limit left, and one that charges by the use only when nothing
- * else is ready (tool-order, the rule a handoff follows too). Grok is never
- * chosen here, even when it is the only ready tool: the person picks it.
- */
+/** Engine order for the start and continuation of a terminal session. */
+export function sessionEngineOrder(saved?: readonly string[] | null): string[] {
+  return [...new Set([...(saved ?? []), ...AGENT_FALLBACK_ORDER])].filter(
+    (id) => id !== "cursor" && (AGENT_FALLBACK_ORDER as readonly string[]).includes(id),
+  );
+}
+
+/** First ready engine in the saved order, with billed tools behind subscriptions. */
 export function pickLaunchTool(
   tools: ReadonlyArray<{ id: string; startable: boolean } & ToolRoom>,
-  preferred: string | null | undefined,
+  preferred?: string | null,
+  order?: readonly string[],
 ): string {
-  const ready = tools.filter((t) => t.startable && !t.lastResort);
-  if (preferred && ready.some((t) => t.id === preferred)) return preferred;
-  const first = byRoom(
-    ready.map((t) => t.id),
-    (id) => ready.find((t) => t.id === id),
-  )[0];
-  return first ?? "";
+  const ready = tools.filter((t) => t.startable && t.left !== 0);
+  if (preferred && ready.some((t) => t.id === preferred && !t.lastResort)) return preferred;
+  const ranked = sessionEngineOrder(order).flatMap((id) => {
+    const tool = ready.find((t) => t.id === id);
+    return tool ? [tool] : [];
+  });
+  return (
+    (ranked.find((t) => !t.lastResort && !t.billed) ?? ranked.find((t) => !t.lastResort))?.id ?? ""
+  );
 }

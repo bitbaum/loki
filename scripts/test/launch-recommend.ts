@@ -80,8 +80,8 @@ assert.equal(pick([off]).machineId, null, "nothing can start, nothing is suggest
 
 assert.equal(
   pickLaunchTool([tool("claude", { left: 0.1 }), tool("codex", { left: 0.8 })], null),
-  "codex",
-  "the most room first, as a handoff does",
+  "claude",
+  "the first ready engine in the default order",
 );
 assert.equal(pickLaunchTool([tool("claude", { left: 0.1 }), tool("codex")], "claude"), "claude");
 assert.equal(

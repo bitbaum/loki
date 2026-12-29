@@ -28,6 +28,7 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { withEngineResets } from './engine-resets'
 import { applyMachineLimits } from './runner-limits'
 import { readAdmit, readCapacity } from './capacity'
 import { createAdmitTracker, createHeartbeatSchedule } from '@/lib/capacity/cadence'
@@ -206,7 +207,7 @@ async function pushOnce(): Promise<void> {
       body: JSON.stringify({
         openTabs,
         installedAgents,
-        providerInventory: providerInventory && withToolUpdates(providerInventory),
+        providerInventory: providerInventory && withToolUpdates(withEngineResets(providerInventory)),
         projects,
         panes,
         runnerVersion: runnerVersion(),

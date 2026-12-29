@@ -44,7 +44,7 @@ export type LaunchProjectView = {
   name: string;
   /** The project's own title, when it has one. */
   title?: string | null;
-  dir: string;
+  dir: string | null;
   agentPref: string | null;
   /** People use it at a public address. */
   live?: boolean;
@@ -76,6 +76,7 @@ export type LaunchOptions = {
   /** Nobody has started a session on this account yet. */
   firstSession?: boolean;
   recommended: LaunchRecommendation;
+  engineOrder?: readonly string[];
 };
 
 export type LaunchSnapshot = {
@@ -90,7 +91,7 @@ export type LaunchSnapshot = {
     sessions?: { sessions?: Array<{ tool: string }> } | null;
     newSessionHold?: LaneHold | null;
   } | null;
-  panes?: Array<{ agentCli?: string }> | null;
+  panes?: Array<{ agentCli?: string; waiting?: string | null }> | null;
 };
 
 function iso(value: Date | string | null | undefined): string | null {
@@ -149,6 +150,20 @@ export function buildLaunchMachine(input: {
     machineOnline: online,
     liveTools,
     timeZone: input.timeZone,
+  }).map((tool): LaunchToolView => {
+    const waiting = input.snapshot?.panes?.find(
+      (p) => p.agentCli === tool.id && (p.waiting === "sign_in" || p.waiting === "dialog"),
+    );
+    if (!online || !waiting) return tool;
+    return {
+      ...tool,
+      state: "needs_g",
+      startable: false,
+      reason:
+        waiting.waiting === "sign_in"
+          ? "Needs G: complete sign-in in the terminal."
+          : "Needs G: respond to the dialog in the terminal.",
+    };
   });
   const sessions = online ? [...(input.snapshot?.openTabs ?? [])] : [];
   const memAvailableMb =
@@ -268,7 +283,7 @@ export function projectOpenSessions(
   projects: ReadonlyArray<{
     name: string;
     title?: string | null;
-    dir: string;
+    dir: string | null;
     agentPref: string | null;
     live?: boolean;
     onlyOn?: LaunchMachineId | null;

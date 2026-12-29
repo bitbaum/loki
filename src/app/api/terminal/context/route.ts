@@ -45,7 +45,7 @@ export type TerminalTabContext = {
 /** A project the terminal can start an agent in, when nothing is running. */
 export type TerminalLaunchProject = {
   name: string;
-  dir: string;
+  dir: string | null;
   agentPref: string | null;
 };
 

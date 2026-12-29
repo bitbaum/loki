@@ -174,7 +174,7 @@ assert.equal(
     fromMachineName: "laptop",
     remembered: { excerpt: "Agent: x", excerptKind: "conversation" },
   });
-  assert.equal(stays, "", "in the same folder the machine tells it itself");
+  assert.match(stays, /Agent: x/, "the successor gets recent messages in the same folder too");
 }
 
 // ── Nobody set an order: the most of its limit left, and never a bill ───────

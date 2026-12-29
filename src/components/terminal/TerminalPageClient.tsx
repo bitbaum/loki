@@ -41,7 +41,8 @@ export function TerminalPageClient({ local }: { local: boolean }) {
     rawMachine && rawMachine.length <= 120 && /^[A-Za-z0-9._:-]+$/.test(rawMachine)
       ? rawMachine
       : null;
-  const initialTab = searchParams.get("project") ?? searchParams.get("tab");
+  const initialProject = searchParams.get("project");
+  const initialTab = initialProject ?? searchParams.get("tab");
   const runParam = searchParams.get("run");
   const initialRunId = runParam && isValidUuid(runParam) ? runParam : null;
   // `?view=` is read by useTerminalView; it is in the key so a Watch link to
@@ -61,6 +62,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           immersive={immersive}
           onToggleImmersive={toggleImmersive}
           initialSource={initialSource}
+          initialProject={initialProject}
           initialMachineId={initialMachineId}
           initialTab={initialTab}
           initialRunId={initialRunId}

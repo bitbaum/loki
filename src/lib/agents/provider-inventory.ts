@@ -65,6 +65,8 @@ export type ProviderInventoryEntry = {
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
   modelDefault?: string | null;
+  /** Epoch milliseconds from a CLI refusal observed on this runner. */
+  cooldownUntil?: number;
   /** When the model list was read on the machine (ISO). */
   modelsReadAt?: string | null;
   /** Its limits as the tool itself reports them. Absent when it reports none:
@@ -678,6 +680,9 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     )
     .slice(0, PROVIDERS.length)
     .map((e) => ({
+      ...(typeof e.cooldownUntil === "number" && Number.isFinite(e.cooldownUntil)
+        ? { cooldownUntil: e.cooldownUntil }
+        : {}),
       ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
       ...(planWord(e.plan) ? { plan: e.plan } : {}),
       ...(e.update ? { update: sanitizeToolUpdate(e.update) } : {}),

@@ -5,6 +5,7 @@
  * with its true state, models from the machine report, and the recommended
  * machine / tool / Auto. Nothing here is a hardcoded tool or model list.
  */
+import { launchProjects } from "@/lib/terminal/launch-projects";
 import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { jsonError } from "@/lib/api/route-helpers";
@@ -41,28 +42,28 @@ export async function GET(req: Request) {
   const preferredChannel = (parsed.success ? parsed.data.channel : undefined) ?? null;
   const activeProject = parsed.success ? (parsed.data.project ?? null) : null;
 
-  const [projects, { machines, snapshots }, ownerDefaults, sessions] = await Promise.all([
-    getUserProjects(userId).catch(() => []),
-    loadLaunchMachines(userId, { eachComputer: true }),
-    isFleetInfrastructureAllowed(userId).catch(() => false),
-    loadSessionIndex(userId).catch(() => []),
-  ]);
+  const [projects, { machines, snapshots, engineOrder }, ownerDefaults, sessions] =
+    await Promise.all([
+      getUserProjects(userId).catch(() => []),
+      loadLaunchMachines(userId, { eachComputer: true }),
+      isFleetInfrastructureAllowed(userId).catch(() => false),
+      loadSessionIndex(userId).catch(() => []),
+    ]);
 
-  const launchable = projects
-    .filter((p) => p.dirPath)
-    .map((p) => ({
-      name: p.name,
-      title: p.name,
-      dir: p.dirPath!,
-      agentPref: p.agentPref ?? null,
-      live: Boolean(p.liveUrl),
-      onlyOn: projectChannelLock(p),
-      computer: p.machinePref ?? null,
-    }));
+  const launchable = launchProjects(projects).map((p) => ({
+    name: p.name,
+    title: p.name,
+    dir: p.dirPath ?? null,
+    agentPref: p.agentPref ?? null,
+    live: Boolean(p.liveUrl),
+    onlyOn: projectChannelLock(p),
+    computer: p.machinePref ?? null,
+  }));
   const openTabs = machines.flatMap((m) => m.sessions);
   const projectViews = projectOpenSessions(launchable, openTabs);
   const recommended = recommendLaunch({
     machines,
+    engineOrder,
     projects: projectViews,
     activeProject,
     preferredChannel: preferredChannel as LaunchMachineId | null,
@@ -78,6 +79,7 @@ export async function GET(req: Request) {
       ),
       launchable.map((p) => p.name),
     ),
+    engineOrder,
     ownerDefaults,
     firstSession: sessions.length === 0 && openTabs.length === 0,
     recommended,

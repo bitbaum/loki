@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.109",
+    tag: "fleet-runner-v0.8.109",
+    date: "2026-12-29T15:00:00Z",
+    highlights: [
+      "Loki reads reset times from AI tool refusals and can continue a stopped session with the next available engine.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.108",
     tag: "fleet-runner-v0.8.108",
     date: "2026-12-29T08:36:00Z",

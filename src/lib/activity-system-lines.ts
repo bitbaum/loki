@@ -56,6 +56,8 @@ export type TakeOverFacts = {
   tool: string;
   /** The tool that had it, by name. */
   fromTool: string;
+  channel?: string | null;
+  until?: number | null;
   /** The machine it goes on on, by name. */
   machine: string | null;
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import { START_TASK_LIMIT } from "@/lib/terminal/start-task";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Plus, X } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
@@ -76,7 +77,9 @@ export function SessionComposer({
   offerFeedback = false,
   onOpenKeys,
   sendRequest = null,
+  start,
 }: {
+  start?: { model: string | null; blockedReason: string | null; onStarted: (tab: string) => void };
   /** Opens the key deck (terminal view); offered in the "+" sheet on phones. */
   onOpenKeys?: () => void;
   /** Words to SEND, chosen outside the box (a reply row under the answer).
@@ -117,7 +120,7 @@ export function SessionComposer({
   const [text, setTextState] = useState("");
   // Kept per session, so a reload or a look at another one loses nothing;
   // what was left overnight says so before it goes out (R37).
-  const draftKey = `session:${channel}:${tab}`;
+  const draftKey = `${start ? "start" : "session"}:${channel}:${tab}`;
   const age = useOldDraft(text, () => setText(""));
   function setText(next: string) {
     setTextState(next);
@@ -133,10 +136,16 @@ export function SessionComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
   // The same unsent words on every device this session is open on (R25).
-  useDraftSync(channel, tab, text, (next) => {
-    setTextState(next);
-    keepDraft(draftKey, next);
-  });
+  useDraftSync(
+    channel,
+    tab,
+    text,
+    (next) => {
+      setTextState(next);
+      keepDraft(draftKey, next);
+    },
+    !start,
+  );
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
@@ -220,6 +229,12 @@ export function SessionComposer({
 
   const deliver = async (message: string, attachments: Attachment[]): Promise<boolean> => {
     setError(null);
+    if (start && (start.blockedReason || message.trim().length > START_TASK_LIMIT)) {
+      setError(
+        start.blockedReason ?? `Use ${START_TASK_LIMIT} characters or fewer to start a session.`,
+      );
+      return false;
+    }
     try {
       const command = attachments.length === 0 ? commandIn(message, agent) : null;
       if (command) {
@@ -264,8 +279,18 @@ export function SessionComposer({
         channel,
         prompt: message,
         attachments,
+        ...(start ? { startAgent: agent, ...(start.model ? { model: start.model } : {}) } : {}),
       });
       if (!data) return false;
+      if (start) {
+        setText("");
+        const startedTab = data.sessionTab ?? data.tab;
+        if (typeof startedTab === "string") start.onStarted(startedTab);
+        else if (typeof data.openUrl === "string") {
+          const opened = new URL(data.openUrl, window.location.origin).searchParams.get("tab");
+          if (opened) start.onStarted(opened);
+        }
+      }
       setSent({
         kind: "queued",
         commandId: typeof data.commandId === "string" ? data.commandId : null,
@@ -458,6 +483,28 @@ export function SessionComposer({
             : live
               ? `Message ${agentLabel}…`
               : `Describe a task for ${projectLabel}…`
+        }
+        sendBlockedReason={
+          start?.blockedReason ??
+          (start && text.trim().length > START_TASK_LIMIT
+            ? `Use ${START_TASK_LIMIT} characters or fewer.`
+            : null)
+        }
+        footer={
+          start ? (
+            <div className="flex items-center justify-between gap-2">
+              {text ? (
+                <button type="button" className="ui-row-verb min-h-11" onClick={() => setText("")}>
+                  Clear draft
+                </button>
+              ) : (
+                <span />
+              )}
+              <span className="ui-micro-label">
+                {text.trim().length} / {START_TASK_LIMIT} characters
+              </span>
+            </div>
+          ) : undefined
         }
         ariaLabel={`Message ${agentLabel} in ${projectLabel}`}
         attachmentOnlyText={SCREENSHOT_ONLY}

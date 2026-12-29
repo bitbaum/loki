@@ -1,6 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { pickLaunchTool, sessionEngineOrder } from "@/lib/agents/launch-registry";
+import { projectBlockedOn } from "@/lib/agents/launch-recommend";
+import type { LaunchOptions } from "@/lib/agents/launch-options";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import { projectTitle } from "@/lib/project-display";
 import { SessionComposer } from "./SessionComposer";
@@ -22,8 +27,62 @@ export function TerminalStartBox({
   offline: boolean;
   /** Which project, and where it runs. */
   choices?: ReactNode;
-  onSent?: () => void;
+  onSent: (tab: string) => void;
 }) {
+  const [options, setOptions] = useState<LaunchOptions | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [engine, setEngine] = useState<string | null>(null);
+  const [model, setModel] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/terminal/launch-options?channel=${channel}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const data = (await response.json()) as LaunchOptions;
+        if (!controller.signal.aborted) {
+          setOptions(data);
+          setLoadError(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
+      }
+    };
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 15_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [channel]);
+
+  const machine = options?.machines.find((m) => m.id === channel);
+  const tools = machine?.tools ?? [];
+  const order = sessionEngineOrder(options?.engineOrder);
+  const ready = order.flatMap((id) =>
+    tools.filter((t) => t.id === id && t.startable && t.left !== 0),
+  );
+  const tool = tools.find((t) => t.id === (engine ?? pickLaunchTool(ready, null, order)));
+  const selectedModel =
+    model && tool?.models.includes(model) ? model : (tool?.modelDefault ?? null);
+  const unavailable = order.flatMap((id) =>
+    tools.filter((t) => t.id === id && (t.state === "out_of_limit" || t.state === "needs_g")),
+  );
+  const blockedReason = loadError
+    ? "The engines could not be read. Loki will check again."
+    : (machine?.disabledReason ??
+      (machine
+        ? projectBlockedOn(
+            options?.projects.find((p) => p.name === project.name),
+            machine,
+          )
+        : null) ??
+      (!tool?.startable || tool.left === 0
+        ? (tool?.reason ?? (options ? "No engine is ready on this machine." : "Reading engines…"))
+        : null));
   return (
     <section className="flex w-full min-w-0 flex-col gap-3">
       <div>
@@ -32,7 +91,7 @@ export function TerminalStartBox({
         </h2>
         <p className="mt-1 text-sm text-text-secondary">
           {offline
-            ? "Your task will wait until its computer is connected."
+            ? "Reconnect this computer to start a session."
             : "The session opens here when it starts."}
         </p>
       </div>
@@ -42,14 +101,66 @@ export function TerminalStartBox({
           project={project.name}
           channel={channel}
           live={false}
-          agent={project.agentPref}
-          onSent={onSent}
+          agent={tool?.id}
+          agentLabel={tool?.label}
+          start={{ model: selectedModel, blockedReason, onStarted: onSent }}
           onKey={async () => {
             throw new Error("No session is running yet. Send a task to start one.");
           }}
         />
       </div>
-      {choices && <div className="flex flex-wrap items-center gap-2">{choices}</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        {choices}
+        {ready.length > 0 && (
+          <ChoiceMenu
+            label="Engine"
+            value={tool?.id ?? ""}
+            options={ready.map((t) => ({ value: t.id, label: t.label, hint: t.reason }))}
+            onChange={(id) => {
+              setEngine(id);
+              setModel(null);
+            }}
+          />
+        )}
+        {tool && tool.models.length > 0 ? (
+          <ChoiceMenu
+            label="Model"
+            value={selectedModel ?? ""}
+            options={[
+              ...(!tool.modelDefault ? [{ value: "", label: "Engine default" }] : []),
+              ...[...new Set([...tool.models, ...(selectedModel ? [selectedModel] : [])])].map(
+                (id) => ({
+                  value: id,
+                  label: tool.modelNames?.[id] ?? id,
+                }),
+              ),
+            ]}
+            onChange={setModel}
+          />
+        ) : (
+          tool && <span className="ui-page-subtitle">{selectedModel ?? "Model not reported"}</span>
+        )}
+      </div>
+      {unavailable
+        .filter((t) => t.id !== tool?.id)
+        .map((t) => (
+          <p className="ui-page-subtitle" key={t.id}>
+            {t.label} · {t.reason}
+          </p>
+        ))}
+      {blockedReason && (
+        <p className="ui-page-subtitle" role="status">
+          {blockedReason}
+          {machine?.online && ready.length === 0 && (
+            <>
+              {" "}
+              <Link className="ui-link-subtle" href="/settings#agent">
+                Manage engines
+              </Link>
+            </>
+          )}
+        </p>
+      )}
     </section>
   );
 }

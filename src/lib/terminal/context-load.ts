@@ -2,6 +2,7 @@
  * Terminal context, loaded once for /api/terminal/context and
  * /api/terminal/status.
  */
+import { launchProjects } from "@/lib/terminal/launch-projects";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { listAgentRegistry } from "@/lib/agent-registry";
 import {
@@ -91,13 +92,16 @@ export async function loadTerminalContext(
     };
   });
 
-  const launchable: TerminalLaunchProject[] = projects
-    .filter((p) => p.dirPath)
-    .map((p) => ({ name: p.name, dir: p.dirPath!, agentPref: p.agentPref ?? null }));
+  const launchable: TerminalLaunchProject[] = launchProjects(projects).map((p) => ({
+    name: p.name,
+    dir: p.dirPath ?? null,
+    agentPref: p.agentPref ?? null,
+  }));
 
-  const startable = projects
-    .filter((p) => p.dirPath || p.gitUrl)
-    .map((p) => ({ name: p.name, agentPref: p.agentPref ?? null }));
+  const startable = launchProjects(projects).map((p) => ({
+    name: p.name,
+    agentPref: p.agentPref ?? null,
+  }));
 
   return { agents, tabs, launchable, startable };
 }

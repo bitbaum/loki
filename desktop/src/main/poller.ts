@@ -751,7 +751,7 @@ async function handleCommand(
             error = 'Waiting for the builder to admit this work.'
             break
           }
-          await takeOverSession({ tab, agent: agent as AgentOption, folder: takeOver, context: initialPrompt, model, effort, permission })
+          await takeOverSession({ tab, from: takeOverFrom!, agent: agent as AgentOption, folder: takeOver, context: initialPrompt, model, effort, permission })
           clearHandoffSentinel(tab)
           ok = true
           break

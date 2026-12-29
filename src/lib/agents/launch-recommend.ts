@@ -40,9 +40,12 @@ export function recommendLaunch(input: {
   projects: readonly LaunchProjectView[];
   activeProject: string | null | undefined;
   preferredChannel: LaunchMachineId | null | undefined;
+  engineOrder?: readonly string[];
 }): LaunchRecommendation {
   const project =
-    input.projects.find((p) => p.name === input.activeProject) ?? input.projects[0] ?? null;
+    input.projects.find((p) => p.name.toLowerCase() === input.activeProject?.toLowerCase()) ??
+    input.projects[0] ??
+    null;
   const open = input.machines.filter((m) => !m.disabledReason && !projectBlockedOn(project, m));
   // The most telling fact first; a fact that is equal for both decides nothing.
   const facts = (m: LaunchMachineView) => [
@@ -65,7 +68,7 @@ export function recommendLaunch(input: {
   return {
     machineId: best?.id ?? null,
     computer: best?.computer ?? null,
-    toolId: best ? pickLaunchTool(best.tools, project?.agentPref) : "",
+    toolId: best ? pickLaunchTool(best.tools, null, input.engineOrder) : "",
     model: "auto",
     effort: "auto",
     project: project?.name ?? "",
