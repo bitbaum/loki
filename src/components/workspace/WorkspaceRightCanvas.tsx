@@ -23,11 +23,12 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
-import type {
-  DesktopBrowserTabInfo,
-  DesktopElementPickResult,
-  DesktopLocalDevPort,
-  DomainPermission,
+import {
+  getLokiDesktop,
+  type DesktopBrowserTabInfo,
+  type DesktopElementPickResult,
+  type DesktopLocalDevPort,
+  type DomainPermission,
 } from "@/components/desktop/types";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { DiffTabPane, FilesTabPane } from "./WorkspaceLocalPanes";
@@ -91,7 +92,7 @@ export function WorkspaceRightCanvas({
   onElementPicked?: (pick: DesktopElementPickResult) => void;
 }) {
   const router = useRouter();
-  const hasNativeTabs = typeof window !== "undefined" && Boolean(window.fleetRunner?.browserTabs);
+  const hasNativeTabs = Boolean(getLokiDesktop()?.browserTabs);
   const terminalEnabled = Boolean(terminalSlot);
 
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
@@ -119,7 +120,7 @@ export function WorkspaceRightCanvas({
       : null;
 
   useEffect(() => {
-    const api = window.fleetRunner?.browserTabs;
+    const api = getLokiDesktop()?.browserTabs;
     if (!api) return;
     let alive = true;
     void api.list().then((snap) => {
@@ -158,7 +159,7 @@ export function WorkspaceRightCanvas({
       });
     });
 
-    const scan = window.fleetRunner?.scanLocalDevPorts;
+    const scan = getLokiDesktop()?.scanLocalDevPorts;
     if (scan) {
       void scan().then((ports) => {
         if (alive && Array.isArray(ports)) setLocalPorts(ports);
@@ -171,7 +172,7 @@ export function WorkspaceRightCanvas({
   }, []);
 
   useEffect(() => {
-    const api = window.fleetRunner?.browserTabs;
+    const api = getLokiDesktop()?.browserTabs;
     if (!api) return;
     const isNativeBrowser = activeTab?.kind === "browser-native";
     const showNative = isNativeBrowser && !overlayPaused && !permMenuOpen;
@@ -201,7 +202,7 @@ export function WorkspaceRightCanvas({
     };
   }, [activeTab, overlayPaused, permMenuOpen]);
 
-  useEffect(() => () => void window.fleetRunner?.browserTabs?.setVisible(false), []);
+  useEffect(() => () => void getLokiDesktop()?.browserTabs?.setVisible(false), []);
 
   const openNewTab = useCallback(() => {
     const id = `new-${Date.now()}`;
@@ -211,7 +212,7 @@ export function WorkspaceRightCanvas({
   }, []);
 
   const openUrlTab = useCallback(async (url: string) => {
-    const api = window.fleetRunner?.browserTabs;
+    const api = getLokiDesktop()?.browserTabs;
     if (api) {
       const created = await api.create(url, true);
       if (created) {
@@ -268,7 +269,7 @@ export function WorkspaceRightCanvas({
   const closeTab = useCallback(
     (tab: WorkspaceTab) => {
       if (tab.kind === "browser-native") {
-        void window.fleetRunner?.browserTabs?.close(tab.desktopTabId);
+        void getLokiDesktop()?.browserTabs?.close(tab.desktopTabId);
       }
       setTabs((prev) => {
         const next = prev.filter((t) => t.id !== tab.id);
@@ -289,7 +290,7 @@ export function WorkspaceRightCanvas({
   );
 
   useEffect(() => {
-    const sub = window.fleetRunner?.onDesktopCommand;
+    const sub = getLokiDesktop()?.onDesktopCommand;
     if (!sub) return;
     return sub((cmd) => {
       if (cmd === "new-tab") openNewTab();
@@ -305,7 +306,7 @@ export function WorkspaceRightCanvas({
 
   const handlePickElement = async () => {
     if (!activeDesktopTab || picking) return;
-    const api = window.fleetRunner?.browserTabs;
+    const api = getLokiDesktop()?.browserTabs;
     if (!api) return;
     setPicking(true);
     try {
@@ -397,11 +398,11 @@ export function WorkspaceRightCanvas({
           </button>
         </div>
 
-        {activeDesktopTab && window.fleetRunner?.openWorkbenchWindow && (
+        {activeDesktopTab && getLokiDesktop()?.openWorkbenchWindow && (
           <button
             type="button"
             onClick={() =>
-              void window.fleetRunner?.openWorkbenchWindow?.(activeDesktopTab.url, "other-screen")
+              void getLokiDesktop()?.openWorkbenchWindow?.(activeDesktopTab.url, "other-screen")
             }
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-overlay hover:text-text-primary"
             title="Pop out to another monitor"
@@ -655,7 +656,7 @@ function NativeBrowserToolbar({
   const [address, setAddress] = useState(tab.url);
 
   const setPermission = async (perm: DomainPermission) => {
-    await window.fleetRunner?.browserPermissions?.set(tab.url, perm);
+    await getLokiDesktop()?.browserPermissions?.set(tab.url, perm);
     setPermMenuOpen(false);
   };
 
@@ -664,7 +665,7 @@ function NativeBrowserToolbar({
       <button
         type="button"
         disabled={!tab.canGoBack}
-        onClick={() => void window.fleetRunner?.browserTabs?.goBack(tab.id)}
+        onClick={() => void getLokiDesktop()?.browserTabs?.goBack(tab.id)}
         className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay disabled:opacity-30"
         aria-label="Back"
       >
@@ -673,7 +674,7 @@ function NativeBrowserToolbar({
       <button
         type="button"
         disabled={!tab.canGoForward}
-        onClick={() => void window.fleetRunner?.browserTabs?.goForward(tab.id)}
+        onClick={() => void getLokiDesktop()?.browserTabs?.goForward(tab.id)}
         className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay disabled:opacity-30"
         aria-label="Forward"
       >
@@ -681,7 +682,7 @@ function NativeBrowserToolbar({
       </button>
       <button
         type="button"
-        onClick={() => void window.fleetRunner?.browserTabs?.reload(tab.id)}
+        onClick={() => void getLokiDesktop()?.browserTabs?.reload(tab.id)}
         className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay"
         aria-label="Reload"
       >
@@ -692,7 +693,7 @@ function NativeBrowserToolbar({
         className="min-w-0 flex-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void window.fleetRunner?.browserTabs?.navigate(tab.id, address);
+          void getLokiDesktop()?.browserTabs?.navigate(tab.id, address);
         }}
       >
         <input
@@ -733,7 +734,7 @@ function NativeBrowserToolbar({
 
       <button
         type="button"
-        onClick={() => void window.fleetRunner?.browserTabs?.toggleDevTools(tab.id)}
+        onClick={() => void getLokiDesktop()?.browserTabs?.toggleDevTools(tab.id)}
         title="Toggle DevTools"
         aria-label="Toggle DevTools"
         className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-surface-overlay"

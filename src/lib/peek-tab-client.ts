@@ -1,5 +1,7 @@
 "use client";
 
+import { getLokiDesktop } from "@/components/desktop/types";
+
 /**
  * One capture of an agent session's screen, from the browser.
  *
@@ -17,7 +19,7 @@ export async function peekTabOnce(
   /** The builder that holds it, when known: two machines can use one name. */
   channel?: "cloud" | "local",
 ): Promise<string | null> {
-  const bridge = typeof window !== "undefined" ? window.fleetRunner : undefined;
+  const bridge = getLokiDesktop();
   if (typeof bridge?.peekTab === "function") {
     const result = await bridge.peekTab(tab);
     if (!result.ok) throw new Error(result.error || "Peek failed");

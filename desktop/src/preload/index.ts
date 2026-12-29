@@ -13,10 +13,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 // getCurrentState/probeCloud/switchToCloud — those were used only by the
 // bundled renderer (now removed). The surviving methods are all consumed
 // by the web shell.
-contextBridge.exposeInMainWorld('fleetRunner', {
-  // Token persistence — FleetRunnerAutoMint reads/writes this so the
-  // signed-in browser session can hand a freshly-minted ck_* down to
-  // the local poller + pusher without copy-paste.
+const desktopBridge = {
+  // Token persistence — auto-mint reads/writes this so the signed-in browser
+  // session can hand a freshly-minted ck_* down to the local poller + pusher
+  // without copy-paste.
   saveToken: (token: string) => ipcRenderer.invoke('save-token', token),
   loadToken: () => ipcRenderer.invoke('load-token'),
   clearToken: () => ipcRenderer.invoke('clear-token'),
@@ -139,4 +139,9 @@ contextBridge.exposeInMainWorld('fleetRunner', {
     ipcRenderer.on('desktop-command', handler)
     return () => ipcRenderer.removeListener('desktop-command', handler)
   },
-})
+}
+
+// Canonical bridge name for Loki Desktop (`window.lokiDesktop`). Keep
+// `window.fleetRunner` as a compatibility alias while older pages migrate.
+contextBridge.exposeInMainWorld('lokiDesktop', desktopBridge)
+contextBridge.exposeInMainWorld('fleetRunner', desktopBridge)

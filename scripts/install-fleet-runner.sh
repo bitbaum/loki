@@ -85,8 +85,8 @@ WORK_DIR=""
 cleanup() { [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"; return 0; }
 trap cleanup EXIT
 
-log() { echo "[fleet-runner] $*"; }
-die() { echo "[fleet-runner] ERROR: $*" >&2; exit 1; }
+log() { echo "[loki-desktop] $*"; }
+die() { echo "[loki-desktop] ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1"; }
 
 # ── Release lookup ────────────────────────────────────────────────────────────

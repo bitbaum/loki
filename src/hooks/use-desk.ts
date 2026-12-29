@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import "@/components/desktop/types"; // declares window.fleetRunner
+import { getLokiDesktop } from "@/components/desktop/types";
 import { postJson, putJson } from "@/lib/api/fetch";
 import { withLocalNames } from "@/components/desk/move-names";
 import type { BuilderChannel } from "@/lib/event-stream-types";
@@ -76,7 +76,7 @@ function self() {
       id: deskDeviceId(),
       ...deviceFrom(navigator.userAgent, {
         touchPoints: navigator.maxTouchPoints,
-        desktopApp: Boolean(window.fleetRunner),
+        desktopApp: Boolean(getLokiDesktop()),
       }),
       ...(push === undefined ? {} : { push }),
     },

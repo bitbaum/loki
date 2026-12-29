@@ -6,10 +6,7 @@ import { DetailSheet, SheetAction, SheetActions } from "@/components/ui/detail-s
 import { postJson, deleteJson } from "@/lib/api/fetch";
 import { APP_URL } from "@/config/brand";
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
-// Window.fleetRunner type lives in src/components/desktop/types.ts (the
-// canonical SSOT for the IPC bridge). Importing the side-effects of that
-// module pulls in the declare-global so we can use window.fleetRunner here.
-import "@/components/desktop/types";
+import { getLokiDesktop } from "@/components/desktop/types";
 import { useInsideFleetRunner } from "@/hooks/use-inside-fleet-runner";
 import { formatViewerDate } from "@/lib/dates";
 
@@ -75,11 +72,12 @@ export function AgentTokenSettings() {
       // If we're inside Loki Desktop, hand the new token straight to the
       // desktop runner over IPC. The user gets paired in one click instead
       // of the 3-step "copy → close → paste" deep-link dance.
-      // Every method on FleetRunnerBridge is typed optional (older shipped
+      // Every method on LokiDesktopBridge is typed optional (older shipped
       // desktop builds may lack newer methods), so check before invoking.
-      if (typeof window !== "undefined" && window.fleetRunner?.saveToken) {
+      const desktop = getLokiDesktop();
+      if (desktop?.saveToken) {
         try {
-          const saveRes = await window.fleetRunner.saveToken(data.token);
+          const saveRes = await desktop.saveToken(data.token);
           if (saveRes?.ok) {
             setAutoPaired({ tokenId: data.id });
           } else {
@@ -216,7 +214,7 @@ export function AgentTokenSettings() {
                 type="button"
                 onClick={async () => {
                   if (!revealed) return;
-                  const save = window.fleetRunner?.saveToken;
+                  const save = getLokiDesktop()?.saveToken;
                   if (!save) {
                     setAutoPairError(
                       "This version of Loki Desktop is too old for that. Update it.",

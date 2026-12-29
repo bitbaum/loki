@@ -7,6 +7,7 @@ import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
 import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
 import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
+import { getLokiDesktop } from "@/components/desktop/types";
 import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
 import type { TerminalTransport } from "./terminal-transport";
 import { TerminalView } from "./TerminalView";
@@ -78,8 +79,7 @@ export function TerminalWideShell({
   const canMirror = monitor.mirror && monitor.transport !== null;
   const overlayPaused = useDesktopOverlayOpen();
   // On Loki Desktop we always have native WebContentsView tabs even without cloud browser.
-  const hasNativeDesktop =
-    typeof window !== "undefined" && Boolean(window.fleetRunner?.browserTabs);
+  const hasNativeDesktop = Boolean(getLokiDesktop()?.browserTabs);
   const cloud = sidebar.status.cloud;
   const browserHere = hasNativeDesktop || cloud === "online" || cloud === "offline";
   // The pane opens on what the session is. The browser is one press away: it
@@ -104,7 +104,7 @@ export function TerminalWideShell({
   };
 
   useEffect(() => {
-    const sub = window.fleetRunner?.onDesktopCommand;
+    const sub = getLokiDesktop()?.onDesktopCommand;
     if (!sub) return;
     return sub((cmd) => {
       if (cmd === "toggle-browser-pane") setOpen((v) => !v);

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpCircle, Copy, Check, RefreshCw, X } from "lucide-react";
 import { useClipboard } from "@/hooks/use-clipboard";
-import type { UpdateState } from "./types";
+import { getLokiDesktop, type UpdateState } from "./types";
 
 /**
  * "A new Loki Desktop is ready", on every page inside the app, with one button
@@ -28,7 +28,7 @@ export function UpdateBanner() {
   });
 
   useEffect(() => {
-    const bridge = window.fleetRunner;
+    const bridge = getLokiDesktop();
     if (
       typeof bridge?.getUpdateState !== "function" ||
       typeof bridge?.onUpdateState !== "function"
@@ -63,10 +63,11 @@ export function UpdateBanner() {
   }
 
   async function onInstall() {
-    if (typeof window.fleetRunner?.quitAndInstall !== "function") return;
+    const bridge = getLokiDesktop();
+    if (typeof bridge?.quitAndInstall !== "function") return;
     setInstalling(true);
     // Installed: the app closes and opens again. Still here: it did not go in.
-    const done = await window.fleetRunner.quitAndInstall().catch(() => false);
+    const done = await bridge.quitAndInstall().catch(() => false);
     if (!done) setInstalling(false);
   }
 
@@ -152,8 +153,8 @@ export function UpdateBanner() {
 }
 
 /** Quote a path for the user's shell if it contains spaces. dpkg + bash
- *  treat `/opt/Loki Desktop/file.deb` as 'opt/Fleet' + 'Runner/file.deb'
- *  without quotes. Single-quote escape is safest for paste-into-terminal. */
+ *  split `/opt/Loki Desktop/file.deb` on whitespace without quotes.
+ *  Single-quote escape is safest for paste-into-terminal. */
 function quoteIfNeeded(path: string): string {
   if (!/\s/.test(path)) return path;
   return `'${path.replace(/'/g, `'\\''`)}'`;

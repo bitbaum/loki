@@ -16,6 +16,7 @@ import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-
 import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import type { CapacitySnapshot } from "@/lib/capacity/schema";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
+import { sanitizeSecurityPosture, type MachineSecurityPosture } from "@/lib/machines/security";
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import {
   sanitizeBattery,
@@ -87,6 +88,12 @@ export type TopProcess = {
   name: string;
   cpuPct: number;
   memMb: number;
+};
+
+export type OsUpdate = {
+  ready: true;
+  builtAt?: string;
+  changeCount?: number;
 };
 
 export type MachineInfo = {
@@ -183,6 +190,10 @@ export type MachineInfo = {
   topProcesses?: TopProcess[];
   /** Runner role: "server" for an always-on user server, "desktop" otherwise. */
   role?: "server" | "desktop";
+  /** Pending OS update (e.g. Tlonix `/var/lib/tlonix/update/pending.json`). */
+  osUpdate?: OsUpdate;
+  /** Security posture checks measured locally without root or secrets. */
+  security?: MachineSecurityPosture;
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -264,6 +275,22 @@ function pair<A extends string, B extends string>(
 ): Partial<Record<A | B, number>> {
   if (total === null || free === null) return {};
   return { [totalKey]: total, [freeKey]: Math.min(free, total) } as Partial<Record<A | B, number>>;
+}
+
+function sanitizeOsUpdate(raw: unknown): OsUpdate | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.ready !== true) return undefined;
+  const builtAt =
+    typeof r.builtAt === "string" && Number.isFinite(Date.parse(r.builtAt))
+      ? r.builtAt.slice(0, 40)
+      : undefined;
+  const changeCount = num(r.changeCount, 10_000) ?? undefined;
+  return {
+    ready: true,
+    ...(builtAt ? { builtAt } : {}),
+    ...(changeCount !== undefined ? { changeCount } : {}),
+  };
 }
 
 /** What a runner sent, kept only where it is well-formed; null when unusable. */
@@ -385,6 +412,10 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
         }
       : {}),
     ...(r.role === "server" || r.role === "desktop" ? { role: r.role } : {}),
+    ...(sanitizeOsUpdate(r.osUpdate) ? { osUpdate: sanitizeOsUpdate(r.osUpdate) } : {}),
+    ...(sanitizeSecurityPosture(r.security)
+      ? { security: sanitizeSecurityPosture(r.security) }
+      : {}),
   };
 }
 

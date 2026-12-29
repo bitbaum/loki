@@ -394,6 +394,64 @@ assert.deepEqual(runsEndedByRestart([{ ...run, computer: null }], boot), ["r1"])
   // Loki Cloud's readings are its owner's: another account is told none.
   const guest = aboutMachine(cloud, now, false);
   assert.deepEqual([guest.groups, guest.battery, guest.canRemove], [[], null, false]);
+  // Tlonix pending update + headless agent (no Loki Desktop installed) + security posture.
+  const infoWithUpdate = sanitizeMachineInfo({
+    hostname: "tlonix-5420",
+    platform: "linux",
+    cpus: 8,
+    load1: 0.4,
+    memTotalMb: 16000,
+    memAvailableMb: 9000,
+    gpus: [],
+    profile: p5420,
+    osUpdate: { ready: true, builtAt: "2026-12-29T10:00:00Z", changeCount: 12 },
+    security: {
+      readAt: now,
+      diskEncrypted: true,
+      firewall: "on",
+      agentSafety: "protected",
+      sshPasswordAuth: "off",
+    },
+  });
+  assert.deepEqual(infoWithUpdate?.osUpdate, {
+    ready: true,
+    builtAt: "2026-12-29T10:00:00Z",
+    changeCount: 12,
+  });
+  assert.deepEqual(infoWithUpdate?.security, {
+    readAt: now,
+    diskEncrypted: true,
+    firewall: "on",
+    agentSafety: "protected",
+    sshPasswordAuth: "off",
+  });
+  const badUpdate = sanitizeMachineInfo({
+    hostname: "tlonix-5420",
+    platform: "linux",
+    cpus: 8,
+    load1: 0.4,
+    memTotalMb: 16000,
+    memAvailableMb: 9000,
+    gpus: [],
+    osUpdate: { ready: false },
+    security: { readAt: now, firewall: "bogus" },
+  });
+  assert.equal(badUpdate?.osUpdate, undefined);
+  assert.equal(badUpdate?.security, undefined);
+  const tlonixAgent = aboutMachine(
+    { ...l5420, runnerVersion: "box-0.8.107", info: infoWithUpdate },
+    now,
+    true,
+  );
+  assert.equal(tlonixAgent.desktop, null, "headless agent is not Loki Desktop");
+  assert.equal(tlonixAgent.osName, "Tlonix 26.11");
+  assert.deepEqual(tlonixAgent.osUpdate, {
+    ready: true,
+    builtAt: "2026-12-29T10:00:00Z",
+    changeCount: 12,
+  });
+  assert.equal(tlonixAgent.security?.warnCount, 1, "only the pending Tlonix OS update warns");
+  assert.equal(tlonixAgent.security?.goodCount, 4, "disk, firewall, agent safety, ssh all good");
 }
 
 /** A laptop that joined with a code reports like a server and is a laptop. */

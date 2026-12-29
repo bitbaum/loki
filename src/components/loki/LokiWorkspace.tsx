@@ -19,6 +19,7 @@ import { TurnError } from "./TurnError";
 import { clearLokiDraft, lokiDraftKey } from "@/lib/loki/draft";
 import { rememberFleetProject } from "@/lib/fleet-context";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
+import { getLokiDesktop } from "@/components/desktop/types";
 import { useBuilderPresence } from "@/hooks/use-builder-presence";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { ThreadRail } from "./ThreadRail";
@@ -863,7 +864,7 @@ function useLokiRightCanvasState() {
     (raw) => raw === "1",
   );
   useEffect(() => {
-    const unsub = window.fleetRunner?.onDesktopCommand?.((cmd) => {
+    const unsub = getLokiDesktop()?.onDesktopCommand?.((cmd) => {
       if (cmd === "toggle-browser-pane" || cmd === "new-tab") setOpen(true);
     });
     return () => unsub?.();

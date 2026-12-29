@@ -47,6 +47,20 @@ export function MachineNow({
       {!machine.online && <p className="text-sm text-text-secondary">{C.offNow}</p>}
       <MachineCare care={machine.care} machine={machine} />
       <UpdateMachine machine={machine} />
+      {machine.about.osUpdate?.ready && (
+        <div className="ui-mrow gap-1 p-4" role="status">
+          <p className="font-medium text-text-primary">
+            {machine.about.osName ?? "Tlonix"} update is ready
+          </p>
+          <p className="text-sm text-text-secondary">
+            Restart {machine.name} or run <code>tlonix update</code> to switch to the newer build
+            {machine.about.osUpdate.changeCount > 0
+              ? ` (${machine.about.osUpdate.changeCount} package updates)`
+              : ""}
+            .
+          </p>
+        </div>
+      )}
       <div className="ui-mrow gap-4 p-4 sm:flex-row">
         <ComputeMeter
           label="Disk"

@@ -2,11 +2,12 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { AuthCard } from "@/components/auth/AuthShell";
+import { getLokiDesktop } from "@/components/desktop/types";
 import { MACHINES_COPY } from "@/config/machines";
 
 const C = MACHINES_COPY.add.window;
 const never = () => () => {};
-const canAsk = () => typeof window.fleetRunner?.connectInBrowser === "function";
+const canAsk = () => typeof getLokiDesktop()?.connectInBrowser === "function";
 
 /**
  * Signing in inside Loki Desktop: the browser, where this person is signed in
@@ -23,7 +24,7 @@ export function DesktopSignIn({ children }: { children: ReactNode }) {
   const ask = async () => {
     setAsking(true);
     setError(null);
-    const answer = await window.fleetRunner?.connectInBrowser?.().catch(() => null);
+    const answer = await getLokiDesktop()?.connectInBrowser?.().catch(() => null);
     // Added: Loki Desktop opens the signed-in page itself. Asked again: the
     // newer ask answers.
     if (answer?.ok || answer?.error === "again") return;

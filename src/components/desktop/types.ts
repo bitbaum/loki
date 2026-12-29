@@ -213,8 +213,21 @@ export type UpdateState = {
   error?: string;
 };
 
+/** Canonical bridge type exposed by Loki Desktop (`window.lokiDesktop`). */
+export type LokiDesktopBridge = FleetRunnerBridge & {
+  getMachineIdentity: () => Promise<{ machineId: string; hostname: string }>;
+};
+
+/** Read the Loki Desktop preload bridge (supports both canonical and legacy aliases). */
+export function getLokiDesktop(): Partial<LokiDesktopBridge> | undefined {
+  if (typeof window === "undefined") return undefined;
+  return window.lokiDesktop ?? window.fleetRunner;
+}
+
 declare global {
   interface Window {
+    lokiDesktop?: Partial<LokiDesktopBridge>;
+    /** @deprecated Compatibility alias for older Loki Desktop builds. */
     fleetRunner?: Partial<FleetRunnerBridge>;
   }
 }

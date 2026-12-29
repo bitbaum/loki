@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
-import type { FleetRunnerBridge } from "./types";
+import { getLokiDesktop, type LokiDesktopBridge } from "./types";
 
 /**
- * When the Loki web app is rendered inside Loki Desktop desktop
- * shell (web-shell mode), the user shouldn't have to copy/paste an agent
- * token from Settings — the app already knows who they are (NextAuth cookie
- * is the same), and the local runtime already has IPC for storing a token.
+ * When the Loki web app is rendered inside Loki Desktop (web-shell mode),
+ * the user shouldn't have to copy/paste an agent token from Settings — the app
+ * already knows who they are (NextAuth cookie is the same), and the local
+ * runtime already has IPC for storing a token.
  *
  * This effect closes that loop silently:
- *   1. Detect `window.fleetRunner` (only present inside Electron).
+ *   1. Detect `window.lokiDesktop` (with legacy alias fallback, only present inside Electron).
  *   2. Ask the main process if a token is already saved — bail if yes.
  *   3. POST /api/agent-tokens with browser-session auth (cookies travel
  *      with the request because we're on the same origin as the API).
- *   4. Persist the returned ck_… string via `fleetRunner.saveToken`,
+ *   4. Persist the returned ck_… string via `lokiDesktop.saveToken`,
  *      which auto-restarts the main-process poller and the next web
  *      dispatch lands in a terminal Loki Desktop owns with no further setup.
  *
@@ -25,8 +25,8 @@ import type { FleetRunnerBridge } from "./types";
 import { AUTO_MINT_SESSION_FLAG as SESSION_FLAG } from "@/config/brand-storage";
 
 function hasAutoMintBridge(
-  b: Window["fleetRunner"],
-): b is Pick<FleetRunnerBridge, "loadToken" | "saveToken"> {
+  b: Partial<LokiDesktopBridge> | undefined,
+): b is Pick<LokiDesktopBridge, "loadToken" | "saveToken"> {
   return typeof b?.loadToken === "function" && typeof b?.saveToken === "function";
 }
 
@@ -35,7 +35,7 @@ export function FleetRunnerAutoMint() {
     let cancelled = false;
 
     async function maybeMint() {
-      const bridge = window.fleetRunner;
+      const bridge = getLokiDesktop();
       if (!hasAutoMintBridge(bridge)) return;
 
       // Within a single tab/window, run at most once per session — the auto-
@@ -72,9 +72,9 @@ export function FleetRunnerAutoMint() {
         const body = (await res.json()) as { token?: string };
         if (cancelled || !body.token) return;
         await bridge.saveToken(body.token);
-        console.info("[fleet-runner] auto-mint complete; main-process poller restarted");
+        console.info("[loki-desktop] auto-mint complete; main-process poller restarted");
       } catch (err) {
-        console.warn("[fleet-runner] auto-mint failed:", (err as Error).message);
+        console.warn("[loki-desktop] auto-mint failed:", (err as Error).message);
       }
     }
 

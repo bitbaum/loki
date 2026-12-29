@@ -1285,6 +1285,14 @@ app.on('before-quit', () => {
   try { stopCalendarDrain() } catch { /* ignore */ }
 })
 
+// Graceful exit on systemd SIGTERM / Ctrl+C so Electron runs before-quit cleanly
+// instead of aborting with SIGTRAP when the user service stops or restarts.
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(sig, () => {
+    try { app.quit() } catch { process.exit(0) }
+  })
+}
+
 function createTray() {
   // Tray icon: the Loki control-window mark, pre-rendered to PNG by
   // desktop/scripts/generate-tray-icon.mjs (kept visually identical to

@@ -21,6 +21,19 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
   // The reading alone: what to do about it is on the machine's page.
   const care = machine.care[0]?.text.split(" · ")[0]?.replace(/\.$/, "");
   const improve = about.improve?.state === "short" ? about.improve.headline : null;
+  const desktop = about.desktop;
+  const osUpdateReady = Boolean(about.osUpdate?.ready);
+  const versionLine =
+    about.look === "cloud"
+      ? null
+      : desktop
+        ? desktop.behind
+          ? `Loki Desktop ${desktop.version} · Update to ${desktop.latest}`
+          : `Loki Desktop ${desktop.version}`
+        : !machine.server
+          ? "Loki Desktop not installed"
+          : null;
+  const osLine = osUpdateReady ? `${about.osName ?? "Tlonix"} update ready` : null;
   return (
     <section className="ui-mtile" aria-label={machine.name}>
       <div className="flex items-center gap-4">
@@ -33,6 +46,17 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
             {here && <span className="ui-tag">You are here</span>}
           </span>
           <MachineState m={machine} />
+          {(versionLine || osLine) && (
+            <span
+              className={
+                desktop?.behind || osUpdateReady
+                  ? "text-xs text-status-warning"
+                  : "text-xs text-text-tertiary"
+              }
+            >
+              {[versionLine, osLine].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
       </div>
