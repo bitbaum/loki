@@ -15,11 +15,15 @@ export function ShareThisScreen() {
   const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const sessionRef = useRef<string | null>(null);
+  const beatRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const onHide = () => stop();
+    window.addEventListener("pagehide", onHide);
     return () => {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      pcRef.current?.close();
+      window.removeEventListener("pagehide", onHide);
+      stop();
     };
   }, []);
 
@@ -58,9 +62,24 @@ export function ShareThisScreen() {
       return;
     }
     const id = body.session.id;
+    sessionRef.current = id;
     setSessionId(id);
     setWatchUrl(`${window.location.origin}/compute/watch/${id}`);
     setStatus("Sharing. Keep this tab open.");
+    const beat = () => {
+      const live = sessionRef.current;
+      if (!live) return;
+      void fetch(`/api/remote/sessions/${live}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ beat: true, role: "host" }),
+      }).then((res) => {
+        if (!res.ok) stop();
+      });
+    };
+    beat();
+    if (beatRef.current) window.clearInterval(beatRef.current);
+    beatRef.current = window.setInterval(beat, 15_000);
 
     const pc = new RTCPeerConnection({ iceServers: body.iceServers ?? [] });
     pcRef.current = pc;
@@ -90,11 +109,16 @@ export function ShareThisScreen() {
   function stop() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     pcRef.current?.close();
-    if (sessionId)
-      void fetch(`/api/remote/sessions/${sessionId}`, {
+    if (beatRef.current) window.clearInterval(beatRef.current);
+    beatRef.current = null;
+    const id = sessionRef.current;
+    sessionRef.current = null;
+    if (id)
+      void fetch(`/api/remote/sessions/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stop: true }),
+        keepalive: true,
       });
     setSessionId(null);
     setWatchUrl(null);

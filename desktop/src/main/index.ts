@@ -448,8 +448,20 @@ function showMainWindow(path?: string): void {
   }
 }
 
+/** True when Tlonix or another install already runs the agent for this user. */
+function otherAgentRunning(): boolean {
+  try {
+    execFileSync('systemctl', ['--user', 'is-active', '--quiet', 'loki-agent.service'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Started by the login service: no window until a person opens it. */
 const START_IN_BACKGROUND = process.argv.includes('--background')
+/** Screen and input only. The agent is already running (tlonix.loki). */
+const SCREEN_HELPER = process.argv.includes('--screen-helper')
 /** A person asked for the window (launcher, tray, link) since start. */
 let openedByPerson = false
 
@@ -790,6 +802,8 @@ function createWindow(): void {
     if (!answer.ok) return answer
     const saved = saveToken(answer.token)
     if (!saved.ok) return { ok: false, error: 'This computer could not keep its sign-in. Is its disk full?' }
+    const { rememberPairedIdentity } = await import('./machine-id')
+    rememberPairedIdentity(answer.machineId, answer.machineKey)
     startWithToken()
     // The page that said yes told them so; the tray menu switches it off.
     setStartAtLogin(true)
@@ -1089,6 +1103,11 @@ if (!gotLock) {
 }
 
 app.whenReady().then(async () => {
+  if (SCREEN_HELPER) {
+    const { startScreenHelper } = await import('./screen-helper')
+    startScreenHelper()
+    return
+  }
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.loki.fleet-runner')
 
@@ -1208,7 +1227,13 @@ app.whenReady().then(async () => {
   }
   // A session that crashes here comes back by itself, as on the cloud builder.
   startSessionHeal(() => void pushNow())
-  startPoller()
+  if (otherAgentRunning()) {
+    console.error(
+      'Loki is already running on this computer as loki-agent. This window will not start a second agent. Use the screen helper for Control.',
+    )
+  } else {
+    startPoller()
+  }
   // Typed-prompt capture: ensure the Claude UserPromptSubmit hook is installed
   // so prompts typed directly into a Claude tab (not dispatched through the
   // platform) still appear in Activity. Idempotent; no-op until a token exists.
@@ -1218,7 +1243,7 @@ app.whenReady().then(async () => {
   // poller (commands cloud → local) but no pusher (state local → cloud),
   // so /control showed "Local daemon offline" even when dispatch was
   // working. See pusher.ts for the why.
-  startPusher()
+  if (!otherAgentRunning()) startPusher()
   startPromptReporter()
   // Work of guests the owner let in, sealed off from this computer's files.
   startGuestWork(() => powerMonitor.getSystemIdleTime())

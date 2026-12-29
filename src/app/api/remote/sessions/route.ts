@@ -12,14 +12,14 @@ import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { authorizeViewerForMachine, personActor } from "@/lib/remote-auth";
 import {
   iceServersFromEnv,
-  REMOTE_DESKTOP_MIN_VERSION,
   REMOTE_HOST_KINDS,
   REMOTE_PERMISSIONS,
 } from "@/lib/remote-session";
 import { createRemoteSession, listRemoteSessions } from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getOwnMachine } from "@/db/queries/machines";
-import { runnerHas } from "@/lib/runner-version";
+import { liveSessionCount, REMOTE_SESSION_CAP } from "@/lib/remote-session-bus";
+import { controlOffer } from "@/lib/remote-capability";
 
 export const dynamic = "force-dynamic";
 
@@ -53,11 +53,14 @@ export async function POST(req: NextRequest) {
   if (body.hostKind === "desktop") {
     const row = await getOwnMachine(auth.userId, machineId);
     if (!row) return jsonError("That computer is not on this account.", 403);
-    if (row.profile?.form === "server")
-      return jsonError("This machine has no screen to share.", 409);
-    if (!runnerHas(row.runnerVersion, REMOTE_DESKTOP_MIN_VERSION))
-      return jsonError("Update Loki Desktop", 409);
+    const offer = controlOffer({ version: row.runnerVersion, screen: row.info?.screen });
+    if (offer === "none") return jsonError("This machine has no screen to share.", 409);
+    if (offer === "update") return jsonError("Update Loki Desktop", 409);
+    if (!row.hostKeyHash)
+      return jsonError("Add this computer again so Loki can tell it from another sign-in.", 409);
   }
+  if (liveSessionCount(auth.userId) >= REMOTE_SESSION_CAP)
+    return jsonError("Too many live sessions. Stop one and try again.", 429);
   const session = createRemoteSession({
     id: randomUUID(),
     ownerUserId: auth.userId,

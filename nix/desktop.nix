@@ -32,7 +32,6 @@
   cairo,
   alsa-lib,
   libxshmfence,
-  python3,
   xdotool,
 }:
 
@@ -151,9 +150,11 @@ stdenv.mkDerivation (finalAttrs: {
           $out/share/icons/hicolor/''${size}x''${size}/apps/loki-desktop.png
       fi
     done
-    makeWrapper $out/lib/loki-desktop/electron \
+    # Electron treats a binary named `electron` as unpackaged, so DevTools open.
+    mv $out/lib/loki-desktop/electron $out/lib/loki-desktop/loki-desktop
+    makeWrapper $out/lib/loki-desktop/loki-desktop \
       $out/bin/loki-desktop \
-      --set NODE_ENV production \
+      --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
       --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool ]} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     runHook postInstall

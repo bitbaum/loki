@@ -122,15 +122,17 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
         }
       });
     })();
-    const beat = window.setInterval(() => {
+    const beatOnce = () => {
       const id = sessionRef.current;
       if (!id) return;
       void fetch(`/api/remote/sessions/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ beat: true }),
+        body: JSON.stringify({ beat: true, role: "viewer" }),
       });
-    }, 15_000);
+    };
+    beatOnce();
+    const beat = window.setInterval(beatOnce, 15_000);
     const onHide = () => {
       const id = sessionRef.current;
       if (!id) return;

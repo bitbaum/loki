@@ -2,9 +2,12 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: Nix CI installs Nix with the official installer, because a third-party install action is not allowed here.
+last_modified_summary: Tlonix keeps its existing Loki agent. The NixOS module adds a screen helper, and the install script does not run nix profile install there.
 
 Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
+Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
+Enable `programs.loki-desktop` from this flake: it starts a screen helper in
+the graphical session, and that helper talks to the existing agent.
 
 This is the native desktop application — the **local runtime** for Loki
 on the user's own machine. It is optional: cloud is

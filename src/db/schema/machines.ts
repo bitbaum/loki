@@ -37,6 +37,10 @@ export const machines = pgTable(
     guestsOnAt: timestamp("guests_on_at", { withTimezone: true }),
     /** What the computer found when it tested its own seal (lib/guest-work). */
     guestSeal: jsonb("guest_seal").$type<SealReport>(),
+    /** Hash of the per-machine key issued once, when its person said yes. */
+    hostKeyHash: text("host_key_hash"),
+    /** The agent token issued with that key. Another token cannot claim it. */
+    hostTokenId: uuid("host_token_id"),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
   },

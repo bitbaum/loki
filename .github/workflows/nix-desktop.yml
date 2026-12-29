@@ -34,6 +34,10 @@ jobs:
       - name: production layout
         run: |
           test -x result/bin/loki-desktop
+          test -x result/lib/loki-desktop/loki-desktop
+          test ! -e result/lib/loki-desktop/electron
           test -f result/lib/loki-desktop/resources/app/out/main/index.js
+          test -f result/lib/loki-desktop/resources/app/package.json
           test -f result/lib/loki-desktop/resources/remote-host.html
           ! grep -q LOKI_WEB_URL result/bin/loki-desktop
+          grep -q LOKI_DESKTOP_BIN result/bin/loki-desktop

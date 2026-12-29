@@ -38,6 +38,8 @@ export type RemoteSession = {
   permission: RemotePermission;
   createdAt: number;
   lastBeatAt: number;
+  /** Last time the desktop host itself checked in. Does not keep a viewer-less session alive. */
+  lastHostBeatAt: number;
   hostReady: boolean;
   stopped: boolean;
   /** The agent token that first hosted this desktop session. */

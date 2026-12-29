@@ -63,7 +63,9 @@ export function DesktopDownload({
               <CopyableCommand command="curl -fsSL https://loki.orangecat.ch/install.sh | sh" />
               <p className="text-sm text-text-secondary">
                 On NixOS you can also run{" "}
-                <code>nix profile install github:bitbaum/loki#desktop</code>.
+                <code>nix profile install github:bitbaum/loki#desktop</code>. On Tlonix, leave the
+                agent that is already there and enable <code>programs.loki-desktop</code> in the
+                system flake. That adds the screen helper only.
               </p>
             </div>
           )}

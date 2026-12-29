@@ -1,12 +1,10 @@
 /**
  * This machine's own id (PRD compute-continuity R914).
  *
- * Minted once, kept in ~/.loki/machine-id and sent with every heartbeat, so
- * two computers on one account are two machines to Loki and not one row that
- * each overwrites. Random, with nothing of the machine in it: it names this
- * runner's home folder and proves nothing. A disk that cannot be written to
- * gives an id that lasts until the runner restarts, which is still better
- * than none.
+ * At pairing the server issues the id and a per-machine key, after the person
+ * says yes. Both are kept under ~/.loki. An older install that has not paired
+ * again still mints a local id: that id names the machine and proves nothing.
+ * Host actions send the key.
  */
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,13 +12,21 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/
+const KEY = /^mk_[0-9a-f]{64}$/
 let cached: string | null = null
+let cachedKey: string | null | undefined
 
-export function machineId(file = join(homedir(), '.loki', 'machine-id')): string {
-  if (cached) return cached
+const idFile = () => join(homedir(), '.loki', 'machine-id')
+const keyFile = () => join(homedir(), '.loki', 'machine-key')
+
+export function machineId(file = idFile()): string {
+  if (cached && file === idFile()) return cached
   try {
     const kept = readFileSync(file, 'utf8').trim().toLowerCase()
-    if (ID.test(kept)) return (cached = kept)
+    if (ID.test(kept)) {
+      if (file === idFile()) cached = kept
+      return kept
+    }
   } catch {
     // Not minted yet.
   }
@@ -31,10 +37,45 @@ export function machineId(file = join(homedir(), '.loki', 'machine-id')): string
   } catch {
     // Kept in memory for this run.
   }
-  return (cached = minted)
+  if (file === idFile()) cached = minted
+  return minted
+}
+
+/** The pairing key, or null when this install has not been issued one. */
+export function machineKey(file = keyFile()): string | null {
+  if (cachedKey !== undefined && file === keyFile()) return cachedKey
+  try {
+    const kept = readFileSync(file, 'utf8').trim()
+    const key = KEY.test(kept) ? kept : null
+    if (file === keyFile()) cachedKey = key
+    return key
+  } catch {
+    if (file === keyFile()) cachedKey = null
+    return null
+  }
+}
+
+/** Keep the id and key the server issued at pairing. */
+export function rememberPairedIdentity(id: string, key: string): void {
+  if (!ID.test(id) || !KEY.test(key)) return
+  mkdirSync(dirname(idFile()), { recursive: true })
+  writeFileSync(idFile(), `${id}\n`, { mode: 0o600 })
+  writeFileSync(keyFile(), `${key}\n`, { mode: 0o600 })
+  cached = id
+  cachedKey = key
+}
+
+/** Headers a paired machine sends. The key is omitted until pairing issued one. */
+export function machineHeaders(): Record<string, string> {
+  const key = machineKey()
+  return {
+    'X-Loki-Machine': machineId(),
+    ...(key ? { 'X-Loki-Machine-Key': key } : {}),
+  }
 }
 
 /** For tests: forget the id read in this process. */
 export function forgetMachineId(): void {
   cached = null
+  cachedKey = undefined
 }

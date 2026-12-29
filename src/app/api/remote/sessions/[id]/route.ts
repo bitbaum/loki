@@ -5,7 +5,7 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
-import { iceServersFromEnv, REMOTE_START_MAX_AGE_MS } from "@/lib/remote-session";
+import { iceServersFromEnv, remoteSessionExpired, REMOTE_START_MAX_AGE_MS } from "@/lib/remote-session";
 import {
   beatRemoteSession,
   bindHostToken,
@@ -16,9 +16,14 @@ import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 
 export const dynamic = "force-dynamic";
 
+/** Expiry is decided before any other answer. */
 async function load(id: string) {
   const session = getRemoteSession(id);
   if (!session) return { error: jsonError("That session is gone.", 404) };
+  if (session.stopped || remoteSessionExpired(session)) {
+    stopRemoteSession(id);
+    return { error: jsonError("This session has ended.", 410) };
+  }
   return { session };
 }
 
@@ -28,8 +33,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if ("error" in found) return found.error;
   const viewer = await authorizeViewerForSession(found.session);
   if (!viewer.ok) {
-    const host = await authorizeDesktopHost(found.session);
-    if (!host.ok) return jsonError(viewer.error, viewer.status);
+    const host = await authorizeDesktopHost(found.session, req);
+    if (!host.ok) return jsonError(host.error, host.status);
     bindHostToken(found.session.id, host.tokenId);
   }
   const stale =
@@ -55,16 +60,21 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if ("error" in found) return found.error;
   const actor = await personActor();
   const host =
-    found.session.hostKind === "desktop" ? await authorizeDesktopHost(found.session) : null;
+    found.session.hostKind === "desktop" ? await authorizeDesktopHost(found.session, req) : null;
   const personOk = actor.person && actor.userId === found.session.ownerUserId;
   const hostOk = host?.ok === true;
   if (!personOk && !hostOk)
     return jsonError("Only you can stop this session.", actor.userId || host ? 403 : 401);
-  const body = (await req.json().catch(() => ({}))) as { stop?: boolean; beat?: boolean };
+  const body = (await req.json().catch(() => ({}))) as {
+    stop?: boolean;
+    beat?: boolean;
+    role?: string;
+  };
   if (body.beat === true) {
-    const beaten = beatRemoteSession(id);
+    const who = body.role === "host" || hostOk ? "host" : "viewer";
+    const beaten = beatRemoteSession(id, who);
     if (!beaten) return jsonError("This session has ended.", 410);
-    return jsonOk({ beat: true });
+    return jsonOk({ beat: true, until: beaten.lastBeatAt });
   }
   if (body.stop !== true) return jsonError("Nothing to do.", 400);
   stopRemoteSession(id);

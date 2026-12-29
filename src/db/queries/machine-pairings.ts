@@ -3,9 +3,17 @@ import { db } from "@/db";
 import { agentTokens, machinePairings } from "@/db/schema";
 import { getOwnerOrgId } from "@/db/queries/orgs";
 import { generateToken } from "@/db/queries/agent-tokens";
+import { rememberPairedMachine } from "@/db/queries/machines";
 import { requireNotDemo } from "@/lib/demo-guard";
 import { DAY_MS } from "@/lib/constants/time";
-import { PAIRING_MS, newPairingCode, newPairingSecret, pairingHash } from "@/lib/machines/pairing";
+import { randomUUID } from "node:crypto";
+import {
+  PAIRING_MS,
+  newMachineKey,
+  newPairingCode,
+  newPairingSecret,
+  pairingHash,
+} from "@/lib/machines/pairing";
 import {
   DESKTOP_GRANT_MS,
   DESKTOP_GRANT_RE,
@@ -29,11 +37,35 @@ const ready = () =>
   );
 
 /** The machine's own token, named after it. */
-async function tokenFor(tx: Tx, userId: string, label: string): Promise<string> {
+async function tokenFor(
+  tx: Tx,
+  userId: string,
+  label: string,
+): Promise<{ token: string; tokenId: string }> {
   const token = generateToken();
   const orgId = (await getOwnerOrgId(userId)) ?? null;
-  await tx.insert(agentTokens).values({ token, label, userId, orgId });
-  return token;
+  const [row] = await tx.insert(agentTokens).values({ token, label, userId, orgId }).returning({
+    id: agentTokens.id,
+  });
+  return { token, tokenId: row!.id };
+}
+
+/** Server-issued id and key, once, after the person said yes. */
+async function issueMachine(
+  userId: string,
+  name: string,
+  tokenId: string,
+): Promise<{ machineId: string; machineKey: string }> {
+  const machineId = randomUUID();
+  const machineKey = newMachineKey();
+  await rememberPairedMachine({
+    userId,
+    machineId,
+    hostKeyHash: pairingHash(machineKey),
+    hostTokenId: tokenId,
+    name,
+  });
+  return { machineId, machineKey };
 }
 
 /** Still to be answered: nobody said yes, nothing was handed out, not over. */
@@ -88,7 +120,10 @@ export async function approvePairing(code: string, userId: string): Promise<bool
  */
 export async function claimPairing(
   secret: string,
-): Promise<{ state: "waiting" | "over" } | { state: "added"; token: string }> {
+): Promise<
+  | { state: "waiting" | "over" }
+  | { state: "added"; token: string; machineId: string; machineKey: string }
+> {
   const hash = pairingHash(secret);
   return db.transaction(async (tx) => {
     const [taken] = await tx
@@ -97,14 +132,19 @@ export async function claimPairing(
       .where(and(eq(machinePairings.secretHash, hash), ready()))
       .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
     if (taken?.userId) {
-      return { state: "added", token: await tokenFor(tx, taken.userId, taken.name) };
+      const issued = await tokenFor(tx, taken.userId, taken.name);
+      return { state: "added" as const, token: issued.token, tokenId: issued.tokenId, userId: taken.userId, name: taken.name };
     }
     const [open] = await tx
       .select({ id: machinePairings.id })
       .from(machinePairings)
       .where(and(eq(machinePairings.secretHash, hash), waiting()))
       .limit(1);
-    return { state: open ? "waiting" : "over" };
+    return { state: open ? ("waiting" as const) : ("over" as const) };
+  }).then(async (claimed) => {
+    if (claimed.state !== "added") return claimed;
+    const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+    return { state: "added" as const, token: claimed.token, ...machine };
   });
 }
 
@@ -140,7 +180,7 @@ export async function grantDesktop(
 export async function claimDesktop(
   grant: string,
   verifier: string,
-): Promise<{ token: string; window: string } | null> {
+): Promise<{ token: string; window: string; machineId: string; machineKey: string } | null> {
   if (!DESKTOP_GRANT_RE.test(grant)) return null;
   return db.transaction(async (tx) => {
     const [taken] = await tx
@@ -155,7 +195,7 @@ export async function claimDesktop(
       )
       .returning({ userId: machinePairings.userId, name: machinePairings.machineName });
     if (!taken?.userId) return null;
-    const token = await tokenFor(tx, taken.userId, taken.name);
+    const issued = await tokenFor(tx, taken.userId, taken.name);
     // The window's code is one more thing collected once, by the same rules.
     const window = newWindowCode();
     await tx.insert(machinePairings).values({
@@ -166,7 +206,11 @@ export async function claimDesktop(
       approvedAt: new Date(),
       expiresAt: new Date(Date.now() + DESKTOP_GRANT_MS),
     });
-    return { token, window };
+    return { token: issued.token, tokenId: issued.tokenId, window, userId: taken.userId, name: taken.name };
+  }).then(async (claimed) => {
+    if (!claimed) return null;
+    const machine = await issueMachine(claimed.userId, claimed.name, claimed.tokenId);
+    return { token: claimed.token, window: claimed.window, ...machine };
   });
 }
 

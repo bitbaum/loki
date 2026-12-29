@@ -240,6 +240,8 @@ export type MachineCard = {
   stateLine: string;
   lastSeen: string | null;
   version: string | null;
+  /** What the machine reported it can do with its screen. */
+  screen?: { graphical: boolean; portal: boolean };
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
   gpus?: string[];
@@ -773,6 +775,7 @@ export async function GET() {
       stateLine: status ? machineLine(status) : "Never connected",
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
+      ...(info?.screen ? { screen: info.screen } : {}),
       // Loki's computers are shared: the operator sees the server, an
       // invited account what it gets of it.
       size: cloud

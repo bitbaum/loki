@@ -23,13 +23,28 @@ const g = globalThis as Record<string, unknown>;
 if (!g[KEY]) g[KEY] = { sessions: new Map(), pending: new Map() } satisfies Store;
 const store = g[KEY] as Store;
 
+/** Stopped sessions are dropped after this, so the map cannot grow without bound. */
+const STOPPED_KEEP_MS = 10 * 60_000;
+/** Live sessions one account may hold at once. */
+export const REMOTE_SESSION_CAP = 8;
+
 export const remoteChannel = (sessionId: string, role: "host" | "viewer") =>
   `remote-session:${sessionId}:${role}`;
 
 function sweep(now = Date.now()): void {
   for (const session of store.sessions.values()) {
     if (!session.stopped && remoteSessionExpired(session, now)) stopRemoteSession(session.id);
+    if (session.stopped && now - session.lastBeatAt > STOPPED_KEEP_MS) {
+      store.sessions.delete(session.id);
+      store.pending.delete(session.id);
+    }
   }
+}
+
+export function liveSessionCount(ownerUserId: string): number {
+  sweep();
+  return [...store.sessions.values()].filter((s) => s.ownerUserId === ownerUserId && !s.stopped)
+    .length;
 }
 
 export function createRemoteSession(input: {
@@ -45,6 +60,7 @@ export function createRemoteSession(input: {
     ...input,
     createdAt: now,
     lastBeatAt: now,
+    lastHostBeatAt: now,
     hostReady: false,
     stopped: false,
     hostTokenId: null,
@@ -64,10 +80,14 @@ export function listRemoteSessions(ownerUserId: string): RemoteSession[] {
   return [...store.sessions.values()].filter((s) => s.ownerUserId === ownerUserId && !s.stopped);
 }
 
-export function beatRemoteSession(id: string): RemoteSession | null {
+export function beatRemoteSession(id: string, who: "viewer" | "host" = "viewer"): RemoteSession | null {
   const s = getRemoteSession(id);
   if (!s || s.stopped) return null;
-  s.lastBeatAt = Date.now();
+  const now = Date.now();
+  // A desktop host checking in does not keep a session the viewer has left.
+  // A browser share is the person's own tab, so its beat counts as the viewer.
+  if (who === "viewer" || s.hostKind === "browser") s.lastBeatAt = now;
+  else s.lastHostBeatAt = now;
   return s;
 }
 
@@ -89,8 +109,14 @@ export function stopRemoteSession(id: string): RemoteSession | null {
   if (!s) return null;
   if (!s.stopped) {
     s.stopped = true;
-    sseBus.emit(remoteChannel(id, "host"), { type: "hangup" } satisfies RemoteSignal);
-    sseBus.emit(remoteChannel(id, "viewer"), { type: "hangup" } satisfies RemoteSignal);
+    const hangup = { type: "hangup" } satisfies RemoteSignal;
+    const bag = store.pending.get(id);
+    if (bag) {
+      bag.toHost.push(hangup);
+      bag.toViewer.push(hangup);
+    }
+    sseBus.emit(remoteChannel(id, "host"), hangup);
+    sseBus.emit(remoteChannel(id, "viewer"), hangup);
   }
   return s;
 }

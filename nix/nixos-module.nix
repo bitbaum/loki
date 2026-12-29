@@ -1,11 +1,22 @@
-# NixOS / Tlonix module: the full Loki Desktop agent, with optional autostart.
+# NixOS / Tlonix: screen and input for Loki, without a second agent.
+#
+# Tlonix already runs Loki's headless agent as the user service loki-agent
+# (tlonix.loki). That agent and Loki Desktop both read the same key, and two
+# agents for one computer fight over the work. When loki-agent is part of the
+# system, this module starts only a per-user screen helper, tied to the
+# graphical session. The helper talks to the existing agent. It does not poll
+# for work and it does not send a second heartbeat.
+#
+# On a NixOS machine with no loki-agent, the module still starts Loki Desktop
+# itself, which is the agent there.
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.loki-desktop;
+  existingAgent = lib.hasAttr "loki-agent" config.systemd.user.services;
 in
 {
   options.programs.loki-desktop = {
-    enable = lib.mkEnableOption "Loki Desktop";
+    enable = lib.mkEnableOption "Loki screen sharing";
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ./desktop.nix {
@@ -20,13 +31,23 @@ in
     autostart = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Start Loki Desktop when the person logs in.";
+      description = "Start the screen helper, or Loki Desktop, when the person logs in.";
     };
   };
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ cfg.package ];
-    systemd.user.services.loki-desktop = lib.mkIf cfg.autostart {
+    systemd.user.services.loki-screen-helper = lib.mkIf (cfg.autostart && existingAgent) {
+      description = "Loki screen and input helper";
+      wantedBy = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${cfg.package}/bin/loki-desktop --screen-helper";
+        Restart = "on-failure";
+      };
+    };
+    systemd.user.services.loki-desktop = lib.mkIf (cfg.autostart && !existingAgent) {
       description = "Loki Desktop";
       wantedBy = [ "graphical-session.target" ];
       partOf = [ "graphical-session.target" ];

@@ -50,6 +50,8 @@ check("the install script uses the same families", () => {
   assert.match(sh, /apt-get install -y/);
   assert.match(sh, /will ask for sudo/);
   assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
+  assert.match(sh, /programs\.loki-desktop\.enable = true/);
+  assert.match(sh, /Do not install a second agent/);
   assert.doesNotMatch(sh, /echo \$TOKEN|AUTH_SECRET/);
   assert.doesNotMatch(sh, /install_icons \/usr/);
 });

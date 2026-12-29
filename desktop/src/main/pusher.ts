@@ -202,6 +202,7 @@ async function pushOnce(): Promise<void> {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(await import('./machine-id')).machineHeaders(),
       },
       body: JSON.stringify({
         openTabs,
@@ -216,7 +217,9 @@ async function pushOnce(): Promise<void> {
         // when undeterminable — the server reads absence as UNKNOWN, and
         // routing only ever acts on positive knowledge.
         ...(powerSource ? { powerSource } : {}),
-        ...(machine ? { machine } : {}),
+        ...(machine
+          ? { machine: { ...machine, screen: (await import('./screen-capability')).screenCapability() } }
+          : {}),
         // Which machine this is (R914). A server that predates it ignores the field.
         machineId: id,
         ...(capacity ? { capacity } : {}),

@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Review fixes: Stop ends the session, sharing off stops capture, sessions expire, host is the machine credential, Wayland portal input, verified downloads, Nix production build.
+last_modified_summary: Pairing issues a server machine id and key; host actions need that key. Sessions expire before any other answer. The host honours heartbeats. The Wayland portal sends the real screen stream. The Nix binary is packaged.
 
 ## Why this engine
 
@@ -37,18 +37,33 @@ machine. Today only the owner's person session may open one.
   A banner on the controlled machine has Stop, and Stop ends the session.
   Turning sharing off stops a live stream. Capture uses its own browser
   session, not the main window. Starts on login when that tray option is on.
-- A session ends if the viewer tab closes, the signal drops, or no heartbeat
-  arrives. An older Loki Desktop shows “Update Loki Desktop” instead of waiting.
+- A session ends if the viewer tab closes, the signal drops, or no viewer
+  heartbeat arrives for 45 seconds. A browser share beats while its tab stays
+  open. The desktop host stops when its own heartbeat is refused, or when none
+  succeeds for 45 seconds. An older Loki Desktop shows “Update Loki Desktop”
+  instead of waiting.
+- Adding a computer issues a machine id and a key, once, after the person says
+  yes. Watching and control need that key. Another sign-in on the same account
+  cannot take the machine. A computer added before this key must be added again.
 
 ## Install
 
 `curl -fsSL https://loki.orangecat.ch/install.sh | sh` reads `/etc/os-release`.
 On NixOS it runs `nix profile install github:bitbaum/loki#desktop`, which
 builds the full agent (tray, share, control, autostart). The NixOS module is
-`programs.loki-desktop`. The .deb route says it will ask for sudo, then
+`programs.loki-desktop`.
+Tlonix already runs that agent as `loki-agent` (`tlonix.loki`, on in a new
+machine's flake). Its docs say not to run Loki Desktop beside it: both read
+the same key and would be two agents. On Tlonix the install script does not
+run `nix profile install`. The module sees `loki-agent` and starts only a
+per-user screen helper on `graphical-session.target`. The helper reports
+whether a graphical session and the portal are there, and hosts the screen
+when the existing agent asks. Control is offered from that report, not from
+whether the machine is listed as a server. The .deb route says it will ask for sudo, then
 installs with apt. Each download is checked against the sha512 in
 `latest-linux.yml`. A desktop release is cut only by dispatching the release
 workflow on main, not by every push.
-The Nix desktop workflow installs Nix with `https://nixos.org/nix/install`.
+The Nix package renames the Electron binary to `loki-desktop`, so the app
+runs packaged. The Nix desktop workflow installs Nix with `https://nixos.org/nix/install`.
 A third-party install action is not on the organisation allow-list, and GitHub
 then refuses the workflow before any job starts.

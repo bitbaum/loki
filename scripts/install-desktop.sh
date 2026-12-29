@@ -176,10 +176,23 @@ say "Published version: $VERSION"
 
 case "$PKG" in
   nix)
+    if [ -f /etc/os-release ] && grep -qiE '^(ID|ID_LIKE)=.*tlonix' /etc/os-release; then
+      say "This is Tlonix. Loki's agent is already on this computer (tlonix.loki)."
+      say "Do not install a second agent with nix profile."
+      say "Add the screen helper to this computer's flake:"
+      say "  imports = [ inputs.loki.nixosModules.desktop ];"
+      say "  programs.loki-desktop.enable = true;"
+      say "Then rebuild. Control appears when a graphical session is active."
+      exit 0
+    fi
+    if command -v tlonix-loki >/dev/null 2>&1 || systemctl --user is-active --quiet loki-agent.service 2>/dev/null; then
+      say "Loki's agent is already running for this user. A second agent is not started."
+      say "Enable programs.loki-desktop in the system flake so the screen helper can run."
+      exit 0
+    fi
     say "This is NixOS. Use the Nix route; it does not need sudo:"
     say "  nix profile install github:bitbaum/loki#desktop"
     say "  nix run github:bitbaum/loki#desktop"
-    say "Tlonix: import the Loki Desktop module from that flake."
     if command -v nix >/dev/null 2>&1; then
       say "nix is on this computer. Installing the full Loki Desktop agent now."
       nix profile install github:bitbaum/loki#desktop

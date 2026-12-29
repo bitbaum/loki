@@ -76,6 +76,7 @@ const GUARDS = [
   "personActor", // → getPersonSessionUserId, src/lib/remote-auth.ts
   "authorizeViewerForMachine", // → personActor + machine ownership
   "authorizeViewerForSession", // → personActor + session owner
+  "authorizeDesktopHost", // → machine pairing key + account token, src/lib/remote-auth.ts
   "hostUserId", // → getApiUserId, the desktop runner token
   "requireShellAccess", // session + operator account + PIN unlock (src/lib/shell-access.ts)
   "loadShellCaller", // session + operator account, for the calls that must work while locked

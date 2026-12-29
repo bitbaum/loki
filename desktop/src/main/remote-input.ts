@@ -198,9 +198,12 @@ async function setClipboard(text: string): Promise<void> {
 }
 
 let queue: Promise<void> = Promise.resolve()
+let inputGeneration = 0
 const heldKeys = new Set<string>()
 const heldButtons = new Set<string>()
 let portal: ChildProcess | null = null
+let portalReady = false
+let portalFailed = false
 
 function portalScript(): string {
   const packed = join(process.resourcesPath ?? '', 'remote-portal.py')
@@ -209,10 +212,17 @@ function portalScript(): string {
 }
 
 async function ensurePortal(): Promise<boolean> {
-  if (portal && !portal.killed) return true
-  if (!hasProgram('python3')) return false
+  if (portalReady && portal && !portal.killed) return true
+  if (portalFailed) return false
+  if (!hasProgram('python3')) {
+    portalFailed = true
+    return false
+  }
   const script = portalScript()
-  if (!existsSync(script)) return false
+  if (!existsSync(script)) {
+    portalFailed = true
+    return false
+  }
   const child = spawn('python3', [script], { stdio: ['pipe', 'pipe', 'pipe'] })
   portal = child
   const ready = await new Promise<boolean>((resolve) => {
@@ -231,8 +241,12 @@ async function ensurePortal(): Promise<boolean> {
   if (!ready) {
     child.kill()
     portal = null
+    portalReady = false
+    portalFailed = true
+    return false
   }
-  return ready
+  portalReady = true
+  return true
 }
 
 function sendPortal(payload: Record<string, unknown>): void {
@@ -241,8 +255,24 @@ function sendPortal(payload: Record<string, unknown>): void {
 
 export function remoteControlAvailable(): boolean {
   if (process.platform !== 'linux') return false
-  if (process.env.WAYLAND_DISPLAY) return hasProgram('python3') || hasProgram('ydotool')
+  if (process.env.WAYLAND_DISPLAY) return portalReady || hasProgram('ydotool')
   return hasProgram('xdotool')
+}
+
+/** Start the Wayland portal before offering control. A refusal stays refused. */
+export async function prepareRemoteControl(): Promise<boolean> {
+  if (process.platform !== 'linux') return false
+  if (process.env.WAYLAND_DISPLAY) {
+    if (await ensurePortal()) return true
+    return hasProgram('ydotool')
+  }
+  return hasProgram('xdotool')
+}
+
+/** Drop events still waiting, including ones queued while the portal dialog was open. */
+export function dropRemoteInput(): void {
+  inputGeneration += 1
+  queue = Promise.resolve()
 }
 
 async function applyOne(input: RemoteInput): Promise<void> {
@@ -307,23 +337,32 @@ async function applyOne(input: RemoteInput): Promise<void> {
 }
 
 export function applyRemoteInput(input: RemoteInput): Promise<void> {
-  const next = queue.then(() => applyOne(input))
+  const born = inputGeneration
+  const next = queue.then(() => {
+    if (born !== inputGeneration) return
+    return applyOne(input)
+  })
   queue = next.catch(() => {})
   return next
 }
 
 export async function releaseRemoteInput(): Promise<void> {
+  dropRemoteInput()
   for (const key of [...heldKeys]) {
-    await applyRemoteInput({ kind: 'key', key, down: false }).catch(() => {})
+    await applyOne({ kind: 'key', key, down: false }).catch(() => {})
   }
   for (const button of [...heldButtons]) {
-    await applyRemoteInput({ kind: 'up', x: 0, y: 0, button: button as 'left' | 'right' | 'middle' }).catch(
+    await applyOne({ kind: 'up', x: 0, y: 0, button: button as 'left' | 'right' | 'middle' }).catch(
       () => {},
     )
   }
+  heldKeys.clear()
+  heldButtons.clear()
   if (portal) {
     sendPortal({ kind: 'quit' })
     portal.kill()
     portal = null
   }
+  portalReady = false
+  portalFailed = false
 }

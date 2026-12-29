@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wayland RemoteDesktop portal: one session, then JSON lines of input."""
+"""Wayland RemoteDesktop portal: one session, a screen stream, then JSON input."""
 import json
 import sys
 
@@ -14,11 +14,13 @@ except Exception as exc:
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 IFACE = "org.freedesktop.portal.RemoteDesktop"
+SCREEN = "org.freedesktop.portal.ScreenCast"
 REQ = "org.freedesktop.portal.Request"
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 token = "loki%d" % (GLib.get_monotonic_time() % 100000)
 session = None
+stream = 0
 loop = GLib.MainLoop()
 pending = {}
 
@@ -28,8 +30,8 @@ def request_path(handle_token):
     return "/org/freedesktop/portal/desktop/request/%s/%s" % (sender, handle_token)
 
 
-def call(method, signature, args):
-    return bus.call_sync(BUS, PATH, IFACE, method, GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, -1, None)
+def call(iface, method, signature, args):
+    return bus.call_sync(BUS, PATH, iface, method, GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, -1, None)
 
 
 def on_response(conn, sender, path, iface, signal, params):
@@ -53,16 +55,27 @@ def wait_request(handle_token):
     return waiter
 
 
+def stream_id(results):
+    streams = results.get("streams") if isinstance(results, dict) else None
+    if not streams:
+        return 0
+    first = streams[0]
+    if isinstance(first, (list, tuple)) and first:
+        return int(first[0])
+    return 0
+
+
 def start_session():
-    global session
+    global session, stream
     ht = token + "c"
-    call("CreateSession", "(a{sv})", ({"session_handle_token": GLib.Variant("s", token + "s"), "handle_token": GLib.Variant("s", ht)},))
+    call(IFACE, "CreateSession", "(a{sv})", ({"session_handle_token": GLib.Variant("s", token + "s"), "handle_token": GLib.Variant("s", ht)},))
     created = wait_request(ht)
     if created["code"] != 0:
         raise RuntimeError("the computer did not allow remote control")
     session = created["results"].get("session_handle")
     ht = token + "d"
     call(
+        IFACE,
         "SelectDevices",
         "(oa{sv})",
         (session, {"types": GLib.Variant("u", 3), "handle_token": GLib.Variant("s", ht)}),
@@ -70,11 +83,31 @@ def start_session():
     selected = wait_request(ht)
     if selected["code"] != 0:
         raise RuntimeError("the computer did not allow keyboard and mouse")
+    ht = token + "s"
+    call(
+        SCREEN,
+        "SelectSources",
+        "(oa{sv})",
+        (
+            session,
+            {
+                "types": GLib.Variant("u", 1),
+                "multiple": GLib.Variant("b", False),
+                "handle_token": GLib.Variant("s", ht),
+            },
+        ),
+    )
+    sources = wait_request(ht)
+    if sources["code"] != 0:
+        raise RuntimeError("the computer did not share a screen for control")
     ht = token + "e"
-    call("Start", "(osa{sv})", (session, "", {"handle_token": GLib.Variant("s", ht)}))
+    call(IFACE, "Start", "(osa{sv})", (session, "", {"handle_token": GLib.Variant("s", ht)}))
     started = wait_request(ht)
     if started["code"] != 0:
         raise RuntimeError("remote control was not allowed")
+    stream = stream_id(started["results"])
+    if stream <= 0:
+        raise RuntimeError("the portal gave no screen stream")
 
 
 def notify(method, signature, args):
@@ -84,10 +117,10 @@ def notify(method, signature, args):
 def handle(msg):
     kind = msg.get("kind")
     if kind == "move":
-        notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", (session, {}, 0, float(msg["x"]), float(msg["y"])))
+        notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", (session, {}, stream, float(msg["x"]), float(msg["y"])))
     elif kind in ("down", "up", "tap"):
         button = {"left": 272, "right": 273, "middle": 274}.get(msg.get("button") or "left", 272)
-        notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", (session, {}, 0, float(msg["x"]), float(msg["y"])))
+        notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", (session, {}, stream, float(msg["x"]), float(msg["y"])))
         if kind == "tap":
             notify("NotifyPointerButton", "(oa{sv}iu)", (session, {}, button, 1))
             notify("NotifyPointerButton", "(oa{sv}iu)", (session, {}, button, 0))

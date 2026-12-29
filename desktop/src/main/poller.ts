@@ -68,7 +68,7 @@ import { handoffFolder, takeOverSession } from './session-handoff'
 import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
-import { machineId } from './machine-id'
+import { machineHeaders, machineId } from './machine-id'
 import { makeOwnFolder } from './own-folder'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { openHomePty } from './home-terminal'
@@ -367,7 +367,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       params.set('machine', machineId())
       if (isServerRunner()) params.set('role', SERVER_ROLE)
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, ...machineHeaders() },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),
       })
 
@@ -1316,6 +1316,19 @@ async function handleCommand(
       }
       case 'remote_start':
       case 'remote_stop': {
+        const electronHere = await import('electron').then(() => true).catch(() => false)
+        if (!electronHere) {
+          const helper = await import('./screen-helper')
+          const started = await helper.askScreenHelper({
+            type: validation.command.type,
+            sessionId: validation.command.payload.sessionId,
+            permission: validation.command.type === 'remote_start' ? validation.command.payload.permission : undefined,
+            base,
+          })
+          ok = started.ok
+          if (started.error) error = started.error
+          break
+        }
         const remote = await import('./remote-host')
         if (validation.command.type === 'remote_start') {
           const started = await remote.startRemoteHost(

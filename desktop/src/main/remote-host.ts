@@ -10,9 +10,15 @@ import {
   REMOTE_START_MAX_AGE_MS,
   type RemotePermission,
 } from '@/lib/remote-session'
-import { machineId } from './machine-id'
-import { readScreenShareSettings } from './computer-screen-share'
-import { applyRemoteInput, releaseRemoteInput, remoteControlAvailable } from './remote-input'
+import { machineHeaders, machineId } from './machine-id'
+import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
+import {
+  applyRemoteInput,
+  dropRemoteInput,
+  prepareRemoteControl,
+  releaseRemoteInput,
+} from './remote-input'
+import { listenHostSignals, postHostBeat, watchHostDeadline } from './remote-host-link'
 
 type Host = {
   sessionId: string
@@ -23,6 +29,9 @@ type Host = {
   events: AbortController
   beat: ReturnType<typeof setInterval>
   watch: ReturnType<typeof setInterval>
+  deadline: { stop: () => void }
+  startedAt: number
+  lastBeatOk: number
 }
 
 let host: Host | null = null
@@ -45,7 +54,7 @@ function hostHeaders(token: string): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
-    'X-Loki-Machine': machineId(),
+    ...machineHeaders(),
   }
 }
 
@@ -80,41 +89,16 @@ async function listen(
   win: import('electron').BrowserWindow,
   ac: AbortController,
 ) {
-  while (!ac.signal.aborted) {
-    const res = await fetch(`${base}/api/remote/sessions/${sessionId}/signal?role=host`, {
-      headers: { ...hostHeaders(token), Accept: 'text/event-stream' },
-      signal: ac.signal,
-    }).catch(() => null)
-    if (!res?.body) {
-      if (ac.signal.aborted) return
-      stopRemoteHost(sessionId)
-      return
-    }
-    const reader = res.body.getReader()
-    const dec = new TextDecoder()
-    let buf = ''
-    while (!ac.signal.aborted) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buf += dec.decode(value, { stream: true })
-      const parts = buf.split('\n\n')
-      buf = parts.pop() ?? ''
-      for (const part of parts) {
-        const line = part.split('\n').find((l) => l.startsWith('data: '))
-        if (!line) continue
-        try {
-          const signal = JSON.parse(line.slice(6))
-          if (!win.isDestroyed()) win.webContents.send('remote-viewer-signal', signal)
-          if (signal?.type === 'hangup') stopRemoteHost(sessionId)
-        } catch {
-          /* ignore */
-        }
-      }
-    }
-    if (!ac.signal.aborted) {
-      await new Promise((r) => setTimeout(r, 1000))
-    }
-  }
+  await listenHostSignals({
+    base,
+    headers: hostHeaders(token),
+    sessionId,
+    signal: ac.signal,
+    onSignal: (signal) => {
+      if (!win.isDestroyed()) win.webContents.send('remote-viewer-signal', signal)
+    },
+    onEnded: () => stopRemoteHost(sessionId),
+  })
 }
 
 function resourceFile(name: string, packaged: boolean): string {
@@ -181,12 +165,39 @@ export async function startRemoteHost(
     return { ok: false, error: 'That session is too old to start.' }
   }
   let permission = live.session.permission
-  const settings = readScreenShareSettings()
+  let settings = readScreenShareSettings()
+  if (!settings.show && process.argv.includes('--screen-helper')) {
+    const { dialog } = await import('electron')
+    const answer = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['Not now', 'Share this screen'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Show this screen in Loki?',
+      detail: 'Someone signed in as you asked to see this computer. Nothing is shared until you say yes.',
+    })
+    if (answer.response === 1) {
+      writeScreenShareSettings({ show: true, control: permission === 'control' })
+      settings = readScreenShareSettings()
+    }
+  }
   if (!settings.show) {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'not-shared' })
     return { ok: false, error: 'Show this screen in Loki is off.' }
   }
-  if (permission === 'control' && (!settings.control || !remoteControlAvailable())) {
+  if (permission === 'control' && !settings.control && process.argv.includes('--screen-helper')) {
+    const { dialog } = await import('electron')
+    const answer = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['Watch only', 'Let Loki take over'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Let Loki use this keyboard and mouse?',
+    })
+    if (answer.response === 1) writeScreenShareSettings({ show: true, control: true })
+    settings = readScreenShareSettings()
+  }
+  if (permission === 'control' && (!settings.control || !(await prepareRemoteControl()))) {
     permission = 'view'
   }
   stopRemoteHost()
@@ -231,12 +242,17 @@ export async function startRemoteHost(
     },
   })
   const ac = new AbortController()
+  const startedAt = Date.now()
+  const sendBeat = async () => {
+    const ok = await postHostBeat({ base, headers: hostHeaders(token), sessionId })
+    if (!ok) {
+      stopRemoteHost(sessionId)
+      return
+    }
+    if (host?.sessionId === sessionId) host.lastBeatOk = Date.now()
+  }
   const beat = setInterval(() => {
-    void fetch(`${base}/api/remote/sessions/${sessionId}`, {
-      method: 'POST',
-      headers: hostHeaders(token),
-      body: JSON.stringify({ beat: true }),
-    }).catch(() => {})
+    void sendBeat()
   }, 15_000)
   const watch = setInterval(() => {
     if (!readScreenShareSettings().show) {
@@ -244,13 +260,31 @@ export async function startRemoteHost(
       stopRemoteHost(sessionId)
     }
   }, 1000)
-  host = { sessionId, permission, base, token, window: win, events: ac, beat, watch }
+  const deadline = watchHostDeadline({
+    startedAt,
+    lastBeatOk: () => host?.lastBeatOk ?? startedAt,
+    onExpired: () => stopRemoteHost(sessionId),
+  })
+  host = {
+    sessionId,
+    permission,
+    base,
+    token,
+    window: win,
+    events: ac,
+    beat,
+    watch,
+    deadline,
+    startedAt,
+    lastBeatOk: startedAt,
+  }
+  void sendBeat()
 
   const { ipcMain } = electron
   const onSignal = (_e: unknown, signal: unknown) => {
     const parsed = parseRemoteSignal(signal)
     if (!parsed.ok) return
-    if (parsed.signal.type === 'host-ready' && permission === 'control' && !remoteControlAvailable()) {
+    if (parsed.signal.type === 'host-ready' && permission !== 'control') {
       parsed.signal.control = false
     }
     void postSignal(base, token, sessionId, parsed.signal)
@@ -290,6 +324,8 @@ export function stopRemoteHost(sessionId?: string): void {
     host.events.abort()
     clearInterval(host.beat)
     clearInterval(host.watch)
+    host.deadline.stop()
+    dropRemoteInput()
     if (!host.window.isDestroyed()) host.window.close()
     host = null
   }
