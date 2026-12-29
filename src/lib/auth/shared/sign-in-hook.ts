@@ -19,7 +19,7 @@
  * gets the same refusal every sign-up path gives.
  */
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { bootstrapAfterSignIn } from "../bootstrap";
 import { signupsOpen } from "../signup-gate";
 import { ensureLokiUser, hasLokiUser } from "./accounts";
@@ -29,6 +29,23 @@ export function lokiSignInHook(): BetterAuthPlugin {
   return {
     id: "loki-sign-in",
     hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx).catch(() => null);
+            if (!current?.user.id || !current.session.id) return;
+            try {
+              const { clearFreshAuth } = await import("@/lib/fresh-auth");
+              await clearFreshAuth(current.user.id, `accountkit:${current.session.id}`);
+            } catch (error) {
+              console.error(
+                `[auth] fresh authentication was not cleared: ${(error as Error).name}`,
+              );
+            }
+          }),
+        },
+      ],
       after: [
         {
           matcher: () => true,
@@ -67,8 +84,8 @@ export function lokiSignInHook(): BetterAuthPlugin {
               console.error(`[auth] Loki sign-in hook failed: ${(error as Error).name}`);
             }
             try {
-              const { stampFreshAuth } = await import("@/lib/fresh-auth");
-              await stampFreshAuth(user.id, `accountkit:${session.id}`);
+              const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
+              await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
             } catch (error) {
               console.error(
                 `[auth] fresh authentication was not recorded: ${(error as Error).name}`,

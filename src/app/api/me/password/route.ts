@@ -117,5 +117,7 @@ export async function POST(req: NextRequest) {
   const passwordHash = await hashPassword(newPassword);
   await updateUserPasswordHash(userId, passwordHash, await ownSession(req));
 
+  // Setting a first password is not a fresh authentication. The session that
+  // was already open stays as fresh as it was.
   return NextResponse.json({ ok: true });
 }

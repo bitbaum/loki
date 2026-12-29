@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-29
-last_modified_summary: Away settings need a server-side fresh authentication stamp, including on the AccountKit session. Re-pair shows the computer's name and asks for an explicit confirm.
+last_modified_summary: Only a real sign-in or AccountKit's password check stamps a fresh authentication. Sign-out clears the stamp. People with no password sign in again or use a passkey.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -74,9 +74,15 @@ use, unless that machine allows the same thing while the person is away.
 Watching a computer while the person is away stays. It is allowed only for a
 machine the person has paired. Turning on "allow viewing while I'm away"
 needs both a local dialog on that paired machine and a fresh authentication
-recorded on the server for that session. Signing in stamps it. A password
-check on the same session stamps it again. A time sent by the browser is
-ignored. This holds for an Auth.js session and for an AccountKit session. A single web session alone can never turn it on. The machine
+recorded on the server for that session. Only a real interactive sign-in
+stamps it: credentials, OAuth, a magic link, or a passkey, completed in that
+request. A desktop-window handoff does not stamp, and setting a first
+password does not stamp. A password check on the same session stamps it
+again, and that check uses AccountKit's own verifier, so an old password
+fails after a reset. A person with no password signs in again, or uses a
+passkey if they have one. Sign-out clears the stamp on the server. A time
+sent by the browser is ignored. This holds for an Auth.js session and for an
+AccountKit session. A single web session alone can never turn it on. The machine
 shows a visible indicator for the whole unattended view. The server writes an
 audit record when that view opens and when it ends. The person can turn the
 setting off, and turning it off ends an unattended view at once.
@@ -168,8 +174,8 @@ The script:
    directory.
 2. Quits a running `loki-desktop` of this user, because a second start can
    stop the installed app even with another home.
-3. Creates database `loki_remote_test` and applies this commit's schema.
-4. Sets a local `AUTH_SECRET` and creates the test account.
+3. Creates database `loki_remote_test`, creates the pgvector extension, and applies this commit's schema.
+4. Sets a local `AUTH_SECRET`, `AUTH_TRUST_HOST`, and creates the test account.
 5. Builds the desktop app, then starts the server bound to `127.0.0.1:3010`.
 6. Starts the built desktop against that URL, with the throwaway home.
 7. Uses a separate browser profile for the approval page.

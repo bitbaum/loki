@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { signOut } from "next-auth/react";
 import { postJson } from "@/lib/api/fetch";
+import { sharedAuthClient } from "@/lib/auth/shared/client";
+import { endRemoteSessionsThen } from "@/lib/end-remote-sessions";
 
 /**
  * Ask to watch or control this computer while nobody is at it.
@@ -11,7 +14,20 @@ export function MachineAway({ machineId }: { machineId: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
-  const [needsPassword, setNeedsPassword] = useState(false);
+  const [needsProof, setNeedsProof] = useState(false);
+  const [hasPassword, setHasPassword] = useState(false);
+  const [hasPasskey, setHasPasskey] = useState(false);
+
+  const loadWays = async () => {
+    const res = await fetch("/api/account/reauth").catch(() => null);
+    const body = (await res?.json().catch(() => null)) as {
+      ok?: boolean;
+      password?: boolean;
+      passkey?: boolean;
+    } | null;
+    setHasPassword(body?.password === true);
+    setHasPasskey(body?.passkey === true);
+  };
 
   const proveAgain = async () => {
     setBusy(true);
@@ -22,9 +38,30 @@ export function MachineAway({ machineId }: { machineId: string }) {
       setSaid(body?.error ?? "That password did not match.");
       return;
     }
-    setNeedsPassword(false);
+    setNeedsProof(false);
     setPassword("");
     setSaid("You are confirmed. Ask again to turn the setting on.");
+  };
+
+  const proveWithPasskey = async () => {
+    setBusy(true);
+    const result = await sharedAuthClient.signIn.passkey().catch(() => null);
+    setBusy(false);
+    if (result && !result.error) {
+      setNeedsProof(false);
+      setSaid("You are confirmed. Ask again to turn the setting on.");
+      return;
+    }
+    setSaid("That passkey did not confirm it is you.");
+  };
+
+  const signInAgain = () => {
+    const next = `${window.location.pathname}${window.location.search}`;
+    void endRemoteSessionsThen(() => {
+      void signOut({
+        callbackUrl: `/sign-in?callbackUrl=${encodeURIComponent(next)}`,
+      });
+    });
   };
 
   const ask = async (permission: "view" | "control", on: boolean) => {
@@ -40,7 +77,10 @@ export function MachineAway({ machineId }: { machineId: string }) {
     } | null;
     setBusy(false);
     if (!res?.ok) {
-      if (res?.status === 401 && on) setNeedsPassword(true);
+      if (res?.status === 401 && on) {
+        setNeedsProof(true);
+        await loadWays();
+      }
       setSaid(body?.error ?? "That did not work.");
       return;
     }
@@ -82,29 +122,53 @@ export function MachineAway({ machineId }: { machineId: string }) {
           Turn away access off
         </button>
       </div>
-      {needsPassword && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void proveAgain();
-          }}
-        >
-          <label className="flex flex-col gap-1 text-sm text-text-secondary">
-            Password
-            <input
-              className="ui-input min-h-11"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
-          <button type="submit" className="ui-btn-secondary min-h-11" disabled={busy}>
-            Confirm it is you
-          </button>
-        </form>
+      {needsProof && (
+        <div className="flex flex-col gap-2">
+          {hasPassword && (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void proveAgain();
+              }}
+            >
+              <label className="flex flex-col gap-1 text-sm text-text-secondary">
+                Password
+                <input
+                  className="ui-input min-h-11"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </label>
+              <button type="submit" className="ui-btn-secondary min-h-11" disabled={busy}>
+                Confirm it is you
+              </button>
+            </form>
+          )}
+          <div className={hasPasskey ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
+            {hasPasskey && (
+              <button
+                type="button"
+                className="ui-btn-secondary min-h-11"
+                disabled={busy}
+                onClick={() => void proveWithPasskey()}
+              >
+                Use a passkey
+              </button>
+            )}
+            <button
+              type="button"
+              className="ui-btn-secondary min-h-11"
+              disabled={busy}
+              onClick={signInAgain}
+            >
+              Sign in again
+            </button>
+          </div>
+        </div>
       )}
       {said && (
         <p className="text-sm text-text-secondary" role="status">

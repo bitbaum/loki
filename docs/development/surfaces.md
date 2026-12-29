@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-29
-last_modified_summary: The machine page opens the WebRTC viewer, and away viewing or control needs a fresh sign-in plus a yes on that computer.
+last_modified_summary: Away viewing asks for a password, a passkey, or signing in again, then a yes on that computer.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -79,7 +79,7 @@ src/
 │   ├── redesign/app/ → loading and error shells for the signed-in work pages rebuilt 23 Dec 2026.
 │   ├── redesign/compute/ → ComputePage (/compute): the machines first, each a card that opens its page, then what runs, AI tools and next job. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words. AddMachineDrawer waits for a new computer and asks its name. GpuMachineCard shows a connected GPU. MachineSharing (on a machine's page) and SharedWithMe hold guest work, drawn by GuestWork: docs/architecture/compute-many-machines.md.
 │   ├── compute/remote/ → ShareThisScreen (/compute/share): view-only browser share. RemoteViewer (/compute/machines/[id]/control, /compute/watch/[id]): WebRTC picture, touch to mouse, on-screen keyboard. docs/architecture/remote-session.md.
-│   ├── compute/machine/ → MachineProfilePage (/compute/machines/[id]): name and note, how it is doing, what runs, AI tools, facts, sharing, remove. Control opens the live view. MachineTile is its card on Compute. Names come from lib/machines/names. A rented server has a page at the same address (ServerProfilePage, its card ServerTile): read from Hetzner, with a name and note of one's own, or written down by hand for any other company (ServerForm; rules in lib/machines/own-servers, table own_servers). One that Loki works on opens as that machine.
+│   ├── compute/machine/ → MachineProfilePage (/compute/machines/[id]): name and note, how it is doing, what runs, AI tools, facts, sharing, remove. Control opens the live view. Away viewing asks for a fresh sign-in: a password when the account has one, a passkey when it has one, or Sign in again. MachineTile is its card on Compute. Names come from lib/machines/names. A rented server has a page at the same address (ServerProfilePage, its card ServerTile): read from Hetzner, with a name and note of one's own, or written down by hand for any other company (ServerForm; rules in lib/machines/own-servers, table own_servers). One that Loki works on opens as that machine.
 │   ├── redesign/marketplace/ → MorePowerPage (/compute/more): with the marketplace open, Use, Offer, Cloud, Rent; closed, Rent elsewhere, From Loki Cloud, Offer your machine; plus perks. ListingPage (/compute/more/[id]): one computer on offer. Rules: /terms/marketplace. The site owner answers and pauses in /admin/marketplace.
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,

@@ -94,6 +94,14 @@ if command -v psql >/dev/null 2>&1 && psql -d postgres -Atqc "select 1 from pg_d
 fi
 createdb "$DB_NAME"
 CREATED_DB=1
+if ! command -v psql >/dev/null 2>&1; then
+  echo "This walk needs psql, so it can create the pgvector extension."
+  exit 1
+fi
+if ! psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;" >/dev/null; then
+  echo "This walk needs the pgvector extension. Install the Postgres pgvector package, then run: CREATE EXTENSION vector;"
+  exit 1
+fi
 
 SESSION_TYPE="x11"
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
@@ -116,6 +124,8 @@ setsid env -i \
   DATABASE_URL="$DB_URL" \
   DATABASE_POOL_URL="$DB_URL" \
   AUTH_SECRET="$(openssl rand -hex 32)" \
+  AUTH_TRUST_HOST=true \
+  AUTH_URL="$LOKI_WEB_URL" \
   bash -c '
     set -euo pipefail
     pnpm install --frozen-lockfile

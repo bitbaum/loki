@@ -230,6 +230,16 @@ const nextAuth = NextAuth({
     },
   },
   events: {
+    async signOut(message) {
+      // A copied Auth.js cookie can outlive the browser's sign-out. Drop the
+      // stamp so that cookie cannot still count as a fresh sign-in.
+      const token = "token" in message ? message.token : null;
+      const userId = token && typeof token.id === "string" ? token.id : "";
+      const sid = token && typeof token.sid === "string" ? token.sid : "";
+      if (!userId || !sid) return;
+      const { clearFreshAuth } = await import("@/lib/fresh-auth");
+      await clearFreshAuth(userId, `authjs:${sid}`).catch(() => {});
+    },
     async signIn(message) {
       // Org bootstrap moved here from the signIn callback — at this point
       // `user.id` is the DB UUID (handleLoginOrRegister has run), so org
