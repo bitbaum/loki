@@ -137,7 +137,7 @@ export function ShareThisScreen() {
       )}
       <video
         ref={videoRef}
-        className="max-h-64 w-full bg-surface-base"
+        className={sessionId ? "max-h-64 w-full bg-surface-base" : "hidden"}
         autoPlay
         playsInline
         muted
