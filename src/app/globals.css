@@ -7656,6 +7656,7 @@
   .ui-remote-video {
     max-height: var(--remote-stage-max-height);
     width: 100%;
+    object-fit: contain;
     background: var(--surface-base);
   }
 

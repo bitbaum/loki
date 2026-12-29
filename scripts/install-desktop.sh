@@ -20,6 +20,44 @@ need() {
   command -v "$1" >/dev/null 2>&1 || die "This install needs $1 on the computer."
 }
 
+fetch() {
+  curl --proto '=https' --tlsv1.2 -fsSL "$@"
+}
+
+sha512_of() {
+  if command -v sha512sum >/dev/null 2>&1; then
+    sha512sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 512 "$1" | awk '{print $1}'
+  else
+    die "This install needs sha512sum to check the download."
+  fi
+}
+
+# latest-linux.yml lists each file's sha512 in base64. Compare hex of the download.
+published_sha512() {
+  name="$1"
+  fetch "$DOWNLOAD/latest-linux.yml" | awk -v name="$name" '
+    $1 == "-" && $2 == "url:" { hit = ($3 == name) }
+    hit && $1 == "sha512:" { print $2; exit }
+  '
+}
+
+verify_download() {
+  file="$1"
+  name="$2"
+  want=$(published_sha512 "$name" | tr -d "\"'")
+  [ -n "$want" ] || die "The published checksum for $name is missing. Nothing was installed."
+  got_hex=$(sha512_of "$file")
+  command -v openssl >/dev/null 2>&1 || die "This install needs openssl to check the download."
+  if command -v xxd >/dev/null 2>&1; then
+    got=$(printf '%s' "$got_hex" | xxd -r -p | openssl base64 -A)
+  else
+    got=$(printf '%s' "$got_hex" | openssl base64 -A -d >/dev/null 2>&1; printf '%s' "$got_hex" | python3 -c 'import sys,base64; print(base64.b64encode(bytes.fromhex(sys.stdin.read().strip())).decode())')
+  fi
+  [ "$got" = "$want" ] || die "The download of $name did not match its published checksum. Nothing was installed."
+}
+
 # Same mapping as src/lib/linux-install.ts
 choice_from_os_release() {
   id=""
@@ -47,7 +85,7 @@ choice_from_os_release() {
 
 published_version() {
   need curl
-  curl -fsSL "$DOWNLOAD/latest-linux.yml" 2>/dev/null | sed -n 's/^version:[[:space:]]*//p' | head -n 1 | tr -d "\"'"
+  fetch "$DOWNLOAD/latest-linux.yml" 2>/dev/null | sed -n 's/^version:[[:space:]]*//p' | head -n 1 | tr -d "\"'"
 }
 
 install_icons() {
@@ -86,11 +124,12 @@ write_desktop() {
 Type=Application
 Name=$APP_NAME
 Comment=See and control this computer from Loki
-Exec=$exec_line
+Exec=$exec_line %U
 Icon=$BIN_NAME
 Terminal=false
 Categories=Development;
 StartupWMClass=loki-desktop
+MimeType=x-scheme-handler/loki;
 EOF
 }
 
@@ -108,14 +147,24 @@ EOF
 }
 
 remove_old() {
-  # Earlier names and leftover extracted trees.
+  # Earlier names, leftover AppImages, and extracted trees. Called after a
+  # verified download, so a failed fetch leaves the previous install alone.
   rm -f "$HOME/.local/share/applications/fleet-runner.desktop" \
         "$HOME/.local/share/applications/Fleet-Runner.desktop" \
+        "$HOME/.local/share/applications/loki-desktop.desktop" \
         "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/fleet-runner.desktop" 2>/dev/null || true
   if [ -d "$HOME/Applications" ]; then
-    rm -rf "$HOME/Applications"/FleetRunner-* "$HOME/Applications"/Fleet-Runner-* 2>/dev/null || true
+    rm -rf "$HOME/Applications"/FleetRunner-* "$HOME/Applications"/Fleet-Runner-* \
+           "$HOME/Applications"/Loki-Desktop-* "$HOME/Applications"/loki-desktop-* 2>/dev/null || true
   fi
+  rm -f "$HOME/.local/share/loki-desktop/"*.AppImage \
+        "$HOME/.local/bin/fleet-runner" \
+        "$HOME/.local/bin/Fleet-Runner" 2>/dev/null || true
+  rm -rf "$HOME/.local/share/loki-desktop/squashfs-root" 2>/dev/null || true
 }
+
+ARCH=$(uname -m)
+[ "$ARCH" = "x86_64" ] || die "Loki Desktop is published for x86_64 only. This computer is $ARCH."
 
 PKG=$(choice_from_os_release)
 VERSION=$(published_version || true)
@@ -124,8 +173,6 @@ VERSION=$(published_version || true)
 say "Loki Desktop install"
 say "This computer: $(choice_from_os_release) package"
 say "Published version: $VERSION"
-
-remove_old
 
 case "$PKG" in
   nix)
@@ -137,11 +184,11 @@ case "$PKG" in
       say "nix is on this computer. Installing the full Loki Desktop agent now."
       nix profile install github:bitbaum/loki#desktop
       mkdir -p "$HOME/.local/share/applications" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
-      if [ -f "$HOME/.nix-profile/share/applications/loki-desktop.desktop" ]; then
-        cp "$HOME/.nix-profile/share/applications/loki-desktop.desktop" \
-          "$HOME/.local/share/applications/loki-desktop.desktop"
-      fi
-      write_autostart "$HOME/.nix-profile/bin/$BIN_NAME"
+      profile_bin="$HOME/.nix-profile/bin/$BIN_NAME"
+      [ -x "$profile_bin" ] || profile_bin=$(command -v "$BIN_NAME" || true)
+      [ -n "$profile_bin" ] || die "nix profile install finished, but loki-desktop is not on the profile."
+      write_desktop "$HOME/.local/share/applications/$DESKTOP_ID" "$profile_bin"
+      write_autostart "$profile_bin"
       say "Installed Loki Desktop with nix profile. Icon and start-on-login are registered."
     else
       die "nix is not on PATH. Install Nix, then run the line above."
@@ -151,21 +198,24 @@ case "$PKG" in
     need curl
     tmp=$(mktemp -d)
     say "Debian, Ubuntu or Mint: the .deb needs the package manager, so this will ask for sudo."
-    curl -fsSL -o "$tmp/loki.deb" "$DOWNLOAD/Loki-Desktop-linux-amd64.deb"
+    fetch -o "$tmp/loki.deb" "$DOWNLOAD/Loki-Desktop-linux-amd64.deb"
+    verify_download "$tmp/loki.deb" "Loki-Desktop-linux-amd64.deb"
+    remove_old
     if command -v sudo >/dev/null 2>&1; then
-      sudo dpkg -i "$tmp/loki.deb" || sudo apt-get install -f -y
+      sudo apt-get install -y "$tmp/loki.deb"
     else
-      die "sudo is not available. Run: su -c 'dpkg -i $tmp/loki.deb'"
+      die "sudo is not available. Run: su -c 'apt-get install -y $tmp/loki.deb'"
     fi
     rm -rf "$tmp"
-    install_icons /usr
     write_autostart "/usr/bin/$BIN_NAME"
-    say "Installed Loki Desktop $VERSION from the .deb. Icon and start-on-login are registered."
+    say "Installed Loki Desktop $VERSION from the .deb. Start-on-login is registered."
     ;;
   rpm)
     need curl
     tmp=$(mktemp -d)
-    if curl -fsSL -o "$tmp/loki.rpm" "$DOWNLOAD/Loki-Desktop-linux-x86_64.rpm" 2>/dev/null; then
+    if fetch -o "$tmp/loki.rpm" "$DOWNLOAD/Loki-Desktop-linux-x86_64.rpm" 2>/dev/null; then
+      verify_download "$tmp/loki.rpm" "Loki-Desktop-linux-x86_64.rpm"
+      remove_old
       say "Fedora or openSUSE: the .rpm needs the package manager, so this will ask for sudo."
       if command -v sudo >/dev/null 2>&1; then
         if command -v dnf >/dev/null 2>&1; then
@@ -179,7 +229,6 @@ case "$PKG" in
         die "sudo is not available."
       fi
       rm -rf "$tmp"
-      install_icons /usr
       write_autostart "/usr/bin/$BIN_NAME"
       say "Installed Loki Desktop $VERSION from the .rpm. Icon and start-on-login are registered."
     else
@@ -194,7 +243,13 @@ if [ "$PKG" = appimage ]; then
   dest_dir="$HOME/.local/share/loki-desktop"
   mkdir -p "$dest_dir" "$HOME/.local/bin" "$HOME/.local/share/applications"
   say "Installing the AppImage for this computer. sudo is not needed."
-  curl -fsSL -o "$dest_dir/$BIN_NAME.AppImage" "$DOWNLOAD/Loki-Desktop-linux-x86_64.AppImage"
+  tmp=$(mktemp -d)
+  fetch -o "$tmp/$BIN_NAME.AppImage" "$DOWNLOAD/Loki-Desktop-linux-x86_64.AppImage"
+  verify_download "$tmp/$BIN_NAME.AppImage" "Loki-Desktop-linux-x86_64.AppImage"
+  remove_old
+  mkdir -p "$dest_dir"
+  mv "$tmp/$BIN_NAME.AppImage" "$dest_dir/$BIN_NAME.AppImage"
+  rm -rf "$tmp"
   chmod +x "$dest_dir/$BIN_NAME.AppImage"
   # Keep a copy of the icon next to the AppImage for the menu entry.
   if [ -x "$dest_dir/$BIN_NAME.AppImage" ]; then

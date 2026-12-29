@@ -30,13 +30,25 @@ export function pointerOnVideo(
   video: HTMLVideoElement,
   clientX: number,
   clientY: number,
+  screen?: { width: number; height: number } | null,
 ): { x: number; y: number } | null {
   const rect = video.getBoundingClientRect();
   if (!rect.width || !rect.height || !video.videoWidth) return null;
-  const x = ((clientX - rect.left) / rect.width) * video.videoWidth;
-  const y = ((clientY - rect.top) / rect.height) * video.videoHeight;
+  const scale = Math.min(rect.width / video.videoWidth, rect.height / video.videoHeight);
+  const drawnW = video.videoWidth * scale;
+  const drawnH = video.videoHeight * scale;
+  const left = rect.left + (rect.width - drawnW) / 2;
+  const top = rect.top + (rect.height - drawnH) / 2;
+  if (clientX < left || clientY < top || clientX > left + drawnW || clientY > top + drawnH)
+    return null;
+  const vx = ((clientX - left) / drawnW) * video.videoWidth;
+  const vy = ((clientY - top) / drawnH) * video.videoHeight;
+  const sw = screen?.width || video.videoWidth;
+  const sh = screen?.height || video.videoHeight;
+  const x = (vx / video.videoWidth) * sw;
+  const y = (vy / video.videoHeight) * sh;
   return {
-    x: Math.max(0, Math.min(video.videoWidth - 1, Math.round(x))),
-    y: Math.max(0, Math.min(video.videoHeight - 1, Math.round(y))),
+    x: Math.max(0, Math.min(sw - 1, Math.round(x))),
+    y: Math.max(0, Math.min(sh - 1, Math.round(y))),
   };
 }

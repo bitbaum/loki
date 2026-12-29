@@ -45,9 +45,13 @@ check("the install script uses the same families", () => {
   assert.match(sh, /linuxmint/);
   assert.match(sh, /nixos/);
   assert.match(sh, /opensuse/);
-  assert.match(sh, /curl -fsSL/);
+  assert.match(sh, /curl --proto '=https'/);
+  assert.match(sh, /sha512/);
+  assert.match(sh, /apt-get install -y/);
+  assert.match(sh, /will ask for sudo/);
   assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
   assert.doesNotMatch(sh, /echo \$TOKEN|AUTH_SECRET/);
+  assert.doesNotMatch(sh, /install_icons \/usr/);
 });
 
 check("a browser may say Linux, never a distro", () => {

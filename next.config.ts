@@ -306,6 +306,7 @@ const nextConfig: NextConfig = {
     "/site-preview/*": SITE_RENDER_FILES,
     // The headless agent, built into public/ by scripts/build-agent-runner.mjs.
     "/api/agent/daemon": ["./public/loki-agent-runner.mjs"],
+    "/install.sh": ["./scripts/install-desktop.sh"],
   },
 };
 

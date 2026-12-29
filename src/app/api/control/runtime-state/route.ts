@@ -24,6 +24,8 @@ import { emitRunEvent } from "@/db/queries/run-events";
 import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
 import { sanitizePaneSessionFacts, type PaneRecord } from "@/db/schema/runtime-snapshots";
 import { getApiUserId } from "@/lib/session";
+import { bearerHostToken } from "@/lib/remote-auth";
+import { rememberHostCredential } from "@/lib/remote-host-credential";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { emitStateChanged } from "@/lib/sse-bus";
 import { writePromptQueueMirror } from "@/lib/prompt-queue-mirror";
@@ -161,6 +163,7 @@ async function queuedField(
 // tenants when two users had a project with the same name.
 export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
+  const hostToken = await bearerHostToken();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   let body: {
@@ -206,6 +209,7 @@ export async function POST(req: NextRequest) {
         )
       : undefined;
     const serverPanes = Array.isArray(body.panes) ? sanitizePanes(body.panes) : undefined;
+    if (hostToken?.userId === userId) rememberHostCredential(userId, machineId, hostToken.id);
     await seeMachine({
       userId,
       machineId,
@@ -255,6 +259,7 @@ export async function POST(req: NextRequest) {
   }
 
   const machineId = machineIdOf(body.machineId, channel);
+  if (hostToken?.userId === userId) rememberHostCredential(userId, machineId, hostToken.id);
   const machineInfo = machineWithCapacity(body.machine, body.capacity, machineId);
 
   if (Array.isArray(body.openTabs)) {

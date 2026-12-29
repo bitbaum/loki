@@ -31,3 +31,9 @@ jobs:
         run: nix build .#desktop --print-build-logs
       - name: nix flake check
         run: nix flake check --print-build-logs
+      - name: production layout
+        run: |
+          test -x result/bin/loki-desktop
+          test -f result/lib/loki-desktop/resources/app/out/main/index.js
+          test -f result/lib/loki-desktop/resources/remote-host.html
+          ! grep -q LOKI_WEB_URL result/bin/loki-desktop

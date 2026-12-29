@@ -7,17 +7,19 @@
   <body>
     <script>
       const params = new URLSearchParams(location.search);
-      const sessionId = params.get("session");
       const permission = params.get("permission") === "control" ? "control" : "view";
       const iceServers = JSON.parse(params.get("ice") || "[]");
+      const screenWidth = Number(params.get("screenWidth") || 0);
+      const screenHeight = Number(params.get("screenHeight") || 0);
 
       const post = (signal) => window.lokiRemote.signal(signal);
       let pc = null;
       let channel = null;
+      let stream = null;
 
       async function start() {
-        const stream = await navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: 30 },
           audio: false,
         });
         pc = new RTCPeerConnection({ iceServers });
@@ -34,27 +36,45 @@
         pc.onicecandidate = (ev) => {
           if (ev.candidate) post({ type: "ice", candidate: ev.candidate.toJSON() });
         };
+        pc.onconnectionstatechange = () => {
+          if (!pc) return;
+          if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+            post({ type: "hangup" });
+            stop();
+            window.lokiRemote.stop();
+          }
+        };
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         post({ type: "offer", sdp: offer.sdp });
+        const track = stream.getVideoTracks()[0];
+        const settings = track && track.getSettings ? track.getSettings() : {};
         post({
           type: "host-ready",
           permission,
           control: permission === "control",
+          screenWidth: screenWidth || settings.width || 0,
+          screenHeight: screenHeight || settings.height || 0,
         });
         window.lokiRemote.onSignal(async (signal) => {
           if (!pc) return;
           if (signal.type === "answer") await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
           if (signal.type === "ice" && signal.candidate) await pc.addIceCandidate(signal.candidate);
-          if (signal.type === "hangup") stop();
+          if (signal.type === "hangup") {
+            stop();
+            window.lokiRemote.stop();
+          }
         });
         stream.getVideoTracks()[0].addEventListener("ended", () => {
           post({ type: "hangup" });
           stop();
+          window.lokiRemote.stop();
         });
       }
 
       function stop() {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        stream = null;
         if (pc) pc.close();
         pc = null;
       }

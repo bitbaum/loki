@@ -725,6 +725,7 @@ export async function retryFailedCommand(
     )
     .limit(1);
   if (!row) return null;
+  if (row.type === "remote_start" || row.type === "remote_stop") return null;
   const before = (row.payload ?? {}) as Record<string, unknown>;
   const payload = Object.fromEntries(
     Object.entries(before).filter(([key]) => !HOLD_FACTS.includes(key)),

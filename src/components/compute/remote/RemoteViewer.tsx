@@ -23,6 +23,7 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
   const [keyboard, setKeyboard] = useState(false);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const screenRef = useRef<{ width: number; height: number } | null>(null);
 
   const sendInput = useCallback((input: unknown) => {
     const ch = channelRef.current;
@@ -47,7 +48,11 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
           iceServers?: IceServer[];
         };
         if (!res.ok || !body.session) {
-          setProblem(body.error ?? "Could not start watching that machine.");
+          setProblem(
+            body.error === "Update Loki Desktop"
+              ? REMOTE_COPY.updateDesktop
+              : (body.error ?? "Could not start watching that machine."),
+          );
           return;
         }
         sessionId = body.session.id;
@@ -67,7 +72,6 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
       pc.ontrack = (ev) => {
         if (videoRef.current)
           videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
-        setStatus(permission === "control" ? REMOTE_COPY.liveControl : REMOTE_COPY.liveView);
       };
       pc.oniceconnectionstatechange = () => {
         if (pc.iceConnectionState === "failed") setProblem(REMOTE_COPY.noDirectPath);
@@ -82,11 +86,24 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
-          setProblem(signal.reason === "view-only" ? REMOTE_COPY.controlOff : REMOTE_COPY.consent);
+          setProblem(
+            signal.reason === "needs-update"
+              ? REMOTE_COPY.updateDesktop
+              : signal.reason === "view-only"
+                ? REMOTE_COPY.controlOff
+                : REMOTE_COPY.consent,
+          );
           return;
         }
         if (signal.type === "host-ready") {
+          if (typeof signal.screenWidth === "number" && typeof signal.screenHeight === "number")
+            screenRef.current = { width: signal.screenWidth, height: signal.screenHeight };
           setCanControl(signal.control === true && permission === "control");
+          setStatus(
+            signal.control === true && permission === "control"
+              ? REMOTE_COPY.liveControl
+              : REMOTE_COPY.liveView,
+          );
           if (signal.control !== true && permission === "control")
             setProblem(REMOTE_COPY.controlOff);
         }
@@ -105,24 +122,40 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
         }
       });
     })();
+    const beat = window.setInterval(() => {
+      const id = sessionRef.current;
+      if (!id) return;
+      void fetch(`/api/remote/sessions/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ beat: true }),
+      });
+    }, 15_000);
+    const onHide = () => {
+      const id = sessionRef.current;
+      if (!id) return;
+      void fetch(`/api/remote/sessions/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stop: true }),
+        keepalive: true,
+      });
+    };
+    window.addEventListener("pagehide", onHide);
     return () => {
       closed = true;
+      window.clearInterval(beat);
+      window.removeEventListener("pagehide", onHide);
       stopListen?.();
       pcRef.current?.close();
-      const id = sessionRef.current;
-      if (id)
-        void fetch(`/api/remote/sessions/${id}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stop: true }),
-        });
+      onHide();
     };
   }, [given, machineId, permission]);
 
   const point = (e: React.PointerEvent<HTMLVideoElement>) => {
     const video = videoRef.current;
     if (!video) return null;
-    return pointerOnVideo(video, e.clientX, e.clientY);
+    return pointerOnVideo(video, e.clientX, e.clientY, screenRef.current);
   };
 
   async function goFull() {
@@ -201,12 +234,13 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
           if (!canControl) return;
           const video = videoRef.current;
           if (!video) return;
-          const p = pointerOnVideo(video, e.clientX, e.clientY);
+          const p = pointerOnVideo(video, e.clientX, e.clientY, screenRef.current);
           if (p) sendInput({ kind: "scroll", ...p, dy: e.deltaY > 0 ? 3 : -3 });
         }}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (!canControl) return;
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
           e.preventDefault();
           sendInput({ kind: "key", key: e.key, down: true });
         }}
@@ -242,6 +276,19 @@ export function RemoteViewer({ machineId, machineName, permission, sessionId: gi
           <button type="submit" className="ui-btn-primary min-h-11" disabled={!typed}>
             Type
           </button>
+          {(["Escape", "Backspace", "Enter"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="ui-btn-secondary min-h-11"
+              onClick={() => {
+                sendInput({ kind: "key", key, down: true });
+                sendInput({ kind: "key", key, down: false });
+              }}
+            >
+              {key === "Enter" ? "Enter" : key === "Backspace" ? "Backspace" : "Esc"}
+            </button>
+          ))}
         </form>
       )}
     </div>

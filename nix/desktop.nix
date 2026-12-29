@@ -32,6 +32,8 @@
   cairo,
   alsa-lib,
   libxshmfence,
+  python3,
+  xdotool,
 }:
 
 let
@@ -130,10 +132,15 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preInstall
     mkdir -p $out/bin $out/lib/loki-desktop $out/share/loki-desktop \
       $out/share/icons/hicolor $out/share/applications
-    cp -r desktop/out $out/lib/loki-desktop/out
-    cp desktop/package.json $out/lib/loki-desktop/package.json
-    cp -r desktop/resources $out/lib/loki-desktop/resources
-    cp -r desktop/node_modules $out/lib/loki-desktop/node_modules
+    cp -r desktop/node_modules/electron/dist/. $out/lib/loki-desktop/
+    rm -rf $out/lib/loki-desktop/resources/default_app.asar $out/lib/loki-desktop/resources/app
+    mkdir -p $out/lib/loki-desktop/resources/app
+    cp -r desktop/out $out/lib/loki-desktop/resources/app/out
+    cp desktop/package.json $out/lib/loki-desktop/resources/app/package.json
+    cp -r desktop/resources $out/lib/loki-desktop/resources/app/resources
+    cp desktop/resources/remote-host.html desktop/resources/remote-portal.py \
+      $out/lib/loki-desktop/resources/
+    cp -r desktop/node_modules $out/lib/loki-desktop/resources/app/node_modules
     for size in 16 22 24 32 48 64 128 256 512; do
       mkdir -p $out/share/icons/hicolor/''${size}x''${size}/apps
       if [ -f desktop/resources/icons/''${size}x''${size}.png ]; then
@@ -144,11 +151,10 @@ stdenv.mkDerivation (finalAttrs: {
           $out/share/icons/hicolor/''${size}x''${size}/apps/loki-desktop.png
       fi
     done
-    makeWrapper $out/lib/loki-desktop/node_modules/electron/dist/electron \
+    makeWrapper $out/lib/loki-desktop/electron \
       $out/bin/loki-desktop \
-      --add-flags "$out/lib/loki-desktop" \
-      --set LOKI_WEB_URL "https://loki.orangecat.ch" \
-      --set LOKI_DESKTOP_BIN "$out/bin/loki-desktop" \
+      --set NODE_ENV production \
+      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool ]} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     runHook postInstall
   '';

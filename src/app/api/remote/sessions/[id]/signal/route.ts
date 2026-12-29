@@ -6,9 +6,11 @@
  */
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
-import { authorizeViewerForSession, hostUserId } from "@/lib/remote-auth";
-import { parseRemoteSignal } from "@/lib/remote-session";
+import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
+import { parseRemoteSignal, signalAllowedForRole } from "@/lib/remote-session";
 import {
+  beatRemoteSession,
+  bindHostToken,
   getRemoteSession,
   markHostReady,
   pushSignal,
@@ -24,17 +26,24 @@ export const dynamic = "force-dynamic";
 const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
 async function roleOf(
-  req: NextRequest,
   sessionId: string,
   asked: string | null,
-): Promise<{ role: "host" | "viewer" } | Response> {
+): Promise<{ role: "host" | "viewer"; tokenId?: string } | Response> {
   const session = getRemoteSession(sessionId);
   if (!session) return jsonError("That session is gone.", 404);
+  if (session.stopped) return jsonError("This session has ended.", 410);
   if (asked === "host") {
-    const host = await hostUserId();
-    if (host !== session.ownerUserId)
-      return jsonError("Only this computer can host.", host ? 403 : 401);
-    return { role: "host" };
+    if (session.hostKind === "browser") {
+      const actor = await personActor();
+      if (!actor.userId || !actor.person || actor.userId !== session.ownerUserId)
+        return jsonError("Only you can host this share.", actor.userId ? 403 : 401);
+      return { role: "host" };
+    }
+    const host = await authorizeDesktopHost(session);
+    if (!host.ok) return jsonError(host.error, host.status);
+    if (!bindHostToken(session.id, host.tokenId))
+      return jsonError("Only this computer can host.", 403);
+    return { role: "host", tokenId: host.tokenId };
   }
   const viewer = await authorizeViewerForSession(session);
   if (!viewer.ok) return jsonError(viewer.error, viewer.status);
@@ -44,8 +53,9 @@ async function roleOf(
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const asked = new URL(req.url).searchParams.get("role");
-  const who = await roleOf(req, id, asked);
+  const who = await roleOf(id, asked);
   if (who instanceof Response) return who;
+  beatRemoteSession(id);
   const stream = new ReadableStream({
     start(controller) {
       const enc = new TextEncoder();
@@ -90,11 +100,18 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const raw = (await req.json().catch(() => null)) as { role?: string; signal?: unknown } | null;
-  const who = await roleOf(req, id, raw?.role ?? "viewer");
+  const who = await roleOf(id, raw?.role ?? "viewer");
   if (who instanceof Response) return who;
   const parsed = parseRemoteSignal(raw?.signal);
   if (!parsed.ok) return jsonError(parsed.error, 400);
+  if (!signalAllowedForRole(who.role, parsed.signal.type))
+    return jsonError("That signal cannot come from this side.", 403);
+  beatRemoteSession(id);
   if (parsed.signal.type === "host-ready") markHostReady(id);
+  if (parsed.signal.type === "hangup") {
+    const { stopRemoteSession } = await import("@/lib/remote-session-bus");
+    stopRemoteSession(id);
+  }
   const to = who.role === "host" ? "viewer" : "host";
   pushSignal(id, to, parsed.signal);
   return jsonOk({});

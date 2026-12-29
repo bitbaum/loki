@@ -1,12 +1,17 @@
 /**
  * GET  /api/remote/sessions/[id]
- * POST /api/remote/sessions/[id]  { stop: true }
+ * POST /api/remote/sessions/[id]  { stop: true } or { beat: true }
  */
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
-import { authorizeViewerForSession, hostUserId, personActor } from "@/lib/remote-auth";
-import { iceServersFromEnv } from "@/lib/remote-session";
-import { getRemoteSession, stopRemoteSession } from "@/lib/remote-session-bus";
+import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
+import { iceServersFromEnv, REMOTE_START_MAX_AGE_MS } from "@/lib/remote-session";
+import {
+  beatRemoteSession,
+  bindHostToken,
+  getRemoteSession,
+  stopRemoteSession,
+} from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +22,19 @@ async function load(id: string) {
   return { session };
 }
 
-export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const found = await load(id);
   if ("error" in found) return found.error;
   const viewer = await authorizeViewerForSession(found.session);
   if (!viewer.ok) {
-    const host = await hostUserId();
-    if (host !== found.session.ownerUserId) return jsonError(viewer.error, viewer.status);
+    const host = await authorizeDesktopHost(found.session);
+    if (!host.ok) return jsonError(viewer.error, viewer.status);
+    bindHostToken(found.session.id, host.tokenId);
   }
+  const stale =
+    Date.now() - found.session.createdAt > REMOTE_START_MAX_AGE_MS && !found.session.hostReady;
+  if (stale) stopRemoteSession(found.session.id);
   return jsonOk({
     session: {
       id: found.session.id,
@@ -33,7 +42,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       hostKind: found.session.hostKind,
       permission: found.session.permission,
       hostReady: found.session.hostReady,
-      stopped: found.session.stopped,
+      stopped: found.session.stopped || stale,
+      createdAt: found.session.createdAt,
     },
     iceServers: iceServersFromEnv(),
   });
@@ -44,12 +54,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const found = await load(id);
   if ("error" in found) return found.error;
   const actor = await personActor();
-  const host = await hostUserId();
-  const allowed =
-    (actor.person && actor.userId === found.session.ownerUserId) ||
-    host === found.session.ownerUserId;
-  if (!allowed) return jsonError("Only you can stop this session.", actor.userId ? 403 : 401);
-  const body = (await req.json().catch(() => ({}))) as { stop?: boolean };
+  const host =
+    found.session.hostKind === "desktop" ? await authorizeDesktopHost(found.session) : null;
+  const personOk = actor.person && actor.userId === found.session.ownerUserId;
+  const hostOk = host?.ok === true;
+  if (!personOk && !hostOk)
+    return jsonError("Only you can stop this session.", actor.userId || host ? 403 : 401);
+  const body = (await req.json().catch(() => ({}))) as { stop?: boolean; beat?: boolean };
+  if (body.beat === true) {
+    const beaten = beatRemoteSession(id);
+    if (!beaten) return jsonError("This session has ended.", 410);
+    return jsonOk({ beat: true });
+  }
   if (body.stop !== true) return jsonError("Nothing to do.", 400);
   stopRemoteSession(id);
   if (found.session.hostKind === "desktop") {

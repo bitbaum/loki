@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
-import { onRemoteHostChange, remoteHostActive, stopRemoteHost } from './remote-host'
+import { onRemoteHostChange, remoteHostActive, stopRemoteHostAndTell } from './remote-host'
 
 function remoteSessionVisible(): boolean {
   return remoteHostActive()
@@ -1344,6 +1344,7 @@ function createTray() {
         checked: share.show,
         click: (item) => {
           writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
+          if (!item.checked) void stopRemoteHostAndTell()
           tray?.setContextMenu(buildTrayMenu())
         },
       },
@@ -1361,7 +1362,7 @@ function createTray() {
         label: 'Someone is using this computer — Stop',
         visible: remoteSessionVisible(),
         click: () => {
-          stopRemoteHost()
+          void stopRemoteHostAndTell()
           tray?.setContextMenu(buildTrayMenu())
         },
       },

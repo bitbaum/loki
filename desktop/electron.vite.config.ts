@@ -43,7 +43,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
-          remote: resolve(__dirname, 'src/preload/remote.ts')
+          remote: resolve(__dirname, 'src/preload/remote.ts'),
+          'remote-banner': resolve(__dirname, 'src/preload/remote-banner.ts')
         }
       }
     }

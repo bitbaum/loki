@@ -28,7 +28,8 @@ in
     environment.systemPackages = [ cfg.package ];
     systemd.user.services.loki-desktop = lib.mkIf cfg.autostart {
       description = "Loki Desktop";
-      wantedBy = [ "default.target" ];
+      wantedBy = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/loki-desktop --background";
         Restart = "on-failure";

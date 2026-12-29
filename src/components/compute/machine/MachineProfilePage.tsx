@@ -13,6 +13,8 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
+import { REMOTE_DESKTOP_MIN_VERSION } from "@/lib/remote-session";
+import { runnerHas } from "@/lib/runner-version";
 import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
@@ -168,15 +170,20 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                 <SquareTerminal className="h-4 w-4" aria-hidden="true" />
                 Open terminal
               </Link>
-              {machine.id !== "cloud" && machine.computer && (
-                <Link
-                  href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
-                  className="ui-btn-secondary min-h-11"
-                >
-                  <Monitor className="h-4 w-4" aria-hidden="true" />
-                  Control
-                </Link>
-              )}
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                !machine.server &&
+                (runnerHas(machine.version, REMOTE_DESKTOP_MIN_VERSION) ? (
+                  <Link
+                    href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                    className="ui-btn-secondary min-h-11"
+                  >
+                    <Monitor className="h-4 w-4" aria-hidden="true" />
+                    Control
+                  </Link>
+                ) : (
+                  <p className="text-sm text-text-secondary">Update Loki Desktop</p>
+                ))}
             </div>
           )}
         </div>

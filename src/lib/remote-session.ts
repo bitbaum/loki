@@ -20,6 +20,15 @@ export type RemotePermission = (typeof REMOTE_PERMISSIONS)[number];
 export const REMOTE_HOST_KINDS = ["desktop", "browser"] as const;
 export type RemoteHostKind = (typeof REMOTE_HOST_KINDS)[number];
 
+/** A session with no heartbeat for this long is ended. */
+export const REMOTE_IDLE_MS = 45_000;
+/** A session never lives longer than this, even while it is beating. */
+export const REMOTE_TTL_MS = 2 * 60 * 60_000;
+/** A remote_start older than this is stale and must not start capture. */
+export const REMOTE_START_MAX_AGE_MS = 120_000;
+/** Loki Desktop that can host a live session. Older agents show Update. */
+export const REMOTE_DESKTOP_MIN_VERSION = "0.8.109";
+
 export type RemoteSession = {
   id: string;
   ownerUserId: string;
@@ -28,8 +37,11 @@ export type RemoteSession = {
   hostKind: RemoteHostKind;
   permission: RemotePermission;
   createdAt: number;
+  lastBeatAt: number;
   hostReady: boolean;
   stopped: boolean;
+  /** The agent token that first hosted this desktop session. */
+  hostTokenId: string | null;
 };
 
 export type RemoteSignal =
@@ -40,8 +52,17 @@ export type RemoteSignal =
       candidate: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
     }
   | { type: "hangup" }
-  | { type: "host-ready"; permission: RemotePermission; control: boolean }
-  | { type: "need-consent"; reason: "not-shared" | "view-only" | "cannot-capture" };
+  | {
+      type: "host-ready";
+      permission: RemotePermission;
+      control: boolean;
+      screenWidth?: number;
+      screenHeight?: number;
+    }
+  | {
+      type: "need-consent";
+      reason: "not-shared" | "view-only" | "cannot-capture" | "needs-update";
+    };
 
 export type RemoteActor = {
   userId: string | null;
@@ -76,6 +97,25 @@ export function canUseRemoteSession(
   return { ok: true };
 }
 
+export function remoteSessionExpired(session: RemoteSession, now = Date.now()): boolean {
+  if (session.stopped) return true;
+  if (now - session.createdAt > REMOTE_TTL_MS) return true;
+  if (now - session.lastBeatAt > REMOTE_IDLE_MS) return true;
+  return false;
+}
+
+export function signalAllowedForRole(role: "host" | "viewer", type: RemoteSignal["type"]): boolean {
+  if (role === "host")
+    return (
+      type === "offer" ||
+      type === "ice" ||
+      type === "hangup" ||
+      type === "host-ready" ||
+      type === "need-consent"
+    );
+  return type === "answer" || type === "ice" || type === "hangup";
+}
+
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 export type RemoteInput =
@@ -89,7 +129,7 @@ export type RemoteInput =
   | { kind: "clipboard"; text: string };
 
 const KEY_OK =
-  /^[A-Za-z0-9]|^(Enter|Escape|Backspace|Tab| |ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Delete|Shift|Control|Alt|Meta|F[1-9]|F1[0-2])$/;
+  /^(?:[A-Za-z0-9]|[.`~\-=[\]\\;',./!@#$%^&*()_+{}|:"<>?]|Enter|Escape|Backspace|Tab| |ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Delete|Shift|Control|Alt|Meta|CapsLock|F(?:[1-9]|1[0-2]))$/;
 
 function buttonOf(v: unknown): "left" | "right" | "middle" {
   return v === "right" || v === "middle" ? v : "left";
@@ -189,11 +229,30 @@ export function parseRemoteSignal(
   if (r.type === "hangup") return { ok: true, signal: { type: "hangup" } };
   if (r.type === "host-ready") {
     const permission = r.permission === "control" ? "control" : "view";
-    return { ok: true, signal: { type: "host-ready", permission, control: r.control === true } };
+    const screenWidth =
+      typeof r.screenWidth === "number" && r.screenWidth > 0
+        ? Math.round(r.screenWidth)
+        : undefined;
+    const screenHeight =
+      typeof r.screenHeight === "number" && r.screenHeight > 0
+        ? Math.round(r.screenHeight)
+        : undefined;
+    return {
+      ok: true,
+      signal: {
+        type: "host-ready",
+        permission,
+        control: r.control === true,
+        screenWidth,
+        screenHeight,
+      },
+    };
   }
   if (r.type === "need-consent") {
     const reason =
-      r.reason === "view-only" || r.reason === "cannot-capture" ? r.reason : "not-shared";
+      r.reason === "view-only" || r.reason === "cannot-capture" || r.reason === "needs-update"
+        ? r.reason
+        : "not-shared";
     return { ok: true, signal: { type: "need-consent", reason } };
   }
   return { ok: false, error: "unknown signal" };
@@ -224,6 +283,8 @@ export const REMOTE_COPY = {
     "This tab must stay open. Closing it stops sharing. Full control of the keyboard and mouse needs Loki Desktop on that computer.",
   viewOnlyBrowser: "Watching only. The browser can share the picture; it cannot move the mouse.",
   needDesktop: "To use this computer as if you were sitting at it, install Loki Desktop there.",
+  updateDesktop: "Update Loki Desktop on that computer to watch or control it live.",
+  needsUpdate: "Update Loki Desktop",
   waitingHost: "Waiting for that computer to share its screen…",
   connecting: "Connecting…",
   liveView: "Live · watching",

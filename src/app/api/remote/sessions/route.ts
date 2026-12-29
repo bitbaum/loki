@@ -10,9 +10,16 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { authorizeViewerForMachine, personActor } from "@/lib/remote-auth";
-import { iceServersFromEnv, REMOTE_HOST_KINDS, REMOTE_PERMISSIONS } from "@/lib/remote-session";
+import {
+  iceServersFromEnv,
+  REMOTE_DESKTOP_MIN_VERSION,
+  REMOTE_HOST_KINDS,
+  REMOTE_PERMISSIONS,
+} from "@/lib/remote-session";
 import { createRemoteSession, listRemoteSessions } from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
+import { getOwnMachine } from "@/db/queries/machines";
+import { runnerHas } from "@/lib/runner-version";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +50,14 @@ export async function POST(req: NextRequest) {
   const auth = await authorizeViewerForMachine(machineId);
   if (!auth.ok) return jsonError(auth.error, auth.status);
   const permission = body.hostKind === "browser" ? "view" : body.permission;
+  if (body.hostKind === "desktop") {
+    const row = await getOwnMachine(auth.userId, machineId);
+    if (!row) return jsonError("That computer is not on this account.", 403);
+    if (row.profile?.form === "server")
+      return jsonError("This machine has no screen to share.", 409);
+    if (!runnerHas(row.runnerVersion, REMOTE_DESKTOP_MIN_VERSION))
+      return jsonError("Update Loki Desktop", 409);
+  }
   const session = createRemoteSession({
     id: randomUUID(),
     ownerUserId: auth.userId,

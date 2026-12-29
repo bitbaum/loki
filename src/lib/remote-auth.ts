@@ -1,10 +1,13 @@
 /**
  * Who may open or join a remote session. Viewers must be the owner as a
- * person; the desktop host uses the machine's runner token, which is the
- * same account.
+ * person. A desktop host must be the agent token that last reported as
+ * that machine. A cookie or an ordinary account token cannot host.
  */
-import { getApiUserId, getPersonSessionUserId, resolveSessionCaller } from "@/lib/session";
+import { headers } from "next/headers";
+import { validateAgentToken } from "@/db/queries/agent-tokens";
 import { getOwnMachine } from "@/db/queries/machines";
+import { getPersonSessionUserId, resolveSessionCaller } from "@/lib/session";
+import { hostCredentialOf } from "@/lib/remote-host-credential";
 import {
   canOpenRemoteSession,
   canUseRemoteSession,
@@ -45,7 +48,48 @@ export async function authorizeViewerForSession(session: RemoteSession) {
   return canUseRemoteSession(actor, session);
 }
 
-/** Desktop host: runner token of the same account. */
-export async function hostUserId(): Promise<string | null> {
-  return getApiUserId();
+export async function bearerHostToken(): Promise<{
+  id: string;
+  userId: string;
+  label: string;
+} | null> {
+  const headersList = await headers();
+  const authHeader = headersList.get("authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const bearer = authHeader.slice(7);
+  if (!bearer.startsWith("ck_")) return null;
+  const row = await validateAgentToken(bearer);
+  if (!row) return null;
+  return { id: row.id, userId: row.userId, label: row.label };
+}
+
+export async function machineHeader(): Promise<string | null> {
+  const headersList = await headers();
+  const raw = headersList.get("x-loki-machine")?.trim() ?? "";
+  return raw || null;
+}
+
+/** Desktop host: the machine's own runner token, never a cookie or another token. */
+export async function authorizeDesktopHost(
+  session: RemoteSession,
+): Promise<
+  | { ok: true; userId: string; tokenId: string }
+  | { ok: false; status: 401 | 403 | 410; error: string }
+> {
+  if (session.stopped) return { ok: false, status: 410, error: "This session has ended." };
+  const token = await bearerHostToken();
+  if (!token) return { ok: false, status: 401, error: "Only this computer can host." };
+  if (token.userId !== session.ownerUserId)
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  if (token.label === "event-stream")
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  const machine = await machineHeader();
+  if (machine !== session.machineId)
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  const registered = hostCredentialOf(session.ownerUserId, session.machineId);
+  if (!registered || registered !== token.id)
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  if (session.hostTokenId && session.hostTokenId !== token.id)
+    return { ok: false, status: 403, error: "Only this computer can host." };
+  return { ok: true, userId: token.userId, tokenId: token.id };
 }
