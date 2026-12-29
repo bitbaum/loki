@@ -162,7 +162,7 @@ remove_old() {
   # leftover AppImages, and extracted trees. Called after a verified download,
   # so a failed fetch leaves the previous install alone.
   # Do not delete ~/.local/share/applications/fleet-runner.desktop when it is
-  # the Hidden=true stub that keeps an old system "Fleet Runner" launcher hidden.
+  # the Hidden=true stub that keeps an old system launcher of the earlier name hidden.
   apps="$HOME/.local/share/applications"
   if [ -f "$apps/fleet-runner.desktop" ] && ! grep -q '^Hidden=true' "$apps/fleet-runner.desktop"; then
     rm -f "$apps/fleet-runner.desktop"
@@ -246,7 +246,7 @@ case "$PKG" in
       write_desktop "$HOME/.local/share/applications/$DESKTOP_ID" "$profile_bin"
       write_autostart "$profile_bin"
       say "Installed Loki Desktop with nix profile. Icon and start-on-login are registered."
-      say "The old Fleet Runner service, its update timer, and ~/Applications/FleetRunner were removed if they were there."
+      say "The earlier background service, its update timer, and the earlier Applications folder were removed if they were there."
     else
       die "nix is not on PATH. Install Nix, then run the line above."
     fi
