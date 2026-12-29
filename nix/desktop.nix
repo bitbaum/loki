@@ -1,5 +1,5 @@
 # Full Loki Desktop: electron-vite build of desktop/, wrapped with Electron 43.
-# Not a thin window — tray, screen share, control, autostart, portal capture.
+# Tray, autostart, and the local agent runtime.
 {
   lib,
   stdenv,
@@ -100,7 +100,7 @@ stdenv.mkDerivation (finalAttrs: {
     (makeDesktopItem {
       name = "loki-desktop";
       desktopName = "Loki Desktop";
-      comment = "See and control this computer from Loki";
+      comment = "Loki Desktop";
       exec = "loki-desktop";
       icon = "loki-desktop";
       categories = [ "Development" ];
@@ -135,7 +135,9 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p $out/lib/loki-desktop/resources/app
     cp -r desktop/out $out/lib/loki-desktop/resources/app/out
     cp desktop/package.json $out/lib/loki-desktop/resources/app/package.json
-    cp -r desktop/resources $out/lib/loki-desktop/resources/app/resources
+    # Packaged Electron reads process.resourcesPath, which is this directory.
+    # The window and the tray look for icon.png and tray-icon.png there.
+    cp -r desktop/resources/. $out/lib/loki-desktop/resources/
     cp -r desktop/node_modules $out/lib/loki-desktop/resources/app/node_modules
     for size in 16 22 24 32 48 64 128 256 512; do
       mkdir -p $out/share/icons/hicolor/''${size}x''${size}/apps
@@ -157,7 +159,7 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   meta = {
-    description = "Loki Desktop — local runtime, tray, and remote screen for Loki";
+    description = "Loki Desktop — local runtime and tray for Loki";
     homepage = "https://loki.orangecat.ch";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];

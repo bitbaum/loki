@@ -60,6 +60,12 @@ check("the install script uses the same families", () => {
   assert.doesNotMatch(nix, /screen-helper/);
   assert.doesNotMatch(sh, /echo \$TOKEN|AUTH_SECRET/);
   assert.doesNotMatch(sh, /install_icons \/usr/);
+  assert.match(sh, /fleet-runner-update\.timer/);
+  assert.match(sh, /Applications\/FleetRunner/);
+  assert.match(sh, /Hidden=true/);
+  assert.doesNotMatch(sh, /rm -f "\$HOME\/\.local\/share\/applications\/fleet-runner\.desktop"/);
+  assert.match(sh, /id -u/);
+  assert.doesNotMatch(sh, /See and control|watch this computer/);
 });
 
 check("a browser may say Linux, never a distro", () => {

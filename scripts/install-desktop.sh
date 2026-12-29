@@ -134,7 +134,7 @@ write_desktop() {
 [Desktop Entry]
 Type=Application
 Name=$APP_NAME
-Comment=See and control this computer from Loki
+Comment=Loki Desktop
 Exec=$exec_line %U
 Icon=$BIN_NAME
 Terminal=false
@@ -158,20 +158,53 @@ EOF
 }
 
 remove_old() {
-  # Earlier names, leftover AppImages, and extracted trees. Called after a
-  # verified download, so a failed fetch leaves the previous install alone.
-  rm -f "$HOME/.local/share/applications/fleet-runner.desktop" \
-        "$HOME/.local/share/applications/Fleet-Runner.desktop" \
-        "$HOME/.local/share/applications/loki-desktop.desktop" \
+  # Earlier names, the old ~/Applications/FleetRunner layout, its user units,
+  # leftover AppImages, and extracted trees. Called after a verified download,
+  # so a failed fetch leaves the previous install alone.
+  # Do not delete ~/.local/share/applications/fleet-runner.desktop when it is
+  # the Hidden=true stub that keeps an old system "Fleet Runner" launcher hidden.
+  apps="$HOME/.local/share/applications"
+  if [ -f "$apps/fleet-runner.desktop" ] && ! grep -q '^Hidden=true' "$apps/fleet-runner.desktop"; then
+    rm -f "$apps/fleet-runner.desktop"
+  fi
+  if [ -f /usr/share/applications/fleet-runner.desktop ]; then
+    mkdir -p "$apps"
+    printf '[Desktop Entry]\nType=Application\nName=Fleet Runner\nHidden=true\nNoDisplay=true\n' \
+      > "$apps/fleet-runner.desktop"
+  fi
+  rm -f "$apps/Fleet-Runner.desktop" \
+        "$apps/loki-desktop.desktop" \
         "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/fleet-runner.desktop" 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now fleet-runner.service fleet-runner-update.timer fleet-runner-update.service >/dev/null 2>&1 || true
+  fi
+  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/fleet-runner.service" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/fleet-runner-update.service" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/fleet-runner-update.timer" \
+        "$HOME/.local/bin/fleet-runner-update" 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
   if [ -d "$HOME/Applications" ]; then
-    rm -rf "$HOME/Applications"/FleetRunner-* "$HOME/Applications"/Fleet-Runner-* \
+    rm -rf "$HOME/Applications/FleetRunner" \
+           "$HOME/Applications"/fleet-runner-* \
+           "$HOME/Applications"/FleetRunner-* "$HOME/Applications"/Fleet-Runner-* \
            "$HOME/Applications"/Loki-Desktop-* "$HOME/Applications"/loki-desktop-* 2>/dev/null || true
   fi
   rm -f "$HOME/.local/share/loki-desktop/"*.AppImage \
         "$HOME/.local/bin/fleet-runner" \
         "$HOME/.local/bin/Fleet-Runner" 2>/dev/null || true
   rm -rf "$HOME/.local/share/loki-desktop/squashfs-root" 2>/dev/null || true
+}
+
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    die "This install needs root for the package manager, and sudo is not available."
+  fi
 }
 
 ARCH=$(uname -m)
@@ -204,7 +237,8 @@ case "$PKG" in
     say "  nix run github:bitbaum/loki#desktop"
     if command -v nix >/dev/null 2>&1; then
       say "nix is on this computer. Installing the full Loki Desktop agent now."
-      nix profile install github:bitbaum/loki#desktop
+      nix profile install --extra-experimental-features 'nix-command flakes' github:bitbaum/loki#desktop
+      remove_old
       mkdir -p "$HOME/.local/share/applications" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
       profile_bin="$HOME/.nix-profile/bin/$BIN_NAME"
       [ -x "$profile_bin" ] || profile_bin=$(command -v "$BIN_NAME" || true)
@@ -212,6 +246,7 @@ case "$PKG" in
       write_desktop "$HOME/.local/share/applications/$DESKTOP_ID" "$profile_bin"
       write_autostart "$profile_bin"
       say "Installed Loki Desktop with nix profile. Icon and start-on-login are registered."
+      say "The old Fleet Runner service, its update timer, and ~/Applications/FleetRunner were removed if they were there."
     else
       die "nix is not on PATH. Install Nix, then run the line above."
     fi
@@ -219,15 +254,15 @@ case "$PKG" in
   deb)
     need curl
     tmp=$(mktemp -d)
-    say "Debian, Ubuntu or Mint: the .deb needs the package manager, so this will ask for sudo."
+    if [ "$(id -u)" -eq 0 ]; then
+      say "Debian, Ubuntu or Mint: installing the .deb as root."
+    else
+      say "Debian, Ubuntu or Mint: the .deb needs the package manager, so this will ask for sudo."
+    fi
     fetch -o "$tmp/loki.deb" "$DOWNLOAD/Loki-Desktop-linux-amd64.deb"
     verify_download "$tmp/loki.deb" "Loki-Desktop-linux-amd64.deb"
     remove_old
-    if command -v sudo >/dev/null 2>&1; then
-      sudo apt-get install -y "$tmp/loki.deb"
-    else
-      die "sudo is not available. Run: su -c 'apt-get install -y $tmp/loki.deb'"
-    fi
+    as_root apt-get install -y "$tmp/loki.deb"
     rm -rf "$tmp"
     write_autostart "/usr/bin/$BIN_NAME"
     say "Installed Loki Desktop $VERSION from the .deb. Start-on-login is registered."
@@ -238,17 +273,17 @@ case "$PKG" in
     if fetch -o "$tmp/loki.rpm" "$DOWNLOAD/Loki-Desktop-linux-x86_64.rpm" 2>/dev/null; then
       verify_download "$tmp/loki.rpm" "Loki-Desktop-linux-x86_64.rpm"
       remove_old
-      say "Fedora or openSUSE: the .rpm needs the package manager, so this will ask for sudo."
-      if command -v sudo >/dev/null 2>&1; then
-        if command -v dnf >/dev/null 2>&1; then
-          sudo dnf install -y "$tmp/loki.rpm"
-        elif command -v zypper >/dev/null 2>&1; then
-          sudo zypper --non-interactive install "$tmp/loki.rpm"
-        else
-          sudo rpm -U "$tmp/loki.rpm"
-        fi
+      if [ "$(id -u)" -eq 0 ]; then
+        say "Fedora or openSUSE: installing the .rpm as root."
       else
-        die "sudo is not available."
+        say "Fedora or openSUSE: the .rpm needs the package manager, so this will ask for sudo."
+      fi
+      if command -v dnf >/dev/null 2>&1; then
+        as_root dnf install -y "$tmp/loki.rpm"
+      elif command -v zypper >/dev/null 2>&1; then
+        as_root zypper --non-interactive install "$tmp/loki.rpm"
+      else
+        as_root rpm -U "$tmp/loki.rpm"
       fi
       rm -rf "$tmp"
       write_autostart "/usr/bin/$BIN_NAME"
@@ -294,4 +329,4 @@ if [ "$PKG" = appimage ]; then
 fi
 
 say "Open Loki Desktop from the applications menu, or run: $BIN_NAME"
-say "Then sign in. To watch this computer from another device, open Compute in Loki."
+say "Then sign in."

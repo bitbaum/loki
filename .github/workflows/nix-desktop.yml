@@ -27,6 +27,8 @@ jobs:
           echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
           sudo mkdir -p /etc/nix
           echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
+      - name: dependency hashes
+        run: bash scripts/nix/desktop-hashes.sh --check
       - name: nix build .#desktop
         run: nix build .#desktop --print-build-logs
       - name: nix flake check
@@ -38,5 +40,9 @@ jobs:
           test ! -e result/lib/loki-desktop/electron
           test -f result/lib/loki-desktop/resources/app/out/main/index.js
           test -f result/lib/loki-desktop/resources/app/package.json
+          test -f result/lib/loki-desktop/resources/icon.png
+          test -f result/lib/loki-desktop/resources/tray-icon.png
+          cmp desktop/resources/icon.png result/lib/loki-desktop/resources/icon.png
+          cmp desktop/resources/tray-icon.png result/lib/loki-desktop/resources/tray-icon.png
           ! grep -q LOKI_WEB_URL result/bin/loki-desktop
           grep -q LOKI_DESKTOP_BIN result/bin/loki-desktop
