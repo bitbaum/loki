@@ -182,6 +182,14 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     Control
                   </Link>
                 )}
+              {machine.id !== "cloud" && machine.computer && (
+                <Link
+                  href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                  className="ui-btn-secondary min-h-11"
+                >
+                  View
+                </Link>
+              )}
               {machine.id !== "cloud" &&
                 machine.computer &&
                 controlOffer({ version: machine.version, screen: machine.screen }) === "control" &&
@@ -222,16 +230,22 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     onClick={() => setScreenOpen((open) => !open)}
                   >
                     <Monitor className="h-4 w-4" aria-hidden="true" />
-                    {screenOpen ? "Hide screen" : "View & control screen"}
+                    {screenOpen ? "Hide screen" : "View"}
                   </button>
                 </div>
-                {machine.computer && <MachineAway machineId={machine.computer} />}
+                {machine.computer && (
+                  <MachineAway
+                    machineId={machine.computer}
+                    viewOn={machine.allowViewAway === true}
+                    controlOn={machine.allowControlAway === true}
+                  />
+                )}
                 {screenOpen && machine.computer && (
                   <div className="min-h-80">
                     <RemoteViewer
                       machineId={machine.computer}
                       machineName={machine.name}
-                      permission="control"
+                      permission="view"
                     />
                   </div>
                 )}

@@ -23,6 +23,7 @@ const Body = z.object({
   machineId: z.string().trim().min(1).max(120),
   permission: z.enum(REMOTE_PERMISSIONS).default("view"),
   hostKind: z.enum(REMOTE_HOST_KINDS).default("desktop"),
+  viewerMachineId: z.string().trim().min(1).max(120).optional(),
 });
 
 export async function GET() {
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
     machineId,
     hostKind: body.hostKind,
     permission,
+    viewerMachineId: body.viewerMachineId ?? null,
   });
   if (body.hostKind === "desktop") {
     try {

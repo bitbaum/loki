@@ -81,6 +81,11 @@ async function issueMachine(
     hostTokenId: tokenId,
     name,
   });
+  const { listMachines, forgetMachine } = await import("@/db/queries/machines");
+  const { staleMachineIds } = await import("@/lib/machines/retire-duplicate");
+  for (const stale of staleMachineIds(await listMachines(userId), name, machineId)) {
+    await forgetMachine(userId, stale);
+  }
   return { machineId, machineKey };
 }
 

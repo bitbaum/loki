@@ -17,11 +17,29 @@
       let channel = null;
       let stream = null;
 
-      async function start() {
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: 30 },
-          audio: false,
+      async function portalStream() {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const ready = canvas.captureStream(15);
+        window.lokiRemote.onFrame(async (jpeg) => {
+          const blob = new Blob([jpeg], { type: "image/jpeg" });
+          const bitmap = await createImageBitmap(blob);
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          ctx.drawImage(bitmap, 0, 0);
+          bitmap.close();
         });
+        return ready;
+      }
+
+      async function start() {
+        stream =
+          params.get("portal") === "1"
+            ? await portalStream()
+            : await navigator.mediaDevices.getDisplayMedia({
+                video: { frameRate: 30 },
+                audio: false,
+              });
         pc = new RTCPeerConnection({ iceServers });
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
         if (permission === "control") {

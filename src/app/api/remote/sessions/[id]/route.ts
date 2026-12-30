@@ -67,6 +67,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       allowViewAway: Boolean(row?.allowViewAway),
       allowControlAway: Boolean(row?.allowControlAway),
       machineName: row?.displayName || row?.name || null,
+      viewerMachineId: found.session.viewerMachineId,
       requesterName: await requesterName(found.session.ownerUserId),
     },
     iceServers: iceServersFromEnv(),

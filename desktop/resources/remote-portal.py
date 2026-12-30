@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Wayland RemoteDesktop portal: one session, a screen stream, then JSON input."""
 import json
+import os
+import struct
+import subprocess
 import sys
 
 try:
@@ -21,8 +24,11 @@ bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 token = "loki%d" % (GLib.get_monotonic_time() % 100000)
 session = None
 stream = 0
+stream_size = (0, 0)
+stream_pos = (0, 0)
 loop = GLib.MainLoop()
 pending = {}
+frames = os.environ.get("LOKI_PORTAL_FRAMES") == "1"
 
 
 def request_path(handle_token):
@@ -55,18 +61,21 @@ def wait_request(handle_token):
     return waiter
 
 
-def stream_id(results):
+def stream_info(results):
     streams = results.get("streams") if isinstance(results, dict) else None
     if not streams:
-        return 0
+        return 0, (0, 0), (0, 0)
     first = streams[0]
-    if isinstance(first, (list, tuple)) and first:
-        return int(first[0])
-    return 0
+    if not (isinstance(first, (list, tuple)) and first):
+        return 0, (0, 0), (0, 0)
+    props = first[1] if len(first) > 1 and isinstance(first[1], dict) else {}
+    size = props.get("size") or (0, 0)
+    pos = props.get("position") or (0, 0)
+    return int(first[0]), (int(size[0]), int(size[1])), (int(pos[0]), int(pos[1]))
 
 
 def start_session():
-    global session, stream
+    global session, stream, stream_size, stream_pos
     ht = token + "c"
     call(IFACE, "CreateSession", "(a{sv})", ({"session_handle_token": GLib.Variant("s", token + "s"), "handle_token": GLib.Variant("s", ht)},))
     created = wait_request(ht)
@@ -105,7 +114,7 @@ def start_session():
     started = wait_request(ht)
     if started["code"] != 0:
         raise RuntimeError("remote control was not allowed")
-    stream = stream_id(started["results"])
+    stream, stream_size, stream_pos = stream_info(started["results"])
     if stream <= 0:
         raise RuntimeError("the portal gave no screen stream")
 
@@ -134,10 +143,84 @@ def handle(msg):
         loop.quit()
 
 
+def pipewire_fd():
+    reply = bus.call_sync(
+        BUS,
+        PATH,
+        SCREEN,
+        "OpenPipeWireRemote",
+        GLib.Variant("(oa{sv})", (session, {})),
+        GLib.VariantType.new("(h)"),
+        Gio.DBusCallFlags.NONE,
+        -1,
+        None,
+    )
+    index = reply.unpack()[0]
+    return reply.get_unix_fd_list().get(index)
+
+
+def pump_frames():
+    if not frames:
+        return
+    fd = pipewire_fd()
+    gst = subprocess.Popen(
+        [
+            "gst-launch-1.0",
+            "-q",
+            "pipewiresrc",
+            "fd=%d" % fd,
+            "path=%d" % stream,
+            "do-timestamp=true",
+            "!",
+            "videoconvert",
+            "!",
+            "jpegenc",
+            "!",
+            "fdsink",
+            "fd=1",
+        ],
+        stdout=subprocess.PIPE,
+        pass_fds=(fd,),
+    )
+
+    def copy():
+        assert gst.stdout is not None
+        buf = b""
+        while True:
+            chunk = gst.stdout.read(65536)
+            if not chunk:
+                break
+            buf += chunk
+            while True:
+                start = buf.find(b"\xff\xd8")
+                end = buf.find(b"\xff\xd9", start + 2) if start >= 0 else -1
+                if start < 0 or end < 0:
+                    if start > 0:
+                        buf = buf[start:]
+                    break
+                jpeg = buf[start : end + 2]
+                buf = buf[end + 2 :]
+                sys.stdout.buffer.write(struct.pack(">I", len(jpeg)))
+                sys.stdout.buffer.write(jpeg)
+                sys.stdout.buffer.flush()
+
+    import threading
+
+    threading.Thread(target=copy, daemon=True).start()
+
+
 def main():
     start_session()
-    sys.stdout.write("ready\n")
+    ready = {
+        "stream": stream,
+        "width": stream_size[0],
+        "height": stream_size[1],
+        "x": stream_pos[0],
+        "y": stream_pos[1],
+    }
+    sys.stdout.write("ready " + json.dumps(ready) + "\n")
     sys.stdout.flush()
+    pump_frames()
 
     def read_line():
         line = sys.stdin.readline()

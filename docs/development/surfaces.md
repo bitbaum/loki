@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-30
-last_modified_summary: Compute's View button opens the remote viewer. The viewer shows waiting, connecting, the live picture, or the matching failure.
+last_modified_summary: The machine page has View and Control. The Compute card stays inside a 390 px screen. Away access shows On or Off.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

@@ -222,6 +222,8 @@ export type MachineCard = {
   /** Its own id, so what is asked of it is answered by it and no other of the
    *  person's computers; absent for Loki Cloud and for an older runner. */
   computer?: string;
+  allowViewAway?: boolean;
+  allowControlAway?: boolean;
   /** Others can be invited to it (lib/machines/shares computerSharingOpen). */
   shareable?: boolean;
   /** A server the person added, not a computer they sit at. */
@@ -900,7 +902,12 @@ export async function GET() {
     ...kindOf(about(mainRow?.id, "local")),
     ...(mainServer ? { kind: MACHINES_COPY.known.server, server: true } : {}),
     ...(mainRow && !mainRow.legacy
-      ? { computer: mainRow.id, shareable: computerSharingOpen() }
+      ? {
+          computer: mainRow.id,
+          shareable: computerSharingOpen(),
+          allowViewAway: rows.find((r) => r.machineId === mainRow.id)?.allowViewAway === true,
+          allowControlAway: rows.find((r) => r.machineId === mainRow.id)?.allowControlAway === true,
+        }
       : {}),
   };
   const others = ownMachines
@@ -916,7 +923,14 @@ export async function GET() {
           ...made,
           ...kindOf(about(m.id, "local")),
           ...(server ? { kind: MACHINES_COPY.known.server } : {}),
-          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
+          ...(m.legacy
+            ? {}
+            : {
+                computer: m.id,
+                shareable: computerSharingOpen(),
+                allowViewAway: row.allowViewAway,
+                allowControlAway: row.allowControlAway,
+              }),
           server,
           sessionsUnread: !hasPerMachineTabs,
         },
@@ -986,6 +1000,7 @@ export async function GET() {
     places: [...shown, ...others],
     ciJobs,
     ciRead: !ciError,
+    ciReason: ciError,
     capacity,
   });
   const body: MachinesResponse = {

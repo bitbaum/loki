@@ -1,4 +1,5 @@
 /** Browser WebRTC helpers for a remote session. Signalling goes through Loki. */
+import { streamPoint } from "@/lib/remote-pointer";
 
 export type IceServer = { urls: string; username?: string; credential?: string };
 
@@ -43,12 +44,13 @@ export function pointerOnVideo(
     return null;
   const vx = ((clientX - left) / drawnW) * video.videoWidth;
   const vy = ((clientY - top) / drawnH) * video.videoHeight;
-  const sw = screen?.width || video.videoWidth;
-  const sh = screen?.height || video.videoHeight;
-  const x = (vx / video.videoWidth) * sw;
-  const y = (vy / video.videoHeight) * sh;
-  return {
-    x: Math.max(0, Math.min(sw - 1, Math.round(x))),
-    y: Math.max(0, Math.min(sh - 1, Math.round(y))),
-  };
+  return streamPoint(
+    vx,
+    vy,
+    { width: video.videoWidth, height: video.videoHeight },
+    {
+      width: screen?.width || video.videoWidth,
+      height: screen?.height || video.videoHeight,
+    },
+  );
 }

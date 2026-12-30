@@ -5163,7 +5163,13 @@
     @apply hidden;
   }
   .ui-mtile {
-    @apply relative flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:border-border-default;
+    @apply relative flex min-w-0 max-w-full flex-col gap-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:border-border-default;
+  }
+  .ui-mtile .ui-mrow-id,
+  .ui-mtile p,
+  .ui-mtile .flex {
+    min-width: 0;
+    max-width: 100%;
   }
   .ui-mtile-link {
     @apply truncate text-lg font-medium text-text-primary outline-none;

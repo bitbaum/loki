@@ -10,7 +10,17 @@ import { endRemoteSessionsThen } from "@/lib/end-remote-sessions";
  * Ask to watch or control this computer while nobody is at it.
  * Turning either on needs a fresh sign-in and a yes on the computer.
  */
-export function MachineAway({ machineId }: { machineId: string }) {
+export function MachineAway({
+  machineId,
+  viewOn = false,
+  controlOn = false,
+}: {
+  machineId: string;
+  viewOn?: boolean;
+  controlOn?: boolean;
+}) {
+  const [view, setView] = useState(viewOn);
+  const [control, setControl] = useState(controlOn);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
@@ -84,6 +94,10 @@ export function MachineAway({ machineId }: { machineId: string }) {
       setSaid(body?.error ?? "That did not work.");
       return;
     }
+    if (!on) {
+      if (permission === "view") setView(false);
+      setControl(false);
+    }
     setSaid(
       on
         ? "Confirm on that computer. This page alone cannot turn it on."
@@ -96,30 +110,25 @@ export function MachineAway({ machineId }: { machineId: string }) {
       <p className="text-sm text-text-secondary">
         Watching or controlling while you are away needs a fresh sign-in and a yes on this computer.
       </p>
+      <p className="text-sm text-text-secondary">
+        Viewing while away is {view ? "On" : "Off"}. Control while away is {control ? "On" : "Off"}.
+      </p>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className="ui-btn-secondary min-h-11"
           disabled={busy}
-          onClick={() => void ask("view", true)}
+          onClick={() => void ask("view", !view)}
         >
-          Allow viewing while I am away
+          {view ? "Turn viewing while away off" : "Allow viewing while I am away"}
         </button>
         <button
           type="button"
           className="ui-btn-secondary min-h-11"
           disabled={busy}
-          onClick={() => void ask("control", true)}
+          onClick={() => void ask("control", !control)}
         >
-          Allow control while I am away
-        </button>
-        <button
-          type="button"
-          className="ui-btn-ghost min-h-11"
-          disabled={busy}
-          onClick={() => void ask("view", false)}
-        >
-          Turn away access off
+          {control ? "Turn control while away off" : "Allow control while I am away"}
         </button>
       </div>
       {needsProof && (

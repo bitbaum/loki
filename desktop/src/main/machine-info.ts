@@ -381,14 +381,20 @@ async function readSecurityPosture(now: number): Promise<MachineSecurityPosture 
 
   // 1. Disk encryption (LUKS/dm-crypt on Linux, FileVault on macOS)
   if (process.platform === 'linux') {
-    const lsblk = await quietExec('lsblk', ['-ndo', 'TYPE'], { timeout: 3_000 })
-    if (lsblk.ok && lsblk.stdout.trim()) {
-      const types = lsblk.stdout
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-      if (types.length > 0) raw.diskEncrypted = types.includes('crypt')
-    }
+    const lsblkBin = ['/run/current-system/sw/bin/lsblk', '/usr/bin/lsblk', 'lsblk'].find((bin) =>
+      bin === 'lsblk' ? true : existsSync(bin),
+    )
+    const lsblk = await quietExec(lsblkBin ?? 'lsblk', ['-ndo', 'TYPE'], { timeout: 3_000 })
+    const types =
+      lsblk.ok && lsblk.stdout.trim()
+        ? lsblk.stdout
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+        : null
+    const { diskEncryptedFromReadings, readDmCryptUuids } = await import('@/lib/machines/disk-encryption')
+    const encrypted = diskEncryptedFromReadings({ lsblkTypes: types, dmUuids: readDmCryptUuids() })
+    if (encrypted !== null) raw.diskEncrypted = encrypted
   } else if (process.platform === 'darwin') {
     const fv = await quietExec('fdesetup', ['isactive'], { timeout: 3_000 })
     const out = (fv.stdout || fv.stderr).trim().toLowerCase()

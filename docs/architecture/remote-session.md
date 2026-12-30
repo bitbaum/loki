@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-30
-last_modified_summary: The viewer waits, connects, and fails with a named screen. Consent is Loki's own card. Compute starts a view from View, and does not show a live thumbnail.
+last_modified_summary: Wayland view and control share one portal session. A viewer on the same computer stays view only. A re-pair retires the old row for that hostname.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 

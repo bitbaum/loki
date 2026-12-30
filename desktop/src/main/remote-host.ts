@@ -93,6 +93,7 @@ async function readSession(base: string, token: string, sessionId: string) {
       allowControlAway?: boolean
       requesterName?: string
       machineName?: string
+      viewerMachineId?: string | null
     }
     iceServers?: unknown
   } | null
@@ -295,7 +296,18 @@ export async function startRemoteHost(
       void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
     }
   })
-  const display = screen.getPrimaryDisplay()
+  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
+  let streamSize = screen.getPrimaryDisplay().size
+  if (wayland) {
+    const input = await import('./remote-input')
+    const opened = await input.prepareRemoteControl()
+    const portal = input.portalStreamSize()
+    if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
+      return { ok: false, error: 'cannot-capture' }
+    }
+    streamSize = { width: portal.width, height: portal.height }
+  }
   const win = new BrowserWindow({
     show: false,
     width: 320,
@@ -314,8 +326,9 @@ export async function startRemoteHost(
       session: sessionId,
       permission,
       ice,
-      screenWidth: String(display.size.width),
-      screenHeight: String(display.size.height),
+      screenWidth: String(streamSize.width),
+      screenHeight: String(streamSize.height),
+      portal: wayland ? '1' : '0',
     },
   })
   const ac = new AbortController()
@@ -369,6 +382,7 @@ export async function startRemoteHost(
   }
   const onInput = (_e: unknown, raw: unknown) => {
     if (host?.permission !== 'control' || !host.sessionControl) return
+    if (live.session?.viewerMachineId && live.session.viewerMachineId === machineId()) return
     const parsed = parseRemoteInput(raw)
     if (parsed.ok) void applyRemoteInput(parsed.input).catch(() => {})
   }
@@ -389,9 +403,25 @@ export async function startRemoteHost(
   ipcMain.on('remote-host-failed', onFailed)
   ipcMain.on('remote-host-stop', onStop)
 
+  if (wayland) {
+    const input = await import('./remote-input')
+    input.onPortalFrame((jpeg) => {
+      if (!win.isDestroyed()) win.webContents.send('remote-host-frame', jpeg)
+    })
+  }
   void listen(base, token, sessionId, win, ac)
   // Prove a screen can be captured before saying the start succeeded.
+  // Wayland already opened one portal session; a second getSources would ask again.
   try {
+    if (wayland) {
+      await showSessionBanner(onStop, {
+        requester,
+        controlling: sessionControl,
+        away: awayView && !sessionControl,
+      })
+      notify()
+      return { ok: true }
+    }
     const sources = await desktopCapturer.getSources({ types: ['screen'] })
     if (!sources[0]) {
       await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })

@@ -48,6 +48,8 @@ export type RemoteSession = {
   stopped: boolean;
   /** The agent token that first hosted this desktop session. */
   hostTokenId: string | null;
+  /** The computer the viewer is on, when the viewer is Loki Desktop. */
+  viewerMachineId: string | null;
 };
 
 export type RemoteSignal =

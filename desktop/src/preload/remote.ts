@@ -9,4 +9,7 @@ contextBridge.exposeInMainWorld('lokiRemote', {
     const handler = (_event: unknown, signal: unknown) => cb(signal)
     ipcRenderer.on('remote-viewer-signal', handler)
   },
+  onFrame: (cb: (jpeg: ArrayBuffer) => void) => {
+    ipcRenderer.on('remote-host-frame', (_event, jpeg: ArrayBuffer) => cb(jpeg))
+  },
 })

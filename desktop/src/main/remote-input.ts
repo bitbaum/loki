@@ -204,6 +204,17 @@ const heldButtons = new Set<string>()
 let portal: ChildProcess | null = null
 let portalReady = false
 let portalFailed = false
+let portalStream: { width: number; height: number; x: number; y: number } | null = null
+const frameListeners = new Set<(jpeg: Buffer) => void>()
+
+export function portalStreamSize(): { width: number; height: number; x: number; y: number } | null {
+  return portalStream
+}
+
+export function onPortalFrame(cb: (jpeg: Buffer) => void): () => void {
+  frameListeners.add(cb)
+  return () => frameListeners.delete(cb)
+}
 
 function portalScript(): string {
   const packed = join(process.resourcesPath ?? '', 'remote-portal.py')
@@ -223,14 +234,43 @@ async function ensurePortal(): Promise<boolean> {
     portalFailed = true
     return false
   }
-  const child = spawn('python3', [script], { stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn('python3', [script], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0' },
+  })
   portal = child
   const ready = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), 120_000)
+    let pending = Buffer.alloc(0)
+    let sawReady = false
     child.stdout?.on('data', (buf: Buffer) => {
-      if (String(buf).includes('ready')) {
+      pending = Buffer.concat([pending, buf])
+      if (!sawReady) {
+        const nl = pending.indexOf(10)
+        if (nl < 0) return
+        const line = pending.subarray(0, nl).toString('utf8')
+        pending = pending.subarray(nl + 1)
+        if (!line.startsWith('ready')) return
+        sawReady = true
+        const json = line.slice(5).trim()
+        if (json.startsWith('{')) {
+          const parsed = JSON.parse(json) as { width?: number; height?: number; x?: number; y?: number }
+          portalStream = {
+            width: Number(parsed.width) || 0,
+            height: Number(parsed.height) || 0,
+            x: Number(parsed.x) || 0,
+            y: Number(parsed.y) || 0,
+          }
+        }
         clearTimeout(timer)
         resolve(true)
+      }
+      while (pending.length >= 4) {
+        const size = pending.readUInt32BE(0)
+        if (pending.length < 4 + size) break
+        const jpeg = pending.subarray(4, 4 + size)
+        pending = pending.subarray(4 + size)
+        for (const listener of frameListeners) listener(jpeg)
       }
     })
     child.on('exit', () => {

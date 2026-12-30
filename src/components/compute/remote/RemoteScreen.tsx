@@ -51,6 +51,7 @@ export function RemoteScreen({
   onAgain,
   onMode,
   video,
+  selfView = false,
 }: {
   state: RemoteScreenState;
   machineName: string;
@@ -62,6 +63,7 @@ export function RemoteScreen({
   onAgain?: () => void;
   onMode?: (mode: RemotePermission) => void;
   video?: ReactNode;
+  selfView?: boolean;
 }) {
   const left = formatCountdown(countdownMs ?? 0);
   if (state === "waiting" || state === "connecting") {
@@ -165,10 +167,15 @@ export function RemoteScreen({
           onChange={(id) => onMode?.(id === "control" ? "control" : "view")}
           options={[
             { id: "view", label: "View only", disabled: away },
-            { id: "control", label: "Control", disabled: away },
+            { id: "control", label: "Control", disabled: away || selfView },
           ]}
         />
       </header>
+      {selfView && (
+        <p className="px-4 pb-3 text-text-secondary" role="status">
+          You’re looking at this computer’s own screen; control works from another device.
+        </p>
+      )}
       {away && (
         <p className="px-4 pb-3 text-text-secondary" role="status">
           You’re away. Loki is working on {machineName}. Watching only; Control is off while you’re
