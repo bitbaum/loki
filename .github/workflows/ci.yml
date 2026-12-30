@@ -513,10 +513,11 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./desktop/package.json').version")"
-          tag="fleet-runner-v${version}"
+          tag="loki-desktop-v${version}"
+          old="fleet-runner-v${version}"
 
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            echo "${tag} already exists — nothing to release."
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null || git rev-parse -q --verify "refs/tags/${old}" >/dev/null; then
+            echo "${tag} or ${old} already exists — nothing to release."
             exit 0
           fi
 

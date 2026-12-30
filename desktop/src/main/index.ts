@@ -1138,7 +1138,7 @@ app.whenReady().then(async () => {
       const { init } = await import('@sentry/electron/main')
       init({
         dsn: sentryDsn,
-        release: `fleet-runner@${app.getVersion()}`,
+        release: `loki-desktop@${app.getVersion()}`,
         environment: is.dev ? 'development' : 'production',
       })
       console.log('[desktop] Sentry main-process reporting enabled')
@@ -1176,8 +1176,8 @@ app.whenReady().then(async () => {
   // by default in Electron's user-data dir → NextAuth session survives across
   // launches with no extra wiring.
   const ua = session.defaultSession.getUserAgent()
-  if (!ua.includes('FleetRunner/')) {
-    session.defaultSession.setUserAgent(`${ua} FleetRunner/${app.getVersion()}`)
+  if (!ua.includes('LokiDesktop/') && !ua.includes('FleetRunner/')) {
+    session.defaultSession.setUserAgent(`${ua} LokiDesktop/${app.getVersion()}`)
   }
 
   // Default open or close DevTools by F12 in development

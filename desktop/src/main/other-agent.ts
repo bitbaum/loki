@@ -13,7 +13,7 @@ import { join } from 'path'
 import { execFileSync } from 'child_process'
 
 export function agentTokenPath(home: string): string {
-  return join(home, '.config', 'loki', 'fleet-runner-token')
+  return join(home, '.config', 'loki', 'loki-desktop-token')
 }
 
 /** True when this HOME is the one loki-agent.service runs for. */
@@ -29,7 +29,9 @@ export function otherAgentRunning(): boolean {
   } catch {
     realHome = home
   }
-  if (!sameAgentHome(home, realHome, existsSync(agentTokenPath(home)))) return false
+  const tokenPresent =
+    existsSync(agentTokenPath(home)) || existsSync(join(home, '.config', 'loki', 'fleet-runner-token'))
+  if (!sameAgentHome(home, realHome, tokenPresent)) return false
   try {
     execFileSync('systemctl', ['--user', 'is-active', '--quiet', 'loki-agent.service'], {
       stdio: 'ignore',

@@ -9,6 +9,6 @@ assert.equal(sameAgentHome("/home/g", "/home/g", true), true);
 assert.equal(sameAgentHome("/tmp/loki-remote-home.abc", "/home/g", false), false);
 assert.equal(sameAgentHome("/tmp/loki-remote-home.abc", "/home/g", true), false);
 assert.equal(sameAgentHome("/home/g", "/home/g", false), false);
-assert.equal(agentTokenPath("/tmp/walk"), "/tmp/walk/.config/loki/fleet-runner-token");
+assert.equal(agentTokenPath("/tmp/walk"), "/tmp/walk/.config/loki/loki-desktop-token");
 
 console.log("other-agent-home: ok");

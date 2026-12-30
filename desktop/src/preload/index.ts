@@ -1,12 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-// `window.fleetRunner` — the IPC bridge from the web shell (Next.js app
+// `window.lokiDesktop` — the IPC bridge from the web shell (Next.js app
 // loaded from loki.orangecat.ch) into Loki Desktop's main process.
 //
 // Every method must justify itself with a real local-only capability:
 // something the cloud literally cannot do because it requires reaching
 // into the user's machine. The web app uses
-// `navigator.userAgent.includes('FleetRunner/')` to detect this object
+// `navigator.userAgent.includes('LokiDesktop/')` to detect this object
 // is present and degrade gracefully when running in a browser.
 //
 // v0.7.4 cleanup: dropped ping/getRuntimeStatus/getProjects/dispatchIntent/

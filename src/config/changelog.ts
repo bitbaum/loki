@@ -19,7 +19,7 @@
 
 export interface ReleaseEntry {
   version: string; // e.g. "0.7.4"
-  tag: string; // e.g. "fleet-runner-v0.7.4" (matches GitHub release tag)
+  tag: string; // e.g. "loki-desktop-v0.8.110" (matches GitHub release tag)
   date: string; // ISO 8601 UTC, e.g. "2026-06-07T14:35:53Z"
   highlights: string[]; // user-facing bullets
   breaking: string[]; // compat-breaks, empty if none
@@ -28,6 +28,17 @@ export interface ReleaseEntry {
 
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
+  {
+    version: "0.8.110",
+    tag: "loki-desktop-v0.8.110",
+    date: "2026-12-30T12:00:00Z",
+    highlights: [
+      "The Linux package is named loki-desktop. An older install named fleet-runner is replaced on upgrade.",
+    ],
+    breaking: [],
+    notes:
+      "Installing the .deb shows loki-desktop. A machine that already has the earlier package name is upgraded in place.",
+  },
   {
     version: "0.8.109",
     tag: "fleet-runner-v0.8.109",

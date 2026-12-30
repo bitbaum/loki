@@ -28,7 +28,7 @@ function paths(home = os.homedir()) {
     dir,
     runner: path.join(dir, "runner.mjs"),
     // The one place the runner reads its token (desktop/src/main/token-store).
-    token: path.join(home, ".config", "loki", "fleet-runner-token"),
+    token: path.join(home, ".config", "loki", "loki-desktop-token"),
     systemUnit: `/etc/systemd/system/${SERVICE}.service`,
     userUnit: path.join(home, ".config", "systemd", "user", `${SERVICE}.service`),
   };

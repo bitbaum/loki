@@ -38,6 +38,7 @@ name: Desktop release
 on:
   push:
     tags:
+      - "loki-desktop-v*"
       - "fleet-runner-v*"
   workflow_dispatch:
     inputs:
@@ -199,7 +200,7 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: fleet-runner-${{ matrix.os }}
+          name: loki-desktop-${{ matrix.os }}
           path: ${{ steps.artifacts.outputs.paths }}
           if-no-files-found: error
           retention-days: 14
@@ -218,7 +219,7 @@ jobs:
       actions: read # download this run's own build artifacts
     if: >-
       !cancelled() && needs.build.result != 'skipped' &&
-      startsWith(github.ref, 'refs/tags/fleet-runner-v')
+      startsWith(github.ref, 'refs/tags/loki-desktop-v') || startsWith(github.ref, 'refs/tags/fleet-runner-v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -238,9 +239,10 @@ jobs:
                  "bitbaum/loki-releases. Add a fine-grained token with Contents: write on that repo."
             exit 1
           fi
-          version="${GITHUB_REF_NAME#fleet-runner-v}"
+          version="${GITHUB_REF_NAME#loki-desktop-v}"
+          version="${version#fleet-runner-v}"
           echo "publishing Loki Desktop v${version} from run ${GITHUB_RUN_ID}"
-          scripts/mirror-desktop-release.sh "$version" "$GITHUB_RUN_ID"
+          DESKTOP_RELEASE_TAG="$GITHUB_REF_NAME" scripts/mirror-desktop-release.sh "$version" "$GITHUB_RUN_ID"
 
   serve:
     name: Publish and verify downloads on Loki
@@ -268,9 +270,16 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          tag="fleet-runner-v$(node -p "require('./desktop/package.json').version")"
+          version="$(node -p "require('./desktop/package.json').version")"
+          tag="loki-desktop-v${version}"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            test "$tag" = "$GITHUB_REF_NAME"
+            if [ "$GITHUB_REF_NAME" != "$tag" ] && [ "$GITHUB_REF_NAME" != "fleet-runner-v${version}" ]; then
+              echo "tag $GITHUB_REF_NAME does not match version $version"
+              exit 1
+            fi
+            tag="$GITHUB_REF_NAME"
+          elif ! gh api "repos/bitbaum/loki-releases/releases/tags/$tag" >/dev/null 2>&1; then
+            tag="fleet-runner-v${version}"
           fi
           mkdir -p desktop/dist
           gh api "repos/bitbaum/loki-releases/releases/tags/$tag" > "$RUNNER_TEMP/desktop-release.json"

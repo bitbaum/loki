@@ -28,7 +28,7 @@ const VERSION = CURRENT_RELEASE.version;
  *  null server snapshot so SSR/hydration match (no setState-in-effect). */
 const noopSubscribe = () => () => {};
 function clientDesktopVersion(): string | null {
-  const m = navigator.userAgent.match(/FleetRunner\/([\d.]+)/i);
+  const m = navigator.userAgent.match(/(?:LokiDesktop|FleetRunner)\/([\d.]+)/i);
   return m ? m[1] : null;
 }
 

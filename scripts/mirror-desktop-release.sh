@@ -71,9 +71,11 @@ else
 fi
 
 SRC_REPO="bitbaum/loki"
-SRC_TAG="fleet-runner-v${VERSION}"   # git tag the workflow ran against
+# New releases are tagged loki-desktop-v<version>. The earlier fleet-runner-v
+# tag is still accepted while a transition release is built from it.
+SRC_TAG="${DESKTOP_RELEASE_TAG:-loki-desktop-v${VERSION}}"
 DST_REPO="bitbaum/loki-releases"
-DST_TAG="fleet-runner-v${VERSION}"
+DST_TAG="$SRC_TAG"
 
 # Resolve the workflow run that built this tag if the caller didn't pass one.
 # We want the latest successful run on the fleet-runner-v<version> ref.

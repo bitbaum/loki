@@ -32,7 +32,7 @@ assert.equal(savedAs("Fleet-Runner-mac-arm64.dmg"), "Loki-Desktop-mac-arm64.dmg"
 assert.ok(DESKTOP_DOWNLOADS.deb.includes("Loki-Desktop-"), "the page links the new name");
 
 // The installer: Loki's address, and "newer" means newer.
-const script = fs.readFileSync("scripts/install-fleet-runner.sh", "utf8");
+const script = fs.readFileSync("scripts/install-loki-desktop.sh", "utf8");
 assert.match(
   script,
   /RELEASES_URL="\$\{LOKI_DESKTOP_RELEASES_URL:-https:\/\/loki\.orangecat\.ch\/download\/desktop\}"/,

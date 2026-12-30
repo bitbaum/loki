@@ -13,7 +13,7 @@
  *   PATCH /api/control/commands/<id>      ←  { ok: boolean, error?, text? }
  *
  * Auth: Bearer <token> where <token> is the ck_… string created from
- * Settings → Agent tokens (and saved here at ~/.config/loki/fleet-runner-token).
+ * Settings → Agent tokens (and saved here at ~/.config/loki/loki-desktop-token).
  *
  * The desktop poller handles the same core command set as the bash daemon:
  * inject, focus/close tab, launch/switch agent, auto-continue, and install
