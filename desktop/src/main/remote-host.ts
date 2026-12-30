@@ -398,10 +398,12 @@ export async function startRemoteHost(
   const onLock = () => {
     if (host?.events === ac) void stopRemoteHostAndTell()
   }
-  for (const event of ['lock-screen', 'suspend'] as const) {
-    electron.powerMonitor?.on(event, onLock)
-    ac.signal.addEventListener('abort', () => electron.powerMonitor?.removeListener(event, onLock), { once: true })
-  }
+  electron.powerMonitor?.on('lock-screen', onLock)
+  electron.powerMonitor?.on('suspend', onLock)
+  ac.signal.addEventListener('abort', () => {
+    electron.powerMonitor?.removeListener('lock-screen', onLock)
+    electron.powerMonitor?.removeListener('suspend', onLock)
+  }, { once: true })
   const deadline = watchHostDeadline({
     startedAt,
     lastBeatOk: () => host?.lastBeatOk ?? startedAt,

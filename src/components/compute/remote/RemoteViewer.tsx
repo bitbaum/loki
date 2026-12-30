@@ -543,7 +543,7 @@ function ControlBar({
                 const text = await navigator.clipboard.readText();
 
                 if (text.length > 500 || /[\r\n]/.test(text)) {
-                  setPasteNote("Paste one line of up to 500 characters in the box.");
+                  setPasteNote("Paste one line of up to 500 characters.");
                   return;
                 }
                 setTyped(text);
