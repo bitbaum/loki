@@ -13,7 +13,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
-import { controlOffer, machineCanControl } from "@/lib/remote-capability";
+import { cannotHostReason, controlOffer, machineCanControl } from "@/lib/remote-capability";
 import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
@@ -172,8 +172,11 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
               </Link>
               {machine.id !== "cloud" &&
                 machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) ===
-                  "control" && (
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" && (
                   <Link
                     href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
                     className="ui-btn-secondary min-h-11"
@@ -182,27 +185,53 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     Control
                   </Link>
                 )}
-              {machine.id !== "cloud" && machine.computer && (
-                <Link
-                  href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
-                  className="ui-btn-secondary min-h-11"
-                >
-                  View
-                </Link>
-              )}
               {machine.id !== "cloud" &&
                 machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) === "control" &&
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" && (
+                  <Link
+                    href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                    className="ui-btn-secondary min-h-11"
+                  >
+                    View
+                  </Link>
+                )}
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                cannotHostReason({
+                  name: machine.name,
+                  online: machine.online,
+                  version: machine.version,
+                  screen: machine.screen,
+                  osName: machine.about.osName,
+                  headless: machine.server,
+                }) && (
+                  <p className="text-sm text-text-secondary">
+                    {cannotHostReason({
+                      name: machine.name,
+                      online: machine.online,
+                      version: machine.version,
+                      screen: machine.screen,
+                      osName: machine.about.osName,
+                      headless: machine.server,
+                    })}
+                  </p>
+                )}
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" &&
                 !machineCanControl(machine.screen) && (
                   <p className="text-sm text-text-secondary">
                     Watching works. Keyboard and mouse control is not supported on this computer
                     yet.
                   </p>
-                )}
-              {machine.id !== "cloud" &&
-                machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) === "update" && (
-                  <p className="text-sm text-text-secondary">Update Loki Desktop</p>
                 )}
             </div>
           )}

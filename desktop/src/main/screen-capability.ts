@@ -33,10 +33,19 @@ export function portalPresent(
 /** The helper's last word, if it is still fresh. */
 export function readHelperCapability(now = Date.now()): ScreenCapability | null {
   try {
-    const raw = JSON.parse(readFileSync(FILE, 'utf8')) as { graphical?: unknown; portal?: unknown; at?: unknown }
+    const raw = JSON.parse(readFileSync(FILE, 'utf8')) as {
+      graphical?: unknown
+      portal?: unknown
+      canShareScreen?: unknown
+      at?: unknown
+    }
     if (typeof raw.at !== 'number' || now - raw.at > FRESH_MS) return null
     if (typeof raw.graphical !== 'boolean' || typeof raw.portal !== 'boolean') return null
-    return { graphical: raw.graphical, portal: raw.portal }
+    return {
+      graphical: raw.graphical,
+      portal: raw.portal,
+      ...(typeof raw.canShareScreen === 'boolean' ? { canShareScreen: raw.canShareScreen } : {}),
+    }
   } catch {
     return null
   }
@@ -47,13 +56,32 @@ export function writeHelperCapability(cap: ScreenCapability): void {
   writeFileSync(FILE, JSON.stringify({ ...cap, at: Date.now() }), { mode: 0o600 })
 }
 
+/**
+ * A picture can be taken on Wayland through the portal, on X11 through
+ * DISPLAY, and on macOS and Windows through the desktop capturer.
+ */
+export function capturePathAvailable(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === 'darwin' || platform === 'win32') return true
+  if (env.WAYLAND_DISPLAY) return portalPresent(platform)
+  return Boolean(env.DISPLAY)
+}
+
 /** Prefer the graphical helper; otherwise what this process can see. */
 export function screenCapability(): ScreenCapability {
   const helper = readHelperCapability()
-  if (helper) return helper
+  if (helper) {
+    return {
+      ...helper,
+      canShareScreen: helper.canShareScreen ?? (helper.graphical && capturePathAvailable()),
+    }
+  }
   // A headless agent with DISPLAY set is not the screen. Only the graphical
   // helper, or Loki Desktop itself, reports a screen.
-  if (!process.versions.electron) return { graphical: false, portal: false }
+  if (!process.versions.electron) return { graphical: false, portal: false, canShareScreen: false }
   const graphical = graphicalSession()
-  return { graphical, portal: graphical && portalPresent() }
+  const portal = graphical && portalPresent()
+  return { graphical, portal, canShareScreen: graphical && capturePathAvailable() }
 }

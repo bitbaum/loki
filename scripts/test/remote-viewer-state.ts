@@ -25,6 +25,7 @@ assert.equal(nextViewerState("connecting", { type: "connect-timeout" }), "no-pic
 assert.equal(nextViewerState("waiting-host", { type: "fail", reason: "declined" }), "declined");
 assert.equal(nextViewerState("waiting-host", { type: "fail", reason: "timed-out" }), "timed-out");
 assert.equal(nextViewerState("connecting", { type: "fail", reason: "locked" }), "locked");
+assert.equal(nextViewerState("connecting", { type: "fail", reason: "ice-failed" }), "ice-failed");
 assert.equal(nextViewerState("view", { type: "drop" }), "reconnecting");
 assert.equal(nextViewerState("reconnecting", { type: "frame" }), "view");
 assert.equal(nextViewerState("view", { type: "connect-timeout" }), "view");

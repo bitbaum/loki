@@ -17,6 +17,7 @@ export type RemoteScreenState =
   | "waiting-host"
   | "reconnecting"
   | "no-picture"
+  | "ice-failed"
   | "view"
   | "control"
   | "away"
@@ -54,6 +55,7 @@ export function RemoteScreen({
   lastSeen,
   countdownMs,
   hostOs,
+  hostNote,
   onCancel,
   onStop,
   onAgain,
@@ -66,6 +68,7 @@ export function RemoteScreen({
   lastSeen?: string | null;
   countdownMs?: number;
   hostOs?: string;
+  hostNote?: string | null;
   onCancel?: () => void;
   onStop?: () => void;
   onAgain?: () => void;
@@ -128,8 +131,11 @@ export function RemoteScreen({
     state === "cannot-capture" ||
     state === "connect-timeout" ||
     state === "offline" ||
+    state === "cannot-host" ||
+    state === "needs-update" ||
     state === "locked" ||
     state === "no-picture" ||
+    state === "ice-failed" ||
     state === "ended"
   ) {
     const fixes = captureFixes(machineName);
@@ -140,7 +146,12 @@ export function RemoteScreen({
       ...fixes.filter((f) => f.id === first),
       ...fixes.filter((f) => f.id !== first),
     ];
-    const copy = failureCopy(state as RemoteOutcome | "no-picture", machineName, lastSeen);
+    const copy = failureCopy(
+      state as RemoteOutcome | "no-picture" | "ice-failed",
+      machineName,
+      lastSeen,
+      hostNote,
+    );
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
@@ -230,9 +241,10 @@ export function RemoteScreen({
 }
 
 function failureCopy(
-  state: RemoteOutcome | "no-picture",
+  state: RemoteOutcome | "no-picture" | "ice-failed",
   machineName: string,
   lastSeen?: string | null,
+  hostNote?: string | null,
 ): { title: string; body: string; action: string } {
   if (state === "timed-out")
     return {
@@ -264,10 +276,24 @@ function failureCopy(
       body: `${machineName} is locked or the disk is still locked, so the screen cannot be shown. Unlock it there, then try again.`,
       action: "Try again",
     };
+  if (state === "ice-failed")
+    return {
+      title: `Couldn’t connect to ${machineName} over this network`,
+      body: `Both computers need to reach each other directly, or Loki needs a relay. Nothing is being shown.`,
+      action: "Try again",
+    };
   if (state === "no-picture")
     return {
       title: `No picture yet from ${machineName}`,
       body: `${machineName} answered, but no picture arrived. Nothing is being shown. Try again, or check that Loki Desktop is open on that computer.`,
+      action: "Try again",
+    };
+  if (state === "cannot-host" || state === "needs-update")
+    return {
+      title: `${machineName} is on, but it cannot share its screen`,
+      body:
+        hostNote ??
+        `${machineName} is on. Its agent cannot share the screen. Update Loki Desktop on that computer, then try again.`,
       action: "Try again",
     };
   if (state === "offline")
