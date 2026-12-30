@@ -115,6 +115,7 @@ async function listen(
     sessionId,
     signal: ac.signal,
     onSignal: (signal) => {
+      if (signal.type === 'answer') console.info('[remote]', sessionId, 'answer received')
       if (!win.isDestroyed()) win.webContents.send('remote-viewer-signal', signal)
     },
     onEnded: () => stopRemoteHost(sessionId),
@@ -165,8 +166,8 @@ async function showSessionBanner(
   const detail = input.away
     ? 'View only · allowed because viewing while away is on'
     : controlling
-      ? 'Keyboard and mouse · from your phone'
-      : 'View only · from your phone'
+      ? 'Keyboard and mouse'
+      : 'View only'
   const html = sessionBannerHtml(line, detail, controlling)
   ipcMain.removeAllListeners('remote-banner-stop')
   ipcMain.on('remote-banner-stop', () => stop())
@@ -269,6 +270,7 @@ export async function startRemoteHost(
     }
     sessionShow = answer === 'allow'
   }
+  console.info('[remote]', sessionId, sessionShow ? 'view allowed' : 'view declined')
   if (!sessionShow) {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'declined' })
     return { ok: false, error: 'declined' }
@@ -350,6 +352,7 @@ export async function startRemoteHost(
       await postSignal(base, token, sessionId, { type: 'need-consent', reason })
       return { ok: false, error: reason }
     }
+    console.info('[remote]', sessionId, 'portal opened')
     streamSize = { width: portal.width, height: portal.height }
   }
   const win = new BrowserWindow({
@@ -357,6 +360,7 @@ export async function startRemoteHost(
     width: 320,
     height: 200,
     webPreferences: {
+      backgroundThrottling: false,
       preload: preloadFile('remote'),
       sandbox: false,
       contextIsolation: true,
@@ -365,16 +369,6 @@ export async function startRemoteHost(
   })
   const file = resourceFile('remote-host.html', app.isPackaged)
   const ice = JSON.stringify(live.iceServers ?? [])
-  await win.loadFile(file, {
-    query: {
-      session: sessionId,
-      permission,
-      ice,
-      screenWidth: String(streamSize.width),
-      screenHeight: String(streamSize.height),
-      portal: wayland ? '1' : '0',
-    },
-  })
   const ac = new AbortController()
   const startedAt = Date.now()
   const sendBeat = async () => {
@@ -422,6 +416,7 @@ export async function startRemoteHost(
     if (parsed.signal.type === 'host-ready' && permission !== 'control') {
       parsed.signal.control = false
     }
+    if (parsed.signal.type !== 'ice') console.info('[remote]', sessionId, parsed.signal.type)
     void postSignal(base, token, sessionId, parsed.signal)
   }
   const onInput = (_e: unknown, raw: unknown) => {
@@ -431,6 +426,7 @@ export async function startRemoteHost(
     if (parsed.ok) void applyRemoteInput(parsed.input).catch(() => {})
   }
   const onFailed = () => {
+    console.warn('[remote]', sessionId, 'capture failed')
     void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
     stopRemoteHost(sessionId)
   }
@@ -442,16 +438,45 @@ export async function startRemoteHost(
   ipcMain.removeAllListeners('remote-host-input')
   ipcMain.removeAllListeners('remote-host-failed')
   ipcMain.removeAllListeners('remote-host-stop')
-  ipcMain.on('remote-host-signal', onSignal)
-  ipcMain.on('remote-host-input', onInput)
-  ipcMain.on('remote-host-failed', onFailed)
-  ipcMain.on('remote-host-stop', onStop)
+  const fromHost = <T extends unknown[]>(fn: (...args: T) => void) =>
+    (event: import('electron').IpcMainEvent, ...args: T) => {
+      if (!ac.signal.aborted && !win.isDestroyed() && event.sender === win.webContents) fn(...args)
+    }
+  ipcMain.removeAllListeners('remote-host-stage')
+  ipcMain.on('remote-host-stage', fromHost((name: unknown) => {
+    if (typeof name === 'string' && /^(first-encoded-frame|ice-(new|checking|connected|completed|disconnected|failed|closed))$/.test(name))
+      console.info('[remote]', sessionId, name)
+  }))
+  ipcMain.on('remote-host-signal', fromHost((signal: unknown) => onSignal(null, signal)))
+  ipcMain.on('remote-host-input', fromHost((raw: unknown) => onInput(null, raw)))
+  ipcMain.on('remote-host-failed', fromHost(onFailed))
+  ipcMain.on('remote-host-stop', fromHost(onStop))
 
+  try {
+    await win.loadFile(file, {
+      query: {
+        session: sessionId,
+        permission,
+        ice,
+        screenWidth: String(streamSize.width),
+        screenHeight: String(streamSize.height),
+        portal: wayland ? '1' : '0',
+      },
+    })
+  } catch {
+    onFailed()
+    return { ok: false, error: 'cannot-capture' }
+  }
+  if (ac.signal.aborted) return { ok: false, error: 'ended' }
   if (wayland) {
     const input = await import('./remote-input')
-    input.onPortalFrame((jpeg) => {
+    let first = true
+    const unsubscribe = input.onPortalFrame((jpeg) => {
+      if (first) console.info('[remote]', sessionId, 'first captured frame')
+      first = false
       if (!win.isDestroyed()) win.webContents.send('remote-host-frame', jpeg)
     })
+    ac.signal.addEventListener('abort', unsubscribe, { once: true })
   }
   void listen(base, token, sessionId, win, ac)
   // Prove a screen can be captured before saying the start succeeded.

@@ -205,6 +205,8 @@ let portal: ChildProcess | null = null
 let portalReady = false
 let portalFailed = false
 let portalStream: { width: number; height: number; x: number; y: number } | null = null
+// A static desktop may emit only one frame while Electron loads.
+let pendingFrame: Buffer | null = null
 const frameListeners = new Set<(jpeg: Buffer) => void>()
 
 export function portalStreamSize(): { width: number; height: number; x: number; y: number } | null {
@@ -213,6 +215,8 @@ export function portalStreamSize(): { width: number; height: number; x: number; 
 
 export function onPortalFrame(cb: (jpeg: Buffer) => void): () => void {
   frameListeners.add(cb)
+  if (pendingFrame) cb(pendingFrame)
+  pendingFrame = null
   return () => frameListeners.delete(cb)
 }
 
@@ -258,11 +262,16 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
     },
   })
   portal = child
+  pendingFrame = null
+  // Drain diagnostics without copying potentially sensitive helper text to logs.
+  child.stderr?.once('data', () => console.warn('[remote] portal helper diagnostic'))
+  child.stderr?.resume()
   const ready = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), 120_000)
     let pending = Buffer.alloc(0)
     let sawReady = false
     child.stdout?.on('data', (buf: Buffer) => {
+      if (portal !== child) return
       pending = Buffer.concat([pending, buf])
       if (!sawReady) {
         const nl = pending.indexOf(10)
@@ -300,10 +309,12 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
         if (pending.length < 4 + size) break
         const jpeg = pending.subarray(4, 4 + size)
         pending = pending.subarray(4 + size)
+        if (!frameListeners.size) pendingFrame = jpeg
         for (const listener of frameListeners) listener(jpeg)
       }
     })
-    child.on('exit', () => {
+    child.on('exit', (code) => {
+      if (portal === child) console.warn('[remote] portal exited', code)
       clearTimeout(timer)
       resolve(false)
     })
@@ -448,6 +459,7 @@ export async function releaseRemoteInput(): Promise<void> {
     portal.kill()
     portal = null
   }
+  pendingFrame = null
   portalReady = false
   portalFailed = false
 }

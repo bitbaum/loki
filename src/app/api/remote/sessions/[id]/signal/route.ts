@@ -116,6 +116,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!signalAllowedForRole(who.role, parsed.signal.type))
     return jsonError("That signal cannot come from this side.", 403);
   beatRemoteSession(id, who.role);
+  if (parsed.signal.type !== "ice") console.info("[remote]", id, who.role, parsed.signal.type);
   if (parsed.signal.type === "host-ready") markHostReady(id);
   if (parsed.signal.type === "hangup") {
     const { stopRemoteSession } = await import("@/lib/remote-session-bus");

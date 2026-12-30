@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 contextBridge.exposeInMainWorld('lokiRemote', {
+  stage: (name: string) => ipcRenderer.send('remote-host-stage', name),
   signal: (signal: unknown) => ipcRenderer.send('remote-host-signal', signal),
   input: (input: unknown) => ipcRenderer.send('remote-host-input', input),
   failed: (message: string) => ipcRenderer.send('remote-host-failed', message),

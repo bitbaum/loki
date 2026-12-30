@@ -80,19 +80,6 @@ async function main() {
     assert.equal(remoteSessionExpired(beaten, beaten.lastBeatAt + 1_000), false);
   });
 
-  await check("stopping a session queues hangup for a host that reconnects", () => {
-    resetRemoteSessions();
-    const s = createRemoteSession({
-      id: "55555555-5555-4555-8555-555555555555",
-      ownerUserId: "owner",
-      machineId: "m1",
-      hostKind: "desktop",
-      permission: "view",
-    });
-    stopRemoteSession(s.id);
-    assert.equal(takePending(s.id, "host")[0]?.type, "hangup");
-  });
-
   await check("letters and punctuation stay accepted", () => {
     assert.equal(parseRemoteInput({ kind: "key", key: ".", down: true }).ok, true);
     assert.equal(linuxKey("a"), 30);
@@ -177,6 +164,39 @@ async function main() {
     try {
       setPersonActorForTests({ userId: null, person: false });
       resetRemoteSessions();
+      await check(
+        "stopping a session queues hangup for a host that reconnects and records the close",
+        async () => {
+          resetRemoteSessions();
+          const s = createRemoteSession({
+            id: "55555555-5555-4555-8555-555555555555",
+            ownerUserId: owner,
+            machineId: "m1",
+            hostKind: "desktop",
+            permission: "view",
+          });
+          stopRemoteSession(s.id);
+          const { controlAuditEvents } = await import("../../src/db/schema/control-audit-events");
+          const { sql } = await import("drizzle-orm");
+          // Closing is synchronous, but the audit write is deliberately asynchronous.
+          for (let attempt = 0; attempt < 50; attempt++) {
+            const rows = await db
+              .select({ action: controlAuditEvents.action })
+              .from(controlAuditEvents)
+              .where(
+                sql`${controlAuditEvents.userId} = ${owner} and ${controlAuditEvents.meta}->>'sessionId' = ${s.id}`,
+              );
+            if (rows.length) {
+              assert.deepEqual(rows, [{ action: "close" }]);
+              break;
+            }
+            if (attempt === 49) assert.fail("No session close audit record");
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+          assert.equal(takePending(s.id, "host")[0]?.type, "hangup");
+        },
+      );
+
       const live = createRemoteSession({
         id: randomUUID(),
         ownerUserId: owner,

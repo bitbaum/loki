@@ -10,7 +10,7 @@ import {
   type RemotePermission,
 } from "@/lib/remote-session";
 import { RemoteScreen, type RemoteScreenState } from "./RemoteScreen";
-import { nextViewerState, pictureIsLive, reconnectDelayMs } from "@/lib/remote-viewer-state";
+import { nextViewerState, pictureIsLive } from "@/lib/remote-viewer-state";
 import { useCurrentMachine } from "@/hooks/use-current-machine";
 import { listenSignals, pointerOnVideo, postSignal, type IceServer } from "./webrtc";
 
@@ -30,7 +30,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   const channelRef = useRef<RTCDataChannel | null>(null);
   const sessionRef = useRef<string | null>(given ?? null);
   const [state, setState] = useState<RemoteScreenState>("connecting");
-  const [drops, setDrops] = useState(0);
+  const requested = useRef<RemotePermission>("view");
   const [mode, setMode] = useState<RemotePermission>("view");
   const [canControl, setCanControl] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
@@ -54,8 +54,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     [selfView],
   );
 
-  const stopSession = useCallback(() => {
-    const id = sessionRef.current;
+  const stopSession = useCallback((id = sessionRef.current) => {
     if (!id) return;
     void fetch(`/api/remote/sessions/${id}`, {
       method: "POST",
@@ -78,12 +77,14 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       if (!sessionId) {
         setState("connecting");
         setLeft(REMOTE_CONSENT_TIMEOUT_MS);
+        const permission = requested.current;
+        requested.current = "view";
         const res = await fetch("/api/remote/sessions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             machineId,
-            permission: "view",
+            permission,
             hostKind: "desktop",
             ...(here?.machineId ? { viewerMachineId: here.machineId } : {}),
           }),
@@ -94,6 +95,10 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           session?: { id: string };
           iceServers?: IceServer[];
         };
+        if (closed) {
+          if (body.session) stopSession(body.session.id);
+          return;
+        }
         if (!res.ok || !body.session) {
           if (body.outcome === "cannot-host" || body.outcome === "needs-update")
             setHostNote(body.error ?? null);
@@ -133,9 +138,26 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         setLeft(Math.max(0, REMOTE_CONSENT_TIMEOUT_MS - (Date.now() - started)));
       }, 250);
 
+      const finish = (outcome: RemoteScreenState) => {
+        if (closed) return;
+        window.clearTimeout(consentTimer);
+        window.clearTimeout(connectTimer);
+        window.clearInterval(tick);
+        stopListen?.();
+        pc.close();
+        if (!given && sessionRef.current === sessionId) {
+          stopSession(sessionId);
+          sessionRef.current = null;
+        }
+        setCanControl(false);
+        setState(outcome);
+      };
+      const pendingIce: RTCIceCandidateInit[] = [];
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
       pc.ontrack = (ev) => {
+        if (closed) return;
+        console.info("[remote]", sessionId, "track received");
         if (videoRef.current)
           videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
         // A track can arrive before any frame. The picture counts only once the
@@ -150,8 +172,9 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       };
       pc.oniceconnectionstatechange = () => {
         const ice = pc.iceConnectionState;
-        if ((ice === "failed" || ice === "disconnected") && !pictureRef.current) {
-          setState("ice-failed");
+        console.info("[remote]", sessionId, "ICE", ice);
+        if (ice === "failed") {
+          finish("ice-failed");
         }
       };
 
@@ -165,12 +188,14 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           }
           const outcome = outcomeFromReason(String(signal.reason ?? ""));
           if (outcome)
-            setState(
+            finish(
               nextViewerState("connecting", { type: "fail", reason: outcome }) as RemoteScreenState,
             );
           return;
         }
         if (signal.type === "allowed") {
+          if (pictureRef.current) return;
+          window.clearTimeout(consentTimer);
           setState("connecting");
           const allowedAt = Date.now();
           setLeft(REMOTE_CONNECT_TIMEOUT_MS);
@@ -179,7 +204,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
             setLeft(Math.max(0, REMOTE_CONNECT_TIMEOUT_MS - (Date.now() - allowedAt)));
           }, 250);
           connectTimer = window.setTimeout(() => {
-            if (!pictureRef.current) setState("no-picture");
+            if (!pictureRef.current) finish("no-picture");
           }, REMOTE_CONNECT_TIMEOUT_MS);
         }
         if (signal.type === "host-ready") {
@@ -192,32 +217,35 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         }
         if (signal.type === "offer" && typeof signal.sdp === "string") {
           await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });
+          for (const candidate of pendingIce.splice(0))
+            await pc.addIceCandidate(candidate).catch(() => {});
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await postSignal(sessionId!, "viewer", { type: "answer", sdp: answer.sdp });
         }
         if (signal.type === "ice" && signal.candidate) {
-          await pc.addIceCandidate(signal.candidate as RTCIceCandidateInit).catch(() => {});
+          const candidate = signal.candidate as RTCIceCandidateInit;
+          if (pc.remoteDescription) await pc.addIceCandidate(candidate).catch(() => {});
+          else if (pendingIce.length < 80) pendingIce.push(candidate);
         }
         if (signal.type === "hangup") {
-          setCanControl(false);
-          if (pictureRef.current && drops < 3) {
-            setState("reconnecting");
-            window.setTimeout(() => setAttempt((n) => n + 1), reconnectDelayMs(drops + 1));
-            setDrops((n) => n + 1);
-          } else setState("ended");
+          // Stop and revocation both produce hangup. Never reopen either automatically.
+          sessionRef.current = null;
+          finish("ended");
         }
       });
 
       const consentTimer = window.setTimeout(() => {
-        if (!closed && !pictureRef.current) setState("timed-out");
+        if (!closed && !pictureRef.current) finish("timed-out");
       }, REMOTE_CONSENT_TIMEOUT_MS);
       const previous = stopListen;
       stopListen = () => {
         previous?.();
         window.clearTimeout(consentTimer);
       };
-    })();
+    })().catch(() => {
+      if (!closed) setState("connect-timeout");
+    });
     const beatOnce = () => {
       const id = sessionRef.current;
       if (!id) return;
@@ -231,13 +259,18 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     const beat = window.setInterval(beatOnce, 15_000);
     return () => {
       closed = true;
+      if (!given && sessionRef.current) {
+        stopSession();
+        sessionRef.current = null;
+      }
+      channelRef.current = null;
       window.clearInterval(beat);
       if (tick) window.clearInterval(tick);
       if (connectTimer) window.clearTimeout(connectTimer);
       stopListen?.();
       pcRef.current?.close();
     };
-  }, [given, machineId, attempt, here?.machineId, selfView, drops]);
+  }, [given, machineId, attempt, here?.machineId, selfView, stopSession]);
 
   const point = (e: PointerEvent<HTMLVideoElement>) => {
     const video = videoRef.current;
@@ -245,38 +278,23 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     return pointerOnVideo(video, e.clientX, e.clientY, screenRef.current);
   };
 
-  const again = () => {
+  const restart = (permission: RemotePermission) => {
+    requested.current = permission;
     stopSession();
     sessionRef.current = null;
     setCanControl(false);
     setMode("view");
-    setDrops(0);
     setState("connecting");
     setAttempt((n) => n + 1);
   };
 
+  // A permission change restarts the desktop renderer. Give it a fresh
+  // signalling session so the old answer and ICE cannot be replayed into it.
   const switchMode = (next: RemotePermission) => {
-    if (next === mode) return;
-    const id = sessionRef.current;
-    if (!id) return;
-    if (next === "view") {
-      setMode("view");
-      setCanControl(false);
-      setState("view");
-      return;
-    }
-    void fetch(`/api/remote/sessions/${id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ permission: "control" }),
-    }).then((res) => {
-      if (!res.ok) return;
-      setState("waiting");
-      setLeft(REMOTE_CONSENT_TIMEOUT_MS);
-    });
+    if (given || selfView || next === mode) return;
+    restart(next);
   };
 
-  const live = state === "view" || state === "control" || state === "away";
   return (
     <RemoteScreen
       state={state === "view" && mode === "control" && canControl ? "control" : state}
@@ -287,140 +305,140 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       hostNote={hostNote}
       onCancel={() => {
         stopSession();
+        sessionRef.current = null;
         router.push("/compute");
       }}
       onStop={() => {
         stopSession();
+        sessionRef.current = null;
         router.push("/compute");
       }}
-      onAgain={again}
-      onMode={switchMode}
+      onAgain={() => restart("view")}
+      onMode={given ? undefined : switchMode}
       selfView={selfView}
       video={
-        live ? (
-          <>
-            <div className="relative h-full w-full">
-              <video
-                ref={videoRef}
-                className="ui-remote-video h-full w-full"
-                autoPlay
-                playsInline
-                muted
-                tabIndex={0}
-                onLoadedData={(e) => {
-                  const video = e.currentTarget;
-                  if (!pictureIsLive(video.videoWidth, video.videoHeight)) return;
-                  pictureRef.current = true;
-                  setState(
-                    (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
-                  );
-                  setHostOs(navigator.platform);
-                }}
-                onPointerMove={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect();
-                  setCursor({ x: e.clientX - box.left, y: e.clientY - box.top });
-                  if (!canControl) return;
-                  const p = point(e);
-                  if (p) sendInput({ kind: "move", ...p });
-                }}
-                onPointerDown={(e) => {
-                  if (!canControl) return;
-                  (e.target as HTMLVideoElement).setPointerCapture(e.pointerId);
-                  const p = point(e);
-                  if (p)
-                    sendInput({ kind: "down", ...p, button: e.button === 2 ? "right" : "left" });
-                }}
-                onPointerUp={(e) => {
-                  if (!canControl) return;
-                  const p = point(e);
-                  if (p) sendInput({ kind: "up", ...p, button: e.button === 2 ? "right" : "left" });
-                }}
-                onWheel={(e) => {
-                  if (!canControl) return;
-                  const video = videoRef.current;
-                  if (!video) return;
-                  const p = pointerOnVideo(video, e.clientX, e.clientY, screenRef.current);
-                  if (p) sendInput({ kind: "scroll", ...p, dy: e.deltaY > 0 ? 3 : -3 });
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                onKeyDown={(e) => {
-                  if (!canControl) return;
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
-                  e.preventDefault();
-                  sendInput({ kind: "key", key: e.key, down: true });
-                }}
-                onKeyUp={(e) => {
-                  if (!canControl) return;
-                  e.preventDefault();
-                  sendInput({ kind: "key", key: e.key, down: false });
-                }}
+        <>
+          <div className="relative h-full w-full">
+            <video
+              ref={videoRef}
+              className="ui-remote-video h-full w-full"
+              autoPlay
+              playsInline
+              muted
+              tabIndex={0}
+              onLoadedData={(e) => {
+                const video = e.currentTarget;
+                if (!pictureIsLive(video.videoWidth, video.videoHeight)) return;
+                console.info("[remote]", sessionRef.current, "first decoded frame");
+                pictureRef.current = true;
+                setState(
+                  (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
+                );
+                setHostOs(navigator.platform);
+              }}
+              onPointerMove={(e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                setCursor({ x: e.clientX - box.left, y: e.clientY - box.top });
+                if (!canControl) return;
+                const p = point(e);
+                if (p) sendInput({ kind: "move", ...p });
+              }}
+              onPointerDown={(e) => {
+                if (!canControl) return;
+                (e.target as HTMLVideoElement).setPointerCapture(e.pointerId);
+                const p = point(e);
+                if (p) sendInput({ kind: "down", ...p, button: e.button === 2 ? "right" : "left" });
+              }}
+              onPointerUp={(e) => {
+                if (!canControl) return;
+                const p = point(e);
+                if (p) sendInput({ kind: "up", ...p, button: e.button === 2 ? "right" : "left" });
+              }}
+              onWheel={(e) => {
+                if (!canControl) return;
+                const video = videoRef.current;
+                if (!video) return;
+                const p = pointerOnVideo(video, e.clientX, e.clientY, screenRef.current);
+                if (p) sendInput({ kind: "scroll", ...p, dy: e.deltaY > 0 ? 3 : -3 });
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if (!canControl) return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
+                e.preventDefault();
+                sendInput({ kind: "key", key: e.key, down: true });
+              }}
+              onKeyUp={(e) => {
+                if (!canControl) return;
+                e.preventDefault();
+                sendInput({ kind: "key", key: e.key, down: false });
+              }}
+            />
+            {cursor && (canControl || selfView) && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute h-3 w-3 rounded-full border border-border-strong bg-accent-primary"
+                style={{ left: cursor.x, top: cursor.y }}
               />
-              {cursor && (canControl || selfView) && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute h-3 w-3 rounded-full border border-border-strong bg-accent-primary"
-                  style={{ left: cursor.x, top: cursor.y }}
-                />
-              )}
-            </div>
-            {canControl && (
-              <div className="flex flex-wrap gap-2 p-3">
-                <button
-                  type="button"
-                  className="ui-btn-secondary min-h-11 md:hidden"
-                  onClick={() => setKeyboard((k) => !k)}
-                >
-                  Keyboard
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn-secondary min-h-11"
-                  onClick={() => {
-                    sendInput({ kind: "key", key: "Control", down: true });
-                    sendInput({ kind: "key", key: "Alt", down: true });
-                    sendInput({ kind: "key", key: "Delete", down: true });
-                    sendInput({ kind: "key", key: "Delete", down: false });
-                    sendInput({ kind: "key", key: "Alt", down: false });
-                    sendInput({ kind: "key", key: "Control", down: false });
-                  }}
-                >
-                  Ctrl Alt Del
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn-secondary min-h-11"
-                  onClick={() => {
-                    void navigator.clipboard?.readText().then((text) => {
-                      if (text) sendInput({ kind: "clipboard", text });
-                    });
-                  }}
-                >
-                  Paste
-                </button>
-              </div>
             )}
-            {keyboard && canControl && (
-              <form
-                className="flex gap-2 p-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (typed) sendInput({ kind: "type", text: typed });
-                  setTyped("");
+          </div>
+          {canControl && (
+            <div className="flex flex-wrap gap-2 p-3">
+              <button
+                type="button"
+                className="ui-btn-secondary min-h-11 md:hidden"
+                onClick={() => setKeyboard((k) => !k)}
+              >
+                Keyboard
+              </button>
+              <button
+                type="button"
+                className="ui-btn-secondary min-h-11"
+                onClick={() => {
+                  sendInput({ kind: "key", key: "Control", down: true });
+                  sendInput({ kind: "key", key: "Alt", down: true });
+                  sendInput({ kind: "key", key: "Delete", down: true });
+                  sendInput({ kind: "key", key: "Delete", down: false });
+                  sendInput({ kind: "key", key: "Alt", down: false });
+                  sendInput({ kind: "key", key: "Control", down: false });
                 }}
               >
-                <input
-                  className="ui-input min-h-11 min-w-0 flex-1"
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  aria-label={`Type on ${machineName}`}
-                />
-                <button type="submit" className="ui-btn-primary min-h-11" disabled={!typed}>
-                  Type
-                </button>
-              </form>
-            )}
-          </>
-        ) : null
+                Ctrl Alt Del
+              </button>
+              <button
+                type="button"
+                className="ui-btn-secondary min-h-11"
+                onClick={() => {
+                  void navigator.clipboard?.readText().then((text) => {
+                    if (text) sendInput({ kind: "clipboard", text });
+                  });
+                }}
+              >
+                Paste
+              </button>
+            </div>
+          )}
+          {keyboard && canControl && (
+            <form
+              className="flex gap-2 p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typed) sendInput({ kind: "type", text: typed });
+                setTyped("");
+              }}
+            >
+              <input
+                className="ui-input min-h-11 min-w-0 flex-1"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                aria-label={`Type on ${machineName}`}
+              />
+              <button type="submit" className="ui-btn-primary min-h-11" disabled={!typed}>
+                Type
+              </button>
+            </form>
+          )}
+        </>
       }
     />
   );

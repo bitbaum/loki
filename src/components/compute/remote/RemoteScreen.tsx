@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Segmented } from "@/components/ui/segmented";
 import {
   formatCountdown,
-  REMOTE_CONNECT_TIMEOUT_MS,
   REMOTE_CONSENT_TIMEOUT_MS,
   type RemoteOutcome,
   type RemotePermission,
@@ -24,7 +23,6 @@ export type RemoteScreenState =
   | RemoteOutcome;
 
 const consentMinutes = REMOTE_CONSENT_TIMEOUT_MS / 60_000;
-const connectSeconds = REMOTE_CONNECT_TIMEOUT_MS / 1000;
 
 export function captureFixes(machineName: string): { id: string; text: string }[] {
   return [
@@ -94,7 +92,7 @@ export function RemoteScreen({
             : `Connecting to ${machineName}`;
     const body =
       state === "waiting-host"
-        ? `On ${machineName}, Loki is asking to share the screen. Nothing is shown until someone there allows it.`
+        ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
         : state === "reconnecting"
           ? `The picture stopped. Loki is connecting to ${machineName} again.`
           : waiting
@@ -103,6 +101,10 @@ export function RemoteScreen({
     const step = state === "waiting-host" || waiting ? 1 : 0;
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+        {/* Keep the same player through negotiation and first paint. */}
+        <div key="media" hidden>
+          {video}
+        </div>
         <h1 className="ui-page-title">{title}</h1>
         <p className="text-text-secondary">{body}</p>
         <p className="text-text-secondary" aria-label="Progress">
@@ -216,9 +218,18 @@ export function RemoteScreen({
           onChange={(id) => onMode?.(id === "control" ? "control" : "view")}
           options={[
             { id: "view", label: "View only", disabled: away },
-            { id: "control", label: "Control", disabled: away || selfView },
+            { id: "control", label: "Control", disabled: away || selfView || !onMode },
           ]}
         />
+        {!onMode && (
+          <p className="text-text-secondary">A browser can share its screen for viewing only.</p>
+        )}
+        {onMode && !selfView && !away && !controlling && (
+          <p className="text-text-secondary">
+            Choose Control to request keyboard and mouse access. {machineName} must allow it
+            separately.
+          </p>
+        )}
       </header>
       {selfView && (
         <p className="px-4 pb-3 text-text-secondary" role="status">
@@ -232,6 +243,7 @@ export function RemoteScreen({
         </p>
       )}
       <div
+        key="media"
         className={`min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
       >
         {video}
@@ -267,7 +279,7 @@ function failureCopy(
   if (state === "connect-timeout")
     return {
       title: `Couldn’t start the live picture from ${machineName}`,
-      body: `${machineName} answered, but the live picture didn’t start within ${connectSeconds} seconds. Check that both devices are online. If they are on different networks, try the same Wi‑Fi.`,
+      body: `Loki couldn’t finish connecting. Check that both devices are online and try again.`,
       action: "Try again",
     };
   if (state === "locked")

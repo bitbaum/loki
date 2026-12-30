@@ -216,7 +216,7 @@ def pump_frames():
         assert gst.stdout is not None
         buf = b""
         while True:
-            chunk = gst.stdout.read(65536)
+            chunk = gst.stdout.read1(65536)
             if not chunk:
                 break
             buf += chunk

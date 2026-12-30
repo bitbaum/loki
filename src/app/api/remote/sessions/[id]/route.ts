@@ -136,6 +136,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return jsonOk({ beat: true, until: beaten.lastBeatAt });
   }
   if (body.stop !== true) return jsonError("Nothing to do.", 400);
+  console.info("[remote]", id, "stop requested", hostOk ? "host" : "viewer");
   stopRemoteSession(id);
   if (found.session.hostKind === "desktop") {
     try {

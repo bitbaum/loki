@@ -1324,6 +1324,7 @@ async function handleCommand(
       }
       case 'remote_start':
       case 'remote_stop': {
+        console.info('[remote]', validation.command.payload.sessionId, validation.command.type, 'claimed')
         // The bundled headless agent stubs electron as an empty module, so a
         // successful import proves nothing. Only a real Electron process hosts.
         const electronHere = Boolean(process.versions.electron)
