@@ -251,6 +251,7 @@
     "/api/machines/[id] handler",
     "/api/machines/[id]/away handler",
     "/api/machines/[id]/away/confirm handler",
+    "/api/machines/[id]/screen-share handler",
     "/api/machines/ai-tools handler",
     "/api/machines/ai-tools/check handler",
     "/api/machines/ai-tools/check/[id] handler",

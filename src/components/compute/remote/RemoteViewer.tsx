@@ -10,6 +10,7 @@ import {
   type RemotePermission,
 } from "@/lib/remote-session";
 import { RemoteScreen, type RemoteScreenState } from "./RemoteScreen";
+import { nextViewerState, pictureIsLive, reconnectDelayMs } from "@/lib/remote-viewer-state";
 import { useCurrentMachine } from "@/hooks/use-current-machine";
 import { listenSignals, pointerOnVideo, postSignal, type IceServer } from "./webrtc";
 
@@ -148,11 +149,16 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
           if (signal.reason === "waiting-host") {
-            setState("waiting-host");
+            setState(
+              (current) => nextViewerState(current, { type: "host-waiting" }) as RemoteScreenState,
+            );
             return;
           }
           const outcome = outcomeFromReason(String(signal.reason ?? ""));
-          if (outcome) setState(outcome);
+          if (outcome)
+            setState(
+              nextViewerState("connecting", { type: "fail", reason: outcome }) as RemoteScreenState,
+            );
           return;
         }
         if (signal.type === "allowed") {
@@ -188,7 +194,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           setCanControl(false);
           if (pictureRef.current && drops < 3) {
             setState("reconnecting");
-            window.setTimeout(() => setAttempt((n) => n + 1), 500 * 2 ** drops);
+            window.setTimeout(() => setAttempt((n) => n + 1), reconnectDelayMs(drops + 1));
             setDrops((n) => n + 1);
           } else setState("ended");
         }
@@ -293,12 +299,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 tabIndex={0}
                 onLoadedData={(e) => {
                   const video = e.currentTarget;
-                  if (video.videoWidth <= 0 || video.videoHeight <= 0) return;
+                  if (!pictureIsLive(video.videoWidth, video.videoHeight)) return;
                   pictureRef.current = true;
-                  setHostOs(navigator.platform);
-                  setState((current) =>
-                    current === "control" || current === "away" ? current : "view",
+                  setState(
+                    (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
                   );
+                  setHostOs(navigator.platform);
                 }}
                 onPointerMove={(e) => {
                   const box = e.currentTarget.getBoundingClientRect();
