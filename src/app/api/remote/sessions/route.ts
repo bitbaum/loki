@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     });
     if (offer !== "control") {
       const reason = cannotHostReason({
-        name: row.displayName || row.name || "This computer",
+        name: row.displayName || row.name || "That computer",
         online: true,
         version: row.runnerVersion,
         screen: row.info?.screen,
