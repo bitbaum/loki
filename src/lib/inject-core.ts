@@ -30,6 +30,8 @@ import {
   type AdapterId,
 } from "@/lib/orchestration";
 import { getProjectContext } from "@/db/queries/project-context";
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { pickLaunchTool } from "@/lib/agents/launch-registry";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
@@ -1050,6 +1052,7 @@ async function executeAndReport(
           }
         : {}),
       mode: result.mode,
+      agent: eventAdapter,
       // Which builder this went to. The operator should never have to guess
       // which machine has their work — especially when it queues.
       channel,
@@ -1167,6 +1170,8 @@ async function injectPromptOnce(
   const ptyBacked = !!ptyHandle && ptyHandle.status !== "exited";
 
   let eventAdapter = resolveEventAdapter(adapter, dbMatch);
+  let orderedModel: string | null = null;
+  let pickedForStart = false;
   // Nobody pinned an agent (a chat message, a voice turn): do not walk into
   // one Loki has just watched run out (lib/dispatch-agent-route).
   if (!adapter) {
@@ -1196,6 +1201,27 @@ async function injectPromptOnce(
     ) {
       eventAdapter = routed.agent as ResolvedAdapter;
       sink.reroute = routed.rerouted;
+    } else if (!routed.hold && !ptyBacked && customPrompt && !params.runId) {
+      const channel =
+        projectChannelLock(dbMatch) ?? params.builderChannel ?? pickDispatchChannel(dbMatch);
+      const launch = await loadLaunchMachines(userId).catch(() => null);
+      const machine = launch?.machines.find(
+        (m) => m.id === channel && m.online && !m.disabledReason,
+      );
+      const live = machine?.sessions.some((tab) => tab.toLowerCase() === canonical.toLowerCase());
+      if (machine && (!live || params.session === "fresh")) {
+        const first = pickLaunchTool(
+          machine.tools.filter((tool) => !tool.billed),
+          null,
+          launch?.engineOrder,
+        );
+        const selected = machine.tools.find((tool) => tool.id === first);
+        if (selected && (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(selected.id)) {
+          eventAdapter = selected.id as ResolvedAdapter;
+          orderedModel = selected.modelDefault ?? null;
+          pickedForStart = true;
+        }
+      }
     }
   }
 
@@ -1209,7 +1235,7 @@ async function injectPromptOnce(
   // When nobody named a model, Loki routes from the job and the live inventory
   // (R93). Grok is never chosen automatically.
   const routed =
-    !params.model?.trim() && customPrompt
+    !params.model?.trim() && !orderedModel && customPrompt
       ? await routeForJob(userId, {
           itemId: canonical,
           text: customPrompt,
@@ -1218,12 +1244,15 @@ async function injectPromptOnce(
           failedOn: params.failedOn ?? null,
         })
       : null;
-  const routedModel = params.model?.trim() ? params.model : routed?.model;
+  const routedModel = params.model?.trim() || orderedModel || routed?.model;
   const eventModel = (
     await sessionModelFor(userId, {
       adapter: eventAdapter,
       asked: routedModel,
-      projectPref: params.freshPrd && eventAdapter !== dbMatch.agentPref ? null : dbMatch.modelPref,
+      projectPref:
+        (params.freshPrd || pickedForStart) && eventAdapter !== dbMatch.agentPref
+          ? null
+          : dbMatch.modelPref,
       channel: params.builderChannel ?? null,
     })
   ).model;

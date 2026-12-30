@@ -80,8 +80,6 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     local,
     immersive = false,
     onToggleImmersive,
-    initialSource,
-    initialMachineId = null,
     initialTab,
     initialRunId = null,
     initialExplain = false,
@@ -91,7 +89,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     quiet = false,
     toolbarExtra,
   } = props;
-  const termSource = useTerminalSource({ local, initialSource, initialTab, initialMachineId });
+  const pinSource = props.initialSource === "cloud" && Boolean(props.initialProject);
+  const termSource = useTerminalSource({ ...props, pinSource });
   const {
     sources,
     source,
@@ -268,7 +267,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const launchProps = sessionLaunchProps({
     context,
     agents,
-    activeProject: tabContext?.projectName ?? fleetProject,
+    activeProject: props.initialProject ?? tabContext?.projectName ?? fleetProject,
+    pinChannel: pinSource,
     channel,
     openTabs: tabs,
     reservedTabs: [
@@ -495,7 +495,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                 }}
                 {...{ rawTab, writeToSession, immersive, font, setGeometry, paneActions }}
                 focusTerminal={focusTerminal}
-                waitingReason={activeSession?.waitingReason ?? null}
+                waitingReason={activeSession?.needsPin ? "pin" : activeSession?.waitingReason}
+                engineNotice={activeSession?.engineNotice}
                 permission={activeSession?.permission ?? null}
                 showTerminal={() => setView("terminal")}
                 onExplain={projectKey ? explainer.ask : undefined}

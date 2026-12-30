@@ -3,6 +3,9 @@
  * merge). One loader for the API route, the Terminal's session list, the cap
  * and anything else that asks "which sessions exist".
  */
+import { providerLabel } from "@/config/quota-alternatives";
+import { formatReset } from "@/lib/tool-state-label";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
 import { toolBudgetAdvice, type SessionBudget } from "@/lib/budget-advice";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
@@ -29,7 +32,7 @@ import { baseProjectKey } from "@/lib/run-tab";
 import { listLevelChanges } from "@/db/queries/control-audit-events";
 import { sessionNames } from "@/db/queries/desk";
 import type { LaunchPermission } from "@/lib/permission-level";
-import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
+import { listTakeOvers, listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
 import { projectFoldersByMachine, runFolderOn } from "@/lib/project-folders";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
@@ -55,6 +58,8 @@ export type SessionIndexRow = SessionRecord & {
   paidBy?: string | null;
   /** When its AI tool's used-up limit starts again (ISO), while it waits for that. */
   limitBackAt?: string | null;
+  engineNotice?: string | null;
+  needsPin?: boolean;
   /** The plan item it builds, when it was started for one. */
   prdItem?: string | null;
   activity?: SessionActivity | null;
@@ -68,15 +73,18 @@ export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects, starts, levels, names] = await Promise.all([
-    getRuntimeSnapshots(userId).catch(() => []),
-    listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
-    listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
-    getUserProjects(userId).catch(() => []),
-    listWaitingStarts(userId, now).catch(() => []),
-    listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
-    sessionNames(userId).catch(() => null),
-  ]);
+  const [snapshots, runs, hooks, projects, starts, levels, names, takeOvers, prefs] =
+    await Promise.all([
+      getRuntimeSnapshots(userId).catch(() => []),
+      listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
+      listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
+      getUserProjects(userId).catch(() => []),
+      listWaitingStarts(userId, now).catch(() => []),
+      listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
+      sessionNames(userId).catch(() => null),
+      listTakeOvers(userId, new Date(now - HOOK_WINDOW_MS), () => null).catch(() => []),
+      getUserPreferences(userId).catch(() => null),
+    ]);
   const projectFolders = projectFoldersByMachine(projects);
   const foldersOn = (machine: string): Readonly<Record<string, string>> =>
     machine === "cloud" || machine === "local" ? projectFolders[machine] : {};
@@ -229,6 +237,19 @@ export async function loadSessionIndex(
   const waiting = starts
     .filter((s) => !known.has(s.tab.toLowerCase()))
     .map((s) => waitingStartRow(s));
+  const engineNotice = (r: SessionRecord) => {
+    const change = takeOvers.find(
+      (item) =>
+        item.tab.toLowerCase() === r.tab?.toLowerCase() &&
+        item.channel === r.machine &&
+        r.provider &&
+        item.tool === providerLabel(r.provider) &&
+        r.liveness === "live_pty",
+    );
+    if (!change) return null;
+    const until = formatReset(change.until, getActiveTimezone(prefs));
+    return `${change.fromTool} is out${until ? ` until ${until}` : ""}, so ${change.tool} continues.`;
+  };
   return [...recovered, ...waiting].map((r) => ({
     ...r,
     // The name a person gave it is its name in every list, on every device.
@@ -238,6 +259,14 @@ export async function loadSessionIndex(
     budget: budgetOf(r),
     paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
     limitBackAt: limitBackAtOf(r),
+    engineNotice: engineNotice(r),
+    needsPin:
+      r.waitingReason === "sign_in" &&
+      Boolean(
+        snapshots
+          .find((s) => s.channel === r.machine)
+          ?.panes?.some((p) => p.tab.toLowerCase() === r.tab?.toLowerCase() && p.needsPin),
+      ),
     prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),

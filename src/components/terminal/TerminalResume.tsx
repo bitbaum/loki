@@ -79,7 +79,7 @@ export function TerminalResume({
     try {
       const response = await postJson("/api/agent/launch", {
         tab,
-        dir: p.dir,
+        ...(p.dir ? { dir: p.dir } : {}),
         agent,
         channel,
         resume: canResume(agent),

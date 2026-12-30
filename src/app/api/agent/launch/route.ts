@@ -1,3 +1,4 @@
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import fs from "fs";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
@@ -21,6 +22,8 @@ import {
 } from "@/lib/execution-access";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from "@/lib/run-tab";
+import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
+import { redactedErrorText } from "@/lib/secret-redact";
 import { getOrgProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
@@ -29,7 +32,7 @@ import { ComputerId, NOT_YOUR_COMPUTER, commandTarget } from "@/lib/machines/com
 
 const LaunchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
-  dir: z.string().trim().min(1).max(500),
+  dir: z.string().trim().min(1).max(500).optional(),
   agent: z.string().trim().min(1).max(40),
   model: z.string().trim().max(160).optional(),
   name: z.string().trim().max(80).optional(),
@@ -178,7 +181,7 @@ export async function POST(req: NextRequest) {
       }
     }
     const project =
-      execution.channel === "cloud"
+      execution.channel === "cloud" || !dir
         ? (await getOrgProjects(userId)).find(
             (candidate) => candidate.name.toLowerCase() === baseProjectKey(tab).toLowerCase(),
           )
@@ -187,6 +190,11 @@ export async function POST(req: NextRequest) {
       project && projectChannelLock(project) === null
         ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? dir)
         : dir;
+    if (!workspace)
+      return NextResponse.json(
+        { error: "This project needs a folder or repository." },
+        { status: 400 },
+      );
     const { computer } = dataOrResp;
     if (computer && execution.channel !== "local")
       return NextResponse.json(
@@ -196,13 +204,24 @@ export async function POST(req: NextRequest) {
     const target = computer ? await commandTarget(userId, "local", computer) : null;
     if (computer && !target)
       return NextResponse.json({ error: NOT_YOUR_COMPUTER }, { status: 404 });
+    const { machines } = await loadLaunchMachines(userId, { eachComputer: Boolean(computer) });
+    const targetMachine = machines.find(
+      (m) => m.id === execution.channel && (!computer || m.computer === computer),
+    );
+    const selected = targetMachine?.tools.find((t) => t.id === agent);
+    if (
+      selected &&
+      (selected.state === "out_of_limit" || selected.state === "needs_g" || selected.left === 0)
+    ) {
+      return NextResponse.json({ error: selected.reason }, { status: 409 });
+    }
     const commandId = await enqueueLaunchAgentCommand(userId, {
       tab,
       ...(execution.channel ? { channel: execution.channel } : {}),
       ...(target?.machineId ? { machineId: target.machineId } : {}),
       dir: workspace,
       agent,
-      model,
+      model: model || selected?.modelDefault || undefined,
       initialPrompt,
       ...(name ? { name } : {}),
       ...(baseBranch && !worktreeDir ? { baseBranch } : {}),
@@ -246,9 +265,19 @@ export async function POST(req: NextRequest) {
       const kept = existingWorktree(worktreeDir, tab);
       if (!kept) return NextResponse.json({ error: WORKTREE_GONE }, { status: 409 });
       launchDir = kept;
-    } else if (baseBranch?.trim()) {
-      const { ensureWorktreeWorkspace } = await import("@/lib/agent-execution/worktree-workspace");
-      launchDir = ensureWorktreeWorkspace(tab, dir, `${tab}-local`, baseBranch.trim());
+    } else {
+      launchDir ??= await cloneRegisteredProject(userId, tab, Boolean(baseBranch?.trim()));
+      if (!launchDir) {
+        return NextResponse.json(
+          { error: "This project needs a folder or repository." },
+          { status: 400 },
+        );
+      }
+      if (baseBranch?.trim()) {
+        const { ensureWorktreeWorkspace } =
+          await import("@/lib/agent-execution/worktree-workspace");
+        launchDir = ensureWorktreeWorkspace(tab, launchDir, `${tab}-local`, baseBranch.trim());
+      }
     }
     await provisionAgentWorkspace(userId, {
       projectKey: tab,
@@ -279,7 +308,26 @@ export async function POST(req: NextRequest) {
         : {}),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = redactedErrorText(err);
     return NextResponse.json({ error: `Launch failed: ${message}` }, { status: 500 });
   }
+}
+
+/** The same registered repository and checkout reference used by the runner. */
+async function cloneRegisteredProject(userId: string, tab: string, forWorktree: boolean) {
+  const name = baseProjectKey(tab).toLowerCase();
+  const project = (await getOrgProjects(userId)).find((p) => p.name.toLowerCase() === name);
+  if (!project?.gitUrl || projectChannelLock(project)) return undefined;
+  const dir = coldStartWorkspaceDir(project.name, project.gitUrl);
+  if (!dir) return undefined;
+  const write = await getRepoWriteToken(userId, {
+    lokiKept: lokiKeepsRepo(project.gitUrl, project),
+  }).catch(() => null);
+  const { ensureBoxWorkspace } = await import("@/lib/agent-execution/box-workspace");
+  return ensureBoxWorkspace(
+    tab,
+    dir,
+    { gitUrl: project.gitUrl, token: write?.token ?? null },
+    { pull: !forWorktree },
+  );
 }

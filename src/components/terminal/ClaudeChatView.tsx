@@ -1,5 +1,6 @@
 "use client";
 
+import { SUCCESSOR_BRIEF } from "@/lib/handoff/successor-brief";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ChevronRight, Loader2, MessageCircle, TerminalSquare } from "lucide-react";
 import { AnswerActions } from "@/components/loki/AnswerActions";
@@ -67,12 +68,14 @@ export function ClaudeChatView({
   draft,
   project = null,
   waitingReason = null,
+  engineNotice,
   permission = null,
   agentId = "claude",
   agentLabel,
 }: {
   /** Why the session's screen is waiting on the person, when it is. */
   waitingReason?: string | null;
+  engineNotice?: string | null;
   /** What the session was started to do without asking. */
   permission?: LaunchPermission | null;
   /** The project's name in Loki — whose records the box can attach. */
@@ -111,7 +114,9 @@ export function ClaudeChatView({
   useEffect(() => {
     onLive?.(!received ? "connecting" : connected ? "live" : "stalled");
   }, [connected, received, onLive]);
-  const blocks = groupTranscript(items);
+  const blocks = groupTranscript(
+    items.filter((item) => item.kind !== "user" || !item.text.startsWith(SUCCESSOR_BRIEF)),
+  );
   const last = lastConversationItem(items);
   const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
   const activity = transcriptActivity(items, now, connected, effectiveLabel, waitingReason);
@@ -174,6 +179,11 @@ export function ClaudeChatView({
     <div className="ui-claude-chat" data-fc-place="tab">
       <div ref={scrollRef} className="ui-loki-thread" onScroll={onScroll}>
         <div className="ui-loki-thread-inner ui-claude-chat-inner">
+          {engineNotice && (
+            <p className="ui-chat-meta" role="status">
+              {engineNotice}
+            </p>
+          )}
           {!received || items.length === 0 ? (
             <ChatEmpty
               received={received}
@@ -247,7 +257,11 @@ export function ClaudeChatView({
             {working && !activity.quiet && elapsed && (
               <span className="ui-claude-live-time">{elapsed}</span>
             )}
-            {(activity.quiet || last?.kind === "tool") && (
+            {(activity.quiet ||
+              last?.kind === "tool" ||
+              waitingReason === "pin" ||
+              waitingReason === "sign_in" ||
+              waitingReason === "dialog") && (
               <button
                 type="button"
                 className="ui-btn-ghost ui-tap shrink-0"

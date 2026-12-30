@@ -21,12 +21,14 @@ export const STATE_WORD: Record<SessionState, string> = {
 
 /** One word or two for what a session is doing, and what it waits for (R56). */
 export function sessionStateWord(
-  s: Pick<SessionIndexRow, "state" | "waitingReason" | "activity">,
+  s: Pick<SessionIndexRow, "state" | "waitingReason" | "activity" | "needsPin">,
 ): string {
   if (s.activity?.stalled) return "Stalled";
   if (s.state !== "waiting") return STATE_WORD[s.state];
   if (s.waitingReason === "permission") return "Waiting for your approval";
-  if (s.waitingReason === "sign_in") return "Needs you to sign in";
+  if (s.waitingReason === "sign_in")
+    return s.needsPin ? "Needs G: enter the sign-in code" : "Needs G: complete sign-in";
+  if (s.waitingReason === "dialog") return "Needs G: respond to the dialog";
   if (s.waitingReason === "limit") return "AI usage ran out";
   if (s.waitingReason === "ci") return "Waiting for the checks";
   return STATE_WORD.waiting;

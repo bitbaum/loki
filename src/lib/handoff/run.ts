@@ -13,7 +13,6 @@ import { recordMachineMove } from "@/db/queries/control-audit-events";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { enqueueLaunchAgentCommand, enqueueTabCommand } from "@/db/queries/pending-commands";
 import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
-import { getProjectContext } from "@/db/queries/project-context";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { enqueueAction } from "@/lib/actions/enqueue-action";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
@@ -30,7 +29,6 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { resolveLaunchPermission } from "@/lib/permission-level";
 import { itemIdsIn } from "@/lib/prd/sessions";
-import { savedProviderOrder } from "@/lib/provider-switch";
 import { pushToUser } from "@/lib/push-fanout";
 import { baseProjectKey, deriveRunTab } from "@/lib/run-tab";
 import { findSession } from "@/lib/session-index-load";
@@ -40,7 +38,6 @@ import { formatReset } from "@/lib/tool-state-label";
 import { isCloneableGitUrl } from "@/lib/git-url";
 import { runnerHas } from "@/lib/runner-version";
 import { SENDS_WORK_FROM, handoffBranch } from "./branch";
-import { handoffPacket } from "./packet";
 import {
   handoffContext,
   handoffKey,
@@ -48,12 +45,17 @@ import {
   type HandoffMachine,
   type HandoffPayload,
 } from "./plan";
+import { getProjectContext } from "@/db/queries/project-context";
+import { redactSecrets } from "@/lib/secret-redact";
+import { handoffPacket } from "./packet";
+import { successorBrief } from "./successor-brief";
 import { rememberedOf } from "./remembered";
 
 const TYPE = "session_handoff";
 const REMEMBER_MS = 8 * 24 * 60 * 60_000;
 /** An older stop is history: the person has seen it under Earlier. */
 const FRESH_END_MS = 60 * 60_000;
+const handingOff = new Set<string>();
 
 type Stopped = { tab: string; tool: string; at: number; live: boolean };
 
@@ -66,15 +68,6 @@ export function stoppedAtLimit(input: {
   now: number;
 }): Stopped[] {
   const live = new Set(input.liveTabs.map((t) => t.toLowerCase()));
-  // For tools with readable numeric quota windows (Claude, Codex), wait until
-  // both screen and limits agree; for tools without readable numeric meters
-  // (such as Antigravity `agy`), trust the explicit screen wall after quiet.
-  const hasMeter = new Set(
-    input.inventory.filter((e) => (e.limits?.windows?.length ?? 0) > 0).map((e) => e.id as string),
-  );
-  const out = new Set(
-    input.inventory.filter((e) => toolQuotaOf(e, input.now).out).map((e) => e.id as string),
-  );
   const ended = input.ends.flatMap((e): Stopped[] =>
     e.why === "quota" &&
     e.unexpected &&
@@ -86,7 +79,7 @@ export function stoppedAtLimit(input: {
       : [],
   );
   const waiting = input.panes.flatMap((p): Stopped[] =>
-    p.waiting === "limit" && p.agentCli && (out.has(p.agentCli) || !hasMeter.has(p.agentCli))
+    p.waiting === "limit" && p.agentCli
       ? [{ tab: p.tab, tool: p.agentCli, at: input.now, live: true }]
       : [],
   );
@@ -152,7 +145,12 @@ export async function startHandoff(
     };
   }
   const project = projects.find((p) => p.name.toLowerCase() === baseProjectKey(tab).toLowerCase());
-  const dir = project ? projectDirOn(toChannel, project) : null;
+  const dir = project
+    ? (projectDirOn(toChannel, project) ??
+      (projectChannelLock(project) === null
+        ? coldStartWorkspaceDir(project.name, project.gitUrl)
+        : null))
+    : null;
   if (!project || !dir)
     return {
       ok: false,
@@ -186,28 +184,35 @@ export async function startHandoff(
     fromMachineName: machines.find((m) => m.id === fromChannel)?.name ?? "another machine",
     branch,
     sentTo,
-    remembered: moves ? rememberedOf(userId, tab, fromChannel) : null,
+    remembered: rememberedOf(userId, tab, fromChannel),
   };
-  const initialPrompt =
+  const context =
     process.env.LOKI_CONTEXT_PACKET === "1"
       ? handoffPacket({
           ...work,
-          profile: await getProjectContext(userId, project.name).catch(() => null),
+          profile: redactSecrets(
+            (await getProjectContext(userId, project.name).catch(() => null)) ?? "",
+          ),
           now: Date.now(),
         }).text
       : handoffContext(work);
+  const initialPrompt = moves ? successorBrief(context, "", "") : context;
   const commandId = await enqueueLaunchAgentCommand(userId, {
     tab: nextTab,
     channel: toChannel,
     ...(toChannel === "local" && project.machinePref ? { machineId: project.machinePref } : {}),
     dir,
     agent: toTool,
-    ...(nextTab === tab ? { takeOverFrom: fromTool } : {}),
+    ...(!moves ? { takeOverFrom: fromTool } : {}),
+    handoffFrom: fromTool,
+    ...(handoff.until ? { handoffUntil: handoff.until } : {}),
+    ...(tool.modelDefault ? { model: tool.modelDefault } : {}),
     ...(kept ? { worktreeDir: kept } : {}),
     ...(session?.title ? { name: session.title } : {}),
     ...(permission ? { permission } : {}),
     initialPrompt,
-  });
+  }).catch(() => null);
+  if (!commandId) return { ok: false, error: "Loki could not queue the session handoff." };
   if (sentTo)
     await enqueueTabCommand(userId, "close_tab", {
       tab,
@@ -225,7 +230,7 @@ export async function startHandoff(
   return { ok: true, tab: nextTab, commandId };
 }
 
-export async function handOffStoppedWork(input: {
+type StoppedWork = {
   userId: string;
   channel: "cloud" | "local";
   ends: readonly SessionEnd[];
@@ -233,7 +238,20 @@ export async function handOffStoppedWork(input: {
   panes: readonly PaneRecord[];
   inventory: readonly ProviderInventoryEntry[];
   now?: number;
-}): Promise<void> {
+};
+
+export async function handOffStoppedWork(input: StoppedWork): Promise<void> {
+  const key = `${input.userId}:${input.channel}`;
+  if (handingOff.has(key)) return;
+  handingOff.add(key);
+  try {
+    await processStoppedWork(input);
+  } finally {
+    handingOff.delete(key);
+  }
+}
+
+async function processStoppedWork(input: StoppedWork): Promise<void> {
   const { userId, channel } = input;
   const now = input.now ?? Date.now();
   const stopped = stoppedAtLimit({ ...input, now });
@@ -247,12 +265,11 @@ export async function handOffStoppedWork(input: {
   const due = stopped.filter((s) => !done.has(handoffKey(s.tab, s.tool, resetOf(s.tool), now)));
   if (due.length === 0) return;
 
-  const [{ machines }, policy, prefs] = await Promise.all([
+  const [{ machines, engineOrder: order }, policy, prefs] = await Promise.all([
     loadLaunchMachines(userId),
     readSwitchPolicy(userId),
     getUserPreferences(userId).catch(() => null),
   ]);
-  const order = savedProviderOrder(prefs?.agentOrder);
   for (const s of due) {
     const reset = resetOf(s.tool);
     const from = providerLabel(s.tool);
@@ -265,9 +282,20 @@ export async function handOffStoppedWork(input: {
     const plan = planHandoff({
       fromTool: s.tool,
       fromMachine: channel,
-      machines: machines as readonly HandoffMachine[],
+      machines: (machines as readonly HandoffMachine[]).map((machine) => ({
+        ...machine,
+        tools: machine.tools.filter((tool) => order.includes(tool.id)),
+      })),
       order,
-      policy,
+      policy: {
+        ...policy,
+        tools: {
+          claude: "automatic",
+          codex: "automatic",
+          gemini: "automatic",
+          ...policy.tools,
+        },
+      },
     });
     const actionUrl = `/terminal?tab=${encodeURIComponent(s.tab)}&source=${channel === "local" ? "machine" : "cloud"}`;
     const ranOut = `${from} ran out of its limit${back ? ` and is back ${back}` : ""}.`;
@@ -308,13 +336,14 @@ export async function handOffStoppedWork(input: {
       fromChannel: channel,
       toTool: target.tool,
       toChannel: target.machine,
+      until: reset,
     };
     const what = target.moves
       ? `${target.toolName} goes on with it on ${target.machineName}, with its files, the request and the end of the conversation.`
       : `${target.toolName} goes on with it in the same folder, with the request and the progress so far.`;
     if (plan.kind === "automatic") {
       // Remembered first: a crash in between must not start it twice.
-      await say(`${name} goes on with ${target.toolName}`, `${ranOut} ${what}`, true);
+      await say(`${name} will continue with ${target.toolName}`, `${ranOut} ${what}`, true);
       const sent = await startHandoff(userId, payload);
       if (!sent.ok) await say(`${name} was not handed on`, `${ranOut} ${sent.error}`, true);
       continue;

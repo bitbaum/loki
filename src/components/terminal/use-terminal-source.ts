@@ -46,11 +46,13 @@ export function useTerminalSource({
   initialSource,
   initialTab,
   initialMachineId = null,
+  pinSource = false,
 }: {
   local: boolean;
   initialSource?: TerminalSource;
   initialTab?: string | null;
   initialMachineId?: string | null;
+  pinSource?: boolean;
 }) {
   // "shell" — a Loki-owned bash PTY — is only offered where one can
   // actually be provisioned. On the hosted control plane it is absent rather
@@ -125,6 +127,7 @@ export function useTerminalSource({
 
   // Auto-switch when: resolved tab not on primary source, but IS on other source
   const shouldUseOtherSource =
+    !pinSource &&
     resolvedOnPrimary &&
     !status.loading &&
     !primaryTabs.some((t) => t.toLowerCase() === resolvedOnPrimary.toLowerCase()) &&

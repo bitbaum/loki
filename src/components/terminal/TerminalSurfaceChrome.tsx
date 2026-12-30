@@ -196,6 +196,7 @@ export type TerminalSurfaceProps = {
   /** Phone full-screen toggle — rendered inside the mobile control bar. */
   onToggleImmersive?: () => void;
   initialSource?: TerminalSource;
+  initialProject?: string | null;
   /** Specific owned computer or Hetzner server UUID from `?machine=`. */
   initialMachineId?: string | null;
   /** Tab or project name from URL. When from ?project=, this is the project key

@@ -147,9 +147,19 @@ export function transcriptActivity(
   // A "Model set to …" line is Claude Code answering a command, not a turn:
   // it neither starts work nor ends it.
   const last = lastConversationItem(items);
+  if (waitingReason === "limit")
+    return { working: false, asking: false, label: "AI usage ran out", quiet: false };
+  if (waitingReason === "pin")
+    return { working: false, asking: true, label: "Needs G: enter the sign-in code", quiet: false };
+  if (waitingReason === "sign_in")
+    return { working: false, asking: true, label: "Needs G: complete sign-in", quiet: false };
+  if (waitingReason === "dialog")
+    return { working: false, asking: true, label: "Needs G: respond to the dialog", quiet: false };
   if (last?.kind === "user" && isTranscriptInterruption(last.text))
     return { working: false, asking: false, label: TERMINAL_CHAT_COPY.stopped, quiet: false };
-  const working = last?.kind === "user" || (last?.kind === "tool" && last.status === "running");
+  const working =
+    !waitingReason &&
+    (last?.kind === "user" || (last?.kind === "tool" && last.status === "running"));
   const lastAt = last?.at ? Date.parse(last.at) : NaN;
   const quiet = !!working && Number.isFinite(lastAt) && now - lastAt >= TRANSCRIPT_QUIET_MS;
   return {

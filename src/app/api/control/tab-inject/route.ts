@@ -1,3 +1,6 @@
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
+import { START_TASK_LIMIT } from "@/lib/terminal/start-task";
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
 import { NextRequest, NextResponse } from "next/server";
 import { BUILDER_CHANNELS, type BuilderChannel } from "@/lib/constants/statuses";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
@@ -62,7 +65,8 @@ const Body = z.object({
   tab: z.string().trim().min(1).max(120),
   /** The machine this session is on. Needed when the same name is open on two. */
   channel: z.enum(BUILDER_CHANNELS).optional(),
-  prompt: z.string().trim().min(1).max(4000),
+  prompt: z.string().trim().min(1).max(START_TASK_LIMIT),
+  startAgent: z.enum(ORCHESTRATION_ADAPTER_IDS).optional(),
   /** Screenshots and text files staged in the composer — see
    *  lib/composer-attachments for why an image becomes text before it ships. */
   attachments: AttachmentsField,
@@ -283,6 +287,17 @@ async function placeMessage(
   };
 }
 
+function markPrdBuild(tab: string, prd: z.infer<typeof Body>["prd"]): PrdBuildMark | undefined {
+  if (!prd) return undefined;
+  return {
+    slug: prd.slug,
+    tab,
+    item: prd.item,
+    step: prd.step ?? null,
+    prdVersion: prd.version ?? null,
+  };
+}
+
 export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -290,15 +305,7 @@ export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { tab, prompt, attachments: rawAttachments, model: askedModel, title, prd } = dataOrResp;
-  const prdBuild = prd
-    ? {
-        slug: prd.slug,
-        tab,
-        item: prd.item,
-        step: prd.step ?? null,
-        prdVersion: prd.version ?? null,
-      }
-    : undefined;
+  const prdBuild = markPrdBuild(tab, prd);
   const refused = refusedTab(tab);
   if (refused) return refused;
 
@@ -342,6 +349,12 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json(body, { status });
   }
+  if (dataOrResp.startAgent)
+    return startSelectedTool(userId, project, staged, {
+      agent: dataOrResp.startAgent,
+      channel: dataOrResp.channel,
+      model: askedModel,
+    });
   const adapter: AdapterId =
     project?.agentPref &&
     (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(project.agentPref)
@@ -432,7 +445,7 @@ export async function POST(req: NextRequest) {
     const { status, body } = await sendThroughCore(userId, project, staged, {
       ...(openThere ? { builderChannel: askedChannel } : {}),
     });
-    return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
+    return NextResponse.json(body, { status });
   }
 
   // A lane tab (Heidi~b1d5bd70) is a session of a project, not a project:
@@ -651,15 +664,71 @@ export async function POST(req: NextRequest) {
   );
 }
 
+async function startSelectedTool(
+  userId: string,
+  project: UserProject | undefined,
+  staged: { prompt: string; images: AgentImage[] },
+  asked: { agent: AdapterId; channel?: BuilderChannel; model?: string },
+) {
+  if (!project || !asked.channel) {
+    return NextResponse.json({ error: "Choose a project and machine to start." }, { status: 400 });
+  }
+  if (!sessionEngineOrder().includes(asked.agent))
+    return NextResponse.json({ error: "Choose an AI tool from the list." }, { status: 400 });
+  const { machines } = await loadLaunchMachines(userId);
+  const lock = projectChannelLock(project);
+  if (lock && lock !== asked.channel) {
+    return NextResponse.json(
+      {
+        error:
+          lock === "cloud"
+            ? "This project's files are only on Loki Cloud."
+            : "This project's files are only on your computer.",
+      },
+      { status: 409 },
+    );
+  }
+  const channel = asked.channel;
+  const machine = machines.find((m) => m.id === channel);
+  const selected = machine?.tools.find((t) => t.id === asked.agent);
+  if (!selected?.startable || machine?.disabledReason || selected.left === 0) {
+    return NextResponse.json(
+      { error: machine?.disabledReason ?? selected?.reason ?? "This AI tool is not ready." },
+      { status: 409 },
+    );
+  }
+  if (
+    asked.model &&
+    !selected.models.includes(asked.model) &&
+    asked.model !== selected.modelDefault
+  ) {
+    return NextResponse.json(
+      { error: "That model is no longer offered. Pick a model again." },
+      { status: 409 },
+    );
+  }
+  const { status, body } = await sendThroughCore(userId, project, staged, {
+    adapter: asked.agent,
+    builderChannel: channel,
+    model: asked.model ?? selected.modelDefault ?? undefined,
+    session: "fresh",
+    allowHostedFallback: false,
+  });
+  return NextResponse.json(body, { status });
+}
+
 /** What was typed here, sent by the inject core: it picks the builder and opens
  *  the run, and keeps the words when a person at Loki has to start it. */
-function sendThroughCore(
+async function sendThroughCore(
   userId: string,
   project: UserProject,
   staged: { prompt: string; images: AgentImage[] },
-  where: Pick<Parameters<typeof injectPrompt>[0], "adapter" | "builderChannel"> = {},
+  where: Pick<
+    Parameters<typeof injectPrompt>[0],
+    "adapter" | "builderChannel" | "model" | "session" | "allowHostedFallback"
+  > = {},
 ) {
-  return injectPrompt(
+  const { status, body } = await injectPrompt(
     {
       tab: project.name,
       ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
@@ -670,4 +739,5 @@ function sendThroughCore(
     },
     userId,
   );
+  return { status, body: status === 200 ? await withHold(body) : body };
 }
