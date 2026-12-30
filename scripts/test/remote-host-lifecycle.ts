@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { LockState } from "../../desktop/src/main/remote-lock";
 
 const home = mkdtempSync(join(tmpdir(), "loki-remote-host-"));
 process.env.HOME = home;
@@ -63,10 +64,7 @@ function fakeElectron() {
       screen: {
         getPrimaryDisplay: () => ({ size: { width: 1280, height: 800 } }),
       },
-      ipcMain: {
-        removeAllListeners() {},
-        on() {},
-      },
+      ipcMain: new EventEmitter(),
     },
   };
 }
@@ -75,6 +73,8 @@ async function main() {
   const sessionId = "11111111-1111-4111-8111-111111111111";
   let beats = 0;
   let stops = 0;
+  let allowViewAway = false;
+  let lockState: LockState = "unlocked";
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === "GET" && req.url === `/api/remote/sessions/${sessionId}`) {
       res.writeHead(200, { "content-type": "application/json" });
@@ -84,6 +84,7 @@ async function main() {
             machineId: machine,
             permission: "view",
             stopped: false,
+            allowViewAway,
             createdAt: Date.now(),
           },
           iceServers: [],
@@ -125,7 +126,10 @@ async function main() {
 
   const host = await import("../../desktop/src/main/remote-host");
   const fake = fakeElectron();
-  host.setRemoteHostElectronForTests(fake.electron as unknown as typeof import("electron"));
+  host.setRemoteHostElectronForTests(
+    fake.electron as unknown as typeof import("electron"),
+    async () => lockState,
+  );
   const consent = await import("../../desktop/src/main/remote-consent");
   consent.setConsentForTests("allow");
 
@@ -168,6 +172,38 @@ async function main() {
       fake.electron.powerMonitor.emit(event);
       assert.equal(host.remoteHostActive(), false);
       assert.equal(fake.electron.powerMonitor.listenerCount(event), 0);
+    });
+  }
+  if (process.platform === "linux") {
+    await check(
+      "an unknown lock state requires local approval even with viewing while away on",
+      async () => {
+        allowViewAway = true;
+        lockState = "unknown";
+        consent.setConsentForTests("decline");
+        const result = await host.startRemoteHost(base, "ck_test", sessionId, "view");
+        assert.deepEqual(result, { ok: false, error: "declined" });
+        assert.equal(host.remoteHostActive(), false);
+      },
+    );
+
+    await check("a Linux lock tears down local sharing and posts Stop to the server", async () => {
+      lockState = "unlocked";
+      allowViewAway = false;
+      consent.setConsentForTests("allow");
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, true);
+      const before = stops;
+      lockState = "locked";
+      const deadline = Date.now() + 2000;
+      while ((host.remoteHostActive() || stops === before) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(stops, before + 1);
+      assert.equal(
+        fake.windows.every((win) => win.closed),
+        true,
+      );
     });
   }
   consent.setConsentForTests(null);

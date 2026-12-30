@@ -35,6 +35,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     highlights: [
       "Remote viewing now waits for a real picture. If the computer cannot capture its screen, Loki tells you.",
       "The sharing indicator shows whether the viewer can use your keyboard and mouse.",
+      "Locking a Linux computer ends remote viewing and control. If Loki cannot check the lock, it asks for approval at the computer.",
     ],
     breaking: [],
     notes: "",

@@ -106,7 +106,7 @@ export function RemoteScreen({
               : `Connecting to ${machineName}`;
     const body =
       state === "capturing"
-        ? `${machineName} allowed the request. If a screen picker opens there, choose a screen and select Share.`
+        ? `${machineName} allowed the request. If it asks to share its screen, allow that there to continue.`
         : state === "waiting-host"
           ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
           : state === "reconnecting"
