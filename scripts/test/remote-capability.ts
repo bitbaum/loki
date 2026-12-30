@@ -4,11 +4,13 @@
  */
 import assert from "node:assert/strict";
 import {
+  cannotHostReason,
   controlOffer,
   machineCanShareScreen,
   sanitizeScreenCapability,
 } from "../../src/lib/remote-capability";
 import { sanitizeMachineInfo } from "../../src/lib/machine-info";
+import { capturePathAvailable } from "../../desktop/src/main/screen-capability";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -26,14 +28,20 @@ check("a graphical session with portal access can share", () => {
 
 check("macOS and Windows can share the picture; control needs the portal", () => {
   assert.equal(
-    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: false } }),
+    controlOffer({
+      version: "0.8.109",
+      screen: { graphical: true, portal: false, canShareScreen: true },
+    }),
     "control",
   );
 });
 
 check("Control is offered from the report, including a machine listed as a server", () => {
   assert.equal(
-    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: true } }),
+    controlOffer({
+      version: "0.8.109",
+      screen: { graphical: true, portal: true, canShareScreen: true },
+    }),
     "control",
   );
   assert.equal(
@@ -43,12 +51,69 @@ check("Control is offered from the report, including a machine listed as a serve
   assert.equal(controlOffer({ version: "0.8.109", screen: undefined }), "none");
 });
 
+check("a missing canShareScreen is inferred for Loki Desktop that can already host", () => {
+  assert.equal(
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+    }),
+    "control",
+  );
+  assert.equal(
+    cannotHostReason({
+      name: "Dell-1",
+      online: true,
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+    }),
+    null,
+  );
+  assert.equal(
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+      headless: true,
+    }),
+    "none",
+  );
+  assert.equal(
+    controlOffer({ version: "0.8.108", screen: { graphical: true, portal: true } }),
+    "update",
+  );
+  assert.equal(
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true, canShareScreen: false },
+    }),
+    "none",
+  );
+});
+
+check("an online machine that cannot share is not called offline", () => {
+  const reason = cannotHostReason({
+    name: "Dell-2",
+    online: true,
+    version: "0.8.98",
+    screen: undefined,
+    osName: "Tlonix 26.11",
+  });
+  assert.match(reason ?? "", /Dell-2 is on/);
+  assert.match(reason ?? "", /tlonix update/);
+  assert.doesNotMatch(reason ?? "", /offline/);
+});
+
 check("an older runner that cannot report the screen is asked to update", () => {
   assert.equal(controlOffer({ version: "0.8.107", screen: undefined }), "update");
   assert.equal(
     controlOffer({ version: "0.8.107", screen: { graphical: true, portal: true } }),
     "update",
   );
+});
+
+check("an X11 display is a capture path, and a Linux session with no display is not", () => {
+  assert.equal(capturePathAvailable({ DISPLAY: ":0" }, "linux"), true);
+  assert.equal(capturePathAvailable({}, "linux"), false);
+  assert.equal(capturePathAvailable({}, "darwin"), true);
 });
 
 check("a heartbeat keeps a well-formed screen report and drops a broken one", () => {

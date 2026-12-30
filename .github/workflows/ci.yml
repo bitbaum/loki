@@ -492,6 +492,43 @@ jobs:
   # started explicitly, with `--ref` on the tag so the `mirror` job's
   # `startsWith(github.ref, 'refs/tags/fleet-runner-v')` guard still holds.
   # ---------------------------------------------------------------------------
+  # A squash merge does not rebuild the desktop app. If GitHub already has a
+  # newer stable release than loki.orangecat.ch, serve that release.
+  serve-desktop:
+    needs: [tree, check, unit]
+    # On main, check and unit are the gate. budget runs only on a pull request.
+    # A tree that the pull request already checked skips check and unit; that
+    # skip is the earlier green result, not a pass around a failure.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (needs.tree.outputs.checked == 'true' || needs.check.result == 'success') && (needs.unit.result == 'success' || needs.unit.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: loki-desktop-public-downloads
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: SSH setup
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+      - name: Serve the newest published desktop release when Loki is behind
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          LOKI_HOST: ubuntu@${{ vars.HETZNER_IP }}
+        run: bash scripts/reconcile-desktop-downloads.sh
+
   release-desktop:
     needs: check
     # Only an explicit dispatch on main cuts a release. A merge that happens

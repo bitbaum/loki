@@ -9,6 +9,7 @@ export const REMOTE_VIEWER_STATES = [
   "waiting-host",
   "reconnecting",
   "no-picture",
+  "ice-failed",
   "view",
   "control",
   "away",
@@ -19,6 +20,8 @@ export const REMOTE_VIEWER_STATES = [
   "offline",
   "locked",
   "ended",
+  "cannot-host",
+  "needs-update",
 ] as const;
 
 export type RemoteViewerState = (typeof REMOTE_VIEWER_STATES)[number];
@@ -41,8 +44,11 @@ const FAIL: Record<string, RemoteViewerState> = {
   "not-shared": "declined",
   "cannot-capture": "cannot-capture",
   offline: "offline",
+  "cannot-host": "cannot-host",
+  "needs-update": "needs-update",
   locked: "locked",
   "connect-timeout": "connect-timeout",
+  "ice-failed": "ice-failed",
 };
 
 /** Next viewer state. A frame is the only event that may show the picture. */

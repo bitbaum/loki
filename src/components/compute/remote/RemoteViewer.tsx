@@ -37,6 +37,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   const [typed, setTyped] = useState("");
   const [left, setLeft] = useState(REMOTE_CONSENT_TIMEOUT_MS);
   const [hostOs, setHostOs] = useState("linux");
+  const [hostNote, setHostNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hostMachineId, setHostMachineId] = useState(machineId);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -94,8 +95,10 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           iceServers?: IceServer[];
         };
         if (!res.ok || !body.session) {
+          if (body.outcome === "cannot-host" || body.outcome === "needs-update")
+            setHostNote(body.error ?? null);
           setState(
-            body.outcome ?? (res.status === 404 || res.status === 410 ? "ended" : "offline"),
+            body.outcome ?? (res.status === 404 || res.status === 410 ? "ended" : "cannot-host"),
           );
           return;
         }
@@ -144,6 +147,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       };
       pc.ondatachannel = (ev) => {
         channelRef.current = ev.channel;
+      };
+      pc.oniceconnectionstatechange = () => {
+        const ice = pc.iceConnectionState;
+        if ((ice === "failed" || ice === "disconnected") && !pictureRef.current) {
+          setState("ice-failed");
+        }
       };
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
@@ -275,6 +284,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       lastSeen={lastSeen}
       countdownMs={left}
       hostOs={hostOs}
+      hostNote={hostNote}
       onCancel={() => {
         stopSession();
         router.push("/compute");

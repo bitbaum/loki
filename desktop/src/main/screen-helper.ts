@@ -12,7 +12,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { APP_URL } from '@/config/brand'
 import type { ScreenInput } from '@/lib/computer-screen'
-import { graphicalSession, portalPresent, writeHelperCapability } from './screen-capability'
+import { capturePathAvailable, graphicalSession, portalPresent, writeHelperCapability } from './screen-capability'
 import { pinnedLokiOrigin, startRemoteHost, stopRemoteHost } from './remote-host'
 import { loadToken } from './token-store'
 
@@ -29,7 +29,12 @@ function configuredBase(): string {
 
 function report() {
   const graphical = graphicalSession()
-  writeHelperCapability({ graphical, portal: graphical && portalPresent() })
+  const portal = graphical && portalPresent()
+  writeHelperCapability({
+    graphical,
+    portal,
+    canShareScreen: graphical && capturePathAvailable(),
+  })
 }
 
 export function startScreenHelper(): void {

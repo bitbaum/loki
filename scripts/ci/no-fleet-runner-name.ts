@@ -63,6 +63,7 @@ for (const path of [
   "docs/infrastructure/loki-desktop-linux-updates.md",
   "desktop/README.md",
   "src/app/download/page.tsx",
+  "src/config/changelog.ts",
 ]) {
   const text = read(path);
   const lines = text.split("\n");
@@ -70,6 +71,10 @@ for (const path of [
     if (!/fleet-runner|FleetRunner|Fleet Runner|fleet_runner/.test(line)) return;
     if (/^\s*import /.test(line) || /isFleetRunnerRequest|useInsideFleetRunner/.test(line)) return;
     // Upgrade and compatibility lines have to name what they replace.
+    if (path.endsWith("changelog.ts")) {
+      if (!/^\s*tag:/.test(line)) failures.push(`${path}:${i + 1}: ${line.trim()}`);
+      return;
+    }
     if (
       /Replaces|Conflicts|Provides|legacy|earlier|old |Hidden|remove|disable|fleet-runner-v|appId|com\.loki\.fleet-runner|still|upgrade/i.test(
         line,

@@ -16,14 +16,63 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      drift: ${{ steps.compare.outputs.drift }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Compare GitHub Desktop release with public downloads
+        id: compare
         env:
+          # Read-only. This job does not publish and does not hold the deploy key.
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           gh api repos/bitbaum/loki-releases/releases/latest > "$RUNNER_TEMP/desktop-release.json"
-          node scripts/desktop-release-assets.mjs live available "$RUNNER_TEMP/desktop-release.json" https://loki.orangecat.ch
+          if node scripts/desktop-release-assets.mjs live available "$RUNNER_TEMP/desktop-release.json" https://loki.orangecat.ch; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          published="$(node scripts/desktop-release-assets.mjs version available "$RUNNER_TEMP/desktop-release.json")"
+          live="$(curl -fsS --max-time 20 https://loki.orangecat.ch/download/desktop/latest-linux.yml | sed -n 's/^version: *//p' | head -n 1 || true)"
+          if [ -n "$live" ] && [ "$(printf '%s\n%s\n' "$published" "$live" | sort -V | tail -1)" = "$published" ] && [ "$published" != "$live" ]; then
+            echo "Loki serves $live; the published release is $published."
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "The download check failed, and the site is not simply behind."
+          exit 1
+
+  reconcile:
+    needs: verify
+    if: ${{ needs.verify.outputs.drift == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: loki-desktop-public-downloads
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: SSH setup
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+      - name: Serve the newest published desktop release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          LOKI_HOST: ubuntu@${{ vars.HETZNER_IP }}
+        run: bash scripts/reconcile-desktop-downloads.sh

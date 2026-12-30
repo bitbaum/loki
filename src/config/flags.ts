@@ -897,6 +897,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_TURN_SECRET",
+    kind: "secret",
+    owner: "Machines",
+    default: "unset: a TURN relay uses the fixed user name and password, when those are set",
+    changes:
+      "Shared secret for short-lived TURN user names and passwords. Loki mints a credential that expires; the secret itself is not sent to the browser.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_TURN_URL",
     kind: "setting",
     owner: "Machines",
