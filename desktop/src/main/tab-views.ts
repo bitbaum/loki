@@ -6,8 +6,9 @@
  * partition (`persist:loki-browser`) so logins/passkeys stay local and isolated
  * from Loki's own session cookies, with zero `X-Frame-Options` / CSP blocks.
  */
-import { BrowserWindow, WebContentsView } from 'electron'
+import { app, BrowserWindow, WebContentsView } from 'electron'
 import { canAgentPerform, getDomainPermission, type DomainPermission } from './browser-permissions'
+import { attachContextMenu } from './context-menu'
 
 const BROWSER_PARTITION = 'persist:loki-browser'
 const MAX_CONSOLE_ERRORS = 15
@@ -173,6 +174,7 @@ export class DesktopTabManager {
     this.tabs.set(id, tab)
 
     const wc = view.webContents
+    attachContextMenu(wc, { devTools: !app.isPackaged })
     wc.setWindowOpenHandler(({ url: popupUrl }) => {
       if (isSafeBrowserUrl(popupUrl)) {
         // Open target=_blank links as a real sibling tab right inside Loki Desktop.
