@@ -23,6 +23,10 @@ import type { Status } from "@/lib/status/model";
 import { workNow } from "@/lib/status/work-now";
 import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { AddMachineDrawer } from "./AddMachineDrawer";
+import {
+  ConnectThisComputer,
+  useHideDesktopDownload,
+} from "@/components/desktop/ConnectThisComputer";
 import { IsThatEverything } from "./IsThatEverything";
 import { MachineTile } from "@/components/compute/machine/MachineTile";
 import { NameNewMachine } from "@/components/compute/machine/NameMachine";
@@ -59,6 +63,7 @@ export function ComputePage() {
 
   const { status } = useStatus();
   const currentMachine = useCurrentMachine();
+  const insideDesktop = useHideDesktopDownload();
   const offline = preview === "offline";
   const raw = offline && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw, offline && status ? statusOffline(status) : status) : null;
@@ -235,6 +240,15 @@ export function ComputePage() {
                       <MachineTile key={m.about.key} machine={m} />
                     ))}
                   </div>
+                  <p className="text-sm text-text-secondary">
+                    <Link href="/compute/share" className="underline underline-offset-2">
+                      Share this screen
+                    </Link>
+                    {" · "}
+                    watch it from another device. The tab must stay open.
+                    {insideDesktop ? "" : " Full control needs Loki Desktop."}
+                  </p>
+                  {insideDesktop && <ConnectThisComputer />}
                 </section>
               )}
               {computers.length === 0 && view.role !== "client" && (
@@ -245,9 +259,13 @@ export function ComputePage() {
                   <div className="ui-mrow ui-mrow-empty">
                     <p className="ui-mrow-name">{C.computer.title}</p>
                     <p className="ui-mrow-kind">{C.computer.why}</p>
-                    <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
-                      {C.computer.action}
-                    </Link>
+                    {insideDesktop ? (
+                      <ConnectThisComputer />
+                    ) : (
+                      <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
+                        {C.computer.action}
+                      </Link>
+                    )}
                   </div>
                 </section>
               )}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId, getSessionUserId, personSignedInFreshly } from "@/lib/session";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { getUserById, updateUserPasswordHash } from "@/db/queries/users";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -88,8 +88,17 @@ export async function PATCH(req: NextRequest) {
  * becoming an unauthenticated/no-proof password-reset for existing passwords.
  */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const { sessionKeyFromHeaders } = await import("@/lib/session-key");
+  const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+  const fromCookie = await sessionKeyFromHeaders(req.headers);
+  const userId = fromCookie?.userId ?? (await getPersonSessionUserId());
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const fresh = fromCookie
+    ? freshAuthHolds(await freshAuthAt(fromCookie.userId, fromCookie.sessionKey))
+    : await personSignedInFreshly();
+  if (!fresh) {
+    return NextResponse.json({ error: "Sign in again, then set a password." }, { status: 401 });
+  }
 
   // The demo account's password is published on the sign-in page; changing it
   // would lock out every future visitor. The route policy already blocks this

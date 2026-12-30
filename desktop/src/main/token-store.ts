@@ -26,7 +26,7 @@
 
 import { homedir } from 'os'
 import { join } from 'path'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, chmodSync } from 'fs'
 
 const CONFIG_DIR = join(homedir(), '.config', 'loki')
 const TOKEN_FILE = join(CONFIG_DIR, 'fleet-runner-token')
@@ -44,6 +44,8 @@ export const tokenDir = CONFIG_DIR
 export function loadToken(): string | null {
   try {
     if (!existsSync(TOKEN_FILE)) return null
+    chmodSync(CONFIG_DIR, 0o700)
+    chmodSync(TOKEN_FILE, 0o600)
     const t = readFileSync(TOKEN_FILE, 'utf8').trim()
     return t || null
   } catch {
@@ -56,8 +58,10 @@ export function loadToken(): string | null {
  *  (read-only home, quota, etc.) without throwing across the IPC bridge. */
 export function saveToken(token: string): { ok: true } | { ok: false; error: string } {
   try {
-    if (!existsSync(CONFIG_DIR)) mkdirSync(CONFIG_DIR, { recursive: true })
-    writeFileSync(TOKEN_FILE, token.trim(), 'utf8')
+    mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 })
+    chmodSync(CONFIG_DIR, 0o700)
+    writeFileSync(TOKEN_FILE, token.trim(), { encoding: 'utf8', mode: 0o600 })
+    chmodSync(TOKEN_FILE, 0o600)
     return { ok: true as const }
   } catch (e) {
     return { ok: false as const, error: (e as Error).message }

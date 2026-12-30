@@ -39,6 +39,7 @@ export type LocalDevProject = {
 
 export type FleetRunnerBridge = {
   saveToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
+  saveMachineKey?: (machineId: string, machineKey: string) => Promise<void>;
   loadToken: () => Promise<string | null>;
   clearToken: () => Promise<{ ok: boolean; error?: string }>;
   /** Ask the browser for a yes, then open the signed-in page here. v0.8.99+. */
@@ -216,6 +217,8 @@ export type UpdateState = {
 /** Canonical bridge type exposed by Loki Desktop (`window.lokiDesktop`). */
 export type LokiDesktopBridge = FleetRunnerBridge & {
   getMachineIdentity: () => Promise<{ machineId: string; hostname: string }>;
+  /** True when this install already has the key pairing issued. */
+  machinePaired?: () => Promise<boolean>;
 };
 
 /** Read the Loki Desktop preload bridge (supports both canonical and legacy aliases). */

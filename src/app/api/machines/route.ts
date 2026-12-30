@@ -222,6 +222,8 @@ export type MachineCard = {
   /** Its own id, so what is asked of it is answered by it and no other of the
    *  person's computers; absent for Loki Cloud and for an older runner. */
   computer?: string;
+  allowViewAway?: boolean;
+  allowControlAway?: boolean;
   /** Others can be invited to it (lib/machines/shares computerSharingOpen). */
   shareable?: boolean;
   /** A server the person added, not a computer they sit at. */
@@ -240,6 +242,8 @@ export type MachineCard = {
   stateLine: string;
   lastSeen: string | null;
   version: string | null;
+  /** What the machine reported it can do with its screen. */
+  screen?: { graphical: boolean; portal: boolean };
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
   gpus?: string[];
@@ -695,6 +699,30 @@ function attachFleetOffloads(
   }
 }
 
+function pageNowOf(
+  accountStatus: Awaited<ReturnType<typeof readStatus>>,
+  places: MachineCard[],
+  ciJobs: CiJob[],
+  ciError: string | null,
+  capacity: CapacitySummary | null,
+) {
+  return computePageNow({
+    work: workNow(accountStatus),
+    places,
+    ciJobs,
+    ciRead: !ciError,
+    ciReason: ciError,
+    capacity,
+  });
+}
+
+function awayOf(row: { allowViewAway: boolean; allowControlAway: boolean } | undefined) {
+  return {
+    allowViewAway: row?.allowViewAway === true,
+    allowControlAway: row?.allowControlAway === true,
+  };
+}
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -773,6 +801,7 @@ export async function GET() {
       stateLine: status ? machineLine(status) : "Never connected",
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
+      ...(info?.screen ? { screen: info.screen } : {}),
       // Loki's computers are shared: the operator sees the server, an
       // invited account what it gets of it.
       size: cloud
@@ -897,7 +926,11 @@ export async function GET() {
     ...kindOf(about(mainRow?.id, "local")),
     ...(mainServer ? { kind: MACHINES_COPY.known.server, server: true } : {}),
     ...(mainRow && !mainRow.legacy
-      ? { computer: mainRow.id, shareable: computerSharingOpen() }
+      ? {
+          computer: mainRow.id,
+          shareable: computerSharingOpen(),
+          ...awayOf(rows.find((r) => r.machineId === mainRow.id)),
+        }
       : {}),
   };
   const others = ownMachines
@@ -913,7 +946,7 @@ export async function GET() {
           ...made,
           ...kindOf(about(m.id, "local")),
           ...(server ? { kind: MACHINES_COPY.known.server } : {}),
-          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen() }),
+          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen(), ...awayOf(row) }),
           server,
           sessionsUnread: !hasPerMachineTabs,
         },
@@ -978,13 +1011,7 @@ export async function GET() {
   ]);
   const ciJobs = ciRead?.jobs ?? [];
   const ciError = ciRead ? ciRead.error : "GitHub could not be read, so CI jobs are not shown.";
-  const pageNow = computePageNow({
-    work: workNow(accountStatus),
-    places: [...shown, ...others],
-    ciJobs,
-    ciRead: !ciError,
-    capacity,
-  });
+  const pageNow = pageNowOf(accountStatus, [...shown, ...others], ciJobs, ciError, capacity);
   const body: MachinesResponse = {
     role,
     loki,

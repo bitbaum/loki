@@ -1,8 +1,10 @@
+import { timingSafeEqual } from "node:crypto";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import type { MachineInfo } from "@/lib/machine-info";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { legacyMachineId } from "@/lib/machines/identity";
+import { MACHINE_KEY_RE, pairingHash } from "@/lib/machines/pairing";
 import {
   machineShares,
   machines,
@@ -47,6 +49,62 @@ export async function listMachines(userId: string): Promise<MachineRow[]> {
     .where(eq(machines.userId, userId))
     .orderBy(desc(machines.lastSeenAt))
     .limit(100);
+}
+
+/** Record the server-issued id and the hash of its key, at the pairing yes. */
+export async function rememberPairedMachine(input: {
+  userId: string;
+  machineId: string;
+  hostKeyHash: string;
+  hostTokenId: string;
+  name: string;
+}): Promise<void> {
+  const now = new Date();
+  await db
+    .insert(machines)
+    .values({
+      userId: input.userId,
+      machineId: input.machineId,
+      channel: "local",
+      name: input.name,
+      hostKeyHash: input.hostKeyHash,
+      hostTokenId: input.hostTokenId,
+      firstSeenAt: now,
+      lastSeenAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [machines.userId, machines.machineId],
+      set: {
+        hostKeyHash: input.hostKeyHash,
+        hostTokenId: input.hostTokenId,
+        allowViewAway: false,
+        allowControlAway: false,
+        awayAsk: null,
+        awayAskNonce: null,
+        awayAskExpiresAt: null,
+        lastSeenAt: now,
+      },
+    });
+}
+
+/** True when this key is the one issued for that machine at pairing. */
+export async function machineHostKeyMatches(
+  userId: string,
+  machineId: string,
+  key: string,
+): Promise<boolean> {
+  if (!MACHINE_KEY_RE.test(key)) return false;
+  const row = await getOwnMachine(userId, machineId);
+  if (!row?.hostKeyHash) return false;
+  const got = Buffer.from(pairingHash(key), "hex");
+  const want = Buffer.from(row.hostKeyHash, "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/** A paired machine may be claimed only with its key. */
+export async function machineNeedsHostKey(userId: string, machineId: string): Promise<boolean> {
+  const row = await getOwnMachine(userId, machineId);
+  return Boolean(row?.hostKeyHash);
 }
 
 /** One machine of this account, or null: another account's id finds nothing. */

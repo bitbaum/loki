@@ -174,6 +174,7 @@ const PAGES = [
   "/compute/ai",
   "/compute/speed",
   "/compute/desk",
+  "/compute/share",
   "/inbox/ideas",
   "/projects/left",
   "/thoughts",
@@ -325,6 +326,10 @@ export const NOT_MEASURED = {
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
   "/compute/more/[id]": "needs a live listing by another account, and the marketplace switched on",
+  "/compute/machines/[id]/control":
+    "needs a machine of the audited account and a live WebRTC session; the viewer is RemoteViewer",
+  "/compute/watch/[id]":
+    "needs a live browser-share session id; the viewer is the same RemoteViewer as Control",
   "/invite/machine/[token]": "needs a live invitation to a computer, and sharing switched on",
   "/reset-password/[token]": "needs a live password-reset token",
   "/verify-email/[token]": "needs a live email-verification token",

@@ -13,6 +13,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
+import { controlOffer, machineCanControl } from "@/lib/remote-capability";
 import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
@@ -29,9 +30,10 @@ import { RentedAs, ServerProfilePage } from "./ServerProfilePage";
 /** Its own chunk: most computers are shared with nobody. */
 const MachineSharing = dynamic(() => import("@/components/redesign/compute/MachineSharing"));
 /** Lazy-loaded only when the owner clicks "View & control screen" on this machine. */
-const ComputerScreenPane = dynamic(() =>
-  import("@/components/screen/ComputerScreenPane").then((m) => m.ComputerScreenPane),
+const RemoteViewer = dynamic(() =>
+  import("@/components/compute/remote/RemoteViewer").then((m) => m.RemoteViewer),
 );
+const MachineAway = dynamic(() => import("./MachineAway").then((m) => m.MachineAway));
 
 const C = MACHINES_COPY.profile;
 const BACK = { href: "/compute", label: MACHINES_COPY.title };
@@ -168,16 +170,40 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                 <SquareTerminal className="h-4 w-4" aria-hidden="true" />
                 Open terminal
               </Link>
-              {machine.id !== "cloud" && (
-                <button
-                  type="button"
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                controlOffer({ version: machine.version, screen: machine.screen }) ===
+                  "control" && (
+                  <Link
+                    href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                    className="ui-btn-secondary min-h-11"
+                  >
+                    <Monitor className="h-4 w-4" aria-hidden="true" />
+                    Control
+                  </Link>
+                )}
+              {machine.id !== "cloud" && machine.computer && (
+                <Link
+                  href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
                   className="ui-btn-secondary min-h-11"
-                  onClick={() => setScreenOpen((open) => !open)}
                 >
-                  <Monitor className="h-4 w-4" aria-hidden="true" />
-                  {screenOpen ? "Hide screen" : "Control screen"}
-                </button>
+                  View
+                </Link>
               )}
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                controlOffer({ version: machine.version, screen: machine.screen }) === "control" &&
+                !machineCanControl(machine.screen) && (
+                  <p className="text-sm text-text-secondary">
+                    Watching works. Keyboard and mouse control is not supported on this computer
+                    yet.
+                  </p>
+                )}
+              {machine.id !== "cloud" &&
+                machine.computer &&
+                controlOffer({ version: machine.version, screen: machine.screen }) === "update" && (
+                  <p className="text-sm text-text-secondary">Update Loki Desktop</p>
+                )}
             </div>
           )}
         </div>
@@ -204,12 +230,23 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     onClick={() => setScreenOpen((open) => !open)}
                   >
                     <Monitor className="h-4 w-4" aria-hidden="true" />
-                    {screenOpen ? "Hide screen" : "View & control screen"}
+                    {screenOpen ? "Hide screen" : "View"}
                   </button>
                 </div>
-                {screenOpen && (
+                {machine.computer && (
+                  <MachineAway
+                    machineId={machine.computer}
+                    viewOn={machine.allowViewAway === true}
+                    controlOn={machine.allowControlAway === true}
+                  />
+                )}
+                {screenOpen && machine.computer && (
                   <div className="min-h-80">
-                    <ComputerScreenPane initialMachineId={machine.computer ?? null} />
+                    <RemoteViewer
+                      machineId={machine.computer}
+                      machineName={machine.name}
+                      permission="view"
+                    />
                   </div>
                 )}
               </div>

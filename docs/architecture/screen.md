@@ -1,6 +1,9 @@
 # The screen of a bot's browser — watched live, taken over from a phone
 
 **Status:** SHIPPED (this change). **Date:** 2026-11-26.
+created_date: 2026-11-26
+last_modified_date: 2026-12-29
+last_modified_summary: The JPEG screen routes are removed. Watching a computer uses the WebRTC session, with the away setting, banner, expiry and audit.
 **Related:** `lib/bot-browser.ts` (the browser), `lib/bot-browser-rules.ts`
 (its bounds), OrangeCat `docs/PARITY.md` (Cat Bot ↔ Grok Bot),
 `docs/handoffs/2026-11-13-cat-bot-parity.md`.
@@ -9,6 +12,12 @@
 > **Your computer**, the whole screen of the computer Loki Desktop runs on,
 > watched and taken over the same way (`lib/computer-screen.ts`). The plan
 > for a whole desktop in the cloud is `cloud-desktop.md`.
+>
+> **2026-12-29:** Compute’s Control button and the machine page use WebRTC
+> (`docs/architecture/remote-session.md`). The JPEG routes `/api/screen/live`,
+> `/api/screen/frame` and `/api/screen/input` are removed. Away viewing uses
+> the paired machine’s setting, and turning that setting off stops the live
+> session.
 
 ## What it is
 

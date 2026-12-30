@@ -27,5 +27,18 @@ export default async function AddComputerPage({
     redirect(`${ROUTES.SIGN_IN}?${new URLSearchParams({ callbackUrl: back })}`);
   }
   const user = await getUserById(userId);
-  return <AddThisComputer ask={ask} account={user?.email ?? user?.name ?? null} />;
+  let replaceName: string | null = null;
+  if (ask.replaceMachineId) {
+    const { getOwnMachine } = await import("@/db/queries/machines");
+    const row = await getOwnMachine(userId, ask.replaceMachineId);
+    if (!row) return <AddThisComputer said="no" />;
+    replaceName = row.displayName || row.name || "this computer";
+  }
+  return (
+    <AddThisComputer
+      ask={ask}
+      account={user?.email ?? user?.name ?? null}
+      replaceName={replaceName}
+    />
+  );
 }

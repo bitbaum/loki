@@ -85,10 +85,17 @@ export function agentEnvironment(
   opts: { plainShell?: boolean } = {},
 ): Record<string, string> {
   if (!agentEnvAllowlisted(processEnv)) {
-    return {
+    const env = {
       ...withoutParentMarkers({ ...processEnv } as Record<string, string>),
       ...(specEnv ?? {}),
     };
+    // The Nix wrapper sets these for Electron. A terminal the app opens is a
+    // person's shell and must not inherit them.
+    if (processEnv.LOKI_DESKTOP_BIN) {
+      delete env.NODE_ENV;
+      delete env.LD_LIBRARY_PATH;
+    }
+    return env;
   }
   const extra = (processEnv[AGENT_ENV_EXTRA_VAR] ?? "")
     .split(",")

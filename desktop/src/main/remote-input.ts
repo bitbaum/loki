@@ -1,0 +1,416 @@
+/**
+ * Press pointer, keys, scroll and clipboard on this computer.
+ * X11: xdotool. Wayland: the RemoteDesktop portal, then ydotool.
+ * Never a shell string. Input is applied one event at a time.
+ */
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { RemoteInput } from '@/lib/remote-session'
+
+function hasProgram(name: string): boolean {
+  const dirs = (process.env.PATH ?? '')
+    .split(':')
+    .concat(['/usr/bin', '/usr/local/bin', '/run/current-system/sw/bin'])
+  return dirs.some((d) => d && existsSync(join(d, name)))
+}
+
+function run(bin: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) =>
+    execFile(bin, args, { timeout: 5000 }, (err) => (err ? reject(err) : resolve())),
+  )
+}
+
+const X_BUTTON: Record<string, string> = { left: '1', middle: '2', right: '3' }
+
+function xdotoolFor(input: RemoteInput): string[][] {
+  switch (input.kind) {
+    case 'move':
+      return [['mousemove', '--sync', String(input.x), String(input.y)]]
+    case 'down':
+      return [
+        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousedown', X_BUTTON[input.button] ?? '1'],
+      ]
+    case 'up':
+      return [['mouseup', X_BUTTON[input.button] ?? '1']]
+    case 'tap':
+      return [
+        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['click', input.button === 'right' ? '3' : '1'],
+      ]
+    case 'scroll': {
+      const dir = input.dy < 0 ? '4' : '5'
+      return [
+        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['click', '--repeat', String(Math.abs(input.dy) || 1), dir],
+      ]
+    }
+    case 'key':
+      return [[input.down ? 'keydown' : 'keyup', xKey(input.key)]]
+    case 'type':
+      return [['type', '--delay', '8', '--', input.text]]
+    case 'clipboard':
+      return []
+  }
+}
+
+function xKey(key: string): string {
+  const map: Record<string, string> = {
+    Enter: 'Return',
+    Escape: 'Escape',
+    Backspace: 'BackSpace',
+    Tab: 'Tab',
+    ' ': 'space',
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    PageUp: 'Page_Up',
+    PageDown: 'Page_Down',
+    Delete: 'Delete',
+    Home: 'Home',
+    End: 'End',
+    Shift: 'Shift_L',
+    Control: 'Control_L',
+    Alt: 'Alt_L',
+    Meta: 'Super_L',
+    CapsLock: 'Caps_Lock',
+  }
+  return map[key] ?? key
+}
+
+/** Linux input keycodes for letters, digits, punctuation and modifiers. */
+export function linuxKey(key: string): number {
+  const map: Record<string, number> = {
+    Escape: 1,
+    '1': 2,
+    '2': 3,
+    '3': 4,
+    '4': 5,
+    '5': 6,
+    '6': 7,
+    '7': 8,
+    '8': 9,
+    '9': 10,
+    '0': 11,
+    '-': 12,
+    '=': 13,
+    Backspace: 14,
+    Tab: 15,
+    q: 16,
+    w: 17,
+    e: 18,
+    r: 19,
+    t: 20,
+    y: 21,
+    u: 22,
+    i: 23,
+    o: 24,
+    p: 25,
+    '[': 26,
+    ']': 27,
+    Enter: 28,
+    Control: 29,
+    a: 30,
+    s: 31,
+    d: 32,
+    f: 33,
+    g: 34,
+    h: 35,
+    j: 36,
+    k: 37,
+    l: 38,
+    ';': 39,
+    "'": 40,
+    '`': 41,
+    Shift: 42,
+    '\\': 43,
+    z: 44,
+    x: 45,
+    c: 46,
+    v: 47,
+    b: 48,
+    n: 49,
+    m: 50,
+    ',': 51,
+    '.': 52,
+    '/': 53,
+    Meta: 125,
+    Alt: 56,
+    ' ': 57,
+    CapsLock: 58,
+    ArrowUp: 103,
+    ArrowLeft: 105,
+    ArrowRight: 106,
+    ArrowDown: 108,
+    Home: 102,
+    End: 107,
+    PageUp: 104,
+    PageDown: 109,
+    Delete: 111,
+  }
+  if (map[key] != null) return map[key]
+  const lower = key.length === 1 ? key.toLowerCase() : key
+  return map[lower] ?? 0
+}
+
+function keysym(key: string): number {
+  if (key.length === 1) return key.charCodeAt(0)
+  const map: Record<string, number> = {
+    Enter: 0xff0d,
+    Escape: 0xff1b,
+    Backspace: 0xff08,
+    Tab: 0xff09,
+    ArrowUp: 0xff52,
+    ArrowDown: 0xff54,
+    ArrowLeft: 0xff51,
+    ArrowRight: 0xff53,
+    Home: 0xff50,
+    End: 0xff57,
+    PageUp: 0xff55,
+    PageDown: 0xff56,
+    Delete: 0xffff,
+    Shift: 0xffe1,
+    Control: 0xffe3,
+    Alt: 0xffe9,
+    Meta: 0xffeb,
+  }
+  return map[key] ?? 0
+}
+
+async function setClipboard(text: string): Promise<void> {
+  if (hasProgram('wl-copy')) {
+    await new Promise<void>((resolve, reject) => {
+      const child = execFile('wl-copy', [], { timeout: 3000 }, (err) => (err ? reject(err) : resolve()))
+      child.stdin?.end(text)
+    })
+    return
+  }
+  if (hasProgram('xclip')) {
+    await new Promise<void>((resolve, reject) => {
+      const child = execFile('xclip', ['-selection', 'clipboard'], { timeout: 3000 }, (err) =>
+        err ? reject(err) : resolve(),
+      )
+      child.stdin?.end(text)
+    })
+  }
+}
+
+let queue: Promise<void> = Promise.resolve()
+let inputGeneration = 0
+const heldKeys = new Set<string>()
+const heldButtons = new Set<string>()
+let portal: ChildProcess | null = null
+let portalReady = false
+let portalFailed = false
+let portalStream: { width: number; height: number; x: number; y: number } | null = null
+const frameListeners = new Set<(jpeg: Buffer) => void>()
+
+export function portalStreamSize(): { width: number; height: number; x: number; y: number } | null {
+  return portalStream
+}
+
+export function onPortalFrame(cb: (jpeg: Buffer) => void): () => void {
+  frameListeners.add(cb)
+  return () => frameListeners.delete(cb)
+}
+
+function portalScript(): string {
+  const packed = join(process.resourcesPath ?? '', 'remote-portal.py')
+  if (existsSync(packed)) return packed
+  return join(__dirname, '..', '..', 'resources', 'remote-portal.py')
+}
+
+async function ensurePortal(): Promise<boolean> {
+  if (portalReady && portal && !portal.killed) return true
+  if (portalFailed) return false
+  if (!hasProgram('python3')) {
+    portalFailed = true
+    return false
+  }
+  const script = portalScript()
+  if (!existsSync(script)) {
+    portalFailed = true
+    return false
+  }
+  const child = spawn('python3', [script], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0' },
+  })
+  portal = child
+  const ready = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), 120_000)
+    let pending = Buffer.alloc(0)
+    let sawReady = false
+    child.stdout?.on('data', (buf: Buffer) => {
+      pending = Buffer.concat([pending, buf])
+      if (!sawReady) {
+        const nl = pending.indexOf(10)
+        if (nl < 0) return
+        const line = pending.subarray(0, nl).toString('utf8')
+        pending = pending.subarray(nl + 1)
+        if (!line.startsWith('ready')) return
+        sawReady = true
+        const json = line.slice(5).trim()
+        if (json.startsWith('{')) {
+          const parsed = JSON.parse(json) as { width?: number; height?: number; x?: number; y?: number }
+          portalStream = {
+            width: Number(parsed.width) || 0,
+            height: Number(parsed.height) || 0,
+            x: Number(parsed.x) || 0,
+            y: Number(parsed.y) || 0,
+          }
+        }
+        clearTimeout(timer)
+        resolve(true)
+      }
+      while (pending.length >= 4) {
+        const size = pending.readUInt32BE(0)
+        if (pending.length < 4 + size) break
+        const jpeg = pending.subarray(4, 4 + size)
+        pending = pending.subarray(4 + size)
+        for (const listener of frameListeners) listener(jpeg)
+      }
+    })
+    child.on('exit', () => {
+      clearTimeout(timer)
+      resolve(false)
+    })
+  })
+  if (!ready) {
+    child.kill()
+    portal = null
+    portalReady = false
+    portalFailed = true
+    return false
+  }
+  portalReady = true
+  return true
+}
+
+function sendPortal(payload: Record<string, unknown>): void {
+  portal?.stdin?.write(JSON.stringify(payload) + '\n')
+}
+
+export function remoteControlAvailable(): boolean {
+  if (process.platform !== 'linux') return false
+  if (process.env.WAYLAND_DISPLAY) return portalReady
+  return hasProgram('xdotool')
+}
+
+/** Start the Wayland portal before offering control. A refusal stays refused. */
+export async function prepareRemoteControl(): Promise<boolean> {
+  if (process.platform !== 'linux') return false
+  if (process.env.WAYLAND_DISPLAY) {
+    // A refused portal stays refused. Falling through to ydotool would take
+    // the keyboard after the person said no.
+    return ensurePortal()
+  }
+  return hasProgram('xdotool')
+}
+
+/** Drop events still waiting, including ones queued while the portal dialog was open. */
+export function dropRemoteInput(): void {
+  inputGeneration += 1
+  queue = Promise.resolve()
+}
+
+let appliedInputs = 0
+/** How many input events reached the computer. Tests read this. */
+export function remoteInputAppliedCount(): number {
+  return appliedInputs
+}
+
+async function applyOne(input: RemoteInput): Promise<void> {
+  appliedInputs += 1
+  if (input.kind === 'clipboard') {
+    await setClipboard(input.text)
+    return
+  }
+  if (input.kind === 'key') {
+    if (input.down) heldKeys.add(input.key)
+    else heldKeys.delete(input.key)
+  }
+  if (input.kind === 'down') heldButtons.add(input.button)
+  if (input.kind === 'up') heldButtons.delete(input.button)
+
+  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
+  if (wayland && (await ensurePortal())) {
+    if (input.kind === 'key') sendPortal({ kind: 'key', keysym: keysym(input.key), down: input.down })
+    else if (input.kind === 'type') {
+      for (const ch of input.text) {
+        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: true })
+        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: false })
+      }
+    } else sendPortal(input as unknown as Record<string, unknown>)
+    return
+  }
+  if (!wayland && hasProgram('xdotool')) {
+    for (const args of xdotoolFor(input)) await run('xdotool', args)
+    return
+  }
+  if (hasProgram('ydotool')) {
+    if (input.kind === 'move' || input.kind === 'down' || input.kind === 'up' || input.kind === 'tap') {
+      await run('ydotool', ['mousemove', '--absolute', '-x', String(input.x), '-y', String(input.y)])
+    }
+    if (input.kind === 'down') {
+      await run('ydotool', ['click', input.button === 'right' ? '0x41' : '0x40'])
+      return
+    }
+    if (input.kind === 'up') {
+      await run('ydotool', ['click', input.button === 'right' ? '0x81' : '0x80'])
+      return
+    }
+    if (input.kind === 'tap') {
+      await run('ydotool', ['click', input.button === 'right' ? '0xC1' : '0xC0'])
+      return
+    }
+    if (input.kind === 'type') {
+      await run('ydotool', ['type', '--key-delay', '8', '--', input.text])
+      return
+    }
+    if (input.kind === 'scroll') {
+      await run('ydotool', ['mousemove', '--wheel', '-x', '0', '-y', String(-input.dy)])
+      return
+    }
+    if (input.kind === 'key') {
+      const code = linuxKey(input.key)
+      if (!code) throw new Error('that key cannot be pressed')
+      await run('ydotool', ['key', `${code}:${input.down ? 1 : 0}`])
+    }
+    return
+  }
+  throw new Error('no input tool')
+}
+
+export function applyRemoteInput(input: RemoteInput): Promise<void> {
+  const born = inputGeneration
+  const next = queue.then(() => {
+    if (born !== inputGeneration) return
+    return applyOne(input)
+  })
+  queue = next.catch(() => {})
+  return next
+}
+
+export async function releaseRemoteInput(): Promise<void> {
+  dropRemoteInput()
+  for (const key of [...heldKeys]) {
+    await applyOne({ kind: 'key', key, down: false }).catch(() => {})
+  }
+  for (const button of [...heldButtons]) {
+    await applyOne({ kind: 'up', x: 0, y: 0, button: button as 'left' | 'right' | 'middle' }).catch(
+      () => {},
+    )
+  }
+  heldKeys.clear()
+  heldButtons.clear()
+  if (portal) {
+    sendPortal({ kind: 'quit' })
+    portal.kill()
+    portal = null
+  }
+  portalReady = false
+  portalFailed = false
+}

@@ -296,7 +296,15 @@ jobs:
           UNIT_SHARD: ${{ matrix.shard }}
           # A dedicated 4-vCPU machine (see the check job).
           TEST_UNIT_PARALLEL: "4"
+          WALK_DIR: .tmp/remote-viewer
         run: pnpm run test:unit
+      - name: Remote viewer screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remote-viewer-shard-${{ strategy.job-index }}
+          path: .tmp/remote-viewer
+          if-no-files-found: ignore
 
   # ── The page-size ratchet, before the merge ────────────────────────────────
   # Deploy runs this same check after its build, which is one merge too late: a
@@ -488,7 +496,7 @@ jobs:
     needs: check
     # Only an explicit dispatch on main cuts a release. A merge that happens
     # to touch desktop/ does not mint a tag or start the three-OS build.
-    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

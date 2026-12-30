@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
 
   // Return the plaintext token exactly once — caller must store it. Also send
   // the prefix so the client can optimistically render the new row in the list
-  // without a refetch.
+  // without a refetch. A machine key is not issued here: only a person saying
+  // yes to a pairing code can mint one.
   return NextResponse.json({
     token,
     id: record.id,
@@ -59,5 +60,7 @@ export async function DELETE(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
   await deleteAgentToken(dataOrResp.id, userId);
+  const { stopRemoteSessionsForUser } = await import("@/lib/remote-session-bus");
+  stopRemoteSessionsForUser(userId);
   return NextResponse.json({ ok: true });
 }

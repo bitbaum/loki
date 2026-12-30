@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import type { MachineCard } from "@/app/api/machines/route";
 import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
@@ -15,6 +17,24 @@ import { machineHref } from "@/lib/machines/machine-href";
 export function MachineTile({ machine }: { machine: MachineCard }) {
   const current = useCurrentMachine();
   const here = isCurrentMachine(current, machine);
+  const router = useRouter();
+  const [opening, setOpening] = useState(false);
+  const view = async () => {
+    if (!machine.computer || !machine.online) return;
+    setOpening(true);
+    const res = await fetch("/api/remote/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        machineId: machine.computer,
+        permission: "view",
+        hostKind: "desktop",
+      }),
+    });
+    const body = (await res.json().catch(() => null)) as { session?: { id: string } } | null;
+    setOpening(false);
+    if (res.ok && body?.session) router.push(`/compute/watch/${body.session.id}`);
+  };
   const { about } = machine;
   // Loki Cloud is shared: an invited account sees what it gets of it.
   const shared = about.look === "cloud" && machine.disk === null && machine.memory === null;
@@ -60,6 +80,16 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
       </div>
+      {machine.computer && !machine.server && (
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11 self-start"
+          disabled={!machine.online || opening}
+          onClick={() => void view()}
+        >
+          View
+        </button>
+      )}
       {shared ? (
         <p className="text-sm text-text-secondary">{machine.size}</p>
       ) : (

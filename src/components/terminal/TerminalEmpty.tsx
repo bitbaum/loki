@@ -9,6 +9,8 @@ import { cloudBuilderState } from "@/lib/builder-way-forward";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TerminalNothingOpen } from "./TerminalNothingOpen";
 import { TerminalOfflineActions } from "./TerminalOfflineActions";
+import { useHideDesktopDownload } from "@/components/desktop/ConnectThisComputer";
+import { MACHINES_COPY } from "@/config/machines";
 
 /**
  * The line under an empty terminal. The machine source's offline copy names
@@ -78,10 +80,14 @@ export function TerminalEmpty({
     "source" | "sources" | "onSourceChange" | "offline"
   >;
 }) {
+  const insideDesktop = useHideDesktopDownload();
   if (!gatedMessage && (!offline || taskWaits))
     return <TerminalNothingOpen {...scope} {...nothingOpen} offline={offline} />;
   const hint =
-    gatedMessage ?? emptyStateHint({ offline, source: scope.source, presence, tabHint: null });
+    gatedMessage ??
+    (insideDesktop && scope.source === "machine"
+      ? MACHINES_COPY.computer.connectWhy
+      : emptyStateHint({ offline, source: scope.source, presence, tabHint: null }));
   return (
     // Gated or offline: the one sentence that says why, and the way on.
     <EmptyState

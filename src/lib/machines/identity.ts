@@ -10,8 +10,10 @@ import { namesOfMachines, type NamedRow } from "@/lib/machines/names";
  * A runner that sends none keeps working exactly as before and is known as
  * `legacy:<channel>`.
  *
- * Pure. The id is an opaque label the runner chose: it names a machine, it
- * proves nothing, and no permission may ever be decided from it alone.
+ * Pure. A paired machine's id is issued by the server at the one-time yes,
+ * together with a per-machine key. An older runner may still send an id it
+ * chose: that id names a machine, it proves nothing, and no permission may
+ * ever be decided from it alone. Host actions need the pairing key.
  */
 export const MACHINE_ID_RE = /^[a-z0-9][a-z0-9-]{7,63}$/;
 export const legacyMachineId = (channel: string) => `legacy:${channel}`;

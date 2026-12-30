@@ -5,8 +5,8 @@
  * It is scripts/box-runner.ts, the same core Loki Desktop and Loki Cloud run,
  * bundled so that a server needs Node and one package (node-pty) and no copy
  * of this repository. Desktop-only code is reached through dynamic imports
- * that a server never takes; bundling hoists their `import "electron"` to the
- * top of the file, so that name resolves to an empty module here.
+ * that a server never takes; bundling still follows those files, so Electron
+ * and the packages that exist only inside the app resolve to empty modules.
  */
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -36,7 +36,9 @@ await build({
     {
       name: "no-electron",
       setup(b) {
-        b.onResolve({ filter: /^electron$/ }, () => ({ path: "electron", namespace: "none" }));
+        const desktopOnly =
+          /^(electron|electron-updater|@electron-toolkit\/utils|@sentry\/electron)$/;
+        b.onResolve({ filter: desktopOnly }, (args) => ({ path: args.path, namespace: "none" }));
         b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "module.exports = {};" }));
       },
     },

@@ -80,9 +80,31 @@ export function personUserIdFrom(caller: SessionCaller | null): string | null {
  * where only a person may pass (lib/shell-access.ts). `resolve` is the session
  * lookup, replaceable in a test.
  */
+/** A sign-in this recent may ask to turn an away setting on. */
+export const FRESH_SIGN_IN_MS = 10 * 60_000;
+
+/** Test seam: route tests set the person without a browser cookie. */
+let personSessionForTests: { userId: string | null; fresh: boolean } | null = null;
+export function setPersonSessionForTests(
+  session: { userId: string | null; fresh: boolean } | null,
+): void {
+  personSessionForTests = session;
+}
+
+export async function personSignedInFreshly(): Promise<boolean> {
+  if (personSessionForTests)
+    return personSessionForTests.fresh && Boolean(personSessionForTests.userId);
+  const { currentSessionKey } = await import("@/lib/session-key");
+  const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+  const current = await currentSessionKey();
+  if (!current) return false;
+  return freshAuthHolds(await freshAuthAt(current.userId, current.sessionKey));
+}
+
 export async function getPersonSessionUserId(
   resolve: () => Promise<SessionCaller | null> = resolveSessionCaller,
 ): Promise<string | null> {
+  if (personSessionForTests) return personSessionForTests.userId;
   return personUserIdFrom(await resolve());
 }
 

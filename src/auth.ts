@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDemoEmail } from "@/config/demo";
 import { INVITE_COOKIE, offerInviteRebind, inviteWouldAdmit } from "@/lib/auth/signup-invites";
 import NextAuth, { type Session } from "next-auth";
@@ -114,6 +115,10 @@ declare module "next-auth" {
        * the token's power, no more. Set only on the shared runtime.
        */
       viaToken?: boolean;
+      /** When this person last signed in. Away settings need a fresh one. */
+      signedInAt?: number | null;
+      /** Server id for this sign-in. Fresh authentication is stored against it. */
+      sid?: string | null;
     };
   }
 }
@@ -121,6 +126,8 @@ declare module "next-auth" {
 declare module "@auth/core/jwt" {
   interface JWT {
     onboardingComplete?: boolean;
+    signedInAt?: number;
+    sid?: string;
   }
 }
 
@@ -223,6 +230,16 @@ const nextAuth = NextAuth({
     },
   },
   events: {
+    async signOut(message) {
+      // A copied Auth.js cookie can outlive the browser's sign-out. Drop the
+      // stamp so that cookie cannot still count as a fresh sign-in.
+      const token = "token" in message ? message.token : null;
+      const userId = token && typeof token.id === "string" ? token.id : "";
+      const sid = token && typeof token.sid === "string" ? token.sid : "";
+      if (!userId || !sid) return;
+      const { clearFreshAuth } = await import("@/lib/fresh-auth");
+      await clearFreshAuth(userId, `authjs:${sid}`).catch(() => {});
+    },
     async signIn(message) {
       // Org bootstrap moved here from the signIn callback — at this point
       // `user.id` is the DB UUID (handleLoginOrRegister has run), so org
@@ -551,6 +568,15 @@ const nextAuth = NextAuth({
   },
   callbacks: {
     async signIn({ user, account, profile }) {
+      // Linking a provider while already signed in creates a credential.
+      // A stale session must not do that, or it could then pass re-auth.
+      const linking = hasAuthJsSessionCookie(
+        (await cookies()).getAll().map((cookie) => cookie.name),
+      );
+      if (linking && (account?.type === "oauth" || account?.type === "oidc")) {
+        const { personSignedInFreshly } = await import("@/lib/session");
+        if (!(await personSignedInFreshly())) return false;
+      }
       // While sign-ups are closed a first-time OAuth/OIDC visitor goes to the
       // waitlist; the adapter's createUser refuses them regardless.
       const waitlist = await authJsSignInRedirect(
@@ -651,6 +677,21 @@ const nextAuth = NextAuth({
       if (dbUser?.deletionScheduledAt && user?.id) {
         await cancelAccountDeletion(dbUser.id).catch(() => false);
       }
+      if (user?.id) {
+        token.signedInAt = Date.now();
+        token.sid = randomUUID();
+        const sid = token.sid;
+        const userId = user.id;
+        const linking = hasAuthJsSessionCookie(
+          (await cookies()).getAll().map((cookie) => cookie.name),
+        );
+        // A link while already signed in is not a fresh sign-in.
+        if (!linking && typeof sid === "string" && userId) {
+          void import("@/lib/fresh-auth").then(({ stampFreshAuth }) =>
+            stampFreshAuth(userId, `authjs:${sid}`),
+          );
+        }
+      }
       if (dbUser) {
         dbUser = await healReturningUserOnboarding(dbUser);
         token.id = dbUser.id;
@@ -680,6 +721,8 @@ const nextAuth = NextAuth({
           // browser never learned it was the demo: the "you're in the demo"
           // strip never rendered, so blocked controls read as a broken app.
           isDemo: isDemoEmail(token.email as string | null | undefined),
+          signedInAt: typeof token.signedInAt === "number" ? token.signedInAt : null,
+          sid: typeof token.sid === "string" ? token.sid : null,
         },
       };
     },

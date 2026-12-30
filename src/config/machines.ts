@@ -370,6 +370,9 @@ export const MACHINES_COPY = {
     optional: "Optional",
     why: "Let Loki work with the files and apps on your laptop or desktop. It works only while the computer is on.",
     action: "Get Loki Desktop",
+    connect: "Connect this computer",
+    connectWhy: "Your browser asks whether this computer is yours. Say yes, and it is ready.",
+    connecting: "Your browser is open. Say yes there.",
     // What the browser can honestly say about this computer, before Loki
     // Desktop can say more (G, 8 Dec 2026). Never more than it knows.
     fromBrowser: "This computer, as your browser describes it",

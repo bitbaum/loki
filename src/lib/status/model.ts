@@ -601,7 +601,7 @@ export function presenceOf(status: Pick<Status, "machines">): {
 }
 
 /** A machine whose readings arrive while its live connection is down. */
-export const MACHINE_NOT_CONNECTED = "Reporting, not connected";
+export const MACHINE_NOT_CONNECTED = "This computer is reporting, but Loki cannot send it work.";
 
 /** Words for a machine's state. One place, so every screen says the same. */
 export function machineLine(machine: MachineStatus): string {

@@ -12,10 +12,13 @@ import { HOME_STEPS, MISSION } from "@/config/marketing-content";
 export function AuthPage({
   children,
   showSiteNav = false,
+  questionOnly = false,
 }: {
   children: ReactNode;
   /** Full public places in the header. Auth forms keep the quieter logo header. */
   showSiteNav?: boolean;
+  /** The add-computer question: the card alone, with no marketing beside it. */
+  questionOnly?: boolean;
 }) {
   return (
     <PublicSurface showNav={showSiteNav} showMenu={showSiteNav}>
@@ -23,9 +26,11 @@ export function AuthPage({
           stays a single card under the header. The feedback launcher stays. */}
       <main className="ui-auth-page">
         <div className="flex w-full max-w-5xl flex-col gap-6 lg:flex-row lg:items-start lg:justify-center lg:gap-10">
-          <aside className="hidden min-w-0 flex-1 lg:block lg:max-w-md lg:pt-4">
-            <AuthProductAside />
-          </aside>
+          {!questionOnly && (
+            <aside className="hidden min-w-0 flex-1 lg:block lg:max-w-md lg:pt-4">
+              <AuthProductAside />
+            </aside>
+          )}
           <div className="ui-auth-container">{children}</div>
         </div>
         <p className="ui-auth-help">

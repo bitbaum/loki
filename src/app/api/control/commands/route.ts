@@ -8,6 +8,7 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { builderHoldsNewWork } from "@/lib/builder-presence";
 import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
+import { machineHostKeyMatches, machineNeedsHostKey } from "@/db/queries/machines";
 import { roleOf } from "@/lib/machines/server-role";
 import { claimableTypes, heldTypes, UPDATE_HOLD_MAX_MS } from "@/lib/runner-update-hold";
 
@@ -67,6 +68,14 @@ export async function GET(request: NextRequest) {
   const sentMachine = request.nextUrl.searchParams.get("machine");
   const machine = sentMachine ? machineIdOf(sentMachine, runnerChannel) : undefined;
   const runnerMachine = machine && !isLegacyMachineId(machine) ? machine : undefined;
+  if (runnerMachine && (await machineNeedsHostKey(userId, runnerMachine))) {
+    const key = request.headers.get("x-loki-machine-key")?.trim() ?? "";
+    if (!key || !(await machineHostKeyMatches(userId, runnerMachine, key)))
+      return NextResponse.json(
+        { error: "Only this computer can take its commands." },
+        { status: 403 },
+      );
+  }
   // A server the person added takes only what names it (lib/machines/server-role).
   const addressedOnly = roleOf(request.nextUrl.searchParams.get("role")) !== null;
   // …but only for so long: a task that has waited out the hold is handed

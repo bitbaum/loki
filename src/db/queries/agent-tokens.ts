@@ -106,10 +106,15 @@ export async function deleteStaleEventStreamTokens(
 /** Validates a bearer token and returns the associated userId, or null if invalid/expired. */
 export async function validateAgentToken(
   token: string,
-): Promise<{ userId: string; orgId: string | null } | null> {
+): Promise<{ id: string; userId: string; orgId: string | null; label: string } | null> {
   const now = new Date();
   const [row] = await db
-    .select({ id: agentTokens.id, userId: agentTokens.userId, orgId: agentTokens.orgId })
+    .select({
+      id: agentTokens.id,
+      userId: agentTokens.userId,
+      orgId: agentTokens.orgId,
+      label: agentTokens.label,
+    })
     .from(agentTokens)
     .where(
       and(
@@ -127,5 +132,5 @@ export async function validateAgentToken(
     .where(eq(agentTokens.id, row.id))
     .catch(() => {});
 
-  return { userId: row.userId, orgId: row.orgId };
+  return { id: row.id, userId: row.userId, orgId: row.orgId, label: row.label };
 }

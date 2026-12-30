@@ -274,7 +274,11 @@ export function MobileNavSheet({
             <button
               type="button"
               className="ui-mobile-nav-row w-full"
-              onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
+              onClick={() => {
+                void import("@/lib/end-remote-sessions").then(({ endRemoteSessionsThen }) =>
+                  endRemoteSessionsThen(() => signOut({ callbackUrl: ROUTES.SIGN_IN })),
+                );
+              }}
             >
               <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
               <span className="ui-mobile-nav-row-name">{t("shell.signOut")}</span>

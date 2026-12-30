@@ -12,13 +12,24 @@ import { autostartEntry } from './autostart-entry'
 const FILE = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'autostart', 'loki-desktop.desktop')
 const ARGS = ['--background']
 
-/** What starts it: the AppImage itself, or the launcher beside the program. */
-const program = () => process.env.APPIMAGE || process.execPath.replace(/-bin$/, '')
+/** What starts it: the AppImage, the Nix profile binary, or the launcher beside the program. */
+const program = () =>
+  process.env.APPIMAGE ||
+  process.env.LOKI_DESKTOP_BIN ||
+  process.execPath.replace(/-bin$/, '')
 
 /** False where something else starts it (a system service, a development run). */
 export function canStartAtLogin(): boolean {
-  if (!app.isPackaged) return false
-  return process.platform !== 'linux' || Boolean(process.env.APPIMAGE) || process.execPath.startsWith('/opt/')
+  if (!app.isPackaged && !process.env.LOKI_DESKTOP_BIN) return false
+  if (process.platform !== 'linux') return true
+  const bin = program()
+  return (
+    Boolean(process.env.APPIMAGE) ||
+    Boolean(process.env.LOKI_DESKTOP_BIN) ||
+    bin.startsWith('/opt/') ||
+    bin.includes('/nix/store/') ||
+    bin.includes('/.nix-profile/')
+  )
 }
 
 export function startsAtLogin(): boolean {

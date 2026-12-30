@@ -60,5 +60,8 @@ export function readConnectAsk(
     challenge: one("challenge"),
     name: pairingName(one("name")),
     ...(one("hearsNo") === "true" ? { hearsNo: true as const } : {}),
+    ...(/^[A-Za-z0-9._:-]{1,120}$/.test(one("replaceMachineId"))
+      ? { replaceMachineId: one("replaceMachineId") }
+      : {}),
   };
 }

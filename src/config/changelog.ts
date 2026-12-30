@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.109",
+    tag: "fleet-runner-v0.8.109",
+    date: "2026-12-29T12:30:00Z",
+    highlights: [
+      "Compute can watch this computer live and, after you say yes in the tray, use its keyboard and mouse.",
+      "Linux install is one line, including NixOS.",
+    ],
+    breaking: [],
+    notes:
+      "On the computer, turn on “Show this screen in Loki” and, for control, “Let Loki take over”. A banner with Stop stays visible while someone is connected.",
+  },
+  {
     version: "0.8.108",
     tag: "fleet-runner-v0.8.108",
     date: "2026-12-29T08:36:00Z",

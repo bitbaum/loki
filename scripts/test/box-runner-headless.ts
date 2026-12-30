@@ -10,8 +10,11 @@
  *
  * This walks the STATIC import graph from the runner's entry (dynamic
  * `import()` is the sanctioned way to reach desktop-only code, and is not
- * followed) and fails on any desktop-only package in it. Pure: it reads files,
- * so it runs in the unit suite with no node_modules for Electron at all.
+ * followed) and fails on any desktop-only package in it. The remote host is
+ * reached that way, so it is also checked for packages that exist only inside
+ * the Electron app: the headless agent bundle still follows that file. Pure:
+ * it reads files, so it runs in the unit suite with no node_modules for
+ * Electron at all.
  */
 import { existsSync, readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
@@ -104,6 +107,25 @@ check(
   "nothing the box-runner loads statically needs Electron",
   hits.length === 0,
   hits.map((h) => `  ${h.pkg} via ${h.via.join(" → ")}`).join("\n"),
+);
+
+// The poller reaches remote-host with a dynamic import, which this walk does
+// not follow. esbuild still bundles that file into the headless agent, and on
+// 2026-12-29 a require of @electron-toolkit/utils there failed `pnpm run build`.
+const remoteHost = readFileSync(join(ROOT, "desktop/src/main/remote-host.ts"), "utf8");
+const remoteHostSpecs = [
+  ...staticSpecifiers(remoteHost),
+  ...[...remoteHost.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]),
+];
+check(
+  "the remote host does not require a package that exists only inside the Electron app",
+  remoteHostSpecs.every(
+    (spec) =>
+      spec !== "@electron-toolkit/utils" &&
+      spec !== "electron-updater" &&
+      spec !== "@sentry/electron",
+  ),
+  remoteHostSpecs.join(", "),
 );
 
 console.log(`\n${passed}/${passed} box-runner-headless checks passed`);

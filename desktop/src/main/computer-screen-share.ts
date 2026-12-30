@@ -4,16 +4,16 @@
 // Capture runs only while someone watches (screen_start → screen_stop) and
 // only when the person AT this computer turned "Show this screen in Loki" on
 // in the tray. Pressing taps and keys needs "Let Loki take over" too. Both
-// switches live in ~/.loki/screen-share.json, written only by the tray, so a
-// phone can ask but never say yes on the computer's behalf.
+// answers live in memory for this process, so a file sandboxed work can write
+// cannot say yes.
 //
 // Electron is imported lazily: this module is reached from the poller, which
 // the headless cloud builder runs under plain Node (see the browser_task note
 // in poller.ts). There it answers "no-display" and captures nothing.
 
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   captureSize,
@@ -24,29 +24,25 @@ import {
   type ScreenInput,
   type ScreenOffReason,
 } from '@/lib/computer-screen'
-import { machineId } from './machine-id'
+import { machineHeaders, machineId } from './machine-id'
 
 export type ScreenShareSettings = { show: boolean; control: boolean }
 
-const SETTINGS_FILE = join(homedir(), '.loki', 'screen-share.json')
 /** An unchanged screen is still sent this often, so a viewer knows it is live. */
 const HEARTBEAT_MS = 10_000
 
+/** Viewing and control live in memory for this process. Nothing is read from disk. */
+let liveShow = false
+let liveControl = false
+
 export function readScreenShareSettings(): ScreenShareSettings {
-  try {
-    const raw = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8')) as Partial<ScreenShareSettings>
-    const show = raw.show === true
-    return { show, control: show && raw.control === true }
-  } catch {
-    return { show: false, control: false }
-  }
+  return { show: liveShow, control: liveShow && liveControl }
 }
 
-/** Written by the tray only: the person at this computer. */
+/** The person at this computer. Sandboxed work cannot grant this by writing a file. */
 export function writeScreenShareSettings(next: ScreenShareSettings): void {
-  mkdirSync(join(homedir(), '.loki'), { recursive: true })
-  const settings = { show: next.show, control: next.show && next.control }
-  writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 })
+  liveShow = next.show
+  liveControl = next.show && next.control
 }
 
 type Loop = { timer: ReturnType<typeof setInterval>; base: string; token: string }
@@ -60,7 +56,11 @@ let lastOff: ScreenOffReason | null = null
 async function post(base: string, token: string, body: Record<string, unknown>): Promise<void> {
   await fetch(`${base}/api/screen/frame`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...machineHeaders(),
+    },
     body: JSON.stringify({ ...body, machineId: machineId() }),
   }).catch(() => { /* transient: the next tick sends again */ })
 }
@@ -168,7 +168,8 @@ async function tick(base: string, token: string, force: boolean): Promise<void> 
 }
 
 /** A viewer is watching: capture now, then SCREEN_FPS times a second. */
-export function startScreen(base: string, token: string): void {
+export function startScreen(base: string, token: string, allowViewAway = false): void {
+  void allowViewAway
   if (loop && loop.base === base && loop.token === token) {
     void tick(base, token, true) // a new viewer gets a frame at once
     return

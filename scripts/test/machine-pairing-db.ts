@@ -25,7 +25,16 @@ async function main(): Promise<void> {
   const [owner, other] = [randomUUID(), randomUUID()];
   await db.insert(users).values([owner, other].map((id) => ({ id, email: `${id}@example.test` })));
   try {
-    const one = await q.startPairing("desk");
+    const older = await q.startPairing("older");
+    assert.equal(await q.approvePairing(older.code, owner), true);
+    const olderClaim = await q.claimPairing(older.secret);
+    assert.equal(olderClaim.state, "added");
+    if (olderClaim.state === "added") {
+      assert.equal(olderClaim.machineId, undefined, "an older client gets no machine id");
+      assert.equal(olderClaim.machineKey, undefined, "an older client gets no key");
+    }
+
+    const one = await q.startPairing("desk", true);
     assert.deepEqual(await q.claimPairing(one.secret), { state: "waiting" });
     assert.equal((await q.findPairing(one.code))?.machineName, "desk");
     assert.equal(await q.approvePairing(one.code, owner), true);
@@ -33,9 +42,11 @@ async function main(): Promise<void> {
     assert.equal(await q.findPairing(one.code), null, "an answered code is over");
     // Asked twice at once, it is handed out once.
     const both = await Promise.all([q.claimPairing(one.secret), q.claimPairing(one.secret)]);
-    const added = both.flatMap((r) => (r.state === "added" ? [r.token] : []));
+    const added = both.flatMap((r) => (r.state === "added" ? [r] : []));
     assert.equal(added.length, 1, "one token");
-    assert.equal((await validateAgentToken(added[0]!))?.userId, owner);
+    assert.equal((await validateAgentToken(added[0]!.token))?.userId, owner);
+    assert.match(added[0]!.machineId ?? "", /^[0-9a-f-]{36}$/);
+    assert.match(added[0]!.machineKey ?? "", /^mk_[0-9a-f]{64}$/);
     assert.deepEqual(await q.claimPairing(one.secret), { state: "over" });
 
     const late = await q.startPairing("late");
@@ -61,6 +72,8 @@ async function main(): Promise<void> {
     const got = twice.flatMap((r) => (r ? [r] : []));
     assert.equal(got.length, 1, "collected once");
     assert.equal((await validateAgentToken(got[0]!.token))?.userId, owner);
+    assert.match(got[0]!.machineId, /^[0-9a-f-]{36}$/);
+    assert.match(got[0]!.machineKey, /^mk_[0-9a-f]{64}$/);
     assert.equal(await q.takeWindowCode(got[0]!.window), owner);
     assert.equal(await q.takeWindowCode(got[0]!.window), null, "the window signs in once");
     const slow = newDesktopVerifier();

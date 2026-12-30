@@ -11,6 +11,7 @@
   pnpm,
   nodejs_22,
   python3,
+  xdotool,
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
@@ -32,6 +33,8 @@
   cairo,
   alsa-lib,
   libxshmfence,
+  pipewire,
+  gst_all_1,
 }:
 
 let
@@ -48,7 +51,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   npmDeps = fetchNpmDeps {
     src = ../desktop;
-    hash = "sha256-Z4oKqX/6HtmCp3HZifObLHavR3m3rF/QDL3ntk8hdVA=";
+    hash = "sha256-7FXmeIfN232KV3BWWqrlzv2fQLzGX2oUZZ5WwpQRKHE=";
   };
 
   # Only the packages the desktop bundle resolves. The root lockfile is not
@@ -89,6 +92,7 @@ stdenv.mkDerivation (finalAttrs: {
     cairo
     alsa-lib
     libxshmfence
+    pipewire
     xorg.libX11
     xorg.libXcomposite
     xorg.libXdamage
@@ -171,7 +175,14 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper $out/lib/loki-desktop/loki-desktop \
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
+      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool gst_all_1.gstreamer ]} \
+      --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${pipewire}/lib/gstreamer-1.0 \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
+    # Electron's Wayland capture loads libpipewire at runtime. The wrapper
+    # must be able to find it, or the screen share fails on NixOS.
+    grep -q pipewire $out/bin/loki-desktop
+    grep -q 'gstreamer-1.0' $out/bin/loki-desktop
+    test -e ${pipewire}/lib/gstreamer-1.0/libgstpipewire.so
     runHook postInstall
   '';
 

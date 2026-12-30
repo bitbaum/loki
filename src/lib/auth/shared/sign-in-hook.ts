@@ -19,16 +19,60 @@
  * gets the same refusal every sign-up path gives.
  */
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { bootstrapAfterSignIn } from "../bootstrap";
 import { signupsOpen } from "../signup-gate";
 import { ensureLokiUser, hasLokiUser } from "./accounts";
 import { isFreshOrphan, signupsPausedApiError } from "./signup-gate-plugin";
 
+/** Adding a passkey is a new way into the account, so it needs the Loki stamp. */
+const PASSKEY_REGISTER = new Set([
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+]);
+
 export function lokiSignInHook(): BetterAuthPlugin {
   return {
     id: "loki-sign-in",
     hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === "/link-social" || PASSKEY_REGISTER.has(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx).catch(() => null);
+            if (!current?.user.id || !current.session.id) {
+              throw new APIError("UNAUTHORIZED", { message: "Sign in as yourself." });
+            }
+            const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+            const fresh = freshAuthHolds(
+              await freshAuthAt(current.user.id, `accountkit:${current.session.id}`),
+            );
+            if (!fresh) {
+              throw new APIError("FORBIDDEN", {
+                message:
+                  ctx.path === "/link-social"
+                    ? "Sign in again, then connect that account."
+                    : "Sign in again, then add a passkey.",
+              });
+            }
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx).catch(() => null);
+            if (!current?.user.id || !current.session.id) return;
+            try {
+              const { clearFreshAuth } = await import("@/lib/fresh-auth");
+              await clearFreshAuth(current.user.id, `accountkit:${current.session.id}`);
+            } catch (error) {
+              console.error(
+                `[auth] fresh authentication was not cleared: ${(error as Error).name}`,
+              );
+            }
+          }),
+        },
+      ],
       after: [
         {
           matcher: () => true,
@@ -65,6 +109,14 @@ export function lokiSignInHook(): BetterAuthPlugin {
               await bootstrapAfterSignIn({ id: user.id, name: user.name || null, email });
             } catch (error) {
               console.error(`[auth] Loki sign-in hook failed: ${(error as Error).name}`);
+            }
+            try {
+              const { stampFreshAuthAfterSignIn } = await import("@/lib/fresh-auth");
+              await stampFreshAuthAfterSignIn(ctx.path, user.id, session.id);
+            } catch (error) {
+              console.error(
+                `[auth] fresh authentication was not recorded: ${(error as Error).name}`,
+              );
             }
           }),
         },

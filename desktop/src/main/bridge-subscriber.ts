@@ -90,9 +90,19 @@ interface Handle {
 // Resolve the bridge URL: env override (for local dev pointing at a localhost
 // bridge) → BRIDGE_URL constant from brand.ts (production). Same precedence
 // the web client uses; see src/lib/event-stream.ts.
-function resolveBridgeUrl(): string {
+export function resolveBridgeUrl(): string | null {
   const override = (process.env.LOKI_BRIDGE_URL ?? '').trim()
-  return override.length > 0 ? override : BRIDGE_URL
+  if (override.length > 0) return override
+  const web = (process.env.LOKI_WEB_URL ?? '').trim()
+  if (web) {
+    try {
+      const host = new URL(web).hostname
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return null
+    } catch {
+      return null
+    }
+  }
+  return BRIDGE_URL
 }
 
 /**
@@ -156,6 +166,9 @@ export function startBridgeSubscriber(
   let lastEventId = 0
 
   const url = resolveBridgeUrl()
+  if (!url) {
+    return { stop: () => {} }
+  }
   const baseUrl = new URL(url)
   const isHttps = baseUrl.protocol === 'https:'
   const requestFn = isHttps ? httpsRequest : httpRequest

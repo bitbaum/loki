@@ -4,6 +4,9 @@
  * /api/auth/loki/desktop-window?code=… works once, within two minutes, and
  * opens that person's own session: they said yes while signed in, for the
  * computer they sit at. Anything else lands on the sign-in page.
+ * The new session is not a fresh authentication. AccountKit would treat its
+ * creation time as recent; Loki's stamp is what adding a passkey and changing
+ * the email require, and this handoff does not write that stamp.
  */
 import type { BetterAuthPlugin } from "better-auth";
 import { createAuthEndpoint } from "better-auth/api";

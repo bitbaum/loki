@@ -39,7 +39,21 @@ export default defineConfig({
   preload: {
     plugins: [externalizeDepsPlugin()],
     build: {
-      outDir: 'out/preload'
+      outDir: 'out/preload',
+      // A sandboxed window loads one CommonJS file. Several inputs otherwise
+      // share an ESM chunk, and the window never gets the bridge.
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          remote: resolve(__dirname, 'src/preload/remote.ts'),
+          'remote-banner': resolve(__dirname, 'src/preload/remote-banner.ts')
+        },
+        external: ['electron'],
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].js'
+        }
+      }
     }
   }
 })

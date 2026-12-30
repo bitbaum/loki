@@ -9,6 +9,10 @@ import {
   cloudBuilderState,
   downloadIsTheWayForward,
 } from "@/lib/builder-way-forward";
+import {
+  ConnectThisComputer,
+  useHideDesktopDownload,
+} from "@/components/desktop/ConnectThisComputer";
 
 /**
  * The way forward from an empty terminal whose builder is gated or offline.
@@ -34,7 +38,8 @@ export function TerminalOfflineActions({
   const way = builderWayForward({ cloud, waitingOn: onMachine ? "local" : "cloud" });
   const toCloud = onMachine && way === "run-in-cloud";
   const toMachine = source === "cloud";
-  const download = downloadIsTheWayForward(way);
+  const insideDesktop = useHideDesktopDownload();
+  const download = downloadIsTheWayForward(way) && !insideDesktop;
   // ONE filled button: the move that works from here. A download is that move
   // only when nothing else is offered; beside a switch it is the quiet
   // second choice. Both are full height — they are the screen's only actions
@@ -42,6 +47,7 @@ export function TerminalOfflineActions({
   const downloadLeads = download && !toCloud && !toMachine;
   return (
     <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+      {insideDesktop && <ConnectThisComputer />}
       {toCloud && (
         <button
           type="button"

@@ -1,5 +1,9 @@
 # AccountKit migration
 
+created_date: 2026-11-01
+last_modified_date: 2026-12-29
+last_modified_summary: Adding a passkey needs the Loki fresh-auth stamp, so a desktop-window handoff cannot add one.
+
 Loki signs in through AccountKit since 2026-11-01 (`AUTH_RUNTIME=accountkit`).
 Auth.js (`src/auth.ts`) stays in the tree for a rollback. Migration
 `drizzle/0130_accountkit_staging.sql` adds AccountKit's tables beside it
@@ -86,7 +90,8 @@ every sign-in; unset, Auth.js answers as today. The secret is
   callback are open. So are the ones Loki's screens reach directly
   (`src/lib/auth/shared/open-paths.ts`, routed in `src/auth.ts`):
   - passkeys: sign in with one, and add or remove one under Settings →
-    Account;
+    Account. Adding one needs the Loki fresh-auth stamp, so a desktop-window
+    handoff cannot add a passkey;
   - the second factor: turn it on or off with the password, and give the code
     on the sign-in card right after the password;
   - the sign-in link, on sign-in and sign-up when account mail is configured.
