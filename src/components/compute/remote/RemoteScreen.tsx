@@ -55,6 +55,7 @@ export function RemoteScreen({
   lastSeen,
   countdownMs,
   hostOs,
+  hostNote,
   onCancel,
   onStop,
   onAgain,
@@ -67,6 +68,7 @@ export function RemoteScreen({
   lastSeen?: string | null;
   countdownMs?: number;
   hostOs?: string;
+  hostNote?: string | null;
   onCancel?: () => void;
   onStop?: () => void;
   onAgain?: () => void;
@@ -129,6 +131,8 @@ export function RemoteScreen({
     state === "cannot-capture" ||
     state === "connect-timeout" ||
     state === "offline" ||
+    state === "cannot-host" ||
+    state === "needs-update" ||
     state === "locked" ||
     state === "no-picture" ||
     state === "ice-failed" ||
@@ -146,6 +150,7 @@ export function RemoteScreen({
       state as RemoteOutcome | "no-picture" | "ice-failed",
       machineName,
       lastSeen,
+      hostNote,
     );
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
@@ -239,6 +244,7 @@ function failureCopy(
   state: RemoteOutcome | "no-picture" | "ice-failed",
   machineName: string,
   lastSeen?: string | null,
+  hostNote?: string | null,
 ): { title: string; body: string; action: string } {
   if (state === "timed-out")
     return {
@@ -280,6 +286,14 @@ function failureCopy(
     return {
       title: `No picture yet from ${machineName}`,
       body: `${machineName} answered, but no picture arrived. Nothing is being shown. Try again, or check that Loki Desktop is open on that computer.`,
+      action: "Try again",
+    };
+  if (state === "cannot-host" || state === "needs-update")
+    return {
+      title: `${machineName} is on, but it cannot share its screen`,
+      body:
+        hostNote ??
+        `${machineName} is on. Its agent cannot share the screen. Update Loki Desktop on that computer, then try again.`,
       action: "Try again",
     };
   if (state === "offline")

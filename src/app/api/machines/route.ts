@@ -243,7 +243,7 @@ export type MachineCard = {
   lastSeen: string | null;
   version: string | null;
   /** What the machine reported it can do with its screen. */
-  screen?: { graphical: boolean; portal: boolean };
+  screen?: { graphical: boolean; portal: boolean; canShareScreen?: boolean };
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
   gpus?: string[];

@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import {
+  cannotHostReason,
   controlOffer,
   machineCanShareScreen,
   sanitizeScreenCapability,
@@ -26,14 +27,20 @@ check("a graphical session with portal access can share", () => {
 
 check("macOS and Windows can share the picture; control needs the portal", () => {
   assert.equal(
-    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: false } }),
+    controlOffer({
+      version: "0.8.109",
+      screen: { graphical: true, portal: false, canShareScreen: true },
+    }),
     "control",
   );
 });
 
 check("Control is offered from the report, including a machine listed as a server", () => {
   assert.equal(
-    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: true } }),
+    controlOffer({
+      version: "0.8.109",
+      screen: { graphical: true, portal: true, canShareScreen: true },
+    }),
     "control",
   );
   assert.equal(
@@ -41,6 +48,23 @@ check("Control is offered from the report, including a machine listed as a serve
     "none",
   );
   assert.equal(controlOffer({ version: "0.8.109", screen: undefined }), "none");
+  assert.equal(
+    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: true } }),
+    "none",
+  );
+});
+
+check("an online machine that cannot share is not called offline", () => {
+  const reason = cannotHostReason({
+    name: "Dell-2",
+    online: true,
+    version: "0.8.98",
+    screen: undefined,
+    osName: "Tlonix 26.11",
+  });
+  assert.match(reason ?? "", /Dell-2 is on/);
+  assert.match(reason ?? "", /tlonix update/);
+  assert.doesNotMatch(reason ?? "", /offline/);
 });
 
 check("an older runner that cannot report the screen is asked to update", () => {

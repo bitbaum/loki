@@ -301,7 +301,15 @@ export function formatCountdown(msLeft: number): string {
 }
 
 export type RemoteOutcome =
-  "timed-out" | "declined" | "cannot-capture" | "connect-timeout" | "offline" | "locked" | "ended";
+  | "timed-out"
+  | "declined"
+  | "cannot-capture"
+  | "connect-timeout"
+  | "offline"
+  | "locked"
+  | "ended"
+  | "cannot-host"
+  | "needs-update";
 
 /** The screen a viewer shows for a host result. */
 export function outcomeFromReason(reason: string): RemoteOutcome | null {

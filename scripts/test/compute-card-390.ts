@@ -32,7 +32,7 @@ const machine = {
     desktop: { version: "0.8.109", behind: false, latest: "0.8.109" },
   },
   computer: "machine-1",
-  screen: { graphical: true, portal: true },
+  screen: { graphical: true, portal: true, canShareScreen: true },
 };
 
 async function main() {
@@ -64,6 +64,25 @@ async function main() {
       );
       assert.equal(hit, label, `${label} is covered at ${width}: ${hit}`);
     }
+    await stage.mount(page, "card", {
+      machine: {
+        ...machine,
+        name: "Dell-2",
+        version: "0.8.98",
+        screen: undefined,
+        about: {
+          ...machine.about,
+          osName: "Tlonix 26.11",
+          desktop: { version: "0.8.98", behind: true, latest: "0.8.110" },
+        },
+      },
+    });
+    const blocked = await page.locator(".ui-mtile").innerText();
+    assert.match(blocked, /Dell-2 is on/);
+    assert.match(blocked, /tlonix update/);
+    assert.doesNotMatch(blocked, /offline/i);
+    assert.equal(await page.getByRole("button", { name: "View" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Control" }).isDisabled(), true);
     const overflow = await page.evaluate((edge) => {
       const card = document.querySelector(".ui-mtile");
       if (!card) return "missing card";

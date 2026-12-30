@@ -18,6 +18,7 @@ import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { rentedOnly } from "@/lib/machines/own-servers";
+import { runnerProductName } from "@/lib/remote-capability";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
 import type { Status } from "@/lib/status/model";
 import { workNow } from "@/lib/status/work-now";
@@ -210,7 +211,9 @@ export function ComputePage() {
                 {outdated.map((m) => {
                   const parts = [
                     m.about.desktop?.behind
-                      ? `Loki Desktop ${m.about.desktop.version} → ${m.about.desktop.latest}`
+                      ? runnerProductName(m.about.osName, m.screen) === "Loki agent"
+                        ? `Loki agent ${m.about.desktop.version} · update with tlonix update`
+                        : `Loki Desktop ${m.about.desktop.version} → ${m.about.desktop.latest}`
                       : null,
                     m.about.osUpdate?.ready ? `${m.about.osName ?? "Tlonix"} update ready` : null,
                   ].filter(Boolean);

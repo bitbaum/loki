@@ -16,7 +16,8 @@ import { createRemoteSession, listRemoteSessions } from "@/lib/remote-session-bu
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getOwnMachine } from "@/db/queries/machines";
 import { liveSessionCount, REMOTE_SESSION_CAP } from "@/lib/remote-session-bus";
-import { controlOffer } from "@/lib/remote-capability";
+import { cannotHostReason, controlOffer } from "@/lib/remote-capability";
+import { MACHINE_ONLINE_MS } from "@/lib/machines/identity";
 import { browserFromUserAgent } from "@/lib/remote-consent-copy";
 
 export const dynamic = "force-dynamic";
@@ -52,19 +53,34 @@ export async function POST(req: NextRequest) {
   if (body.hostKind === "desktop") {
     const row = await getOwnMachine(auth.userId, machineId);
     if (!row) return jsonError("That computer is not on this account.", 403);
+    const seen = row.lastSeenAt?.getTime() ?? 0;
+    const online = Boolean(seen && Date.now() - seen <= MACHINE_ONLINE_MS);
+    if (!online)
+      return Response.json(
+        { error: "That computer is offline.", outcome: "offline" },
+        { status: 409 },
+      );
     const offer = controlOffer({ version: row.runnerVersion, screen: row.info?.screen });
-    if (offer === "none") return jsonError("This machine has no screen to share.", 409);
-    if (offer === "update") return jsonError("Update Loki Desktop", 409);
+    if (offer !== "control") {
+      const reason = cannotHostReason({
+        name: row.displayName || row.name || "This computer",
+        online: true,
+        version: row.runnerVersion,
+        screen: row.info?.screen,
+        osName: row.profile?.system ?? null,
+      });
+      return Response.json(
+        {
+          error: reason ?? "This computer cannot share its screen.",
+          outcome: offer === "update" ? "needs-update" : "cannot-host",
+        },
+        { status: 409 },
+      );
+    }
     if (!row.hostKeyHash)
       return jsonError(
         "On that computer, confirm Pair this machine. Loki then knows it from another sign-in.",
         409,
-      );
-    const seen = row.lastSeenAt?.getTime() ?? 0;
-    if (!seen || Date.now() - seen > 2 * 60_000)
-      return Response.json(
-        { error: "That computer is offline.", outcome: "offline" },
-        { status: 409 },
       );
   }
   if (liveSessionCount(auth.userId) >= REMOTE_SESSION_CAP)

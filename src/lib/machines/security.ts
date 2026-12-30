@@ -80,18 +80,22 @@ export function assessMachineSecurity(input: {
   const { posture, desktop, osName, osUpdate, server } = input;
 
   if (desktop) {
+    const tlonix = Boolean(osName && /^tlonix\b/i.test(osName.trim()));
+    const label = tlonix ? "Loki agent" : "Loki Desktop";
     if (desktop.behind) {
       checks.push({
         id: "desktop-version",
-        label: "Loki Desktop",
+        label,
         status: "warn",
         detail: `Running ${desktop.version} (${desktop.latest} is out)`,
-        fix: `Update to ${desktop.latest} for the latest fixes and capabilities.`,
+        fix: tlonix
+          ? "Update it with tlonix update."
+          : `Update to ${desktop.latest} for the latest fixes and capabilities.`,
       });
     } else {
       checks.push({
         id: "desktop-version",
-        label: "Loki Desktop",
+        label,
         status: "good",
         detail: `Up to date (${desktop.version})`,
       });

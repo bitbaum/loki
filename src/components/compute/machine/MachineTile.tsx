@@ -9,6 +9,7 @@ import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
 import { MachinePicture, MachineState } from "./look";
 import { machineHref } from "@/lib/machines/machine-href";
+import { cannotHostReason, controlOffer, runnerProductName } from "@/lib/remote-capability";
 
 /**
  * One machine on Compute: what it is called, whether it is on, how much disk
@@ -43,13 +44,24 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
   const improve = about.improve?.state === "short" ? about.improve.headline : null;
   const desktop = about.desktop;
   const osUpdateReady = Boolean(about.osUpdate?.ready);
+  const product = runnerProductName(about.osName, machine.screen);
+  const hostReason = cannotHostReason({
+    name: machine.name,
+    online: machine.online,
+    version: machine.version,
+    screen: machine.screen,
+    osName: about.osName,
+  });
+  const canHost = controlOffer({ version: machine.version, screen: machine.screen }) === "control";
   const versionLine =
     about.look === "cloud"
       ? null
       : desktop
         ? desktop.behind
-          ? `Loki Desktop ${desktop.version} · Update to ${desktop.latest}`
-          : `Loki Desktop ${desktop.version}`
+          ? product === "Loki agent"
+            ? `${product} ${desktop.version} · update with tlonix update`
+            : `${product} ${desktop.version} · Update to ${desktop.latest}`
+          : `${product} ${desktop.version}`
         : !machine.server
           ? "Loki Desktop not installed"
           : null;
@@ -81,21 +93,30 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
       </div>
       {machine.computer && !machine.server && (
-        <div className="relative z-10 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="ui-btn-secondary min-h-11"
-            disabled={!machine.online || opening}
-            onClick={() => void view()}
-          >
-            View
-          </button>
-          <Link
-            href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
-            className="ui-btn-secondary min-h-11"
-          >
-            Control
-          </Link>
+        <div className="relative z-10 flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="ui-btn-secondary min-h-11"
+              disabled={!machine.online || !canHost || opening}
+              onClick={() => void view()}
+            >
+              View
+            </button>
+            {canHost ? (
+              <Link
+                href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                className="ui-btn-secondary min-h-11"
+              >
+                Control
+              </Link>
+            ) : (
+              <button type="button" className="ui-btn-secondary min-h-11" disabled>
+                Control
+              </button>
+            )}
+          </div>
+          {hostReason && <p className="text-sm text-text-secondary">{hostReason}</p>}
         </div>
       )}
       {shared ? (

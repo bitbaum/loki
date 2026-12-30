@@ -33,6 +33,18 @@ export function UpdateMachine({ machine }: { machine: MachineCard }) {
   const [result, setResult] = useState<UpdateResult | null>(null);
   const desktop = machine.about.desktop;
   if (!desktop?.behind || !machine.computer) return null;
+  if (machine.about.osName && /^tlonix\b/i.test(machine.about.osName.trim())) {
+    return (
+      <div className="ui-mrow gap-3 p-4">
+        <div>
+          <p className="font-medium text-text-primary">Update the Loki agent on {machine.name}</p>
+          <p className="text-sm text-text-secondary">
+            This computer updates with tlonix update. It is running Loki agent {desktop.version}.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const byHand = !canBeAsked(desktop.version);
   const go = async (anyway: boolean) => {

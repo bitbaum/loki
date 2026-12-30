@@ -50,10 +50,10 @@ export function writeHelperCapability(cap: ScreenCapability): void {
 /** Prefer the graphical helper; otherwise what this process can see. */
 export function screenCapability(): ScreenCapability {
   const helper = readHelperCapability()
-  if (helper) return helper
+  if (helper) return { ...helper, canShareScreen: helper.graphical }
   // A headless agent with DISPLAY set is not the screen. Only the graphical
   // helper, or Loki Desktop itself, reports a screen.
-  if (!process.versions.electron) return { graphical: false, portal: false }
+  if (!process.versions.electron) return { graphical: false, portal: false, canShareScreen: false }
   const graphical = graphicalSession()
-  return { graphical, portal: graphical && portalPresent() }
+  return { graphical, portal: graphical && portalPresent(), canShareScreen: graphical }
 }
