@@ -14,7 +14,9 @@ import {
 } from '@/lib/machines/desktop-connect'
 import { DESKTOP_REFUSED, DESKTOP_RETURN_PATH } from '@/lib/machines/desktop-return'
 
-export type ConnectAnswer = { ok: true; token: string; window: string } | { ok: false; error: string }
+export type ConnectAnswer =
+  | { ok: true; token: string; window: string; machineId: string; machineKey: string }
+  | { ok: false; error: string }
 
 const NO = 'You said no in the browser. Nothing was added.'
 const LATE = 'Nobody said yes in time. Try again.'
@@ -24,6 +26,7 @@ let current: { end: (answer: ConnectAnswer) => void } | null = null
 export async function connectInBrowser(input: {
   base: string
   name: string
+  replaceMachineId?: string
   open: (url: string) => unknown
   waitMs?: number
   fetcher?: typeof fetch
@@ -73,7 +76,14 @@ export async function connectInBrowser(input: {
       const address = server?.address()
       if (!address || typeof address === 'string') return end({ ok: false, error: LATE })
       void input.open(
-        connectPage(input.base, { port: address.port, state, challenge: challengeOf(verifier), name: input.name, hearsNo: true }),
+        connectPage(input.base, {
+          port: address.port,
+          state,
+          challenge: challengeOf(verifier),
+          name: input.name,
+          hearsNo: true,
+          ...(input.replaceMachineId ? { replaceMachineId: input.replaceMachineId } : {}),
+        }),
       )
     })
   })
@@ -86,8 +96,21 @@ async function collect(call: typeof fetch, base: string, grant: string, verifier
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ grant, verifier }),
     })
-    const body = (await res.json().catch(() => null)) as { token?: string; window?: string; error?: string } | null
-    if (res.ok && body?.token && body.window) return { ok: true, token: body.token, window: body.window }
+    const body = (await res.json().catch(() => null)) as {
+      token?: string
+      window?: string
+      machineId?: string
+      machineKey?: string
+      error?: string
+    } | null
+    if (res.ok && body?.token && body.window && body.machineId && body.machineKey)
+      return {
+        ok: true,
+        token: body.token,
+        window: body.window,
+        machineId: body.machineId,
+        machineKey: body.machineKey,
+      }
     return { ok: false, error: body?.error ?? 'Loki did not answer. Try again.' }
   } catch {
     return { ok: false, error: 'Loki could not be reached. Check the internet connection and try again.' }

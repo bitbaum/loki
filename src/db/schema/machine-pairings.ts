@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
 /**
@@ -13,6 +13,10 @@ export const machinePairings = pgTable(
     codeHash: text("code_hash").notNull().unique(),
     secretHash: text("secret_hash").notNull().unique(),
     machineName: text("machine_name").notNull(),
+    /** True only when the client asked to pair and receive a machine key. */
+    wantsHostKey: boolean("wants_host_key").notNull().default(false),
+    /** An existing machine the person chose to replace. Null means a new row. */
+    replaceMachineId: text("replace_machine_id"),
     /** Who said yes, and when. */
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),

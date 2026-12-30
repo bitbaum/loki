@@ -4,7 +4,7 @@
  * and nothing a phone sends can become a command on the computer.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   captureSize,
   frameToScreen,
@@ -15,7 +15,6 @@ import {
   xdotoolCalls,
   ydotoolCalls,
 } from "../../src/lib/computer-screen";
-import { screenChannel } from "../../src/lib/computer-screen-bus";
 import { validateCommand } from "../../desktop/src/main/command-validator";
 import { FLEET_RUNNER_COMMAND_TYPES } from "../../src/lib/pending-command-contract";
 
@@ -89,15 +88,17 @@ check(
       /if \(!settings\.show\) return await sendOff\(base, token, 'not-shared'\)/,
     );
     assert.match(runner, /if \(!readScreenShareSettings\(\)\.control\)/);
-    // control can never be on while showing is off
-    assert.match(runner, /control: show && raw\.control === true/);
+    // viewing and control live in memory, never in a file sandboxed work can write
+    assert.match(runner, /show: liveShow/);
+    assert.match(runner, /control: liveShow && liveControl/);
+    assert.doesNotMatch(runner, /screen-share\.json/);
     const tray = src("desktop/src/main/index.ts");
     assert.match(tray, /label: 'Show this screen in Loki'/);
     assert.match(tray, /writeScreenShareSettings/);
     // nothing reachable from the web writes the switches
     assert.doesNotMatch(src("desktop/src/main/poller.ts"), /writeScreenShareSettings/);
-    const route = src("src/app/api/screen/input/route.ts");
-    assert.match(route, /if \(!frame\.control\)/);
+    assert.equal(existsSync("src/app/api/screen/input/route.ts"), false);
+    assert.doesNotMatch(runner, /allowViewAway && !liveShow/);
   },
 );
 
@@ -120,16 +121,16 @@ check("the headless cloud builder never loads Electron for this", () => {
   const runner = src("desktop/src/main/computer-screen-share.ts");
   assert.doesNotMatch(runner, /^import .* from 'electron'/m);
   assert.match(runner, /await import\('electron'\)/);
-  assert.match(src("desktop/src/main/poller.ts"), /await import\('\.\/computer-screen-share'\)/);
+  assert.match(src("desktop/src/main/poller.ts"), /Watching this computer uses the live session/);
 });
 
 check("every reason the screen is off says what to do", () => {
   for (const w of Object.values(SCREEN_OFF_WORDS)) {
     assert.ok(w.title.length > 0 && w.line.length > 20);
   }
-  const pane = src("src/components/screen/ComputerScreenPane.tsx");
-  assert.match(pane, /NO_FRAME_MS/);
-  assert.match(pane, /Update Loki on your computer/);
+  const pane = src("src/components/screen/ScreenPane.tsx");
+  assert.match(pane, /choose Control/);
+  assert.doesNotMatch(pane, /ComputerScreenPane/);
 });
 
 check("Wayland ydotool calls and per-machine screen routing work safely", () => {
@@ -140,8 +141,8 @@ check("Wayland ydotool calls and per-machine screen routing work safely", () => 
     ["mousemove", "--absolute", "-x", "10", "-y", "20"],
     ["click", "0xC1"],
   ]);
-  assert.equal(screenChannel("u1"), "computer-screen:u1");
-  assert.equal(screenChannel("u1", "laptop-2"), "computer-screen:u1:laptop-2");
+  assert.equal(existsSync("src/lib/computer-screen-bus.ts"), false);
+  assert.equal(existsSync("src/app/api/screen/live/route.ts"), false);
 });
 
 console.log(`computer-screen: ${n} checks passed`);

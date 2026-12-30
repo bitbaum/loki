@@ -19,7 +19,7 @@
 
 export interface ReleaseEntry {
   version: string; // e.g. "0.7.4"
-  tag: string; // e.g. "fleet-runner-v0.7.4" (matches GitHub release tag)
+  tag: string; // e.g. "loki-desktop-v0.8.110" (matches GitHub release tag)
   date: string; // ISO 8601 UTC, e.g. "2026-06-07T14:35:53Z"
   highlights: string[]; // user-facing bullets
   breaking: string[]; // compat-breaks, empty if none
@@ -29,14 +29,29 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
-    version: "0.8.109",
-    tag: "fleet-runner-v0.8.109",
-    date: "2026-12-29T15:00:00Z",
+    version: "0.8.110",
+    tag: "loki-desktop-v0.8.110",
+    date: "2026-12-30T12:00:00Z",
     highlights: [
       "Loki reads reset times from AI tool refusals and can continue a stopped session with the next available AI tool.",
+      "The Linux package is named loki-desktop, and an upgrade replaces the earlier Loki Desktop package automatically.",
+      "Watching a computer shows whether it is connecting, waiting for someone there, locked, or has no picture yet. A blank screen is not left up without a reason.",
     ],
     breaking: [],
-    notes: "",
+    notes:
+      "Installing the .deb shows loki-desktop. A machine that already has the earlier package name is upgraded in place.",
+  },
+  {
+    version: "0.8.109",
+    tag: "fleet-runner-v0.8.109",
+    date: "2026-12-29T12:30:00Z",
+    highlights: [
+      "Compute can watch this computer live and, after you say yes in the tray, use its keyboard and mouse.",
+      "Linux install is one line, including NixOS.",
+    ],
+    breaking: [],
+    notes:
+      "On the computer, turn on “Show this screen in Loki” and, for control, “Let Loki take over”. A banner with Stop stays visible while someone is connected.",
   },
   {
     version: "0.8.108",

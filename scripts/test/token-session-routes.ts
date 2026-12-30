@@ -62,7 +62,11 @@ const SESSION_ONLY: Array<[string, string]> = [
 ];
 for (const [file, method] of SESSION_ONLY) {
   const body = handler(file, method);
-  assert.match(body, /getSessionUserId\(\)/, `${file} ${method}: a signed-in person only`);
+  assert.match(
+    body,
+    /getSessionUserId\(\)|getPersonSessionUserId\(\)/,
+    `${file} ${method}: a signed-in person only`,
+  );
   assert.doesNotMatch(body, /getApiUserId\(\)|getApiActor\(\)/, `${file} ${method}: no token`);
 }
 

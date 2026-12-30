@@ -1,12 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-// `window.fleetRunner` — the IPC bridge from the web shell (Next.js app
+// `window.lokiDesktop` — the IPC bridge from the web shell (Next.js app
 // loaded from loki.orangecat.ch) into Loki Desktop's main process.
 //
 // Every method must justify itself with a real local-only capability:
 // something the cloud literally cannot do because it requires reaching
 // into the user's machine. The web app uses
-// `navigator.userAgent.includes('FleetRunner/')` to detect this object
+// `navigator.userAgent.includes('LokiDesktop/')` to detect this object
 // is present and degrade gracefully when running in a browser.
 //
 // v0.7.4 cleanup: dropped ping/getRuntimeStatus/getProjects/dispatchIntent/
@@ -18,6 +18,8 @@ const desktopBridge = {
   // session can hand a freshly-minted ck_* down to the local poller + pusher
   // without copy-paste.
   saveToken: (token: string) => ipcRenderer.invoke('save-token', token),
+  saveMachineKey: (machineId: string, machineKey: string) =>
+    ipcRenderer.invoke('save-machine-key', machineId, machineKey),
   loadToken: () => ipcRenderer.invoke('load-token'),
   clearToken: () => ipcRenderer.invoke('clear-token'),
   // "Continue in your browser": the browser, where this person is signed in,
@@ -27,6 +29,7 @@ const desktopBridge = {
   getConfigDir: () => ipcRenderer.invoke('get-config-dir'),
   getMachineIdentity: (): Promise<{ machineId: string; hostname: string }> =>
     ipcRenderer.invoke('get-machine-id'),
+  machinePaired: (): Promise<boolean> => ipcRenderer.invoke('machine-paired'),
 
   // Command poller status. Renderers either pull a snapshot
   // (`getPollerStatus`) for an immediate read or subscribe via

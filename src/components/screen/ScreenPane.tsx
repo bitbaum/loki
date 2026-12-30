@@ -13,7 +13,6 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { RobotBrowser } from "@/components/inspection/RobotBrowser";
 import { Segmented } from "@/components/ui/segmented";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
-import { ComputerScreenPane } from "./ComputerScreenPane";
 import {
   BROWSER_CLOSED_WORDS,
   browserNextStep,
@@ -590,7 +589,10 @@ export function ScreenPane({
       </div>
       <div className="min-h-0 flex-1">
         {shown === "computer" ? (
-          <ComputerScreenPane />
+          <p className="p-4 text-sm text-text-secondary">
+            Open the computer in Compute and choose Control. Watching uses the live session, and
+            asks on that computer.
+          </p>
         ) : shown === "own" && own.page ? (
           <OwnBrowserView page={own.page} onForget={() => setSource("browser")}>
             {fix && <FixThis url={own.page.url} fix={fix} />}

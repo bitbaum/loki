@@ -311,6 +311,15 @@ export const FLAGS = [
     aliased: true,
   },
   {
+    name: "LOKI_DESKTOP_BIN",
+    kind: "setting",
+    owner: "Loki Desktop",
+    default: "unset: a terminal keeps the process environment it was given",
+    changes:
+      "When the Nix wrapper sets this to the packaged loki-desktop binary, a terminal the app opens drops NODE_ENV and LD_LIBRARY_PATH so a person's shell does not inherit Electron's values.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_DESKTOP_RELEASES_DIR",
     kind: "setting",
     owner: "Loki Desktop",
@@ -877,6 +886,40 @@ export const FLAGS = [
     default: "on",
     changes:
       "Whether the cloud builder runs its AI tools' own updates once a day, when no session needs the tool. off leaves the versions as they are.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_PASS",
+    kind: "secret",
+    owner: "Machines",
+    default: "unset: a TURN relay, when one is set, is used without a password",
+    changes: "The password for the optional TURN relay named by LOKI_TURN_URL.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_SECRET",
+    kind: "secret",
+    owner: "Machines",
+    default: "unset: a TURN relay uses the fixed user name and password, when those are set",
+    changes:
+      "Shared secret for short-lived TURN user names and passwords. Loki mints a credential that expires; the secret itself is not sent to the browser.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_URL",
+    kind: "setting",
+    owner: "Machines",
+    default: "unset: live view uses STUN only, and a failed direct path says so",
+    changes:
+      "An optional TURN relay for live view and control when a direct path cannot be opened. Loki does not provide a paid relay.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_TURN_USER",
+    kind: "setting",
+    owner: "Machines",
+    default: "unset: a TURN relay, when one is set, is used without a user name",
+    changes: "The user name for the optional TURN relay named by LOKI_TURN_URL.",
     turnedOnBy: "operator",
   },
   {

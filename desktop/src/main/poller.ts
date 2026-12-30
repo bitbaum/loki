@@ -13,7 +13,7 @@
  *   PATCH /api/control/commands/<id>      ←  { ok: boolean, error?, text? }
  *
  * Auth: Bearer <token> where <token> is the ck_… string created from
- * Settings → Agent tokens (and saved here at ~/.config/loki/fleet-runner-token).
+ * Settings → Agent tokens (and saved here at ~/.config/loki/loki-desktop-token).
  *
  * The desktop poller handles the same core command set as the bash daemon:
  * inject, focus/close tab, launch/switch agent, auto-continue, and install
@@ -68,7 +68,7 @@ import { handoffFolder, takeOverSession } from './session-handoff'
 import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
-import { machineId } from './machine-id'
+import { machineHeaders, machineId } from './machine-id'
 import { makeOwnFolder } from './own-folder'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { openHomePty } from './home-terminal'
@@ -367,7 +367,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       params.set('machine', machineId())
       if (isServerRunner()) params.set('role', SERVER_ROLE)
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, ...machineHeaders() },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),
       })
 
@@ -1314,23 +1314,86 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'remote_revoke': {
+        const { revokePortalGrant } = await import('./remote-grant')
+        revokePortalGrant()
+        const remote = await import('./remote-host')
+        await remote.stopRemoteHostAndTell()
+        ok = true
+        break
+      }
+      case 'remote_start':
+      case 'remote_stop': {
+        // The bundled headless agent stubs electron as an empty module, so a
+        // successful import proves nothing. Only a real Electron process hosts.
+        const electronHere = Boolean(process.versions.electron)
+        if (!electronHere) {
+          const helper = await import('./screen-helper')
+          const started = await helper.askScreenHelper({
+            type: validation.command.type,
+            sessionId: validation.command.payload.sessionId,
+            permission: validation.command.type === 'remote_start' ? validation.command.payload.permission : undefined,
+            base,
+          })
+          ok = started.ok
+          if (started.error) error = started.error
+          break
+        }
+        const remote = await import('./remote-host')
+        if (validation.command.type === 'remote_start') {
+          const started = await remote.startRemoteHost(
+            base,
+            token,
+            validation.command.payload.sessionId,
+            validation.command.payload.permission,
+          )
+          ok = started.ok
+          if (started.error) error = started.error
+        } else {
+          remote.stopRemoteHost(validation.command.payload.sessionId)
+          ok = true
+        }
+        break
+      }
+      case 'away_ask': {
+        if (!process.versions.electron) {
+          ok = false
+          error = 'Only Loki Desktop can confirm this.'
+          break
+        }
+        const { dialog } = await import('electron')
+        const permission = validation.command.payload.permission
+        const nonce = validation.command.payload.nonce
+        const answer = await dialog.showMessageBox({
+          type: 'question',
+          buttons: ['Not now', permission === 'control' ? 'Allow control while away' : 'Allow viewing while away'],
+          defaultId: 0,
+          cancelId: 0,
+          message:
+            permission === 'control'
+              ? 'Allow control of this computer while you are away?'
+              : 'Allow viewing of this computer while you are away?',
+          detail: 'Loki asked because you signed in again and asked for this. A web page alone cannot turn it on.',
+        })
+        const { machineHeaders } = await import('./machine-id')
+        const res = await fetch(`${base}/api/machines/${encodeURIComponent(machineId())}/away/confirm`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            ...machineHeaders(),
+          },
+          body: JSON.stringify({ yes: answer.response === 1, permission, nonce }),
+        }).catch(() => null)
+        ok = Boolean(res?.ok)
+        if (!ok) error = 'This computer could not confirm that setting.'
+        break
+      }
       case 'screen_start':
       case 'screen_stop':
       case 'screen_input': {
-        // The computer's screen in Loki (lib/computer-screen). Loaded here,
-        // not at the top: it reaches for Electron, which the headless cloud
-        // builder does not have (see browser_task below). Consent is checked
-        // inside, from the tray's switches, never from the command.
-        const share = await import('./computer-screen-share')
-        if (validation.command.type === 'screen_start') share.startScreen(base, token)
-        else if (validation.command.type === 'screen_stop') share.stopScreen()
-        else {
-          const pressed = await share.pressScreen(validation.command.payload.input)
-          ok = pressed.ok
-          if (pressed.error) error = pressed.error
-          break
-        }
-        ok = true
+        ok = false
+        error = 'Watching this computer uses the live session.'
         break
       }
       case 'browser_task': {

@@ -28,6 +28,7 @@ import { sanitizeStrain, type Strain } from "@/lib/machines/strain";
 import { sanitizeForgotten, type Forgotten } from "@/lib/machines/forgotten";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
+import { sanitizeScreenCapability, type ScreenCapability } from "@/lib/remote-capability";
 
 export type MachineGpu = {
   name: string;
@@ -157,6 +158,11 @@ export type MachineInfo = {
    * that does not report it yet.
    */
   sessions?: SessionCensus;
+  /**
+   * Whether this machine can share its screen: an active graphical session
+   * and portal access. Absent when the runner does not say.
+   */
+  screen?: ScreenCapability;
   /** Heavy work that takes turns on this machine (the laptop's check slot,
    *  ~/forge-verify.lock): what runs now and what waits, oldest first. Absent
    *  where the machine has no such queue. */
@@ -347,6 +353,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(Array.isArray(r.warned) ? { warned: sanitizeWarnedLanes(r.warned) } : {}),
     ...(software ? { software } : {}),
     ...(sessions ? { sessions } : {}),
+    ...(sanitizeScreenCapability(r.screen) ? { screen: sanitizeScreenCapability(r.screen) } : {}),
     ...(sanitizeWork(r.work) ? { work: sanitizeWork(r.work) } : {}),
     ...(sanitizeRunnerLimits(r.runnerLimits)
       ? { runnerLimits: sanitizeRunnerLimits(r.runnerLimits) }

@@ -53,4 +53,33 @@ npx tsc --noEmit -p tsconfig.json
 echo "[check:desktop] build (main + preload)"
 npx electron-vite build
 
+echo "[check:desktop] preload output"
+(cd .. && npx tsx scripts/test/desktop-preload-output.ts)
+
+# The sandboxed window is what the laptop walk actually opens. The static
+# check above catches a bad file; this catches a preload that does not load.
+if [ ! -x node_modules/electron/dist/electron ]; then
+  echo "[check:desktop] installing the Electron binary for the preload smoke"
+  node node_modules/electron/install.js
+fi
+if ! command -v xvfb-run >/dev/null 2>&1 && [ -n "${CI:-}" ]; then
+  sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+fi
+if ! command -v xvfb-run >/dev/null 2>&1; then
+  echo "[check:desktop] no xvfb-run; preload smoke skipped"
+else
+  echo "[check:desktop] preload smoke"
+  # GitHub's runner leaves chrome-sandbox unprivileged, and Electron then
+  # aborts before the window opens. The window itself still uses sandbox: true.
+  if [ -f node_modules/electron/dist/chrome-sandbox ]; then
+    sudo chown root:root node_modules/electron/dist/chrome-sandbox 2>/dev/null || true
+    sudo chmod 4755 node_modules/electron/dist/chrome-sandbox 2>/dev/null || true
+  fi
+  smoke=(./node_modules/.bin/electron scripts/preload-smoke.cjs)
+  if [ ! -u node_modules/electron/dist/chrome-sandbox ]; then
+    smoke+=(--no-sandbox)
+  fi
+  xvfb-run -a "${smoke[@]}"
+fi
+
 echo "[check:desktop] ok"

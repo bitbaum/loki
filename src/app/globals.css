@@ -291,6 +291,13 @@
   --text-app-title: 1.75rem; /* 28px — the screen's name on a phone: the large title */
   --modal-max-height: 85vh; /* standard tall-modal cap */
   --page-min-height: 60vh; /* error / empty / placeholder page min */
+  --remote-stage-min-height: 60vh; /* live view of a machine */
+  --remote-stage-max-height: 80vh; /* the picture stays on the page with its controls */
+  --remote-frame-view: var(--border-strong);
+  --remote-frame-width-view: 1px;
+  --remote-frame-control: var(--accent-primary);
+  --remote-frame-width-control: 3px;
+  --remote-stage: oklch(0.04 0 0);
   --tracking-display: -0.03em;
   --tracking-label: 0.1em;
   --tracking-caps: 0.16em;
@@ -5156,7 +5163,13 @@
     @apply hidden;
   }
   .ui-mtile {
-    @apply relative flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:border-border-default;
+    @apply relative flex min-w-0 max-w-full flex-col gap-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface-raised p-4 transition-colors hover:border-border-default;
+  }
+  .ui-mtile .ui-mrow-id,
+  .ui-mtile p,
+  .ui-mtile .flex {
+    min-width: 0;
+    max-width: 100%;
   }
   .ui-mtile-link {
     @apply truncate text-lg font-medium text-text-primary outline-none;
@@ -7644,6 +7657,32 @@
   .ui-empty-page {
     min-height: var(--page-min-height);
     @apply flex flex-col items-center justify-center;
+  }
+
+  /* Live view and control of a machine */
+  .ui-remote-stage {
+    min-height: var(--remote-stage-min-height);
+    background: var(--remote-stage);
+  }
+  .ui-remote-video {
+    max-height: var(--remote-stage-max-height);
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--remote-stage);
+    touch-action: none;
+  }
+  .ui-remote-frame-view {
+    border: var(--remote-frame-width-view) solid var(--remote-frame-view);
+  }
+  .ui-remote-frame-control {
+    border: var(--remote-frame-width-control) solid var(--remote-frame-control);
+    box-shadow: 0 0 0 6px color-mix(in oklch, var(--accent-primary) 18%, transparent);
+  }
+  .ui-remote-screen {
+    min-height: 100dvh;
+    background: var(--remote-stage);
+    color: var(--text-primary);
   }
 
   /* Overlay backdrop — the click-to-dismiss scrim behind modals, drawers and

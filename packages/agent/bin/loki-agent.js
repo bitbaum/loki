@@ -28,7 +28,7 @@ function paths(home = os.homedir()) {
     dir,
     runner: path.join(dir, "runner.mjs"),
     // The one place the runner reads its token (desktop/src/main/token-store).
-    token: path.join(home, ".config", "loki", "fleet-runner-token"),
+    token: path.join(home, ".config", "loki", "loki-desktop-token"),
     systemUnit: `/etc/systemd/system/${SERVICE}.service`,
     userUnit: path.join(home, ".config", "systemd", "user", `${SERVICE}.service`),
   };
@@ -48,7 +48,7 @@ function parseArgs(argv) {
     if (a === "--token" && argv[i + 1]) args.token = argv[++i];
     else if (a === "--base-url" && argv[i + 1]) args.baseUrl = argv[++i].replace(/\/+$/, "");
     else if (a === "--no-install") args.install = false;
-    else if (a === "--replace") args.replace = true;
+    else if (a === "--replace" || a === "--repair") args.replace = true;
     else if (a !== "--install") throw new Error(`Unknown option: ${a}`);
   }
   // Written into a systemd unit: an address and nothing else.
@@ -97,7 +97,7 @@ const postJson = (url, body) =>
 /** Show a code, wait until its person typed it in Loki, and get this machine's
  *  own token. The token is never shown. */
 async function pair(baseUrl) {
-  const started = await postJson(`${baseUrl}/api/agent/pair`, { name: os.hostname() });
+  const started = await postJson(`${baseUrl}/api/agent/pair`, { name: os.hostname(), pair: true });
   if (!started.ok) {
     const said = await started.json().catch(() => ({}));
     throw new Error(said.error || `Loki gave no code (HTTP ${started.status}).`);
@@ -111,7 +111,7 @@ async function pair(baseUrl) {
     const res = await postJson(`${baseUrl}/api/agent/pair/claim`, { secret }).catch(() => null);
     if (!res || !res.ok) continue;
     const answer = await res.json();
-    if (answer.state === "added") return answer.token;
+    if (answer.state === "added") return answer;
     if (answer.state === "over") break;
   }
   throw new Error("The code is over. Run the command again for a new one.");
@@ -204,7 +204,15 @@ async function init(args) {
     );
 
   // The same command again is an update: it keeps the connection it has.
-  const token = args.token || (kept && !args.replace ? kept : "") || (await pair(args.baseUrl));
+  const paired =
+    args.token || (kept && !args.replace ? kept : "") ? null : await pair(args.baseUrl);
+  const token = args.token || (kept && !args.replace ? kept : "") || paired.token;
+  if (paired && paired.machineId && paired.machineKey) {
+    const dir = path.join(os.homedir(), ".loki");
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dir, "machine-id"), `${paired.machineId}\n`, { mode: 0o600 });
+    fs.writeFileSync(path.join(dir, "machine-key"), `${paired.machineKey}\n`, { mode: 0o600 });
+  }
   const profile = await verifyToken(args.baseUrl, token);
   console.log(`✓ Token accepted for ${(profile.user && profile.user.name) || "your account"}`);
   const version = await downloadRunner(args.baseUrl, p.runner);
@@ -272,6 +280,7 @@ function help() {
   --base-url <url>   Your Loki (default ${DEFAULT_BASE_URL})
   --no-install       Download only, start nothing
   --replace          Connect a computer that is already connected again, with a new code or token
+  --repair           Ask for a new machine key by code, for a computer that is already connected
 
   curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init`);
 }

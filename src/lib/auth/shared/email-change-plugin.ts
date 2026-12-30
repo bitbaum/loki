@@ -4,8 +4,9 @@
  * database's mirror then carries the address to Loki's `users` row.
  *
  * Two rules of Loki's around it, since the address can reset the password:
- * a person proves who they are again first (a session older than AccountKit's
- * `freshAge` is asked to sign in), and the address in use now is told.
+ * a person proves who they are again first (the Loki fresh-auth stamp, not
+ * AccountKit's session age, which a desktop-window handoff would satisfy),
+ * and the address in use now is told.
  */
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
@@ -15,12 +16,6 @@ import { emailChangeAskedTemplate, sendEmailFire } from "@/lib/email";
 export const EMAIL_CHANGE_PATH = "/change-email";
 export const SIGN_IN_AGAIN =
   "To change your email, sign out and in again first. That shows it is you.";
-
-/** Whether a session is recent enough to change what the account hangs on. */
-export function isRecentSession(createdAt: Date | string, freshAgeSeconds: number, now: number) {
-  const at = new Date(createdAt).getTime();
-  return Number.isFinite(at) && now - at < freshAgeSeconds * 1000;
-}
 
 const matcher = (ctx: { path?: string }) => ctx.path === EMAIL_CHANGE_PATH;
 
@@ -36,9 +31,11 @@ export function lokiEmailChange(): BetterAuthPlugin {
             if (!current) return; // The endpoint refuses it itself.
             if (isDemoEmail(current.user.email))
               throw new APIError("FORBIDDEN", { message: "The demo account keeps its address." });
-            const { freshAge } = ctx.context.sessionConfig;
-            if (!isRecentSession(current.session.createdAt, freshAge, Date.now()))
-              throw new APIError("FORBIDDEN", { message: SIGN_IN_AGAIN });
+            const { freshAuthAt, freshAuthHolds } = await import("@/lib/fresh-auth");
+            const fresh = freshAuthHolds(
+              await freshAuthAt(current.user.id, `accountkit:${current.session.id}`),
+            );
+            if (!fresh) throw new APIError("FORBIDDEN", { message: SIGN_IN_AGAIN });
           }),
         },
       ],

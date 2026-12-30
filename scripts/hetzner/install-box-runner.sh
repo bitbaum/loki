@@ -34,7 +34,8 @@ ssh "$HOST" "chown -R $RUNNER_OWNER:$RUNNER_OWNER ${RUNNER_DIR}/src ${RUNNER_DIR
 
 echo "→ box-runner: minting runner token if absent"
 ssh "$HOST" "sudo -u $RUNNER_OWNER -H bash -c '
-  TF=$RUNNER_UHOME/.config/loki/fleet-runner-token
+  TF=$RUNNER_UHOME/.config/loki/loki-desktop-token
+  [ -f "$TF" ] || TF=$RUNNER_UHOME/.config/loki/fleet-runner-token
   if [ -s \"\$TF\" ]; then echo \"   token present, skipping mint\"; else
     cd ${RUNNER_DIR} && set -a && . ./.env && set +a && node_modules/.bin/tsx scripts/mint-box-runner-token.ts
   fi

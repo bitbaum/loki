@@ -1,5 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
+import { onRemoteHostChange, remoteHostActive, stopRemoteHostAndTell } from './remote-host'
+
+function remoteSessionVisible(): boolean {
+  return remoteHostActive()
+}
 import type { MenuItemConstructorOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { installUpdate, startUpdates, updateState } from './app-update'
@@ -33,8 +38,11 @@ import { peekPtyBuffer } from './pty-runtime'
 import { recordOpenSessionsClosed, startOpenSessionRecord } from './open-sessions'
 import { startSessionHeal } from './session-heal'
 import { loadToken, saveToken, clearToken, tokenDir } from './token-store'
+import { otherAgentRunning } from './other-agent'
+import { machineKey } from './machine-id'
 import { ensureCaptureHook } from './capture-hook'
 import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
+import { attachContextMenu } from './context-menu'
 import { DesktopTabManager, type BrowserTabBounds } from './tab-views'
 import {
   getDomainPermission,
@@ -65,6 +73,17 @@ import { getLocalGitDiff, listLocalFiles, readLocalFile } from './local-workspac
 // the folder Fleet Runner used: Electron names that folder after the product,
 // and a rename must not forget a person's window and settings.
 app.setPath('userData', join(app.getPath('appData'), 'Fleet Runner'))
+
+// Wayland screen capture goes through PipeWire and the desktop portal.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer')
+}
+
+// Automated walks only. Off unless the walk sets LOKI_WALK_DEVTOOLS=1.
+if (process.env.LOKI_WALK_DEVTOOLS === '1') {
+  app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
+  app.commandLine.appendSwitch('remote-debugging-port', '9229')
+}
 
 const RAW_URL_OVERRIDE = (process.env.LOKI_WEB_URL || '').trim()
 const isHttpOverride = RAW_URL_OVERRIDE.startsWith('http://') || RAW_URL_OVERRIDE.startsWith('https://')
@@ -175,7 +194,7 @@ function offlineHtml(targetUrl: string): string {
   html,body{margin:0;height:100%;background:${BRAND_BG};color:${BRAND_FG};
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:40px;box-sizing:border-box;text-align:center;user-select:none;-webkit-user-select:none;}
+    padding:40px;box-sizing:border-box;text-align:center;}
   h1{font-size:20px;font-weight:600;margin:0 0 8px;letter-spacing:-0.01em;}
   p{font-size:13px;color:rgba(255,255,255,0.55);margin:0 0 24px;max-width:420px;line-height:1.6;}
   .target{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -438,8 +457,11 @@ function showMainWindow(path?: string): void {
   }
 }
 
+
 /** Started by the login service: no window until a person opens it. */
 const START_IN_BACKGROUND = process.argv.includes('--background')
+/** Screen and input only. The agent is already running (tlonix.loki). */
+const SCREEN_HELPER = process.argv.includes('--screen-helper')
 /** A person asked for the window (launcher, tray, link) since start. */
 let openedByPerson = false
 
@@ -525,6 +547,11 @@ function createWindow(): void {
         /* ignore */
       }
     }
+  })
+
+  // Standard right-click copy/paste/link menu on the main window.
+  attachContextMenu(mainWindow.webContents, {
+    devTools: process.env.LOKI_WALK_DEVTOOLS === '1' || !app.isPackaged,
   })
 
   // Forward workspace keyboard shortcuts even when focus is inside a WebContentsView.
@@ -621,6 +648,10 @@ function createWindow(): void {
   })
 
   ipcHandle('load-token', async () => loadToken())
+  ipcHandle('save-machine-key', async (_event, id: string, key: string) => {
+    const { rememberPairedIdentity } = await import('./machine-id')
+    rememberPairedIdentity(id, key)
+  })
 
   // Used by the in-window auto-mint flow (and Settings UI) when the user
   // wants to disconnect this machine from the control plane without quitting
@@ -642,6 +673,10 @@ function createWindow(): void {
       import('node:os'),
     ])
     return { machineId: machineId(), hostname: hostname() }
+  })
+  ipcHandle('machine-paired', async () => {
+    const { machineKey } = await import('./machine-id')
+    return Boolean(machineKey())
   })
 
   // Live connection status — the renderer (and any in-window React tree
@@ -772,14 +807,18 @@ function createWindow(): void {
       return { ok: false, error: 'Not from here.' }
     }
     const profile = await machineProfile().catch(() => undefined)
+    const { machineKey, machineId } = await import('./machine-id')
     const answer = await connectInBrowser({
       base: WEB_SHELL_URL,
       name: friendlyName(profile) ?? hostname(),
+      ...(machineKey() ? { replaceMachineId: machineId() } : {}),
       open: (url) => shell.openExternal(url),
     })
     if (!answer.ok) return answer
     const saved = saveToken(answer.token)
     if (!saved.ok) return { ok: false, error: 'This computer could not keep its sign-in. Is its disk full?' }
+    const { rememberPairedIdentity } = await import('./machine-id')
+    rememberPairedIdentity(answer.machineId, answer.machineKey)
     startWithToken()
     // The page that said yes told them so; the tray menu switches it off.
     setStartAtLogin(true)
@@ -1064,7 +1103,9 @@ function terminateStaleRunnerInstances(): void {
   } catch { /* pgrep unavailable */ }
 }
 
-const gotLock = app.requestSingleInstanceLock()
+// The helper must not take the app lock: opening Loki Desktop while the
+// helper runs would otherwise land inside the helper and show no window.
+const gotLock = SCREEN_HELPER || app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
   process.exit(0)
@@ -1079,6 +1120,11 @@ if (!gotLock) {
 }
 
 app.whenReady().then(async () => {
+  if (SCREEN_HELPER) {
+    const { startScreenHelper } = await import('./screen-helper')
+    startScreenHelper()
+    return
+  }
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.loki.fleet-runner')
 
@@ -1098,7 +1144,7 @@ app.whenReady().then(async () => {
       const { init } = await import('@sentry/electron/main')
       init({
         dsn: sentryDsn,
-        release: `fleet-runner@${app.getVersion()}`,
+        release: `loki-desktop@${app.getVersion()}`,
         environment: is.dev ? 'development' : 'production',
       })
       console.log('[desktop] Sentry main-process reporting enabled')
@@ -1136,8 +1182,8 @@ app.whenReady().then(async () => {
   // by default in Electron's user-data dir → NextAuth session survives across
   // launches with no extra wiring.
   const ua = session.defaultSession.getUserAgent()
-  if (!ua.includes('FleetRunner/')) {
-    session.defaultSession.setUserAgent(`${ua} FleetRunner/${app.getVersion()}`)
+  if (!ua.includes('LokiDesktop/') && !ua.includes('FleetRunner/')) {
+    session.defaultSession.setUserAgent(`${ua} LokiDesktop/${app.getVersion()}`)
   }
 
   // Default open or close DevTools by F12 in development
@@ -1198,7 +1244,13 @@ app.whenReady().then(async () => {
   }
   // A session that crashes here comes back by itself, as on the cloud builder.
   startSessionHeal(() => void pushNow())
-  startPoller()
+  if (otherAgentRunning()) {
+    console.error(
+      'Loki is already running on this computer as loki-agent. This window will not start a second agent. Use the screen helper for Control.',
+    )
+  } else {
+    startPoller()
+  }
   // Typed-prompt capture: ensure the Claude UserPromptSubmit hook is installed
   // so prompts typed directly into a Claude tab (not dispatched through the
   // platform) still appear in Activity. Idempotent; no-op until a token exists.
@@ -1208,7 +1260,7 @@ app.whenReady().then(async () => {
   // poller (commands cloud → local) but no pusher (state local → cloud),
   // so /control showed "Local daemon offline" even when dispatch was
   // working. See pusher.ts for the why.
-  startPusher()
+  if (!otherAgentRunning()) startPusher()
   startPromptReporter()
   // Work of guests the owner let in, sealed off from this computer's files.
   startGuestWork(() => powerMonitor.getSystemIdleTime())
@@ -1229,13 +1281,15 @@ app.whenReady().then(async () => {
   // together are what make "Loki Desktop online" reliable across sleep cycles.
   powerMonitor.on('resume', () => {
     console.log('[desktop] system resumed — forcing poller + bridge reconnect')
-    restartPoller()
-    restartPusher()
-    restartCalendarDrain()
+    if (!otherAgentRunning()) {
+      restartPoller()
+      restartPusher()
+      restartCalendarDrain()
+    }
   })
   powerMonitor.on('unlock-screen', () => {
     console.log('[desktop] screen unlocked — refreshing poller + bridge')
-    restartPoller()
+    if (!otherAgentRunning()) restartPoller()
   })
 
   // Updates (app-update.ts). Not in development, where there is nothing to replace.
@@ -1327,14 +1381,68 @@ function createTray() {
       { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
       { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
       { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
+      {
+        label: machineKey() ? 'Re-pair this computer' : 'Connect this computer',
+        click: () => {
+          void (async () => {
+            const paired = Boolean(machineKey())
+            const { machineId } = await import('./machine-id')
+            const profile = await machineProfile().catch(() => undefined)
+            const answer = await connectInBrowser({
+              base: WEB_SHELL_URL,
+              name: friendlyName(profile) ?? hostname(),
+              ...(paired ? { replaceMachineId: machineId() } : {}),
+              open: (url) => shell.openExternal(url),
+            })
+            if (!answer.ok) {
+              const { dialog } = await import('electron')
+              await dialog.showMessageBox({
+                type: 'info',
+                message: paired ? 'This computer was not paired again.' : 'This computer was not connected.',
+                detail: answer.error === 'again' ? 'The earlier ask was replaced. Try again.' : 'Nothing was changed. Open Loki and try again.',
+              })
+              return
+            }
+            const saved = saveToken(answer.token)
+            if (!saved.ok) {
+              const { dialog } = await import('electron')
+              await dialog.showMessageBox({
+                type: 'info',
+                message: paired ? 'This computer was not paired again.' : 'This computer was not connected.',
+                detail: 'The new sign-in could not be kept. Check the disk and try again.',
+              })
+              return
+            }
+            const { rememberPairedIdentity } = await import('./machine-id')
+            rememberPairedIdentity(answer.machineId, answer.machineKey)
+            startWithToken()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
+        },
+      },
       { type: 'separator' },
       {
         label: 'Show this screen in Loki',
         type: 'checkbox',
         checked: share.show,
         click: (item) => {
-          writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
-          tray?.setContextMenu(buildTrayMenu())
+          void (async () => {
+            if (item.checked) {
+              const { grantStandingAccess } = await import('./remote-grant')
+              const allowed = await grantStandingAccess('view')
+              if (!allowed) {
+                item.checked = false
+                tray?.setContextMenu(buildTrayMenu())
+                return
+              }
+            } else {
+              const { revokePortalGrant } = await import('./remote-grant')
+              revokePortalGrant()
+            }
+            writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
+            if (!item.checked) void stopRemoteHostAndTell()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
         },
       },
       {
@@ -1343,7 +1451,38 @@ function createTray() {
         checked: share.control,
         enabled: share.show,
         click: (item) => {
-          writeScreenShareSettings({ show: share.show, control: item.checked })
+          void (async () => {
+            if (item.checked) {
+              const { grantStandingAccess } = await import('./remote-grant')
+              const allowed = await grantStandingAccess('control')
+              if (!allowed) {
+                item.checked = false
+                tray?.setContextMenu(buildTrayMenu())
+                return
+              }
+            }
+            writeScreenShareSettings({ show: share.show, control: item.checked })
+            tray?.setContextMenu(buildTrayMenu())
+          })()
+        },
+      },
+      {
+        label: 'Stop sharing this screen',
+        click: () => {
+          void (async () => {
+            const { revokePortalGrant } = await import('./remote-grant')
+            revokePortalGrant()
+            writeScreenShareSettings({ show: false, control: false })
+            await stopRemoteHostAndTell()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
+        },
+      },
+      {
+        label: 'Someone is using this computer — Stop',
+        visible: remoteSessionVisible(),
+        click: () => {
+          void stopRemoteHostAndTell()
           tray?.setContextMenu(buildTrayMenu())
         },
       },
@@ -1366,6 +1505,7 @@ function createTray() {
   }
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
   tray.setContextMenu(buildTrayMenu())
+  onRemoteHostChange(() => tray?.setContextMenu(buildTrayMenu()))
   tray.on('click', () => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
     else showMainWindow()

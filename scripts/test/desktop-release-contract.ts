@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+const fsRead = async (file: string) => readFileSync(file, "utf8");
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,6 +73,35 @@ async function main() {
     for (const [filename, body] of files) writeFileSync(join(scratch, filename), body);
     await run(process.execPath, [command, "verify", "all", released, scratch]);
     await run(process.execPath, [command, "live", "all", released, origin]);
+    const oldVersion = await run(process.execPath, [command, "version", "all", released]);
+    assert.equal(oldVersion.stdout.trim(), "0.8.84");
+    const renamed = join(scratch, "renamed.json");
+    writeFileSync(
+      renamed,
+      JSON.stringify({
+        ...JSON.parse(await fsRead(released)),
+        tag_name: "loki-desktop-v0.8.84",
+      }),
+    );
+    const newVersion = await run(process.execPath, [command, "version", "all", renamed]);
+    assert.equal(newVersion.stdout.trim(), "0.8.84");
+    await run(process.execPath, [command, "verify", "all", renamed, scratch]);
+
+    // A release without any macOS build publishes Linux and Windows only.
+    const mac = artifacts.mac;
+    const macNames = [mac.primary, ...mac.secondary, ...mac.blockmaps, mac.manifest];
+    const savedMac = macNames.map((name) => [name, files.get(name)!] as const);
+    for (const name of macNames) files.delete(name);
+    const partial = release();
+    await run(process.execPath, [command, "verify", "available", partial, scratch]);
+    await run(process.execPath, [command, "live", "available", partial, origin]);
+    await assert.rejects(run(process.execPath, [command, "verify", "all", partial, scratch]));
+    files.set(savedMac[0][0], savedMac[0][1]);
+    await assert.rejects(
+      run(process.execPath, [command, "verify", "available", release(), scratch]),
+    );
+    for (const [name, body] of savedMac) files.set(name, body);
+    release();
     files.delete(artifacts.win.primary);
     await assert.rejects(
       run(process.execPath, [command, "live", "all", released, origin]),

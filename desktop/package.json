@@ -1,7 +1,7 @@
 {
-  "name": "fleet-runner",
+  "name": "loki-desktop",
   "desktopName": "loki-desktop.desktop",
-  "version": "0.8.109",
+  "version": "0.8.110",
   "description": "Loki Desktop \u2014 the Loki desktop agent runtime: owns the agent terminals on this computer for projects set to run here.",
   "main": "./out/main/index.js",
   "author": {
@@ -78,6 +78,16 @@
       ],
       "category": "Development",
       "executableArgs": []
+    },
+    "deb": {
+      "fpm": [
+        "--replaces",
+        "fleet-runner",
+        "--conflicts",
+        "fleet-runner",
+        "--provides",
+        "fleet-runner"
+      ]
     },
     "afterPack": "./scripts/afterPack.cjs",
     "publish": {

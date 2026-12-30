@@ -5,7 +5,7 @@ import { startPairing } from "@/db/queries/machine-pairings";
 import { appUrl } from "@/lib/email";
 import { PAIRING_MS, PAIRING_POLL_SECONDS, pairingName } from "@/lib/machines/pairing";
 
-const Body = z.object({ name: z.string().max(200) });
+const Body = z.object({ name: z.string().max(200), pair: z.boolean().optional() });
 
 /**
  * A machine asks to be added and gets a code to show. Public: it has no
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     return jsonError("Too many codes were asked for. Wait ten minutes and try again.", 429);
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
-  const { code, secret } = await startPairing(pairingName(body.name));
+  const { code, secret } = await startPairing(pairingName(body.name), body.pair === true);
   return NextResponse.json(
     {
       code,

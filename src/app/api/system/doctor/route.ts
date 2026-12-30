@@ -33,7 +33,9 @@ async function shell(command: string, timeout = 5000): Promise<string> {
 }
 
 function readTokenFile(): string {
-  const path = `${homedir()}/.config/loki/fleet-runner-token`;
+  const next = `${homedir()}/.config/loki/loki-desktop-token`;
+  const earlier = `${homedir()}/.config/loki/fleet-runner-token`;
+  const path = existsSync(/*turbopackIgnore: true*/ next) ? next : earlier;
   if (!existsSync(/*turbopackIgnore: true*/ path)) return "";
   return readFileSync(/*turbopackIgnore: true*/ path, "utf8").trim();
 }
@@ -220,8 +222,8 @@ async function checkRunnerTokens(userId: string): Promise<DoctorCheck[]> {
       "Runner env token",
       token && envToken === token ? "pass" : "warn",
       token && envToken === token
-        ? "daemon.env matches fleet-runner-token."
-        : "daemon.env and fleet-runner-token differ.",
+        ? "daemon.env matches the Loki Desktop token."
+        : "daemon.env and the Loki Desktop token differ.",
     ),
   );
 
@@ -251,7 +253,7 @@ async function checkRunnerTokens(userId: string): Promise<DoctorCheck[]> {
       );
     }
   } else {
-    out.push(check("token-cloud", "Loki Cloud token", "fail", "No fleet-runner-token file found."));
+    out.push(check("token-cloud", "Loki Cloud token", "fail", "No Loki Desktop token file found."));
   }
   return out;
 }

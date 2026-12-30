@@ -15,9 +15,11 @@ type PlatformId = DesktopDownloadPlatform["id"];
 export function DesktopDownload({
   start,
   version,
+  macAvailable,
 }: {
   start: { label: string; href: string };
   version: string | null;
+  macAvailable: boolean;
 }) {
   const detected = useClientPlatform();
   const [selectedPlatformId, setSelectedPlatformId] = useState<PlatformId | null>(null);
@@ -79,7 +81,13 @@ export function DesktopDownload({
                   className="ui-dl-system"
                 >
                   <strong>{p.label}</strong>
-                  <span>{p.status === "ready" ? p.primary.note : "Not published yet"}</span>
+                  <span>
+                    {p.id === "mac" && !macAvailable
+                      ? "Not published for this version"
+                      : p.status === "ready"
+                        ? p.primary.note
+                        : "Not published yet"}
+                  </span>
                 </button>
               ))}
             </div>
@@ -92,6 +100,18 @@ export function DesktopDownload({
                   <ComingSoonPanel platform={active} />
                 )}
               </details>
+            ) : active.id === "mac" && !macAvailable ? (
+              <div className="ui-public-download-panel">
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <p className="ui-public-download-lede">
+                    {version ? "Loki Desktop " + version : "This version"} is not published for
+                    macOS. You can use Loki on the web now.
+                  </p>
+                  <Link href="/" className="ui-public-download-cta">
+                    Use Loki on the web
+                  </Link>
+                </div>
+              </div>
             ) : active.status === "ready" ? (
               <ReadyPlatformPanel platform={active} />
             ) : (

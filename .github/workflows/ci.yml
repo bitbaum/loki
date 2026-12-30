@@ -296,7 +296,15 @@ jobs:
           UNIT_SHARD: ${{ matrix.shard }}
           # A dedicated 4-vCPU machine (see the check job).
           TEST_UNIT_PARALLEL: "4"
+          WALK_DIR: .tmp/remote-viewer
         run: pnpm run test:unit
+      - name: Remote viewer screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remote-viewer-shard-${{ strategy.job-index }}
+          path: .tmp/remote-viewer
+          if-no-files-found: ignore
 
   # ── The page-size ratchet, before the merge ────────────────────────────────
   # Deploy runs this same check after its build, which is one merge too late: a
@@ -484,11 +492,48 @@ jobs:
   # started explicitly, with `--ref` on the tag so the `mirror` job's
   # `startsWith(github.ref, 'refs/tags/fleet-runner-v')` guard still holds.
   # ---------------------------------------------------------------------------
+  # A squash merge does not rebuild the desktop app. If GitHub already has a
+  # newer stable release than loki.orangecat.ch, serve that release.
+  serve-desktop:
+    needs: [tree, check, unit]
+    # On main, check and unit are the gate. budget runs only on a pull request.
+    # A tree that the pull request already checked skips check and unit; that
+    # skip is the earlier green result, not a pass around a failure.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (needs.tree.outputs.checked == 'true' || needs.check.result == 'success') && (needs.unit.result == 'success' || needs.unit.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: loki-desktop-public-downloads
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: SSH setup
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+      - name: Serve the newest published desktop release when Loki is behind
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          LOKI_HOST: ubuntu@${{ vars.HETZNER_IP }}
+        run: bash scripts/reconcile-desktop-downloads.sh
+
   release-desktop:
     needs: check
     # Only an explicit dispatch on main cuts a release. A merge that happens
     # to touch desktop/ does not mint a tag or start the three-OS build.
-    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -505,10 +550,11 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./desktop/package.json').version")"
-          tag="fleet-runner-v${version}"
+          tag="loki-desktop-v${version}"
+          old="fleet-runner-v${version}"
 
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            echo "${tag} already exists — nothing to release."
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null || git rev-parse -q --verify "refs/tags/${old}" >/dev/null; then
+            echo "${tag} or ${old} already exists — nothing to release."
             exit 0
           fi
 

@@ -1,5 +1,6 @@
-import { BrowserWindow, screen, shell } from 'electron'
+import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'path'
+import { attachContextMenu } from './context-menu'
 import {
   isOpenableUrl,
   MIN_WINDOW_WIDTH,
@@ -83,6 +84,7 @@ export function openWorkbenchWindow(opts: {
   win.on('closed', () => {
     if (open.get(key) === win) open.delete(key)
   })
+  attachContextMenu(win.webContents, { devTools: !app.isPackaged })
   // The same rule as the main window: a page may not grow more windows of
   // its own here; a link to elsewhere opens in the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {

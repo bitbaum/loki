@@ -41,7 +41,7 @@ const snapshot = (over: Partial<StatusSnapshot> = {}): StatusSnapshot => ({
   );
   assert.equal(m.on, true);
   assert.equal(m.takesWork, false, "its channel is down: on, and not taking new work");
-  assert.equal(machineLine(m), "Reporting, not connected");
+  assert.equal(machineLine(m), "This computer is reporting, but Loki cannot send it work.");
   assert.equal(machineMenuLine(m).split(" · ")[0], "not connected");
   // It is a finding, with what it means and what to do (11 Dec 2026: a
   // laptop reported for hours while everything typed to it was dropped).

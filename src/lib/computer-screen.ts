@@ -8,12 +8,9 @@
  * already shows its own browser live (Terminal → Browser, docs/architecture/
  * screen.md). This is the same picture for the computer's whole screen.
  *
- * How it flows:
- *   viewer opens /api/screen/live ─▶ first viewer queues `screen_start`
- *   Loki Desktop (desktop) ─ captures the screen ~2×/s ─▶ /api/screen/frame
- *   /api/screen/live ◀─ frames fan out to every viewer (SSE)
- *   a tap or key ─▶ /api/screen/input ─▶ `screen_input` ─▶ runner presses it
- *   last viewer leaves ─▶ `screen_stop`
+ * Watching and control now use the live session in lib/remote-session.
+ * The JPEG routes are gone. This file still holds the input shapes the
+ * desktop runner parses.
  *
  * Consent lives on the computer, never on the phone: the runner captures
  * nothing until the person at the computer turns "Show this screen in Loki"
@@ -31,10 +28,6 @@ export const SCREEN_FPS = 2;
 export const SCREEN_MAX_SIDE = 1440;
 /** JPEG quality, 0–100. */
 export const SCREEN_JPEG_QUALITY = 60;
-/** A frame's base64 may be at most this long (the route refuses longer). */
-export const SCREEN_FRAME_MAX_CHARS = 1_500_000;
-/** A remembered frame older than this is not shown as the screen. */
-export const SCREEN_FRAME_MAX_AGE_MS = 60_000;
 /** Text typed in one input, at most. */
 export const SCREEN_TEXT_MAX = 500;
 

@@ -1,0 +1,209 @@
+# Remote view and control of a machine
+
+created_date: 2026-12-29
+last_modified_date: 2026-12-30
+last_modified_summary: A missing canShareScreen is inferred for Loki Desktop 0.8.109 or newer with a graphical session, so a machine that can host today keeps View.
+
+This note is the design #2030 implements. The Linux install and Nix package are #2031.
+
+## Pairing
+
+A machine key is minted only after a signed-in person approves it in the Loki
+web app, and only when the client asks to pair.
+
+1. The machine calls `POST /api/agent/pair` and says it wants to pair. It
+   receives a short code and a secret. The code lasts 10 minutes (`PAIRING_MS`).
+   The machine shows the code on its own screen.
+2. The person opens the approval screen while signed in as a person. The
+   screen shows the machine name and when it asked. The person types the code
+   and says yes. `POST /api/agent-tokens/pair` uses `getPersonSessionUserId`,
+   the same person-only check as `agent-tokens/desktop/route.ts`. A `ck_*`
+   token, and a browser session opened with one, are refused. Twenty tries in
+   ten minutes are allowed; further tries wait.
+3. The machine calls `POST /api/agent/pair/claim` with its secret, once. The
+   server issues the machine id and the key only because that client asked to
+   pair. The machine stores the id in `~/.loki/machine-id` and the key in
+   `~/.loki/machine-key`, both mode 0600. The server stores only a sha256 of
+   the key.
+
+Older clients share that claim route (`packages/agent/bin/loki-agent.js`
+around line 111). They call claim without asking to pair. The claim still
+returns the token those clients already expect. It does not issue a machine
+key and does not create a machine row. A key and a machine row are issued
+only when the client explicitly asked for pairing.
+
+An account token alone cannot mint a machine key. Auto-mint issues a `ck_*`
+token and nothing else. A machine id the client invents is refused for host
+actions: the server issued the id with the key, and a host request names that
+id together with the key and the token issued at pairing. That token may host.
+A different `ck_*` token of the same account may not.
+
+Re-pairing lets the person replace the existing machine and keep its id,
+name, shares and listings. The approval screen offers the machines already on
+the account. If the person picks one, the new key and token attach to that
+row. The old key is revoked, and the away settings on that machine are reset
+to off. Work, shares and listings tied to that id stay on it. If the person
+does not pick one, the server issues a new id. Pairing is started again from
+Loki Desktop, or from the machine page in Compute, which tells the person to
+open Loki Desktop on that computer and show a new code.
+
+A claim that the client never collects expires with the code and leaves no
+machine row. A collected pairing that asked to pair creates or updates one
+row.
+
+The key is rotated by pairing again. It is revoked when the person removes
+the machine, signs out that computer, or revokes the token issued with the
+key. After revocation the old key cannot host, and a live session ends.
+
+## Consent
+
+Viewing and control are asked of the person at the computer at the moment of
+use, unless that machine allows the same thing while the person is away.
+
+- Loki Desktop shows the dialogs. Deny is the default. A dialog left
+  unanswered for two minutes counts as Deny.
+- A yes to see the screen does not allow the keyboard or mouse.
+- Control is a second yes, for that session only. A platform that cannot
+  send input does not ask for control.
+- Both answers live in memory for that session. They are never written to
+  `~/.loki/screen-share.json` or any other file.
+- After the dialogs, the host asks the server again that the session is still
+  open, still for this machine, and still the same permission.
+- Consent is Loki's own card, on top, with a countdown from `REMOTE_CONSENT_TIMEOUT_MS`. The host reports timed-out, declined, cannot-capture, locked and offline as separate results. After Allow, the picture has `REMOTE_CONNECT_TIMEOUT_MS` to start. A track with no frame is not treated as a picture.
+- Turning on “Show this screen in Loki” asks the desktop once, while the person is at the computer. View uses the screen-cast portal. Control uses the remote-desktop portal. The restore token is stored in `~/.loki` with mode 0600. KDE also records the grant for the app id `loki-desktop` after that yes. “Stop sharing this screen” in the tray, and the same action on the machine page, delete the token.
+- A banner stays visible for the whole session, with Stop. Compute's View button creates the session. A stopped or unknown session shows that it ended.
+- The agent advertises `canShareScreen`. From 0.8.111, Loki Desktop sends it as true only when a portal or X11 capture path is available. When the field is missing, Loki Desktop 0.8.109 or newer with a graphical session still counts as capable. The headless agent, and an older Desktop, do not. An online machine that cannot share is not called offline. View and Control stay disabled, with the reason. On Tlonix that reason is to turn on screen sharing in Tlonix settings (`tlonix.loki.screenHelper` once it ships) and to update with `tlonix update`. A headless agent is called the Loki agent, not Loki Desktop.
+
+Watching a computer while the person is away stays. It is allowed only for a
+machine the person has paired. Turning on "allow viewing while I'm away"
+needs both a local dialog on that paired machine and a fresh authentication
+recorded on the server for that session. Only a real interactive sign-in
+stamps it: credentials, OAuth, a magic link, an email code, or a passkey,
+completed in that request. A desktop-window handoff does not stamp. Setting
+a first password, linking an OAuth provider, adding a passkey, and changing
+the email need a stamp that is already fresh, and none of them writes a new
+stamp. A handoff session is new, so AccountKit's session age would call it
+fresh; the stamp is what those actions check. A password check on the same
+session stamps it again, and that check uses AccountKit's own verifier, so an old password
+fails after a reset. A person with no password signs in again, or uses a
+passkey if they have one. Sign-out clears the stamp on the server. A time
+sent by the browser is ignored. This holds for an Auth.js session and for an
+AccountKit session. A single web session alone can never turn it on. The machine
+shows a visible indicator for the whole unattended view. The server writes an
+audit record when that view opens and when it ends. The person can turn the
+setting off, and turning it off ends an unattended view at once.
+
+Unattended control stays off unless it is turned on separately, the same way:
+a local dialog on that paired machine and a fresh sign-in in the web app. A
+single web session alone can never turn it on. That setting has its own
+indicator, its own audit record, and the same revocation. Viewing while away
+does not turn control on.
+
+The consenting process is Loki Desktop in the graphical session, outside any
+sandboxed agent. Sandboxed work cannot answer the dialog. In-memory consent
+is enough only while that process is the one that shows the dialog. A file
+under `~/.loki` is not a consent record, because sandboxed work can write it.
+The away settings live on the server, on the paired machine's row, and only
+the signed-in person can ask to change them. The machine's yes is what turns
+a setting on.
+
+## Legacy screen path
+
+The old JPEG path is replaced by the new path. Watching while away stays.
+
+The JPEG routes `/api/screen/live`, `/api/screen/frame` and `/api/screen/input`
+are removed. `screen_start`, `screen_stop` and `screen_input` are refused.
+Watching while away uses the live session, the away setting, the banner, the
+45 second expiry and the audit record. Turning the setting off stops that
+session at once. `ScreenPane` points at Control.
+
+## Who may open a live session
+
+Only the signed-in owner, as a person (`getPersonSessionUserId`), may open a
+live session. A cookie session opened with an agent token is refused. The
+host presents the machine key and the token issued with that key. Another
+token of the same account cannot take the machine.
+
+The host takes the permission from the server. In view mode the host opens
+no input data channel at all. A browser share stays view-only. Signal types
+are limited by role. At most 8 live sessions exist for one account. A
+`remote_start` older than two minutes is refused, and remote commands are not
+retried.
+
+Control does not ask for the shell PIN. The person at the computer has
+already said yes in the dialog, or has turned on control while away for that
+machine, and the indicator stays visible. The shell PIN stays the gate for a
+plain shell.
+
+## Expiry and revocation
+
+A session ends when the viewer leaves, the peer disconnects, the signal
+drops, no viewer heartbeat arrives for 45 seconds, or two hours have passed.
+If the host cannot reach the server, it stops capture after 45 seconds
+without a successful heartbeat. A refused heartbeat stops it at once.
+
+Sign-out, token revocation, removing the machine, and turning off the away
+setting for that permission end a live session on that machine. The server
+refuses further signals, and the host stops when its next heartbeat is
+refused or cannot be sent.
+
+## Logs
+
+Logs and error messages contain no frames, typed input, keys, pairing codes,
+machine keys or tokens. Opening a session writes an audit record: who opened
+which machine, when, and with which permission. An unattended view or an
+unattended control writes the same kind of record, including that the person
+was away. The record does not include screen content.
+
+## Tlonix
+
+This pull request does not make Tlonix a remote-control host. Tlonix keeps
+`tlonix.loki` and the agent it already runs. Control on a Tlonix laptop waits
+for a later change in `bitbaum/tlonix`: `tlonix-loki.sh` around line 77 must
+keep the server-issued machine id and key, the agent pin must move to a
+release that can host, and consent must be shown by a process outside
+`safety-start`. Until that change, a Tlonix machine can stay on the account
+and cannot open a live session.
+
+## Laptop test plan
+
+One laptop test script, added with the implementation, runs the walk. It refuses to
+start unless `HOME` is the throwaway directory it created and `LOKI_WEB_URL`
+is `http://127.0.0.1` or `http://localhost`. It starts from `env -i` and
+passes only the display variables, the throwaway home, and the test database
+URL. It overrides `DATABASE_POOL_URL` as well as `DATABASE_URL`. It does not
+read the checkout `.env`.
+
+The script:
+
+1. Records `git rev-parse HEAD` and checks out that commit in a fresh
+   directory.
+2. Quits a running `loki-desktop` of this user, because a second start can
+   stop the installed app even with another home.
+3. Checks for Node, pnpm, python3, gcc, make, openssl, pg_config, and Postgres with pgvector, and names anything missing. On NixOS or Tlonix it offers to run inside `nix shell --impure --expr` with `postgresql_17.withPackages` and pgvector, plus `pg_config`, `nodejs_22`, `pnpm`, `python3`, `openssl`, `gcc` and `gnumake`. It starts its own Postgres in the throwaway home, on a port other than 5432, creates `loki_remote_test`, creates the pgvector extension, and applies this commit's schema. The database URL names the current user. It does not use the system Postgres.
+4. Sets a local `AUTH_SECRET`, `AUTH_TRUST_HOST`, `AUTH_RUNTIME=accountkit`, and seeds a test person with an email and password. pnpm uses a store under the real home's `~/.local/state`.
+5. Builds the Nix desktop package when Nix is there, so Wayland control has PyGObject and xdotool, and skips the desktop npm install. Otherwise it builds the Electron app and refuses to start without those programs. Then it builds with `CI=1` and starts `.next/standalone/server.js` bound to `127.0.0.1:3010`, after copying static files and `public`. The server is ready when `/api/health` answers as Loki, including the local 503 that a production start returns when mail or the public URL is unset. `LOKI_WALK_DEVTOOLS=1` opens the desktop debugger on `127.0.0.1:9229` only.
+6. Starts the built desktop against that URL, with the throwaway home.
+7. Uses a separate browser profile for the approval page.
+
+Each desktop preload is one CommonJS file, `index.js`, `remote.js` and `remote-banner.js`, with no import or export, requiring only `electron`, and with no shared chunk. The preload build marks `electron` external, because `externalizeDepsPlugin` alone left a shared `chunks/electron-*.mjs`. `scripts/check-desktop.sh` fails if that is not true, and opens a sandboxed window to check that `window.lokiDesktop` is an object. Inside Loki Desktop, Terminal, Compute and the tray offer Connect this computer when this install is not paired, and they do not offer Get Loki Desktop. A different HOME does not count as the `loki-agent` service.
+
+The walk then checks: the desktop shows a pairing code; a person approves it;
+viewing asks on the laptop; control asks separately; the banner stays
+visible; Stop ends the session; a refused control leaves watching on; a
+`ck_*` token cannot open or host; an idle session expires; revoking the token
+ends the session; an older client that claims without asking to pair gets no
+key and no machine row; turning on viewing while away needs the local dialog
+and a fresh sign-in, and a web session alone leaves it off; the same is true
+for control while away; the indicator shows; turning the setting off stops
+the view; re-pairing a chosen machine keeps its id, name, shares and
+listings, revokes the old key, and resets the away settings; a view session
+opens no input channel.
+
+## Rollback
+
+The same script stops the desktop and the test server first, restores the
+previous `HOME`, stops the throwaway Postgres, removes the throwaway home
+only when its name starts with `/tmp/loki-remote-home.`, and removes
+`/tmp/fc-cmd-*` files created by the test. The real home, the system
+Postgres, the installed Loki Desktop, and any production token stay unchanged.

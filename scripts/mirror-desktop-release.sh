@@ -71,9 +71,11 @@ else
 fi
 
 SRC_REPO="bitbaum/loki"
-SRC_TAG="fleet-runner-v${VERSION}"   # git tag the workflow ran against
+# New releases are tagged loki-desktop-v<version>. The earlier fleet-runner-v
+# tag is still accepted while a transition release is built from it.
+SRC_TAG="${DESKTOP_RELEASE_TAG:-loki-desktop-v${VERSION}}"
 DST_REPO="bitbaum/loki-releases"
-DST_TAG="fleet-runner-v${VERSION}"
+DST_TAG="$SRC_TAG"
 
 # Resolve the workflow run that built this tag if the caller didn't pass one.
 # We want the latest successful run on the fleet-runner-v<version> ref.
@@ -114,6 +116,36 @@ find "$STAGE_DIR" -type f \
   \( -name 'Loki-Desktop-*' -o -name 'latest*.yml' \) \
   -exec cp -n {} "$FLAT_DIR/" \;
 
+# Linux and Windows are required. macOS is optional because GitHub can fail
+# to provide a macOS runner.
+JOBS="$(GH_TOKEN="${SRC_TOKEN:-${GH_TOKEN:-}}" gh api "repos/$SRC_REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+  --jq '.jobs[] | [.name, .conclusion] | @tsv')"
+built() {
+  printf '%s\n' "$JOBS" | awk -F'\t' -v n="Build ($1)" '
+    $1 == n && $2 == "success" { ok=1 }
+    END { exit !ok }'
+}
+for os in ubuntu-24.04 windows-2022; do
+  built "$os" || { echo "error: Build ($os) did not succeed in run $RUN_ID" >&2; exit 1; }
+done
+
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+REQUIRED=(linux win)
+MAC_NOTE='- **macOS**: not published in this release.'
+if built macos-latest; then
+  REQUIRED+=(mac)
+  MAC_NOTE='- **macOS (Apple Silicon)**: `Loki-Desktop-mac-arm64.dmg`'
+else
+  echo "::warning::macOS was not built in run $RUN_ID; publishing Linux and Windows only."
+  find "$FLAT_DIR" -maxdepth 1 -type f \( -name 'Loki-Desktop-mac-*' -o -name 'latest-mac.yml' \) -delete
+fi
+for p in "${REQUIRED[@]}"; do
+  list="$(node "$HERE/scripts/desktop-release-assets.mjs" files "$p")"
+  while IFS= read -r f; do
+    [ -s "$FLAT_DIR/$f" ] || { echo "error: missing or empty $p release file $f" >&2; exit 1; }
+  done <<< "$list"
+done
+
 ASSET_COUNT=$(find "$FLAT_DIR" -maxdepth 1 -type f | wc -l)
 if [[ "$ASSET_COUNT" -lt 5 ]]; then
   echo "error: expected at least 5 assets after flattening, got $ASSET_COUNT" >&2
@@ -131,7 +163,7 @@ Auto-mirrored from $SRC_REPO build pipeline (workflow run $RUN_ID).
 
 ### Downloads
 - **Linux**: \`Loki-Desktop-linux-x86_64.AppImage\` or \`Loki-Desktop-linux-amd64.deb\`
-- **macOS (Apple Silicon)**: \`Loki-Desktop-mac-arm64.dmg\`
+$MAC_NOTE
 - **Windows (x64)**: \`Loki-Desktop-win-x64.exe\`
 
 Marketing URLs use \`/releases/latest/download/...\` and resolve to this release automatically. From Loki Desktop v0.3.0 onward, the desktop app checks this release on launch and auto-applies updates.

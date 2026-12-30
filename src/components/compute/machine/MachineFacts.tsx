@@ -56,8 +56,14 @@ export function MachineSeen({ machine }: { machine: MachineCard }) {
   const facts: Fact[] = [];
   if (desktop)
     facts.push({
-      label: C.desktop,
-      value: `${desktop.version}, ${desktop.behind ? C.behind(desktop.latest) : C.latest}`,
+      label:
+        osName && /^tlonix\b/i.test(osName.trim()) && machine.screen?.canShareScreen !== true
+          ? "Loki agent"
+          : C.desktop,
+      value:
+        osName && /^tlonix\b/i.test(osName.trim()) && desktop.behind
+          ? `${desktop.version}, update with tlonix update`
+          : `${desktop.version}, ${desktop.behind ? C.behind(desktop.latest) : C.latest}`,
     });
   else if (look !== "cloud")
     facts.push({

@@ -23,11 +23,18 @@ const state = {
 
 const noop = (...names: string[]) => names.map((n) => `export async function ${n}() {}`).join("\n");
 const mocks: Record<string, string> = {
-  "@/lib/session": "export async function getApiUserId() { return 'u1'; }",
+  "@/lib/session": `
+    export async function getApiUserId() { return 'u1'; }
+    export async function getPersonSessionUserId() { return 'u1'; }
+    export async function resolveSessionCaller() { return { viaToken: false }; }`,
   "@/db/queries/runtime-snapshots": `
     export async function upsertRuntimeSnapshotIfNewer(input) { state.snapshots.push(input); }
     export async function getRuntimeSnapshot() { return null; }`,
-  "@/db/queries/machines": "export async function seeMachine(i) { state.seen.push(i); }",
+  "@/db/queries/machines": `
+    export async function seeMachine(i) { state.seen.push(i); }
+    export async function machineNeedsHostKey() { return false; }
+    export async function machineHostKeyMatches() { return false; }
+    export async function getOwnMachine() { return null; }`,
   "@/db/queries/pending-commands":
     "export async function countQueuedForMachine(i) { state.counted.push(i); return 3; }",
   "@/db/queries/control-audit-events": noop("recordLevelChanges"),

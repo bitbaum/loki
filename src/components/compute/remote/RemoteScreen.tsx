@@ -1,0 +1,312 @@
+"use client";
+
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  formatCountdown,
+  REMOTE_CONNECT_TIMEOUT_MS,
+  REMOTE_CONSENT_TIMEOUT_MS,
+  type RemoteOutcome,
+  type RemotePermission,
+} from "@/lib/remote-session";
+
+export type RemoteScreenState =
+  | "waiting"
+  | "connecting"
+  | "waiting-host"
+  | "reconnecting"
+  | "no-picture"
+  | "ice-failed"
+  | "view"
+  | "control"
+  | "away"
+  | RemoteOutcome;
+
+const consentMinutes = REMOTE_CONSENT_TIMEOUT_MS / 60_000;
+const connectSeconds = REMOTE_CONNECT_TIMEOUT_MS / 1000;
+
+export function captureFixes(machineName: string): { id: string; text: string }[] {
+  return [
+    {
+      id: "linux",
+      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. When ${machineName} asks to share its screen, pick the screen and choose Share.`,
+    },
+    {
+      id: "mac",
+      text: `macOS: on ${machineName}, open System Settings → Privacy & Security → Screen & System Audio Recording, turn on Loki Desktop, then quit and reopen Loki Desktop.`,
+    },
+    {
+      id: "windows",
+      text: `Windows: no permission is needed. Restart Loki Desktop on ${machineName}, then choose Try again.`,
+    },
+  ];
+}
+
+export function hostOsId(platform: string): "linux" | "mac" | "windows" {
+  if (/mac/i.test(platform)) return "mac";
+  if (/win/i.test(platform)) return "windows";
+  return "linux";
+}
+
+export function RemoteScreen({
+  state,
+  machineName,
+  lastSeen,
+  countdownMs,
+  hostOs,
+  hostNote,
+  onCancel,
+  onStop,
+  onAgain,
+  onMode,
+  video,
+  selfView = false,
+}: {
+  state: RemoteScreenState;
+  machineName: string;
+  lastSeen?: string | null;
+  countdownMs?: number;
+  hostOs?: string;
+  hostNote?: string | null;
+  onCancel?: () => void;
+  onStop?: () => void;
+  onAgain?: () => void;
+  onMode?: (mode: RemotePermission) => void;
+  video?: ReactNode;
+  selfView?: boolean;
+}) {
+  const left = formatCountdown(countdownMs ?? 0);
+  if (
+    state === "waiting" ||
+    state === "connecting" ||
+    state === "waiting-host" ||
+    state === "reconnecting"
+  ) {
+    const waiting = state === "waiting" || state === "waiting-host";
+    const title =
+      state === "reconnecting"
+        ? `Connecting to ${machineName} again`
+        : state === "waiting-host"
+          ? `Waiting for someone at ${machineName}`
+          : waiting
+            ? `Waiting for ${machineName}`
+            : `Connecting to ${machineName}`;
+    const body =
+      state === "waiting-host"
+        ? `On ${machineName}, Loki is asking to share the screen. Nothing is shown until someone there allows it.`
+        : state === "reconnecting"
+          ? `The picture stopped. Loki is connecting to ${machineName} again.`
+          : waiting
+            ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
+            : `${machineName} is starting the live picture.`;
+    const step = state === "waiting-host" || waiting ? 1 : 0;
+    return (
+      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+        <h1 className="ui-page-title">{title}</h1>
+        <p className="text-text-secondary">{body}</p>
+        <p className="text-text-secondary" aria-label="Progress">
+          {["Sent", "Waiting", "Showing"].map((label, index) => (
+            <span key={label} className={index === step ? "text-text-primary" : undefined}>
+              {index > 0 ? " · " : ""}
+              {label}
+            </span>
+          ))}
+        </p>
+        <p className="tabular-nums text-text-primary" role="timer">
+          {waiting
+            ? `${left} left. If nobody answers, the request closes and nothing is shared.`
+            : `${Math.max(0, Math.ceil((countdownMs ?? 0) / 1000))} s left. If the picture hasn’t started by then, we’ll stop and tell you what to do.`}
+        </p>
+        <button type="button" className="ui-btn-secondary min-h-11 self-start" onClick={onCancel}>
+          Cancel
+        </button>
+      </main>
+    );
+  }
+
+  if (
+    state === "timed-out" ||
+    state === "declined" ||
+    state === "cannot-capture" ||
+    state === "connect-timeout" ||
+    state === "offline" ||
+    state === "cannot-host" ||
+    state === "needs-update" ||
+    state === "locked" ||
+    state === "no-picture" ||
+    state === "ice-failed" ||
+    state === "ended"
+  ) {
+    const fixes = captureFixes(machineName);
+    const first = hostOsId(
+      hostOs ?? (typeof navigator === "undefined" ? "linux" : navigator.platform),
+    );
+    const ordered = [
+      ...fixes.filter((f) => f.id === first),
+      ...fixes.filter((f) => f.id !== first),
+    ];
+    const copy = failureCopy(
+      state as RemoteOutcome | "no-picture" | "ice-failed",
+      machineName,
+      lastSeen,
+      hostNote,
+    );
+    return (
+      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+        <h1 className="ui-page-title">{copy.title}</h1>
+        <p className="text-text-secondary">{copy.body}</p>
+        {state === "cannot-capture" && (
+          <div className="flex flex-col gap-2">
+            <p className="text-text-secondary">{ordered[0]?.text}</p>
+            <details>
+              <summary className="min-h-11 cursor-pointer text-text-secondary">
+                Other systems
+              </summary>
+              <ul className="mt-2 flex flex-col gap-2 text-text-secondary">
+                {ordered.slice(1).map((fix) => (
+                  <li key={fix.id}>{fix.text}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {state !== "ended" && (
+            <button type="button" className="ui-btn-primary min-h-11" onClick={onAgain}>
+              {copy.action}
+            </button>
+          )}
+          <Link href="/compute" className="ui-btn-secondary min-h-11">
+            Back to Compute
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const controlling = state === "control";
+  const away = state === "away";
+  return (
+    <main className="ui-remote-stage ui-remote-screen flex flex-col">
+      <header className="flex flex-col gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            onClick={() => {
+              const stage = document.querySelector(".ui-remote-screen");
+              if (stage instanceof HTMLElement) void stage.requestFullscreen?.();
+            }}
+          >
+            Full screen
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-text-primary">{machineName}</p>
+          <p className="text-text-secondary">Live</p>
+          {controlling && <p className="ui-tag">You’re controlling {machineName}</p>}
+          <button type="button" className="ui-btn-secondary ml-auto min-h-11" onClick={onStop}>
+            Stop
+          </button>
+        </div>
+        <Segmented
+          label="How you use this computer"
+          value={controlling ? "control" : "view"}
+          onChange={(id) => onMode?.(id === "control" ? "control" : "view")}
+          options={[
+            { id: "view", label: "View only", disabled: away },
+            { id: "control", label: "Control", disabled: away || selfView },
+          ]}
+        />
+      </header>
+      {selfView && (
+        <p className="px-4 pb-3 text-text-secondary" role="status">
+          You’re looking at this computer’s own screen; control works from another device.
+        </p>
+      )}
+      {away && (
+        <p className="px-4 pb-3 text-text-secondary" role="status">
+          You’re away. Loki is working on {machineName}. Watching only; Control is off while you’re
+          away.
+        </p>
+      )}
+      <div
+        className={`min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
+      >
+        {video}
+      </div>
+    </main>
+  );
+}
+
+function failureCopy(
+  state: RemoteOutcome | "no-picture" | "ice-failed",
+  machineName: string,
+  lastSeen?: string | null,
+  hostNote?: string | null,
+): { title: string; body: string; action: string } {
+  if (state === "timed-out")
+    return {
+      title: `${machineName} didn’t answer in time`,
+      body: `The request closed after ${consentMinutes} minutes without an answer. Nothing was shared. Make sure ${machineName} is on and Loki Desktop is open there, then ask again.`,
+      action: "Ask again",
+    };
+  if (state === "declined")
+    return {
+      title: `Not now on ${machineName}`,
+      body: `The request was declined on ${machineName}. Nothing was shared. You can ask again when someone is at that computer.`,
+      action: "Ask again",
+    };
+  if (state === "cannot-capture")
+    return {
+      title: `${machineName} couldn’t share its screen`,
+      body: `The request was allowed, but ${machineName} couldn’t record its screen, so there is no picture to show.`,
+      action: "Try again",
+    };
+  if (state === "connect-timeout")
+    return {
+      title: `Couldn’t start the live picture from ${machineName}`,
+      body: `${machineName} answered, but the live picture didn’t start within ${connectSeconds} seconds. Check that both devices are online. If they are on different networks, try the same Wi‑Fi.`,
+      action: "Try again",
+    };
+  if (state === "locked")
+    return {
+      title: `${machineName} is locked`,
+      body: `${machineName} is locked or the disk is still locked, so the screen cannot be shown. Unlock it there, then try again.`,
+      action: "Try again",
+    };
+  if (state === "ice-failed")
+    return {
+      title: `Couldn’t connect to ${machineName} over this network`,
+      body: `Both computers need to reach each other directly, or Loki needs a relay. Nothing is being shown.`,
+      action: "Try again",
+    };
+  if (state === "no-picture")
+    return {
+      title: `No picture yet from ${machineName}`,
+      body: `${machineName} answered, but no picture arrived. Nothing is being shown. Try again, or check that Loki Desktop is open on that computer.`,
+      action: "Try again",
+    };
+  if (state === "cannot-host" || state === "needs-update")
+    return {
+      title: `${machineName} is on, but it cannot share its screen`,
+      body:
+        hostNote ??
+        `${machineName} is on. Its agent cannot share the screen. Update Loki Desktop on that computer, then try again.`,
+      action: "Try again",
+    };
+  if (state === "offline")
+    return {
+      title: `${machineName} is offline`,
+      body: lastSeen
+        ? `Loki last heard from ${machineName} ${lastSeen}. Turn it on, or wake it, and make sure it’s connected to the internet. Then try again.`
+        : `${machineName} is offline. Turn it on, or wake it, and make sure it’s connected to the internet. Then try again.`,
+      action: "Try again",
+    };
+  return {
+    title: "This session ended",
+    body: "Nothing is being shared. You can go back to Compute and start again.",
+    action: "Ask again",
+  };
+}

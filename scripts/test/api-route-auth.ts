@@ -73,6 +73,12 @@ const GUARDS = [
   // way to answer "who is calling" — each one wraps a mechanism already listed
   // above. They are here because the rule is that a route must NAME its
   // mechanism, and a route that delegates names the delegate.
+  "personActor", // → getPersonSessionUserId, src/lib/remote-auth.ts
+  "authorizeViewerForMachine", // → personActor + machine ownership
+  "authorizeViewerForSession", // → personActor + session owner
+  "authorizeDesktopHost", // → machine pairing key + account token, src/lib/remote-auth.ts
+  "authorizeDesktopMachine", // → machine pairing key + account token, src/lib/remote-auth.ts
+  "hostUserId", // → getApiUserId, the desktop runner token
   "requireShellAccess", // session + operator account + PIN unlock (src/lib/shell-access.ts)
   "loadShellCaller", // session + operator account, for the calls that must work while locked
   "entityAttrHandlers", // → requirePrivateApiAccess, in src/lib/api/entity-attrs.ts

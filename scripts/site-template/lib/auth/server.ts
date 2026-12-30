@@ -7,5 +7,6 @@ export const { GET, POST, getSession, requireUser, getAuth, authStatus } = creat
   getDatabase: getDb,
   isDatabaseConfigured,
   mail: authMail,
+  identify: "clear",
 });
 export type Auth = ReturnType<typeof getAuth>;

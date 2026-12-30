@@ -32,6 +32,10 @@ export function readPairingCode(typed: string): string | null {
 
 export const newPairingSecret = (): string => `pair_${randomBytes(32).toString("hex")}`;
 
+/** The key a paired machine keeps. Shown once, at the yes; only its hash is stored. */
+export const newMachineKey = (): string => `mk_${randomBytes(32).toString("hex")}`;
+export const MACHINE_KEY_RE = /^mk_[0-9a-f]{64}$/;
+
 /** Only hashes of the code and the secret are kept. */
 export const pairingHash = (value: string): string =>
   createHash("sha256").update(value).digest("hex");

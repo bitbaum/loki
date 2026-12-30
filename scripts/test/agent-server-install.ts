@@ -116,7 +116,7 @@ async function main() {
       child.on("close", (code) => done({ code, out }));
       child.stdin.end(fs.readFileSync(CLI));
     });
-  const tokenFile = path.join(home, ".config", "loki", "fleet-runner-token");
+  const tokenFile = path.join(home, ".config", "loki", "loki-desktop-token");
 
   try {
     const refused = await install("--token", "ck_bad", "--no-install");

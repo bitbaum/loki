@@ -1,0 +1,173 @@
+/**
+ * Drive startRemoteHost and Stop against a local Loki stand-in.
+ * Electron is a stand-in so the test can run without a display.
+ */
+import assert from "node:assert/strict";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const home = mkdtempSync(join(tmpdir(), "loki-remote-host-"));
+process.env.HOME = home;
+mkdirSync(join(home, ".loki"), { recursive: true });
+const machine = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+writeFileSync(join(home, ".loki", "machine-id"), `${machine}\n`);
+writeFileSync(
+  join(home, ".loki", "screen-share.json"),
+  JSON.stringify({ show: true, control: false }),
+);
+
+let n = 0;
+const check = async (name: string, fn: () => Promise<void> | void) => {
+  await fn();
+  n++;
+  console.log(`  ✓ ${name}`);
+};
+
+function fakeElectron() {
+  const windows: Array<{ closed: boolean }> = [];
+  class BrowserWindow {
+    closed = false;
+    webContents = { send() {} };
+    constructor() {
+      windows.push(this);
+    }
+    isDestroyed() {
+      return this.closed;
+    }
+    close() {
+      this.closed = true;
+    }
+    async loadFile() {}
+    async loadURL() {}
+  }
+  return {
+    windows,
+    electron: {
+      app: { isPackaged: false },
+      BrowserWindow,
+      dialog: {
+        showMessageBox: async () => ({ response: 1 }),
+      },
+      session: {
+        fromPartition: () => ({
+          setDisplayMediaRequestHandler() {},
+        }),
+      },
+      desktopCapturer: {
+        getSources: async () => [{ id: "screen:0" }],
+      },
+      screen: {
+        getPrimaryDisplay: () => ({ size: { width: 1280, height: 800 } }),
+      },
+      ipcMain: {
+        removeAllListeners() {},
+        on() {},
+      },
+    },
+  };
+}
+
+async function main() {
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  let beats = 0;
+  let stops = 0;
+  const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method === "GET" && req.url === `/api/remote/sessions/${sessionId}`) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          session: {
+            machineId: machine,
+            permission: "view",
+            stopped: false,
+            createdAt: Date.now(),
+          },
+          iceServers: [],
+        }),
+      );
+      return;
+    }
+    if (req.url?.includes("/signal") && req.method === "GET") {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write("event: ready\ndata: {}\n\n");
+      return;
+    }
+    if (req.url?.includes("/signal") && req.method === "POST") {
+      beats++;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "POST" && req.url === `/api/remote/sessions/${sessionId}`) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+        beat?: boolean;
+        stop?: boolean;
+      };
+      if (body.stop) stops++;
+      else beats++;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const addr = server.address();
+  const base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+  process.env.LOKI_WEB_URL = base;
+
+  const host = await import("../../desktop/src/main/remote-host");
+  const fake = fakeElectron();
+  host.setRemoteHostElectronForTests(fake.electron as unknown as typeof import("electron"));
+  const consent = await import("../../desktop/src/main/remote-consent");
+  consent.setConsentForTests("allow");
+
+  await check("a foreign Loki address is refused before the session is read", async () => {
+    const refused = await host.startRemoteHost(
+      "https://evil.example",
+      "ck_test",
+      sessionId,
+      "view",
+    );
+    assert.equal(refused.ok, false);
+    assert.match(refused.error ?? "", /not this computer/);
+    assert.equal(host.remoteHostActive(), false);
+  });
+
+  await check("startRemoteHost opens a live host for this machine", async () => {
+    const started = await host.startRemoteHost(base, "ck_test", sessionId, "view");
+    assert.equal(started.ok, true, started.error);
+    assert.equal(host.remoteHostActive(), true);
+    assert.equal(fake.windows.length >= 1, true);
+    for (let i = 0; i < 20 && beats < 1; i++) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(beats >= 1, true, "the host sent its first heartbeat");
+  });
+
+  await check("Stop ends the host and tells the server", async () => {
+    await host.stopRemoteHostAndTell();
+    assert.equal(host.remoteHostActive(), false);
+    assert.equal(stops, 1);
+    assert.equal(
+      fake.windows.every((win) => win.closed),
+      true,
+    );
+  });
+
+  consent.setConsentForTests(null);
+  host.setRemoteHostElectronForTests(null);
+  server.close();
+  console.log(`remote-host-lifecycle: ${n} checks passed`);
+}
+
+void main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

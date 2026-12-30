@@ -38,6 +38,8 @@ export function computePageNow(input: {
   work: WorkNow;
   ciJobs: readonly PageCiJob[];
   ciRead: boolean;
+  /** Why GitHub was not read, when `ciRead` is false. */
+  ciReason?: string | null;
   capacity: CapacitySummary | null;
   /** Each machine's working places taken, as the builder itself counts them
    *  when it decides whether a new start may begin. */
@@ -77,8 +79,8 @@ export function computePageNow(input: {
   } else if (!input.ciRead) {
     runningLine =
       waiting.length > 0
-        ? `Nothing is running on your machines. Whether GitHub runs something could not be read. ${waitsWords}.`
-        : "Nothing is running on your machines. Whether GitHub runs something could not be read.";
+        ? `Nothing is running on your machines. ${input.ciReason ?? "Whether GitHub runs something could not be read."} ${waitsWords}.`
+        : `Nothing is running on your machines. ${input.ciReason ?? "Whether GitHub runs something could not be read."}`;
   } else if (waiting.length > 0) {
     runningLine = `Nothing is running anywhere. ${waitsWords}.`;
   } else {
@@ -115,7 +117,9 @@ export function computePageNow(input: {
             return `${w.tool} on ${w.where.join(", ")} · ${left}`;
           })
           .join(". ")
-      : "No AI tool can start now."
+      : cap.toolsRead === false
+        ? "AI tools have not been read yet."
+        : "No AI tool can start now."
     : "AI tools have not been read yet.";
 
   const outLine = cap

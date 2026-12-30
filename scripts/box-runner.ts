@@ -123,7 +123,7 @@ function main(): void {
   const token = loadToken();
   if (!token) {
     console.error(
-      "[box-runner] no runner token at ~/.config/loki/fleet-runner-token — cannot authenticate. Exiting.",
+      "[box-runner] no runner token at ~/.config/loki/loki-desktop-token — cannot authenticate. Exiting.",
     );
     process.exit(1);
   }

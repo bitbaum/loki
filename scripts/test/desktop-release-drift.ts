@@ -55,7 +55,15 @@ function assert(condition: boolean, message: string): void {
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../..");
 
-const TAG_PREFIX = "fleet-runner-v";
+const TAG_PREFIXES = ["loki-desktop-v", "fleet-runner-v"] as const;
+const NEW_TAG_PREFIX = "loki-desktop-v";
+
+function versionOfTag(tag: string): string {
+  for (const prefix of TAG_PREFIXES) {
+    if (tag.startsWith(prefix)) return tag.slice(prefix.length);
+  }
+  return tag;
+}
 
 function git(...args: string[]): string {
   return execFileSync("git", args, {
@@ -95,7 +103,7 @@ function readVersionFrom(json: string): string {
 // 1. Could we look at all? Absence of tags is "unchecked", never "clean".
 let tagList = "";
 try {
-  tagList = git("tag", "--list", `${TAG_PREFIX}*`);
+  tagList = TAG_PREFIXES.map((prefix) => git("tag", "--list", `${prefix}*`)).join("\n");
 } catch (err) {
   throw new Error(
     `cannot read git tags, so whether desktop code ships is UNKNOWN — ` +
@@ -109,7 +117,7 @@ const tags = tagList
   .filter(Boolean);
 assert(
   tags.length > 0,
-  `no ${TAG_PREFIX}* tags are present, so this check cannot tell whether ` +
+  `no loki-desktop-v* or fleet-runner-v* tags are present, so this check cannot tell whether ` +
     `desktop/ has shipped. In CI this means actions/checkout stopped fetching ` +
     `tags (ci.yml needs 'fetch-tags: true'); locally, fetch them with ` +
     `'git fetch --tags'. Reporting UNCHECKED rather than passing vacuously.`,
@@ -117,9 +125,9 @@ assert(
 
 const latestTag = tags
   .slice()
-  .sort((a, b) => compareVersions(a.slice(TAG_PREFIX.length), b.slice(TAG_PREFIX.length)))
+  .sort((a, b) => compareVersions(versionOfTag(a), versionOfTag(b)))
   .at(-1)!;
-const releasedVersion = latestTag.slice(TAG_PREFIX.length);
+const releasedVersion = versionOfTag(latestTag);
 
 // 2. Has anything that gets BUILT into the runner changed since that release?
 //    README-only edits do not reach a binary, so they must not demand a
@@ -178,9 +186,10 @@ if (compareVersions(currentVersion, releasedVersion) > 0) {
       `Fix: add the entry (version/tag/date/highlights) next to the bump.`,
   );
   assert(
-    entry!.tag === `${TAG_PREFIX}${currentVersion}`,
+    entry!.tag === `${NEW_TAG_PREFIX}${currentVersion}` ||
+      entry!.tag === `fleet-runner-v${currentVersion}`,
     `changelog entry for ${currentVersion} carries tag "${entry!.tag}", but the ` +
-      `release will be published as "${TAG_PREFIX}${currentVersion}". The ` +
+      `release will be published as "${NEW_TAG_PREFIX}${currentVersion}". The ` +
       `/releases page would link a tag that does not exist.`,
   );
 }

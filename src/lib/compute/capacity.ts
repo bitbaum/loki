@@ -25,6 +25,8 @@ export type CapacitySummary = {
   off: string[];
   /** "A new session goes to Codex on Loki Cloud and starts at once." */
   next: string;
+  /** False when an online machine sent no tool list. */
+  toolsRead: boolean;
   /** Models that run on the account's own machines. */
   local: Array<{ machine: string; models: string[] }>;
   /** Empty while there is enough. */
@@ -42,6 +44,7 @@ export function capacitySummary(input: {
   timeZone?: string;
 }): CapacitySummary {
   const online = input.machines.filter((m) => m.online);
+  const reporting = input.machines.filter((m) => !m.online && m.lastSeen);
   const extra = (id: string) => input.extras.find((e) => e.id === id) ?? null;
 
   const works = new Map<string, { last: boolean; where: string[]; left: number | null }>();
@@ -80,9 +83,15 @@ export function capacitySummary(input: {
   const next =
     where && tool
       ? `A new session goes to ${tool.label} on ${where.name}${when}`
-      : online.length === 0
-        ? "No machine is online, so new work waits."
-        : "No AI tool can take a job now, so new work waits.";
+      : online.length === 0 && reporting.length > 0
+        ? "A machine is reporting, but Loki cannot send it work."
+        : online.length === 0 && input.machines.length === 0
+          ? "Whether a machine is online has not been read."
+          : online.length === 0
+            ? "No machine is online, so new work waits."
+            : online.some((m) => m.tools.length === 0)
+              ? "AI tools have not been read yet."
+              : "No AI tool can take a job now, so new work waits.";
 
   const local = online.flatMap((m) => {
     const models = extra(m.id)?.ollama?.models ?? [];
@@ -94,6 +103,7 @@ export function capacitySummary(input: {
     out,
     off: [...off].filter((name) => !works.has(name)),
     next,
+    toolsRead: online.every((m) => m.tools.length > 0),
     local,
     advice: ready.length > 1 && out.length === 0 ? [] : adviceFor(online, extra),
   };

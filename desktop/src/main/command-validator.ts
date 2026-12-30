@@ -213,8 +213,15 @@ export interface PeekStreamCommand {
 /** The computer's screen in Loki (lib/computer-screen). The input is parsed
  *  again here, so a row can only ever press an allowed key or a point. */
 export type ScreenCommand =
-  | { type: 'screen_start' | 'screen_stop'; payload: Record<string, never> }
+  | { type: 'screen_start'; payload: { allowViewAway: boolean } }
+  | { type: 'screen_stop'; payload: Record<string, never> }
+  | { type: 'away_ask'; payload: { permission: 'view' | 'control'; nonce: string } }
   | { type: 'screen_input'; payload: { input: ScreenInput } }
+
+export type RemoteCommand =
+  | { type: 'remote_start'; payload: { sessionId: string; permission: 'view' | 'control' } }
+  | { type: 'remote_stop'; payload: { sessionId: string } }
+  | { type: 'remote_revoke'; payload: Record<string, never> }
 
 /** A form to fill in Loki's browser window. Resolved from a named recipe on
  *  THIS side too, so a row can never carry free-form steps or a raw url. */
@@ -243,6 +250,7 @@ export type ValidatedCommand =
   | PeekStreamCommand
   | BrowserTaskCommand
   | ScreenCommand
+  | RemoteCommand
 
 export type ValidationResult =
   | { ok: true; command: ValidatedCommand }
@@ -323,12 +331,40 @@ export function validateCommand(raw: unknown): ValidationResult {
     case 'peek_stop':
       return validatePeekStream(type, payload)
     case 'screen_start':
+      return {
+        ok: true,
+        command: { type: 'screen_start', payload: { allowViewAway: payload.allowViewAway === true } },
+      }
     case 'screen_stop':
-      return { ok: true, command: { type, payload: {} } }
+      return { ok: true, command: { type: 'screen_stop', payload: {} } }
+    case 'away_ask': {
+      const permission = payload.permission === 'control' ? 'control' : payload.permission === 'view' ? 'view' : null
+      const nonce = typeof payload.nonce === 'string' && /^[0-9a-f]{32}$/.test(payload.nonce) ? payload.nonce : null
+      if (!permission || !nonce) return { ok: false, error: 'away_ask: permission or nonce missing' }
+      return { ok: true, command: { type: 'away_ask', payload: { permission, nonce } } }
+    }
     case 'screen_input': {
       const parsed = parseScreenInput(payload.input)
       if (!parsed.ok) return { ok: false, error: `screen_input: ${parsed.error}` }
       return { ok: true, command: { type: 'screen_input', payload: { input: parsed.input } } }
+    }
+    case 'remote_start': {
+      const sessionId = payload.sessionId
+      if (typeof sessionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
+        return { ok: false, error: 'remote_start: session missing' }
+      }
+      const permission = payload.permission === 'control' ? 'control' : 'view'
+      return { ok: true, command: { type: 'remote_start', payload: { sessionId, permission } } }
+    }
+    case 'remote_stop': {
+      const sessionId = payload.sessionId
+      if (typeof sessionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
+        return { ok: false, error: 'remote_stop: session missing' }
+      }
+      return { ok: true, command: { type: 'remote_stop', payload: { sessionId } } }
+    }
+    case 'remote_revoke': {
+      return { ok: true, command: { type: 'remote_revoke', payload: {} } }
     }
     case 'browser_task': {
       const task = resolveBrowserTask(payload.recipe, payload.params)

@@ -24,6 +24,8 @@ import { emitRunEvent } from "@/db/queries/run-events";
 import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
 import { sanitizePaneSessionFacts, type PaneRecord } from "@/db/schema/runtime-snapshots";
 import { getApiUserId } from "@/lib/session";
+import { machineHostKeyMatches, machineNeedsHostKey } from "@/db/queries/machines";
+import { machineKeyHeader } from "@/lib/remote-auth";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { emitStateChanged } from "@/lib/sse-bus";
 import { writePromptQueueMirror } from "@/lib/prompt-queue-mirror";
@@ -151,6 +153,30 @@ async function queuedField(
   }
 }
 
+type RuntimeStateBody = {
+  projects?: unknown;
+  openTabs?: unknown;
+  installedAgents?: unknown;
+  providerInventory?: unknown;
+  machine?: unknown;
+  capacity?: unknown;
+  machineId?: unknown;
+  role?: unknown;
+  observedAt?: unknown;
+  panes?: unknown;
+  runnerVersion?: unknown;
+  powerSource?: unknown;
+  bootedAt?: unknown;
+  gitState?: unknown;
+};
+
+async function refuseWithoutMachineKey(userId: string, machineId: string) {
+  if (!(await machineNeedsHostKey(userId, machineId))) return null;
+  const key = await machineKeyHeader();
+  if (key && (await machineHostKeyMatches(userId, machineId, key))) return null;
+  return NextResponse.json({ error: "Only this computer can report as itself." }, { status: 403 });
+}
+
 // POST /api/control/runtime-state
 // Bearer-authenticated (env token or ck_* agent token).
 // Pushes local agent runtime state into the DB so the cloud control plane can read it.
@@ -163,22 +189,7 @@ export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: {
-    projects?: unknown;
-    openTabs?: unknown;
-    installedAgents?: unknown;
-    providerInventory?: unknown;
-    machine?: unknown;
-    capacity?: unknown;
-    machineId?: unknown;
-    role?: unknown;
-    observedAt?: unknown;
-    panes?: unknown;
-    runnerVersion?: unknown;
-    powerSource?: unknown;
-    bootedAt?: unknown;
-    gitState?: unknown;
-  };
+  let body: RuntimeStateBody;
   try {
     body = await req.json();
   } catch {
@@ -206,6 +217,14 @@ export async function POST(req: NextRequest) {
         )
       : undefined;
     const serverPanes = Array.isArray(body.panes) ? sanitizePanes(body.panes) : undefined;
+    if (await machineNeedsHostKey(userId, machineId)) {
+      const key = await machineKeyHeader();
+      if (!key || !(await machineHostKeyMatches(userId, machineId, key)))
+        return NextResponse.json(
+          { error: "Only this computer can report as itself." },
+          { status: 403 },
+        );
+    }
     await seeMachine({
       userId,
       machineId,
@@ -228,6 +247,10 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, count: 0, ...queued });
   }
+
+  const machineId = machineIdOf(body.machineId, channel);
+  const refused = await refuseWithoutMachineKey(userId, machineId);
+  if (refused) return refused;
 
   // The runner restarted: every agent PTY it owned died with the old process.
   // Close the runs those sessions were serving now, from the boot time, instead
@@ -254,7 +277,6 @@ export async function POST(req: NextRequest) {
     rememberLocalGitState(userId, gitState, Date.now(), machineIdOf(body.machineId, channel));
   }
 
-  const machineId = machineIdOf(body.machineId, channel);
   const machineInfo = machineWithCapacity(body.machine, body.capacity, machineId);
 
   if (Array.isArray(body.openTabs)) {

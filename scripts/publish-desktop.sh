@@ -13,12 +13,16 @@ SCHEMA="$HERE/scripts/desktop-release-assets.mjs"
 version="$(node -p "require(process.argv[1]).version" "$HERE/desktop/package.json")"
 [ "${1:-}" = "--release-json" ] || { echo "Usage: $0 --release-json FILE"; exit 2; }
 release_json="${2:?Provide the GitHub release JSON}"
-node "$SCHEMA" verify all "$release_json" "$DIST"
-release_version="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1])).tag_name.slice('fleet-runner-v'.length)" "$release_json")"
-[ "$release_version" = "$version" ] || { echo "Release version differs from the checkout"; exit 1; }
+node "$SCHEMA" verify available "$release_json" "$DIST"
+release_version="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1])).tag_name.replace(/^(loki-desktop-v|fleet-runner-v)/, '')" "$release_json")"
+if [ "${RECONCILE_DESKTOP:-}" = "1" ]; then
+  version="$release_version"
+else
+  [ "$release_version" = "$version" ] || { echo "Release version differs from the checkout"; exit 1; }
+fi
 
-file_list="$(node "$SCHEMA" files all)"
-manifest_list="$(node "$SCHEMA" manifests all)"
+file_list="$(node "$SCHEMA" files available "$release_json")"
+manifest_list="$(node "$SCHEMA" manifests available "$release_json")"
 mapfile -t files <<< "$file_list"
 mapfile -t manifests <<< "$manifest_list"
 for f in "${files[@]}"; do
@@ -56,4 +60,4 @@ for file do mv -f -- "$stage/$file" "$file"; done
 rmdir -- "$stage"
 REMOTE
 
-node "$SCHEMA" live all "$release_json" "$ORIGIN"
+node "$SCHEMA" live available "$release_json" "$ORIGIN"
