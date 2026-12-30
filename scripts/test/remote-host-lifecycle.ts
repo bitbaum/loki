@@ -74,6 +74,8 @@ async function main() {
   let beats = 0;
   let stops = 0;
   let allowViewAway = false;
+  let revokeOnRecheck = false;
+  let grantChecks = 0;
   let lockState: LockState = "unlocked";
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === "GET" && req.url === `/api/remote/sessions/${sessionId}`) {
@@ -84,7 +86,7 @@ async function main() {
             machineId: machine,
             permission: "view",
             stopped: false,
-            allowViewAway,
+            allowViewAway: allowViewAway && (!revokeOnRecheck || ++grantChecks === 1),
             createdAt: Date.now(),
           },
           iceServers: [],
@@ -187,6 +189,27 @@ async function main() {
       },
     );
 
+    await check("a locked host rejects even a saved viewing grant", async () => {
+      allowViewAway = true;
+      lockState = "locked";
+      const before = fake.windows.length;
+      assert.deepEqual(await host.startRemoteHost(base, "ck_test", sessionId, "view"), {
+        ok: false,
+        error: "locked",
+      });
+      assert.equal(fake.windows.length, before);
+      assert.equal(host.remoteHostActive(), false);
+    });
+    await check("a saved grant revoked during setup cannot open the renderer", async () => {
+      allowViewAway = true;
+      lockState = "unlocked";
+      revokeOnRecheck = true;
+      const before = fake.windows.length;
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, false);
+      assert.equal(grantChecks, 2);
+      assert.equal(fake.windows.length, before);
+      revokeOnRecheck = false;
+    });
     await check("a Linux lock tears down local sharing and posts Stop to the server", async () => {
       lockState = "unlocked";
       allowViewAway = false;

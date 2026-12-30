@@ -89,6 +89,42 @@ async function main() {
     assert.equal(await queryLock({}, "invalid/id", [shortPath, longPath, manager]), "unknown");
   });
 
+  await check("a slow but valid KDE answer still blocks sharing", async () => {
+    assert.equal(
+      await readLinuxLockState(async () => {
+        await delay(220);
+        return "boolean true";
+      }),
+      "locked",
+    );
+  });
+
+  await check(
+    "a failed read after unlock requires fresh approval, even for local sessions",
+    async () => {
+      const stop = new AbortController();
+      let reads = 0;
+      const monitor = createLockMonitor(
+        async () => {
+          if (++reads === 1) return "unlocked";
+          throw new Error("bus unavailable");
+        },
+        () => {},
+      );
+      assert.equal(await monitor.check(), "unlocked");
+      const ended = Promise.withResolvers<void>();
+      monitor.watch(false, stop.signal, () => ended.resolve(), 5);
+      try {
+        await Promise.race([
+          ended.promise,
+          delay(500).then(() => assert.fail("session survived a failed read")),
+        ]);
+        assert.equal(reads, 2);
+      } finally {
+        stop.abort();
+      }
+    },
+  );
   for (const state of ["locked", "unknown"] as const) {
     await check(`polling ends a sharing session on ${state} with an away grant`, async () => {
       const stop = new AbortController();

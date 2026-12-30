@@ -175,7 +175,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper $out/lib/loki-desktop/loki-desktop \
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
-      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool gst_all_1.gstreamer ]} \
+      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) dbus xdotool gst_all_1.gstreamer ]} \
       --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${pipewire}/lib/gstreamer-1.0 \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     # Electron's Wayland capture loads libpipewire at runtime. The wrapper

@@ -29,7 +29,7 @@ export function captureFixes(machineName: string): { id: string; text: string }[
   return [
     {
       id: "linux",
-      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. When ${machineName} asks to share its screen, pick the screen and choose Share.`,
+      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. If a sharing prompt appears on ${machineName}, select a screen and choose Share.`,
     },
     {
       id: "mac",
@@ -106,7 +106,7 @@ export function RemoteScreen({
               : `Connecting to ${machineName}`;
     const body =
       state === "capturing"
-        ? `${machineName} allowed the request. If it asks to share its screen, allow that there to continue.`
+        ? `Waiting for the first picture. If a sharing prompt appears on ${machineName}, choose Share there.`
         : state === "waiting-host"
           ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
           : state === "reconnecting"

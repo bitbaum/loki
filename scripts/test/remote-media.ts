@@ -142,6 +142,7 @@ async function main() {
         if (stall) {
           await page.getByText("Starting screen sharing on Desk").waitFor({ timeout: 2500 });
           assert.equal(await page.getByText("Waiting for someone at Desk").count(), 0);
+          assert(await page.getByText(/If a sharing prompt appears on Desk/).isVisible());
           await page.getByText("Desk couldn’t share its screen").waitFor({ timeout: 6500 });
           assert.equal(await page.getByText("Live", { exact: true }).count(), 0);
           continue;

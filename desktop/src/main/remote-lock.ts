@@ -5,11 +5,13 @@ export type LockState = 'locked' | 'unlocked' | 'unknown'
 type Query = (args: string[]) => Promise<string>
 
 const run = promisify(execFile)
-// At most five calls per check. Keep even the full fallback within the polling interval.
-const queryBus: Query = async (args) => {
-  const { stdout } = await run('dbus-send', ['--print-reply', '--reply-timeout=125', ...args], {
+// Leave scheduling headroom on a busy laptop. All fallback calls share a
+// deadline, so an unresponsive bus cannot multiply the timeout by five.
+const queryBus = async (args: string[], signal: AbortSignal) => {
+  const { stdout } = await run('dbus-send', ['--print-reply', '--reply-timeout=550', ...args], {
     encoding: 'utf8',
-    timeout: 175,
+    timeout: 650,
+    signal,
   })
   return stdout
 }
@@ -18,13 +20,15 @@ const login1 = 'org.freedesktop.login1'
 const sessionPath = '/org/freedesktop/login1/session/'
 
 export async function readLinuxLockState(
-  query: Query = queryBus,
+  query?: Query,
   sessionId = process.env.XDG_SESSION_ID,
   pid = process.pid,
 ): Promise<LockState> {
+  const deadline = AbortSignal.timeout(900)
   const reply = async (args: string[]) => {
     try {
-      return await query(args)
+      if (deadline.aborted) return ''
+      return await (query ? query(args) : queryBus(args, deadline))
     } catch {
       return ''
     }
@@ -62,8 +66,15 @@ export async function readLinuxLockState(
 
 export function createLockMonitor(read: () => Promise<LockState>, onUnknown: () => void) {
   let loggedUnknown = false
+  let observedUnlocked = false
   const check = async (signal?: AbortSignal): Promise<LockState> => {
-    const state = await read()
+    let state: LockState
+    try {
+      state = await read()
+    } catch {
+      state = 'unknown'
+    }
+    if (!signal?.aborted && state === 'unlocked') observedUnlocked = true
     if (!signal?.aborted && state === 'unknown' && !loggedUnknown) {
       loggedUnknown = true
       onUnknown()
@@ -81,7 +92,9 @@ export function createLockMonitor(read: () => Promise<LockState>, onUnknown: () 
         const state = await check(signal)
         checking = false
         if (signal.aborted) return
-        if (state === 'locked' || (state === 'unknown' && allowAway)) {
+        // Consent given while the lock service was already unavailable is
+        // session-only. Losing a working lock service needs fresh consent.
+        if (state === 'locked' || (state === 'unknown' && (allowAway || observedUnlocked))) {
           clearInterval(timer)
           end()
         }

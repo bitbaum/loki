@@ -281,6 +281,8 @@ export async function startRemoteHost(
     const current = await readSession(base, token, sessionId)
     return current?.session && !current.session.stopped && current.session.machineId === machineId()
       && current.session.permission === live.session?.permission
+      && (!awayView || current.session.allowViewAway === true)
+      && (!awayControl || current.session.allowControlAway === true)
   }
   const checkBeforeCapture = async () => {
     let state = await lock.check()
@@ -429,7 +431,10 @@ export async function startRemoteHost(
     startedAt,
     lastBeatOk: startedAt,
   }
-  if (linux) lock.watch(awayView || awayControl, ac.signal, onLock)
+  if (linux) lock.watch(awayView || awayControl, ac.signal, () => {
+    console.info('[remote]', sessionId, 'lock protection ended sharing')
+    onLock()
+  })
   void sendBeat()
 
   const { ipcMain } = electron
