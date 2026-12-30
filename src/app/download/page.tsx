@@ -7,7 +7,7 @@ import { ROUTES } from "@/config/auth";
 import { auth } from "@/auth";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { startAction, storyLink } from "@/lib/public-story";
-import { publishedDesktopVersion } from "@/lib/desktop-releases";
+import { publishedDesktopVersion, publishedMacDesktop } from "@/lib/desktop-releases";
 
 export const metadata = {
   title: "Download Loki Desktop",
@@ -51,7 +51,7 @@ export default async function DownloadPage() {
   const version = publishedDesktopVersion();
   return (
     <PublicPage title={DESKTOP_DOWNLOAD.hero.title} lede={DESKTOP_DOWNLOAD.hero.lede}>
-      <DesktopDownload start={start} version={version} />
+      <DesktopDownload start={start} version={version} macAvailable={publishedMacDesktop()} />
     </PublicPage>
   );
 }

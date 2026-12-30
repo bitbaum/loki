@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
-import { releaseFile, releaseNames, savedAs } from "@/lib/desktop-releases";
+import { releaseFile, releaseNames, savedAs, staleMacDesktopFile } from "@/lib/desktop-releases";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,11 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
   const { file: name } = await ctx.params;
+  if (staleMacDesktopFile(name))
+    return NextResponse.json(
+      { error: "This version is not published for macOS." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
   let found: ReturnType<typeof releaseFile> = null;
   let size = 0;
   for (const candidate of releaseNames(name)) {
@@ -34,7 +39,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ file: string }
       "Content-Type": found.type,
       "Content-Length": String(size),
       "Cache-Control": found.manifest ? "no-store" : "public, max-age=300",
-      ...(found.manifest ? {} : { "Content-Disposition": `attachment; filename="${savedAs(name)}"` }),
+      ...(found.manifest
+        ? {}
+        : { "Content-Disposition": `attachment; filename="${savedAs(name)}"` }),
     },
   });
 }

@@ -88,3 +88,28 @@ export function publishedDesktopVersion(dir = desktopReleasesDir()): string | nu
   }
   return null;
 }
+
+/** Whether the published version has a macOS build. When a release was built
+ *  without macOS, the earlier macOS files stay on the server, so compare
+ *  versions before offering or serving macOS installers. */
+export function publishedMacDesktop(dir = desktopReleasesDir()): boolean {
+  try {
+    const text = fs.readFileSync(path.join(dir, artifacts.mac.manifest), "utf8");
+    const version = /^version:\s*['"]?([0-9]+(?:\.[0-9]+)*)/m.exec(text)?.[1];
+    if (!version || version !== publishedDesktopVersion(dir)) return false;
+    return [artifacts.mac.primary, ...artifacts.mac.secondary].every((name) => {
+      const st = fs.statSync(path.join(dir, name));
+      return st.isFile() && st.size > 0;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** A macOS installer from an earlier version than the published release. */
+export function staleMacDesktopFile(name: string, dir = desktopReleasesDir()): boolean {
+  const mac = artifacts.mac;
+  const current = savedAs(name);
+  const files = [mac.primary, ...mac.secondary, ...mac.blockmaps];
+  return files.includes(current) && !publishedMacDesktop(dir);
+}
