@@ -50,6 +50,8 @@ export type RemoteSession = {
   hostTokenId: string | null;
   /** The computer the viewer is on, when the viewer is Loki Desktop. */
   viewerMachineId: string | null;
+  /** Browser the viewer used, from the request that opened the session. */
+  viewerBrowser: string | null;
 };
 
 export type RemoteSignal =

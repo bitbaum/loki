@@ -91,27 +91,26 @@ export function RemoteScreen({
             : `Connecting to ${machineName}`;
     const body =
       state === "waiting-host"
-        ? `On ${machineName}, a screen-sharing request is open. The person there will see Loki ask to share the screen. Nothing is shown until they allow it.`
+        ? `On ${machineName}, Loki is asking to share the screen. Nothing is shown until someone there allows it.`
         : state === "reconnecting"
           ? `The picture stopped. Loki is connecting to ${machineName} again.`
           : waiting
-            ? `Allow the request on ${machineName} to start.`
-            : `${machineName} is answering the request.`;
+            ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
+            : `${machineName} is starting the live picture.`;
+    const step = state === "waiting-host" || waiting ? 1 : 0;
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">{title}</h1>
         <p className="text-text-secondary">{body}</p>
-        <p className="text-text-secondary">
-          {waiting ? `Request sent to ${machineName}` : `Allowed on ${machineName}`}
+        <p className="text-text-secondary" aria-label="Progress">
+          {["Sent", "Waiting", "Showing"].map((label, index) => (
+            <span key={label} className={index === step ? "text-text-primary" : undefined}>
+              {index > 0 ? " · " : ""}
+              {label}
+            </span>
+          ))}
         </p>
-        <p className="text-text-secondary">
-          {state === "waiting-host"
-            ? `Waiting for someone at ${machineName} to allow screen sharing`
-            : waiting
-              ? `Waiting for someone at ${machineName} to allow it`
-              : "Starting the live picture"}
-        </p>
-        <p className="font-mono text-text-primary" role="timer">
+        <p className="tabular-nums text-text-primary" role="timer">
           {waiting
             ? `${left} left. If nobody answers, the request closes and nothing is shared.`
             : `${Math.max(0, Math.ceil((countdownMs ?? 0) / 1000))} s left. If the picture hasn’t started by then, we’ll stop and tell you what to do.`}

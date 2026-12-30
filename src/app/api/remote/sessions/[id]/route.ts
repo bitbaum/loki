@@ -20,10 +20,20 @@ import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 
 export const dynamic = "force-dynamic";
 
-async function requesterName(userId: string): Promise<string> {
+async function requesterName(userId: string): Promise<string | null> {
   const { getUserById } = await import("@/db/queries/users");
   const user = await getUserById(userId);
-  return user?.name?.trim() || user?.email?.split("@")[0] || "You";
+  return user?.name?.trim() || user?.email?.split("@")[0] || null;
+}
+
+async function friendlyMachineName(userId: string, machineId: string): Promise<string | null> {
+  const { listMachines } = await import("@/db/queries/machines");
+  const { namesOfMachines } = await import("@/lib/machines/names");
+  const rows = await listMachines(userId);
+  const named = namesOfMachines(rows).byId[machineId];
+  if (named) return named;
+  const row = rows.find((item) => item.machineId === machineId);
+  return row?.displayName?.trim() || row?.name?.trim() || null;
 }
 
 /** Expiry is decided before any other answer. */
@@ -66,8 +76,13 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       createdAt: found.session.createdAt,
       allowViewAway: Boolean(row?.allowViewAway),
       allowControlAway: Boolean(row?.allowControlAway),
-      machineName: row?.displayName || row?.name || null,
+      machineName: await friendlyMachineName(found.session.ownerUserId, found.session.machineId),
       viewerMachineId: found.session.viewerMachineId,
+      viewerPlace: found.session.viewerMachineId
+        ? await friendlyMachineName(found.session.ownerUserId, found.session.viewerMachineId)
+        : null,
+      viewerBrowser: found.session.viewerBrowser,
+      sameAccount: true,
       requesterName: await requesterName(found.session.ownerUserId),
     },
     iceServers: iceServersFromEnv(),

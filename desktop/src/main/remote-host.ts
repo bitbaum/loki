@@ -91,9 +91,12 @@ async function readSession(base: string, token: string, sessionId: string) {
       createdAt: number
       allowViewAway?: boolean
       allowControlAway?: boolean
-      requesterName?: string
-      machineName?: string
+      requesterName?: string | null
+      machineName?: string | null
       viewerMachineId?: string | null
+      viewerPlace?: string | null
+      viewerBrowser?: string | null
+      sameAccount?: boolean
     }
     iceServers?: unknown
   } | null
@@ -245,12 +248,19 @@ export async function startRemoteHost(
   // A file under ~/.loki cannot answer for the person.
   let sessionShow = awayView
   const label = live.session.machineName || (await machineLabel())
-  const requester = live.session.requesterName || 'You'
+  const ask = {
+    machineName: label,
+    sameAccount: live.session.sameAccount !== false,
+    requesterName: live.session.requesterName,
+    viewerPlace: live.session.viewerPlace,
+    viewerBrowser: live.session.viewerBrowser,
+  }
+  const { bannerLine } = await import('@/lib/remote-consent-copy')
+  const requester = bannerLine({ ...ask, permission: 'view' }, false).replace(/ is viewing this computer$/, '')
   if (!sessionShow) {
     const { askConsent } = await import('./remote-consent')
     const answer = await askConsent({
-      machineName: label,
-      requester,
+      ...ask,
       permission: 'view',
     })
     if (answer === 'timed-out') {
@@ -273,8 +283,7 @@ export async function startRemoteHost(
     else {
       const { askConsent } = await import('./remote-consent')
       const answer = await askConsent({
-        machineName: label,
-        requester,
+        ...ask,
         permission: 'control',
       })
       if (answer === 'timed-out') {

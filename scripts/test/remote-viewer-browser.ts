@@ -84,12 +84,25 @@ async function main() {
   for (const width of [390, 1920] as const) {
     const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1080 } });
     await page.setContent(
-      consentHtml({ machineName: "G's laptop", requester: "You", permission: "view" }, false),
+      consentHtml(
+        {
+          machineName: "G's laptop",
+          permission: "view",
+          sameAccount: true,
+          viewerPlace: "g-latitude5420",
+          viewerBrowser: "Firefox",
+        },
+        false,
+      ),
     );
     await page.screenshot({ path: path.join(WALK_DIR, `host-consent-${width}.png`) });
     await page.setViewportSize({ width: 360, height: 88 });
     await page.setContent(
-      sessionBannerHtml("You is viewing this computer", "View only · from your phone", false),
+      sessionBannerHtml(
+        "Your other computer is viewing this computer",
+        "View only · from your phone",
+        false,
+      ),
     );
     await page.screenshot({ path: path.join(WALK_DIR, `host-indicator-${width}.png`) });
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1080 });

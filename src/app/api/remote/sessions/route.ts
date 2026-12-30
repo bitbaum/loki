@@ -16,6 +16,7 @@ import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getOwnMachine } from "@/db/queries/machines";
 import { liveSessionCount, REMOTE_SESSION_CAP } from "@/lib/remote-session-bus";
 import { controlOffer } from "@/lib/remote-capability";
+import { browserFromUserAgent } from "@/lib/remote-consent-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
     hostKind: body.hostKind,
     permission,
     viewerMachineId: body.viewerMachineId ?? null,
+    viewerBrowser: browserFromUserAgent(req.headers.get("user-agent") ?? ""),
   });
   if (body.hostKind === "desktop") {
     try {
