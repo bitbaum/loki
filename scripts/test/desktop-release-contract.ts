@@ -86,6 +86,7 @@ async function main() {
       run(process.execPath, [command, "verify", "available", release(), scratch]),
     );
     for (const [name, body] of savedMac) files.set(name, body);
+    release();
     files.delete(artifacts.win.primary);
     await assert.rejects(
       run(process.execPath, [command, "live", "all", released, origin]),
