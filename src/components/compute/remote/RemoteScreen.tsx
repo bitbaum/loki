@@ -17,6 +17,7 @@ export type RemoteScreenState =
   | "waiting-host"
   | "reconnecting"
   | "no-picture"
+  | "ice-failed"
   | "view"
   | "control"
   | "away"
@@ -130,6 +131,7 @@ export function RemoteScreen({
     state === "offline" ||
     state === "locked" ||
     state === "no-picture" ||
+    state === "ice-failed" ||
     state === "ended"
   ) {
     const fixes = captureFixes(machineName);
@@ -140,7 +142,11 @@ export function RemoteScreen({
       ...fixes.filter((f) => f.id === first),
       ...fixes.filter((f) => f.id !== first),
     ];
-    const copy = failureCopy(state as RemoteOutcome | "no-picture", machineName, lastSeen);
+    const copy = failureCopy(
+      state as RemoteOutcome | "no-picture" | "ice-failed",
+      machineName,
+      lastSeen,
+    );
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
@@ -230,7 +236,7 @@ export function RemoteScreen({
 }
 
 function failureCopy(
-  state: RemoteOutcome | "no-picture",
+  state: RemoteOutcome | "no-picture" | "ice-failed",
   machineName: string,
   lastSeen?: string | null,
 ): { title: string; body: string; action: string } {
@@ -262,6 +268,12 @@ function failureCopy(
     return {
       title: `${machineName} is locked`,
       body: `${machineName} is locked or the disk is still locked, so the screen cannot be shown. Unlock it there, then try again.`,
+      action: "Try again",
+    };
+  if (state === "ice-failed")
+    return {
+      title: `Couldn’t connect to ${machineName} over this network`,
+      body: `Both computers need to reach each other directly, or Loki needs a relay. Nothing is being shown.`,
       action: "Try again",
     };
   if (state === "no-picture")

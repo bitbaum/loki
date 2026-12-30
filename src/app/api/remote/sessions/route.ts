@@ -10,7 +10,8 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { authorizeViewerForMachine, personActor } from "@/lib/remote-auth";
-import { iceServersFromEnv, REMOTE_HOST_KINDS, REMOTE_PERMISSIONS } from "@/lib/remote-session";
+import { REMOTE_HOST_KINDS, REMOTE_PERMISSIONS } from "@/lib/remote-session";
+import { iceServersForSession } from "@/lib/remote-ice";
 import { createRemoteSession, listRemoteSessions } from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { getOwnMachine } from "@/db/queries/machines";
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
       hostKind: session.hostKind,
       permission: session.permission,
     },
-    iceServers: iceServersFromEnv(),
+    iceServers: iceServersForSession(),
   });
 }
 

@@ -6,7 +6,6 @@ import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
 import {
-  iceServersFromEnv,
   remoteSessionExpired,
   REMOTE_START_MAX_AGE_MS,
 } from "@/lib/remote-session";
@@ -17,6 +16,7 @@ import {
   stopRemoteSession,
 } from "@/lib/remote-session-bus";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
+import { iceServersForSession } from "@/lib/remote-ice";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       sameAccount: true,
       requesterName: await requesterName(found.session.ownerUserId),
     },
-    iceServers: iceServersFromEnv(),
+    iceServers: iceServersForSession(),
   });
 }
 

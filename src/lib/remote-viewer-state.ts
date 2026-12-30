@@ -9,6 +9,7 @@ export const REMOTE_VIEWER_STATES = [
   "waiting-host",
   "reconnecting",
   "no-picture",
+  "ice-failed",
   "view",
   "control",
   "away",
@@ -43,6 +44,7 @@ const FAIL: Record<string, RemoteViewerState> = {
   offline: "offline",
   locked: "locked",
   "connect-timeout": "connect-timeout",
+  "ice-failed": "ice-failed",
 };
 
 /** Next viewer state. A frame is the only event that may show the picture. */

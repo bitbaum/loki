@@ -81,14 +81,22 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
       </div>
       {machine.computer && !machine.server && (
-        <button
-          type="button"
-          className="ui-btn-secondary min-h-11 self-start"
-          disabled={!machine.online || opening}
-          onClick={() => void view()}
-        >
-          View
-        </button>
+        <div className="relative z-10 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            disabled={!machine.online || opening}
+            onClick={() => void view()}
+          >
+            View
+          </button>
+          <Link
+            href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+            className="ui-btn-secondary min-h-11"
+          >
+            Control
+          </Link>
+        </div>
       )}
       {shared ? (
         <p className="text-sm text-text-secondary">{machine.size}</p>

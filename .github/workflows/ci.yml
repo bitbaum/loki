@@ -495,9 +495,16 @@ jobs:
   # A squash merge does not rebuild the desktop app. If GitHub already has a
   # newer stable release than loki.orangecat.ch, serve that release.
   serve-desktop:
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    needs: [tree, check, unit]
+    # On main, check and unit are the gate. budget runs only on a pull request.
+    # A tree that the pull request already checked skips check and unit; that
+    # skip is the earlier green result, not a pass around a failure.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (needs.tree.outputs.checked == 'true' || needs.check.result == 'success') && (needs.unit.result == 'success' || needs.unit.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: loki-desktop-public-downloads
+      cancel-in-progress: false
     permissions:
       contents: read
     env:

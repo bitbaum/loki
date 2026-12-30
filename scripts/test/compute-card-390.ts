@@ -32,6 +32,7 @@ const machine = {
     desktop: { version: "0.8.109", behind: false, latest: "0.8.109" },
   },
   computer: "machine-1",
+  screen: { graphical: true, portal: true },
 };
 
 async function main() {
@@ -46,18 +47,35 @@ async function main() {
     },
   });
   if (!stage) return;
-  const page = await stage.page({ width: 390, height: 844, theme: "dark" });
-  await stage.mount(page, "card", { machine });
-  const overflow = await page.evaluate(() => {
-    const card = document.querySelector(".ui-mtile");
-    if (!card) return "missing card";
-    const box = card.getBoundingClientRect();
-    if (box.right > 390 + 1) return "card past the right edge";
-    const bits = [...card.querySelectorAll("a, p, span")];
-    const clipped = bits.find((el) => el.getBoundingClientRect().right > 390 + 1);
-    return clipped ? `clipped: ${(clipped.textContent ?? "").slice(0, 40)}` : "";
-  });
-  assert.equal(overflow, "");
+  for (const width of [390, 1920] as const) {
+    const page = await stage.page({ width, height: width === 390 ? 844 : 1080, theme: "dark" });
+    await stage.mount(page, "card", { machine });
+    for (const label of ["View", "Control"]) {
+      const button = page.getByRole(label === "View" ? "button" : "link", { name: label });
+      await button.waitFor();
+      const box = await button.boundingBox();
+      assert.ok(box, `${label} has no box at ${width}`);
+      const hit = await page.evaluate(
+        ([x, y]) => {
+          const el = document.elementFromPoint(x, y);
+          return el?.closest("button, a")?.textContent?.trim() ?? "";
+        },
+        [box.x + box.width / 2, box.y + box.height / 2] as const,
+      );
+      assert.equal(hit, label, `${label} is covered at ${width}: ${hit}`);
+    }
+    const overflow = await page.evaluate((edge) => {
+      const card = document.querySelector(".ui-mtile");
+      if (!card) return "missing card";
+      const box = card.getBoundingClientRect();
+      if (box.right > edge + 1) return "card past the right edge";
+      const bits = [...card.querySelectorAll("a, p, span")];
+      const clipped = bits.find((el) => el.getBoundingClientRect().right > edge + 1);
+      return clipped ? `clipped: ${(clipped.textContent ?? "").slice(0, 40)}` : "";
+    }, width);
+    assert.equal(overflow, "");
+    await page.close();
+  }
   await stage.close();
   console.log("compute-card-390: ok");
 }

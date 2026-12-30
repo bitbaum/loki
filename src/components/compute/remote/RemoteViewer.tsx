@@ -145,6 +145,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       pc.ondatachannel = (ev) => {
         channelRef.current = ev.channel;
       };
+      pc.oniceconnectionstatechange = () => {
+        const ice = pc.iceConnectionState;
+        if ((ice === "failed" || ice === "disconnected") && !pictureRef.current) {
+          setState("ice-failed");
+        }
+      };
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
