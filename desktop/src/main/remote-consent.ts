@@ -63,7 +63,7 @@ export async function askConsent(ask: ConsentAsk): Promise<'allow' | 'decline' |
   })
 }
 
-function consentHtml(ask: ConsentAsk, control: boolean): string {
+export function consentHtml(ask: ConsentAsk, control: boolean): string {
   const title = control
     ? `Let ${ask.requester} control this computer?`
     : `Let ${ask.requester} see this screen?`

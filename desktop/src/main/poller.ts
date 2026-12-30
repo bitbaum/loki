@@ -1314,6 +1314,14 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'remote_revoke': {
+        const { revokePortalGrant } = await import('./remote-grant')
+        revokePortalGrant()
+        const remote = await import('./remote-host')
+        await remote.stopRemoteHostAndTell()
+        ok = true
+        break
+      }
       case 'remote_start':
       case 'remote_stop': {
         // The bundled headless agent stubs electron as an empty module, so a

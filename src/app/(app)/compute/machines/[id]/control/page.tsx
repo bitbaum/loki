@@ -29,7 +29,7 @@ export default async function ControlMachinePage({
   const machineName = names.byId[machineId] ?? UNNAMED_COMPUTER;
   return (
     <PageLayout
-      title="Control"
+      title="Screen"
       back={{ href: `/compute/machines/${encodeURIComponent(id)}`, label: "Machine" }}
       pushed
     >

@@ -221,6 +221,7 @@ export type ScreenCommand =
 export type RemoteCommand =
   | { type: 'remote_start'; payload: { sessionId: string; permission: 'view' | 'control' } }
   | { type: 'remote_stop'; payload: { sessionId: string } }
+  | { type: 'remote_revoke'; payload: Record<string, never> }
 
 /** A form to fill in Loki's browser window. Resolved from a named recipe on
  *  THIS side too, so a row can never carry free-form steps or a raw url. */
@@ -361,6 +362,9 @@ export function validateCommand(raw: unknown): ValidationResult {
         return { ok: false, error: 'remote_stop: session missing' }
       }
       return { ok: true, command: { type: 'remote_stop', payload: { sessionId } } }
+    }
+    case 'remote_revoke': {
+      return { ok: true, command: { type: 'remote_revoke', payload: {} } }
     }
     case 'browser_task': {
       const task = resolveBrowserTask(payload.recipe, payload.params)

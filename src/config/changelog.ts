@@ -34,6 +34,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-12-30T12:00:00Z",
     highlights: [
       "The Linux package is named loki-desktop. An older install named fleet-runner is replaced on upgrade.",
+      "Watching a computer shows whether it is connecting, waiting for someone there, locked, or has no picture yet. A blank screen is not left up without a reason.",
     ],
     breaking: [],
     notes:

@@ -49,6 +49,7 @@ export const PENDING_COMMAND_TYPES = [
   // Live WebRTC view and control of one machine (lib/remote-session).
   "remote_start",
   "remote_stop",
+  "remote_revoke",
   // Ask this computer to confirm an away setting. The web app alone cannot turn it on.
   "away_ask",
 ] as const;
@@ -80,6 +81,7 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   "screen_input",
   "remote_start",
   "remote_stop",
+  "remote_revoke",
   "away_ask",
 ] as const satisfies readonly PendingCommandType[];
 

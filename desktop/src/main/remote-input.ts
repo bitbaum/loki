@@ -222,9 +222,23 @@ function portalScript(): string {
   return join(__dirname, '..', '..', 'resources', 'remote-portal.py')
 }
 
-async function ensurePortal(): Promise<boolean> {
-  if (portalReady && portal && !portal.killed) return true
-  if (portalFailed) return false
+let portalMode: 'view' | 'control' = 'view'
+let portalStatus = ''
+
+export function portalLastStatus(): string {
+  return portalStatus
+}
+
+async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boolean> {
+  if (portalReady && portal && !portal.killed && portalMode === mode) return true
+  if (portalReady && portalMode !== mode) {
+    portal?.kill()
+    portal = null
+    portalReady = false
+  }
+  portalMode = mode
+  portalFailed = false
+  portalStatus = ''
   if (!hasProgram('python3')) {
     portalFailed = true
     return false
@@ -234,9 +248,14 @@ async function ensurePortal(): Promise<boolean> {
     portalFailed = true
     return false
   }
-  const child = spawn('python3', [script], {
+  const { readRestoreToken, saveRestoreToken } = await import('./remote-grant')
+  const child = spawn('python3', [script, mode], {
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0' },
+    env: {
+      ...process.env,
+      LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0',
+      LOKI_PORTAL_RESTORE: readRestoreToken(mode),
+    },
   })
   portal = child
   const ready = await new Promise<boolean>((resolve) => {
@@ -250,17 +269,28 @@ async function ensurePortal(): Promise<boolean> {
         if (nl < 0) return
         const line = pending.subarray(0, nl).toString('utf8')
         pending = pending.subarray(nl + 1)
+        if (line.startsWith('status ')) {
+          portalStatus = line.slice(7).trim()
+          return
+        }
         if (!line.startsWith('ready')) return
         sawReady = true
         const json = line.slice(5).trim()
         if (json.startsWith('{')) {
-          const parsed = JSON.parse(json) as { width?: number; height?: number; x?: number; y?: number }
+          const parsed = JSON.parse(json) as {
+            width?: number
+            height?: number
+            x?: number
+            y?: number
+            restore?: string
+          }
           portalStream = {
             width: Number(parsed.width) || 0,
             height: Number(parsed.height) || 0,
             x: Number(parsed.x) || 0,
             y: Number(parsed.y) || 0,
           }
+          if (parsed.restore) saveRestoreToken(mode, parsed.restore)
         }
         clearTimeout(timer)
         resolve(true)
@@ -305,9 +335,16 @@ export async function prepareRemoteControl(): Promise<boolean> {
   if (process.env.WAYLAND_DISPLAY) {
     // A refused portal stays refused. Falling through to ydotool would take
     // the keyboard after the person said no.
-    return ensurePortal()
+    return ensurePortal('control')
   }
   return hasProgram('xdotool')
+}
+
+/** View only: screen cast, no keyboard or mouse. */
+export async function prepareRemoteView(): Promise<boolean> {
+  if (process.platform !== 'linux') return true
+  if (process.env.WAYLAND_DISPLAY) return ensurePortal('view')
+  return true
 }
 
 /** Drop events still waiting, including ones queued while the portal dialog was open. */

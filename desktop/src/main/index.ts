@@ -1420,9 +1420,23 @@ function createTray() {
         type: 'checkbox',
         checked: share.show,
         click: (item) => {
-          writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
-          if (!item.checked) void stopRemoteHostAndTell()
-          tray?.setContextMenu(buildTrayMenu())
+          void (async () => {
+            if (item.checked) {
+              const { grantStandingAccess } = await import('./remote-grant')
+              const allowed = await grantStandingAccess('view')
+              if (!allowed) {
+                item.checked = false
+                tray?.setContextMenu(buildTrayMenu())
+                return
+              }
+            } else {
+              const { revokePortalGrant } = await import('./remote-grant')
+              revokePortalGrant()
+            }
+            writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
+            if (!item.checked) void stopRemoteHostAndTell()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
         },
       },
       {
@@ -1431,8 +1445,31 @@ function createTray() {
         checked: share.control,
         enabled: share.show,
         click: (item) => {
-          writeScreenShareSettings({ show: share.show, control: item.checked })
-          tray?.setContextMenu(buildTrayMenu())
+          void (async () => {
+            if (item.checked) {
+              const { grantStandingAccess } = await import('./remote-grant')
+              const allowed = await grantStandingAccess('control')
+              if (!allowed) {
+                item.checked = false
+                tray?.setContextMenu(buildTrayMenu())
+                return
+              }
+            }
+            writeScreenShareSettings({ show: share.show, control: item.checked })
+            tray?.setContextMenu(buildTrayMenu())
+          })()
+        },
+      },
+      {
+        label: 'Stop sharing this screen',
+        click: () => {
+          void (async () => {
+            const { revokePortalGrant } = await import('./remote-grant')
+            revokePortalGrant()
+            writeScreenShareSettings({ show: false, control: false })
+            await stopRemoteHostAndTell()
+            tray?.setContextMenu(buildTrayMenu())
+          })()
         },
       },
       {

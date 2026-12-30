@@ -20,6 +20,8 @@ assert.equal(outcomeFromReason("declined"), "declined");
 assert.equal(outcomeFromReason("not-shared"), "declined");
 assert.equal(outcomeFromReason("cannot-capture"), "cannot-capture");
 assert.equal(outcomeFromReason("offline"), "offline");
+assert.equal(outcomeFromReason("locked"), "locked");
+assert.equal(outcomeFromReason("waiting-host"), null);
 assert.equal(outcomeFromReason("view-only"), null);
 assert.equal(hostOsId("Linux x86_64"), "linux");
 assert.equal(hostOsId("MacIntel"), "mac");
