@@ -302,6 +302,7 @@ export async function startRemoteHost(
       awayView = false
       awayControl = false
       if (!(await stillRequested())) return abandon('That session ended.')
+      lock.renewedConsent()
       state = await lock.check()
     }
     if (state === 'locked') {

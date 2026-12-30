@@ -83,6 +83,10 @@ export function createLockMonitor(read: () => Promise<LockState>, onUnknown: () 
   }
   return {
     check,
+    // Only a new local approval can clear a loss of lock visibility.
+    renewedConsent() {
+      observedUnlocked = false
+    },
     watch(allowAway: boolean, signal: AbortSignal, end: () => void, intervalMs = 1000): void {
       if (signal.aborted) return
       let checking = false

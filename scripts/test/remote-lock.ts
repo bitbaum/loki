@@ -166,13 +166,16 @@ async function main() {
       const polled = Promise.withResolvers<void>();
       const monitor = createLockMonitor(
         async () => {
-          if (++reads === 4) polled.resolve();
+          if (++reads === 1) return "unlocked";
+          if (reads === 5) polled.resolve();
           return "unknown";
         },
         () => warnings++,
       );
       try {
+        assert.equal(await monitor.check(), "unlocked");
         assert.equal(await monitor.check(), "unknown");
+        monitor.renewedConsent();
         assert.equal(await monitor.check(), "unknown");
         monitor.watch(false, stop.signal, () => ended++, 5);
         await Promise.race([
