@@ -152,6 +152,8 @@ export type LaunchAgentPayload = {
   worktreeDir?: string;
   /** Go on with this tab's session, whose AI tool (named here) ran out (R89). */
   takeOverFrom?: string;
+  handoffFrom?: string;
+  handoffUntil?: number;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;

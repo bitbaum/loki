@@ -45,6 +45,7 @@ export function useDraftSync(
   tab: string,
   text: string,
   show: (text: string) => void,
+  enabled = true,
 ): void {
   const session = deskSession(channel, tab);
   const { draft } = useDesk();
@@ -56,7 +57,7 @@ export function useDraftSync(
 
   useEffect(() => {
     // Nothing was heard about this session yet.
-    if (kept === undefined) return;
+    if (!enabled || kept === undefined) return;
     // This window wrote it and the answer has not come back yet: those words
     // are known here, so a box emptied by Send never fills up again.
     if (kept && kept.by === deskWindowId() && kept.rev > (readSynced(session)?.rev ?? 0))
@@ -85,5 +86,5 @@ export function useDraftSync(
         .catch(() => undefined);
     }, KEEP_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [kept, session, channel, tab, text]);
+  }, [enabled, kept, session, channel, tab, text]);
 }

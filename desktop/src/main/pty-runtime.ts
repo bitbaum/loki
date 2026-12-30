@@ -50,7 +50,8 @@ import { snapshotWorktree, stopKeptLine, type SnapshotResult } from "@/lib/sessi
 import { endOfOwnExit, sessionEndUnexpected, type SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
-import { atUsageLimit } from "@/lib/handoff/limit-screen";
+import { atUsageLimit, engineLimit } from "@/lib/handoff/limit-screen";
+import { noteEngineReset, resetForEngine } from "./engine-resets";
 import { redactedErrorText } from "@/lib/secret-redact";
 import type { SessionSettings } from "@/lib/session-settings";
 import { saysRepoMissing } from "@/lib/git-repo-missing";
@@ -135,6 +136,8 @@ export async function launchAgentPty(
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
   // that never answered.
+  const until = resetForEngine(agent, model);
+  if (until) throw new Error(`The engine has reached its usage limit until ${new Date(until).toISOString()}.`);
   const presence = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
   const where = presence === "cloud" || presence === "local" ? presence : null;
   let missing = missingAgentReason(agent, where);
@@ -282,6 +285,11 @@ export async function launchAgentPty(
       const key = tab.toLowerCase();
       const started = startedByTab.get(key);
       const screen = peekPtyBuffer(tab)?.slice(-4000) ?? "";
+      const engine = agentByTab.get(key);
+      const refusal = engine && !closedOnPurpose.has(key)
+        ? engineLimit(engine, started?.model ?? null, screen, ptyLastOutputAt(tab) ?? Date.now())
+        : null;
+      if (refusal) noteEngineReset(refusal);
       // Every end is written down. A close Loki asked for is "closed" unless
       // a more specific reason (memory, idle, restart) was already recorded.
       const why: SessionEndWhy | null =
@@ -289,7 +297,7 @@ export async function launchAgentPty(
           ? null
           : closedOnPurpose.has(key)
             ? "closed"
-            : endOfOwnExit(e, looksLikeAgentCapacityIssue(screen));
+            : refusal ? "quota" : endOfOwnExit(e, looksLikeAgentCapacityIssue(screen));
       if (why) {
         recordSessionEnd({
           tab,
@@ -371,7 +379,12 @@ export function adoptPtySettings(
 /** The AI tool in this tab is stopped at its usage limit (lib/handoff). */
 export function ptyAtLimit(tab: string, now = Date.now()): boolean {
   const last = ptyLastOutputAt(tab);
-  return atUsageLimit(peekPtyBuffer(tab)?.slice(-6000), last ? now - last : null);
+  const screen = peekPtyBuffer(tab)?.slice(-6000);
+  const agent = ptyAgentForTab(tab);
+  if (!screen || !agent || !last || !atUsageLimit(screen, now - last)) return false;
+  const refusal = engineLimit(agent, ptyStartedForTab(tab)?.model ?? null, screen, last);
+  if (refusal) noteEngineReset(refusal);
+  return Boolean(refusal);
 }
 
 /** Every open session with an AI tool in it, for the watch on its log. */

@@ -15,6 +15,8 @@ import { withEachComputer } from "@/lib/agents/launch-computers";
 import { listMachines } from "@/db/queries/machines";
 import { ranOnName } from "@/lib/machine-name";
 import { currentRows } from "@/lib/machines/identity";
+import { parseProviderOrder } from "@/lib/provider-switch";
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import { namesOfMachines } from "@/lib/machines/names";
 
 export async function loadLaunchMachines(
@@ -108,5 +110,9 @@ export async function loadLaunchMachines(
       );
     }
 
-  return { machines, snapshots };
+  return {
+    machines,
+    snapshots,
+    engineOrder: sessionEngineOrder(parseProviderOrder(prefs?.agentOrder)),
+  };
 }

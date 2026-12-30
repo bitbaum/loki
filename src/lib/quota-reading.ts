@@ -16,7 +16,7 @@ const RESET =
   /reset(?:s|ting)?\s+(?:on\s+)?([A-Za-z]{3}\s+\d{1,2}(?:\s+\d{1,2}:\d{2})?|\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-Z]+)?)/i;
 /** "resets Dec 24, 6am (UTC)", "resets 3:30pm (Europe/Zurich)", "reset at 9am". */
 const RESET_CLOCK =
-  /(?:reset(?:s|ting)?|try again|available again|until)\s+(?:on\s+|at\s+)?(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([A-Za-z_]+(?:\/[A-Za-z_]+)*)\))?/i;
+  /(?:reset(?:s|ting)?|try again|available again|until)\s+(?:on\s+|at\s+)?(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2})(?:,|\s+at)?\s+)?(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+)?(\d{1,2})(?::(\d{2}))?(?:\s*(am|pm))?\b(?:\s*\(([A-Za-z_]+(?:\/[A-Za-z_]+)*)\))?/i;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 
 /** Minutes a zone is ahead of UTC at a moment; 0 for a zone nobody knows. */
@@ -45,19 +45,30 @@ function zoneAhead(zone: string | undefined, at: number): number {
 export function resetClockIn(text: string, now: number): number | null {
   const m = text.match(RESET_CLOCK);
   if (!m) return null;
-  const hour = (Number(m[3]) % 12) + (m[5]!.toLowerCase() === "pm" ? 12 : 0);
-  const minute = Number(m[4] ?? 0);
-  const day = new Date(now + zoneAhead(m[6], now) * 60_000);
+  const hourRead = Number(m[4]);
+  const minute = Number(m[5] ?? 0);
+  const meridian = m[6]?.toLowerCase();
+  if (minute > 59 || (meridian ? hourRead < 1 || hourRead > 12 : !m[5] || hourRead > 23))
+    return null;
+  const hour = meridian ? (hourRead % 12) + (meridian === "pm" ? 12 : 0) : hourRead;
+  const zone = m[7];
+  const day = new Date(now + zoneAhead(zone, now) * 60_000);
   const month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : day.getUTCMonth();
   if (month < 0) return null;
   const at = (year: number, date: number) => {
     const local = Date.UTC(year, month, date, hour, minute);
-    return local - zoneAhead(m[6], local) * 60_000;
+    return local - zoneAhead(zone, local) * 60_000;
   };
   const year = day.getUTCFullYear();
   if (m[2]) {
     const named = at(year, Number(m[2]));
     return named < now - 180 * 24 * 60 * 60_000 ? at(year + 1, Number(m[2])) : named;
+  }
+  if (m[3]) {
+    const weekday = "sun mon tue wed thu fri sat".split(" ").indexOf(m[3].toLowerCase());
+    const date = day.getUTCDate() + ((weekday - day.getUTCDay() + 7) % 7);
+    const named = at(year, date);
+    return named > now ? named : at(year, date + 7);
   }
   const today = at(year, day.getUTCDate());
   return today > now ? today : at(year, day.getUTCDate() + 1);
@@ -69,7 +80,7 @@ export function resetClockIn(text: string, now: number): number | null {
  * out (R101).
  */
 const TOOL_SAYS_OUT =
-  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|quota exceeded|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
+  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|(?:resource_exhausted|quota exceeded|(?:402 Payment Required:\s*)?Grok Build usage balance exhausted|you have exhausted your[^\n]{0,60}capacity)|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
 
 /** The limit a tool's screen says is reached now; null when it says none. */
 export function limitReachedOn(
@@ -81,7 +92,19 @@ export function limitReachedOn(
     // The reset is often on the next line of a narrow screen.
     const said = lines.slice(i, i + 2).join(" ");
     const { resetsAt } = quotaFromText(said, "screen", now);
-    return { limit: limitName(said), resetsAt };
+    const delay =
+      /(?:(?:try again|retry) in|reset after)\s+((?:\d+(?:\.\d+)?\s*(?:days?|hours?|minutes?|seconds?|[dhms])\s*)+)/i.exec(
+        said,
+      )?.[1];
+    const units: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 };
+    const seconds = [...(delay ?? "").matchAll(/(\d+(?:\.\d+)?)\s*([dhms])[a-z]*/gi)].reduce(
+      (sum, [, count, unit]) => sum + Number(count) * (units[unit!.toLowerCase()] ?? 0),
+      0,
+    );
+    return {
+      limit: limitName(said),
+      resetsAt: resetsAt ?? (seconds > 0 ? now + seconds * 1000 : null),
+    };
   }
   return null;
 }

@@ -90,6 +90,7 @@ async function checkAiTools(machine: string, computer: LaunchMachineView["comput
 export function TerminalLaunch({
   activeProject,
   channel,
+  pinChannel,
   openTabs = [],
   reservedTabs = [],
   currentTab = null,
@@ -102,6 +103,7 @@ export function TerminalLaunch({
   defaultAgent?: string | null;
   activeProject?: string | null;
   channel: BuilderChannel;
+  pinChannel?: boolean;
   openTabs?: readonly string[];
   /** Tabs that must not be reused, including stopped lanes the index still
    *  lists (`loki~12d228a6`). Defaults to `openTabs`. */
@@ -205,10 +207,11 @@ export function TerminalLaunch({
   });
   const machine =
     data?.machines.find((m) => launchMachineKey(m) === machineId) ??
-    data?.machines.find(
-      (m) => m.id === suggested.machineId && (m.computer ?? null) === suggested.computer,
-    ) ??
-    data?.machines[0] ??
+    (pinChannel
+      ? data?.machines.find((m) => m.id === "cloud")
+      : (data?.machines.find(
+          (m) => m.id === suggested.machineId && (m.computer ?? null) === suggested.computer,
+        ) ?? data?.machines[0])) ??
     null;
   const blocked = machine && (machine.disabledReason ?? projectBlockedOn(project, machine));
   const tools = machine?.tools ?? [];
@@ -216,7 +219,7 @@ export function TerminalLaunch({
     toolId && tools.some((t) => t.id === toolId && t.startable)
       ? toolId
       : machine
-        ? pickLaunchTool(machine.tools, toolId ?? project?.agentPref)
+        ? pickLaunchTool(machine.tools, null, data?.engineOrder)
         : "";
   const tool = tools.find((t) => t.id === pickedToolId) ?? null;
   const machineTabs = machine?.sessions.length ? machine.sessions : openTabs;
@@ -250,7 +253,7 @@ export function TerminalLaunch({
     try {
       const response = await postJson("/api/agent/launch", {
         tab,
-        dir: project.dir,
+        ...(project.dir ? { dir: project.dir } : {}),
         agent: tool.id,
         channel: machine.id,
         ...(machine.computer ? { computer: machine.computer } : {}),
@@ -390,7 +393,7 @@ export function TerminalLaunch({
                 />
               ))}
             </div>
-            {suggested.why && !machineId ? (
+            {suggested.why && !machineId && !pinChannel ? (
               <p className="ui-launch-hint" data-testid="launch-why">
                 {suggested.why}
               </p>

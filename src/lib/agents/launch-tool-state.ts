@@ -25,7 +25,8 @@ export type LaunchToolState =
   | "not_signed_in"
   | "not_installed"
   | "check_failed"
-  | "not_reported";
+  | "not_reported"
+  | "needs_g";
 
 export type LaunchToolAction = "turn_on" | "sign_in" | "check_again" | null;
 
@@ -43,6 +44,7 @@ export type LaunchToolView = {
   checkedAt: string | null;
   resetAt: string | null;
   models: string[];
+  modelDefault?: string | null;
   /** By id: what is new about it (lib/models/known-models). */
   modelNews?: Record<string, string>;
   /** By id: the name a person reads, "Opus 5.6 (latest)". */
@@ -145,6 +147,7 @@ export function launchToolState(input: {
     supportsEffort: spec.supportsEffort,
     budget: null as string | null,
     ...models,
+    modelDefault: entry?.modelDefault ?? null,
   };
 
   if (!machineOnline) {
@@ -209,21 +212,19 @@ export function launchToolState(input: {
   }
   const now = input.now ?? Date.now();
   const billed = billsByUse(entry);
-  const quota = entry.limits ? toolQuotaOf(entry, now) : null;
+  const cooldown = (entry.cooldownUntil ?? 0) > now;
+  const quota = entry.limits || cooldown ? toolQuotaOf(entry, now) : null;
   // An old reading is not what is left now (the router's own rule).
   const left = quota && readQuota(quota, now).state === "known" ? quota.remaining : null;
-  // It answered after that reading (extra credits, say): it can be started.
-  const answeredSince =
-    entry.probe?.ok === true && Date.parse(entry.probe.at) > (quota?.readAt ?? Infinity);
-  if (quota?.out && !live && !answeredSince) {
+  if (quota?.out) {
     return outOfLimit(
       base,
-      limitName(null, tightestWindow(entry.limits, now)?.minutes),
+      limitName(entry.probe?.detail, tightestWindow(entry.limits, now)?.minutes),
       quota.resetsAt,
       input.timeZone,
     );
   }
-  if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail) && !live) {
+  if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail)) {
     // Read against when it was said: "resets 3am" means the 3am after it.
     const said = Date.parse(entry.probe.at);
     const resetAt = quotaFromText(

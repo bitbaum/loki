@@ -28,6 +28,7 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { withEngineResets } from './engine-resets'
 import { applyMachineLimits } from './runner-limits'
 import { readAdmit, readCapacity } from './capacity'
 import { createAdmitTracker, createHeartbeatSchedule } from '@/lib/capacity/cadence'
@@ -71,7 +72,7 @@ import {
   adoptPtySettings,
   openAgentSessions,
 } from './pty-runtime'
-import { detectSessionWaiting } from '@/lib/agents/session-steering'
+import { asksForPin, detectSessionWaiting } from '@/lib/agents/session-steering'
 import { ASKING_LOOK_MS, createAskingWatch } from '@/lib/session-waiting-events'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from '@/lib/pane-tabs'
@@ -207,7 +208,7 @@ async function pushOnce(): Promise<void> {
       body: JSON.stringify({
         openTabs,
         installedAgents,
-        providerInventory: providerInventory && withToolUpdates(providerInventory),
+        providerInventory: providerInventory && withToolUpdates(withEngineResets(providerInventory)),
         projects,
         panes,
         runnerVersion: runnerVersion(),
@@ -418,6 +419,7 @@ function sessionFacts(
     ...(started?.name ? { label: started.name } : {}),
     ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
     ...(waiting ? { waiting } : {}),
+    ...(waiting === 'sign_in' && asksForPin(peekPtyBuffer(tab)?.slice(-6000)) ? { needsPin: true } : {}),
     ...(waitingSince ? { waitingSince: new Date(waitingSince).toISOString() } : {}),
     ...(lastOutput ? { lastOutputAt: new Date(lastOutput).toISOString() } : {}),
     ...sessionLiveness(tab, pid, parents, lock, waiters),

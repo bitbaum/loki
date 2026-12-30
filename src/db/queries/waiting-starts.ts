@@ -201,7 +201,7 @@ export async function listTakeOvers(
         gt(pendingCommands.createdAt, since),
         isNotNull(pendingCommands.executedAt),
         eq(pendingCommands.type, "launch_agent"),
-        sql`${pendingCommands.payload}->>'takeOverFrom' is not null`,
+        sql`coalesce(${pendingCommands.payload}->>'handoffFrom', ${pendingCommands.payload}->>'takeOverFrom') is not null`,
       ),
     )
     .orderBy(desc(pendingCommands.createdAt))
@@ -210,7 +210,7 @@ export async function listTakeOvers(
     const p = (r.payload ?? {}) as Record<string, unknown>;
     const tab = text(p.tab);
     const agent = text(p.agent);
-    const fromTool = text(p.takeOverFrom);
+    const fromTool = text(p.handoffFrom) ?? text(p.takeOverFrom);
     const channel = text(p.channel);
     const result = r.result as { ok?: unknown } | null;
     if (!tab || !agent || !fromTool || !r.executedAt || result?.ok === false) return [];
@@ -221,6 +221,8 @@ export async function listTakeOvers(
         at: r.executedAt,
         tool: providerLabel(agent),
         fromTool: providerLabel(fromTool),
+        channel,
+        until: typeof p.handoffUntil === "number" ? p.handoffUntil : null,
         machine: channel ? machineName(channel) : null,
       },
     ];

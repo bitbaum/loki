@@ -74,7 +74,7 @@ echo "BETTER_AUTH_SECRET=from-provision-db-0123456789abcdef0123456789" >> "$S"
 
 OUT="$(run ensure morulia)" || fail "ensure morulia failed: $OUT"
 
-[ "$(val SIGNIN_URL "$S")" = "https://morulia.orangecat.ch" ] && ok "SIGNIN_URL is the issuer, no trailing slash" || fail "SIGNIN_URL: $(val SIGNIN_URL "$S")"
+[ "$(val SIGNIN_URL "$S")" = "https://heteronymous.orangecat.ch" ] && ok "SIGNIN_URL is the issuer, no trailing slash" || fail "SIGNIN_URL: $(val SIGNIN_URL "$S")"
 [ "$(val BETTER_AUTH_SECRET "$S")" = "from-provision-db-0123456789abcdef0123456789" ] && [ "$(count BETTER_AUTH_SECRET "$S")" = 1 ] \
   && ok "an existing BETTER_AUTH_SECRET is kept, not duplicated" || fail "BETTER_AUTH_SECRET was touched"
 [[ "$(val SIGNIN_PAIRWISE_SECRET "$S")" =~ ^[0-9a-f]{64}$ ]] && ok "SIGNIN_PAIRWISE_SECRET generated (64 hex)" || fail "no pairwise secret"
@@ -184,9 +184,24 @@ OUT11b="$(run signin-on substrata)" || fail "signin-on substrata failed: $OUT11b
 grep -q "substrata: runs AccountKit 0.19.0" <<<"$OUT11b" \
   && ok "signin-on: an older copy anywhere in the release holds the app back" || fail "signin-on substrata: $OUT11b"
 H="$OPT/heidi/shared/.env"
-[ "$(val SIGNIN_ISSUER "$H")" = "https://morulia.orangecat.ch" ] && [ "$(val SIGNIN_CLIENT_ID "$H")" = heidi ] \
+[ "$(val SIGNIN_ISSUER "$H")" = "https://heteronymous.orangecat.ch" ] && [ "$(val SIGNIN_CLIENT_ID "$H")" = heidi ] \
   && [ "$(val SIGNIN_CLIENT_ID "$OPT/revamp-info/shared/.env")" = hirnli ] \
   && ok "signin-on all: issuer and client id beside each paired secret (hirnli on revamp-info)" || fail "signin-on: $OUT11"
+
+# ── signin-migrate-issuer: cut broker + client apps over without touching secrets ─
+sed -i 's|^SIGNIN_URL=.*|SIGNIN_URL=https://morulia.orangecat.ch|' "$S"
+sed -i 's|^SIGNIN_ISSUER=.*|SIGNIN_ISSUER=https://morulia.orangecat.ch|' "$H"
+heidi_secret_before="$(val SIGNIN_CLIENT_SECRET "$H")"
+pairwise_before="$(val SIGNIN_PAIRWISE_SECRET "$S")"
+OUT_MIG="$(run signin-migrate-issuer all)" || fail "signin-migrate-issuer all failed: $OUT_MIG"
+[ "$(val SIGNIN_URL "$S")" = "https://heteronymous.orangecat.ch" ] \
+  && [ "$(count SIGNIN_URL "$S")" = 1 ] \
+  && [ "$(val SIGNIN_ISSUER "$H")" = "https://heteronymous.orangecat.ch" ] \
+  && [ "$(count SIGNIN_ISSUER "$H")" = 1 ] \
+  && [ "$(val SIGNIN_CLIENT_SECRET "$H")" = "$heidi_secret_before" ] \
+  && [ "$(val SIGNIN_PAIRWISE_SECRET "$S")" = "$pairwise_before" ] \
+  && ok "signin-migrate-issuer all: broker SIGNIN_URL and client SIGNIN_ISSUER updated, secrets untouched" \
+  || fail "signin-migrate-issuer: $OUT_MIG"
 ! grep -q SIGNIN_ISSUER "$OPT/kivvi/shared/.env" && grep -q "kivvi: no SIGNIN_CLIENT_SECRET yet" <<<"$OUT11" \
   && ok "signin-on: an app without its secret is skipped, nothing written" || fail "signin-on kivvi: $OUT11"
 before12="$(cat "$OPT"/*/shared/.env | sha256sum)"

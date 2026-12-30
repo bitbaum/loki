@@ -17,6 +17,7 @@ export function sessionLaunchProps(args: {
   context: TerminalContext | null | undefined;
   agents: { id: string; label: string }[];
   activeProject: string | null;
+  pinChannel?: boolean;
   channel: BuilderChannel;
   openTabs: string[];
   /** Stopped or ended lanes of this account, so a new session never reuses
@@ -38,6 +39,7 @@ export function sessionLaunchProps(args: {
     defaultAgent: context.agents.defaultAgent,
     activeProject: args.activeProject,
     channel: args.channel,
+    pinChannel: args.pinChannel,
     openTabs: args.openTabs,
     reservedTabs: args.reservedTabs ?? args.openTabs,
     currentTab: args.currentTab ?? null,

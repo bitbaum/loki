@@ -44,6 +44,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "loki-desktop-v0.8.110",
     date: "2026-12-30T12:00:00Z",
     highlights: [
+      "Loki reads reset times from AI tool refusals and can continue a stopped session with the next available AI tool.",
       "The Linux package is named loki-desktop, and an upgrade replaces the earlier Loki Desktop package automatically.",
       "Watching a computer shows whether it is connecting, waiting for someone there, locked, or has no picture yet. A blank screen is not left up without a reason.",
     ],

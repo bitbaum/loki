@@ -5,7 +5,8 @@ import { ArrowDown, ArrowUp, Check, Loader2 } from "lucide-react";
 import { patchJson } from "@/lib/api/fetch";
 import { TOAST_SHORT_MS } from "@/lib/constants/timings";
 import { providerLabel } from "@/config/quota-alternatives";
-import { parseProviderOrder, preferredProviderOrder } from "@/lib/provider-switch";
+import { parseProviderOrder } from "@/lib/provider-switch";
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 
 /**
@@ -25,7 +26,7 @@ import type { UserPreferencesData } from "@/db/queries/user-preferences";
  */
 export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPreferencesData }) {
   const [order, setOrder] = useState(() =>
-    preferredProviderOrder(parseProviderOrder(initialPrefs.agentOrder)),
+    sessionEngineOrder(parseProviderOrder(initialPrefs.agentOrder)),
   );
   const [savedOrder, setSavedOrder] = useState(order);
   const [saving, setSaving] = useState(false);
