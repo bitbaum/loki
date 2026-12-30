@@ -86,9 +86,9 @@ set -euo pipefail
 
 . "$(dirname "${BASH_SOURCE[0]}")/_box-env.sh"   # SSOT: HETZNER_IP, BOX_UBUNTU
 
-ACTION="${1:?usage: app-secrets.sh show|ensure|signin-on|lightning-on <app>}"
-APP="${2:?usage: app-secrets.sh show|ensure|signin-on|lightning-on <app>}"
-case "$ACTION" in show|ensure|signin-on|lightning-on|lightning-off) ;; *) echo "unknown action: $ACTION (show|ensure|signin-on|lightning-on|lightning-off)" >&2; exit 2 ;; esac
+ACTION="${1:?usage: app-secrets.sh show|ensure|signin-on|signin-migrate-issuer|lightning-on|lightning-off <app>}"
+APP="${2:?usage: app-secrets.sh show|ensure|signin-on|signin-migrate-issuer|lightning-on|lightning-off <app>}"
+case "$ACTION" in show|ensure|signin-on|signin-migrate-issuer|lightning-on|lightning-off) ;; *) echo "unknown action: $ACTION (show|ensure|signin-on|signin-migrate-issuer|lightning-on|lightning-off)" >&2; exit 2 ;; esac
 case "$APP" in *[!a-z0-9-]*|"") echo "app name must be [a-z0-9-]: $APP" >&2; exit 2 ;; esac
 
 REGISTRY="$(cat <<'REG'
@@ -108,7 +108,7 @@ heidi|HEALTH_TOKEN|hex32
 # script never overwrites a value — that rule is what makes it safe here.
 # BETTER_AUTH_SECRET may already be there from provision-db-on-box.sh; then it
 # is kept.
-morulia|SIGNIN_URL|literal:https://morulia.orangecat.ch
+morulia|SIGNIN_URL|literal:https://heteronymous.orangecat.ch
 morulia|BETTER_AUTH_SECRET|hex32
 morulia|SIGNIN_PAIRWISE_SECRET|hex32
 # One row per client in bitbaum/morulia lib/clients.ts: SIGNIN_CLIENT_SECRET_<ID>
@@ -204,6 +204,88 @@ signin_client_of() {  # never fails: no row prints nothing
 # (bitbaum/accountkit, "signinProviders"). signin-on leaves an app on an older
 # one alone.
 SIGNIN_MIN_ACCOUNTKIT="0.24.0"
+if [ "$ACTION" = signin-migrate-issuer ]; then
+  issuer="$(grep -E '^morulia\|SIGNIN_URL\|literal:' <<< "$REGISTRY" | cut -d'|' -f3)"
+  issuer="${issuer#literal:}"
+  # 1. Update SIGNIN_URL on the identity broker itself (never touching secrets) and restart it.
+  ssh -o BatchMode=yes "$BOX_UBUNTU" 'bash -s' <<REMOTE
+set -euo pipefail
+OPT=$(printf %q "${APP_SECRETS_OPT:-/opt}")
+ISSUER=$(printf %q "$issuer")
+ENVF=""
+for cand in "\$OPT/morulia/shared/.env" "\$OPT/morulia/app/.env"; do [ -f "\$cand" ] && { ENVF="\$cand"; break; }; done
+[ -n "\$ENVF" ] || { echo "morulia: no env file on the box" >&2; exit 1; }
+cur="\$(grep -E "^(export[[:space:]]+)?SIGNIN_URL=" "\$ENVF" | tail -n 1 | cut -d= -f2- || true)"
+if [ "\$cur" = "\$ISSUER" ]; then
+  echo "morulia: SIGNIN_URL already \$ISSUER"
+else
+  tmp="\$(mktemp)"
+  grep -vE "^(export[[:space:]]+)?SIGNIN_URL=" "\$ENVF" > "\$tmp" || true
+  printf 'SIGNIN_URL=%s\n' "\$ISSUER" >> "\$tmp"
+  cat "\$tmp" > "\$ENVF"; rm -f "\$tmp"; chmod 600 "\$ENVF"
+  echo "morulia: SIGNIN_URL updated to \$ISSUER"
+  if systemctl is-active --quiet "morulia-app" 2>/dev/null; then
+    sudo systemctl restart "morulia-app"; sleep 3
+    echo "morulia: restarted morulia-app: \$(systemctl is-active "morulia-app" || true)"
+  else
+    echo "morulia: morulia-app is not running — its next start reads the new SIGNIN_URL"
+  fi
+fi
+REMOTE
+
+  # 2. Verify the broker answers on the new issuer before pointing client apps at it.
+  providers="$(curl -fsS --max-time 20 "$issuer/api/health" \
+    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s).providers;process.stdout.write(Array.isArray(p)?p.join(","):"")})')" \
+    || { echo "could not read $issuer/api/health — client apps unchanged" >&2; exit 1; }
+  [ -n "$providers" ] || { echo "broker lists no provider at $issuer/api/health — client apps unchanged" >&2; exit 1; }
+  echo "Heteronymous providers on at $issuer: $providers"
+
+  # 3. Update SIGNIN_ISSUER in each target client app that already has SIGNIN_ISSUER set.
+  if [ "$APP" = all ]; then
+    targets="$(grep -oE "\|pair:[a-z0-9-]+:SIGNIN_CLIENT_SECRET\$" <<< "$REGISTRY" | cut -d: -f2)"
+  else
+    targets="$APP"
+  fi
+  failed=0
+  for target in $targets; do
+    client="$(signin_client_of "$target")"
+    if [ -z "$client" ]; then
+      echo "$target: not a shared sign-in client" >&2
+      failed=1; continue
+    fi
+    ssh -o BatchMode=yes "$BOX_UBUNTU" 'bash -s' <<REMOTE || failed=1
+set -euo pipefail
+OPT=$(printf %q "${APP_SECRETS_OPT:-/opt}")
+APP=$(printf %q "$target")
+ISSUER=$(printf %q "$issuer")
+ENVF=""
+for cand in "\$OPT/\$APP/shared/.env" "\$OPT/\$APP/app/.env"; do [ -f "\$cand" ] && { ENVF="\$cand"; break; }; done
+[ -n "\$ENVF" ] || { echo "\$APP: no env file on the box — skipped"; exit 0; }
+cur="\$(grep -E "^(export[[:space:]]+)?SIGNIN_ISSUER=" "\$ENVF" | tail -n 1 | cut -d= -f2- || true)"
+if [ -z "\$cur" ]; then
+  echo "\$APP: SIGNIN_ISSUER not set — skipped (use signin-on to enable)"
+  exit 0
+fi
+if [ "\$cur" = "\$ISSUER" ]; then
+  echo "\$APP: SIGNIN_ISSUER already \$ISSUER"
+  exit 0
+fi
+tmp="\$(mktemp)"
+grep -vE "^(export[[:space:]]+)?SIGNIN_ISSUER=" "\$ENVF" > "\$tmp" || true
+printf 'SIGNIN_ISSUER=%s\n' "\$ISSUER" >> "\$tmp"
+cat "\$tmp" > "\$ENVF"; rm -f "\$tmp"; chmod 600 "\$ENVF"
+echo "\$APP: SIGNIN_ISSUER updated to \$ISSUER"
+if systemctl is-active --quiet "\$APP-app" 2>/dev/null; then
+  sudo systemctl restart "\$APP-app"; sleep 2
+  echo "\$APP: restarted \$APP-app: \$(systemctl is-active "\$APP-app" || true)"
+else
+  echo "\$APP: \$APP-app is not running — its next start reads the new SIGNIN_ISSUER"
+fi
+REMOTE
+  done
+  exit "$failed"
+fi
+
 if [ "$ACTION" = signin-on ]; then
   issuer="$(grep -E '^morulia\|SIGNIN_URL\|literal:' <<< "$REGISTRY" | cut -d'|' -f3)"
   issuer="${issuer#literal:}"
