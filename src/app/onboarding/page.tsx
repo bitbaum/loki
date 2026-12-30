@@ -3,7 +3,7 @@
 import { OnboardingWelcome } from "@/components/auth/OnboardingWelcome";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { GitBranch } from "lucide-react";
 import { normalizeUsername } from "@/lib/username";
 import { postJson, patchJson, throwApiError, getJson } from "@/lib/api/fetch";
@@ -360,6 +360,17 @@ export default function OnboardingPage() {
               loadingLabel="Saving…"
               onClick={saveUsername}
             />
+            <p className="ui-auth-footer">
+              Already have an account?{" "}
+              <button
+                type="button"
+                className="ui-auth-hint-link"
+                onClick={() => void signOut({ callbackUrl: ROUTES.SIGN_IN })}
+              >
+                Sign out
+              </button>
+              , sign in with your usual method, and link Google or GitHub in Settings.
+            </p>
           </AuthCard>
         </>
       ) : step === "want" ? (

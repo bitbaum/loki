@@ -42,6 +42,7 @@ import { otherAgentRunning } from './other-agent'
 import { machineKey } from './machine-id'
 import { ensureCaptureHook } from './capture-hook'
 import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
+import { attachContextMenu } from './context-menu'
 import { DesktopTabManager, type BrowserTabBounds } from './tab-views'
 import {
   getDomainPermission,
@@ -193,7 +194,7 @@ function offlineHtml(targetUrl: string): string {
   html,body{margin:0;height:100%;background:${BRAND_BG};color:${BRAND_FG};
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:40px;box-sizing:border-box;text-align:center;user-select:none;-webkit-user-select:none;}
+    padding:40px;box-sizing:border-box;text-align:center;}
   h1{font-size:20px;font-weight:600;margin:0 0 8px;letter-spacing:-0.01em;}
   p{font-size:13px;color:rgba(255,255,255,0.55);margin:0 0 24px;max-width:420px;line-height:1.6;}
   .target{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -546,6 +547,11 @@ function createWindow(): void {
         /* ignore */
       }
     }
+  })
+
+  // Standard right-click copy/paste/link menu on the main window.
+  attachContextMenu(mainWindow.webContents, {
+    devTools: process.env.LOKI_WALK_DEVTOOLS === '1' || !app.isPackaged,
   })
 
   // Forward workspace keyboard shortcuts even when focus is inside a WebContentsView.
