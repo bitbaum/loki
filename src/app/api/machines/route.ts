@@ -699,6 +699,30 @@ function attachFleetOffloads(
   }
 }
 
+function pageNowOf(
+  accountStatus: Awaited<ReturnType<typeof readStatus>>,
+  places: MachineCard[],
+  ciJobs: CiJob[],
+  ciError: string | null,
+  capacity: CapacitySummary | null,
+) {
+  return computePageNow({
+    work: workNow(accountStatus),
+    places,
+    ciJobs,
+    ciRead: !ciError,
+    ciReason: ciError,
+    capacity,
+  });
+}
+
+function awayOf(row: { allowViewAway: boolean; allowControlAway: boolean } | undefined) {
+  return {
+    allowViewAway: row?.allowViewAway === true,
+    allowControlAway: row?.allowControlAway === true,
+  };
+}
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -905,8 +929,7 @@ export async function GET() {
       ? {
           computer: mainRow.id,
           shareable: computerSharingOpen(),
-          allowViewAway: rows.find((r) => r.machineId === mainRow.id)?.allowViewAway === true,
-          allowControlAway: rows.find((r) => r.machineId === mainRow.id)?.allowControlAway === true,
+          ...awayOf(rows.find((r) => r.machineId === mainRow.id)),
         }
       : {}),
   };
@@ -923,14 +946,7 @@ export async function GET() {
           ...made,
           ...kindOf(about(m.id, "local")),
           ...(server ? { kind: MACHINES_COPY.known.server } : {}),
-          ...(m.legacy
-            ? {}
-            : {
-                computer: m.id,
-                shareable: computerSharingOpen(),
-                allowViewAway: row.allowViewAway,
-                allowControlAway: row.allowControlAway,
-              }),
+          ...(m.legacy ? {} : { computer: m.id, shareable: computerSharingOpen(), ...awayOf(row) }),
           server,
           sessionsUnread: !hasPerMachineTabs,
         },
@@ -995,14 +1011,7 @@ export async function GET() {
   ]);
   const ciJobs = ciRead?.jobs ?? [];
   const ciError = ciRead ? ciRead.error : "GitHub could not be read, so CI jobs are not shown.";
-  const pageNow = computePageNow({
-    work: workNow(accountStatus),
-    places: [...shown, ...others],
-    ciJobs,
-    ciRead: !ciError,
-    ciReason: ciError,
-    capacity,
-  });
+  const pageNow = pageNowOf(accountStatus, [...shown, ...others], ciJobs, ciError, capacity);
   const body: MachinesResponse = {
     role,
     loki,

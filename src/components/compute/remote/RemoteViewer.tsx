@@ -214,7 +214,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       stopListen?.();
       pcRef.current?.close();
     };
-  }, [given, machineId, attempt]);
+  }, [given, machineId, attempt, here?.machineId, selfView]);
 
   const point = (e: PointerEvent<HTMLVideoElement>) => {
     const video = videoRef.current;
