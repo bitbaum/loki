@@ -51,8 +51,14 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
     version: machine.version,
     screen: machine.screen,
     osName: about.osName,
+    headless: machine.server,
   });
-  const canHost = controlOffer({ version: machine.version, screen: machine.screen }) === "control";
+  const canHost =
+    controlOffer({
+      version: machine.version,
+      screen: machine.screen,
+      headless: machine.server,
+    }) === "control";
   const versionLine =
     about.look === "cloud"
       ? null

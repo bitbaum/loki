@@ -172,8 +172,11 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
               </Link>
               {machine.id !== "cloud" &&
                 machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) ===
-                  "control" && (
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" && (
                   <Link
                     href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
                     className="ui-btn-secondary min-h-11"
@@ -184,8 +187,11 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                 )}
               {machine.id !== "cloud" &&
                 machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) ===
-                  "control" && (
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" && (
                   <Link
                     href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
                     className="ui-btn-secondary min-h-11"
@@ -201,6 +207,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                   version: machine.version,
                   screen: machine.screen,
                   osName: machine.about.osName,
+                  headless: machine.server,
                 }) && (
                   <p className="text-sm text-text-secondary">
                     {cannotHostReason({
@@ -209,12 +216,17 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                       version: machine.version,
                       screen: machine.screen,
                       osName: machine.about.osName,
+                      headless: machine.server,
                     })}
                   </p>
                 )}
               {machine.id !== "cloud" &&
                 machine.computer &&
-                controlOffer({ version: machine.version, screen: machine.screen }) === "control" &&
+                controlOffer({
+                  version: machine.version,
+                  screen: machine.screen,
+                  headless: machine.server,
+                }) === "control" &&
                 !machineCanControl(machine.screen) && (
                   <p className="text-sm text-text-secondary">
                     Watching works. Keyboard and mouse control is not supported on this computer

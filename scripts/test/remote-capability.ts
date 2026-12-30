@@ -10,6 +10,7 @@ import {
   sanitizeScreenCapability,
 } from "../../src/lib/remote-capability";
 import { sanitizeMachineInfo } from "../../src/lib/machine-info";
+import { capturePathAvailable } from "../../desktop/src/main/screen-capability";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -48,8 +49,42 @@ check("Control is offered from the report, including a machine listed as a serve
     "none",
   );
   assert.equal(controlOffer({ version: "0.8.109", screen: undefined }), "none");
+});
+
+check("a missing canShareScreen is inferred for Loki Desktop that can already host", () => {
   assert.equal(
-    controlOffer({ version: "0.8.109", screen: { graphical: true, portal: true } }),
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+    }),
+    "control",
+  );
+  assert.equal(
+    cannotHostReason({
+      name: "Dell-1",
+      online: true,
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+    }),
+    null,
+  );
+  assert.equal(
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true },
+      headless: true,
+    }),
+    "none",
+  );
+  assert.equal(
+    controlOffer({ version: "0.8.108", screen: { graphical: true, portal: true } }),
+    "update",
+  );
+  assert.equal(
+    controlOffer({
+      version: "0.8.110",
+      screen: { graphical: true, portal: true, canShareScreen: false },
+    }),
     "none",
   );
 });
@@ -73,6 +108,12 @@ check("an older runner that cannot report the screen is asked to update", () => 
     controlOffer({ version: "0.8.107", screen: { graphical: true, portal: true } }),
     "update",
   );
+});
+
+check("an X11 display is a capture path, and a Linux session with no display is not", () => {
+  assert.equal(capturePathAvailable({ DISPLAY: ":0" }, "linux"), true);
+  assert.equal(capturePathAvailable({}, "linux"), false);
+  assert.equal(capturePathAvailable({}, "darwin"), true);
 });
 
 check("a heartbeat keeps a well-formed screen report and drops a broken one", () => {

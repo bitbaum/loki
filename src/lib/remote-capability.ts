@@ -10,8 +10,18 @@ import { REMOTE_DESKTOP_MIN_VERSION } from "@/lib/remote-session";
 export type ScreenCapability = {
   graphical: boolean;
   portal: boolean;
-  /** True only when this agent can host a live screen. Absent means it cannot. */
+  /**
+   * True only when this agent can host a live screen. Absent on Loki Desktop
+   * before 0.8.111: the server then infers it.
+   */
   canShareScreen?: boolean;
+};
+
+export type HostReport = {
+  version: string | null | undefined;
+  screen: ScreenCapability | undefined;
+  /** The headless loki-agent, not Loki Desktop. */
+  headless?: boolean;
 };
 
 export function sanitizeScreenCapability(raw: unknown): ScreenCapability | undefined {
@@ -25,8 +35,17 @@ export function sanitizeScreenCapability(raw: unknown): ScreenCapability | undef
   };
 }
 
-export function machineCanHostScreen(screen: ScreenCapability | undefined): boolean {
-  return screen?.canShareScreen === true;
+/**
+ * Whether this machine can host View. An explicit canShareScreen wins.
+ * When the field is missing, Loki Desktop 0.8.109 or newer with a graphical
+ * session counts as capable. The headless agent, and an older Desktop, do not.
+ */
+export function machineCanHostScreen(input: HostReport): boolean {
+  if (input.screen?.canShareScreen === true) return true;
+  if (input.screen?.canShareScreen === false) return false;
+  if (input.headless) return false;
+  if (!runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION)) return false;
+  return input.screen?.graphical === true;
 }
 
 export function isTlonix(osName: string | null | undefined): boolean {
@@ -40,9 +59,10 @@ export function cannotHostReason(input: {
   version: string | null | undefined;
   screen: ScreenCapability | undefined;
   osName?: string | null;
+  headless?: boolean;
 }): string | null {
   if (!input.online) return null;
-  if (machineCanHostScreen(input.screen) && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
+  if (machineCanHostScreen(input) && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
     return null;
   if (isTlonix(input.osName))
     return `${input.name} is on, but its Loki agent cannot share the screen. Turn on screen sharing in Tlonix settings. That uses tlonix.loki.screenHelper once it ships. Until then, update the Loki agent with tlonix update.`;
@@ -72,12 +92,9 @@ export function runnerProductName(
   return "Loki Desktop";
 }
 
-export function controlOffer(input: {
-  version: string | null | undefined;
-  screen: ScreenCapability | undefined;
-}): "control" | "update" | "none" {
-  if (!machineCanHostScreen(input.screen)) {
-    if (!runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION)) return "update";
+export function controlOffer(input: HostReport): "control" | "update" | "none" {
+  if (!machineCanHostScreen(input)) {
+    if (!input.headless && !runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION)) return "update";
     return "none";
   }
   if (!runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION)) return "update";

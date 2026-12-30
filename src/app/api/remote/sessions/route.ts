@@ -60,7 +60,12 @@ export async function POST(req: NextRequest) {
         { error: "That computer is offline.", outcome: "offline" },
         { status: 409 },
       );
-    const offer = controlOffer({ version: row.runnerVersion, screen: row.info?.screen });
+    const headless = row.info?.role === "server" || Boolean(row.runnerVersion?.startsWith("box-"));
+    const offer = controlOffer({
+      version: row.runnerVersion,
+      screen: row.info?.screen,
+      headless,
+    });
     if (offer !== "control") {
       const reason = cannotHostReason({
         name: row.displayName || row.name || "This computer",
@@ -68,6 +73,7 @@ export async function POST(req: NextRequest) {
         version: row.runnerVersion,
         screen: row.info?.screen,
         osName: row.profile?.system ?? null,
+        headless,
       });
       return Response.json(
         {

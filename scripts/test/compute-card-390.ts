@@ -14,7 +14,7 @@ const machine = {
   takesWork: true,
   stateLine: "On",
   lastSeen: new Date().toISOString(),
-  version: "0.8.109",
+  version: "0.8.110",
   size: null,
   tools: [],
   sessions: [],
@@ -29,10 +29,10 @@ const machine = {
   about: {
     key: "local",
     look: "laptop",
-    desktop: { version: "0.8.109", behind: false, latest: "0.8.109" },
+    desktop: { version: "0.8.110", behind: false, latest: "0.8.110" },
   },
   computer: "machine-1",
-  screen: { graphical: true, portal: true, canShareScreen: true },
+  screen: { graphical: true, portal: true },
 };
 
 async function main() {

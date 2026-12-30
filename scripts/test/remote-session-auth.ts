@@ -159,7 +159,7 @@ async function main() {
         memTotalMb: 8000,
         memAvailableMb: 4000,
         gpus: [],
-        screen: { graphical: true, portal: true, canShareScreen: true },
+        screen: { graphical: true, portal: true },
       },
     });
 
@@ -279,7 +279,7 @@ async function main() {
               memTotalMb: 8000,
               memAvailableMb: 4000,
               gpus: [],
-              screen: { graphical: true, portal: true, canShareScreen: true },
+              screen: { graphical: true, portal: true },
             },
           });
           const res = await sessionsRoute.POST(
