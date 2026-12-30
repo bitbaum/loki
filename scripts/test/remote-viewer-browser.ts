@@ -14,6 +14,7 @@ const states = [
   "waiting",
   "connecting",
   "waiting-host",
+  "capturing",
   "reconnecting",
   "no-picture",
   "view",
@@ -37,7 +38,7 @@ async function main() {
     entry: `
       import { RemoteScreen } from "./src/components/compute/remote/RemoteScreen";
       window.stage = Object.fromEntries(
-        ["waiting","connecting","waiting-host","reconnecting","no-picture","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","locked","ice-failed","ended","cannot-host","needs-update"].map((state) => [
+        ["waiting","connecting","waiting-host","capturing","reconnecting","no-picture","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","locked","ice-failed","ended","cannot-host","needs-update"].map((state) => [
           state,
           (props) => (
             <RemoteScreen
@@ -83,7 +84,7 @@ async function main() {
   const { chromium } = await import("playwright");
   const { consentHtml } = await import("../../desktop/src/main/remote-consent");
   const { sessionBannerHtml } = await import("../../desktop/src/main/remote-host");
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.STAGE_CHROME });
   for (const width of [390, 1920] as const) {
     const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1080 } });
     await page.setContent(
@@ -101,11 +102,7 @@ async function main() {
     await page.screenshot({ path: path.join(WALK_DIR, `host-consent-${width}.png`) });
     await page.setViewportSize({ width: 360, height: 88 });
     await page.setContent(
-      sessionBannerHtml(
-        "Your other computer is viewing this computer",
-        "View only · from your phone",
-        false,
-      ),
+      sessionBannerHtml("Your other computer is viewing this computer", "View only", false),
     );
     await page.screenshot({ path: path.join(WALK_DIR, `host-indicator-${width}.png`) });
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1080 });

@@ -1,6 +1,6 @@
 /**
  * Press pointer, keys, scroll and clipboard on this computer.
- * X11: xdotool. Wayland: the RemoteDesktop portal, then ydotool.
+ * X11: xdotool. Wayland: only the approved RemoteDesktop portal.
  * Never a shell string. Input is applied one event at a time.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
@@ -23,26 +23,28 @@ function run(bin: string, args: string[]): Promise<void> {
 
 const X_BUTTON: Record<string, string> = { left: '1', middle: '2', right: '3' }
 
+// Mousemove --sync waits for a *change* even when the pointer is
+// already on the click target. Repeated moves must not delay a release.
 function xdotoolFor(input: RemoteInput): string[][] {
   switch (input.kind) {
     case 'move':
-      return [['mousemove', '--sync', String(input.x), String(input.y)]]
+      return [['mousemove', String(input.x), String(input.y)]]
     case 'down':
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['mousedown', X_BUTTON[input.button] ?? '1'],
       ]
     case 'up':
       return [['mouseup', X_BUTTON[input.button] ?? '1']]
     case 'tap':
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['click', input.button === 'right' ? '3' : '1'],
       ]
     case 'scroll': {
       const dir = input.dy < 0 ? '4' : '5'
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['click', '--repeat', String(Math.abs(input.dy) || 1), dir],
       ]
     }
@@ -156,7 +158,13 @@ export function linuxKey(key: string): number {
 }
 
 function keysym(key: string): number {
-  if (key.length === 1) return key.charCodeAt(0)
+  if (/^F([1-9]|1[0-2])$/.test(key)) return 0xffbd + Number(key.slice(1))
+  const code = key.codePointAt(0)
+  if (code !== undefined && String.fromCodePoint(code) === key) {
+    if (code === 10 || code === 13) return 0xff0d
+    if (code === 9) return 0xff09
+    return code <= 255 ? code : 0x01000000 + code
+  }
   const map: Record<string, number> = {
     Enter: 0xff0d,
     Escape: 0xff1b,
@@ -171,6 +179,7 @@ function keysym(key: string): number {
     PageUp: 0xff55,
     PageDown: 0xff56,
     Delete: 0xffff,
+    CapsLock: 0xffe5,
     Shift: 0xffe1,
     Control: 0xffe3,
     Alt: 0xffe9,
@@ -205,15 +214,24 @@ let portal: ChildProcess | null = null
 let portalReady = false
 let portalFailed = false
 let portalStream: { width: number; height: number; x: number; y: number } | null = null
+// A static desktop may emit only one frame while Electron loads.
+let pendingFrame: Buffer | null = null
+const endListeners = new Set<() => void>()
 const frameListeners = new Set<(jpeg: Buffer) => void>()
 
 export function portalStreamSize(): { width: number; height: number; x: number; y: number } | null {
   return portalStream
 }
 
-export function onPortalFrame(cb: (jpeg: Buffer) => void): () => void {
+export function onPortalFrame(cb: (jpeg: Buffer) => void, ended: () => void): () => void {
+  endListeners.add(ended)
   frameListeners.add(cb)
-  return () => frameListeners.delete(cb)
+  if (pendingFrame) cb(pendingFrame)
+  pendingFrame = null
+  return () => {
+    endListeners.delete(ended)
+    frameListeners.delete(cb)
+  }
 }
 
 function portalScript(): string {
@@ -257,12 +275,21 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
       LOKI_PORTAL_RESTORE: readRestoreToken(mode),
     },
   })
+  // A revoked session can close stdin before the process exit arrives.
+  child.stdin?.on('error', () => {
+    if (portal === child) child.kill()
+  })
   portal = child
+  pendingFrame = null
+  // Drain diagnostics without copying potentially sensitive helper text to logs.
+  child.stderr?.once('data', () => console.warn('[remote] portal helper diagnostic'))
+  child.stderr?.resume()
   const ready = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), 120_000)
     let pending = Buffer.alloc(0)
     let sawReady = false
     child.stdout?.on('data', (buf: Buffer) => {
+      if (portal !== child) return
       pending = Buffer.concat([pending, buf])
       if (!sawReady) {
         const nl = pending.indexOf(10)
@@ -300,14 +327,23 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
         if (pending.length < 4 + size) break
         const jpeg = pending.subarray(4, 4 + size)
         pending = pending.subarray(4 + size)
+        if (!frameListeners.size) pendingFrame = jpeg
         for (const listener of frameListeners) listener(jpeg)
       }
     })
-    child.on('exit', () => {
+    child.on('exit', (code) => {
+      if (portal === child) {
+        console.warn('[remote] portal exited', code)
+        portalReady = false
+        portal = null
+        pendingFrame = null
+        for (const ended of endListeners) ended()
+      }
       clearTimeout(timer)
       resolve(false)
     })
   })
+  if (portal !== child) return false
   if (!ready) {
     child.kill()
     portal = null
@@ -360,6 +396,9 @@ export function remoteInputAppliedCount(): number {
 }
 
 async function applyOne(input: RemoteInput): Promise<void> {
+  // An input event must never reopen a revoked session or use another backend.
+  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
+  if (wayland && (!portalReady || portalMode !== 'control' || !portal || portal.killed)) return
   appliedInputs += 1
   if (input.kind === 'clipboard') {
     await setClipboard(input.text)
@@ -372,13 +411,12 @@ async function applyOne(input: RemoteInput): Promise<void> {
   if (input.kind === 'down') heldButtons.add(input.button)
   if (input.kind === 'up') heldButtons.delete(input.button)
 
-  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
-  if (wayland && (await ensurePortal())) {
+  if (wayland) {
     if (input.kind === 'key') sendPortal({ kind: 'key', keysym: keysym(input.key), down: input.down })
     else if (input.kind === 'type') {
       for (const ch of input.text) {
-        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: true })
-        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: false })
+        sendPortal({ kind: 'key', keysym: keysym(ch), down: true })
+        sendPortal({ kind: 'key', keysym: keysym(ch), down: false })
       }
     } else sendPortal(input as unknown as Record<string, unknown>)
     return
@@ -448,6 +486,7 @@ export async function releaseRemoteInput(): Promise<void> {
     portal.kill()
     portal = null
   }
+  pendingFrame = null
   portalReady = false
   portalFailed = false
 }

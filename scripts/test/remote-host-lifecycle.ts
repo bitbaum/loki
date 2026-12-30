@@ -2,11 +2,13 @@
  * Drive startRemoteHost and Stop against a local Loki stand-in.
  * Electron is a stand-in so the test can run without a display.
  */
+import { EventEmitter } from "node:events";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { LockState } from "../../desktop/src/main/remote-lock";
 
 const home = mkdtempSync(join(tmpdir(), "loki-remote-host-"));
 process.env.HOME = home;
@@ -46,6 +48,7 @@ function fakeElectron() {
     windows,
     electron: {
       app: { isPackaged: false },
+      powerMonitor: new EventEmitter(),
       BrowserWindow,
       dialog: {
         showMessageBox: async () => ({ response: 1 }),
@@ -61,10 +64,7 @@ function fakeElectron() {
       screen: {
         getPrimaryDisplay: () => ({ size: { width: 1280, height: 800 } }),
       },
-      ipcMain: {
-        removeAllListeners() {},
-        on() {},
-      },
+      ipcMain: new EventEmitter(),
     },
   };
 }
@@ -73,6 +73,10 @@ async function main() {
   const sessionId = "11111111-1111-4111-8111-111111111111";
   let beats = 0;
   let stops = 0;
+  let allowViewAway = false;
+  let revokeOnRecheck = false;
+  let grantChecks = 0;
+  let lockState: LockState = "unlocked";
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === "GET" && req.url === `/api/remote/sessions/${sessionId}`) {
       res.writeHead(200, { "content-type": "application/json" });
@@ -82,6 +86,7 @@ async function main() {
             machineId: machine,
             permission: "view",
             stopped: false,
+            allowViewAway: allowViewAway && (!revokeOnRecheck || ++grantChecks === 1),
             createdAt: Date.now(),
           },
           iceServers: [],
@@ -123,7 +128,10 @@ async function main() {
 
   const host = await import("../../desktop/src/main/remote-host");
   const fake = fakeElectron();
-  host.setRemoteHostElectronForTests(fake.electron as unknown as typeof import("electron"));
+  host.setRemoteHostElectronForTests(
+    fake.electron as unknown as typeof import("electron"),
+    async () => lockState,
+  );
   const consent = await import("../../desktop/src/main/remote-consent");
   consent.setConsentForTests("allow");
 
@@ -149,7 +157,9 @@ async function main() {
   });
 
   await check("Stop ends the host and tells the server", async () => {
-    await host.stopRemoteHostAndTell();
+    const stopping = host.stopRemoteHostAndTell();
+    assert.equal(host.remoteHostActive(), false, "Stop cannot wait for the network");
+    await stopping;
     assert.equal(host.remoteHostActive(), false);
     assert.equal(stops, 1);
     assert.equal(
@@ -158,6 +168,67 @@ async function main() {
     );
   });
 
+  for (const event of ["lock-screen", "suspend"]) {
+    await check(event + " ends control immediately", async () => {
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, true);
+      fake.electron.powerMonitor.emit(event);
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(fake.electron.powerMonitor.listenerCount(event), 0);
+    });
+  }
+  if (process.platform === "linux") {
+    await check(
+      "an unknown lock state requires local approval even with viewing while away on",
+      async () => {
+        allowViewAway = true;
+        lockState = "unknown";
+        consent.setConsentForTests("decline");
+        const result = await host.startRemoteHost(base, "ck_test", sessionId, "view");
+        assert.deepEqual(result, { ok: false, error: "declined" });
+        assert.equal(host.remoteHostActive(), false);
+      },
+    );
+
+    await check("a locked host rejects even a saved viewing grant", async () => {
+      allowViewAway = true;
+      lockState = "locked";
+      const before = fake.windows.length;
+      assert.deepEqual(await host.startRemoteHost(base, "ck_test", sessionId, "view"), {
+        ok: false,
+        error: "locked",
+      });
+      assert.equal(fake.windows.length, before);
+      assert.equal(host.remoteHostActive(), false);
+    });
+    await check("a saved grant revoked during setup cannot open the renderer", async () => {
+      allowViewAway = true;
+      lockState = "unlocked";
+      revokeOnRecheck = true;
+      const before = fake.windows.length;
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, false);
+      assert.equal(grantChecks, 2);
+      assert.equal(fake.windows.length, before);
+      revokeOnRecheck = false;
+    });
+    await check("a Linux lock tears down local sharing and posts Stop to the server", async () => {
+      lockState = "unlocked";
+      allowViewAway = false;
+      consent.setConsentForTests("allow");
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, true);
+      const before = stops;
+      lockState = "locked";
+      const deadline = Date.now() + 2000;
+      while ((host.remoteHostActive() || stops === before) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(stops, before + 1);
+      assert.equal(
+        fake.windows.every((win) => win.closed),
+        true,
+      );
+    });
+  }
   consent.setConsentForTests(null);
   host.setRemoteHostElectronForTests(null);
   server.close();

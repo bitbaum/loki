@@ -88,6 +88,10 @@ def refused(waiter, message):
     raise RuntimeError(message)
 
 
+def control_granted(results):
+    return (int(results.get("devices", 0)) & 3) == 3
+
+
 def start_session():
     global session, stream, stream_size, stream_pos, restore_out
     ht = token + "c"
@@ -132,6 +136,9 @@ def start_session():
     started = wait_request(ht)
     if started["code"] != 0:
         refused(started, "declined")
+    # A successful Start can grant a subset of the requested devices.
+    if MODE == "control" and not control_granted(started["results"]):
+        raise RuntimeError("declined")
     stream, stream_size, stream_pos = stream_info(started["results"])
     token_back = started["results"].get("restore_token") if isinstance(started["results"], dict) else None
     if isinstance(token_back, str):
@@ -216,9 +223,10 @@ def pump_frames():
         assert gst.stdout is not None
         buf = b""
         while True:
-            chunk = gst.stdout.read(65536)
+            chunk = gst.stdout.read1(65536)
             if not chunk:
-                break
+                GLib.idle_add(loop.quit)
+                return
             buf += chunk
             while True:
                 start = buf.find(b"\xff\xd8")
@@ -238,6 +246,38 @@ def pump_frames():
     threading.Thread(target=copy, daemon=True).start()
 
 
+input_tail = bytearray()
+
+
+def read_input(source, condition):
+    # TextIOWrapper.readline can buffer the release behind a press. GLib
+    # only wakes for bytes still in the kernel pipe. Drain every complete
+    # event from this read and keep a split UTF-8 line for the next one.
+    try:
+        chunk = os.read(source.fileno(), 65536)
+        if not chunk:
+            loop.quit()
+            return False
+        input_tail.extend(chunk)
+        lines = input_tail.split(b"\n")
+        input_tail[:] = lines.pop()
+        if len(input_tail) > 65536:
+            raise ValueError("incomplete input")
+        for line in lines:
+            msg = json.loads(line)
+            if msg.get("kind") == "quit":
+                loop.quit()
+                return False
+            if MODE == "control":
+                handle(msg)
+    except Exception:
+        # A closed or revoked portal must stop accepting input immediately.
+        sys.stderr.write("Remote input stopped.\n")
+        loop.quit()
+        return False
+    return True
+
+
 def main():
     start_session()
     ready = {
@@ -253,18 +293,7 @@ def main():
     sys.stdout.flush()
     pump_frames()
 
-    def read_line():
-        line = sys.stdin.readline()
-        if not line:
-            loop.quit()
-            return False
-        try:
-            handle(json.loads(line))
-        except Exception as exc:
-            sys.stderr.write("%s\n" % exc)
-        return True
-
-    GLib.io_add_watch(sys.stdin, GLib.IO_IN, lambda *_: read_line())
+    GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, read_input)
     loop.run()
 
 

@@ -65,7 +65,7 @@ export function cannotHostReason(input: {
   if (machineCanHostScreen(input) && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
     return null;
   if (isTlonix(input.osName))
-    return `${input.name} is on, but its Loki agent cannot share the screen. Turn on screen sharing in Tlonix settings. That uses tlonix.loki.screenHelper once it ships. Until then, update the Loki agent with tlonix update.`;
+    return `${input.name} is on, but its Loki agent cannot share the screen. Check that screen sharing is enabled on that computer. To update Tlonix, run tlonix update.`;
   if (!runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
     return `${input.name} is on, but its Loki Desktop is too old to share the screen. Update Loki Desktop on that computer.`;
   if (input.screen?.graphical === false)

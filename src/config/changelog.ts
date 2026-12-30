@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.111",
+    tag: "loki-desktop-v0.8.111",
+    date: "2026-12-30T14:32:00Z",
+    highlights: [
+      "Remote viewing now waits for a real picture. If the computer cannot capture its screen, Loki tells you.",
+      "The sharing indicator shows whether the viewer can use your keyboard and mouse.",
+      "Locking a Linux computer ends remote viewing and control. If Loki cannot check the lock, it asks for approval at the computer.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.110",
     tag: "loki-desktop-v0.8.110",
     date: "2026-12-30T12:00:00Z",

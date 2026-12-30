@@ -16,20 +16,44 @@
       let pc = null;
       let channel = null;
       let stream = null;
+      let refresh = null;
+      let retryFrame;
 
       async function portalStream() {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
-        const ready = canvas.captureStream(15);
-        window.lokiRemote.onFrame(async (jpeg) => {
-          const blob = new Blob([jpeg], { type: "image/jpeg" });
-          const bitmap = await createImageBitmap(blob);
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-          ctx.drawImage(bitmap, 0, 0);
-          bitmap.close();
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("No screen frame")), 4000);
+          let drawing = false;
+          let track;
+          window.lokiRemote.onFrame(async (jpeg) => {
+            if (drawing) return;
+            drawing = true;
+            try {
+              const bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
+              if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
+              if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
+              if (!track) {
+                const output = canvas.captureStream(15);
+                track = output.getVideoTracks()[0];
+                // A still desktop may never damage the surface again. The
+                // first draw can happen before the sender has a transport.
+                refresh = () => {
+                  track.requestFrame?.();
+                  ctx.drawImage(canvas, 0, 0);
+                };
+                clearTimeout(timer);
+                resolve(output);
+              }
+              ctx.drawImage(bitmap, 0, 0);
+              bitmap.close();
+            } catch {
+              // Allow the next complete frame to recover before the deadline.
+            } finally {
+              drawing = false;
+            }
+          });
         });
-        return ready;
       }
 
       async function start() {
@@ -55,14 +79,53 @@
         pc.onicecandidate = (ev) => {
           if (ev.candidate) post({ type: "ice", candidate: ev.candidate.toJSON() });
         };
+        pc.oniceconnectionstatechange = () => {
+          if (pc) window.lokiRemote.stage("ice-" + pc.iceConnectionState);
+        };
+        const peer = pc;
+        const probe = setInterval(async () => {
+          if (peer !== pc) return clearInterval(probe);
+          const stats = await peer.getStats();
+          stats.forEach((report) => {
+            if (report.type === "outbound-rtp" && report.framesEncoded > 0) {
+              window.lokiRemote.stage("first-encoded-frame");
+              clearInterval(probe);
+            }
+          });
+        }, 500);
         pc.onconnectionstatechange = () => {
           if (!pc) return;
+          if (pc.connectionState === "connected" && refresh) {
+            clearInterval(retryFrame);
+            refresh();
+            let remaining = 3;
+            retryFrame = setInterval(() => {
+              refresh?.();
+              if (!--remaining) clearInterval(retryFrame);
+            }, 250);
+          }
           if (pc.connectionState === "failed" || pc.connectionState === "closed") {
             post({ type: "hangup" });
             stop();
             window.lokiRemote.stop();
           }
         };
+        const pending = [];
+        window.lokiRemote.onSignal(async (signal) => {
+          if (!pc) return;
+          if (signal.type === "answer") {
+            await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
+            for (const candidate of pending.splice(0)) await pc.addIceCandidate(candidate);
+          }
+          if (signal.type === "ice" && signal.candidate) {
+            if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+            else if (pending.length < 80) pending.push(signal.candidate);
+          }
+          if (signal.type === "hangup") {
+            stop();
+            window.lokiRemote.stop();
+          }
+        });
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         post({ type: "offer", sdp: offer.sdp });
@@ -75,15 +138,6 @@
           screenWidth: screenWidth || settings.width || 0,
           screenHeight: screenHeight || settings.height || 0,
         });
-        window.lokiRemote.onSignal(async (signal) => {
-          if (!pc) return;
-          if (signal.type === "answer") await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
-          if (signal.type === "ice" && signal.candidate) await pc.addIceCandidate(signal.candidate);
-          if (signal.type === "hangup") {
-            stop();
-            window.lokiRemote.stop();
-          }
-        });
         stream.getVideoTracks()[0].addEventListener("ended", () => {
           post({ type: "hangup" });
           stop();
@@ -92,6 +146,8 @@
       }
 
       function stop() {
+        clearInterval(retryFrame);
+        refresh = null;
         if (stream) stream.getTracks().forEach((t) => t.stop());
         stream = null;
         if (pc) pc.close();
@@ -99,7 +155,7 @@
       }
 
       start().catch((err) => {
-        post({ type: "need-consent", reason: "cannot-capture" });
+        stop();
         window.lokiRemote.failed(String(err && err.message ? err.message : err));
       });
     </script>

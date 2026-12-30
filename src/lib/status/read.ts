@@ -11,7 +11,10 @@ import { listRecentRuns, listRunsForSessionIndex } from "@/db/queries/orchestrat
 import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { machineNameFor, ranOnName } from "@/lib/machine-name";
-import { loadMachineNames } from "@/lib/machine-names-load";
+import { listMachines } from "@/db/queries/machines";
+import { currentRows, isLegacyMachineId, MACHINE_ONLINE_MS } from "@/lib/machines/identity";
+import { namesOfMachines } from "@/lib/machines/names";
+import { controlOffer } from "@/lib/remote-capability";
 import { modelLabel } from "@/lib/claude-transcript";
 import { openRunsOf } from "./open-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -29,19 +32,39 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
   const operator = isOperatorId(userId);
-  const [snapshots, presence, runs, open, starts, names, alerts] = await Promise.all([
+  const [snapshots, presence, runs, open, starts, rows, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
     // A window of zero: the open runs and nothing else.
     listRunsForSessionIndex(userId, 0).catch(() => []),
     listWaitingStarts(userId, now.getTime()).catch(() => []),
-    loadMachineNames(userId),
+    listMachines(userId).catch(() => []),
     // Platform's checks on the server reach Loki as the operator's alerts
     // (POST /api/notify/box). They are facts about Loki Cloud, and only the
     // operator's to see.
     operator ? getActiveAlerts(userId).catch(() => []) : Promise.resolve([]),
   ]);
+  // One row per computer, even when two computers share the local channel.
+  // Return only the id and display name, never pairing material.
+  const current = currentRows(rows, now.getTime());
+  const names = namesOfMachines(current);
+  const screens = current.flatMap((row) => {
+    if (
+      row.channel !== "local" ||
+      !row.hostKeyHash ||
+      isLegacyMachineId(row.machineId) ||
+      !row.lastSeenAt ||
+      now.getTime() - row.lastSeenAt.getTime() > MACHINE_ONLINE_MS ||
+      controlOffer({
+        version: row.runnerVersion,
+        screen: row.info?.screen,
+        headless: row.info?.role === "server" || Boolean(row.runnerVersion?.startsWith("box-")),
+      }) !== "control"
+    )
+      return [];
+    return [{ id: row.machineId, name: names.byId[row.machineId]! }];
+  });
   const platform = operator
     ? platformFacts(
         alerts
@@ -104,6 +127,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       line: s.line,
     })),
     names,
+    screens,
     viewer: operator ? "owner" : "member",
   };
 }

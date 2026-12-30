@@ -564,6 +564,7 @@ export type Status = {
   /** Every machine's name by its id and host name, for what names one that is
    *  not among `machines` (a second computer). Absent from an older answer. */
   names?: MachineNames;
+  screens?: { id: string; name: string }[];
 };
 
 /** How many machines have something that needs care. */

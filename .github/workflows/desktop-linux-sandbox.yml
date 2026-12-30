@@ -76,3 +76,13 @@ jobs:
 
       - name: Packaged app runs sandboxed (and falls back where it must)
         run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Loki-Desktop-linux-x86_64.AppImage
+
+      - name: Keep the tested AppImage for laptop review
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'hold')
+        uses: actions/upload-artifact@v7
+        with:
+          name: Loki-Desktop-linux-x86_64
+          path: desktop/dist/Loki-Desktop-linux-x86_64.AppImage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5

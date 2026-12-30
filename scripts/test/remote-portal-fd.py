@@ -84,3 +84,25 @@ if fd != 42:
 if not calls or calls[0][3] != "OpenPipeWireRemote":
     raise SystemExit("OpenPipeWireRemote was not called with the fd API")
 print("remote-portal-fd: ok")
+
+# No next key should be needed to flush a release. Use an actual pipe.
+import os
+assert mod.control_granted({"devices": 3})
+for devices in ({}, {"devices": 1}, {"devices": 2}):
+    assert not mod.control_granted(devices)
+events = []
+mod.MODE = "control"
+mod.notify = lambda method, signature, args: events.append((method, args[-1]))
+r, w = os.pipe()
+with os.fdopen(r, "rb") as source, os.fdopen(w, "wb", buffering=0) as sink:
+    sink.write(b'{"kind":"key","keysym":65,"down":true}\n{"kind":"key","keysym":65,"down":false}\n{"ki')
+    assert mod.read_input(source, None)
+    assert events == [("NotifyKeyboardKeysym", 1), ("NotifyKeyboardKeysym", 0)]
+    sink.write(b'nd":"tap","x":2,"y":1}\n')
+    assert mod.read_input(source, None)
+    assert events[-2:] == [("NotifyPointerButton", 1), ("NotifyPointerButton", 0)]
+    mod.MODE = "view"
+    events.clear()
+    sink.write(b'{"kind":"tap","x":2,"y":1}\n')
+    assert mod.read_input(source, None)
+    assert not events

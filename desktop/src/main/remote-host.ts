@@ -18,6 +18,7 @@ import {
   releaseRemoteInput,
 } from './remote-input'
 import { listenHostSignals, postHostBeat, watchHostDeadline } from './remote-host-link'
+import { createLockMonitor, readLinuxLockState, type LockState } from './remote-lock'
 
 type Host = {
   sessionId: string
@@ -29,20 +30,23 @@ type Host = {
   window: import('electron').BrowserWindow
   events: AbortController
   beat: ReturnType<typeof setInterval>
-  watch: ReturnType<typeof setInterval>
   deadline: { stop: () => void }
   startedAt: number
   lastBeatOk: number
 }
 
 let host: Host | null = null
-let stopBanner: (() => void) | null = null
 let captureSession: import('electron').Session | null = null
 
 /** Tests replace Electron with a stand-in. Production always imports the real one. */
 let electronForTests: typeof import('electron') | null = null
-export function setRemoteHostElectronForTests(electron: typeof import('electron') | null): void {
+let readLockForTests: (() => Promise<LockState>) | undefined
+export function setRemoteHostElectronForTests(
+  electron: typeof import('electron') | null,
+  readLock?: () => Promise<LockState>,
+): void {
   electronForTests = electron
+  readLockForTests = readLock
 }
 
 async function loadElectron(): Promise<typeof import('electron')> {
@@ -115,6 +119,7 @@ async function listen(
     sessionId,
     signal: ac.signal,
     onSignal: (signal) => {
+      if (signal.type === 'answer') console.info('[remote]', sessionId, 'answer received')
       if (!win.isDestroyed()) win.webContents.send('remote-viewer-signal', signal)
     },
     onEnded: () => stopRemoteHost(sessionId),
@@ -141,8 +146,10 @@ export function sessionBannerHtml(line: string, detail: string, controlling: boo
 async function showSessionBanner(
   stop: () => void,
   input: { requester: string; controlling: boolean; away: boolean },
+  signal: AbortSignal,
 ) {
   const { BrowserWindow, ipcMain } = await loadElectron()
+  if (signal.aborted) return
   const banner = new BrowserWindow({
     width: 360,
     height: 88,
@@ -165,36 +172,17 @@ async function showSessionBanner(
   const detail = input.away
     ? 'View only · allowed because viewing while away is on'
     : controlling
-      ? 'Keyboard and mouse · from your phone'
-      : 'View only · from your phone'
+      ? 'Keyboard and mouse'
+      : 'View only'
   const html = sessionBannerHtml(line, detail, controlling)
-  ipcMain.removeAllListeners('remote-banner-stop')
-  ipcMain.on('remote-banner-stop', () => stop())
-  await banner.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
-  stopBanner = () => {
-    ipcMain.removeAllListeners('remote-banner-stop')
+  ipcMain.on('remote-banner-stop', stop)
+  signal.addEventListener('abort', () => {
+    ipcMain.removeListener('remote-banner-stop', stop)
     if (!banner.isDestroyed()) banner.close()
-  }
-}
-
-async function screenLocked(): Promise<boolean> {
-  try {
-    const { execFileSync } = await import('node:child_process')
-    const out = execFileSync(
-      'dbus-send',
-      [
-        '--session',
-        '--print-reply',
-        '--dest=org.freedesktop.ScreenSaver',
-        '/org/freedesktop/ScreenSaver',
-        'org.freedesktop.ScreenSaver.GetActive',
-      ],
-      { encoding: 'utf8', timeout: 2000 },
-    )
-    return /boolean true/.test(out)
-  } catch {
-    return false
-  }
+  }, { once: true })
+  await banner.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch((error: unknown) => {
+    if (!signal.aborted) throw error
+  })
 }
 
 async function machineLabel(): Promise<string> {
@@ -241,12 +229,21 @@ export async function startRemoteHost(
   if (Date.now() - live.session.createdAt > REMOTE_START_MAX_AGE_MS) {
     return { ok: false, error: 'That session is too old to start.' }
   }
+  const linux = process.platform === 'linux'
+  const lock = createLockMonitor(
+    readLockForTests ?? (linux ? readLinuxLockState : async () => 'unlocked'),
+    () => console.warn('[remote] Could not determine whether the screen is locked.'),
+  )
+  const locked = async () => {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'locked' })
+    return { ok: false, error: 'locked' }
+  }
+  const initialLock = await lock.check()
+  if (initialLock === 'locked') return locked()
+
   let permission = live.session.permission
-  const awayView = live.session.allowViewAway === true
-  const awayControl = live.session.allowControlAway === true
-  // Asked every session, unless this machine already allowed viewing while away.
-  // A file under ~/.loki cannot answer for the person.
-  let sessionShow = awayView
+  let awayView = initialLock === 'unlocked' && live.session.allowViewAway === true
+  let awayControl = permission === 'control' && initialLock === 'unlocked' && live.session.allowControlAway === true
   const label = live.session.machineName || (await machineLabel())
   const ask = {
     machineName: label,
@@ -257,57 +254,109 @@ export async function startRemoteHost(
   }
   const { bannerLine } = await import('@/lib/remote-consent-copy')
   const requester = bannerLine({ ...ask, permission: 'view' }, false).replace(/ is viewing this computer$/, '')
-  if (!sessionShow) {
+  const askLocally = async (mode: RemotePermission) => {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
     const { askConsent } = await import('./remote-consent')
-    const answer = await askConsent({
-      ...ask,
-      permission: 'view',
-    })
-    if (answer === 'timed-out') {
-      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'timed-out' })
-      return { ok: false, error: 'timed-out' }
+    return askConsent({ ...ask, permission: mode })
+  }
+  const refuse = async (reason: 'decline' | 'timed-out') => {
+    const error = reason === 'decline' ? 'declined' : reason
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: error })
+    return { ok: false, error }
+  }
+  if (!awayView) {
+    const answer = await askLocally('view')
+    if (answer !== 'allow') return refuse(answer)
+  }
+  if (permission === 'control' && !awayControl) {
+    const answer = await askLocally('control')
+    if (answer === 'timed-out') return refuse(answer)
+    if (answer === 'decline') permission = 'view'
+  }
+  const abandon = async (error: string) => {
+    if (!host) await releaseRemoteInput()
+    return { ok: false, error }
+  }
+  const stillRequested = async () => {
+    const current = await readSession(base, token, sessionId)
+    return current?.session && !current.session.stopped && current.session.machineId === machineId()
+      && current.session.permission === live.session?.permission
+      && (!awayView || current.session.allowViewAway === true)
+      && (!awayControl || current.session.allowControlAway === true)
+  }
+  const checkBeforeCapture = async () => {
+    let state = await lock.check()
+    if (state === 'unknown' && (awayView || awayControl)) {
+      // An away grant became unusable during setup. Obtain approval for it
+      // at the computer before any frame or input can pass.
+      const needsConsent = (['view', 'control'] as const).filter(
+        (mode) => mode === 'view' ? awayView : awayControl,
+      )
+      for (const mode of needsConsent) {
+        const answer = await askLocally(mode)
+        if (answer !== 'allow') {
+          await abandon(answer)
+          return refuse(answer)
+        }
+      }
+      awayView = false
+      awayControl = false
+      if (!(await stillRequested())) return abandon('That session ended.')
+      lock.renewedConsent()
+      state = await lock.check()
     }
-    sessionShow = answer === 'allow'
+    if (state === 'locked') {
+      await abandon('locked')
+      return locked()
+    }
+    return null
   }
-  if (!sessionShow) {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'declined' })
-    return { ok: false, error: 'declined' }
-  }
-  await postSignal(base, token, sessionId, { type: 'allowed', permission: 'view' })
+  if (!(await stillRequested())) return abandon('That session ended.')
+  const beforeCapture = await checkBeforeCapture()
+  if (beforeCapture) return beforeCapture
+
   // Stop any earlier session before the portal opens. Stopping afterwards
   // would kill the portal session this start just created.
   stopRemoteHost()
-  let sessionControl = false
-  if (permission === 'control') {
-    if (awayControl) sessionControl = await prepareRemoteControl()
-    else {
-      const { askConsent } = await import('./remote-consent')
-      const answer = await askConsent({
-        ...ask,
-        permission: 'control',
-      })
-      if (answer === 'timed-out') {
-        await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'timed-out' })
-        return { ok: false, error: 'timed-out' }
-      }
-      sessionControl = answer === 'allow' && (await prepareRemoteControl())
-    }
-    if (!sessionControl) permission = 'view'
-  }
-  const again = await readSession(base, token, sessionId)
-  if (!again?.session || again.session.stopped || again.session.machineId !== machineId()) {
-    return { ok: false, error: 'That session is gone.' }
-  }
-  if (again.session.permission !== live.session.permission) {
-    return { ok: false, error: 'That session changed while this computer was asking.' }
+  const sessionControl = permission === 'control' && await prepareRemoteControl()
+  if (!sessionControl) {
+    permission = 'view'
+    awayControl = false
   }
   let electron: typeof import('electron')
   try {
     electron = await loadElectron()
   } catch {
-    return { ok: false, error: 'This builder has no screen.' }
+    return abandon('This builder has no screen.')
   }
   const { app, BrowserWindow, session, desktopCapturer, screen } = electron
+  await postSignal(base, token, sessionId, { type: 'allowed', permission })
+  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
+  let streamSize = screen.getPrimaryDisplay().size
+  if (wayland) {
+    const input = await import('./remote-input')
+    const opened = sessionControl ? await input.prepareRemoteControl() : await input.prepareRemoteView()
+    if (opened) {
+      const { rememberPortalGrant } = await import('./remote-grant')
+      rememberPortalGrant(sessionControl ? 'control' : 'view')
+    }
+    const portal = input.portalStreamSize()
+    if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
+      const status = input.portalLastStatus()
+      const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason })
+      return abandon(reason)
+    }
+    // View consent may have waited in the OS dialog for two minutes.
+    // Re-check ownership and cancellation before any frame can be sent.
+    if (!(await stillRequested())) return abandon('That session ended.')
+    streamSize = { width: portal.width, height: portal.height }
+  }
+  // Wayland control may already have waited in the portal before its
+  // capabilities were known. Check again immediately before opening the renderer.
+  const afterPortal = await checkBeforeCapture()
+  if (afterPortal) return afterPortal
+  if (wayland) console.info('[remote]', sessionId, 'portal opened')
   captureSession = session.fromPartition('loki-remote-host')
   captureSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const frameUrl = request.frame?.url ?? ''
@@ -329,34 +378,12 @@ export async function startRemoteHost(
       void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
     }
   })
-  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
-  let streamSize = screen.getPrimaryDisplay().size
-  if (await screenLocked()) {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'locked' })
-    return { ok: false, error: 'locked' }
-  }
-  if (wayland) {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
-    const input = await import('./remote-input')
-    const opened = sessionControl ? await input.prepareRemoteControl() : await input.prepareRemoteView()
-    if (opened) {
-      const { rememberPortalGrant } = await import('./remote-grant')
-      rememberPortalGrant(sessionControl ? 'control' : 'view')
-    }
-    const portal = input.portalStreamSize()
-    if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
-      const status = input.portalLastStatus()
-      const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
-      await postSignal(base, token, sessionId, { type: 'need-consent', reason })
-      return { ok: false, error: reason }
-    }
-    streamSize = { width: portal.width, height: portal.height }
-  }
   const win = new BrowserWindow({
     show: false,
     width: 320,
     height: 200,
     webPreferences: {
+      backgroundThrottling: false,
       preload: preloadFile('remote'),
       sandbox: false,
       contextIsolation: true,
@@ -365,16 +392,6 @@ export async function startRemoteHost(
   })
   const file = resourceFile('remote-host.html', app.isPackaged)
   const ice = JSON.stringify(live.iceServers ?? [])
-  await win.loadFile(file, {
-    query: {
-      session: sessionId,
-      permission,
-      ice,
-      screenWidth: String(streamSize.width),
-      screenHeight: String(streamSize.height),
-      portal: wayland ? '1' : '0',
-    },
-  })
   const ac = new AbortController()
   const startedAt = Date.now()
   const sendBeat = async () => {
@@ -388,12 +405,15 @@ export async function startRemoteHost(
   const beat = setInterval(() => {
     void sendBeat()
   }, 15_000)
-  const watch = setInterval(() => {
-    if (!sessionShow) {
-      void endOnServer(base, token, sessionId)
-      stopRemoteHost(sessionId)
-    }
-  }, 1000)
+  const onLock = () => {
+    if (host?.events === ac) void stopRemoteHostAndTell()
+  }
+  electron.powerMonitor?.on('lock-screen', onLock)
+  electron.powerMonitor?.on('suspend', onLock)
+  ac.signal.addEventListener('abort', () => {
+    electron.powerMonitor?.removeListener('lock-screen', onLock)
+    electron.powerMonitor?.removeListener('suspend', onLock)
+  }, { once: true })
   const deadline = watchHostDeadline({
     startedAt,
     lastBeatOk: () => host?.lastBeatOk ?? startedAt,
@@ -408,11 +428,14 @@ export async function startRemoteHost(
     window: win,
     events: ac,
     beat,
-    watch,
     deadline,
     startedAt,
     lastBeatOk: startedAt,
   }
+  if (linux) lock.watch(awayView || awayControl, ac.signal, () => {
+    console.info('[remote]', sessionId, 'lock protection ended sharing')
+    onLock()
+  })
   void sendBeat()
 
   const { ipcMain } = electron
@@ -422,6 +445,7 @@ export async function startRemoteHost(
     if (parsed.signal.type === 'host-ready' && permission !== 'control') {
       parsed.signal.control = false
     }
+    if (parsed.signal.type !== 'ice') console.info('[remote]', sessionId, parsed.signal.type)
     void postSignal(base, token, sessionId, parsed.signal)
   }
   const onInput = (_e: unknown, raw: unknown) => {
@@ -431,6 +455,7 @@ export async function startRemoteHost(
     if (parsed.ok) void applyRemoteInput(parsed.input).catch(() => {})
   }
   const onFailed = () => {
+    console.warn('[remote]', sessionId, 'capture failed')
     void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
     stopRemoteHost(sessionId)
   }
@@ -442,46 +467,70 @@ export async function startRemoteHost(
   ipcMain.removeAllListeners('remote-host-input')
   ipcMain.removeAllListeners('remote-host-failed')
   ipcMain.removeAllListeners('remote-host-stop')
-  ipcMain.on('remote-host-signal', onSignal)
-  ipcMain.on('remote-host-input', onInput)
-  ipcMain.on('remote-host-failed', onFailed)
-  ipcMain.on('remote-host-stop', onStop)
+  const fromHost = <T extends unknown[]>(fn: (...args: T) => void) =>
+    (event: import('electron').IpcMainEvent, ...args: T) => {
+      if (!ac.signal.aborted && !win.isDestroyed() && event.sender === win.webContents) fn(...args)
+    }
+  ipcMain.removeAllListeners('remote-host-stage')
+  ipcMain.on('remote-host-stage', fromHost((name: unknown) => {
+    if (typeof name === 'string' && /^(first-encoded-frame|ice-(new|checking|connected|completed|disconnected|failed|closed))$/.test(name))
+      console.info('[remote]', sessionId, name)
+  }))
+  ipcMain.on('remote-host-signal', fromHost((signal: unknown) => onSignal(null, signal)))
+  ipcMain.on('remote-host-input', fromHost((raw: unknown) => onInput(null, raw)))
+  ipcMain.on('remote-host-failed', fromHost(onFailed))
+  ipcMain.on('remote-host-stop', fromHost(onStop))
 
-  if (wayland) {
-    const input = await import('./remote-input')
-    input.onPortalFrame((jpeg) => {
-      if (!win.isDestroyed()) win.webContents.send('remote-host-frame', jpeg)
-    })
-  }
-  void listen(base, token, sessionId, win, ac)
-  // Prove a screen can be captured before saying the start succeeded.
-  // Wayland already opened one portal session; a second getSources would ask again.
   try {
-    if (wayland) {
-      await showSessionBanner(onStop, {
-        requester,
-        controlling: sessionControl,
-        away: awayView && !sessionControl,
-      })
-      notify()
-      return { ok: true }
-    }
-    const sources = await desktopCapturer.getSources({ types: ['screen'] })
-    if (!sources[0]) {
-      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
-      stopRemoteHost(sessionId)
-      return { ok: false, error: 'cannot-capture' }
-    }
+    await win.loadFile(file, {
+      query: {
+        session: sessionId,
+        permission,
+        ice,
+        screenWidth: String(streamSize.width),
+        screenHeight: String(streamSize.height),
+        portal: wayland ? '1' : '0',
+      },
+    })
   } catch {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
-    stopRemoteHost(sessionId)
+    if (ac.signal.aborted) return { ok: false, error: 'ended' }
+    onFailed()
     return { ok: false, error: 'cannot-capture' }
   }
-  await showSessionBanner(onStop, {
-    requester,
-    controlling: sessionControl,
-    away: awayView && !sessionControl,
-  })
+  if (ac.signal.aborted) return { ok: false, error: 'ended' }
+  if (wayland) {
+    const input = await import('./remote-input')
+    if (ac.signal.aborted) return { ok: false, error: 'ended' }
+    let first = true
+    const unsubscribe = input.onPortalFrame((jpeg) => {
+      if (first) console.info('[remote]', sessionId, 'first captured frame')
+      first = false
+      if (!win.isDestroyed()) win.webContents.send('remote-host-frame', jpeg)
+    }, onFailed)
+    ac.signal.addEventListener('abort', unsubscribe, { once: true })
+  }
+  void listen(base, token, sessionId, win, ac)
+  // Wayland already opened a portal session. A second getSources would ask again.
+  try {
+    if (!wayland) {
+      const sources = await desktopCapturer.getSources({ types: ['screen'] })
+      if (ac.signal.aborted) return { ok: false, error: 'ended' }
+      if (!sources[0]) {
+        onFailed()
+        return { ok: false, error: 'cannot-capture' }
+      }
+    }
+    await showSessionBanner(onStop, {
+      requester,
+      controlling: sessionControl,
+      away: awayView && !sessionControl,
+    }, ac.signal)
+  } catch {
+    if (ac.signal.aborted) return { ok: false, error: 'ended' }
+    onFailed()
+    return { ok: false, error: 'cannot-capture' }
+  }
+  if (ac.signal.aborted) return { ok: false, error: 'ended' }
   notify()
   return { ok: true }
 }
@@ -491,7 +540,6 @@ export function stopRemoteHost(sessionId?: string): void {
   if (host) {
     host.events.abort()
     clearInterval(host.beat)
-    clearInterval(host.watch)
     host.deadline.stop()
     dropRemoteInput()
     if (!host.window.isDestroyed()) host.window.close()
@@ -502,14 +550,12 @@ export function stopRemoteHost(sessionId?: string): void {
     captureSession = null
   }
   void releaseRemoteInput()
-  stopBanner?.()
-  stopBanner = null
   notify()
 }
 
 export async function stopRemoteHostAndTell(): Promise<void> {
   const current = host
   if (!current) return
-  await endOnServer(current.base, current.token, current.sessionId)
   stopRemoteHost(current.sessionId)
+  await endOnServer(current.base, current.token, current.sessionId)
 }

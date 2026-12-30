@@ -7,6 +7,7 @@ export const REMOTE_VIEWER_STATES = [
   "connecting",
   "waiting",
   "waiting-host",
+  "capturing",
   "reconnecting",
   "no-picture",
   "ice-failed",

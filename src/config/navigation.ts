@@ -588,7 +588,7 @@ export const NAV_ITEMS: NavItem[] = Object.values(NAV);
  * (useImmersiveChat): in its menu and at the top of its chats panel. One list,
  * so the two ways out of the chat cannot name different places.
  */
-export const CHAT_PLACES: NavItem[] = [NAV.control, NAV.projects, NAV.terminal];
+export const CHAT_PLACES: NavItem[] = [NAV.control, NAV.projects, NAV.terminal, NAV.compute];
 
 // The phone's bottom bar, in the redesign's order (PRD section 4): Inbox ·
 // Projects · Terminal · Loki, then More.

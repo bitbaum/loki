@@ -1,11 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Segmented } from "@/components/ui/segmented";
 import {
   formatCountdown,
-  REMOTE_CONNECT_TIMEOUT_MS,
   REMOTE_CONSENT_TIMEOUT_MS,
   type RemoteOutcome,
   type RemotePermission,
@@ -15,6 +14,7 @@ export type RemoteScreenState =
   | "waiting"
   | "connecting"
   | "waiting-host"
+  | "capturing"
   | "reconnecting"
   | "no-picture"
   | "ice-failed"
@@ -24,13 +24,12 @@ export type RemoteScreenState =
   | RemoteOutcome;
 
 const consentMinutes = REMOTE_CONSENT_TIMEOUT_MS / 60_000;
-const connectSeconds = REMOTE_CONNECT_TIMEOUT_MS / 1000;
 
 export function captureFixes(machineName: string): { id: string; text: string }[] {
   return [
     {
       id: "linux",
-      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. When ${machineName} asks to share its screen, pick the screen and choose Share.`,
+      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. If a sharing prompt appears on ${machineName}, select a screen and choose Share.`,
     },
     {
       id: "mac",
@@ -56,6 +55,7 @@ export function RemoteScreen({
   countdownMs,
   hostOs,
   hostNote,
+  controlNote,
   onCancel,
   onStop,
   onAgain,
@@ -69,6 +69,7 @@ export function RemoteScreen({
   countdownMs?: number;
   hostOs?: string;
   hostNote?: string | null;
+  controlNote?: string | null;
   onCancel?: () => void;
   onStop?: () => void;
   onAgain?: () => void;
@@ -76,8 +77,17 @@ export function RemoteScreen({
   video?: ReactNode;
   selfView?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const [fullError, setFullError] = useState(false);
+  useEffect(() => {
+    const changed = () =>
+      setExpanded(Boolean(document.fullscreenElement?.classList.contains("ui-remote-screen")));
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
   const left = formatCountdown(countdownMs ?? 0);
   if (
+    state === "capturing" ||
     state === "waiting" ||
     state === "connecting" ||
     state === "waiting-host" ||
@@ -85,39 +95,39 @@ export function RemoteScreen({
   ) {
     const waiting = state === "waiting" || state === "waiting-host";
     const title =
-      state === "reconnecting"
-        ? `Connecting to ${machineName} again`
-        : state === "waiting-host"
-          ? `Waiting for someone at ${machineName}`
-          : waiting
-            ? `Waiting for ${machineName}`
-            : `Connecting to ${machineName}`;
-    const body =
-      state === "waiting-host"
-        ? `On ${machineName}, Loki is asking to share the screen. Nothing is shown until someone there allows it.`
+      state === "capturing"
+        ? `Starting screen sharing on ${machineName}`
         : state === "reconnecting"
-          ? `The picture stopped. Loki is connecting to ${machineName} again.`
-          : waiting
-            ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
-            : `${machineName} is starting the live picture.`;
-    const step = state === "waiting-host" || waiting ? 1 : 0;
+          ? `Connecting to ${machineName} again`
+          : state === "waiting-host"
+            ? `Waiting for someone at ${machineName}`
+            : waiting
+              ? `Waiting for ${machineName}`
+              : `Connecting to ${machineName}`;
+    const body =
+      state === "capturing"
+        ? `Waiting for the first picture. If a sharing prompt appears on ${machineName}, choose Share there.`
+        : state === "waiting-host"
+          ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
+          : state === "reconnecting"
+            ? `The picture stopped. Loki is connecting to ${machineName} again.`
+            : waiting
+              ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
+              : `${machineName} is starting the live picture.`;
+
     return (
-      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen mx-auto flex max-w-xl flex-col justify-center gap-4 px-5 py-8">
+        {/* Keep the same player through negotiation and first paint. */}
+        <div key="media" hidden>
+          {video}
+        </div>
         <h1 className="ui-page-title">{title}</h1>
         <p className="text-text-secondary">{body}</p>
-        <p className="text-text-secondary" aria-label="Progress">
-          {["Sent", "Waiting", "Showing"].map((label, index) => (
-            <span key={label} className={index === step ? "text-text-primary" : undefined}>
-              {index > 0 ? " · " : ""}
-              {label}
-            </span>
-          ))}
-        </p>
-        <p className="tabular-nums text-text-primary" role="timer">
-          {waiting
-            ? `${left} left. If nobody answers, the request closes and nothing is shared.`
-            : `${Math.max(0, Math.ceil((countdownMs ?? 0) / 1000))} s left. If the picture hasn’t started by then, we’ll stop and tell you what to do.`}
-        </p>
+        {state !== "reconnecting" && (
+          <p className="tabular-nums text-text-secondary" role="timer">
+            {waiting ? `${left} left to respond` : `${left} left to connect`}
+          </p>
+        )}
         <button type="button" className="ui-btn-secondary min-h-11 self-start" onClick={onCancel}>
           Cancel
         </button>
@@ -153,7 +163,7 @@ export function RemoteScreen({
       hostNote,
     );
     return (
-      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen mx-auto flex max-w-xl flex-col justify-center gap-4 px-5 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
         <p className="text-text-secondary">{copy.body}</p>
         {state === "cannot-capture" && (
@@ -189,36 +199,62 @@ export function RemoteScreen({
   const away = state === "away";
   return (
     <main className="ui-remote-stage ui-remote-screen flex flex-col">
-      <header className="flex flex-col gap-3 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="flex flex-col gap-2 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-medium" title={machineName}>
+            {machineName}
+          </p>
+          <p className="flex items-center gap-1 text-sm text-text-secondary">
+            <span aria-hidden className="ui-dot ui-dot-positive" /> Live
+          </p>
           <button
             type="button"
-            className="ui-btn-secondary min-h-11"
-            onClick={() => {
-              const stage = document.querySelector(".ui-remote-screen");
-              if (stage instanceof HTMLElement) void stage.requestFullscreen?.();
+            className="ui-btn-secondary min-h-11 shrink-0"
+            onClick={async (e) => {
+              const stage = e.currentTarget.closest("main");
+              try {
+                setFullError(false);
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else if (stage?.requestFullscreen) await stage.requestFullscreen();
+                else setFullError(true);
+              } catch {
+                setFullError(true);
+              }
             }}
           >
-            Full screen
+            {expanded ? "Exit full screen" : "Full screen"}
           </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-text-primary">{machineName}</p>
-          <p className="text-text-secondary">Live</p>
-          {controlling && <p className="ui-tag">You’re controlling {machineName}</p>}
-          <button type="button" className="ui-btn-secondary ml-auto min-h-11" onClick={onStop}>
+          <button type="button" className="ui-btn-secondary min-h-11 shrink-0" onClick={onStop}>
             Stop
           </button>
         </div>
+        {fullError && <p role="status">Full screen isn’t available in this window.</p>}
+        {controlling && (
+          <p className="text-sm text-text-secondary">You’re controlling {machineName}</p>
+        )}
         <Segmented
           label="How you use this computer"
           value={controlling ? "control" : "view"}
           onChange={(id) => onMode?.(id === "control" ? "control" : "view")}
           options={[
             { id: "view", label: "View only", disabled: away },
-            { id: "control", label: "Control", disabled: away || selfView },
+            { id: "control", label: "Control", disabled: away || selfView || !onMode },
           ]}
         />
+        {!onMode && !controlling && !selfView && !away && (
+          <p className="text-text-secondary">A browser can share its screen for viewing only.</p>
+        )}
+        {controlNote && !controlling && (
+          <p role="status" className="text-text-secondary">
+            {controlNote}
+          </p>
+        )}
+        {onMode && !controlNote && !selfView && !away && !controlling && (
+          <p className="text-text-secondary">
+            Choose Control to request keyboard and mouse access. {machineName} must allow it
+            separately.
+          </p>
+        )}
       </header>
       {selfView && (
         <p className="px-4 pb-3 text-text-secondary" role="status">
@@ -232,7 +268,8 @@ export function RemoteScreen({
         </p>
       )}
       <div
-        className={`min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
+        key="media"
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
       >
         {video}
       </div>
@@ -267,7 +304,7 @@ function failureCopy(
   if (state === "connect-timeout")
     return {
       title: `Couldn’t start the live picture from ${machineName}`,
-      body: `${machineName} answered, but the live picture didn’t start within ${connectSeconds} seconds. Check that both devices are online. If they are on different networks, try the same Wi‑Fi.`,
+      body: `Loki couldn’t finish connecting. Check that both devices are online and try again.`,
       action: "Try again",
     };
   if (state === "locked")

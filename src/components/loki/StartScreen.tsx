@@ -1,5 +1,11 @@
 "use client";
 
+import Link from "next/link";
+import { CalendarDays, ChevronDown, Monitor } from "lucide-react";
+import { useState } from "react";
+import { useStatus } from "@/hooks/use-status";
+import { useCurrentMachine } from "@/hooks/use-current-machine";
+import { screenHref } from "@/lib/machines/machine-href";
 import { useLocalNow } from "@/hooks/use-local-now";
 import { APP_LOCALE } from "@/lib/constants/locale";
 import { shortTimeAgo } from "@/lib/dates";
@@ -81,21 +87,55 @@ export function StartScreen({
   // The reader's clock, after mount: the server's is UTC (hooks/use-local-now).
   const now = useLocalNow();
 
-  // Nothing is rendered while the list is still unknown, so the greeting does
-  // not jump when the rows arrive.
-  if (loading && conversations.length === 0) return null;
-
+  const { status, stale } = useStatus();
+  const here = useCurrentMachine();
+  const screens = stale
+    ? []
+    : (status?.screens ?? []).filter((screen) => screen.id !== here?.machineId);
+  const [expanded, setExpanded] = useState(false);
   return (
     <div className="ui-loki-start md:pb-4">
       <header className="ui-loki-start-hello">
         <h1 className="ui-loki-start-title">What are we working on?</h1>
-        {/* A non-breaking space holds the line until the clock is known. */}
-        <p className="ui-loki-start-date">{now ? startDateLine(now) : "\u00a0"}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {screens.slice(0, 2).map((screen) => (
+            <Link
+              key={screen.id}
+              href={screenHref(screen.id)}
+              prefetch={false}
+              className="ui-loki-home-action max-w-full"
+              title={`View ${screen.name}’s screen`}
+            >
+              <span className="ui-dot ui-dot-positive shrink-0" aria-hidden />
+              <span className="truncate">View {screen.name}</span>
+            </Link>
+          ))}
+          <Link className="ui-loki-home-action" href="/compute" title="View or control a computer">
+            <Monitor aria-hidden size={18} /> Compute
+          </Link>
+          <button
+            type="button"
+            className="ui-loki-home-action"
+            aria-expanded={expanded}
+            aria-controls="loki-day"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <CalendarDays aria-hidden size={18} /> Today
+            <ChevronDown aria-hidden size={15} className={expanded ? "rotate-180" : ""} />
+          </button>
+        </div>
       </header>
+      <div id="loki-day" hidden={!expanded}>
+        {expanded && (
+          <>
+            <p className="ui-loki-start-date">{now ? startDateLine(now) : "\u00a0"}</p>
+            <StartToday dayLabel={now ? dayRowTitle(now.getHours()) : "Open the Inbox"} />
+            <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+          </>
+        )}
+      </div>
 
-      <StartToday dayLabel={now ? dayRowTitle(now.getHours()) : "Open the Inbox"} />
-
-      {error && conversations.length === 0 && (
+      {!loading && error && conversations.length === 0 && (
         <div className="ui-loki-start-section gap-2" role="alert">
           <p className="ui-loki-convo-meta mb-0">Couldn&rsquo;t load your chats.</p>
           {onRetry && (
@@ -147,10 +187,6 @@ export function StartScreen({
           </List>
         </nav>
       )}
-
-      <div className="max-md:hidden">
-        <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
-      </div>
     </div>
   );
 }
