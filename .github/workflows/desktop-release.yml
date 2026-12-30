@@ -1,6 +1,6 @@
 # Loki Desktop release — multi-platform build + GitHub Release.
 #
-# Trigger: pushing a tag matching `fleet-runner-v*` (e.g. fleet-runner-v0.2.0).
+# Trigger: pushing a tag matching `loki-desktop-v*` or, during the transition, `fleet-runner-v*`.
 # Output: installers for macOS (.dmg, .zip), Windows (NSIS .exe), and
 # Linux (.AppImage, .deb), published in one public release on
 # bitbaum/loki-releases tagged `fleet-runner-v<version>`.
