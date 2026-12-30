@@ -22,8 +22,8 @@ importers:
         specifier: ^0.48.0
         version: 0.48.0(c9adf69b12365af26012d6b8b8a60163)
       '@bitbaum/adminkit':
-        specifier: ^0.10.0
-        version: 0.10.0(@bitbaum/chartkit@0.10.2(react@19.3.0))(react@19.3.0)
+        specifier: ^0.12.0
+        version: 0.12.0(@bitbaum/chartkit@0.10.2(react@19.3.0))(react@19.3.0)
       '@bitbaum/ai-kit':
         specifier: ^1.48.1
         version: 1.48.1(react@19.3.0)
@@ -34,8 +34,8 @@ importers:
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.0)
       '@bitbaum/chatkit':
-        specifier: ^0.71.0
-        version: 0.71.0(react@19.3.0)
+        specifier: ^0.71.1
+        version: 0.71.1(react@19.3.0)
       '@bitbaum/design-tokens':
         specifier: ^1.9.2
         version: 1.9.2
@@ -46,8 +46,8 @@ importers:
         specifier: ^0.4.1
         version: 0.4.1
       '@bitbaum/sitekit':
-        specifier: ^0.16.1
-        version: 0.16.1(react@19.3.0)
+        specifier: ^0.19.0
+        version: 0.19.0(react@19.3.0)
       better-auth:
         specifier: ^1.7.7
         version: 1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.1))(next@16.5.1(@babel/core@7.29.7)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@4.1.12(@types/node@26.6.5)(vite@8.4.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
@@ -301,8 +301,8 @@ packages:
       next:
         optional: true
 
-  '@bitbaum/adminkit@0.10.0':
-    resolution: {integrity: sha512-JBossSdMsYSOfCRbBBvhn0YUv5v189uS9V93asYF6r6zLEPemt8kii4ltoZyG8UQbZxbmbJKFJqLoyCGo3XQqA==}
+  '@bitbaum/adminkit@0.12.0':
+    resolution: {integrity: sha512-+OZbIomONOi8qufkPg8/Xg44apoOWUPr6+Go2RlYKW6sM7oHyHNI0bIiDRK/MVeO2Kmr/NB7MgdKZHtxsszaIA==}
     engines: {node: '>=20'}
     peerDependencies:
       '@bitbaum/chartkit': '>=0.10.0'
@@ -344,8 +344,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/chatkit@0.71.0':
-    resolution: {integrity: sha512-H0JrS/KdhQyJKBW2ZbA3A7Rzd7V9Euymbj3QzPQUO8YOicCnrFm9sqM/PU6igd8I6keLTNPS3yTtFOPQfWv6Dw==}
+  '@bitbaum/chatkit@0.71.1':
+    resolution: {integrity: sha512-nG0TFomcyrI0nGe1b98g/vPxIviFwF8EwWqPn+9JWh6Q8QoL0LHrLEK6GGbBtnPhf/1wnZHIQ+AfNFeY6BHZGw==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -375,8 +375,8 @@ packages:
       nodemailer:
         optional: true
 
-  '@bitbaum/sitekit@0.16.1':
-    resolution: {integrity: sha512-uiFr7XBvfG27iWiPIkahBgrMbqi4+zfxkbH06sY82NdSqw/yCmkmYwFDuIAw0PSDWqwJLqTjoRfuKh1AINEvaw==}
+  '@bitbaum/sitekit@0.19.0':
+    resolution: {integrity: sha512-9e6vpgahEFZv0IXVpQP5vC6TPV5Or6akix8FVhgL0O1JwbsZn+dhxNNzAjH8kGKH0anWs+4UiQXN9HbV0mh9yg==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -4028,7 +4028,7 @@ snapshots:
       drizzle-orm: 0.45.4(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.1)
       next: 16.5.1(@babel/core@7.29.7)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
 
-  '@bitbaum/adminkit@0.10.0(@bitbaum/chartkit@0.10.2(react@19.3.0))(react@19.3.0)':
+  '@bitbaum/adminkit@0.12.0(@bitbaum/chartkit@0.10.2(react@19.3.0))(react@19.3.0)':
     dependencies:
       react: 19.3.0
     optionalDependencies:
@@ -4052,7 +4052,7 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@bitbaum/chatkit@0.71.0(react@19.3.0)':
+  '@bitbaum/chatkit@0.71.1(react@19.3.0)':
     dependencies:
       '@bitbaum/threadkit': 0.1.3
       pdfjs-dist: 6.4.299
@@ -4071,7 +4071,7 @@ snapshots:
 
   '@bitbaum/mail-kit@0.4.1': {}
 
-  '@bitbaum/sitekit@0.16.1(react@19.3.0)':
+  '@bitbaum/sitekit@0.19.0(react@19.3.0)':
     dependencies:
       react: 19.3.0
       zod: 4.6.7
