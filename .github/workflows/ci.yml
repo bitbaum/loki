@@ -302,7 +302,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: remote-viewer-${{ matrix.shard }}
+          name: remote-viewer-shard-${{ strategy.job-index }}
           path: .tmp/remote-viewer
           if-no-files-found: ignore
 

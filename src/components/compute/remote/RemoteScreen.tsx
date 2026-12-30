@@ -67,7 +67,7 @@ export function RemoteScreen({
   if (state === "waiting" || state === "connecting") {
     const waiting = state === "waiting";
     return (
-      <main className="ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">
           {waiting ? `Waiting for ${machineName}` : `Connecting to ${machineName}`}
         </h1>
@@ -114,7 +114,7 @@ export function RemoteScreen({
     ];
     const copy = failureCopy(state, machineName, lastSeen);
     return (
-      <main className="ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
         <p className="text-text-secondary">{copy.body}</p>
         {state === "cannot-capture" && (
@@ -149,7 +149,7 @@ export function RemoteScreen({
   const controlling = state === "control";
   const away = state === "away";
   return (
-    <main className="ui-remote-screen flex flex-col">
+    <main className="ui-remote-stage ui-remote-screen flex flex-col">
       <header className="flex flex-col gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-text-primary">{machineName}</p>
