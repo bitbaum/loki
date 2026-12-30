@@ -25,11 +25,13 @@ export default async function ControlMachinePage({
   const userId = await requirePageUserId();
   const id = plainId((await params).id);
   const machineId = plainId((await searchParams).machine ?? id);
-  const names = namesOfMachines(await listMachines(userId));
-  const machineName = names.byId[machineId] ?? UNNAMED_COMPUTER;
+  const rows = await listMachines(userId);
+  const names = namesOfMachines(rows);
+  const row = rows.find((item) => item.machineId === machineId);
+  const machineName = names.byId[machineId] ?? row?.name?.trim() ?? UNNAMED_COMPUTER;
   return (
     <PageLayout
-      title="Control"
+      title="Screen"
       back={{ href: `/compute/machines/${encodeURIComponent(id)}`, label: "Machine" }}
       pushed
     >

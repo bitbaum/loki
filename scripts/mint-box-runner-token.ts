@@ -7,7 +7,7 @@
  * Usage (run where DATABASE_URL is set — the app host, never inside a
  * tenant's unit):
  *   tsx scripts/mint-box-runner-token.ts [outPath] [--user <userId>]
- * Default outPath = ~/.config/loki/fleet-runner-token (token-store's path).
+ * Default outPath = ~/.config/loki/loki-desktop-token (token-store's path).
  * Without --user the token is the owner's (the `loki` entity's owner); with
  * it, one tenant's — their unit then claims only their own account's work
  * (docs/architecture/private-builders.md).
@@ -29,7 +29,7 @@ function readArgs(argv: string[]): { outPath: string; userId: string | null } {
     else rest.push(argv[i]);
   }
   return {
-    outPath: rest[0] || path.join(os.homedir(), ".config", "loki", "fleet-runner-token"),
+    outPath: rest[0] || path.join(os.homedir(), ".config", "loki", "loki-desktop-token"),
     userId,
   };
 }

@@ -12,7 +12,15 @@ import {
 } from "@/lib/remote-session";
 
 export type RemoteScreenState =
-  "waiting" | "connecting" | "view" | "control" | "away" | RemoteOutcome;
+  | "waiting"
+  | "connecting"
+  | "waiting-host"
+  | "reconnecting"
+  | "no-picture"
+  | "view"
+  | "control"
+  | "away"
+  | RemoteOutcome;
 
 const consentMinutes = REMOTE_CONSENT_TIMEOUT_MS / 60_000;
 const connectSeconds = REMOTE_CONNECT_TIMEOUT_MS / 1000;
@@ -66,27 +74,43 @@ export function RemoteScreen({
   selfView?: boolean;
 }) {
   const left = formatCountdown(countdownMs ?? 0);
-  if (state === "waiting" || state === "connecting") {
-    const waiting = state === "waiting";
+  if (
+    state === "waiting" ||
+    state === "connecting" ||
+    state === "waiting-host" ||
+    state === "reconnecting"
+  ) {
+    const waiting = state === "waiting" || state === "waiting-host";
+    const title =
+      state === "reconnecting"
+        ? `Connecting to ${machineName} again`
+        : state === "waiting-host"
+          ? `Waiting for someone at ${machineName}`
+          : waiting
+            ? `Waiting for ${machineName}`
+            : `Connecting to ${machineName}`;
+    const body =
+      state === "waiting-host"
+        ? `On ${machineName}, Loki is asking to share the screen. Nothing is shown until someone there allows it.`
+        : state === "reconnecting"
+          ? `The picture stopped. Loki is connecting to ${machineName} again.`
+          : waiting
+            ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
+            : `${machineName} is starting the live picture.`;
+    const step = state === "waiting-host" || waiting ? 1 : 0;
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
-        <h1 className="ui-page-title">
-          {waiting ? `Waiting for ${machineName}` : `Connecting to ${machineName}`}
-        </h1>
-        <p className="text-text-secondary">
-          {waiting
-            ? `Allow the request on ${machineName} to start.`
-            : `${machineName} is answering the request.`}
+        <h1 className="ui-page-title">{title}</h1>
+        <p className="text-text-secondary">{body}</p>
+        <p className="text-text-secondary" aria-label="Progress">
+          {["Sent", "Waiting", "Showing"].map((label, index) => (
+            <span key={label} className={index === step ? "text-text-primary" : undefined}>
+              {index > 0 ? " · " : ""}
+              {label}
+            </span>
+          ))}
         </p>
-        <p className="text-text-secondary">
-          {waiting ? `Request sent to ${machineName}` : `Allowed on ${machineName}`}
-        </p>
-        <p className="text-text-secondary">
-          {waiting
-            ? `Waiting for someone at ${machineName} to allow it`
-            : "Starting the live picture"}
-        </p>
-        <p className="font-mono text-text-primary" role="timer">
+        <p className="tabular-nums text-text-primary" role="timer">
           {waiting
             ? `${left} left. If nobody answers, the request closes and nothing is shared.`
             : `${Math.max(0, Math.ceil((countdownMs ?? 0) / 1000))} s left. If the picture hasn’t started by then, we’ll stop and tell you what to do.`}
@@ -104,6 +128,8 @@ export function RemoteScreen({
     state === "cannot-capture" ||
     state === "connect-timeout" ||
     state === "offline" ||
+    state === "locked" ||
+    state === "no-picture" ||
     state === "ended"
   ) {
     const fixes = captureFixes(machineName);
@@ -114,7 +140,7 @@ export function RemoteScreen({
       ...fixes.filter((f) => f.id === first),
       ...fixes.filter((f) => f.id !== first),
     ];
-    const copy = failureCopy(state, machineName, lastSeen);
+    const copy = failureCopy(state as RemoteOutcome | "no-picture", machineName, lastSeen);
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
@@ -154,6 +180,18 @@ export function RemoteScreen({
     <main className="ui-remote-stage ui-remote-screen flex flex-col">
       <header className="flex flex-col gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            onClick={() => {
+              const stage = document.querySelector(".ui-remote-screen");
+              if (stage instanceof HTMLElement) void stage.requestFullscreen?.();
+            }}
+          >
+            Full screen
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-text-primary">{machineName}</p>
           <p className="text-text-secondary">Live</p>
           {controlling && <p className="ui-tag">You’re controlling {machineName}</p>}
@@ -183,7 +221,7 @@ export function RemoteScreen({
         </p>
       )}
       <div
-        className={`mx-4 mb-4 min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
+        className={`min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
       >
         {video}
       </div>
@@ -192,7 +230,7 @@ export function RemoteScreen({
 }
 
 function failureCopy(
-  state: RemoteOutcome,
+  state: RemoteOutcome | "no-picture",
   machineName: string,
   lastSeen?: string | null,
 ): { title: string; body: string; action: string } {
@@ -218,6 +256,18 @@ function failureCopy(
     return {
       title: `Couldn’t start the live picture from ${machineName}`,
       body: `${machineName} answered, but the live picture didn’t start within ${connectSeconds} seconds. Check that both devices are online. If they are on different networks, try the same Wi‑Fi.`,
+      action: "Try again",
+    };
+  if (state === "locked")
+    return {
+      title: `${machineName} is locked`,
+      body: `${machineName} is locked or the disk is still locked, so the screen cannot be shown. Unlock it there, then try again.`,
+      action: "Try again",
+    };
+  if (state === "no-picture")
+    return {
+      title: `No picture yet from ${machineName}`,
+      body: `${machineName} answered, but no picture arrived. Nothing is being shown. Try again, or check that Loki Desktop is open on that computer.`,
       action: "Try again",
     };
   if (state === "offline")

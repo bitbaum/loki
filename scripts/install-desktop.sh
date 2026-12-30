@@ -169,7 +169,7 @@ remove_old() {
   fi
   if [ -f /usr/share/applications/fleet-runner.desktop ]; then
     mkdir -p "$apps"
-    printf '[Desktop Entry]\nType=Application\nName=Fleet Runner\nHidden=true\nNoDisplay=true\n' \
+    printf '[Desktop Entry]\nType=Application\nName=Loki Desktop\nHidden=true\nNoDisplay=true\n' \
       > "$apps/fleet-runner.desktop"
   fi
   rm -f "$apps/Fleet-Runner.desktop" \

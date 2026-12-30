@@ -130,6 +130,27 @@ export function MachineAway({
         >
           {control ? "Turn control while away off" : "Allow control while I am away"}
         </button>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void fetch(`/api/machines/${encodeURIComponent(machineId)}/screen-share`, {
+              method: "POST",
+            })
+              .then((res) => {
+                setSaid(
+                  res.ok
+                    ? "Screen sharing is off on that computer. The next view asks again there."
+                    : "That computer could not be told to stop sharing. Turn it off in Loki Desktop’s tray.",
+                );
+              })
+              .finally(() => setBusy(false));
+          }}
+        >
+          Stop sharing this screen
+        </button>
       </div>
       {needsProof && (
         <div className="flex flex-col gap-2">

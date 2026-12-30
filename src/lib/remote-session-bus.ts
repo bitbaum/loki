@@ -54,6 +54,7 @@ export function createRemoteSession(input: {
   hostKind: RemoteHostKind;
   permission: RemotePermission;
   viewerMachineId?: string | null;
+  viewerBrowser?: string | null;
 }): RemoteSession {
   sweep();
   const now = Date.now();
@@ -66,6 +67,7 @@ export function createRemoteSession(input: {
     stopped: false,
     hostTokenId: null,
     viewerMachineId: input.viewerMachineId ?? null,
+    viewerBrowser: input.viewerBrowser ?? null,
   };
   store.sessions.set(session.id, session);
   store.pending.set(session.id, { toHost: [], toViewer: [] });

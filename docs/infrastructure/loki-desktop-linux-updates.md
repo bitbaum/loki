@@ -1,24 +1,30 @@
 # Keeping Loki Desktop current on Linux
 
-**SSOT: `scripts/install-fleet-runner.sh`.** Install it once and the box stays on
-the latest published release without anyone touching it.
+Created: 2026-08-04
+Last modified: 2026-12-30
+Last modified summary: The installer, units, and on-disk names are Loki Desktop. The earlier unit and directory names are removed on upgrade.
+
+**SSOT: `scripts/install-loki-desktop.sh`.** Install it once and the box stays on
+the latest published release without anyone touching it. `scripts/install-fleet-runner.sh` still runs the same installer, for a machine whose timer still points at that name.
 
 ```bash
-./scripts/install-fleet-runner.sh            # install/upgrade + wire the units
-./scripts/install-fleet-runner.sh --status   # installed vs. published
-./scripts/install-fleet-runner.sh --update   # what the timer runs
+./scripts/install-loki-desktop.sh            # install/upgrade + wire the units
+./scripts/install-loki-desktop.sh --status   # installed vs. published
+./scripts/install-loki-desktop.sh --update   # what the timer runs
 ```
 
 `--install` writes three systemd **user** units (no sudo, no root):
 
 | Unit | Role |
 |---|---|
-| `fleet-runner.service` | runs the app; `ExecStart` points at a **stable symlink**, never a version |
-| `fleet-runner-update.service` | oneshot: check → download → verify → extract → swap → restart |
-| `fleet-runner-update.timer` | daily, `Persistent=true`, plus 10 min after login |
+| `loki-desktop.service` | runs the app; `ExecStart` points at a **stable symlink**, never a version |
+| `loki-desktop-update.service` | oneshot: check → download → verify → extract → swap → restart |
+| `loki-desktop-update.timer` | daily, `Persistent=true`, plus 10 min after login |
 
-Check on it with `systemctl --user list-timers fleet-runner-update.timer` and
-`journalctl --user -u fleet-runner-update.service`. Every run says what it did,
+An upgrade disables and removes the earlier `fleet-runner` user units.
+
+Check on it with `systemctl --user list-timers loki-desktop-update.timer` and
+`journalctl --user -u loki-desktop-update.service`. Every run says what it did,
 including "already current — nothing to do".
 
 ## From 0.8.99: one press, from anywhere
@@ -41,9 +47,8 @@ sufficient on its own:
    `'unknown'` for that, and on Linux electron-updater can only self-apply an
    AppImage. So it chose the `.deb` asset…
 2. **…which needs `sudo dpkg -i`.** Electron cannot escalate from userspace, so
-   the download parked in `~/.cache/fleet-runner-updater/pending/` forever.
-3. **The systemd unit hardcoded the version in the path**
-   (`ExecStart=…/FleetRunner-0.8.11/fleet-runner`). Even a perfect self-update
+   the download parked in the updater cache forever.
+3. **The systemd unit hardcoded the version in the path.** Even a perfect self-update
    would have been reverted on the next boot.
 4. **The box cannot run an AppImage at all.** AppImage type-2 needs `libfuse2`
    (`libfuse.so.2`); this machine has only libfuse3, so pointing the unit at an
@@ -59,8 +64,8 @@ it only reads the ELF header and never mounts. `/dev/fuse` existing and
 
 Download the AppImage, verify its sha512 against `latest-linux.yml`, then
 **extract** it (`--appimage-extract` needs no FUSE, so this works on every Linux
-box regardless of libfuse generation) into `~/Applications/fleet-runner-<version>/`,
-and flip `~/Applications/FleetRunner` to point at it.
+box regardless of libfuse generation) into `~/Applications/loki-desktop-<version>/`,
+and flip `~/Applications/LokiDesktop` to point at it.
 
 - **The symlink is the record of what is installed.** No version file to drift
   from the tree it describes — `readlink` is the answer.
@@ -70,7 +75,7 @@ and flip `~/Applications/FleetRunner` to point at it.
   extracted tree is confirmed to contain a runnable binary.** A failed update
   leaves the running version alone.
 - **One previous build is kept** (~350 MB) so rollback is one command:
-  `ln -sfnT fleet-runner-<old> ~/Applications/FleetRunner && systemctl --user restart fleet-runner`.
+  `ln -sfnT loki-desktop-<old> ~/Applications/LokiDesktop && systemctl --user restart loki-desktop`.
 
 The timer, not the app, is what applies updates. It does not depend on the app
 being healthy, on a quit hook winning a race against `SIGTERM`, or on sudo.
@@ -81,12 +86,19 @@ Do not trust "the timer is enabled". Force the real path:
 
 ```bash
 # pretend an older build is current, then run the unit exactly as the timer does
-ln -sfnT fleet-runner-<old> ~/Applications/FleetRunner
-systemctl --user start fleet-runner-update.service
-journalctl --user -u fleet-runner-update.service --since -5min
+ln -sfnT loki-desktop-<old> ~/Applications/LokiDesktop
+systemctl --user start loki-desktop-update.service
+journalctl --user -u loki-desktop-update.service --since -5min
 ```
 
 Expect: `update: <old> → <new>` · `checksum verified` · `extracting…` ·
-`installed <new>` · `restarted fleet-runner.service`. Then confirm the app
+`installed <new>` · `restarted loki-desktop.service`. Then confirm the app
 agrees — the Control banner reads `app v<new>`, and a second run of the unit
 must say `already current`.
+
+## Names that stay
+
+The electron-updater application id stays `com.loki.fleet-runner`, so an install
+of 0.8.109 still recognises the next release as itself. The update feed stays
+`https://loki.orangecat.ch/download/desktop`, and the manifests stay
+`latest-linux.yml`, `latest-mac.yml`, and `latest.yml`.

@@ -13,6 +13,9 @@ const WALK_DIR = process.env.WALK_DIR ?? path.join(".tmp", "remote-viewer");
 const states = [
   "waiting",
   "connecting",
+  "waiting-host",
+  "reconnecting",
+  "no-picture",
   "view",
   "control",
   "away",
@@ -21,6 +24,7 @@ const states = [
   "cannot-capture",
   "connect-timeout",
   "offline",
+  "locked",
   "ended",
 ] as const;
 
@@ -30,9 +34,21 @@ async function main() {
     entry: `
       import { RemoteScreen } from "./src/components/compute/remote/RemoteScreen";
       window.stage = Object.fromEntries(
-        ["waiting","connecting","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","ended"].map((state) => [
+        ["waiting","connecting","waiting-host","reconnecting","no-picture","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","locked","ended"].map((state) => [
           state,
-          (props) => <RemoteScreen {...props} state={state} />,
+          (props) => (
+            <RemoteScreen
+              {...props}
+              state={state}
+              video={
+                state === "view" || state === "control" || state === "away" ? (
+                  <div className="flex h-full min-h-80 items-center justify-center text-text-secondary">
+                    Live picture
+                  </div>
+                ) : undefined
+              }
+            />
+          ),
         ]),
       );`,
   });
@@ -61,6 +77,38 @@ async function main() {
     await page.close();
   }
   await stage.close();
+  const { chromium } = await import("playwright");
+  const { consentHtml } = await import("../../desktop/src/main/remote-consent");
+  const { sessionBannerHtml } = await import("../../desktop/src/main/remote-host");
+  const browser = await chromium.launch();
+  for (const width of [390, 1920] as const) {
+    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1080 } });
+    await page.setContent(
+      consentHtml(
+        {
+          machineName: "G's laptop",
+          permission: "view",
+          sameAccount: true,
+          viewerPlace: "g-latitude5420",
+          viewerBrowser: "Firefox",
+        },
+        false,
+      ),
+    );
+    await page.screenshot({ path: path.join(WALK_DIR, `host-consent-${width}.png`) });
+    await page.setViewportSize({ width: 360, height: 88 });
+    await page.setContent(
+      sessionBannerHtml(
+        "Your other computer is viewing this computer",
+        "View only · from your phone",
+        false,
+      ),
+    );
+    await page.screenshot({ path: path.join(WALK_DIR, `host-indicator-${width}.png`) });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1080 });
+    await page.close();
+  }
+  await browser.close();
   console.log("remote-viewer-browser: ok");
 }
 

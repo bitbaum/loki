@@ -3,7 +3,9 @@
  *
  * The Bearer token Loki Desktop uses to authenticate against the Loki
  * control plane lives in a single file on disk:
- *   ~/.config/loki/fleet-runner-token
+ *   ~/.config/loki/loki-desktop-token
+ * The earlier file ~/.config/loki/fleet-runner-token is still read, and the
+ * next save writes the new name.
  *
  * Pre-2026-06-06 that path + the read-and-trim load logic were copy-pasted in
  * three places: `poller.ts` (drains pending_commands), `pusher.ts` (heartbeat
@@ -29,7 +31,8 @@ import { join } from 'path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, chmodSync } from 'fs'
 
 const CONFIG_DIR = join(homedir(), '.config', 'loki')
-const TOKEN_FILE = join(CONFIG_DIR, 'fleet-runner-token')
+const TOKEN_FILE = join(CONFIG_DIR, 'loki-desktop-token')
+const LEGACY_TOKEN_FILE = join(CONFIG_DIR, 'fleet-runner-token')
 
 /** Absolute path to the token file — exposed for IPC `get-config-dir` etc. */
 export const tokenPath = TOKEN_FILE
@@ -43,10 +46,11 @@ export const tokenDir = CONFIG_DIR
  *  inline it into `Bearer …` headers without worrying about line endings. */
 export function loadToken(): string | null {
   try {
-    if (!existsSync(TOKEN_FILE)) return null
+    const file = existsSync(TOKEN_FILE) ? TOKEN_FILE : LEGACY_TOKEN_FILE
+    if (!existsSync(file)) return null
     chmodSync(CONFIG_DIR, 0o700)
-    chmodSync(TOKEN_FILE, 0o600)
-    const t = readFileSync(TOKEN_FILE, 'utf8').trim()
+    chmodSync(file, 0o600)
+    const t = readFileSync(file, 'utf8').trim()
     return t || null
   } catch {
     return null
@@ -86,6 +90,7 @@ export function isDevBaseOverride(): boolean {
 export function clearToken(): { ok: true } | { ok: false; error: string } {
   try {
     if (existsSync(TOKEN_FILE)) unlinkSync(TOKEN_FILE)
+    if (existsSync(LEGACY_TOKEN_FILE)) unlinkSync(LEGACY_TOKEN_FILE)
     return { ok: true as const }
   } catch (e) {
     return { ok: false as const, error: (e as Error).message }

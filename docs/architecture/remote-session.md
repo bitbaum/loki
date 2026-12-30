@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-30
-last_modified_summary: The portal PipeWire fd is read with call_with_unix_fd_list_sync. call_sync returns only the reply.
+last_modified_summary: View uses screen cast only. The first tray enable asks once and stores a restore token. The viewer shows a reason instead of a blank picture.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -69,7 +69,8 @@ use, unless that machine allows the same thing while the person is away.
   `~/.loki/screen-share.json` or any other file.
 - After the dialogs, the host asks the server again that the session is still
   open, still for this machine, and still the same permission.
-- Consent is Loki's own card, on top, with a countdown from `REMOTE_CONSENT_TIMEOUT_MS`. The host reports timed-out, declined, cannot-capture and offline as separate results. After Allow, the picture has `REMOTE_CONNECT_TIMEOUT_MS` to start.
+- Consent is Loki's own card, on top, with a countdown from `REMOTE_CONSENT_TIMEOUT_MS`. The host reports timed-out, declined, cannot-capture, locked and offline as separate results. After Allow, the picture has `REMOTE_CONNECT_TIMEOUT_MS` to start. A track with no frame is not treated as a picture.
+- Turning on “Show this screen in Loki” asks the desktop once, while the person is at the computer. View uses the screen-cast portal. Control uses the remote-desktop portal. The restore token is stored in `~/.loki` with mode 0600. KDE also records the grant for the app id `loki-desktop` after that yes. “Stop sharing this screen” in the tray, and the same action on the machine page, delete the token.
 - A banner stays visible for the whole session, with Stop. Compute's View button creates the session. A stopped or unknown session shows that it ended.
 
 Watching a computer while the person is away stays. It is allowed only for a

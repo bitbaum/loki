@@ -1,8 +1,8 @@
 # Loki Desktop
 
 created_date: 2026-04-05
-last_modified_date: 2026-12-29
-last_modified_summary: The Nix package fetches only the desktop build dependencies. The .deb is installed before the earlier layout is removed.
+last_modified_date: 2026-12-30
+last_modified_summary: Release tags are loki-desktop-v. The Linux package name is loki-desktop.
 
 Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
 Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
@@ -17,7 +17,7 @@ checkout).
 
 The shipped design is documented in `docs/architecture/box-owned-pty-executor.md`
 and `docs/development/cloud-local-workflows.md`. `docs/desktop-app.md` and
-`docs/archive/fleet-runner-pty-ownership.md` are the historical decision records.
+the archived PTY ownership note are the historical decision records.
 
 ## Current status
 
@@ -27,8 +27,8 @@ and `docs/development/cloud-local-workflows.md`. `docs/desktop-app.md` and
   `https://loki.orangecat.ch` directly and the user gets the exact same
   React tree the browser serves, plus native bits (tray, OS notifications on
   agent idle, persistent NextAuth cookies). One UI, two surfaces.
-- Native IPC remains available via the preload-injected `window.fleetRunner`
-  bridge — the web app detects Loki Desktop via the `FleetRunner/<version>` UA
+- Native IPC remains available via the preload-injected `window.lokiDesktop`
+  bridge — the web app detects Loki Desktop via the `LokiDesktop/<version>` UA
   suffix and calls into the local runtime where it makes sense.
 - **Owns every agent PTY.** A dispatch claimed from `pending_commands` spawns
   the agent CLI in a node-pty PTY inside the runner's own process tree
@@ -112,7 +112,7 @@ Release. To cut a release:
 ```bash
 cd desktop
 npm version patch     # or minor/major — bumps package.json + creates a commit
-git tag fleet-runner-v$(node -p "require('./package.json').version")
+git tag loki-desktop-v$(node -p "require('./package.json').version")
 git push --follow-tags
 ```
 

@@ -50,6 +50,8 @@ export type RemoteSession = {
   hostTokenId: string | null;
   /** The computer the viewer is on, when the viewer is Loki Desktop. */
   viewerMachineId: string | null;
+  /** Browser the viewer used, from the request that opened the session. */
+  viewerBrowser: string | null;
 };
 
 export type RemoteSignal =
@@ -76,7 +78,9 @@ export type RemoteSignal =
         | "needs-update"
         | "timed-out"
         | "declined"
-        | "offline";
+        | "offline"
+        | "locked"
+        | "waiting-host";
     }
   | { type: "allowed"; permission: RemotePermission };
 
@@ -272,7 +276,9 @@ export function parseRemoteSignal(
       r.reason === "needs-update" ||
       r.reason === "timed-out" ||
       r.reason === "declined" ||
-      r.reason === "offline"
+      r.reason === "offline" ||
+      r.reason === "locked" ||
+      r.reason === "waiting-host"
         ? r.reason
         : "not-shared";
     return { ok: true, signal: { type: "need-consent", reason } };
@@ -295,7 +301,7 @@ export function formatCountdown(msLeft: number): string {
 }
 
 export type RemoteOutcome =
-  "timed-out" | "declined" | "cannot-capture" | "connect-timeout" | "offline" | "ended";
+  "timed-out" | "declined" | "cannot-capture" | "connect-timeout" | "offline" | "locked" | "ended";
 
 /** The screen a viewer shows for a host result. */
 export function outcomeFromReason(reason: string): RemoteOutcome | null {
@@ -303,6 +309,7 @@ export function outcomeFromReason(reason: string): RemoteOutcome | null {
   if (reason === "declined" || reason === "not-shared") return "declined";
   if (reason === "cannot-capture") return "cannot-capture";
   if (reason === "offline") return "offline";
+  if (reason === "locked") return "locked";
   return null;
 }
 

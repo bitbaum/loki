@@ -69,7 +69,7 @@ RC
 # 3. The runner token, minted for THIS user. Minting needs the database, so it
 #    runs here as root with the runner's env — the tenant's own unit never has
 #    it. The file is the tenant's, mode 0600 (desktop/src/main/token-store.ts).
-TOKEN_FILE="$HOME_DIR/.config/loki/fleet-runner-token"
+TOKEN_FILE="$HOME_DIR/.config/loki/loki-desktop-token"
 if [ ! -s "$TOKEN_FILE" ]; then
   ( cd "$RUNNER_DIR" && set -a && . ./.env && set +a \
     && node_modules/.bin/tsx scripts/mint-box-runner-token.ts "$TOKEN_FILE" --user "$USER_ID" )

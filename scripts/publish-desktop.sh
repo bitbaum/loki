@@ -14,7 +14,7 @@ version="$(node -p "require(process.argv[1]).version" "$HERE/desktop/package.jso
 [ "${1:-}" = "--release-json" ] || { echo "Usage: $0 --release-json FILE"; exit 2; }
 release_json="${2:?Provide the GitHub release JSON}"
 node "$SCHEMA" verify available "$release_json" "$DIST"
-release_version="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1])).tag_name.slice('fleet-runner-v'.length)" "$release_json")"
+release_version="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1])).tag_name.replace(/^(loki-desktop-v|fleet-runner-v)/, '')" "$release_json")"
 [ "$release_version" = "$version" ] || { echo "Release version differs from the checkout"; exit 1; }
 
 file_list="$(node "$SCHEMA" files available "$release_json")"

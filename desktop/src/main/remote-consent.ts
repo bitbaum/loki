@@ -4,11 +4,15 @@
  * closes when the countdown ends.
  */
 import { REMOTE_CONSENT_TIMEOUT_MS } from '@/lib/remote-session'
+import { consentCopy } from '@/lib/remote-consent-copy'
 
 export type ConsentAsk = {
   machineName: string
-  requester: string
   permission: 'view' | 'control'
+  sameAccount: boolean
+  requesterName?: string | null
+  viewerPlace?: string | null
+  viewerBrowser?: string | null
 }
 
 let consentForTests: 'allow' | 'decline' | 'timed-out' | null = null
@@ -63,16 +67,11 @@ export async function askConsent(ask: ConsentAsk): Promise<'allow' | 'decline' |
   })
 }
 
-function consentHtml(ask: ConsentAsk, control: boolean): string {
-  const title = control
-    ? `Let ${ask.requester} control this computer?`
-    : `Let ${ask.requester} see this screen?`
-  const body = control
-    ? `${ask.requester}, signed in to your Loki account, is asking to control this computer, ${ask.machineName}.`
-    : `${ask.requester}, signed in to your Loki account, is asking to see this computer, ${ask.machineName}.`
-  const rule = control
-    ? 'Control. They can see this screen and use its keyboard and mouse. This lasts only for this session.'
-    : 'View only. They can see this screen. They can’t use the keyboard or mouse. This lasts only for this session.'
+export function consentHtml(ask: ConsentAsk, control: boolean): string {
+  const copy = consentCopy({ ...ask, permission: control ? 'control' : 'view' })
+  const title = copy.title
+  const body = copy.body
+  const rule = copy.rule
   const seconds = Math.round(REMOTE_CONSENT_TIMEOUT_MS / 1000)
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     :root { color-scheme: dark; }

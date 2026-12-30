@@ -91,9 +91,12 @@ async function readSession(base: string, token: string, sessionId: string) {
       createdAt: number
       allowViewAway?: boolean
       allowControlAway?: boolean
-      requesterName?: string
-      machineName?: string
+      requesterName?: string | null
+      machineName?: string | null
       viewerMachineId?: string | null
+      viewerPlace?: string | null
+      viewerBrowser?: string | null
+      sameAccount?: boolean
     }
     iceServers?: unknown
   } | null
@@ -127,6 +130,14 @@ function preloadFile(name: string): string {
   return join(__dirname, `../preload/${name}.js`)
 }
 
+export function sessionBannerHtml(line: string, detail: string, controlling: boolean): string {
+  return `<!doctype html><html><body style="margin:0;font:14px sans-serif;background:#1a1a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;height:100vh;box-sizing:border-box;${controlling ? 'outline:3px solid #f4f4f4' : ''}">
+    <span><strong>${line}</strong><br>${detail}</span>
+    <button id="stop" style="min-height:44px;padding:0 16px">Stop</button>
+    <script>document.getElementById('stop').onclick=()=>{ window.lokiBanner.stop() }</script>
+  </body></html>`
+}
+
 async function showSessionBanner(
   stop: () => void,
   input: { requester: string; controlling: boolean; away: boolean },
@@ -156,17 +167,33 @@ async function showSessionBanner(
     : controlling
       ? 'Keyboard and mouse · from your phone'
       : 'View only · from your phone'
-  const html = `<!doctype html><html><body style="margin:0;font:14px sans-serif;background:#1a1a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;height:100vh;box-sizing:border-box;${controlling ? 'outline:3px solid #f4f4f4' : ''}">
-    <span><strong>${line}</strong><br>${detail}</span>
-    <button id="stop" style="min-height:44px;padding:0 16px">Stop</button>
-    <script>document.getElementById('stop').onclick=()=>{ window.lokiBanner.stop() }</script>
-  </body></html>`
+  const html = sessionBannerHtml(line, detail, controlling)
   ipcMain.removeAllListeners('remote-banner-stop')
   ipcMain.on('remote-banner-stop', () => stop())
   await banner.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
   stopBanner = () => {
     ipcMain.removeAllListeners('remote-banner-stop')
     if (!banner.isDestroyed()) banner.close()
+  }
+}
+
+async function screenLocked(): Promise<boolean> {
+  try {
+    const { execFileSync } = await import('node:child_process')
+    const out = execFileSync(
+      'dbus-send',
+      [
+        '--session',
+        '--print-reply',
+        '--dest=org.freedesktop.ScreenSaver',
+        '/org/freedesktop/ScreenSaver',
+        'org.freedesktop.ScreenSaver.GetActive',
+      ],
+      { encoding: 'utf8', timeout: 2000 },
+    )
+    return /boolean true/.test(out)
+  } catch {
+    return false
   }
 }
 
@@ -221,12 +248,19 @@ export async function startRemoteHost(
   // A file under ~/.loki cannot answer for the person.
   let sessionShow = awayView
   const label = live.session.machineName || (await machineLabel())
-  const requester = live.session.requesterName || 'You'
+  const ask = {
+    machineName: label,
+    sameAccount: live.session.sameAccount !== false,
+    requesterName: live.session.requesterName,
+    viewerPlace: live.session.viewerPlace,
+    viewerBrowser: live.session.viewerBrowser,
+  }
+  const { bannerLine } = await import('@/lib/remote-consent-copy')
+  const requester = bannerLine({ ...ask, permission: 'view' }, false).replace(/ is viewing this computer$/, '')
   if (!sessionShow) {
     const { askConsent } = await import('./remote-consent')
     const answer = await askConsent({
-      machineName: label,
-      requester,
+      ...ask,
       permission: 'view',
     })
     if (answer === 'timed-out') {
@@ -249,8 +283,7 @@ export async function startRemoteHost(
     else {
       const { askConsent } = await import('./remote-consent')
       const answer = await askConsent({
-        machineName: label,
-        requester,
+        ...ask,
         permission: 'control',
       })
       if (answer === 'timed-out') {
@@ -298,13 +331,24 @@ export async function startRemoteHost(
   })
   const wayland = Boolean(process.env.WAYLAND_DISPLAY)
   let streamSize = screen.getPrimaryDisplay().size
+  if (await screenLocked()) {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'locked' })
+    return { ok: false, error: 'locked' }
+  }
   if (wayland) {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
     const input = await import('./remote-input')
-    const opened = await input.prepareRemoteControl()
+    const opened = sessionControl ? await input.prepareRemoteControl() : await input.prepareRemoteView()
+    if (opened) {
+      const { rememberPortalGrant } = await import('./remote-grant')
+      rememberPortalGrant(sessionControl ? 'control' : 'view')
+    }
     const portal = input.portalStreamSize()
     if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
-      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
-      return { ok: false, error: 'cannot-capture' }
+      const status = input.portalLastStatus()
+      const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason })
+      return { ok: false, error: reason }
     }
     streamSize = { width: portal.width, height: portal.height }
   }

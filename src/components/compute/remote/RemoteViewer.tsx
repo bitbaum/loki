@@ -10,6 +10,7 @@ import {
   type RemotePermission,
 } from "@/lib/remote-session";
 import { RemoteScreen, type RemoteScreenState } from "./RemoteScreen";
+import { nextViewerState, pictureIsLive, reconnectDelayMs } from "@/lib/remote-viewer-state";
 import { useCurrentMachine } from "@/hooks/use-current-machine";
 import { listenSignals, pointerOnVideo, postSignal, type IceServer } from "./webrtc";
 
@@ -28,7 +29,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<RTCDataChannel | null>(null);
   const sessionRef = useRef<string | null>(given ?? null);
-  const [state, setState] = useState<RemoteScreenState>(given ? "view" : "waiting");
+  const [state, setState] = useState<RemoteScreenState>("connecting");
+  const [drops, setDrops] = useState(0);
   const [mode, setMode] = useState<RemotePermission>("view");
   const [canControl, setCanControl] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
@@ -73,7 +75,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       let iceServers: IceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
       const started = Date.now();
       if (!sessionId) {
-        setState("waiting");
+        setState("connecting");
         setLeft(REMOTE_CONSENT_TIMEOUT_MS);
         const res = await fetch("/api/remote/sessions", {
           method: "POST",
@@ -115,12 +117,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         const info = (await existing.json().catch(() => null)) as {
           session?: { allowViewAway?: boolean; machineName?: string | null };
         } | null;
-        if (info?.session?.allowViewAway) setState("away");
+        if (info?.session?.allowViewAway) setState("waiting-host");
         const ice = await fetch("/api/remote/ice")
           .then((r) => r.json())
           .catch(() => null);
         if (ice?.iceServers) iceServers = ice.iceServers;
-        setState("waiting");
+        setState("connecting");
       }
       if (closed || !sessionId) return;
       sessionRef.current = sessionId;
@@ -133,9 +135,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       pc.ontrack = (ev) => {
         if (videoRef.current)
           videoRef.current.srcObject = ev.streams[0] ?? new MediaStream([ev.track]);
-        pictureRef.current = true;
-        if (connectTimer) window.clearTimeout(connectTimer);
-        setState((current) => (current === "away" || current === "control" ? current : "view"));
+        // A track can arrive before any frame. The picture counts only once the
+        // video has a size, in onLoadedData.
       };
       pc.onicecandidate = (ev) => {
         if (ev.candidate)
@@ -147,8 +148,17 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
+          if (signal.reason === "waiting-host") {
+            setState(
+              (current) => nextViewerState(current, { type: "host-waiting" }) as RemoteScreenState,
+            );
+            return;
+          }
           const outcome = outcomeFromReason(String(signal.reason ?? ""));
-          if (outcome) setState(outcome);
+          if (outcome)
+            setState(
+              nextViewerState("connecting", { type: "fail", reason: outcome }) as RemoteScreenState,
+            );
           return;
         }
         if (signal.type === "allowed") {
@@ -160,7 +170,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
             setLeft(Math.max(0, REMOTE_CONNECT_TIMEOUT_MS - (Date.now() - allowedAt)));
           }, 250);
           connectTimer = window.setTimeout(() => {
-            if (!pictureRef.current) setState("connect-timeout");
+            if (!pictureRef.current) setState("no-picture");
           }, REMOTE_CONNECT_TIMEOUT_MS);
         }
         if (signal.type === "host-ready") {
@@ -181,8 +191,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           await pc.addIceCandidate(signal.candidate as RTCIceCandidateInit).catch(() => {});
         }
         if (signal.type === "hangup") {
-          setState("ended");
           setCanControl(false);
+          if (pictureRef.current && drops < 3) {
+            setState("reconnecting");
+            window.setTimeout(() => setAttempt((n) => n + 1), reconnectDelayMs(drops + 1));
+            setDrops((n) => n + 1);
+          } else setState("ended");
         }
       });
 
@@ -214,7 +228,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       stopListen?.();
       pcRef.current?.close();
     };
-  }, [given, machineId, attempt, here?.machineId, selfView]);
+  }, [given, machineId, attempt, here?.machineId, selfView, drops]);
 
   const point = (e: PointerEvent<HTMLVideoElement>) => {
     const video = videoRef.current;
@@ -227,7 +241,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     sessionRef.current = null;
     setCanControl(false);
     setMode("view");
-    setState("waiting");
+    setDrops(0);
+    setState("connecting");
     setAttempt((n) => n + 1);
   };
 
@@ -247,7 +262,6 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       body: JSON.stringify({ permission: "control" }),
     }).then((res) => {
       if (!res.ok) return;
-      pictureRef.current = false;
       setState("waiting");
       setLeft(REMOTE_CONSENT_TIMEOUT_MS);
     });
@@ -283,8 +297,13 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 playsInline
                 muted
                 tabIndex={0}
-                onLoadedData={() => {
+                onLoadedData={(e) => {
+                  const video = e.currentTarget;
+                  if (!pictureIsLive(video.videoWidth, video.videoHeight)) return;
                   pictureRef.current = true;
+                  setState(
+                    (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
+                  );
                   setHostOs(navigator.platform);
                 }}
                 onPointerMove={(e) => {
@@ -335,13 +354,40 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
               )}
             </div>
             {canControl && (
-              <button
-                type="button"
-                className="ui-btn-secondary m-3 min-h-11 md:hidden"
-                onClick={() => setKeyboard((k) => !k)}
-              >
-                Keyboard
-              </button>
+              <div className="flex flex-wrap gap-2 p-3">
+                <button
+                  type="button"
+                  className="ui-btn-secondary min-h-11 md:hidden"
+                  onClick={() => setKeyboard((k) => !k)}
+                >
+                  Keyboard
+                </button>
+                <button
+                  type="button"
+                  className="ui-btn-secondary min-h-11"
+                  onClick={() => {
+                    sendInput({ kind: "key", key: "Control", down: true });
+                    sendInput({ kind: "key", key: "Alt", down: true });
+                    sendInput({ kind: "key", key: "Delete", down: true });
+                    sendInput({ kind: "key", key: "Delete", down: false });
+                    sendInput({ kind: "key", key: "Alt", down: false });
+                    sendInput({ kind: "key", key: "Control", down: false });
+                  }}
+                >
+                  Ctrl Alt Del
+                </button>
+                <button
+                  type="button"
+                  className="ui-btn-secondary min-h-11"
+                  onClick={() => {
+                    void navigator.clipboard?.readText().then((text) => {
+                      if (text) sendInput({ kind: "clipboard", text });
+                    });
+                  }}
+                >
+                  Paste
+                </button>
+              </div>
             )}
             {keyboard && canControl && (
               <form
