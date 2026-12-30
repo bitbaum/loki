@@ -62,6 +62,9 @@ jobs:
     name: Build (${{ matrix.os }})
     if: inputs.reconcile_existing != true
     runs-on: ${{ matrix.os }}
+    # macOS is optional: GitHub sometimes has no macOS runner. The publish
+    # script still requires Linux and Windows.
+    continue-on-error: ${{ matrix.platform == 'mac' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -202,11 +205,10 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
-  # Publish every platform's installers to the public download host, in one
+  # Publish the built installers to the public download host, in one
   # release, under the tag convention the marketing URLs already resolve to.
-  # Runs only for a real tag push, and only if all three builds succeeded --
-  # `needs: build` with the default (non-`always()`) condition guarantees a
-  # partial matrix never ships.
+  # Runs only for a real tag push. The publish script requires Linux and
+  # Windows, and leaves macOS out when it was not built.
   # ---------------------------------------------------------------------------
   mirror:
     name: Publish to loki-releases
@@ -214,7 +216,9 @@ jobs:
     permissions:
       contents: read
       actions: read # download this run's own build artifacts
-    if: startsWith(github.ref, 'refs/tags/fleet-runner-v')
+    if: >-
+      !cancelled() && needs.build.result != 'skipped' &&
+      startsWith(github.ref, 'refs/tags/fleet-runner-v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -270,7 +274,7 @@ jobs:
           fi
           mkdir -p desktop/dist
           gh api "repos/bitbaum/loki-releases/releases/tags/$tag" > "$RUNNER_TEMP/desktop-release.json"
-          files="$(node scripts/desktop-release-assets.mjs files all)"
+          files="$(node scripts/desktop-release-assets.mjs files available "$RUNNER_TEMP/desktop-release.json")"
           args=()
           while IFS= read -r file; do args+=(-p "$file"); done <<< "$files"
           gh release download "$tag" -R bitbaum/loki-releases -D desktop/dist "${args[@]}"

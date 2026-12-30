@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import artifacts from "@/config/desktop-artifacts.json";
 import { CopyLine } from "@/components/ui/copy-line";
 import { APP_DOMAIN, APP_URL } from "@/config/brand";
 import { MACHINES_COPY } from "@/config/machines";
@@ -15,6 +17,27 @@ const C = MACHINES_COPY.add.get;
  */
 export function GetLokiHere({ primary = true }: { primary?: boolean }) {
   const { system, handheld } = useClientPlatform();
+  const [macCurrent, setMacCurrent] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (system !== "mac" || handheld) return;
+    let active = true;
+    const read = async (name: string) => {
+      const response = await fetch(artifacts.path + "/" + name, { cache: "no-store" });
+      if (!response.ok) return null;
+      const text = await response.text();
+      return /^version:\s*['"]?([0-9]+(?:\.[0-9]+)*)/m.exec(text)?.[1] ?? null;
+    };
+    Promise.all([read(artifacts.linux.manifest), read(artifacts.mac.manifest)])
+      .then(([linux, mac]) => {
+        if (active) setMacCurrent(Boolean(mac && mac === linux));
+      })
+      .catch(() => {
+        if (active) setMacCurrent(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [system, handheld]);
   if (handheld)
     return (
       <div className="flex flex-col gap-3">
@@ -25,6 +48,7 @@ export function GetLokiHere({ primary = true }: { primary?: boolean }) {
   const platforms: DesktopDownloadPlatform[] = DESKTOP_DOWNLOAD.platforms;
   const mine = platforms.find((p) => p.id === system);
   if (mine?.status !== "ready") return <Link href="/download">{C.other}</Link>;
+  if (mine.id === "mac" && macCurrent !== true) return <Link href="/download">{C.other}</Link>;
   return (
     <div className="flex flex-col gap-3">
       <a

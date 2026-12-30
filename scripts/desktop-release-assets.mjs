@@ -7,8 +7,28 @@ const config = JSON.parse(
 );
 const [command, scope = "all", source, destination] = process.argv.slice(2);
 const platforms = ["linux", "mac", "win"];
-if (scope !== "all" && !platforms.includes(scope)) throw new Error("Choose all, linux, mac or win");
-const selected = (scope === "all" ? platforms : [scope]).map((platform) => config[platform]);
+if (scope !== "all" && scope !== "available" && !platforms.includes(scope))
+  throw new Error("Choose all, available, linux, mac or win");
+// "available" is every platform, except macOS when the release has no macOS
+// files at all. A partly present macOS build is still an error.
+const macFiles = [
+  config.mac.primary,
+  ...config.mac.secondary,
+  ...config.mac.blockmaps,
+  config.mac.manifest,
+];
+const withoutMac =
+  scope === "available" &&
+  !JSON.parse(readFileSync(source, "utf8")).assets.some((entry) => macFiles.includes(entry.name));
+const selected = (
+  scope === "all"
+    ? platforms
+    : scope === "available"
+      ? withoutMac
+        ? ["linux", "win"]
+        : platforms
+      : [scope]
+).map((platform) => config[platform]);
 const installers = selected.flatMap(({ primary, secondary, blockmaps }) => [
   primary,
   ...secondary,

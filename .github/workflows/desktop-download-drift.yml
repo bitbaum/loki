@@ -26,4 +26,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api repos/bitbaum/loki-releases/releases/latest > "$RUNNER_TEMP/desktop-release.json"
-          node scripts/desktop-release-assets.mjs live all "$RUNNER_TEMP/desktop-release.json" https://loki.orangecat.ch
+          node scripts/desktop-release-assets.mjs live available "$RUNNER_TEMP/desktop-release.json" https://loki.orangecat.ch

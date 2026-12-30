@@ -71,6 +71,22 @@ async function main() {
     for (const [filename, body] of files) writeFileSync(join(scratch, filename), body);
     await run(process.execPath, [command, "verify", "all", released, scratch]);
     await run(process.execPath, [command, "live", "all", released, origin]);
+
+    // A release without any macOS build publishes Linux and Windows only.
+    const mac = artifacts.mac;
+    const macNames = [mac.primary, ...mac.secondary, ...mac.blockmaps, mac.manifest];
+    const savedMac = macNames.map((name) => [name, files.get(name)!] as const);
+    for (const name of macNames) files.delete(name);
+    const partial = release();
+    await run(process.execPath, [command, "verify", "available", partial, scratch]);
+    await run(process.execPath, [command, "live", "available", partial, origin]);
+    await assert.rejects(run(process.execPath, [command, "verify", "all", partial, scratch]));
+    files.set(savedMac[0][0], savedMac[0][1]);
+    await assert.rejects(
+      run(process.execPath, [command, "verify", "available", release(), scratch]),
+    );
+    for (const [name, body] of savedMac) files.set(name, body);
+    release();
     files.delete(artifacts.win.primary);
     await assert.rejects(
       run(process.execPath, [command, "live", "all", released, origin]),
