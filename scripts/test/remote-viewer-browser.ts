@@ -14,6 +14,7 @@ const states = [
   "waiting",
   "connecting",
   "waiting-host",
+  "capturing",
   "reconnecting",
   "no-picture",
   "view",
@@ -37,7 +38,7 @@ async function main() {
     entry: `
       import { RemoteScreen } from "./src/components/compute/remote/RemoteScreen";
       window.stage = Object.fromEntries(
-        ["waiting","connecting","waiting-host","reconnecting","no-picture","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","locked","ice-failed","ended","cannot-host","needs-update"].map((state) => [
+        ["waiting","connecting","waiting-host","capturing","reconnecting","no-picture","view","control","away","timed-out","declined","cannot-capture","connect-timeout","offline","locked","ice-failed","ended","cannot-host","needs-update"].map((state) => [
           state,
           (props) => (
             <RemoteScreen

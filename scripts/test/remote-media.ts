@@ -78,6 +78,14 @@ async function main() {
               send = undefined;
               frame.src = "/host?portal=1&permission=" + permission;
               document.body.append(frame);
+              queueMicrotask(() => {
+                for (const signal of [
+                  { type: "allowed", permission },
+                  { type: "need-consent", reason: "waiting-host" },
+                ]) {
+                  dispatch(new MessageEvent("signal", { data: JSON.stringify(signal) }));
+                }
+              });
             }
             close() {
               clearInterval(timer);
@@ -98,6 +106,8 @@ async function main() {
       await stage.mount(page, "viewer", {});
       try {
         if (stall) {
+          await page.getByText("Starting screen sharing on Desk").waitFor({ timeout: 2500 });
+          assert.equal(await page.getByText("Waiting for someone at Desk").count(), 0);
           await page.getByText("Desk couldn’t share its screen").waitFor({ timeout: 6500 });
           assert.equal(await page.getByText("Live", { exact: true }).count(), 0);
           continue;

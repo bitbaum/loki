@@ -259,6 +259,7 @@ export async function startRemoteHost(
   const { bannerLine } = await import('@/lib/remote-consent-copy')
   const requester = bannerLine({ ...ask, permission: 'view' }, false).replace(/ is viewing this computer$/, '')
   if (!sessionShow) {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
     const { askConsent } = await import('./remote-consent')
     const answer = await askConsent({
       ...ask,
@@ -275,7 +276,6 @@ export async function startRemoteHost(
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'declined' })
     return { ok: false, error: 'declined' }
   }
-  await postSignal(base, token, sessionId, { type: 'allowed', permission: 'view' })
   // Stop any earlier session before the portal opens. Stopping afterwards
   // would kill the portal session this start just created.
   stopRemoteHost()
@@ -283,6 +283,7 @@ export async function startRemoteHost(
   if (permission === 'control') {
     if (awayControl) sessionControl = await prepareRemoteControl()
     else {
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
       const { askConsent } = await import('./remote-consent')
       const answer = await askConsent({
         ...ask,
@@ -331,6 +332,7 @@ export async function startRemoteHost(
       void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
     }
   })
+  await postSignal(base, token, sessionId, { type: 'allowed', permission })
   const wayland = Boolean(process.env.WAYLAND_DISPLAY)
   let streamSize = screen.getPrimaryDisplay().size
   if (await screenLocked()) {
@@ -338,7 +340,6 @@ export async function startRemoteHost(
     return { ok: false, error: 'locked' }
   }
   if (wayland) {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
     const input = await import('./remote-input')
     const opened = sessionControl ? await input.prepareRemoteControl() : await input.prepareRemoteView()
     if (opened) {

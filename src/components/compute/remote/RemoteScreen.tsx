@@ -14,6 +14,7 @@ export type RemoteScreenState =
   | "waiting"
   | "connecting"
   | "waiting-host"
+  | "capturing"
   | "reconnecting"
   | "no-picture"
   | "ice-failed"
@@ -76,6 +77,7 @@ export function RemoteScreen({
 }) {
   const left = formatCountdown(countdownMs ?? 0);
   if (
+    state === "capturing" ||
     state === "waiting" ||
     state === "connecting" ||
     state === "waiting-host" ||
@@ -83,22 +85,26 @@ export function RemoteScreen({
   ) {
     const waiting = state === "waiting" || state === "waiting-host";
     const title =
-      state === "reconnecting"
-        ? `Connecting to ${machineName} again`
-        : state === "waiting-host"
-          ? `Waiting for someone at ${machineName}`
-          : waiting
-            ? `Waiting for ${machineName}`
-            : `Connecting to ${machineName}`;
-    const body =
-      state === "waiting-host"
-        ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
+      state === "capturing"
+        ? `Starting screen sharing on ${machineName}`
         : state === "reconnecting"
-          ? `The picture stopped. Loki is connecting to ${machineName} again.`
-          : waiting
-            ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
-            : `${machineName} is starting the live picture.`;
-    const step = state === "waiting-host" || waiting ? 1 : 0;
+          ? `Connecting to ${machineName} again`
+          : state === "waiting-host"
+            ? `Waiting for someone at ${machineName}`
+            : waiting
+              ? `Waiting for ${machineName}`
+              : `Connecting to ${machineName}`;
+    const body =
+      state === "capturing"
+        ? `${machineName} allowed the request. If a screen picker opens there, choose a screen and select Share.`
+        : state === "waiting-host"
+          ? `If a request appears on ${machineName}, allow screen sharing there to continue.`
+          : state === "reconnecting"
+            ? `The picture stopped. Loki is connecting to ${machineName} again.`
+            : waiting
+              ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
+              : `${machineName} is starting the live picture.`;
+    const step = waiting || state === "capturing" ? 1 : 0;
     return (
       <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
         {/* Keep the same player through negotiation and first paint. */}
@@ -108,12 +114,14 @@ export function RemoteScreen({
         <h1 className="ui-page-title">{title}</h1>
         <p className="text-text-secondary">{body}</p>
         <p className="text-text-secondary" aria-label="Progress">
-          {["Sent", "Waiting", "Showing"].map((label, index) => (
-            <span key={label} className={index === step ? "text-text-primary" : undefined}>
-              {index > 0 ? " · " : ""}
-              {label}
-            </span>
-          ))}
+          {["Sent", state === "capturing" ? "Starting" : "Waiting", "Showing"].map(
+            (label, index) => (
+              <span key={label} className={index === step ? "text-text-primary" : undefined}>
+                {index > 0 ? " · " : ""}
+                {label}
+              </span>
+            ),
+          )}
         </p>
         <p className="tabular-nums text-text-primary" role="timer">
           {waiting

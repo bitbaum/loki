@@ -181,6 +181,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
         if (signal.type === "need-consent") {
           if (signal.reason === "waiting-host") {
+            // 0.8.110 sends this *after* allowed when opening the Wayland portal.
+            if (connectTimer !== undefined) return;
             setState(
               (current) => nextViewerState(current, { type: "host-waiting" }) as RemoteScreenState,
             );
@@ -194,9 +196,9 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           return;
         }
         if (signal.type === "allowed") {
-          if (pictureRef.current) return;
+          if (pictureRef.current || connectTimer !== undefined) return;
           window.clearTimeout(consentTimer);
-          setState("connecting");
+          setState("capturing");
           const allowedAt = Date.now();
           setLeft(REMOTE_CONNECT_TIMEOUT_MS);
           if (tick) window.clearInterval(tick);
@@ -216,6 +218,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           if (pictureRef.current) setState(control ? "control" : "view");
         }
         if (signal.type === "offer" && typeof signal.sdp === "string") {
+          if (!pictureRef.current) setState("connecting");
           await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });
           for (const candidate of pendingIce.splice(0))
             await pc.addIceCandidate(candidate).catch(() => {});
