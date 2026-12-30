@@ -103,6 +103,8 @@ async function main() {
     const py = readFileSync("desktop/resources/remote-portal.py", "utf8");
     assert.match(py, /SelectSources/);
     assert.match(py, /screen stream/);
+    assert.match(py, /call_with_unix_fd_list_sync/);
+    assert.doesNotMatch(py, /get_unix_fd_list/);
     assert.doesNotMatch(py, /NotifyPointerMotionAbsolute[\s\S]{0,80}, 0,/);
   });
 

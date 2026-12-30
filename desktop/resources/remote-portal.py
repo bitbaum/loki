@@ -143,20 +143,28 @@ def handle(msg):
         loop.quit()
 
 
-def pipewire_fd():
-    reply = bus.call_sync(
+def unix_fd(iface, method, signature, args):
+    """A portal fd comes back beside the reply. call_sync returns only the GVariant."""
+    reply, fd_list = bus.call_with_unix_fd_list_sync(
         BUS,
         PATH,
-        SCREEN,
-        "OpenPipeWireRemote",
-        GLib.Variant("(oa{sv})", (session, {})),
+        iface,
+        method,
+        GLib.Variant(signature, args),
         GLib.VariantType.new("(h)"),
         Gio.DBusCallFlags.NONE,
         -1,
         None,
+        None,
     )
+    if fd_list is None:
+        raise RuntimeError("the portal gave no file descriptor")
     index = reply.unpack()[0]
-    return reply.get_unix_fd_list().get(index)
+    return fd_list.get(index)
+
+
+def pipewire_fd():
+    return unix_fd(SCREEN, "OpenPipeWireRemote", "(oa{sv})", (session, {}))
 
 
 def pump_frames():

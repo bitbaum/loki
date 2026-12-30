@@ -2,7 +2,7 @@
 
 created_date: 2026-12-29
 last_modified_date: 2026-12-30
-last_modified_summary: Wayland view and control share one portal session. A viewer on the same computer stays view only. A re-pair retires the old row for that hostname.
+last_modified_summary: The portal PipeWire fd is read with call_with_unix_fd_list_sync. call_sync returns only the reply.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
