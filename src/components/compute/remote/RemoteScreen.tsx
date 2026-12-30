@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -77,6 +77,14 @@ export function RemoteScreen({
   video?: ReactNode;
   selfView?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const [fullError, setFullError] = useState(false);
+  useEffect(() => {
+    const changed = () =>
+      setExpanded(Boolean(document.fullscreenElement?.classList.contains("ui-remote-screen")));
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
   const left = formatCountdown(countdownMs ?? 0);
   if (
     state === "capturing" ||
@@ -191,27 +199,39 @@ export function RemoteScreen({
   const away = state === "away";
   return (
     <main className="ui-remote-stage ui-remote-screen flex flex-col">
-      <header className="flex flex-col gap-3 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="flex flex-col gap-2 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-medium" title={machineName}>
+            {machineName}
+          </p>
+          <p className="flex items-center gap-1 text-sm text-text-secondary">
+            <span aria-hidden className="ui-dot ui-dot-positive" /> Live
+          </p>
           <button
             type="button"
-            className="ui-btn-secondary min-h-11"
-            onClick={() => {
-              const stage = document.querySelector(".ui-remote-screen");
-              if (stage instanceof HTMLElement) void stage.requestFullscreen?.();
+            className="ui-btn-secondary min-h-11 shrink-0"
+            onClick={async (e) => {
+              const stage = e.currentTarget.closest("main");
+              try {
+                setFullError(false);
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else if (stage?.requestFullscreen) await stage.requestFullscreen();
+                else setFullError(true);
+              } catch {
+                setFullError(true);
+              }
             }}
           >
-            Full screen
+            {expanded ? "Exit full screen" : "Full screen"}
           </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-text-primary">{machineName}</p>
-          <p className="text-text-secondary">Live</p>
-          {controlling && <p className="ui-tag">You’re controlling {machineName}</p>}
-          <button type="button" className="ui-btn-secondary ml-auto min-h-11" onClick={onStop}>
+          <button type="button" className="ui-btn-secondary min-h-11 shrink-0" onClick={onStop}>
             Stop
           </button>
         </div>
+        {fullError && <p role="status">Full screen isn’t available in this window.</p>}
+        {controlling && (
+          <p className="text-sm text-text-secondary">You’re controlling {machineName}</p>
+        )}
         <Segmented
           label="How you use this computer"
           value={controlling ? "control" : "view"}
@@ -221,7 +241,7 @@ export function RemoteScreen({
             { id: "control", label: "Control", disabled: away || selfView || !onMode },
           ]}
         />
-        {!onMode && (
+        {!onMode && !controlling && !selfView && !away && (
           <p className="text-text-secondary">A browser can share its screen for viewing only.</p>
         )}
         {controlNote && !controlling && (

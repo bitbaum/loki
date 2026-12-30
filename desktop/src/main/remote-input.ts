@@ -1,6 +1,6 @@
 /**
  * Press pointer, keys, scroll and clipboard on this computer.
- * X11: xdotool. Wayland: the RemoteDesktop portal, then ydotool.
+ * X11: xdotool. Wayland: only the approved RemoteDesktop portal.
  * Never a shell string. Input is applied one event at a time.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
@@ -23,26 +23,28 @@ function run(bin: string, args: string[]): Promise<void> {
 
 const X_BUTTON: Record<string, string> = { left: '1', middle: '2', right: '3' }
 
+// Mousemove --sync waits for a *change* even when the pointer is
+// already on the click target. Repeated moves must not delay a release.
 function xdotoolFor(input: RemoteInput): string[][] {
   switch (input.kind) {
     case 'move':
-      return [['mousemove', '--sync', String(input.x), String(input.y)]]
+      return [['mousemove', String(input.x), String(input.y)]]
     case 'down':
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['mousedown', X_BUTTON[input.button] ?? '1'],
       ]
     case 'up':
       return [['mouseup', X_BUTTON[input.button] ?? '1']]
     case 'tap':
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['click', input.button === 'right' ? '3' : '1'],
       ]
     case 'scroll': {
       const dir = input.dy < 0 ? '4' : '5'
       return [
-        ['mousemove', '--sync', String(input.x), String(input.y)],
+        ['mousemove', String(input.x), String(input.y)],
         ['click', '--repeat', String(Math.abs(input.dy) || 1), dir],
       ]
     }
@@ -156,6 +158,7 @@ export function linuxKey(key: string): number {
 }
 
 function keysym(key: string): number {
+  if (/^F([1-9]|1[0-2])$/.test(key)) return 0xffbd + Number(key.slice(1))
   const code = key.codePointAt(0)
   if (code !== undefined && String.fromCodePoint(code) === key) {
     if (code === 10 || code === 13) return 0xff0d
@@ -176,6 +179,7 @@ function keysym(key: string): number {
     PageUp: 0xff55,
     PageDown: 0xff56,
     Delete: 0xffff,
+    CapsLock: 0xffe5,
     Shift: 0xffe1,
     Control: 0xffe3,
     Alt: 0xffe9,
@@ -270,6 +274,10 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
       LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0',
       LOKI_PORTAL_RESTORE: readRestoreToken(mode),
     },
+  })
+  // A revoked session can close stdin before the process exit arrives.
+  child.stdin?.on('error', () => {
+    if (portal === child) child.kill()
   })
   portal = child
   pendingFrame = null

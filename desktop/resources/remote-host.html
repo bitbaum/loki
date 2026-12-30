@@ -16,6 +16,8 @@
       let pc = null;
       let channel = null;
       let stream = null;
+      let refresh = null;
+      let retryFrame;
 
       async function portalStream() {
         const canvas = document.createElement("canvas");
@@ -34,6 +36,12 @@
               if (!track) {
                 const output = canvas.captureStream(15);
                 track = output.getVideoTracks()[0];
+                // A still desktop may never damage the surface again. The
+                // first draw can happen before the sender has a transport.
+                refresh = () => {
+                  track.requestFrame?.();
+                  ctx.drawImage(canvas, 0, 0);
+                };
                 clearTimeout(timer);
                 resolve(output);
               }
@@ -87,6 +95,15 @@
         }, 500);
         pc.onconnectionstatechange = () => {
           if (!pc) return;
+          if (pc.connectionState === "connected" && refresh) {
+            clearInterval(retryFrame);
+            refresh();
+            let remaining = 3;
+            retryFrame = setInterval(() => {
+              refresh?.();
+              if (!--remaining) clearInterval(retryFrame);
+            }, 250);
+          }
           if (pc.connectionState === "failed" || pc.connectionState === "closed") {
             post({ type: "hangup" });
             stop();
@@ -129,6 +146,8 @@
       }
 
       function stop() {
+        clearInterval(retryFrame);
+        refresh = null;
         if (stream) stream.getTracks().forEach((t) => t.stop());
         stream = null;
         if (pc) pc.close();

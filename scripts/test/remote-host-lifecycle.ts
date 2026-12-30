@@ -2,6 +2,7 @@
  * Drive startRemoteHost and Stop against a local Loki stand-in.
  * Electron is a stand-in so the test can run without a display.
  */
+import { EventEmitter } from "node:events";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -46,6 +47,7 @@ function fakeElectron() {
     windows,
     electron: {
       app: { isPackaged: false },
+      powerMonitor: new EventEmitter(),
       BrowserWindow,
       dialog: {
         showMessageBox: async () => ({ response: 1 }),
@@ -149,7 +151,9 @@ async function main() {
   });
 
   await check("Stop ends the host and tells the server", async () => {
-    await host.stopRemoteHostAndTell();
+    const stopping = host.stopRemoteHostAndTell();
+    assert.equal(host.remoteHostActive(), false, "Stop cannot wait for the network");
+    await stopping;
     assert.equal(host.remoteHostActive(), false);
     assert.equal(stops, 1);
     assert.equal(
@@ -158,6 +162,14 @@ async function main() {
     );
   });
 
+  for (const event of ["lock-screen", "suspend"]) {
+    await check(event + " ends control immediately", async () => {
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, true);
+      fake.electron.powerMonitor.emit(event);
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(fake.electron.powerMonitor.listenerCount(event), 0);
+    });
+  }
   consent.setConsentForTests(null);
   host.setRemoteHostElectronForTests(null);
   server.close();

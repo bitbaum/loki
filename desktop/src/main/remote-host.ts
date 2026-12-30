@@ -29,7 +29,6 @@ type Host = {
   window: import('electron').BrowserWindow
   events: AbortController
   beat: ReturnType<typeof setInterval>
-  watch: ReturnType<typeof setInterval>
   deadline: { stop: () => void }
   startedAt: number
   lastBeatOk: number
@@ -297,18 +296,22 @@ export async function startRemoteHost(
     }
     if (!sessionControl) permission = 'view'
   }
+  const abandon = async (error: string) => {
+    if (!host) await releaseRemoteInput()
+    return { ok: false, error }
+  }
   const again = await readSession(base, token, sessionId)
   if (!again?.session || again.session.stopped || again.session.machineId !== machineId()) {
-    return { ok: false, error: 'That session is gone.' }
+    return abandon('That session is gone.')
   }
   if (again.session.permission !== live.session.permission) {
-    return { ok: false, error: 'That session changed while this computer was asking.' }
+    return abandon('That session changed while this computer was asking.')
   }
   let electron: typeof import('electron')
   try {
     electron = await loadElectron()
   } catch {
-    return { ok: false, error: 'This builder has no screen.' }
+    return abandon('This builder has no screen.')
   }
   const { app, BrowserWindow, session, desktopCapturer, screen } = electron
   captureSession = session.fromPartition('loki-remote-host')
@@ -337,7 +340,7 @@ export async function startRemoteHost(
   let streamSize = screen.getPrimaryDisplay().size
   if (await screenLocked()) {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'locked' })
-    return { ok: false, error: 'locked' }
+    return abandon('locked')
   }
   if (wayland) {
     const input = await import('./remote-input')
@@ -351,7 +354,16 @@ export async function startRemoteHost(
       const status = input.portalLastStatus()
       const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
       await postSignal(base, token, sessionId, { type: 'need-consent', reason })
-      return { ok: false, error: reason }
+      return abandon(reason)
+    }
+    // View consent may have waited in the OS dialog for two minutes.
+    // Re-check ownership and cancellation before any frame can be sent.
+    const current = await readSession(base, token, sessionId)
+    if (!current?.session || current.session.stopped || current.session.machineId !== machineId()
+      || current.session.permission !== live.session.permission) return abandon('That session ended.')
+    if (await screenLocked()) {
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'locked' })
+      return abandon('locked')
     }
     console.info('[remote]', sessionId, 'portal opened')
     streamSize = { width: portal.width, height: portal.height }
@@ -383,12 +395,13 @@ export async function startRemoteHost(
   const beat = setInterval(() => {
     void sendBeat()
   }, 15_000)
-  const watch = setInterval(() => {
-    if (!sessionShow) {
-      void endOnServer(base, token, sessionId)
-      stopRemoteHost(sessionId)
-    }
-  }, 1000)
+  const onLock = () => {
+    if (host?.events === ac) void stopRemoteHostAndTell()
+  }
+  for (const event of ['lock-screen', 'suspend'] as const) {
+    electron.powerMonitor?.on(event, onLock)
+    ac.signal.addEventListener('abort', () => electron.powerMonitor?.removeListener(event, onLock), { once: true })
+  }
   const deadline = watchHostDeadline({
     startedAt,
     lastBeatOk: () => host?.lastBeatOk ?? startedAt,
@@ -403,7 +416,6 @@ export async function startRemoteHost(
     window: win,
     events: ac,
     beat,
-    watch,
     deadline,
     startedAt,
     lastBeatOk: startedAt,
@@ -517,7 +529,6 @@ export function stopRemoteHost(sessionId?: string): void {
   if (host) {
     host.events.abort()
     clearInterval(host.beat)
-    clearInterval(host.watch)
     host.deadline.stop()
     dropRemoteInput()
     if (!host.window.isDestroyed()) host.window.close()
@@ -536,6 +547,6 @@ export function stopRemoteHost(sessionId?: string): void {
 export async function stopRemoteHostAndTell(): Promise<void> {
   const current = host
   if (!current) return
-  await endOnServer(current.base, current.token, current.sessionId)
   stopRemoteHost(current.sessionId)
+  await endOnServer(current.base, current.token, current.sessionId)
 }

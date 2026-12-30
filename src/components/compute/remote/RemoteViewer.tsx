@@ -34,8 +34,13 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   const [mode, setMode] = useState<RemotePermission>("view");
   const [canControl, setCanControl] = useState(false);
   const [controlNote, setControlNote] = useState<string | null>(null);
-  const [keyboard, setKeyboard] = useState(false);
-  const [typed, setTyped] = useState("");
+  const heldKeys = useRef(new Map<string, string>());
+  const drag = useRef<{
+    id: number;
+    button: "left" | "middle" | "right";
+    x: number;
+    y: number;
+  } | null>(null);
   const [left, setLeft] = useState(REMOTE_CONSENT_TIMEOUT_MS);
   const [hostOs, setHostOs] = useState("linux");
   const [hostNote, setHostNote] = useState<string | null>(null);
@@ -54,6 +59,24 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     },
     [selfView],
   );
+
+  const releaseInput = useCallback(() => {
+    const held = drag.current;
+    drag.current = null;
+    if (held) sendInput({ kind: "up", button: held.button, x: held.x, y: held.y });
+    for (const key of heldKeys.current.values()) sendInput({ kind: "key", key, down: false });
+    heldKeys.current.clear();
+  }, [sendInput]);
+
+  useEffect(() => {
+    if (!canControl) {
+      heldKeys.current.clear();
+      drag.current = null;
+      return;
+    }
+    window.addEventListener("blur", releaseInput);
+    return () => window.removeEventListener("blur", releaseInput);
+  }, [canControl, releaseInput]);
 
   const stopSession = useCallback((id = sessionRef.current) => {
     if (!id) return;
@@ -336,9 +359,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   };
 
   const restart = (permission: RemotePermission) => {
+    releaseInput();
     requested.current = permission;
-    setKeyboard(false);
-    setTyped("");
     setControlNote(null);
     setCursor(null);
     screenRef.current = null;
@@ -389,6 +411,16 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
               playsInline
               muted
               tabIndex={0}
+              aria-label={
+                canControl
+                  ? `Control ${machineName} with your mouse and keyboard`
+                  : `${machineName} screen`
+              }
+              onBlur={releaseInput}
+              onPointerCancel={releaseInput}
+              onLostPointerCapture={(e) => {
+                if (drag.current?.id === e.pointerId) releaseInput();
+              }}
               onLoadedData={(e) => {
                 const video = e.currentTarget;
                 if (!pictureIsLive(video.videoWidth, video.videoHeight)) return;
@@ -404,18 +436,27 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 setCursor({ x: e.clientX - box.left, y: e.clientY - box.top });
                 if (!canControl) return;
                 const p = point(e);
-                if (p) sendInput({ kind: "move", ...p });
+                if (p && e.isPrimary) {
+                  if (drag.current?.id === e.pointerId) Object.assign(drag.current, p);
+                  sendInput({ kind: "move", ...p });
+                }
               }}
               onPointerDown={(e) => {
-                if (!canControl) return;
-                (e.target as HTMLVideoElement).setPointerCapture(e.pointerId);
+                if (!canControl || !e.isPrimary || drag.current || e.button > 2) return;
                 const p = point(e);
-                if (p) sendInput({ kind: "down", ...p, button: e.button === 2 ? "right" : "left" });
+                if (!p) return;
+                e.currentTarget.focus({ preventScroll: true });
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const button = e.button === 2 ? "right" : e.button === 1 ? "middle" : "left";
+                drag.current = { id: e.pointerId, button, ...p };
+                sendInput({ kind: "down", ...p, button });
               }}
               onPointerUp={(e) => {
-                if (!canControl) return;
-                const p = point(e);
-                if (p) sendInput({ kind: "up", ...p, button: e.button === 2 ? "right" : "left" });
+                const held = drag.current;
+                if (!canControl || held?.id !== e.pointerId) return;
+                drag.current = null;
+                const { x, y } = point(e) ?? held;
+                sendInput({ kind: "up", x, y, button: held.button });
               }}
               onWheel={(e) => {
                 if (!canControl) return;
@@ -429,12 +470,16 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 if (!canControl) return;
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
                 e.preventDefault();
+                heldKeys.current.set(e.code || e.key, e.key);
                 sendInput({ kind: "key", key: e.key, down: true });
               }}
               onKeyUp={(e) => {
                 if (!canControl) return;
                 e.preventDefault();
-                sendInput({ kind: "key", key: e.key, down: false });
+                const id = e.code || e.key;
+                const key = heldKeys.current.get(id);
+                heldKeys.current.delete(id);
+                if (key) sendInput({ kind: "key", key, down: false });
               }}
             />
             {cursor && (canControl || selfView) && (
@@ -445,64 +490,103 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
               />
             )}
           </div>
-          {canControl && (
-            <div className="flex flex-wrap gap-2 p-3">
-              <button
-                type="button"
-                className="ui-btn-secondary min-h-11 md:hidden"
-                onClick={() => setKeyboard((k) => !k)}
-              >
-                Keyboard
-              </button>
-              <button
-                type="button"
-                className="ui-btn-secondary min-h-11"
-                onClick={() => {
-                  sendInput({ kind: "key", key: "Control", down: true });
-                  sendInput({ kind: "key", key: "Alt", down: true });
-                  sendInput({ kind: "key", key: "Delete", down: true });
-                  sendInput({ kind: "key", key: "Delete", down: false });
-                  sendInput({ kind: "key", key: "Alt", down: false });
-                  sendInput({ kind: "key", key: "Control", down: false });
-                }}
-              >
-                Ctrl Alt Del
-              </button>
-              <button
-                type="button"
-                className="ui-btn-secondary min-h-11"
-                onClick={() => {
-                  void navigator.clipboard?.readText().then((text) => {
-                    if (text) sendInput({ kind: "clipboard", text });
-                  });
-                }}
-              >
-                Paste
-              </button>
-            </div>
-          )}
-          {keyboard && canControl && (
-            <form
-              className="flex gap-2 p-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typed) sendInput({ kind: "type", text: typed });
-                setTyped("");
-              }}
-            >
-              <input
-                className="ui-input min-h-11 min-w-0 flex-1"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                aria-label={`Type on ${machineName}`}
-              />
-              <button type="submit" className="ui-btn-primary min-h-11" disabled={!typed}>
-                Type
-              </button>
-            </form>
-          )}
+          {canControl && <ControlBar machineName={machineName} sendInput={sendInput} />}
         </>
       }
     />
+  );
+}
+
+function ControlBar({
+  machineName,
+  sendInput,
+}: {
+  machineName: string;
+  sendInput: (input: unknown) => void;
+}) {
+  const [keyboard, setKeyboard] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [pasteNote, setPasteNote] = useState("");
+  return (
+    <>
+      <div className="ui-remote-actions flex flex-wrap gap-2 p-2">
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          aria-expanded={keyboard}
+          onClick={() => setKeyboard((k) => !k)}
+        >
+          Keyboard
+        </button>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          onClick={() => {
+            sendInput({ kind: "key", key: "Control", down: true });
+            sendInput({ kind: "key", key: "Alt", down: true });
+            sendInput({ kind: "key", key: "Delete", down: true });
+            sendInput({ kind: "key", key: "Delete", down: false });
+            sendInput({ kind: "key", key: "Alt", down: false });
+            sendInput({ kind: "key", key: "Control", down: false });
+          }}
+        >
+          Ctrl Alt Del
+        </button>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          onClick={() => {
+            setKeyboard(true);
+            setPasteNote("");
+            void (async () => {
+              try {
+                const text = await navigator.clipboard.readText();
+
+                if (text.length > 500 || /[\r\n]/.test(text)) {
+                  setPasteNote("Paste one line of up to 500 characters in the box.");
+                  return;
+                }
+                setTyped(text);
+                setPasteNote(
+                  text ? "Review the text, then choose Type." : "Your clipboard has no text.",
+                );
+              } catch {
+                setPasteNote("Paste into the text box using your keyboard.");
+              }
+            })();
+          }}
+        >
+          Paste text
+        </button>
+      </div>
+      {keyboard && pasteNote && (
+        <p className="px-3 text-sm" role="status">
+          {pasteNote}
+        </p>
+      )}
+      {keyboard && (
+        <form
+          className="flex gap-2 px-2 pb-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typed) sendInput({ kind: "type", text: typed });
+            setTyped("");
+            setPasteNote("");
+          }}
+        >
+          <input
+            className="ui-input min-h-11 min-w-0 flex-1"
+            maxLength={500}
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            aria-label={`Type on ${machineName}`}
+          />
+          <button type="submit" className="ui-btn-primary min-h-11" disabled={!typed}>
+            Type
+          </button>
+        </form>
+      )}
+    </>
   );
 }

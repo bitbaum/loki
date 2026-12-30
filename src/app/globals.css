@@ -7687,6 +7687,9 @@
     color: var(--text-primary);
   }
 
+  .ui-remote-actions .ui-btn-secondary {
+    @apply px-2 text-sm sm:px-4;
+  }
   .ui-remote-screen:fullscreen {
     height: 100dvh;
     max-width: none;
