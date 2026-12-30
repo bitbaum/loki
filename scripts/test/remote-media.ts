@@ -43,6 +43,9 @@ async function main() {
         const ctx = canvas.getContext("2d")!;
         let n = 0;
         let dispatch: (event: Event) => boolean;
+        document.addEventListener("test-stop", () =>
+          dispatch(new MessageEvent("signal", { data: JSON.stringify({ type: "hangup" }) })),
+        );
         let timer: number;
         Object.assign(window, {
           bridge: {
@@ -94,7 +97,7 @@ async function main() {
           },
           fetch: async (_url: string, options: RequestInit) => {
             const { signal, permission: mode } = JSON.parse(String(options.body));
-            if (mode) permission = mode;
+            if (mode) permission = document.body.dataset.deny ? "view" : mode;
             if (signal) {
               if (send) send(signal);
               else queue.push(signal);
@@ -138,6 +141,11 @@ async function main() {
         await page.waitForFunction(() => document.body.dataset.input === "up", undefined, {
           timeout: 3000,
         });
+        await page.locator("video").hover();
+        await page.mouse.wheel(0, 80);
+        await page.waitForFunction(() => document.body.dataset.input === "scroll", undefined, {
+          timeout: 3000,
+        });
         if (width === 390) {
           await page.getByText("Keyboard", { exact: true }).click({ timeout: 3000 });
           await page.getByLabel("Type on Desk").fill("test");
@@ -155,7 +163,18 @@ async function main() {
         await page.getByText("Live", { exact: true }).waitFor({ timeout: 5000 });
         assert.equal(await page.getByText("You’re controlling Desk").count(), 0);
         assert.deepEqual(stageErrors(page), []);
-        console.log(width, "decoded live video");
+        await page.evaluate(() => {
+          document.body.dataset.deny = "yes";
+        });
+        await page.getByText("Control", { exact: true }).click({ timeout: 3000 });
+        await page.getByText(/Control wasn’t granted/).waitFor({ timeout: 5000 });
+        await page.getByText("Live", { exact: true }).waitFor({ timeout: 5000 });
+        assert.equal(await page.getByText("You’re controlling Desk").count(), 0);
+        await page.evaluate(() => document.dispatchEvent(new Event("test-stop")));
+        await page.getByText("This session ended").waitFor({ timeout: 3000 });
+        assert.equal(await page.getByText("Live", { exact: true }).count(), 0);
+        assert.deepEqual(stageErrors(page), []);
+        console.log(width, "decoded live video, denied control and stopped");
       } finally {
         console.log(await page.locator("video").count(), "video elements", stageErrors(page));
         await page.close();

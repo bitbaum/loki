@@ -33,6 +33,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
   const requested = useRef<RemotePermission>("view");
   const [mode, setMode] = useState<RemotePermission>("view");
   const [canControl, setCanControl] = useState(false);
+  const [controlNote, setControlNote] = useState<string | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const [typed, setTyped] = useState("");
   const [left, setLeft] = useState(REMOTE_CONSENT_TIMEOUT_MS);
@@ -61,23 +62,25 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ stop: true }),
       keepalive: true,
-    });
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
     let closed = false;
+    let endSession: (() => void) | undefined;
     let stopListen: (() => void) | undefined;
+    let disconnectTimer: number | undefined;
     let tick: number | undefined;
     let connectTimer: number | undefined;
     pictureRef.current = false;
     (async () => {
       let sessionId = given;
+      const permission = given ? "view" : requested.current;
       let iceServers: IceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
       const started = Date.now();
       if (!sessionId) {
         setState("connecting");
         setLeft(REMOTE_CONSENT_TIMEOUT_MS);
-        const permission = requested.current;
         requested.current = "view";
         const res = await fetch("/api/remote/sessions", {
           method: "POST",
@@ -140,6 +143,8 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
 
       const finish = (outcome: RemoteScreenState) => {
         if (closed) return;
+        closed = true;
+        window.clearTimeout(disconnectTimer);
         window.clearTimeout(consentTimer);
         window.clearTimeout(connectTimer);
         window.clearInterval(tick);
@@ -152,6 +157,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         setCanControl(false);
         setState(outcome);
       };
+      endSession = () => finish("ended");
       const pendingIce: RTCIceCandidateInit[] = [];
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
@@ -167,18 +173,48 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         if (ev.candidate)
           void postSignal(sessionId!, "viewer", { type: "ice", candidate: ev.candidate.toJSON() });
       };
-      pc.ondatachannel = (ev) => {
-        channelRef.current = ev.channel;
+      // A host may fall back to viewing if control was declined. A live
+      // video alone says nothing about whether the input channel is usable.
+      let granted = false;
+      const syncControl = () => {
+        if (closed) return;
+        const active = granted && channelRef.current?.readyState === "open";
+        setCanControl(active);
+        setMode(active ? "control" : "view");
+        if (pictureRef.current) setState(active ? "control" : "view");
+      };
+      pc.ondatachannel = ({ channel }) => {
+        if (closed || selfView || permission !== "control" || channel.label !== "input") {
+          channel.close();
+          return;
+        }
+        channelRef.current = channel;
+        channel.onopen = syncControl;
+        channel.onclose = () => {
+          if (closed || channelRef.current !== channel) return;
+          syncControl();
+          setControlNote("Keyboard and mouse disconnected. You can still view the screen.");
+        };
+        syncControl();
       };
       pc.oniceconnectionstatechange = () => {
         const ice = pc.iceConnectionState;
         console.info("[remote]", sessionId, "ICE", ice);
+        if (ice === "disconnected") {
+          window.clearTimeout(disconnectTimer);
+          disconnectTimer = window.setTimeout(() => finish("ice-failed"), 5000);
+          if (pictureRef.current) setState("reconnecting");
+        } else if (ice === "connected" || ice === "completed") {
+          window.clearTimeout(disconnectTimer);
+          if (pictureRef.current) syncControl();
+        }
         if (ice === "failed") {
           finish("ice-failed");
         }
       };
 
       stopListen = listenSignals(sessionId, "viewer", async (signal) => {
+        if (closed) return;
         if (signal.type === "need-consent") {
           if (signal.reason === "waiting-host") {
             // 0.8.110 sends this *after* allowed when opening the Wayland portal.
@@ -212,19 +248,27 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         if (signal.type === "host-ready") {
           if (typeof signal.screenWidth === "number" && typeof signal.screenHeight === "number")
             screenRef.current = { width: signal.screenWidth, height: signal.screenHeight };
-          const control = signal.control === true && !selfView;
-          setCanControl(control);
-          setMode(control ? "control" : "view");
-          if (pictureRef.current) setState(control ? "control" : "view");
+          granted = signal.control === true && permission === "control" && !selfView;
+          if (permission === "control" && !granted)
+            setControlNote("Control wasn’t granted. You can still view the screen.");
+          syncControl();
         }
         if (signal.type === "offer" && typeof signal.sdp === "string") {
           if (!pictureRef.current) setState("connecting");
-          await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });
-          for (const candidate of pendingIce.splice(0))
-            await pc.addIceCandidate(candidate).catch(() => {});
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await postSignal(sessionId!, "viewer", { type: "answer", sdp: answer.sdp });
+          try {
+            await pc.setRemoteDescription({ type: "offer", sdp: signal.sdp });
+            for (const candidate of pendingIce.splice(0))
+              await pc.addIceCandidate(candidate).catch(() => {});
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            const sent = await postSignal(sessionId!, "viewer", {
+              type: "answer",
+              sdp: answer.sdp,
+            });
+            if (!sent) finish("connect-timeout");
+          } catch {
+            finish("connect-timeout");
+          }
         }
         if (signal.type === "ice" && signal.candidate) {
           const candidate = signal.candidate as RTCIceCandidateInit;
@@ -251,12 +295,21 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     });
     const beatOnce = () => {
       const id = sessionRef.current;
-      if (!id) return;
+      if (!id || closed) return;
       void fetch(`/api/remote/sessions/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ beat: true, role: "viewer" }),
-      });
+      })
+        .then((res) => {
+          if (
+            !closed &&
+            (res.status === 410 || res.status === 404 || res.status === 403 || res.status === 401)
+          ) {
+            endSession?.();
+          }
+        })
+        .catch(() => {});
     };
     beatOnce();
     const beat = window.setInterval(beatOnce, 15_000);
@@ -267,6 +320,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         sessionRef.current = null;
       }
       channelRef.current = null;
+      window.clearTimeout(disconnectTimer);
       window.clearInterval(beat);
       if (tick) window.clearInterval(tick);
       if (connectTimer) window.clearTimeout(connectTimer);
@@ -283,6 +337,11 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
 
   const restart = (permission: RemotePermission) => {
     requested.current = permission;
+    setKeyboard(false);
+    setTyped("");
+    setControlNote(null);
+    setCursor(null);
+    screenRef.current = null;
     stopSession();
     sessionRef.current = null;
     setCanControl(false);
@@ -306,6 +365,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       countdownMs={left}
       hostOs={hostOs}
       hostNote={hostNote}
+      controlNote={controlNote}
       onCancel={() => {
         stopSession();
         sessionRef.current = null;
@@ -321,7 +381,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       selfView={selfView}
       video={
         <>
-          <div className="relative h-full w-full">
+          <div className="relative min-h-0 w-full flex-1">
             <video
               ref={videoRef}
               className="ui-remote-video h-full w-full"

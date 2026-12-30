@@ -55,6 +55,7 @@ export function RemoteScreen({
   countdownMs,
   hostOs,
   hostNote,
+  controlNote,
   onCancel,
   onStop,
   onAgain,
@@ -68,6 +69,7 @@ export function RemoteScreen({
   countdownMs?: number;
   hostOs?: string;
   hostNote?: string | null;
+  controlNote?: string | null;
   onCancel?: () => void;
   onStop?: () => void;
   onAgain?: () => void;
@@ -104,30 +106,20 @@ export function RemoteScreen({
             : waiting
               ? `Someone at ${machineName} needs to allow this. Nothing is shown until they do.`
               : `${machineName} is starting the live picture.`;
-    const step = waiting || state === "capturing" ? 1 : 0;
+
     return (
-      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen mx-auto flex max-w-xl flex-col justify-center gap-4 px-5 py-8">
         {/* Keep the same player through negotiation and first paint. */}
         <div key="media" hidden>
           {video}
         </div>
         <h1 className="ui-page-title">{title}</h1>
         <p className="text-text-secondary">{body}</p>
-        <p className="text-text-secondary" aria-label="Progress">
-          {["Sent", state === "capturing" ? "Starting" : "Waiting", "Showing"].map(
-            (label, index) => (
-              <span key={label} className={index === step ? "text-text-primary" : undefined}>
-                {index > 0 ? " · " : ""}
-                {label}
-              </span>
-            ),
-          )}
-        </p>
-        <p className="tabular-nums text-text-primary" role="timer">
-          {waiting
-            ? `${left} left. If nobody answers, the request closes and nothing is shared.`
-            : `${Math.max(0, Math.ceil((countdownMs ?? 0) / 1000))} s left. If the picture hasn’t started by then, we’ll stop and tell you what to do.`}
-        </p>
+        {state !== "reconnecting" && (
+          <p className="tabular-nums text-text-secondary" role="timer">
+            {waiting ? `${left} left to respond` : `${left} left to connect`}
+          </p>
+        )}
         <button type="button" className="ui-btn-secondary min-h-11 self-start" onClick={onCancel}>
           Cancel
         </button>
@@ -163,7 +155,7 @@ export function RemoteScreen({
       hostNote,
     );
     return (
-      <main className="ui-remote-stage ui-remote-screen flex flex-col justify-center gap-4 px-4 py-8">
+      <main className="ui-remote-stage ui-remote-screen mx-auto flex max-w-xl flex-col justify-center gap-4 px-5 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
         <p className="text-text-secondary">{copy.body}</p>
         {state === "cannot-capture" && (
@@ -232,7 +224,12 @@ export function RemoteScreen({
         {!onMode && (
           <p className="text-text-secondary">A browser can share its screen for viewing only.</p>
         )}
-        {onMode && !selfView && !away && !controlling && (
+        {controlNote && !controlling && (
+          <p role="status" className="text-text-secondary">
+            {controlNote}
+          </p>
+        )}
+        {onMode && !controlNote && !selfView && !away && !controlling && (
           <p className="text-text-secondary">
             Choose Control to request keyboard and mouse access. {machineName} must allow it
             separately.
@@ -252,7 +249,7 @@ export function RemoteScreen({
       )}
       <div
         key="media"
-        className={`min-h-0 flex-1 overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${controlling ? "ui-remote-frame-control" : "ui-remote-frame-view"}`}
       >
         {video}
       </div>

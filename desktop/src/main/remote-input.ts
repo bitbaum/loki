@@ -156,7 +156,12 @@ export function linuxKey(key: string): number {
 }
 
 function keysym(key: string): number {
-  if (key.length === 1) return key.charCodeAt(0)
+  const code = key.codePointAt(0)
+  if (code !== undefined && String.fromCodePoint(code) === key) {
+    if (code === 10 || code === 13) return 0xff0d
+    if (code === 9) return 0xff09
+    return code <= 255 ? code : 0x01000000 + code
+  }
   const map: Record<string, number> = {
     Enter: 0xff0d,
     Escape: 0xff1b,
@@ -207,17 +212,22 @@ let portalFailed = false
 let portalStream: { width: number; height: number; x: number; y: number } | null = null
 // A static desktop may emit only one frame while Electron loads.
 let pendingFrame: Buffer | null = null
+const endListeners = new Set<() => void>()
 const frameListeners = new Set<(jpeg: Buffer) => void>()
 
 export function portalStreamSize(): { width: number; height: number; x: number; y: number } | null {
   return portalStream
 }
 
-export function onPortalFrame(cb: (jpeg: Buffer) => void): () => void {
+export function onPortalFrame(cb: (jpeg: Buffer) => void, ended: () => void): () => void {
+  endListeners.add(ended)
   frameListeners.add(cb)
   if (pendingFrame) cb(pendingFrame)
   pendingFrame = null
-  return () => frameListeners.delete(cb)
+  return () => {
+    endListeners.delete(ended)
+    frameListeners.delete(cb)
+  }
 }
 
 function portalScript(): string {
@@ -314,11 +324,18 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
       }
     })
     child.on('exit', (code) => {
-      if (portal === child) console.warn('[remote] portal exited', code)
+      if (portal === child) {
+        console.warn('[remote] portal exited', code)
+        portalReady = false
+        portal = null
+        pendingFrame = null
+        for (const ended of endListeners) ended()
+      }
       clearTimeout(timer)
       resolve(false)
     })
   })
+  if (portal !== child) return false
   if (!ready) {
     child.kill()
     portal = null
@@ -371,6 +388,9 @@ export function remoteInputAppliedCount(): number {
 }
 
 async function applyOne(input: RemoteInput): Promise<void> {
+  // An input event must never reopen a revoked session or use another backend.
+  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
+  if (wayland && (!portalReady || portalMode !== 'control' || !portal || portal.killed)) return
   appliedInputs += 1
   if (input.kind === 'clipboard') {
     await setClipboard(input.text)
@@ -383,13 +403,12 @@ async function applyOne(input: RemoteInput): Promise<void> {
   if (input.kind === 'down') heldButtons.add(input.button)
   if (input.kind === 'up') heldButtons.delete(input.button)
 
-  const wayland = Boolean(process.env.WAYLAND_DISPLAY)
-  if (wayland && (await ensurePortal())) {
+  if (wayland) {
     if (input.kind === 'key') sendPortal({ kind: 'key', keysym: keysym(input.key), down: input.down })
     else if (input.kind === 'type') {
       for (const ch of input.text) {
-        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: true })
-        sendPortal({ kind: 'key', keysym: ch.charCodeAt(0), down: false })
+        sendPortal({ kind: 'key', keysym: keysym(ch), down: true })
+        sendPortal({ kind: 'key', keysym: keysym(ch), down: false })
       }
     } else sendPortal(input as unknown as Record<string, unknown>)
     return

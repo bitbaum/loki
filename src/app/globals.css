@@ -7680,11 +7680,20 @@
     box-shadow: 0 0 0 6px color-mix(in oklch, var(--accent-primary) 18%, transparent);
   }
   .ui-remote-screen {
-    min-height: 100dvh;
+    height: min(48rem, 82dvh);
+    min-height: min(25rem, 100dvh);
+    overflow-y: auto;
     background: var(--remote-stage);
     color: var(--text-primary);
   }
 
+  .ui-remote-screen:fullscreen {
+    height: 100dvh;
+    max-width: none;
+  }
+  .ui-remote-screen:fullscreen .ui-remote-video {
+    max-height: none;
+  }
   /* Overlay backdrop — the click-to-dismiss scrim behind modals, drawers and
      mobile sheets. Strong variant blurs more for focal modals. */
   .ui-backdrop {
@@ -9318,7 +9327,7 @@
     @apply flex flex-col items-center gap-5 text-center;
   }
   .ui-loki-home-action {
-    @apply inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle px-4 text-sm text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary;
+    @apply inline-flex min-h-11 items-center gap-1 rounded-full border border-border-subtle px-2 text-sm text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary sm:gap-2 sm:px-4;
   }
   .ui-loki-start-title {
     @apply text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Monitor, Pencil, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
+import { screenHref } from "@/lib/machines/machine-href";
 import { MachineProjects } from "@/components/redesign/compute/MachineProjects";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -178,25 +179,12 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                   headless: machine.server,
                 }) === "control" && (
                   <Link
-                    href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                    href={screenHref(machine.computer)}
+                    prefetch={false}
                     className="ui-btn-secondary min-h-11"
                   >
                     <Monitor className="h-4 w-4" aria-hidden="true" />
-                    Control
-                  </Link>
-                )}
-              {machine.id !== "cloud" &&
-                machine.computer &&
-                controlOffer({
-                  version: machine.version,
-                  screen: machine.screen,
-                  headless: machine.server,
-                }) === "control" && (
-                  <Link
-                    href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
-                    className="ui-btn-secondary min-h-11"
-                  >
-                    View
+                    View screen
                   </Link>
                 )}
               {machine.id !== "cloud" &&
@@ -251,11 +239,21 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
               <div className="ui-mrow gap-3 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-text-secondary">
-                    Watch {machine.name}&apos;s desktop and click, scroll, or type on it remotely.
+                    View {machine.name}&apos;s screen first. Select Control to request keyboard and
+                    mouse access.
                   </p>
                   <button
                     type="button"
                     className="ui-btn-secondary min-h-11 shrink-0"
+                    disabled={
+                      !machine.computer ||
+                      (!screenOpen &&
+                        controlOffer({
+                          version: machine.version,
+                          screen: machine.screen,
+                          headless: machine.server,
+                        }) !== "control")
+                    }
                     onClick={() => setScreenOpen((open) => !open)}
                   >
                     <Monitor className="h-4 w-4" aria-hidden="true" />

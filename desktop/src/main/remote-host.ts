@@ -476,7 +476,7 @@ export async function startRemoteHost(
       if (first) console.info('[remote]', sessionId, 'first captured frame')
       first = false
       if (!win.isDestroyed()) win.webContents.send('remote-host-frame', jpeg)
-    })
+    }, onFailed)
     ac.signal.addEventListener('abort', unsubscribe, { once: true })
   }
   void listen(base, token, sessionId, win, ac)

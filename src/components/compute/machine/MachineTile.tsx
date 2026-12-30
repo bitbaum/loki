@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import type { MachineCard } from "@/app/api/machines/route";
 import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
 import { MachinePicture, MachineState } from "./look";
-import { machineHref } from "@/lib/machines/machine-href";
+import { machineHref, screenHref } from "@/lib/machines/machine-href";
 import { cannotHostReason, controlOffer, runnerProductName } from "@/lib/remote-capability";
 
 /**
@@ -18,24 +16,6 @@ import { cannotHostReason, controlOffer, runnerProductName } from "@/lib/remote-
 export function MachineTile({ machine }: { machine: MachineCard }) {
   const current = useCurrentMachine();
   const here = isCurrentMachine(current, machine);
-  const router = useRouter();
-  const [opening, setOpening] = useState(false);
-  const view = async () => {
-    if (!machine.computer || !machine.online) return;
-    setOpening(true);
-    const res = await fetch("/api/remote/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        machineId: machine.computer,
-        permission: "view",
-        hostKind: "desktop",
-      }),
-    });
-    const body = (await res.json().catch(() => null)) as { session?: { id: string } } | null;
-    setOpening(false);
-    if (res.ok && body?.session) router.push(`/compute/watch/${body.session.id}`);
-  };
   const { about } = machine;
   // Loki Cloud is shared: an invited account sees what it gets of it.
   const shared = about.look === "cloud" && machine.disk === null && machine.memory === null;
@@ -100,28 +80,24 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
       </div>
       {machine.computer && !machine.server && (
         <div className="relative z-10 flex flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="ui-btn-secondary min-h-11"
-              disabled={!machine.online || !canHost || opening}
-              onClick={() => void view()}
-            >
-              View
-            </button>
-            {canHost ? (
+          {machine.online && canHost ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Link
-                href={`/compute/machines/${encodeURIComponent(machine.about.key)}/control?machine=${encodeURIComponent(machine.computer)}`}
+                href={screenHref(machine.computer)}
+                prefetch={false}
                 className="ui-btn-secondary min-h-11"
               >
-                Control
+                View screen
               </Link>
-            ) : (
-              <button type="button" className="ui-btn-secondary min-h-11" disabled>
-                Control
-              </button>
-            )}
-          </div>
+              <span className="text-sm text-text-secondary">
+                Starts in view only. Choose Control once connected.
+              </span>
+            </div>
+          ) : (
+            <button type="button" className="ui-btn-secondary min-h-11 self-start" disabled>
+              View screen
+            </button>
+          )}
           {hostReason && <p className="text-sm text-text-secondary">{hostReason}</p>}
         </div>
       )}

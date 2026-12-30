@@ -50,8 +50,10 @@ async function main() {
   for (const width of [390, 1920] as const) {
     const page = await stage.page({ width, height: width === 390 ? 844 : 1080, theme: "dark" });
     await stage.mount(page, "card", { machine });
-    for (const label of ["View", "Control"]) {
-      const button = page.getByRole(label === "View" ? "button" : "link", { name: label });
+    {
+      const label = "View screen";
+      const button = page.getByRole("link", { name: label });
+      assert.equal(await button.getAttribute("href"), "/compute/machines/machine-1/control");
       await button.waitFor();
       const box = await button.boundingBox();
       assert.ok(box, `${label} has no box at ${width}`);
@@ -81,8 +83,8 @@ async function main() {
     assert.match(blocked, /Dell-2 is on/);
     assert.match(blocked, /tlonix update/);
     assert.doesNotMatch(blocked, /offline/i);
-    assert.equal(await page.getByRole("button", { name: "View" }).isDisabled(), true);
-    assert.equal(await page.getByRole("button", { name: "Control" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "View screen" }).isDisabled(), true);
+    assert.equal(await page.getByRole("link", { name: "View screen" }).count(), 0);
     const overflow = await page.evaluate((edge) => {
       const card = document.querySelector(".ui-mtile");
       if (!card) return "missing card";

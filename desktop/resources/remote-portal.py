@@ -218,7 +218,8 @@ def pump_frames():
         while True:
             chunk = gst.stdout.read1(65536)
             if not chunk:
-                break
+                GLib.idle_add(loop.quit)
+                return
             buf += chunk
             while True:
                 start = buf.find(b"\xff\xd8")

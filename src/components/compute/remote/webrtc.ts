@@ -4,11 +4,12 @@ import { streamPoint } from "@/lib/remote-pointer";
 export type IceServer = { urls: string; username?: string; credential?: string };
 
 export async function postSignal(sessionId: string, role: "host" | "viewer", signal: unknown) {
-  await fetch(`/api/remote/sessions/${sessionId}/signal`, {
+  const response = await fetch(`/api/remote/sessions/${sessionId}/signal`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ role, signal }),
-  });
+  }).catch(() => null);
+  return response?.ok === true;
 }
 
 export function listenSignals(

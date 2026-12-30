@@ -12,6 +12,9 @@ async function main() {
  <StartScreen conversations={[]} loading={false} railPinned onResume={()=>{}} onBrowseAll={()=>{}} onBuild={()=>{}}/>
  </ChatScreen></div>};`,
     modules: {
+      "@/hooks/use-status":
+        'export const useStatus=()=>({stale:false,status:{screens:[{id:"remote",name:"Studio"},{id:"here",name:"Here"}]}})',
+      "@/hooks/use-current-machine": 'export const useCurrentMachine=()=>({machineId:"here"})',
       "./StartToday": "export const StartToday=()=>null",
       "./BuildSuggestions": "export const BuildSuggestions=()=>null",
       "./ThreadRail": "export const rowProject=()=>null,stateInputOf=()=>({})",
@@ -28,6 +31,15 @@ async function main() {
         await page.getByRole("link", { name: "Compute" }).getAttribute("href"),
         "/compute",
       );
+      assert.equal(
+        await page.getByRole("link", { name: "View Studio" }).getAttribute("href"),
+        "/compute/machines/remote/control",
+      );
+      assert.equal(await page.getByRole("link", { name: "View Here" }).count(), 0);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        false,
+      );
       if (process.env.WALK_DIR)
         await page.screenshot({ path: process.env.WALK_DIR + "/chat-" + width + ".png" });
       const picker = page.waitForEvent("filechooser");
@@ -42,12 +54,33 @@ async function main() {
       });
       await page.getByText("example.txt", { exact: false }).first().waitFor();
       const field = page.locator("textarea").first();
+      await field.evaluate((el) => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(["dropped"], "drop.txt", { type: "text/plain" }));
+        el.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+      });
+      await page.getByText("drop.txt", { exact: false }).first().waitFor();
+      await field.evaluate(async (el) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 40;
+        canvas.height = 30;
+        const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!)));
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File([blob], "shot.png", { type: "image/png" }));
+        el.dispatchEvent(
+          new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+        );
+      });
+      await page.locator(".ck-composer img").first().waitFor();
       await field.fill("Read this");
       await page.locator(".ck-submit button:not(.ui-loki-talk)").last().click();
       await page.waitForFunction(() => !!document.body.dataset.sent);
       const sent = JSON.parse(await page.evaluate(() => document.body.dataset.sent!));
       assert.equal(sent.text, "Read this");
       assert.equal(sent.files[0].content, "working attachment");
+      assert.equal(sent.files[1].content, "dropped");
+      assert.equal(sent.files[2].kind, "image");
+      assert.ok(sent.files[2].dataBase64.length > 0);
       assert.deepEqual(stageErrors(page), []);
       console.log(width, "attachment delivered to Loki send handler");
       await page.close();
