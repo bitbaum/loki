@@ -176,12 +176,13 @@ stdenv.mkDerivation (finalAttrs: {
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
       --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool gst_all_1.gstreamer ]} \
-      --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${gst_all_1.gst-plugin-pipewire}/lib/gstreamer-1.0 \
+      --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${pipewire}/lib/gstreamer-1.0 \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     # Electron's Wayland capture loads libpipewire at runtime. The wrapper
     # must be able to find it, or the screen share fails on NixOS.
     grep -q pipewire $out/bin/loki-desktop
-    grep -q gst-plugin-pipewire $out/bin/loki-desktop
+    grep -q 'gstreamer-1.0' $out/bin/loki-desktop
+    test -e ${pipewire}/lib/gstreamer-1.0/libgstpipewire.so
     runHook postInstall
   '';
 
