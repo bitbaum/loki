@@ -801,9 +801,11 @@ function createWindow(): void {
       return { ok: false, error: 'Not from here.' }
     }
     const profile = await machineProfile().catch(() => undefined)
+    const { machineKey, machineId } = await import('./machine-id')
     const answer = await connectInBrowser({
       base: WEB_SHELL_URL,
       name: friendlyName(profile) ?? hostname(),
+      ...(machineKey() ? { replaceMachineId: machineId() } : {}),
       open: (url) => shell.openExternal(url),
     })
     if (!answer.ok) return answer

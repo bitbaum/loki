@@ -58,7 +58,7 @@ export function machineKey(file = keyFile()): string | null {
 /** Keep the id and key the server issued at pairing. */
 export function rememberPairedIdentity(id: string, key: string): void {
   if (!ID.test(id) || !KEY.test(key)) return
-  mkdirSync(dirname(idFile()), { recursive: true })
+  mkdirSync(dirname(idFile()), { recursive: true, mode: 0o700 })
   writeFileSync(idFile(), `${id}\n`, { mode: 0o600 })
   writeFileSync(keyFile(), `${key}\n`, { mode: 0o600 })
   cached = id

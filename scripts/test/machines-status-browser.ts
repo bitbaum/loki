@@ -627,7 +627,10 @@ async function main() {
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();
         assert.deepEqual(
           lines.map((l) => l.replace(/\s+/g, " ").trim()),
-          ["Loki Cloud Reporting, not connected", "g-latitudee7470 Working on 1 session"],
+          [
+            "Loki Cloud This computer is reporting, but Loki cannot send it work.",
+            "g-latitudee7470 Working on 1 session",
+          ],
         );
         if (WALK_DIR)
           await page.locator(".ui-sidebar-machines").screenshot({

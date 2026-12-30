@@ -24,8 +24,12 @@ export type RemoteHostKind = (typeof REMOTE_HOST_KINDS)[number];
 export const REMOTE_IDLE_MS = 45_000;
 /** A session never lives longer than this, even while it is beating. */
 export const REMOTE_TTL_MS = 2 * 60 * 60_000;
+/** How long the computer has to answer. One constant for the card and the viewer. */
+export const REMOTE_CONSENT_TIMEOUT_MS = 120_000;
 /** A remote_start older than this is stale and must not start capture. */
-export const REMOTE_START_MAX_AGE_MS = 120_000;
+export const REMOTE_START_MAX_AGE_MS = REMOTE_CONSENT_TIMEOUT_MS;
+/** After Allow, how long the live picture has to start. */
+export const REMOTE_CONNECT_TIMEOUT_MS = 30_000;
 /** Loki Desktop that can host a live session. Older agents show Update. */
 export const REMOTE_DESKTOP_MIN_VERSION = "0.8.109";
 
@@ -63,8 +67,16 @@ export type RemoteSignal =
     }
   | {
       type: "need-consent";
-      reason: "not-shared" | "view-only" | "cannot-capture" | "needs-update";
-    };
+      reason:
+        | "not-shared"
+        | "view-only"
+        | "cannot-capture"
+        | "needs-update"
+        | "timed-out"
+        | "declined"
+        | "offline";
+    }
+  | { type: "allowed"; permission: RemotePermission };
 
 export type RemoteActor = {
   userId: string | null;
@@ -113,7 +125,8 @@ export function signalAllowedForRole(role: "host" | "viewer", type: RemoteSignal
       type === "ice" ||
       type === "hangup" ||
       type === "host-ready" ||
-      type === "need-consent"
+      type === "need-consent" ||
+      type === "allowed"
     );
   return type === "answer" || type === "ice" || type === "hangup";
 }
@@ -252,12 +265,43 @@ export function parseRemoteSignal(
   }
   if (r.type === "need-consent") {
     const reason =
-      r.reason === "view-only" || r.reason === "cannot-capture" || r.reason === "needs-update"
+      r.reason === "view-only" ||
+      r.reason === "cannot-capture" ||
+      r.reason === "needs-update" ||
+      r.reason === "timed-out" ||
+      r.reason === "declined" ||
+      r.reason === "offline"
         ? r.reason
         : "not-shared";
     return { ok: true, signal: { type: "need-consent", reason } };
   }
+  if (r.type === "allowed") {
+    return {
+      ok: true,
+      signal: { type: "allowed", permission: r.permission === "control" ? "control" : "view" },
+    };
+  }
   return { ok: false, error: "unknown signal" };
+}
+
+/** m:ss for a countdown. The UI reads the timeout constants, never a bare number. */
+export function formatCountdown(msLeft: number): string {
+  const total = Math.max(0, Math.ceil(msLeft / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export type RemoteOutcome =
+  "timed-out" | "declined" | "cannot-capture" | "connect-timeout" | "offline" | "ended";
+
+/** The screen a viewer shows for a host result. */
+export function outcomeFromReason(reason: string): RemoteOutcome | null {
+  if (reason === "timed-out") return "timed-out";
+  if (reason === "declined" || reason === "not-shared") return "declined";
+  if (reason === "cannot-capture") return "cannot-capture";
+  if (reason === "offline") return "offline";
+  return null;
 }
 
 /** STUN for a direct path; TURN only when the operator set one. Never logged. */
@@ -287,8 +331,8 @@ export const REMOTE_COPY = {
   needDesktop: "To use this computer as if you were sitting at it, install Loki Desktop there.",
   updateDesktop: "Update Loki Desktop on that computer to watch or control it live.",
   needsUpdate: "Update Loki Desktop",
-  waitingHost: "Waiting for that computer to share its screen…",
-  connecting: "Connecting…",
+  waitingHost: "Waiting for that computer",
+  connecting: "Connecting",
   liveView: "Live · watching",
   liveControl: "Live · you can use this computer",
   consent:

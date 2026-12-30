@@ -20,6 +20,12 @@ import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 
 export const dynamic = "force-dynamic";
 
+async function requesterName(userId: string): Promise<string> {
+  const { getUserById } = await import("@/db/queries/users");
+  const user = await getUserById(userId);
+  return user?.name?.trim() || user?.email?.split("@")[0] || "You";
+}
+
 /** Expiry is decided before any other answer. */
 async function load(id: string) {
   const session = getRemoteSession(id);
@@ -60,6 +66,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       createdAt: found.session.createdAt,
       allowViewAway: Boolean(row?.allowViewAway),
       allowControlAway: Boolean(row?.allowControlAway),
+      machineName: row?.displayName || row?.name || null,
+      requesterName: await requesterName(found.session.ownerUserId),
     },
     iceServers: iceServersFromEnv(),
   });
@@ -80,7 +88,34 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     stop?: boolean;
     beat?: boolean;
     role?: string;
+    permission?: string;
   };
+  if (body.permission === "control" || body.permission === "view") {
+    if (!personOk) return jsonError("Only you can change this session.", 403);
+    const { setRemoteSessionPermission } = await import("@/lib/remote-session-bus");
+    const changed = setRemoteSessionPermission(id, body.permission);
+    if (!changed) return jsonError("This session has ended.", 410);
+    if (found.session.hostKind === "desktop") {
+      try {
+        await enqueuePendingCommand({
+          userId: found.session.ownerUserId,
+          type: "remote_start",
+          payload: {
+            channel: "local",
+            machineId: found.session.machineId,
+            sessionId: id,
+            permission: body.permission,
+          },
+        });
+      } catch (error) {
+        return jsonError(
+          error instanceof Error ? error.message : "The computer could not be asked.",
+          502,
+        );
+      }
+    }
+    return jsonOk({ permission: body.permission });
+  }
   if (body.beat === true) {
     const who = body.role === "host" || hostOk ? "host" : "viewer";
     const beaten = beatRemoteSession(id, who);
@@ -90,11 +125,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (body.stop !== true) return jsonError("Nothing to do.", 400);
   stopRemoteSession(id);
   if (found.session.hostKind === "desktop") {
-    await enqueuePendingCommand({
-      userId: found.session.ownerUserId,
-      type: "remote_stop",
-      payload: { channel: "local", machineId: found.session.machineId, sessionId: id },
-    }).catch(() => {});
+    try {
+      await enqueuePendingCommand({
+        userId: found.session.ownerUserId,
+        type: "remote_stop",
+        payload: { channel: "local", machineId: found.session.machineId, sessionId: id },
+      });
+    } catch (error) {
+      return jsonError(
+        error instanceof Error ? error.message : "The computer could not be told to stop.",
+        502,
+      );
+    }
   }
   return jsonOk({ stopped: true });
 }

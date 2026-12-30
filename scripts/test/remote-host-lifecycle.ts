@@ -124,6 +124,8 @@ async function main() {
   const host = await import("../../desktop/src/main/remote-host");
   const fake = fakeElectron();
   host.setRemoteHostElectronForTests(fake.electron as unknown as typeof import("electron"));
+  const consent = await import("../../desktop/src/main/remote-consent");
+  consent.setConsentForTests("allow");
 
   await check("a foreign Loki address is refused before the session is read", async () => {
     const refused = await host.startRemoteHost(
@@ -156,6 +158,7 @@ async function main() {
     );
   });
 
+  consent.setConsentForTests(null);
   host.setRemoteHostElectronForTests(null);
   server.close();
   console.log(`remote-host-lifecycle: ${n} checks passed`);

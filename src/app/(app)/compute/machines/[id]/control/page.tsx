@@ -33,7 +33,7 @@ export default async function ControlMachinePage({
       back={{ href: `/compute/machines/${encodeURIComponent(id)}`, label: "Machine" }}
       pushed
     >
-      <RemoteViewer machineId={machineId} machineName={machineName} permission="control" />
+      <RemoteViewer machineId={machineId} machineName={machineName} permission="view" />
     </PageLayout>
   );
 }

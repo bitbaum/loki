@@ -33,6 +33,7 @@
   cairo,
   alsa-lib,
   libxshmfence,
+  pipewire,
 }:
 
 let
@@ -90,6 +91,7 @@ stdenv.mkDerivation (finalAttrs: {
     cairo
     alsa-lib
     libxshmfence
+    pipewire
     xorg.libX11
     xorg.libXcomposite
     xorg.libXdamage
@@ -174,6 +176,9 @@ stdenv.mkDerivation (finalAttrs: {
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
       --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) xdotool ]} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
+    # Electron's Wayland capture loads libpipewire at runtime. The wrapper
+    # must be able to find it, or the screen share fails on NixOS.
+    grep -q pipewire $out/bin/loki-desktop
     runHook postInstall
   '';
 

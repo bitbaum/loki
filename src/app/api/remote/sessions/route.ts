@@ -57,6 +57,12 @@ export async function POST(req: NextRequest) {
         "On that computer, confirm Pair this machine. Loki then knows it from another sign-in.",
         409,
       );
+    const seen = row.lastSeenAt?.getTime() ?? 0;
+    if (!seen || Date.now() - seen > 2 * 60_000)
+      return Response.json(
+        { error: "That computer is offline.", outcome: "offline" },
+        { status: 409 },
+      );
   }
   if (liveSessionCount(auth.userId) >= REMOTE_SESSION_CAP)
     return jsonError("Too many live sessions. Stop one and try again.", 429);
@@ -68,16 +74,25 @@ export async function POST(req: NextRequest) {
     permission,
   });
   if (body.hostKind === "desktop") {
-    await enqueuePendingCommand({
-      userId: auth.userId,
-      type: "remote_start",
-      payload: {
-        channel: "local",
-        machineId,
-        sessionId: session.id,
-        permission,
-      },
-    }).catch(() => {});
+    try {
+      await enqueuePendingCommand({
+        userId: auth.userId,
+        type: "remote_start",
+        payload: {
+          channel: "local",
+          machineId,
+          sessionId: session.id,
+          permission,
+        },
+      });
+    } catch (error) {
+      const { stopRemoteSession } = await import("@/lib/remote-session-bus");
+      stopRemoteSession(session.id);
+      return jsonError(
+        error instanceof Error ? error.message : "The computer could not be asked.",
+        502,
+      );
+    }
   }
   const { recordControlAuditEvent } = await import("@/db/queries/control-audit-events");
   const row = body.hostKind === "desktop" ? await getOwnMachine(auth.userId, machineId) : null;

@@ -107,6 +107,18 @@ export function markHostReady(id: string): void {
   if (s && !s.stopped) s.hostReady = true;
 }
 
+/** Switching View to Control asks the computer again on the same session. */
+export function setRemoteSessionPermission(
+  id: string,
+  permission: RemotePermission,
+): RemoteSession | null {
+  const s = store.sessions.get(id);
+  if (!s || s.stopped) return null;
+  s.permission = permission;
+  s.hostReady = false;
+  return s;
+}
+
 export function stopRemoteSessionsForMachine(ownerUserId: string, machineId: string): void {
   sweep();
   for (const session of store.sessions.values()) {

@@ -91,6 +91,8 @@ async function readSession(base: string, token: string, sessionId: string) {
       createdAt: number
       allowViewAway?: boolean
       allowControlAway?: boolean
+      requesterName?: string
+      machineName?: string
     }
     iceServers?: unknown
   } | null
@@ -124,7 +126,10 @@ function preloadFile(name: string): string {
   return join(__dirname, `../preload/${name}.js`)
 }
 
-async function showSessionBanner(stop: () => void) {
+async function showSessionBanner(
+  stop: () => void,
+  input: { requester: string; controlling: boolean; away: boolean },
+) {
   const { BrowserWindow, ipcMain } = await loadElectron()
   const banner = new BrowserWindow({
     width: 360,
@@ -139,8 +144,19 @@ async function showSessionBanner(stop: () => void) {
       contextIsolation: true,
     },
   })
-  const html = `<!doctype html><html><body style="margin:0;font:14px sans-serif;background:#1a1a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;height:100vh;box-sizing:border-box">
-    <span>Someone is using this computer from Loki.</span>
+  const controlling = input.controlling
+  const line = input.away
+    ? `${input.requester} is viewing this computer while you’re away`
+    : controlling
+      ? `${input.requester} is controlling this computer`
+      : `${input.requester} is viewing this computer`
+  const detail = input.away
+    ? 'View only · allowed because viewing while away is on'
+    : controlling
+      ? 'Keyboard and mouse · from your phone'
+      : 'View only · from your phone'
+  const html = `<!doctype html><html><body style="margin:0;font:14px sans-serif;background:#1a1a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;height:100vh;box-sizing:border-box;${controlling ? 'outline:3px solid #f4f4f4' : ''}">
+    <span><strong>${line}</strong><br>${detail}</span>
     <button id="stop" style="min-height:44px;padding:0 16px">Stop</button>
     <script>document.getElementById('stop').onclick=()=>{ window.lokiBanner.stop() }</script>
   </body></html>`
@@ -153,26 +169,9 @@ async function showSessionBanner(stop: () => void) {
   }
 }
 
-/** A dialog left unanswered for two minutes counts as Deny. */
-async function askOnThisComputer(input: {
-  buttons: [string, string]
-  message: string
-  detail: string
-}): Promise<number> {
-  const { dialog } = await loadElectron()
-  const asked = dialog.showMessageBox({
-    type: 'question',
-    buttons: input.buttons,
-    defaultId: 0,
-    cancelId: 0,
-    message: input.message,
-    detail: input.detail,
-  })
-  const timeout = new Promise<{ response: number }>((resolve) => {
-    setTimeout(() => resolve({ response: 0 }), 120_000)
-  })
-  const answer = await Promise.race([asked, timeout])
-  return answer.response
+async function machineLabel(): Promise<string> {
+  const { hostname } = await import('node:os')
+  return hostname()
 }
 
 async function endOnServer(base: string, token: string, sessionId: string) {
@@ -220,19 +219,26 @@ export async function startRemoteHost(
   // Asked every session, unless this machine already allowed viewing while away.
   // A file under ~/.loki cannot answer for the person.
   let sessionShow = awayView
+  const label = live.session.machineName || (await machineLabel())
+  const requester = live.session.requesterName || 'You'
   if (!sessionShow) {
-    const answer = await askOnThisComputer({
-      buttons: ['Not now', 'Share this screen'],
-      message: 'Show this screen in Loki?',
-      detail:
-        'Someone signed in as you asked to see this computer. Nothing is shared until you say yes. This lasts only for this session, and it does not allow the keyboard or mouse.',
+    const { askConsent } = await import('./remote-consent')
+    const answer = await askConsent({
+      machineName: label,
+      requester,
+      permission: 'view',
     })
-    sessionShow = answer === 1
+    if (answer === 'timed-out') {
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'timed-out' })
+      return { ok: false, error: 'timed-out' }
+    }
+    sessionShow = answer === 'allow'
   }
   if (!sessionShow) {
-    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'not-shared' })
-    return { ok: false, error: 'Show this screen in Loki is off.' }
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'declined' })
+    return { ok: false, error: 'declined' }
   }
+  await postSignal(base, token, sessionId, { type: 'allowed', permission: 'view' })
   // Stop any earlier session before the portal opens. Stopping afterwards
   // would kill the portal session this start just created.
   stopRemoteHost()
@@ -240,12 +246,17 @@ export async function startRemoteHost(
   if (permission === 'control') {
     if (awayControl) sessionControl = await prepareRemoteControl()
     else {
-      const answer = await askOnThisComputer({
-        buttons: ['Watch only', 'Allow control for this session'],
-        message: 'Let Loki use this keyboard and mouse?',
-        detail: 'This lasts only for this session. Watching does not need it.',
+      const { askConsent } = await import('./remote-consent')
+      const answer = await askConsent({
+        machineName: label,
+        requester,
+        permission: 'control',
       })
-      sessionControl = answer === 1 && (await prepareRemoteControl())
+      if (answer === 'timed-out') {
+        await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'timed-out' })
+        return { ok: false, error: 'timed-out' }
+      }
+      sessionControl = answer === 'allow' && (await prepareRemoteControl())
     }
     if (!sessionControl) permission = 'view'
   }
@@ -270,8 +281,19 @@ export async function startRemoteHost(
       callback({})
       return
     }
-    const sources = await desktopCapturer.getSources({ types: ['screen'] })
-    callback({ video: sources[0] })
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['screen'] })
+      const screenSource = sources[0]
+      if (!screenSource) {
+        callback({})
+        void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
+        return
+      }
+      callback({ video: screenSource })
+    } catch {
+      callback({})
+      void postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
+    }
   })
   const display = screen.getPrimaryDisplay()
   const win = new BrowserWindow({
@@ -368,7 +390,24 @@ export async function startRemoteHost(
   ipcMain.on('remote-host-stop', onStop)
 
   void listen(base, token, sessionId, win, ac)
-  await showSessionBanner(onStop)
+  // Prove a screen can be captured before saying the start succeeded.
+  try {
+    const sources = await desktopCapturer.getSources({ types: ['screen'] })
+    if (!sources[0]) {
+      await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
+      stopRemoteHost(sessionId)
+      return { ok: false, error: 'cannot-capture' }
+    }
+  } catch {
+    await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'cannot-capture' })
+    stopRemoteHost(sessionId)
+    return { ok: false, error: 'cannot-capture' }
+  }
+  await showSessionBanner(onStop, {
+    requester,
+    controlling: sessionControl,
+    away: awayView && !sessionControl,
+  })
   notify()
   return { ok: true }
 }

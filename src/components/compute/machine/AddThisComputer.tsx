@@ -60,7 +60,7 @@ export function AddThisComputer({
   const page = said === "done" ? C.done : said === "no" ? C.refused : !ask ? C.broken : null;
   if (page || !ask)
     return (
-      <AuthPage>
+      <AuthPage questionOnly>
         <AuthHeading title={(page ?? C.broken).title} description={(page ?? C.broken).body} />
         <Link href="/compute" className="ui-auth-secondary-btn">
           {C.see}
@@ -69,7 +69,7 @@ export function AddThisComputer({
     );
 
   return (
-    <AuthPage>
+    <AuthPage questionOnly>
       <AuthHeading title={C.title} description={C.body(ask.name)} />
       <AuthCard>
         <div className="space-y-3">

@@ -307,6 +307,6 @@ DESKTOP_PID=$!
 
 echo "Laptop walk is up on http://127.0.0.1:3010 with HOME=$TEST_HOME."
 echo "AccountKit is on for this walk. Sign in as $WALK_EMAIL with password $WALK_PASSWORD."
-echo "Approve the pairing code, then check view, control, Stop, away settings, and revoke."
+echo "Approve the pairing code, then on Compute choose View for this computer. Check the consent card, the picture, Control, Stop, away settings, and revoke."
 echo "Press Enter to roll back."
 read -r _
