@@ -237,9 +237,17 @@ const told = async () => {
     2,
   )!;
   assert.equal(readinessDiffers(null, lacking), true, "the first answer is news");
-  assert.equal(readinessDiffers(lacking, { ...lacking, at: 99 }), false, "the same answer later is not");
+  assert.equal(
+    readinessDiffers(lacking, { ...lacking, at: 99 }),
+    false,
+    "the same answer later is not",
+  );
   assert.equal(readinessDiffers(lacking, ready), true);
-  assert.equal(readinessDiffers(ready, { ...ready, remote: 0 }), true, "losing control is news too");
+  assert.equal(
+    readinessDiffers(ready, { ...ready, remote: 0 }),
+    true,
+    "losing control is news too",
+  );
 
   let reports = 0;
   const stop = onCaptureReadinessChange(() => reports++);

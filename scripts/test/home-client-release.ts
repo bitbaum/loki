@@ -30,7 +30,11 @@ async function main() {
           releases++;
         },
         // What the terminal shows is replayed to whoever asks from the start.
-        subscribe: (_id: string, since: number, listener: (e: { kind: string; data?: string }) => void) => {
+        subscribe: (
+          _id: string,
+          since: number,
+          listener: (e: { kind: string; data?: string }) => void,
+        ) => {
           if (running && since === 0) listener({ kind: "output", data: SCREEN });
           return () => {};
         },
@@ -92,7 +96,9 @@ async function main() {
     // screen, where it used to get the line that says nothing runs here.
     const frames: string[] = [];
     globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
-      frames.push(String((JSON.parse(String(init?.body ?? "{}")) as { frame?: string }).frame ?? ""));
+      frames.push(
+        String((JSON.parse(String(init?.body ?? "{}")) as { frame?: string }).frame ?? ""),
+      );
       return new Response("{}");
     }) as unknown as typeof fetch;
     const { startPeek, stopPeek } = await import("../../desktop/src/main/peek-streamer");
