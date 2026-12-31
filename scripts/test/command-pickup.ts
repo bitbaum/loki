@@ -13,6 +13,7 @@
  *
  * Run: npx tsx scripts/test/command-pickup.ts
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
