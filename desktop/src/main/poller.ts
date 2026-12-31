@@ -112,6 +112,8 @@ import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
 import { setPollAsker } from '@/lib/command-poll'
 import {
+  answered,
+  goesOn,
   outOfHand,
   pollAsker,
   pollGoesOut,
@@ -1249,24 +1251,23 @@ async function handleCommand(
       }
       case 'machine_cleanup': {
         // Reading every worktree takes minutes, so the command loop goes on
-        // meanwhile. A row served again while it runs is the same job.
-        if (underWay.has(command.id)) return
-        underWay.add(command.id)
+        // meanwhile. The command stays in hand until it answers: a row
+        // served again while it runs is the same job (command-intake).
+        if (!goesOn(command.id)) return
         const { planId, only } = validation.command.payload
         void cleanMachine(planId, only)
           .then((text) => ackCommand(base, token, command, { ok: true, text }))
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
           )
-          .finally(() => underWay.delete(command.id))
+          .finally(() => answered(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
       case 'app_update': {
         // Downloading takes a while, so the loop goes on. Loki has the answer
         // before the app that gives it ends.
-        if (underWay.has(command.id)) return
-        underWay.add(command.id)
+        if (!goesOn(command.id)) return
         const { updateApp } = await import('./app-update-hook')
         void updateApp(validation.command.payload.anyway)
           .then(async (step) => {
@@ -1276,7 +1277,7 @@ async function handleCommand(
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The update failed' }),
           )
-          .finally(() => underWay.delete(command.id))
+          .finally(() => answered(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
@@ -1491,9 +1492,6 @@ async function handleCommand(
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })
   }
 }
-
-/** Commands that take minutes, so one served twice is one job. */
-const underWay = new Set<string>()
 
 /** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
 async function cleanMachine(planId: string | undefined, only?: 'program'): Promise<string> {

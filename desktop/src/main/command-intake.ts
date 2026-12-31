@@ -14,6 +14,10 @@
  *  3. A command that waits for a person at this computer does not hold up
  *     the rest. A question on the screen there must not keep a terminal from
  *     opening.
+ *  4. Work that goes on after the loop moved on (a cleanup, an update) stays
+ *     in hand until it answers. Out of hand and unanswered, it reads to the
+ *     server as a reply lost on the way, and is handed over again at every
+ *     poll, ahead of everything else.
  */
 import { randomUUID } from 'node:crypto'
 import type { PollAsker } from '@/lib/command-poll'
@@ -22,21 +26,38 @@ import type { PollAsker } from '@/lib/command-poll'
 const POLLER_ID = randomUUID()
 
 const inHand = new Set<string>()
+/** Work that goes on beside the loop and has not answered yet. */
+const goingOn = new Set<string>()
 
 /** Who asks and what is in hand, as each poll says it. */
 export function pollAsker(): PollAsker {
-  return { poller: POLLER_ID, holding: [...inHand] }
+  return { poller: POLLER_ID, holding: [...new Set([...inHand, ...goingOn])] }
 }
 
 /** Take a command in hand. False when this very command is in hand already. */
 export function takeInHand(id: string): boolean {
-  if (inHand.has(id)) return false
+  if (inHand.has(id) || goingOn.has(id)) return false
   inHand.add(id)
   return true
 }
 
 export function outOfHand(id: string): void {
   inHand.delete(id)
+}
+
+/**
+ * This command's work goes on after the loop moved on, and answers when it
+ * is done. False when it is going on already: one served twice is one job.
+ */
+export function goesOn(id: string): boolean {
+  if (goingOn.has(id)) return false
+  goingOn.add(id)
+  return true
+}
+
+/** The work that went on has given its answer, or tried to. */
+export function answered(id: string): void {
+  goingOn.delete(id)
 }
 
 let wakePending = false
@@ -101,6 +122,7 @@ export function runApart(type: string, task: () => Promise<void>): void {
 /** For tests: forget everything, as a fresh process would. */
 export function resetCommandIntakeForTests(): void {
   inHand.clear()
+  goingOn.clear()
   wakePending = false
   endRest = null
   lines.clear()
