@@ -34,7 +34,7 @@ chmod +x "$TMP/bin/ssh" "$TMP/bin/systemctl" "$TMP/bin/sudo"
 OPT="$TMP/opt"
 ENVF="$OPT/morulia/shared/.env"
 mkdir -p "$(dirname "$ENVF")"
-printf 'SIGNIN_URL=https://morulia.orangecat.ch\nGH_CLIENT_ID=old-id\nMICROSOFT_CLIENT_ID=set-by-hand\n' > "$ENVF"
+printf 'SIGNIN_URL=https://heteronymous.orangecat.ch\nGH_CLIENT_ID=old-id\nMICROSOFT_CLIENT_ID=set-by-hand\n' > "$ENVF"
 
 run() { env PATH="$TMP/bin:$PATH" BOX_ENV_KEYS_OPT="$OPT" "$@" bash "$HERE/box-env-keys.sh" morulia \
   GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GH_CLIENT_ID MICROSOFT_CLIENT_ID APPLE_PRIVATE_KEY 2>&1; }
@@ -53,7 +53,7 @@ OUT="$(run GOOGLE_CLIENT_ID=123-abc.apps.googleusercontent.com "GOOGLE_CLIENT_SE
 [ "$(readback MICROSOFT_CLIENT_ID)" = set-by-hand ] && grep -q "MICROSOFT_CLIENT_ID.*not in GitHub" <<<"$OUT" \
   && ok "a name GitHub does not hold leaves the box's line alone" || fail "MICROSOFT_CLIENT_ID: $OUT"
 ! grep -q UNLISTED_SECRET "$ENVF" && ok "a secret that is not listed is never written" || fail "unlisted written"
-[ "$(readback SIGNIN_URL)" = "https://morulia.orangecat.ch" ] && ok "other lines are kept" || fail "SIGNIN_URL lost"
+[ "$(readback SIGNIN_URL)" = "https://heteronymous.orangecat.ch" ] && ok "other lines are kept" || fail "SIGNIN_URL lost"
 for v in 123-abc new-id "BEGIN PRIVATE" "spaces" old-id; do
   grep -q -- "$v" <<<"$OUT" && fail "a value was printed: $v"
 done

@@ -7,14 +7,14 @@ name: Box env keys
 # the log). The caller passes `secrets: inherit`; only the names in `names`
 # are ever read from them.
 #
-# With `signin-on: true` (Morulia's caller), it then switches the shared
-# sign-in on in every client app as soon as Morulia publishes a provider:
+# With `signin-on: true` (Heteronymous's caller), it then switches the shared
+# sign-in on in every client app as soon as Heteronymous publishes a provider:
 # app-secrets.sh signin-on all, which keeps what is set, skips an app whose
-# AccountKit would name providers that are not on, and refuses while Morulia
+# AccountKit would name providers that are not on, and refuses while Heteronymous
 # lists none. So after pasting a provider's keys the owner has nothing more
 # to do.
 #
-# Caller (bitbaum/morulia .github/workflows/provider-keys.yml):
+# Caller (bitbaum/heteronymous .github/workflows/provider-keys.yml):
 #   jobs:
 #     keys:
 #       uses: bitbaum/loki/.github/workflows/box-env-keys.yml@main
@@ -32,7 +32,7 @@ on:
         required: true
         type: string
       signin-on:
-        description: "Then run app-secrets.sh signin-on all once Morulia lists a provider"
+        description: "Then run app-secrets.sh signin-on all once Heteronymous lists a provider"
         required: false
         type: boolean
         default: false
@@ -110,7 +110,7 @@ jobs:
               | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const p=JSON.parse(s).providers;process.stdout.write(Array.isArray(p)?p.join(","):"")}catch{}})' \
               || true
           }
-          # Morulia was just restarted with new keys: give it a minute to answer.
+          # Heteronymous was just restarted with new keys: give it a minute to answer.
           list="$(providers)"
           if [ "${CHANGED:-0}" -gt 0 ]; then
             for _ in $(seq 1 12); do
@@ -118,8 +118,8 @@ jobs:
             done
           fi
           if [ -z "$list" ]; then
-            echo "Morulia lists no provider yet — nothing to switch on. Paste a provider's keys (bitbaum/morulia docs/providers.md)."
+            echo "Heteronymous lists no provider yet — nothing to switch on. Paste a provider's keys (bitbaum/heteronymous docs/providers.md)."
             exit 0
           fi
-          echo "Morulia providers on: $list"
+          echo "Heteronymous providers on: $list"
           bash "$tooling/app-secrets.sh" signin-on all

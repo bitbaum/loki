@@ -73,10 +73,10 @@
 # client type); the next run after its bump switches it on.
 #
 # signin-on turns the shared sign-in's button on in an app (accountkit shows
-# "Continue with <the providers Morulia publishes>" once SIGNIN_ISSUER,
+# "Continue with <the providers Heteronymous publishes>" once SIGNIN_ISSUER,
 # SIGNIN_CLIENT_ID and SIGNIN_CLIENT_SECRET are all set). It adds the first
 # two beside the secret `ensure morulia` paired, and restarts the app. It
-# REFUSES while Morulia's /api/health lists no provider: a button that leads
+# REFUSES while Heteronymous's /api/health lists no provider: a button that leads
 # to a page with no provider on it is worse than no button. It also skips an
 # app whose AccountKit predates SIGNIN_MIN_ACCOUNTKIT, whose button would name
 # a fixed list of providers. Re-running is safe: what is set is kept. The client id is
@@ -102,7 +102,7 @@ heidi|VAPID_SUBJECT|literal:mailto:cato@orangecat.ch
 # owner words, memory); without it a caller gets only ok, commit and the
 # schema's state (heidi lib/http/bearer.ts, app/api/health/route.ts).
 heidi|HEALTH_TOKEN|hex32
-# morulia: the shared sign-in (bitbaum/morulia .env.example; first named signin). SIGNIN_URL is the
+# morulia (box key for Heteronymous): the shared sign-in (bitbaum/heteronymous .env.example; first named signin). SIGNIN_URL is the
 # OIDC issuer, byte for byte, so no trailing slash. SIGNIN_PAIRWISE_SECRET
 # derives every person's subject in every app: it is NEVER rotated, and this
 # script never overwrites a value — that rule is what makes it safe here.
@@ -111,7 +111,7 @@ heidi|HEALTH_TOKEN|hex32
 morulia|SIGNIN_URL|literal:https://heteronymous.orangecat.ch
 morulia|BETTER_AUTH_SECRET|hex32
 morulia|SIGNIN_PAIRWISE_SECRET|hex32
-# One row per client in bitbaum/morulia lib/clients.ts: SIGNIN_CLIENT_SECRET_<ID>
+# One row per client in bitbaum/heteronymous lib/clients.ts: SIGNIN_CLIENT_SECRET_<ID>
 # here equals SIGNIN_CLIENT_SECRET in that app. The hirnli client is served by
 # the revamp-info app (apps.conf), so its env is /opt/revamp-info. The secret
 # alone switches nothing on in an app: accountkit shows the button only once
@@ -294,11 +294,11 @@ if [ "$ACTION" = signin-on ]; then
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s).providers;process.stdout.write(Array.isArray(p)?p.join(","):"")})')" \
     || { echo "could not read $issuer/api/health — nothing changed" >&2; exit 1; }
   if [ -z "$providers" ]; then
-    echo "Morulia has no provider switched on yet ($issuer/api/health lists none)." >&2
+    echo "Heteronymous has no provider switched on yet ($issuer/api/health lists none)." >&2
     echo "The button would lead to a page with nothing on it — refused, nothing changed." >&2
     exit 1
   fi
-  echo "Morulia providers on: $providers"
+  echo "Heteronymous providers on: $providers"
   if [ "$APP" = all ]; then
     targets="$(grep -oE "\|pair:[a-z0-9-]+:SIGNIN_CLIENT_SECRET\$" <<< "$REGISTRY" | cut -d: -f2)"
   else
@@ -308,7 +308,7 @@ if [ "$ACTION" = signin-on ]; then
   for target in $targets; do
     client="$(signin_client_of "$target")"
     if [ -z "$client" ]; then
-      echo "$target: not a Morulia client (no morulia pair row here, nor in bitbaum/morulia lib/clients.ts)" >&2
+      echo "$target: not a Heteronymous client (no morulia pair row here, nor in bitbaum/heteronymous lib/clients.ts)" >&2
       failed=1; continue
     fi
     ssh -o BatchMode=yes "$BOX_UBUNTU" 'bash -s' <<REMOTE || failed=1
@@ -328,7 +328,7 @@ if ! has SIGNIN_CLIENT_SECRET; then
   exit 0
 fi
 # An AccountKit older than \$MIN_AK labels the button with a fixed list of
-# providers ("Google, Apple, GitHub, X or Facebook") whatever Morulia has on.
+# providers ("Google, Apple, GitHub, X or Facebook") whatever Heteronymous has on.
 # Switching it on there would name providers that lead nowhere, so such an app
 # waits; the next run (after its AccountKit bump) switches it on. Every copy of
 # the package in the running release counts, so the oldest one decides.
@@ -336,7 +336,7 @@ oldest="\$(find "\$OPT/\$APP/app/" -maxdepth 12 -path '*/@bitbaum/accountkit/pac
   | xargs -r -I{} node -e 'process.stdout.write(require(process.argv[1]).version+"\\n")' {} 2>/dev/null \\
   | sort -V | head -n 1 || true)"
 if [ -n "\$oldest" ] && [ "\$(printf '%s\\n%s\\n' "\$MIN_AK" "\$oldest" | sort -V | head -n 1)" != "\$MIN_AK" ]; then
-  echo "\$APP: runs AccountKit \$oldest, which names providers Morulia may not have on — waits for \$MIN_AK; nothing written"
+  echo "\$APP: runs AccountKit \$oldest, which names providers Heteronymous may not have on — waits for \$MIN_AK; nothing written"
   exit 0
 fi
 added=0

@@ -78,7 +78,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit version;
     src = ../nix/desktop-deps;
     fetcherVersion = 5;
-    hash = "sha256-h6FUlVcPlgUCk21OEbXGkfMfQWCTuN6KhNGdLq0UhqI=";
+    hash = "sha256-39kU/382QkDspyex40ZWXE9OClewikFkdmongLMlkm0=";
   };
 
   nativeBuildInputs = [
