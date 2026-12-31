@@ -147,16 +147,19 @@ export function captureAdvice(input: {
 }
 
 /**
- * For a computer's card, before anybody asks: why it cannot show its screen
- * and what to do there. Null when the computer reported nothing missing.
+ * Before anybody asks: why a computer cannot show its screen and what to do
+ * there, with the line to run kept apart where one line repairs it. Null when
+ * the computer reported nothing missing.
  */
-export function missingPartsNote(input: {
+export function missingPartsSteps(input: {
   machineName: string;
   missing: readonly CapturePart[] | undefined;
   family: CaptureFamily | undefined;
-}): string | null {
+}): { text: string; command: string | null } | null {
   if (!input.missing || input.missing.length === 0) return null;
   const advice = missingPartsAdvice(input.machineName, input.family, input.missing);
-  const sentence = `${input.machineName} is on, but it cannot show its screen yet. ${advice.body}`;
-  return advice.command ? `${sentence} ${advice.command}` : sentence;
+  return {
+    text: `${input.machineName} is on, but it cannot show its screen yet. ${advice.body}`,
+    command: advice.command,
+  };
 }

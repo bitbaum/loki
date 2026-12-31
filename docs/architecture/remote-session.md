@@ -173,6 +173,11 @@ with its heartbeat, and its page shows one row per part.
   computer when it is used: it asks there first, or it does not ask while the
   computer is unlocked, or Loki does not ask and the desktop asks once more.
 - A computer that reports while nothing sent to it arrives has no ready row.
+- Where the one thing to do is a line to run, the row carries it apart from
+  its sentence (`command`, from `missingPartsSteps`). The page shows it with
+  the copy button used elsewhere, and the sentence no longer stands a second
+  time beside the page's buttons. `cannotHostReason` still gives both in one
+  string, for the list of computers and for a refused request.
 - An AI tool reads the same rows. The list of computers
   (`src/lib/machines/fleet-snapshot.ts`, the tool `loki_machines`) carries them
   for each computer that is on, and the line the tool prints says each row
@@ -180,7 +185,9 @@ with its heartbeat, and its page shows one row per part.
   question waits at that computer, or what is missing there. The list's own
   word for on is used: it also counts a computer whose live link is up while
   a report is late, which the page shows as off.
-- The checks are in `scripts/test/machine-reach.ts`.
+- The checks are in `scripts/test/machine-reach.ts`, and in a browser at phone
+  and desktop width in `scripts/test/machine-reach-browser.ts`. Its pictures
+  are in `docs/walks/2026-12-redesign/R139.1/`.
 
 ## Legacy screen path
 

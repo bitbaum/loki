@@ -8,7 +8,7 @@
  */
 import { runnerHas } from "@/lib/runner-version";
 import { REMOTE_DESKTOP_MIN_VERSION } from "@/lib/remote-session";
-import { missingPartsNote } from "@/lib/remote-capture";
+import { missingPartsSteps } from "@/lib/remote-capture";
 import type { ScreenCapability } from "@/lib/screen-report";
 
 export { sanitizeScreenCapability, type ScreenCapability } from "@/lib/screen-report";
@@ -46,22 +46,31 @@ export type HostInput = {
   headless?: boolean;
 };
 
-/**
- * Why a computer that is on cannot show its screen, or null when it can.
- * `fixable` is false only where there is nothing to do: it has no screen.
- */
-export function hostGap(input: HostInput): { text: string; fixable: boolean } | null {
+export type HostGap = {
+  text: string;
+  /** False only where there is nothing to do: it has no screen. */
+  fixable: boolean;
+  /** The line to run on that computer, where one line repairs it. */
+  command?: string;
+};
+
+/** Why a computer that is on cannot show its screen, or null when it can. */
+export function hostGap(input: HostInput): HostGap | null {
   if (!input.online) return null;
   if (machineCanHostScreen(input) && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
     return null;
   // The computer said exactly what it lacks: that is the next action.
-  const missing = missingPartsNote({
+  const missing = missingPartsSteps({
     machineName: input.name,
     missing: input.screen?.missing,
     family: input.screen?.family,
   });
   if (missing && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
-    return { text: missing, fixable: true };
+    return {
+      text: missing.text,
+      fixable: true,
+      ...(missing.command ? { command: missing.command } : {}),
+    };
   if (isTlonix(input.osName))
     return {
       text: `${input.name} is on, but its Loki agent cannot share the screen. Check that screen sharing is enabled on that computer. To update Tlonix, run tlonix update.`,
@@ -83,9 +92,11 @@ export function hostGap(input: HostInput): { text: string; fixable: boolean } | 
   };
 }
 
-/** Why View is off, or null when this machine can host. */
+/** Why View is off, in one string, or null when this machine can host. */
 export function cannotHostReason(input: HostInput): string | null {
-  return hostGap(input)?.text ?? null;
+  const gap = hostGap(input);
+  if (!gap) return null;
+  return gap.command ? `${gap.text} ${gap.command}` : gap.text;
 }
 
 /** The machine reported a live graphical session that can share its screen. */

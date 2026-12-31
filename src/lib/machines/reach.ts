@@ -27,6 +27,8 @@ export type ReachPart = {
   word: string;
   /** What happens when it is used, or the one thing to do first. */
   note?: string;
+  /** The line to run on that computer, where the thing to do is one line. */
+  command?: string;
 };
 
 export type ReachInput = HostInput & {
@@ -37,12 +39,18 @@ export type ReachInput = HostInput & {
   allowControlAway?: boolean;
 };
 
-const part = (id: ReachPart["id"], state: ReachState, note?: string): ReachPart => ({
+const part = (
+  id: ReachPart["id"],
+  state: ReachState,
+  note?: string,
+  command?: string,
+): ReachPart => ({
   id,
   label: C.parts[id],
   state,
   word: C.states[state],
   ...(note ? { note } : {}),
+  ...(command ? { command } : {}),
 });
 
 /**
@@ -57,7 +65,7 @@ function askNote(away: boolean | undefined, kept: boolean | undefined, without: 
 
 function screenPart(input: ReachInput): ReachPart {
   const gap = hostGap(input);
-  if (gap) return part("screen", gap.fixable ? "todo" : "no", gap.text);
+  if (gap) return part("screen", gap.fixable ? "todo" : "no", gap.text, gap.command);
   return part(
     "screen",
     "ready",
@@ -95,14 +103,15 @@ function controlPart(input: ReachInput, screen: ReachPart): ReachPart | null {
 
 /**
  * The rows in one line, for a list an AI tool reads. A row's note goes with
- * it: whoever reads only this line still learns that a question waits at that
- * computer, or what to do first.
+ * it, and the line to run: whoever reads only this line still learns that a
+ * question waits at that computer, or what to do first.
  */
 export function reachLine(parts: readonly ReachPart[]): string {
   return parts
     .map((p) => {
       const said = `${p.label} ${p.word}`.toLowerCase();
-      return p.note ? `${said} (${p.note})` : said;
+      const more = [p.note, p.command].filter(Boolean).join(" ");
+      return more ? `${said} (${more})` : said;
     })
     .join("; ");
 }

@@ -139,7 +139,16 @@ check(
     assert.equal(row(parts, "terminal").state, "ready");
     assert.equal(row(parts, "screen").state, "todo");
     assert.equal(row(parts, "screen").word, "Not ready");
-    assert.match(row(parts, "screen").note ?? "", /sudo apt install/);
+    // The line to run stands apart from its sentence: a page shows it as a
+    // command, and a person copies it whole.
+    assert.match(row(parts, "screen").note ?? "", /run this line, then try again\.$/);
+    assert.doesNotMatch(row(parts, "screen").note ?? "", /sudo/);
+    assert.match(row(parts, "screen").command ?? "", /^sudo apt install /);
+    // An AI tool reads both in the one line.
+    assert.match(
+      reachLine(parts ?? []),
+      /its screen not ready \(Dell-1 is on, .* then try again\. sudo apt install [^)]+\); its keyboard/,
+    );
     assert.equal(row(parts, "control").state, "todo");
     assert.match(row(parts, "control").note ?? "", /need its screen first/);
   },

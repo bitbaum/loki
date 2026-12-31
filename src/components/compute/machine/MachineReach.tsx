@@ -1,6 +1,7 @@
 "use client";
 
 import type { MachineCard } from "@/app/api/machines/route";
+import { CopyableCommand } from "@/components/control/CopyableCommand";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { machineReach, type ReachState } from "@/lib/machines/reach";
@@ -52,6 +53,11 @@ export function MachineReach({ machine }: { machine: MachineCard }) {
             </div>
             {part.note && (
               <p className="break-words pl-4 text-xs text-text-tertiary">{part.note}</p>
+            )}
+            {part.command && (
+              <div className="pl-4">
+                <CopyableCommand command={part.command} />
+              </div>
             )}
           </div>
         ))}

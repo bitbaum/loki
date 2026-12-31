@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
-import { cannotHostReason, controlOffer } from "@/lib/remote-capability";
+import { controlOffer } from "@/lib/remote-capability";
 import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
@@ -187,27 +187,6 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     <Monitor className="h-4 w-4" aria-hidden="true" />
                     View screen
                   </Link>
-                )}
-              {machine.id !== "cloud" &&
-                machine.computer &&
-                cannotHostReason({
-                  name: machine.name,
-                  online: machine.online,
-                  version: machine.version,
-                  screen: machine.screen,
-                  osName: machine.about.osName,
-                  headless: machine.server,
-                }) && (
-                  <p className="text-sm text-text-secondary">
-                    {cannotHostReason({
-                      name: machine.name,
-                      online: machine.online,
-                      version: machine.version,
-                      screen: machine.screen,
-                      osName: machine.about.osName,
-                      headless: machine.server,
-                    })}
-                  </p>
                 )}
             </div>
           )}
