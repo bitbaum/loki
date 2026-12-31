@@ -12,7 +12,9 @@ import {
   placeAfterStep,
   type KeptChange,
 } from "@/lib/prd/item-layer";
-import type { PrdItem } from "@/lib/prd/parse";
+import { withDone } from "@/lib/prd/own-plan";
+import { SAID_BUILT, saidNow, type PrdItem } from "@/lib/prd/parse";
+import { ROADMAP_TICK } from "@/lib/prd/roadmap";
 
 const item = (id: string, phase: string, order: number): PrdItem => ({
   id,
@@ -55,6 +57,82 @@ assert.deepEqual(
   added.map((i) => i.order),
   [0, 1, 2, 3, 4],
 );
+
+// What a changed or added item says of itself is read from the text that
+// shows: a `- Now:` line counts there as it does in the file.
+const said = layItemChanges(file, [
+  change({ itemId: "R2", kind: "reword", body: "Book a table.\n- Now: in-progress. Half done." }),
+  change({ itemId: "R3", kind: "reword", body: "Pay by card.\n  - Now: built. In the menu." }),
+  change({
+    itemId: "R9",
+    kind: "add",
+    body: "A letter each week.\n\n- Now: held. Email cost.",
+    place: { phase: "0", after: "R3" },
+  }),
+]);
+const saidOf = (items: readonly PrdItem[], id: string) => {
+  const found = items.find((i) => i.id === id)!;
+  return { says: found.says, doneBy: found.doneBy };
+};
+assert.deepEqual(saidOf(said, "R2"), {
+  says: { state: "in-progress", note: "Half done." },
+  doneBy: undefined,
+});
+assert.deepEqual(saidOf(said, "R3"), { says: undefined, doneBy: SAID_BUILT });
+assert.deepEqual(saidOf(said, "R9"), {
+  says: { state: "held", note: "Email cost." },
+  doneBy: undefined,
+});
+assert.deepEqual(saidOf(said, "R1"), { says: undefined, doneBy: undefined });
+// The file's own line, and what a change makes of it.
+const inFile: PrdItem[] = [
+  {
+    ...item("R1", "0", 0),
+    body: "- Now: held. Email cost.",
+    ...saidNow("- Now: held. Email cost."),
+  },
+  {
+    ...item("R2", "0", 1),
+    body: "- Now: held. Email cost.",
+    ...saidNow("- Now: held. Email cost."),
+  },
+  { ...item("R3", "0", 2), body: "- Now: built.", ...saidNow("- Now: built.") },
+  { ...item("R4", "0", 3), body: "- Now: built.", ...saidNow("- Now: built.") },
+  { ...item("R5", "0", 4), doneBy: ROADMAP_TICK },
+];
+const corrected = layItemChanges(inFile, [
+  // The line is taken out: held no more.
+  change({ itemId: "R2", kind: "reword", body: "Send a letter each week." }),
+  // Said to be built, and it was not: the newer word counts.
+  change({
+    itemId: "R4",
+    kind: "reword",
+    body: "Pay by card.\n- Now: in-progress. Not in the menu.",
+  }),
+  // A roadmap's tick is in its file, not in the text: it stays.
+  change({ itemId: "R5", kind: "reword", body: "Plainer words." }),
+]);
+// Nobody changed these two: what their file says stands.
+assert.deepEqual(saidOf(corrected, "R1"), {
+  says: { state: "held", note: "Email cost." },
+  doneBy: undefined,
+});
+assert.deepEqual(saidOf(corrected, "R3"), { says: undefined, doneBy: SAID_BUILT });
+assert.deepEqual(saidOf(corrected, "R2"), { says: undefined, doneBy: undefined });
+assert.deepEqual(saidOf(corrected, "R4"), {
+  says: { state: "in-progress", note: "Not in the menu." },
+  doneBy: undefined,
+});
+assert.deepEqual(saidOf(corrected, "R5"), { says: undefined, doneBy: ROADMAP_TICK });
+// Marked done after it was said to be started: the mark counts.
+const marked = layItemChanges(file, [
+  change({
+    itemId: "R2",
+    kind: "reword",
+    body: withDone("Book a table.\n- Now: in-progress. Half done.", "10 Jan 2027", "I booked one"),
+  }),
+]);
+assert.equal(saidOf(marked, "R2").doneBy, "Marked done 10 Jan 2027: I booked one");
 
 // Moved: one step at a time, never out of its phase.
 const up = placeAfterStep(file, "R3", "up");
