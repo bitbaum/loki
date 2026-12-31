@@ -51,8 +51,8 @@ importers:
         specifier: ^0.12.0
         version: 0.12.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
-        specifier: ^1.48.1
-        version: 1.48.1(react@19.3.1)
+        specifier: ^1.50.0
+        version: 1.50.0(react@19.3.1)
       '@bitbaum/bip-kit':
         specifier: ^0.20.0
         version: 0.20.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
@@ -606,8 +606,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/ai-kit@1.48.1':
-    resolution: {integrity: sha512-yln5iVffz0k7wK6UtGDuhqKo13gee3XhQtXvBNQFUIJ7MlagVcmNai5fdWLBkr0lbCfHB0cbjHjG/KGxr1K3BQ==}
+  '@bitbaum/ai-kit@1.50.0':
+    resolution: {integrity: sha512-ivBDhKei8Gly2CTTTIsxN1+nZzTd96LyJ/S6qhoRCL0VJP61AmaVpZt+VfJSlck58uB8SDMkiya9/zajmVkaMA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -6096,7 +6096,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/ai-kit@1.48.1(react@19.3.1)':
+  '@bitbaum/ai-kit@1.50.0(react@19.3.1)':
     dependencies:
       '@mozilla/readability': 0.6.0
       ai-forms: 0.1.3(react@19.3.1)

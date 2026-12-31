@@ -255,7 +255,7 @@ export const orchestrationRuns = pgTable(
 
 /** Non-column usage context stored alongside the token counters. */
 export type OrchestrationRunUsageDetail = {
-  /** Per-model token breakdown (pricing input — see src/config/model-pricing.ts). */
+  /** Per-model token breakdown (pricing input — see src/lib/usage/run-cost.ts). */
   models?: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>;
   /** Claude session ids that contributed usage in the run's window. */
   sessionIds?: string[];

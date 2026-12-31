@@ -248,6 +248,42 @@ Settings with vendor and model chosen.
 the last read; the footer says when it was read and where each number comes
 from. The lab's own page is still the bill.
 
+### What a run cost: one price list, and it is not Loki's
+
+The store shows prices so a person can choose. What Loki **records** as the
+cost of an agent run (`orchestration_runs.cost_usd`, which the Autopilot
+estimate, the morning note, the welcome-build cap and the run's moment on
+OrangeCat read) comes from somewhere else on purpose: `PRICE_LIST` of `@bitbaum/ai-kit`, asked
+through `costOfUsage` in `src/lib/usage/run-cost.ts`. Every row of that list
+names the vendor's page it was read from and the day, and the fleet's daily
+check (`scripts/ci/ai-offers-age.mjs`) goes red when a page was not read for
+45 days. It also has what the catalogue read here does not: the prompt cache's
+own prices, which are most of an agent's tokens.
+
+Loki had a table of its own until 2026-12-31 (a file in its config, since
+deleted: six rows matched by a part of the model id, with the catalogue's
+price put in front of it from 2026-12-23). Nothing watched it, and it was wrong: Sonnet 5.x
+at $3 and $15 per million tokens where the page said $2 and $10, Opus 5.5 and
+5.6 at $5 and $25 where it said $4 and $20, and a cache read at a tenth of the
+input price for every model, where it is a twentieth on those four and a
+fortieth on Fable 5.2. Three rules since:
+
+- **No price is typed here.** `scripts/test/no-own-price-table.ts` reads the
+  tracked source for a model's id beside figures named or placed as prices and
+  fails on the first. A price the list lacks goes into the package, with its
+  page.
+- **Not priced is said.** A model the list does not have keeps its tokens, adds
+  no dollars and is named in `usage_detail.unpricedModels`. The whole id has to
+  match: a newer model is never priced as the one its name begins with.
+- **The figure is an estimate at list prices.** Not modelled: a write to the
+  one-hour cache (a transcript does not say which cache; the five-minute price
+  is used), Claude's fast mode and US-only inference, and Haiku 5.5's prices
+  for prompts over 100,000 tokens.
+
+The cost is worked out once, when the run reports its tokens, and stored. A
+change of price does not rewrite runs already recorded; the tokens by model
+stay in `usage_detail.models`, so they can be priced again on a decision.
+
 ### Vendors beyond ai-kit
 
 ai-kit's `BYOK_VENDORS` is the fleet's closed list of hosts a server may send

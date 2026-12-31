@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { getOrchestrationRunById, updateOrchestrationRun } from "@/db/queries/orchestration-runs";
-import { priceUsage } from "@/config/model-pricing";
-import { catalogRate } from "@/lib/models/known-models";
-import { modelsAsKnown } from "@/lib/models/store-catalog";
+import { priceUsage } from "@/lib/usage/run-cost";
 import type { OrchestrationRunUsageDetail } from "@/db/schema/orchestration-runs";
 
 /**
@@ -14,8 +12,8 @@ import type { OrchestrationRunUsageDetail } from "@/db/schema/orchestration-runs
  * over the agent's own transcript) every heartbeat and posts totals here, so
  * each report simply REPLACES the last — no increment bookkeeping, and a
  * missed heartbeat loses nothing. Pricing happens here (box-side) against
- * the published prices (src/config/model-pricing.ts where none is), so rate
- * changes never require a runner release.
+ * the shared package's price list (lib/usage/run-cost.ts), so a price change
+ * never requires a runner release.
  *
  * Freeze rule: while the run is open every report lands. After the run
  * closes, exactly ONE more report is accepted (the tail between the last
@@ -67,8 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const models = body.models ?? {};
-  const known = await modelsAsKnown();
-  const { costUsd, unpricedModels } = priceUsage(models, (m) => catalogRate(m, known));
+  const { costUsd, unpricedModels } = priceUsage(models);
   const detail: OrchestrationRunUsageDetail = {
     models,
     sessionIds: body.sessionIds,

@@ -1,12 +1,11 @@
 /**
- * A new model is named, marked new and priced from the live catalogue, without
- * a change to the code (redesign PRD, intake of 22 Dec 2026, 22:36).
+ * A new model is named and marked new from the live catalogue, without a
+ * change to the code (redesign PRD, intake of 22 Dec 2026, 22:36). What a run
+ * cost is the shared package's price list: scripts/test/run-usage.ts.
  */
 import assert from "node:assert/strict";
-import { priceUsage } from "@/config/model-pricing";
 import {
   catalogModel,
-  catalogRate,
   modelNews,
   modelTitle,
   newModelsLine,
@@ -60,13 +59,6 @@ assert.equal(
 assert.equal(newModelsLine(["gpt-6.2-sol"], models), null);
 assert.equal(newModelsLine(undefined, []), null);
 
-// The published price counts; the table in the code stands in for the rest.
-const used = { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 };
-const published = (id: string) => catalogRate(id, models);
-assert.equal(priceUsage({ "claude-opus-5-6-20261201": used }, published).costUsd, 4);
-assert.equal(priceUsage({ "claude-opus-4-1": used }, published).costUsd, 15);
-assert.equal(priceUsage({ "gpt-6.3-astra": used }, published).costUsd, 2);
-assert.deepEqual(priceUsage({ "future-x": used }, published).unpricedModels, ["future-x"]);
 // A model on somebody's key is named, never shown as its id where a name is known.
 assert.equal(keyModelName("anthropic", "claude-sonnet-5-5", []), "Sonnet 5.5");
 assert.equal(keyModelName("anthropic", "claude-sonnet-5.5", []), "Sonnet 5.5");

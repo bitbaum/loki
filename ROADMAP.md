@@ -85,6 +85,7 @@ The builder pays their model vendor directly and pays Loki for the platform; eve
 - [x] Passes paid in Bitcoin: the Billing tab shows the pass, its end date, the Buy button and the ledger; the operator grants, extends and revokes from System → Plans
 - [x] A key marked "for building" reaches your private builder, not only your chat {#your-engine}
 - [x] Tokens per run per tenant recorded and shown on the run, and which engine paid for it {#welcome-changes}
+- [x] What a run cost is worked out from one price list, read from the vendors' own pages and checked daily for its age; the prompt cache counts at its own price, and a model without a price says so {#one-price-list}
 - [ ] New accounts build on their own AI key by default
 - [x] Welcome changes: a few free builds for a newcomer on Loki's key, under a monthly cap in CHF {#welcome-changes}
 - [ ] A metered pool (wholesale tokens sold inside a plan) once the numbers say so
