@@ -229,6 +229,38 @@ async function main() {
       );
     });
   }
+  if (process.platform === "linux") {
+    await check(
+      "a broken capture program or invalid reply fails without crashing Desktop",
+      async () => {
+        const input = await import("../../desktop/src/main/remote-input");
+        const bin = mkdtempSync(join(home, "bin-"));
+        const program = join(bin, "python3");
+        const original = process.env;
+        try {
+          process.env = { ...original, PATH: bin, WAYLAND_DISPLAY: "test-only" };
+          writeFileSync(program, "#!/missing-loki-test-interpreter\n", { mode: 0o700 });
+          assert.equal(await input.prepareRemoteView(), false);
+          for (const line of ["ready {", "ready null", "ready {}", "ready unexpected"]) {
+            writeFileSync(program, "#!/bin/sh\necho '" + line + "'\n");
+            assert.equal(await input.prepareRemoteView(), false);
+          }
+          writeFileSync(
+            program,
+            `#!/bin/sh
+echo 'ready {"width":640,"height":360}'
+read -r line
+`,
+          );
+          assert.equal(await input.prepareRemoteView(), true);
+          assert.equal(input.portalStreamSize()?.width, 640);
+        } finally {
+          await input.releaseRemoteInput();
+          process.env = original;
+        }
+      },
+    );
+  }
   consent.setConsentForTests(null);
   host.setRemoteHostElectronForTests(null);
   server.close();

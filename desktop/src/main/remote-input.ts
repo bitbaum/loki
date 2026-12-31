@@ -212,7 +212,6 @@ const heldKeys = new Set<string>()
 const heldButtons = new Set<string>()
 let portal: ChildProcess | null = null
 let portalReady = false
-let portalFailed = false
 let portalStream: { width: number; height: number; x: number; y: number } | null = null
 // A static desktop may emit only one frame while Electron loads.
 let pendingFrame: Buffer | null = null
@@ -255,15 +254,13 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
     portalReady = false
   }
   portalMode = mode
-  portalFailed = false
+  portalStream = null
   portalStatus = ''
   if (!hasProgram('python3')) {
-    portalFailed = true
     return false
   }
   const script = portalScript()
   if (!existsSync(script)) {
-    portalFailed = true
     return false
   }
   const { readRestoreToken, saveRestoreToken } = await import('./remote-grant')
@@ -288,11 +285,19 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
     const timer = setTimeout(() => resolve(false), 120_000)
     let pending = Buffer.alloc(0)
     let sawReady = false
+    const failSetup = () => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    // A program may be present but unable to start. In that case Node
+    // emits error without necessarily emitting exit.
+    child.once('error', failSetup)
     child.stdout?.on('data', (buf: Buffer) => {
       if (portal !== child) return
       pending = Buffer.concat([pending, buf])
       if (!sawReady) {
         const nl = pending.indexOf(10)
+        if (nl > 65536 || (nl < 0 && pending.length > 65536)) return failSetup()
         if (nl < 0) return
         const line = pending.subarray(0, nl).toString('utf8')
         pending = pending.subarray(nl + 1)
@@ -300,10 +305,9 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
           portalStatus = line.slice(7).trim()
           return
         }
-        if (!line.startsWith('ready')) return
-        sawReady = true
-        const json = line.slice(5).trim()
-        if (json.startsWith('{')) {
+        if (!line.startsWith('ready ')) return failSetup()
+        const json = line.slice(6).trim()
+        try {
           const parsed = JSON.parse(json) as {
             width?: number
             height?: number
@@ -311,6 +315,8 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
             y?: number
             restore?: string
           }
+          if (!Number.isSafeInteger(parsed.width) || !Number.isSafeInteger(parsed.height)
+            || Number(parsed.width) <= 0 || Number(parsed.height) <= 0) return failSetup()
           portalStream = {
             width: Number(parsed.width) || 0,
             height: Number(parsed.height) || 0,
@@ -318,7 +324,11 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
             y: Number(parsed.y) || 0,
           }
           if (parsed.restore) saveRestoreToken(mode, parsed.restore)
+        } catch {
+          // Never log the response, which may include a restore token.
+          return failSetup()
         }
+        sawReady = true
         clearTimeout(timer)
         resolve(true)
       }
@@ -335,6 +345,7 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
       if (portal === child) {
         console.warn('[remote] portal exited', code)
         portalReady = false
+        portalStream = null
         portal = null
         pendingFrame = null
         for (const ended of endListeners) ended()
@@ -346,9 +357,9 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
   if (portal !== child) return false
   if (!ready) {
     child.kill()
+    portalStream = null
     portal = null
     portalReady = false
-    portalFailed = true
     return false
   }
   portalReady = true
@@ -488,5 +499,5 @@ export async function releaseRemoteInput(): Promise<void> {
   }
   pendingFrame = null
   portalReady = false
-  portalFailed = false
+  portalStream = null
 }

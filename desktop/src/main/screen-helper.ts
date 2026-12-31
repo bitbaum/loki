@@ -59,8 +59,11 @@ export function startScreenHelper(): void {
       const nl = buf.indexOf('\n')
       if (nl < 0) return
       const line = buf.slice(0, nl)
-      buf = buf.slice(nl + 1)
-      void handle(line).then((answer) => socket.end(JSON.stringify(answer) + '\n'))
+      socket.pause()
+      void handle(line).then(
+        (answer) => socket.end(JSON.stringify(answer) + '\n'),
+        () => socket.end(JSON.stringify({ ok: false, error: 'Screen sharing could not start.' }) + '\n'),
+      )
     })
   })
   server.on('error', () => {
@@ -82,6 +85,7 @@ async function handle(line: string): Promise<{ ok: boolean; error?: string }> {
   } catch {
     return { ok: false, error: 'bad request' }
   }
+  if (!msg || typeof msg !== 'object') return { ok: false, error: 'bad request' }
   if (msg.base && !pinnedLokiOrigin(msg.base))
     return { ok: false, error: 'That address is not this computer’s Loki.' }
   const base = configuredBase()
