@@ -1,7 +1,8 @@
 /**
  * When the runner sends its heartbeat: at once when `admit` changes, every
- * RUNNER_QUEUED_PUSH_MS while work waits for this machine, otherwise at the
- * heartbeat cadence (lib/constants/runner). No imports beyond that.
+ * RUNNER_QUEUED_PUSH_MS while work waits for this machine, soon again after
+ * one that did not arrive, otherwise at the heartbeat cadence
+ * (lib/constants/runner). No imports beyond that.
  */
 import { nextPushDelayMs } from "@/lib/constants/runner";
 
@@ -42,12 +43,16 @@ export function createHeartbeatSchedule(push: () => void, timers: Timers = realT
     handle = null;
   };
   return {
-    arm(queuedHere: number | null) {
+    /** `lost`: how many heartbeats in a row did not arrive. */
+    arm(queuedHere: number | null, lost = 0) {
       stop();
-      handle = timers.set(() => {
-        handle = null;
-        push();
-      }, nextPushDelayMs(queuedHere));
+      handle = timers.set(
+        () => {
+          handle = null;
+          push();
+        },
+        nextPushDelayMs(queuedHere, lost),
+      );
     },
     stop,
   };

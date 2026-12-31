@@ -18,8 +18,9 @@
  *
  * On 401/403 we stop — token is invalid and retrying is pointless until the
  * user pastes a new one (which calls restartPusher via the same hook the
- * poller uses). All other transient errors swallow silently and continue —
- * the daemon's "offline" UI label is the worst case, no data is lost.
+ * poller uses). A heartbeat that did not arrive is sent again within seconds
+ * (RUNNER_PUSH_RETRY_MS). Waiting for the next tick instead showed a working
+ * computer as offline for minutes, and an offline computer cannot be opened.
  *
  * Why not piggyback on the poller? Conceptual: poller is reactive (waits for
  * commands), pusher is active (announces presence). Coupling them means a
@@ -93,7 +94,8 @@ const runnerVersion = (): string => process.env.LOKI_RUNNER_VERSION ?? 'dev'
 
 // Steady state is one heartbeat every five minutes (RUNNER_HEARTBEAT_MS, from
 // which the web's offline threshold is derived) plus pushNow() per real event;
-// every 30 s while work waits for this machine (lib/capacity/cadence).
+// every 30 s while work waits for this machine, and within seconds after one
+// that did not arrive (lib/capacity/cadence).
 
 const BASE_URL = (process.env.LOKI_WEB_URL || '').trim() || APP_URL
 
@@ -132,9 +134,16 @@ async function capacityNow(
   }
 }
 
-async function pushOnce(): Promise<void> {
+/**
+ * Sends the heartbeat. The answer is whether it was LOST: the request did not
+ * arrive, or the server could not take it just now. Only then does the next
+ * one follow soon (RUNNER_PUSH_RETRY_MS). Nothing to send, a rejected token
+ * and a request the server refuses as wrong are not lost: asking again in five
+ * seconds would get the same answer.
+ */
+async function pushOnce(): Promise<boolean> {
   const token = loadToken()
-  if (!token) return
+  if (!token) return false
 
   let openTabs: string[] = []
   let projects: ReturnType<typeof buildProjectRuntimePayload> = []
@@ -248,12 +257,13 @@ async function pushOnce(): Promise<void> {
         clearToken()
       }
       stopPusher()
-      return
+      return false
     }
     if (!resp.ok) {
-      // Transient — log once, keep going on next tick.
       console.warn(`[pusher] runtime-state POST ${resp.status}`)
-      return
+      // The server is busy, restarting or behind a proxy that gave up: the
+      // heartbeat is lost. Any other refusal would repeat itself.
+      return resp.status >= 500 || resp.status === 429 || resp.status === 408
     }
     const answer = (await resp.json().catch(() => null)) as {
       limits?: unknown
@@ -261,9 +271,11 @@ async function pushOnce(): Promise<void> {
     } | null
     if (answer?.limits) applyMachineLimits(answer.limits)
     if (typeof answer?.queued_for_machine === 'number') queuedHere = answer.queued_for_machine
+    return false
   } catch (err) {
-    // Network blip, DNS failure, etc. — non-fatal, retry next tick.
+    // Network blip, DNS failure, a request that ran into its time limit: lost.
     console.warn('[pusher] runtime-state push failed:', (err as Error).message)
+    return true
   }
 }
 
@@ -598,6 +610,8 @@ export function stopPusher(): void {
  */
 let pushNowInFlight = false
 let pushNowAgain = false
+/** Heartbeats in a row that did not arrive; decides how soon the next one goes. */
+let pushesLost = 0
 export async function pushNow(): Promise<void> {
   if (stopped) return
   // A request during a push is not dropped: that push read the state before
@@ -612,11 +626,11 @@ export async function pushNow(): Promise<void> {
   try {
     do {
       pushNowAgain = false
-      await pushOnce()
+      pushesLost = (await pushOnce()) ? pushesLost + 1 : 0
     } while (pushNowAgain && !stopped)
   } finally {
     pushNowInFlight = false
-    if (!stopped && started) schedule.arm(queuedHere)
+    if (!stopped && started) schedule.arm(queuedHere, pushesLost)
   }
 }
 
