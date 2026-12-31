@@ -22,6 +22,7 @@
  * Pure: no database, no network. scripts/test/orangecat-profile.ts holds it.
  */
 
+import { weigh } from "@bitbaum/bip-kit/source";
 import { ORANGECAT_PUBLIC_ORIGIN } from "@/config/orangecat";
 import {
   ACTION_STATUS,
@@ -255,7 +256,24 @@ export type ProfileDifference = {
   label: string;
   old: string | null;
   new: string;
+  /** Whole sentences of OrangeCat's text that Loki's words do not have. */
+  drops: string[];
 };
+
+/**
+ * One difference, with what a yes would lose.
+ *
+ * A yes replaces the field whole. A description written by hand over there
+ * says things the project's own words here may not, and until 2026-12-31 the
+ * owner was shown old next to new and left to find them. The sentences that
+ * would go are named, so they are read before the field is ticked (`weigh` of
+ * `@bitbaum/bip-kit/source`, the same reading every "update from source" in
+ * the fleet uses). An address is replaced by an address: nothing to name.
+ */
+function differenceOf(field: ProfileField, old: string | null, mine: string): ProfileDifference {
+  const drops = old && !URL_FIELDS.has(field) ? weigh(old, mine, "").drops : [];
+  return { field, label: PROFILE_FIELD_LABEL[field], old, new: mine, drops };
+}
 
 /**
  * Where OrangeCat's page says something else than Loki.
@@ -275,7 +293,7 @@ export function profileDifferences(
     if (!mine) continue;
     if (sameFieldValue(field, mine, orangecat[field])) continue;
     if (kept[field] && kept[field] === markOf(field, mine)) continue;
-    out.push({ field, label: PROFILE_FIELD_LABEL[field], old: orangecat[field], new: mine });
+    out.push(differenceOf(field, orangecat[field], mine));
   }
   return out;
 }
@@ -371,7 +389,7 @@ export function parsePageUpdatePayload(raw: unknown): PageUpdatePayload | null {
 export function differencesOf(payload: PageUpdatePayload): ProfileDifference[] {
   return PROFILE_FIELDS.flatMap((field) => {
     const d = payload.fields[field];
-    return d ? [{ field, label: PROFILE_FIELD_LABEL[field], old: d.old, new: d.new }] : [];
+    return d ? [differenceOf(field, d.old, d.new)] : [];
   });
 }
 
@@ -470,9 +488,15 @@ const clipped = (value: string | null, max = 140): string => {
 
 /** The approval's reason, for the list of what waits for a yes. */
 export function pageUpdateReason(differences: readonly ProfileDifference[]): string {
-  const lines = differences.map(
-    (d) => `${d.label}: OrangeCat says ${clipped(d.old)}, Loki says ${clipped(d.new)}.`,
-  );
+  // Under Approvals a yes sends every field, and the two texts are clipped
+  // here: what would be lost is said in so many words.
+  const lines = differences.map((d) => {
+    const lost =
+      d.drops.length === 0
+        ? ""
+        : ` This would leave out ${d.drops.length === 1 ? "a sentence" : `${d.drops.length} sentences`} written there.`;
+    return `${d.label}: OrangeCat says ${clipped(d.old)}, Loki says ${clipped(d.new)}.${lost}`;
+  });
   return ["Its page on OrangeCat says something else than the project does here.", ...lines]
     .join(" ")
     .slice(0, 1800);

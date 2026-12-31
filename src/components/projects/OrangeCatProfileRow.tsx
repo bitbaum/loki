@@ -424,8 +424,8 @@ function Differences({
           Your OrangeCat profile says something else
         </h4>
         <p className="text-text-secondary">
-          Tick what OrangeCat should take from this project. Nothing is sent until you press the
-          button.
+          Tick what OrangeCat should take from this project. A ticked field is replaced whole.
+          Nothing is sent until you press the button.
         </p>
         <ul className="ui-compare">
           {differences.map((d) => (
@@ -441,6 +441,18 @@ function Differences({
                 </span>
                 {d.label}
               </label>
+              {d.drops.length > 0 && (
+                // A yes replaces the field whole: what the owner wrote over
+                // there and this project does not say is named before the tick.
+                <div className="text-sm text-text-secondary">
+                  <p>This would leave out:</p>
+                  <ul className="list-disc pl-5">
+                    {d.drops.map((sentence) => (
+                      <li key={sentence}>{sentence}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="ui-compare-sides">
                 <div className="ui-compare-side">
                   <p className="ui-micro-label">OrangeCat says now</p>
