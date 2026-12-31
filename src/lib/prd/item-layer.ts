@@ -10,7 +10,7 @@
 import { phaseGroup } from "./phases";
 import { WORDS_ID_FROM } from "./item-limits";
 import { doneMark } from "./own-plan";
-import { linkedEvidence, type PrdItem } from "./parse";
+import { linkedEvidence, SAID_BUILT, saidNow, type PrdItem } from "./parse";
 import { isOrderChoice, type OrderChoice } from "./queue";
 import { withItemChanges, type KeptItemChange } from "./revise-item";
 
@@ -103,9 +103,18 @@ export function layItemChanges(items: readonly PrdItem[], kept: readonly KeptCha
     const linked = linkedEvidence(item.body);
     const laid: typeof item = { ...item, order, linked };
     if (linked.length === 0) delete laid.linked;
-    // Only a person's own layer carries the mark: a file's word is its tick.
-    const done = item.yourChanges || item.added ? doneMark(item.body) : null;
-    if (done) laid.doneBy = done;
+    // What a changed or added item says of itself is read from the text that
+    // shows: its Done mark (only this layer carries one), else its `- Now:`
+    // line, which counts as it does in a file. A line the change took out
+    // counts no more. A roadmap's tick is the file's own word, and stays.
+    if (item.yourChanges || item.added) {
+      const now = saidNow(item.body);
+      const done = doneMark(item.body) ?? now.doneBy;
+      if (done) laid.doneBy = done;
+      else if (laid.doneBy === SAID_BUILT) delete laid.doneBy;
+      if (now.says) laid.says = now.says;
+      else delete laid.says;
+    }
     return laid;
   });
 }

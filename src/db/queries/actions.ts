@@ -410,6 +410,53 @@ export async function updateDraftPayload(id: string, userId: string, payload: Ac
   return row ?? null;
 }
 
+/**
+ * A waiting proposal asked again in new words: its payload and the reason it
+ * shows. For a question whose subject moved while it waited (the OrangeCat
+ * page comparison: the project's Story was edited a second time). Drafts
+ * only, as above: what was decided stays what was decided.
+ */
+export async function updateDraftProposal(
+  id: string,
+  userId: string,
+  next: { payload: ActionPayload; reasoning: string | null },
+) {
+  const [row] = await db
+    .update(actions)
+    .set({ payload: next.payload, reasoning: next.reasoning })
+    .where(
+      and(eq(actions.id, id), eq(actions.userId, userId), eq(actions.status, ACTION_STATUS.DRAFT)),
+    )
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * The newest actions of one payload `kind` about one project, whatever their
+ * status: the waiting one, and the ones already decided. A kind that keeps its
+ * own history in the queue reads it back from here (the OrangeCat page
+ * comparison remembers what the owner chose to keep).
+ */
+export async function getActionsOfKindForProject(
+  userId: string,
+  kind: string,
+  projectId: string,
+  limit = 30,
+): Promise<ActionRow[]> {
+  return db
+    .select()
+    .from(actions)
+    .where(
+      and(
+        eq(actions.userId, userId),
+        sql`${actions.payload}->>'kind' = ${kind}`,
+        sql`${actions.payload}->>'projectId' = ${projectId}`,
+      ),
+    )
+    .orderBy(desc(actions.createdAt))
+    .limit(limit);
+}
+
 export async function rejectAction(id: string, userId: string) {
   return db
     .update(actions)

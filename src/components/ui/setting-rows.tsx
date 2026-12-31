@@ -18,20 +18,34 @@ export function SettingRow({
   title,
   note,
   children,
+  below,
 }: {
   title: React.ReactNode;
   /** The current value, or one sentence on what the setting does. */
   note?: React.ReactNode;
   /** The row's actions. */
   children?: React.ReactNode;
+  /**
+   * What the setting needs the whole width for: a form it opens, or two texts
+   * to compare. Under the row, inside the same list item, so it is read as
+   * part of this setting and not as the start of the next.
+   */
+  below?: React.ReactNode;
 }) {
-  return (
-    <li className="ui-setting-row">
+  const row = (
+    <>
       <div className="min-w-0 flex-1">
         <h3 className="ui-setting-row-title">{title}</h3>
         {note && <div className="ui-setting-row-note">{note}</div>}
       </div>
       {children && <div className="ui-setting-actions">{children}</div>}
+    </>
+  );
+  if (!below) return <li className="ui-setting-row">{row}</li>;
+  return (
+    <li className="ui-setting-row-stack">
+      <div className="ui-setting-row">{row}</div>
+      <div className="ui-setting-row-below">{below}</div>
     </li>
   );
 }

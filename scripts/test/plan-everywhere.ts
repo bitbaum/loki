@@ -226,6 +226,27 @@ async function main() {
     },
   ]);
   assert.equal(tried.status, "live", "done and tried by a person");
+  // The plan's own word counts in a text written through the plan tool too.
+  const begun: KeptChange = {
+    ...add,
+    kind: "reword",
+    body: `${add.body}\n\n- Now: in-progress. Part 1 waits in a pull request.`,
+    place: null,
+    createdAt: at(1),
+  };
+  const started = itemsOf(
+    await loadPrdPage({ gitUrl: null, keptFor: keptFor([begun, add]), now: NOW }),
+  )[0]!;
+  assert.equal(started.status, "in-progress");
+  assert.match(started.reason, /The plan says it is started: Part 1 waits in a pull request\./);
+  // Taken out of the text again: it is not started.
+  const plain: KeptChange = { ...begun, body: add.body, createdAt: at(0) };
+  assert.equal(
+    itemsOf(
+      await loadPrdPage({ gitUrl: null, keptFor: keptFor([plain, begun, add]), now: NOW }),
+    )[0]!.status,
+    "not-started",
+  );
   // Taken out again: the page offers to start, instead of an empty list.
   const gone: KeptChange = { ...add, kind: "remove", createdAt: at(1) };
   assert.equal(
