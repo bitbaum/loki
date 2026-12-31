@@ -68,7 +68,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   npmDeps = fetchNpmDeps {
     src = ../desktop;
-    hash = "sha256-FQSJ0jfy/BFIOOuHGYVOsxvAD7lM9teyJejThKN9x4M=";
+    hash = "sha256-SCPtUTtV4nTc0+bPJSowHErOu/y3K9hZSZaTp0O6Yrk=";
   };
 
   # Only the packages the desktop bundle resolves. The root lockfile is not

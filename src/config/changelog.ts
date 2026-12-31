@@ -29,6 +29,21 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.112",
+    tag: "loki-desktop-v0.8.112",
+    date: "2026-12-31T17:00:00Z",
+    highlights: [
+      "On Linux, the picture of a shared screen is now made by Loki Desktop itself. When a part is missing, Loki names it and shows the command that installs it.",
+      "A request to see a screen or to open a terminal is picked up within seconds, also when an answer is lost on a poor connection.",
+      "A question waiting at the computer no longer holds up other requests. Neither does a cleanup or an update.",
+      "The home terminal lets go of your terminal session when nobody is looking, so a phone no longer decides its size. It is there again when you look.",
+      "Stop sharing in the tray also ends a request that is still on its way.",
+      "With several computers, a terminal or a screen opens on the one you asked for.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.111",
     tag: "loki-desktop-v0.8.111",
     date: "2026-12-30T14:32:00Z",
