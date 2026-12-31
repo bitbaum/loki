@@ -77,7 +77,8 @@ import { asksForPin, detectSessionWaiting } from '@/lib/agents/session-steering'
 import { ASKING_LOOK_MS, createAskingWatch } from '@/lib/session-waiting-events'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { orderTabTools, tabByFolder, toolSeenIn, unseenSessions } from '@/lib/pane-tabs'
-import { isPersonTab } from '@/lib/home-terminal'
+import { HOME_TAB, isHomeTab, isPersonTab } from '@/lib/home-terminal'
+import { homeLetGo } from './home-terminal'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
 // Runner version is reported in the runtime-state heartbeat. The desktop sets
@@ -215,7 +216,11 @@ async function pushOnce(): Promise<boolean> {
         ...(await import('./machine-id')).machineHeaders(),
       },
       body: JSON.stringify({
-        openTabs,
+        // The home terminal stays listed while its client is let go for lack
+        // of a viewer: the page that shows it keeps its place, and a
+        // returning viewer brings it back (home-terminal).
+        openTabs:
+          homeLetGo() && !openTabs.some((tab) => isHomeTab(tab)) ? [...openTabs, HOME_TAB] : openTabs,
         installedAgents,
         providerInventory: providerInventory && withToolUpdates(withEngineResets(providerInventory)),
         projects,

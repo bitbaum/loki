@@ -42,6 +42,18 @@ let pendingRelease: ReturnType<typeof setTimeout> | undefined
 
 let viewed = false
 
+/**
+ * The home terminal whose client was ended for lack of a viewer, and what it
+ * was. It is still the person's open terminal: this computer goes on listing
+ * it, and its client is attached again when a viewer returns. Without this a
+ * phone that was locked for a minute came back to an empty screen, and the
+ * page showing it never asked for it again.
+ */
+let letGo: { session?: string; tool: HomeTool; cols?: number; rows?: number } | null = null
+let comingBack: Promise<boolean> | null = null
+/** The size its last viewer drew it at: attached again, it is that size at once. */
+let lastSize: { cols: number; rows: number } | null = null
+
 export function setHomeViewed(active: boolean): void {
   viewed = active
   keepHomeClient()
@@ -61,9 +73,53 @@ function releaseHomeClientSoon(delay = 3000): void {
     if (opened !== client) return
     const id = runnerWorkspaceId(HOME_TAB)
     opened = null
+    letGo = { session: client.session, tool: client.tool, ...(lastSize ?? {}) }
     void executor.terminate(id).catch(() => console.warn('[terminal] could not detach terminal client'))
   }, delay)
   pendingRelease.unref?.()
+}
+
+/** True while the home terminal is open and its client let go for lack of a viewer. */
+export function homeLetGo(): boolean {
+  return letGo !== null
+}
+
+/** The size a viewer draws the home terminal at, as the resize lane says it. */
+export function noteHomeSize(tab: string, cols: number, rows: number): void {
+  if (isHomeTab(tab) && cols > 0 && rows > 0) lastSize = { cols, rows }
+}
+
+/**
+ * A viewer is back at a home terminal that was let go: attach its client
+ * again. One attach, however many windows ask at once. False when there was
+ * nothing to bring back, or it could not be attached.
+ */
+export function bringHomeBack(): Promise<boolean> {
+  if (comingBack) return comingBack
+  const was = letGo
+  if (!was) return Promise.resolve(false)
+  const attempt = openHomePty(HOME_TAB, {
+    ...(was.session ? { zellijSession: was.session } : {}),
+    tool: was.tool,
+    ...(was.cols && was.rows ? { cols: was.cols, rows: was.rows } : {}),
+  })
+    .then(
+      () => true,
+      (error: unknown) => {
+        console.warn('[home-terminal] could not attach again:', (error as Error)?.message ?? 'unknown error')
+        return false
+      },
+    )
+    .finally(() => {
+      if (comingBack === attempt) comingBack = null
+    })
+  comingBack = attempt
+  return attempt
+}
+
+/** A tab was closed by the person. If it is the home terminal, nothing is left to bring back. */
+export function forgetHomeLetGo(tab: string): void {
+  if (isHomeTab(tab)) letGo = null
 }
 
 /** System dirs looked in besides PATH and the user's own bin dirs. */
@@ -185,6 +241,10 @@ export async function openHomePty(
 ): Promise<HomeTerminalInfo> {
   if (!isHomeTab(tab)) throw new Error('not the home terminal')
   keepHomeClient()
+  // Asked for again, by a page or by a returning viewer: what was let go is
+  // either attached below or no longer there.
+  letGo = null
+  if (opts.cols && opts.rows) lastSize = { cols: opts.cols, rows: opts.rows }
   const requestedSession = SEALED ? undefined : (opts.zellijSession?.trim() || existingSession)
   const requestedTool: HomeTool = opts.tool ?? 'claude'
   const id = runnerWorkspaceId(HOME_TAB)

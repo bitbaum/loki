@@ -71,7 +71,7 @@ import { pushNow } from './pusher'
 import { machineHeaders, machineId } from './machine-id'
 import { makeOwnFolder } from './own-folder'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
-import { openHomePty } from './home-terminal'
+import { forgetHomeLetGo, noteHomeSize, openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
 import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './shell-key-lane'
@@ -319,7 +319,10 @@ export function startPoller(): void {
     // under that tab's key (shell-key-lane.ts); other tabs are unchanged.
     onRawKey: (event) =>
       deliverRawKey(event, { write: writeRawKey, channel: resolveRunnerPresenceChannel() }),
-    onResize: ({ tab, c, r }) => resizePty(tab, c, r),
+    onResize: ({ tab, c, r }) => {
+      noteHomeSize(tab, c, r)
+      resizePty(tab, c, r)
+    },
   })
   void runLoop(token, lifetimeCtrl.signal)
 }
@@ -725,6 +728,9 @@ async function handleCommand(
         } else {
           text = `no running agent for "${tab}" — nothing to close`
         }
+        // The home terminal closed by the person while its client was let
+        // go: it is not brought back, and leaves the list of open tabs.
+        forgetHomeLetGo(tab)
         // Worktree cleanup: sweep this tab's CLEAN worktrees (dirty ones are
         // never touched — an agent's unfinished work outlives its session).
         const wt = worktreeByTab.get(tab)
