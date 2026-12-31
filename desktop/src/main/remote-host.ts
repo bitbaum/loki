@@ -52,6 +52,9 @@ type Starting = {
   withdrawn: AbortController
   /** From here the capture helper is this start's own, and may be ended with it. */
   ownsCapture: boolean
+  /** Where its session is kept, so Loki can be told when the person here stops it. */
+  base: string
+  token: string
 }
 const starting = new Map<string, Starting>()
 
@@ -269,7 +272,7 @@ export async function startRemoteHost(
   sessionId: string,
   permission: RemotePermission,
 ): Promise<{ ok: boolean; error?: string }> {
-  const start: Starting = { withdrawn: new AbortController(), ownsCapture: false }
+  const start: Starting = { withdrawn: new AbortController(), ownsCapture: false, base, token }
   starting.set(sessionId, start)
   try {
     return await beginRemoteHost(base, token, sessionId, permission, start)
@@ -685,9 +688,22 @@ export function withdrawRemoteStarts(): void {
   for (const sessionId of [...starting.keys()]) stopRemoteHost(sessionId)
 }
 
+/**
+ * The person at this computer stops sharing. Nothing of this screen is shown
+ * from here on: the session that is live ends, and so does one still on its
+ * way (its question open, or seconds from its first picture). A start on its
+ * way used to go on, and showed the screen after Stop sharing was chosen.
+ */
 export async function stopRemoteHostAndTell(): Promise<void> {
   const current = host
-  if (!current) return
-  stopRemoteHost(current.sessionId)
-  await endOnServer(current.base, current.token, current.sessionId)
+  const onTheWay = [...starting.entries()]
+    .filter(([sessionId]) => sessionId !== current?.sessionId)
+    // Told only at this computer's own Loki, like every other request from here.
+    .map(([sessionId, start]) => ({ sessionId, base: pinnedLokiOrigin(start.base), token: start.token }))
+  withdrawRemoteStarts()
+  if (current) stopRemoteHost(current.sessionId)
+  await Promise.all([
+    ...(current ? [endOnServer(current.base, current.token, current.sessionId)] : []),
+    ...onTheWay.flatMap((s) => (s.base ? [endOnServer(s.base, s.token, s.sessionId)] : [])),
+  ])
 }

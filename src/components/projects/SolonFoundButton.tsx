@@ -20,7 +20,7 @@ type ViewState =
   | { phase: "governed"; url: string };
 
 /**
- * Solon, from the project's side — the governance twin of OrangeCatPublishButton.
+ * Solon, from the project's side — the governance twin of OrangeCatProfileRow.
  *
  * Unlike publishing to OrangeCat, Loki cannot do this FOR the owner. Founding an
  * organization takes a signature from the owner's own Bitcoin wallet, which Loki

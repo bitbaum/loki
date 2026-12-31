@@ -1,6 +1,6 @@
 import type { Action } from "@/db/schema/actions";
 import { ACTION_TYPE } from "@/lib/constants/statuses";
-import { markActionExecuted } from "@/db/queries/actions";
+import { giveUpApprovedAction, markActionExecuted } from "@/db/queries/actions";
 import { createCommitment } from "@/db/queries/today";
 import { recordActionAuditEvent } from "@/db/queries/control-audit-events";
 import { patchProject } from "@/db/queries/projects";
@@ -22,6 +22,8 @@ import { startHeld } from "@/lib/runs/tool-choice";
 import { parseToolChoicePayload } from "@/lib/runs/tool-choice-payload";
 import { parseRunRetryPayload } from "@/lib/runs/follow-up";
 import { retryProjectRun } from "@/lib/project-retry";
+import { parsePageUpdatePayload } from "@/lib/integrations/orangecat-profile";
+import { sendOrangeCatProfileUpdate } from "@/lib/integrations/orangecat-profile-send";
 import type { ImportedContact } from "@/lib/people-import";
 import type { ImportSource } from "@/config/book";
 
@@ -191,6 +193,22 @@ export async function executeAction(
     const sent = await startHeld(userId, held, held.tool);
     if (sent.ok) return finishExecuted(userId, action);
     await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    return { executed: false, error: sent.error };
+  }
+
+  // The owner said yes to new words on the project's OrangeCat page: send
+  // exactly those. A refusal is final for THIS approval (the page changed, the
+  // link is gone, OrangeCat said no): it is given up rather than left
+  // approved, so the next look at the project asks again with what is true then.
+  const page = action.type === ACTION_TYPE.OTHER ? parsePageUpdatePayload(action.payload) : null;
+  if (page) {
+    const sent = await sendOrangeCatProfileUpdate(userId, page).catch((err: unknown) => ({
+      ok: false as const,
+      error: err instanceof Error ? err.message : String(err),
+    }));
+    if (sent.ok) return finishExecuted(userId, action);
+    await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    await giveUpApprovedAction(action.id, userId);
     return { executed: false, error: sent.error };
   }
 

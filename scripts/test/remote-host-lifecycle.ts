@@ -261,6 +261,39 @@ async function main() {
     }
   });
 
+  await check("Stop sharing at this computer ends a start that is still on its way", async () => {
+    let open = 0;
+    let closed = 0;
+    consent.setConsentForTests(
+      (_ask, withdrawn) =>
+        new Promise((resolve) => {
+          open++;
+          withdrawn?.addEventListener("abort", () => {
+            closed++;
+            resolve("decline");
+          });
+        }),
+    );
+    try {
+      const before = stops;
+      const windows = fake.windows.length;
+      const starting = host.startRemoteHost(base, "ck_test", sessionId, "view");
+      for (let i = 0; i < 80 && open < 1; i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal(open, 1, "the person is being asked");
+      assert.equal(host.remoteHostActive(), false, "no session is live yet");
+      // What the tray's Stop sharing calls. With no live session it used to
+      // do nothing, and the start went on to show the screen.
+      await host.stopRemoteHostAndTell();
+      assert.deepEqual(await starting, { ok: false, error: "That session ended." });
+      assert.equal(closed, 1, "the question closes");
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(fake.windows.length, windows, "nothing was shown");
+      assert.equal(stops, before + 1, "and Loki is told that the session ended");
+    } finally {
+      consent.setConsentForTests("allow");
+    }
+  });
+
   for (const event of ["lock-screen", "suspend"]) {
     await check(event + " ends control immediately", async () => {
       assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, true);

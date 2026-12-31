@@ -7,7 +7,11 @@ export function sidebarComputers(status: Pick<Status, "machines" | "computers"> 
   const rows = status.machines.flatMap((m) => {
     const cloud = m.channel === "cloud";
     const computer = !cloud && m.computer ? computers.find((c) => c.id === m.computer) : null;
-    if (!cloud && computers.length && !computer) return [];
+    // The local report is one computer's own. Naming a computer that is no
+    // longer one of the person's, it is not shown. Naming none, it comes from
+    // an older Loki Desktop and stays: that computer used to vanish, with
+    // what it was working on, as soon as a newer one joined the account.
+    if (!cloud && m.computer && computers.length && !computer) return [];
     const on = computer?.on ?? m.on;
     const working =
       on && m.on && m.takesWork ? m.sessions.filter((s) => s.state === "working") : [];

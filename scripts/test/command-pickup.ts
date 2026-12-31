@@ -335,6 +335,46 @@ async function main() {
       return `other command in ${took} ms, Stop in ${stopped} ms, with the question open`;
     });
 
+    await check("work that goes on beside the loop is not handed over again", async () => {
+      // An update downloads for minutes and answers when it is done. The loop
+      // moves on at once, and the command is unanswered all that time.
+      const hook = await import("../../desktop/src/main/app-update-hook");
+      let finish: (() => void) | null = null;
+      hook.setAppUpdater(
+        () =>
+          new Promise((done) => {
+            finish = () => done({ answer: { state: "by-hand", why: "system" } });
+          }),
+      );
+      const update = queue("app_update", {});
+      await until("the update is under way", () => finish !== null, 3000);
+      const seen = polls.length;
+      // Somebody asks for something else on that computer meanwhile.
+      const other = queue("no-such-command", {});
+      const took = await until("the other command is answered", () => !!other.answeredAt, 3000);
+      assert(took < 1500, `answered in ${took} ms while the update went on`);
+      // Two more looks: a loop that is handed the update again and again
+      // never rests, and makes dozens in this time.
+      await until("two more looks", () => polls.length > seen + 2, IDLE_MS * 2 + 1500);
+      await sleep(IDLE_MS + 300);
+      const during = polls.slice(seen);
+      assert.equal(update.answeredAt, undefined, "the update is still going on");
+      assert.equal(update.handedOver, 1, "handed over once, however long it takes");
+      assert(
+        during.every((poll) => poll.holding.includes(update.id)),
+        "each poll says the update is in hand",
+      );
+      assert(during.length <= 8, `the loop rested between looks (${during.length} polls)`);
+
+      (finish as (() => void) | null)?.();
+      await until("the update's own answer arrives", () => !!update.answeredAt, 3000);
+      assert.equal(update.answer?.ok, true);
+      const after = polls.length;
+      await until("the next look", () => polls.length > after, IDLE_MS + 1500);
+      assert(!polls.at(-1)!.holding.includes(update.id), "answered, so no longer in hand");
+      return `other command in ${took} ms, ${during.length} looks while the update went on`;
+    });
+
     await check(
       "taking the screen permission back reaches the helper that shows the screen",
       async () => {

@@ -17,7 +17,12 @@ import {
 } from "../../src/lib/remote-capture";
 import { parseRemoteSignal } from "../../src/lib/remote-session";
 import { cannotHostReason, sanitizeScreenCapability } from "../../src/lib/remote-capability";
-import { parseProbe } from "../../desktop/src/main/capture-probe";
+import {
+  onCaptureReadinessChange,
+  parseProbe,
+  readinessDiffers,
+  refreshCaptureReadiness,
+} from "../../desktop/src/main/capture-probe";
 import { captureGap, capturePathAvailable } from "../../desktop/src/main/screen-capability";
 
 let n = 0;
@@ -227,4 +232,51 @@ check("the report reaches the card with the line to run, and only as fixed words
   );
 });
 
-console.log(`remote-capture: ${n} checks ok`);
+// A part installed a moment ago counts at once. The report used to carry the
+// old answer until its own turn came, and Loki refused every try meanwhile.
+const told = async () => {
+  const lacking = parseProbe(
+    '{"ok": false, "path": null, "missing": ["gstreamer-pipewire"], "screencast": 5, "remote": 2}',
+    1,
+  )!;
+  const ready = parseProbe(
+    '{"ok": true, "path": "in-process", "missing": [], "screencast": 5, "remote": 2}',
+    2,
+  )!;
+  assert.equal(readinessDiffers(null, lacking), true, "the first answer is news");
+  assert.equal(
+    readinessDiffers(lacking, { ...lacking, at: 99 }),
+    false,
+    "the same answer later is not",
+  );
+  assert.equal(readinessDiffers(lacking, ready), true);
+  assert.equal(
+    readinessDiffers(ready, { ...ready, remote: 0 }),
+    true,
+    "losing control is news too",
+  );
+
+  let reports = 0;
+  const stop = onCaptureReadinessChange(() => reports++);
+  assert.equal((await refreshCaptureReadiness(async () => lacking))?.ok, false);
+  assert.equal(reports, 1, "the first answer goes out at once");
+  await refreshCaptureReadiness(async () => ({ ...lacking, at: 3 }));
+  assert.equal(reports, 1, "an unchanged answer sends nothing");
+  await refreshCaptureReadiness(async () => null);
+  assert.equal(reports, 1, "no answer is not a no, and sends nothing");
+  assert.equal((await refreshCaptureReadiness(async () => ready))?.ok, true);
+  assert.equal(reports, 2, "the parts are there now: said at once");
+  stop();
+  await refreshCaptureReadiness(async () => lacking);
+  assert.equal(reports, 2, "nobody is told after they stopped listening");
+  n++;
+  console.log("  ✓ a changed answer goes out at once, an unchanged one does not");
+};
+
+void told().then(
+  () => console.log(`remote-capture: ${n} checks ok`),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  },
+);
