@@ -86,6 +86,10 @@ async function main() {
   let revokeOnRecheck = false;
   let grantChecks = 0;
   let lockState: LockState = "unlocked";
+  // What the stand-in says about the request's age, and when it was made.
+  let serverAgeMs: number | undefined;
+  let createdAgoMs = 0;
+  const reasons: string[] = [];
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === "GET" && req.url === `/api/remote/sessions/${sessionId}`) {
       res.writeHead(200, { "content-type": "application/json" });
@@ -96,7 +100,8 @@ async function main() {
             permission,
             stopped: false,
             allowViewAway: allowViewAway && (!revokeOnRecheck || ++grantChecks === 1),
-            createdAt: Date.now(),
+            createdAt: Date.now() - createdAgoMs,
+            ...(serverAgeMs === undefined ? {} : { ageMs: serverAgeMs }),
           },
           iceServers: [],
         }),
@@ -110,6 +115,12 @@ async function main() {
     }
     if (req.url?.includes("/signal") && req.method === "POST") {
       beats++;
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const sent = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+        signal?: { type?: string; reason?: string };
+      };
+      if (sent.signal?.type === "need-consent") reasons.push(String(sent.signal.reason));
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -175,6 +186,79 @@ async function main() {
       fake.windows.every((win) => win.closed),
       true,
     );
+  });
+
+  await check("a request that came too late is refused before anybody is asked", async () => {
+    let asked = 0;
+    consent.setConsentForTests(async () => {
+      asked++;
+      return "allow";
+    });
+    try {
+      // This computer's clock says the request is new. The server's says it
+      // is past the time the asker waits, and the server's counts.
+      serverAgeMs = 121_000;
+      assert.deepEqual(await host.startRemoteHost(base, "ck_test", sessionId, "view"), {
+        ok: false,
+        error: "That session is too old to start.",
+      });
+      assert.equal(asked, 0, "nobody is asked about a request nobody waits for");
+      assert.equal(host.remoteHostActive(), false);
+      // A clock an hour ahead here refused every request. The server's age
+      // decides, so this one starts.
+      serverAgeMs = 1_000;
+      createdAgoMs = 3_600_000;
+      const started = await host.startRemoteHost(base, "ck_test", sessionId, "view");
+      assert.equal(started.ok, true, started.error);
+      assert.equal(asked, 1);
+      // An older server says no age: this computer's own clock is all there is.
+      host.stopRemoteHost(sessionId);
+      serverAgeMs = undefined;
+      assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "view")).ok, false);
+    } finally {
+      serverAgeMs = undefined;
+      createdAgoMs = 0;
+      host.stopRemoteHost(sessionId);
+      consent.setConsentForTests("allow");
+    }
+  });
+
+  await check("a Stop while the question is open closes it and nothing starts", async () => {
+    let open = 0;
+    let closed = 0;
+    // A person who has not answered: the question stays until it is withdrawn.
+    consent.setConsentForTests(
+      (_ask, withdrawn) =>
+        new Promise((resolve) => {
+          open++;
+          withdrawn?.addEventListener("abort", () => {
+            closed++;
+            resolve("decline");
+          });
+        }),
+    );
+    try {
+      reasons.length = 0;
+      const windows = fake.windows.length;
+      const starting = host.startRemoteHost(base, "ck_test", sessionId, "view");
+      for (let i = 0; i < 80 && open < 1; i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal(open, 1, "the person is being asked");
+      // A Stop for some other session is not this question's business.
+      host.stopRemoteHost("22222222-2222-4222-8222-222222222222");
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal(closed, 0, "another session's Stop leaves the question open");
+      const began = Date.now();
+      host.stopRemoteHost(sessionId);
+      assert.deepEqual(await starting, { ok: false, error: "That session ended." });
+      assert(Date.now() - began < 1000, "the question closes at once, not when its time runs out");
+      assert.equal(closed, 1);
+      assert.equal(host.remoteHostActive(), false);
+      assert.equal(fake.windows.length, windows, "no capture window was opened");
+      // Nobody refused: the asker is not told of a refusal that never happened.
+      assert.deepEqual(reasons, ["waiting-host"]);
+    } finally {
+      consent.setConsentForTests("allow");
+    }
   });
 
   for (const event of ["lock-screen", "suspend"]) {

@@ -27,6 +27,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { FailedCommand } from "@/lib/control-types";
+import type { PollAsker } from "@/lib/command-poll";
 import { closeRunSuperseded, olderOpenRunSql, reopenFailedRun } from "./orchestration-runs";
 import { RUN_WAIT_MAX_HOURS } from "@/lib/run-progress";
 import { closeIdleRunsAhead } from "./idle-run-close";
@@ -570,6 +571,29 @@ export async function enqueueTabCommand(
 }
 
 /**
+ * The computer a shell lives on: the one its start named, or else the one
+ * that took the start. A shell's tab name is made once and never reused, so
+ * its start is the record of where it is. Null when no start is on record,
+ * or when it was taken by an older app that names no computer.
+ */
+export async function shellComputer(userId: string, tab: string): Promise<string | null> {
+  const [start] = await db
+    .select({ payload: pendingCommands.payload })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "open_shell"),
+        sql`${pendingCommands.payload}->>'tab' = ${tab}`,
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(1);
+  const payload = (start?.payload ?? {}) as { machineId?: string; takenBy?: string };
+  return payload.machineId ?? payload.takenBy ?? null;
+}
+
+/**
  * Start a session. A start of the same session that still waits for a place is
  * changed to this one instead of queued beside it (R76): on 21 Dec 2026 a
  * second launch waited next to the held first. It keeps its place in line and
@@ -581,7 +605,11 @@ export async function enqueueLaunchAgentCommand(
 ): Promise<string> {
   const command = { userId, type: "launch_agent" as const, payload };
   await assertMayQueue(command);
-  const next = JSON.stringify(guardSinkRow("pending_commands", command).payload);
+  // Addressed first, as every new row is: the start it may replace is found
+  // by the computer it is for.
+  const addressed = { ...command, payload: await addressToMachine(command) };
+  const machine = (addressed.payload as { machineId?: string }).machineId ?? null;
+  const next = JSON.stringify(guardSinkRow("pending_commands", addressed).payload);
   const old = pendingCommands.payload;
   const [waiting] = await db
     .update(pendingCommands)
@@ -604,6 +632,10 @@ export async function enqueueLaunchAgentCommand(
         isNull(pendingCommands.executedAt),
         sql`lower(${old}->>'tab') = ${payload.tab.toLowerCase()}`,
         sql`${old}->>'channel' IS NOT DISTINCT FROM ${payload.channel ?? null}::text`,
+        // The same tab on another computer is another session. Without this
+        // a start waiting for one computer was rewritten for the next one
+        // asked, or lost its computer and went to whichever polled first.
+        sql`${old}->>'machineId' IS NOT DISTINCT FROM ${machine}::text`,
       ),
     )
     .returning({ id: pendingCommands.id });
@@ -692,6 +724,7 @@ const HOLD_FACTS = [
   "offeredAt",
   "yieldsTo",
   "takenBy",
+  "takenByPoller",
 ];
 
 /**
@@ -993,6 +1026,9 @@ export async function claimNextPendingCommand(
   runnerMachine?: string,
   /** A server the person added (lib/machines/server-role): only rows that name it. */
   addressedOnly = false,
+  /** Which poller process asks and what it is handling (lib/command-poll).
+   *  A claim whose reply never reached it is handed over again at once. */
+  asker?: PollAsker,
 ) {
   if (addressedOnly && !runnerMachine) return null;
   if (userIds.length === 0) return null;
@@ -1038,6 +1074,14 @@ export async function claimNextPendingCommand(
         OR ${pendingCommands.payload}->>'machineId' = ${runnerMachine}
       )`
       : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
+  // What the asking process is handling is never handed to it a second time,
+  // however long that takes (a person may be answering a question there).
+  const notHeld =
+    asker && asker.holding.length > 0 ? notInArray(pendingCommands.id, asker.holding) : undefined;
+  if (asker) {
+    const lost = await handOverLostReply(userFilter, asker, runnerMachine, notHeld);
+    if (lost) return lost;
+  }
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -1048,6 +1092,7 @@ export async function claimNextPendingCommand(
           typeFilter,
           channelFilter,
           machineFilter,
+          notHeld,
           // Taken once and not answered: it may have begun there, and only that
           // computer knows. No other one does it a second time (R922).
           runnerMachine
@@ -1072,12 +1117,55 @@ export async function claimNextPendingCommand(
       .update(pendingCommands)
       .set({
         claimedAt: new Date(),
-        ...(runnerMachine
-          ? {
-              payload: sql`${pendingCommands.payload} || jsonb_build_object('takenBy', ${runnerMachine}::text)`,
-            }
-          : {}),
+        // Which computer took it, and which process there. An earlier
+        // process's mark goes: only the one that claimed last may be handed
+        // it again.
+        payload: sql`(${pendingCommands.payload} - 'takenByPoller') || ${JSON.stringify({
+          ...(runnerMachine ? { takenBy: runnerMachine } : {}),
+          ...(asker ? { takenByPoller: asker.poller } : {}),
+        })}::jsonb`,
       })
+      .where(eq(pendingCommands.id, row.id));
+    return row;
+  });
+}
+
+/**
+ * The command this very process claimed and never received. It is claimed,
+ * unanswered and not in that process's hands, so the reply carrying it was
+ * lost on the way. Handed over again now; the lease counts from here. No
+ * other process and no other computer can be given it: the id is made by the
+ * process that claimed and is sent by nobody else.
+ */
+async function handOverLostReply(
+  userFilter: ReturnType<typeof eq>,
+  asker: PollAsker,
+  runnerMachine: string | undefined,
+  notHeld: ReturnType<typeof notInArray> | undefined,
+) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(pendingCommands)
+      .where(
+        and(
+          userFilter,
+          isNotNull(pendingCommands.claimedAt),
+          isNull(pendingCommands.executedAt),
+          sql`${pendingCommands.payload}->>'takenByPoller' = ${asker.poller}`,
+          runnerMachine
+            ? sql`${pendingCommands.payload}->>'takenBy' = ${runnerMachine}`
+            : sql`${pendingCommands.payload}->>'takenBy' IS NULL`,
+          notHeld,
+        ),
+      )
+      .orderBy(pendingCommands.createdAt)
+      .limit(1)
+      .for("update", { skipLocked: true });
+    if (!row) return null;
+    await tx
+      .update(pendingCommands)
+      .set({ claimedAt: new Date() })
       .where(eq(pendingCommands.id, row.id));
     return row;
   });
@@ -1337,7 +1425,7 @@ export async function holdCommandForSlot(
     .set({
       claimedAt: null,
       // The computer said it did not begin: any one may take it next.
-      payload: sql`(${pendingCommands.payload} - 'takenBy')
+      payload: sql`(${pendingCommands.payload} - 'takenBy' - 'takenByPoller')
         || jsonb_build_object(
           'notBefore', to_char((now() + interval '1 second' * ${SLOT_HOLD_SECONDS}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,

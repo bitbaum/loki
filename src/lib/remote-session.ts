@@ -34,6 +34,16 @@ export const REMOTE_TTL_MS = 2 * 60 * 60_000;
 export const REMOTE_CONSENT_TIMEOUT_MS = 120_000;
 /** A remote_start older than this is stale and must not start capture. */
 export const REMOTE_START_MAX_AGE_MS = REMOTE_CONSENT_TIMEOUT_MS;
+
+/**
+ * Whether a request to show a screen came too late to act on. The person who
+ * asked has stopped waiting by then, so a computer that only now hears of it
+ * must not ask anybody or show anything. One rule for the server and for the
+ * computer, measured on the server's clock both times.
+ */
+export function remoteStartStale(ageMs: number, hostReady = false): boolean {
+  return ageMs > REMOTE_START_MAX_AGE_MS && !hostReady;
+}
 /** After Allow, how long the live picture has to start. */
 export const REMOTE_CONNECT_TIMEOUT_MS = 30_000;
 /** Loki Desktop that can host a live session. Older agents show Update. */

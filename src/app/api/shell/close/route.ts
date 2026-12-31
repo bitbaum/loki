@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z, readJsonBody } from "@/lib/api/route-helpers";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { requestOrigin, requireShellAccess } from "@/lib/shell-access";
-import { enqueueTabCommand } from "@/db/queries/pending-commands";
+import { enqueueTabCommand, shellComputer } from "@/db/queries/pending-commands";
 import { recordShellAudit } from "@/db/queries/shell-audit-events";
 import { forgetScreen } from "@/lib/sse-bus";
 import { isShellTab } from "@/lib/shell-session";
@@ -25,9 +25,16 @@ export async function POST(req: NextRequest) {
   });
   if (caller instanceof NextResponse) return caller;
   forgetScreen(caller.userId, body.tab);
+  // The close goes to the computer the shell is on. Named for any computer,
+  // it was taken by whichever asked first, and the shell stayed open.
+  const machineId =
+    body.channel === "local"
+      ? await shellComputer(caller.userId, body.tab).catch(() => null)
+      : null;
   const commandId = await enqueueTabCommand(caller.userId, "close_tab", {
     tab: body.tab,
     channel: body.channel,
+    ...(machineId ? { machineId } : {}),
   });
   await recordShellAudit({
     userId: caller.userId,

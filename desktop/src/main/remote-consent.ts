@@ -15,14 +15,27 @@ export type ConsentAsk = {
   viewerBrowser?: string | null
 }
 
-let consentForTests: 'allow' | 'decline' | 'timed-out' | null = null
+type ConsentAnswer = 'allow' | 'decline' | 'timed-out'
+type ConsentForTests = ConsentAnswer | ((ask: ConsentAsk, withdrawn?: AbortSignal) => Promise<ConsentAnswer>)
 
-/** The lifecycle test has no display. It answers the card without opening one. */
-export function setConsentForTests(answer: 'allow' | 'decline' | 'timed-out' | null): void {
+let consentForTests: ConsentForTests | null = null
+
+/**
+ * The lifecycle test has no display. It answers the card without opening
+ * one, at once or in its own time (to stand in for a person who has not
+ * answered yet).
+ */
+export function setConsentForTests(answer: ConsentForTests | null): void {
   consentForTests = answer
 }
 
-export async function askConsent(ask: ConsentAsk): Promise<'allow' | 'decline' | 'timed-out'> {
+/**
+ * Ask the person at this computer. `withdrawn` ends the question when the one
+ * who asked no longer waits: the card closes, and the answer reads as a no.
+ */
+export async function askConsent(ask: ConsentAsk, withdrawn?: AbortSignal): Promise<ConsentAnswer> {
+  if (withdrawn?.aborted) return 'decline'
+  if (typeof consentForTests === 'function') return consentForTests(ask, withdrawn)
   if (consentForTests) return consentForTests
   const { BrowserWindow } = await import('electron')
   const win = new BrowserWindow({
@@ -44,7 +57,7 @@ export async function askConsent(ask: ConsentAsk): Promise<'allow' | 'decline' |
 
   return await new Promise((resolve) => {
     let done = false
-    const finish = (answer: 'allow' | 'decline' | 'timed-out') => {
+    const finish = (answer: ConsentAnswer) => {
       if (done) return
       done = true
       clearTimeout(timer)
@@ -52,6 +65,7 @@ export async function askConsent(ask: ConsentAsk): Promise<'allow' | 'decline' |
       resolve(answer)
     }
     const timer = setTimeout(() => finish('timed-out'), REMOTE_CONSENT_TIMEOUT_MS)
+    withdrawn?.addEventListener('abort', () => finish('decline'), { once: true })
     win.webContents.on('will-navigate', (event, url) => {
       event.preventDefault()
       finish(url === 'loki-consent:allow' ? 'allow' : 'decline')

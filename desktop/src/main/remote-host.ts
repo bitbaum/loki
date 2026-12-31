@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import {
   parseRemoteInput,
   parseRemoteSignal,
-  REMOTE_START_MAX_AGE_MS,
+  remoteStartStale,
   type RemotePermission,
 } from '@/lib/remote-session'
 import { captureDetailFromStatus } from '@/lib/remote-capture'
@@ -41,6 +41,22 @@ type Host = {
 
 let host: Host | null = null
 let captureSession: import('electron').Session | null = null
+
+/**
+ * Starts still on their way to a picture: asking the person here, or waiting
+ * in the desktop's own share dialog. Either can take minutes. A Stop for one
+ * of them ends it where it is, so a question nobody waits for any more does
+ * not stay on the screen.
+ */
+type Starting = {
+  withdrawn: AbortController
+  /** From here the capture helper is this start's own, and may be ended with it. */
+  ownsCapture: boolean
+}
+const starting = new Map<string, Starting>()
+
+/** No request to Loki from here may hang: each is one small JSON call. */
+const HOST_FETCH_MS = 10_000
 
 /** Tests replace Electron with a stand-in. Production always imports the real one. */
 let electronForTests: typeof import('electron') | null = null
@@ -83,12 +99,14 @@ async function postSignal(base: string, token: string, sessionId: string, signal
     method: 'POST',
     headers: hostHeaders(token),
     body: JSON.stringify({ role: 'host', signal }),
+    signal: AbortSignal.timeout(HOST_FETCH_MS),
   }).catch(() => {})
 }
 
 async function readSession(base: string, token: string, sessionId: string) {
   const res = await fetch(`${base}/api/remote/sessions/${sessionId}`, {
     headers: hostHeaders(token),
+    signal: AbortSignal.timeout(HOST_FETCH_MS),
   }).catch(() => null)
   if (!res?.ok) return null
   return (await res.json().catch(() => null)) as {
@@ -97,6 +115,8 @@ async function readSession(base: string, token: string, sessionId: string) {
       permission: RemotePermission
       stopped: boolean
       createdAt: number
+      /** The request's age on the server's clock. Absent from an older server. */
+      ageMs?: number
       allowViewAway?: boolean
       allowControlAway?: boolean
       requesterName?: string | null
@@ -227,6 +247,7 @@ async function endOnServer(base: string, token: string, sessionId: string) {
     method: 'POST',
     headers: hostHeaders(token),
     body: JSON.stringify({ stop: true }),
+    signal: AbortSignal.timeout(HOST_FETCH_MS),
   }).catch(() => {})
 }
 
@@ -246,8 +267,25 @@ export async function startRemoteHost(
   base: string,
   token: string,
   sessionId: string,
-  _permission: RemotePermission,
+  permission: RemotePermission,
 ): Promise<{ ok: boolean; error?: string }> {
+  const start: Starting = { withdrawn: new AbortController(), ownsCapture: false }
+  starting.set(sessionId, start)
+  try {
+    return await beginRemoteHost(base, token, sessionId, permission, start)
+  } finally {
+    if (starting.get(sessionId) === start) starting.delete(sessionId)
+  }
+}
+
+async function beginRemoteHost(
+  base: string,
+  token: string,
+  sessionId: string,
+  _permission: RemotePermission,
+  start: Starting,
+): Promise<{ ok: boolean; error?: string }> {
+  const withdrawn = start.withdrawn.signal
   const pinned = pinnedLokiOrigin(base)
   if (!pinned) return { ok: false, error: 'That address is not this computer’s Loki.' }
   base = pinned
@@ -258,7 +296,12 @@ export async function startRemoteHost(
   if (live.session.machineId !== machineId()) {
     return { ok: false, error: 'That session is for another computer.' }
   }
-  if (Date.now() - live.session.createdAt > REMOTE_START_MAX_AGE_MS) {
+  // Judged on the server's clock when it says the age: this computer's own
+  // may be minutes off, and then refused every request or none.
+  const ageMs = typeof live.session.ageMs === 'number'
+    ? live.session.ageMs
+    : Date.now() - live.session.createdAt
+  if (remoteStartStale(ageMs)) {
     return { ok: false, error: 'That session is too old to start.' }
   }
   const linux = process.platform === 'linux'
@@ -289,19 +332,24 @@ export async function startRemoteHost(
   const askLocally = async (mode: RemotePermission) => {
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: 'waiting-host' })
     const { askConsent } = await import('./remote-consent')
-    return askConsent({ ...ask, permission: mode })
+    return askConsent({ ...ask, permission: mode }, withdrawn)
   }
   const refuse = async (reason: 'decline' | 'timed-out') => {
     const error = reason === 'decline' ? 'declined' : reason
     await postSignal(base, token, sessionId, { type: 'need-consent', reason: error })
     return { ok: false, error }
   }
+  // Stopped by the one who asked while the question was open: nobody was
+  // refused, and nothing is reported as a refusal.
+  const ended = { ok: false, error: 'That session ended.' }
   if (!awayView) {
     const answer = await askLocally('view')
+    if (withdrawn.aborted) return ended
     if (answer !== 'allow') return refuse(answer)
   }
   if (permission === 'control' && !awayControl) {
     const answer = await askLocally('control')
+    if (withdrawn.aborted) return ended
     if (answer === 'timed-out') return refuse(answer)
     if (answer === 'decline') permission = 'view'
   }
@@ -310,6 +358,7 @@ export async function startRemoteHost(
     return { ok: false, error }
   }
   const stillRequested = async () => {
+    if (withdrawn.aborted) return false
     const current = await readSession(base, token, sessionId)
     return current?.session && !current.session.stopped && current.session.machineId === machineId()
       && current.session.permission === live.session?.permission
@@ -326,6 +375,7 @@ export async function startRemoteHost(
       )
       for (const mode of needsConsent) {
         const answer = await askLocally(mode)
+        if (withdrawn.aborted) return abandon(ended.error)
         if (answer !== 'allow') {
           await abandon(answer)
           return refuse(answer)
@@ -350,6 +400,7 @@ export async function startRemoteHost(
   // Stop any earlier session before the portal opens. Stopping afterwards
   // would kill the portal session this start just created.
   stopRemoteHost()
+  start.ownsCapture = true
   const sessionControl = permission === 'control' && await prepareRemoteControl()
   if (!sessionControl) {
     permission = 'view'
@@ -373,6 +424,9 @@ export async function startRemoteHost(
       rememberPortalGrant(sessionControl ? 'control' : 'view')
     }
     const portal = input.portalStreamSize()
+    // Stopped while the desktop's own dialog was open: that is not a failure
+    // of the capture, and nobody is told it was.
+    if (withdrawn.aborted) return abandon(ended.error)
     if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
       const status = input.portalLastStatus()
       const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
@@ -476,6 +530,13 @@ export async function startRemoteHost(
     deadline,
     startedAt,
     lastBeatOk: startedAt,
+  }
+  // From here a Stop finds the session itself. One that came a moment
+  // earlier is honoured now.
+  starting.delete(sessionId)
+  if (withdrawn.aborted) {
+    stopRemoteHost(sessionId)
+    return ended
   }
   if (linux) lock.watch(awayView || awayControl, ac.signal, () => {
     console.info('[remote]', sessionId, 'lock protection ended sharing')
@@ -590,7 +651,19 @@ export async function startRemoteHost(
 }
 
 export function stopRemoteHost(sessionId?: string): void {
-  if (sessionId && host && host.sessionId !== sessionId) return
+  if (sessionId) {
+    // A start on its way to a picture ends where it is: the question to the
+    // person closes, and the checks that follow see it was withdrawn.
+    const start = starting.get(sessionId)
+    start?.withdrawn.abort()
+    if (host && host.sessionId !== sessionId) return
+    // Not on this screen and not on its way here, while another start is:
+    // the capture helper is that one's, and stays.
+    if (!host && !start && starting.size > 0) return
+    // Still at the question: no capture is open for it yet, so what is
+    // running belongs to nobody or to an earlier session, and stays.
+    if (!host && start && !start.ownsCapture) return
+  }
   if (host) {
     host.events.abort()
     clearInterval(host.beat)
@@ -605,6 +678,11 @@ export function stopRemoteHost(sessionId?: string): void {
   }
   void releaseRemoteInput()
   notify()
+}
+
+/** Sharing was switched off for this computer: nothing on its way starts. */
+export function withdrawRemoteStarts(): void {
+  for (const sessionId of [...starting.keys()]) stopRemoteHost(sessionId)
 }
 
 export async function stopRemoteHostAndTell(): Promise<void> {
