@@ -182,6 +182,15 @@ setting for that permission end a live session on that machine. The server
 refuses further signals, and the host stops when its next heartbeat is
 refused or cannot be sent.
 
+Taking the standing screen permission back
+(`POST /api/machines/[id]/screen-share`) stops each live session, then sends
+the computer `remote_revoke`: the saved permission is deleted, so the next view
+asks again at the computer. Where a headless agent takes the commands and a
+helper in the person's desktop session shows the screen, the agent passes the
+revoke on to the helper, which ends what it still shows or asks and tells the
+server. Before, a session the server no longer knew of (after a restart of the
+server) went on being shown there.
+
 ## How a request reaches the computer
 
 A request to show a screen, to stop, or to open a terminal is a row in the

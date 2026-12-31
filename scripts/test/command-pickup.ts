@@ -15,9 +15,17 @@
  */
 import "./lib/state-dir";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as createSocketServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +36,22 @@ process.env.HOME = home;
 process.env.TMPDIR = home;
 mkdirSync(join(home, ".loki"), { recursive: true });
 mkdirSync(join(home, ".config", "loki"), { recursive: true });
+// Taking the screen permission back also tells the desktop's own permission
+// store, through `flatpak`. A stand-in comes first on the path, so the test
+// never changes the permissions of the computer it runs on.
+mkdirSync(join(home, "bin"), { recursive: true });
+const flatpakSaid = join(home, "flatpak-said");
+writeFileSync(join(home, "bin", "flatpak"), `#!/bin/sh\necho "$@" >> "${flatpakSaid}"\n`);
+chmodSync(join(home, "bin", "flatpak"), 0o755);
+process.env.PATH = `${join(home, "bin")}:${process.env.PATH ?? ""}`;
+// Proven before anything runs: were the real program found instead, this
+// harmless word makes it fail here, long before the revoke further down.
+execFileSync("flatpak", ["stand-in-check"], { stdio: "ignore" });
+assert.match(
+  readFileSync(flatpakSaid, "utf8"),
+  /^stand-in-check$/m,
+  "the stand-in is the flatpak this test runs",
+);
 const machine = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 writeFileSync(join(home, ".loki", "machine-id"), `${machine}\n`);
 writeFileSync(join(home, ".config", "loki", "loki-desktop-token"), "ck_test\n");
@@ -310,6 +334,33 @@ async function main() {
       assert.equal(start.answer?.ok, true);
       return `other command in ${took} ms, Stop in ${stopped} ms, with the question open`;
     });
+
+    await check(
+      "taking the screen permission back reaches the helper that shows the screen",
+      async () => {
+        // The permission the person once gave at this computer, as it is saved.
+        const saved = ["remote-view-token", "remote-control-token"].map((name) =>
+          join(home, ".loki", name),
+        );
+        for (const file of saved) writeFileSync(file, "restore\n");
+        const revoke = queue("remote_revoke", {});
+        const took = await until(
+          "the helper hears of it",
+          () => helperAsked.some((ask) => ask.type === "remote_revoke"),
+          IDLE_MS + 1500,
+        );
+        await until("the revoke is answered", () => !!revoke.answeredAt, 2000);
+        assert.equal(revoke.answer?.ok, true);
+        assert(
+          saved.every((file) => !existsSync(file)),
+          "the saved permission is gone: the next view asks again",
+        );
+        const told = readFileSync(flatpakSaid, "utf8");
+        assert.match(told, /permission-set kde-authorized screencast loki-desktop no/);
+        assert.match(told, /permission-set kde-authorized remote-desktop loki-desktop no/);
+        return `${took} ms`;
+      },
+    );
 
     await check("nothing was handled twice and nothing was lost", async () => {
       assert(

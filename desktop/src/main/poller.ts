@@ -1338,6 +1338,16 @@ async function handleCommand(
       case 'remote_revoke': {
         const { revokePortalGrant } = await import('./remote-grant')
         revokePortalGrant()
+        if (!process.versions.electron) {
+          // The headless agent shows no screen itself: the helper in the
+          // person's desktop session does. Untold, it went on showing a
+          // session the server no longer knew of. The permission is gone
+          // either way, so no helper running is not a failure.
+          const helper = await import('./screen-helper')
+          await helper.askScreenHelper({ type: 'remote_revoke', base }, 5_000)
+          ok = true
+          break
+        }
         const remote = await import('./remote-host')
         // A question still open here, or a share dialog, ends with it.
         remote.withdrawRemoteStarts()

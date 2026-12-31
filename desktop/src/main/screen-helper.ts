@@ -19,7 +19,13 @@ import {
   portalPresent,
   writeHelperCapability,
 } from './screen-capability'
-import { pinnedLokiOrigin, startRemoteHost, stopRemoteHost } from './remote-host'
+import {
+  pinnedLokiOrigin,
+  startRemoteHost,
+  stopRemoteHost,
+  stopRemoteHostAndTell,
+  withdrawRemoteStarts,
+} from './remote-host'
 import { loadToken } from './token-store'
 
 export const helperSocket = () => join(homedir(), '.loki', 'screen-helper.sock')
@@ -100,6 +106,13 @@ async function handle(line: string): Promise<{ ok: boolean; error?: string }> {
     stopRemoteHost(msg.sessionId)
     return { ok: true }
   }
+  if (msg.type === 'remote_revoke') {
+    // The agent has taken the saved permission away. What this session still
+    // shows, or still asks the person, ends with it, and the server is told.
+    withdrawRemoteStarts()
+    await stopRemoteHostAndTell()
+    return { ok: true }
+  }
   if (msg.type === 'screen_start' || msg.type === 'screen_stop' || msg.type === 'screen_input') {
     return { ok: false, error: 'The older screen path is not offered by the helper.' }
   }
@@ -121,21 +134,35 @@ export function stopScreenHelper(): void {
   }
 }
 
-/** Ask the helper in this graphical session to host. Used by the headless agent. */
-export async function askScreenHelper(payload: {
-  type: 'remote_start' | 'remote_stop' | 'screen_start' | 'screen_stop' | 'screen_input' | 'pair_confirm'
-  sessionId?: string
-  permission?: 'view' | 'control'
-  base: string
-  input?: ScreenInput
-}): Promise<{ ok: boolean; error?: string }> {
+/**
+ * Ask the helper in this graphical session to host. Used by the headless agent.
+ * `waitMs`: a start waits for the person's answer, so its limit is long; a
+ * request the helper does at once can give a short one.
+ */
+export async function askScreenHelper(
+  payload: {
+    type:
+      | 'remote_start'
+      | 'remote_stop'
+      | 'remote_revoke'
+      | 'screen_start'
+      | 'screen_stop'
+      | 'screen_input'
+      | 'pair_confirm'
+    sessionId?: string
+    permission?: 'view' | 'control'
+    base: string
+    input?: ScreenInput
+  },
+  waitMs = 180_000,
+): Promise<{ ok: boolean; error?: string }> {
   const { connect } = await import('node:net')
   return new Promise((resolve) => {
     const socket = connect(helperSocket())
     const timer = setTimeout(() => {
       socket.destroy()
       resolve({ ok: false, error: 'The screen helper did not answer.' })
-    }, 180_000)
+    }, waitMs)
     socket.on('error', () => {
       clearTimeout(timer)
       resolve({ ok: false, error: 'No screen helper is running in this graphical session.' })
