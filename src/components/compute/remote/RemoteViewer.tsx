@@ -42,7 +42,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     y: number;
   } | null>(null);
   const [left, setLeft] = useState(REMOTE_CONSENT_TIMEOUT_MS);
-  const [hostOs, setHostOs] = useState("linux");
+  const [hostOs, setHostOs] = useState<string>();
   const [hostNote, setHostNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hostMachineId, setHostMachineId] = useState(machineId);
@@ -118,7 +118,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         const body = (await res.json().catch(() => ({}))) as {
           error?: string;
           outcome?: RemoteOutcome;
-          session?: { id: string };
+          session?: { id: string; platform?: string | null };
           iceServers?: IceServer[];
         };
         if (closed) {
@@ -134,6 +134,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           return;
         }
         sessionId = body.session.id;
+        setHostOs(body.session.platform ?? undefined);
         if (body.iceServers) iceServers = body.iceServers;
       } else {
         const existing = await fetch(`/api/remote/sessions/${sessionId}`);
@@ -429,7 +430,6 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 setState(
                   (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
                 );
-                setHostOs(navigator.platform);
               }}
               onPointerMove={(e) => {
                 const box = e.currentTarget.getBoundingClientRect();

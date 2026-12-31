@@ -137,6 +137,7 @@ export async function POST(req: NextRequest) {
       id: session.id,
       machineId: session.machineId,
       hostKind: session.hostKind,
+      platform: row?.info?.platform ?? null,
       permission: session.permission,
     },
     iceServers: iceServersForSession(),

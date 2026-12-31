@@ -25,6 +25,8 @@ assert.equal(outcomeFromReason("waiting-host"), null);
 assert.equal(outcomeFromReason("view-only"), null);
 assert.equal(hostOsId("Linux x86_64"), "linux");
 assert.equal(hostOsId("MacIntel"), "mac");
+assert.equal(hostOsId("darwin"), "mac");
+assert.equal(hostOsId(""), null);
 assert.equal(hostOsId("Win32"), "windows");
 assert.equal(captureFixes("G's laptop")[0]?.id, "linux");
 

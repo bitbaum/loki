@@ -29,7 +29,7 @@ export function captureFixes(machineName: string): { id: string; text: string }[
   return [
     {
       id: "linux",
-      text: `Linux with Wayland (KDE Plasma, GNOME): choose Try again. If a sharing prompt appears on ${machineName}, select a screen and choose Share.`,
+      text: `On ${machineName}, unlock the desktop and make sure Loki is running. Try again, then select a screen and choose Share if asked.`,
     },
     {
       id: "mac",
@@ -37,15 +37,15 @@ export function captureFixes(machineName: string): { id: string; text: string }[
     },
     {
       id: "windows",
-      text: `Windows: no permission is needed. Restart Loki Desktop on ${machineName}, then choose Try again.`,
+      text: `On Windows, restart Loki Desktop on ${machineName}, then choose Try again.`,
     },
   ];
 }
 
-export function hostOsId(platform: string): "linux" | "mac" | "windows" {
-  if (/mac/i.test(platform)) return "mac";
+export function hostOsId(platform: string): "linux" | "mac" | "windows" | null {
+  if (/mac|darwin/i.test(platform)) return "mac";
   if (/win/i.test(platform)) return "windows";
-  return "linux";
+  return /linux/i.test(platform) ? "linux" : null;
 }
 
 export function RemoteScreen({
@@ -149,13 +149,8 @@ export function RemoteScreen({
     state === "ended"
   ) {
     const fixes = captureFixes(machineName);
-    const first = hostOsId(
-      hostOs ?? (typeof navigator === "undefined" ? "linux" : navigator.platform),
-    );
-    const ordered = [
-      ...fixes.filter((f) => f.id === first),
-      ...fixes.filter((f) => f.id !== first),
-    ];
+    const first = hostOsId(hostOs ?? "");
+    const fix = fixes.find((entry) => entry.id === first);
     const copy = failureCopy(
       state as RemoteOutcome | "no-picture" | "ice-failed",
       machineName,
@@ -167,19 +162,10 @@ export function RemoteScreen({
         <h1 className="ui-page-title">{copy.title}</h1>
         <p className="text-text-secondary">{copy.body}</p>
         {state === "cannot-capture" && (
-          <div className="flex flex-col gap-2">
-            <p className="text-text-secondary">{ordered[0]?.text}</p>
-            <details>
-              <summary className="min-h-11 cursor-pointer text-text-secondary">
-                Other systems
-              </summary>
-              <ul className="mt-2 flex flex-col gap-2 text-text-secondary">
-                {ordered.slice(1).map((fix) => (
-                  <li key={fix.id}>{fix.text}</li>
-                ))}
-              </ul>
-            </details>
-          </div>
+          <p className="text-text-secondary">
+            {fix?.text ??
+              `Check that ${machineName} is unlocked and Loki is running, then try again.`}
+          </p>
         )}
         <div className="flex flex-wrap gap-2">
           {state !== "ended" && (
@@ -298,7 +284,7 @@ function failureCopy(
   if (state === "cannot-capture")
     return {
       title: `${machineName} couldn’t share its screen`,
-      body: `The request was allowed, but ${machineName} couldn’t record its screen, so there is no picture to show.`,
+      body: `Loki couldn’t get a picture from ${machineName}.`,
       action: "Try again",
     };
   if (state === "connect-timeout")
