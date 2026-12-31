@@ -8,6 +8,8 @@
  *   the USER's actor (their OIDC access token from Login with OrangeCat) and
  *   stores the back-link on user_projects.orangecatProjectId.
  *   Account linking alone never publishes; publish consent is this call.
+ *   Keeping that page true afterwards, and linking one made by hand, is
+ *   orangecat-profile-sync.ts.
  * - promoteMomentToOrangeCat: async + fire-and-forget + idempotent. Consults
  *   PROMOTE_POLICY (src/config/orangecat-publish.ts) and posts onto the OC
  *   publish bus with a stable dedupe id, so retries never double-post.
@@ -27,6 +29,7 @@ import { ECOSYSTEM } from "@/config/ecosystem";
 import { cleanDescription } from "@/lib/project-display";
 import { buildRunMoment, type RunPromoteInput } from "./orangecat-run-moment";
 import { buildOrangeCatProjectPayload } from "./orangecat-project-payload";
+import { lokiProfileSideFor } from "./orangecat-profile-source";
 
 export type { RunPromoteInput } from "./orangecat-run-moment";
 
@@ -75,6 +78,12 @@ export async function publishProjectToOrangeCat(
   const link = await getOrangeCatLink(userId);
   if (!link) return { ok: false, reason: "not_linked" };
 
+  // The page is made with the project's own words: its line and Story, where
+  // it stands and where its source is. A Story that cannot be read this once
+  // still gets the short page rather than none; the next look at the project
+  // shows what the page lacks (orangecat-profile-sync.ts).
+  const side = await lokiProfileSideFor(project).catch(() => null);
+
   try {
     const res = await fetch(`${OC_BASE}/api/v1/projects`, {
       method: "POST",
@@ -83,7 +92,7 @@ export async function publishProjectToOrangeCat(
         Authorization: `Bearer ${link.accessToken}`,
         "Idempotency-Key": `loki_project_${project.id}`,
       },
-      body: JSON.stringify(buildOrangeCatProjectPayload(project)),
+      body: JSON.stringify(buildOrangeCatProjectPayload(project, side)),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {

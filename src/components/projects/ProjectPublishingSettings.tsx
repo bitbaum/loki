@@ -1,6 +1,6 @@
 import type { UserProject } from "@/db/schema/user-projects";
 import { SettingRow, SettingRows } from "@/components/ui/setting-rows";
-import { OrangeCatPublishButton } from "./OrangeCatPublishButton";
+import { OrangeCatProfileRow } from "./OrangeCatProfileRow";
 import { ProjectPublicListingToggle } from "./ProjectPublicListingToggle";
 import { ProjectFeatureToggle } from "./ProjectFeatureToggle";
 import { ProjectClientConsent } from "./ProjectClientConsent";
@@ -75,20 +75,13 @@ export function ProjectPublishingSettings({
         />
       ) : null,
     },
-    {
-      key: "orangecat",
-      title: "OrangeCat",
-      explain: "A public page where people can follow, share and fund it.",
-      control: <OrangeCatPublishButton projectId={projectId} />,
-    },
-    {
-      key: "solon",
-      title: "Solon",
-      explain:
-        "Found it as a venture others govern with you. Signed with your own wallet, so Loki hands you over.",
-      control: <SolonFoundButton projectId={projectId} />,
-    },
   ];
+  const solon = {
+    title: "Solon",
+    explain:
+      "Found it as a venture others govern with you. Signed with your own wallet, so Loki hands you over.",
+    control: <SolonFoundButton projectId={projectId} />,
+  };
   return (
     <section className="ui-project-detail-block" aria-labelledby="project-sharing-title">
       <SectionHeading id="project-sharing-title" title="Sharing and publishing" />
@@ -100,6 +93,12 @@ export function ProjectPublishingSettings({
               {destination.control}
             </SettingRow>
           ))}
+        {/* Its own row: what it says depends on what OrangeCat answers, and a
+            page that differs from the project needs the width under the row. */}
+        <OrangeCatProfileRow projectId={projectId} />
+        <SettingRow title={solon.title} note={solon.explain}>
+          {solon.control}
+        </SettingRow>
       </SettingRows>
     </section>
   );

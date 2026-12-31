@@ -8571,7 +8571,7 @@
   /* Every action in a setting row is ONE shape, whichever control drew it —
      ghost, secondary, icon or text link side by side at three sizes was the
      page the owner called "ugly" (2026-10-19). Direct children, and one
-     wrapper deep (LiveUrlField, OrangeCatPublishButton, ProjectSharePanel),
+     wrapper deep (LiveUrlField, OrangeCatProfileRow, ProjectSharePanel),
      so a dialog a control opens keeps its own buttons. */
   :is(.ui-setting-actions, .ui-setting-actions > span, .ui-setting-actions > div)
     > :is(.ui-btn-ghost, .ui-btn-secondary, .ui-btn-icon, .ui-btn-text-cancel) {
@@ -8579,6 +8579,32 @@
   }
   .ui-setting-actions > span {
     @apply inline-flex flex-wrap items-center gap-2;
+  }
+  /* A setting that needs the whole width under its row (SettingRow `below`):
+     a form it opens, or two texts to compare. */
+  .ui-setting-row-stack {
+    @apply flex flex-col;
+  }
+  .ui-setting-row-below {
+    @apply flex flex-col gap-3 pb-4;
+  }
+  /* Two versions of one field, side by side: what a page says now and what it
+     would say. Stacked on a phone, where two columns of prose cannot be read.
+     Each side keeps its own line breaks, because a description is paragraphs. */
+  .ui-compare {
+    @apply flex flex-col gap-4;
+  }
+  .ui-compare-field {
+    @apply flex flex-col gap-2;
+  }
+  .ui-compare-sides {
+    @apply grid gap-2 sm:grid-cols-2;
+  }
+  .ui-compare-side {
+    @apply min-w-0 rounded-xl border border-border-subtle bg-surface-base px-3 py-2;
+  }
+  .ui-compare-text {
+    @apply mt-1 text-sm leading-relaxed break-words whitespace-pre-line text-text-primary;
   }
   .ui-project-current-work {
     @apply flex flex-col gap-4;

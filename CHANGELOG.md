@@ -6,6 +6,18 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-31 — Your OrangeCat page stays true
+
+- **Link the page you already have, and Loki keeps it current.** {#orangecat-page-linked-and-current}
+  A project's Share tab has one row for OrangeCat. Paste the address of a page
+  you made there and Loki links it, after checking that it is public and yours,
+  and the public map shows it. Each time you open the project, Loki compares
+  the page with what the project says here: its line and Story, where it
+  stands, its website and its source. Where the page says something else you
+  see both versions next to each other, tick what OrangeCat should take, and
+  press one button. Nothing is sent without that. A page Loki makes for you now
+  starts with the Story and the source, not one sentence.
+
 ## 2026-12-28 — Your AI plans and balances
 
 - **Compute knows what you have at each AI company.** {#ai-plans-and-balances}
