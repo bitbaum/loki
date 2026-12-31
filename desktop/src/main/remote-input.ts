@@ -525,7 +525,7 @@ export function applyRemoteInput(input: RemoteInput): Promise<void> {
   return next
 }
 
-export async function releaseRemoteInput(): Promise<void> {
+export async function releaseHeldInput(): Promise<void> {
   dropRemoteInput()
   for (const key of [...heldKeys]) {
     await applyOne({ kind: 'key', key, down: false }).catch(() => {})
@@ -537,6 +537,12 @@ export async function releaseRemoteInput(): Promise<void> {
   }
   heldKeys.clear()
   heldButtons.clear()
+}
+
+export async function releaseRemoteInput(): Promise<void> {
+  const closing = portal
+  await releaseHeldInput()
+  if (portal !== closing) return
   if (portal) {
     sendPortal({ kind: 'quit' })
     portal.kill()

@@ -386,6 +386,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       machineName={machineName}
       lastSeen={lastSeen}
       countdownMs={left}
+      machineId={given ? undefined : machineId}
       hostOs={hostOs}
       hostNote={hostNote}
       controlNote={controlNote}

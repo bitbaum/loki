@@ -69,7 +69,7 @@ export function useTerminalAttachment(
   const front = useHomeFront(channel, homeWanted, tabs, userSelection, machineId);
   const { home, homeTab, homePending } = front;
   const selected = userSelection ?? resolvedInitialTab ?? homeTab;
-  const plainShell = usePlainShell(channel, tabs, setUserSelection);
+  const plainShell = usePlainShell(channel, tabs, setUserSelection, machineId);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
   // else is running — see resolveTabAttachment for the incident this encodes.
   // Use resolvedInitialTab (already mapped from project to tab) for all matching.

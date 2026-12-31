@@ -2,6 +2,7 @@
 // Electron is imported lazily: the headless cloud builder loads the poller
 // under plain Node and must not pull Electron in.
 
+import { escapeHtml } from './remote-consent'
 import { join } from 'node:path'
 import {
   parseRemoteInput,
@@ -16,6 +17,7 @@ import {
   dropRemoteInput,
   prepareRemoteControl,
   releaseRemoteInput,
+  releaseHeldInput,
 } from './remote-input'
 import { listenHostSignals, postHostBeat, watchHostDeadline } from './remote-host-link'
 import { createLockMonitor, readLinuxLockState, type LockState } from './remote-lock'
@@ -136,23 +138,43 @@ function preloadFile(name: string): string {
 }
 
 export function sessionBannerHtml(line: string, detail: string, controlling: boolean): string {
-  return `<!doctype html><html><body style="margin:0;font:14px sans-serif;background:#1a1a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;height:100vh;box-sizing:border-box;${controlling ? 'outline:3px solid #f4f4f4' : ''}">
-    <span><strong>${line}</strong><br>${detail}</span>
-    <button id="stop" style="min-height:44px;padding:0 16px">Stop</button>
-    <script>document.getElementById('stop').onclick=()=>{ window.lokiBanner.stop() }</script>
+  return `<!doctype html><html><head><style>
+    * {box-sizing:border-box}
+    body {margin:0;font:14px/1.4 system-ui;background:#202124;color:white;display:flex;align-items:center;gap:10px;padding:12px 16px;height:100vh;-webkit-app-region:drag}
+    section {flex:1;min-width:0;overflow-wrap:anywhere}
+    strong {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    span {color:#ccc}
+    button {-webkit-app-region:no-drag;cursor:pointer;min-height:44px;border:0;border-radius:24px;padding:0 16px;font:inherit}
+    #stop {background:#ffb4ae;color:#450400}
+  </style></head><body>
+    <section><strong>${escapeHtml(line)}</strong><span>${escapeHtml(detail)}</span></section>
+    ${controlling ? '<button id="view">View only</button>' : ''}
+    <button id="stop">Stop</button>
+    <script>
+      document.getElementById('stop').onclick=()=>window.lokiBanner.stop()
+      const view = document.getElementById('view')
+      if (view) view.onclick=async()=>{
+        if (await window.lokiBanner.viewOnly()) {
+          document.querySelector('strong').textContent='Screen sharing continues'
+          document.querySelector('span').textContent='View only · You control this computer'
+          view.remove()
+        }
+      }
+    </script>
   </body></html>`
 }
 
 async function showSessionBanner(
   stop: () => void,
+  revoke: () => boolean,
   input: { requester: string; controlling: boolean; away: boolean },
   signal: AbortSignal,
 ) {
   const { BrowserWindow, ipcMain } = await loadElectron()
   if (signal.aborted) return
   const banner = new BrowserWindow({
-    width: 360,
-    height: 88,
+    width: input.controlling ? 540 : 420,
+    height: 100,
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
@@ -172,12 +194,20 @@ async function showSessionBanner(
   const detail = input.away
     ? 'View only · allowed because viewing while away is on'
     : controlling
-      ? 'Keyboard and mouse'
+      ? 'You can both click and type'
       : 'View only'
   const html = sessionBannerHtml(line, detail, controlling)
-  ipcMain.on('remote-banner-stop', stop)
+  const onStop = (event: Electron.IpcMainEvent) => {
+    if (event.sender === banner.webContents && !signal.aborted) stop()
+  }
+  if (controlling) ipcMain.handle('remote-banner-view-only', (event) =>
+    event.sender === banner.webContents && !signal.aborted && revoke())
+  ipcMain.on('remote-banner-stop', onStop)
+  banner.on('closed', () => { if (!signal.aborted) stop() })
+  banner.webContents.on('render-process-gone', () => { if (!signal.aborted) stop() })
   signal.addEventListener('abort', () => {
-    ipcMain.removeListener('remote-banner-stop', stop)
+    ipcMain.removeListener('remote-banner-stop', onStop)
+    if (controlling) ipcMain.removeHandler('remote-banner-view-only')
     if (!banner.isDestroyed()) banner.close()
   }, { once: true })
   await banner.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch((error: unknown) => {
@@ -442,7 +472,7 @@ export async function startRemoteHost(
   const onSignal = (_e: unknown, signal: unknown) => {
     const parsed = parseRemoteSignal(signal)
     if (!parsed.ok) return
-    if (parsed.signal.type === 'host-ready' && permission !== 'control') {
+    if (parsed.signal.type === 'host-ready' && (!host?.sessionControl || host.events !== ac)) {
       parsed.signal.control = false
     }
     if (parsed.signal.type !== 'ice') console.info('[remote]', sessionId, parsed.signal.type)
@@ -520,7 +550,16 @@ export async function startRemoteHost(
         return { ok: false, error: 'cannot-capture' }
       }
     }
-    await showSessionBanner(onStop, {
+    const revoke = () => {
+      if (host?.events !== ac || !host.sessionControl) return false
+      host.sessionControl = false
+      host.permission = 'view'
+      void releaseHeldInput()
+      console.info('[remote]', sessionId, 'host revoked control')
+      void postSignal(base, token, sessionId, { type: 'host-ready', permission: 'view', control: false })
+      return true
+    }
+    await showSessionBanner(onStop, revoke, {
       requester,
       controlling: sessionControl,
       away: awayView && !sessionControl,

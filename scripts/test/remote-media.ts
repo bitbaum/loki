@@ -133,7 +133,10 @@ async function main() {
               if (send) send(signal);
               else queue.push(signal);
             }
-            return Response.json({ session: { id: "test", platform: "darwin" }, iceServers: [] });
+            return Response.json({
+              session: { id: "test", platform: stall ? "darwin" : "linux" },
+              iceServers: [],
+            });
           },
         });
       }, stall);

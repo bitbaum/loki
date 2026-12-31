@@ -31,8 +31,12 @@ export function usePlainShell(
   channel: BuilderChannel,
   tabs: readonly string[],
   onOpened: (tab: string) => void,
+  machineId?: string | null,
 ) {
-  const { data, refetch } = useFetch<ShellStatus>(`/api/shell/status?channel=${channel}`, {
+  const target = channel === "local" ? machineId : null;
+  const query = new URLSearchParams({ channel });
+  if (target) query.set("machine", target);
+  const { data, refetch } = useFetch<ShellStatus>(`/api/shell/status?${query}`, {
     intervalMs: 20_000,
   });
   // A stable "ask the server again", for transports that outlive a render.
@@ -62,7 +66,10 @@ export function usePlainShell(
     setError(null);
     setNotice(null);
     try {
-      const res = await postJson("/api/shell/open", { channel });
+      const res = await postJson("/api/shell/open", {
+        channel,
+        ...(target ? { machineId: target } : {}),
+      });
       const body = (await res.json().catch(() => ({}))) as { tab?: string; error?: string };
       if (!res.ok || !body.tab) {
         setError(body.error ?? "The shell did not open. Try again.");
@@ -75,7 +82,7 @@ export function usePlainShell(
     } finally {
       setStarting(false);
     }
-  }, [channel, refetch]);
+  }, [channel, target, refetch]);
 
   // The queued shell appears in the builder's tab list within a few seconds;
   // select it the moment it does.

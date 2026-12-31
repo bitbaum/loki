@@ -12,6 +12,8 @@ import type { LockState } from "../../desktop/src/main/remote-lock";
 
 const home = mkdtempSync(join(tmpdir(), "loki-remote-host-"));
 process.env.HOME = home;
+// The fake display must never open a real desktop portal on a contributor's session.
+delete process.env.WAYLAND_DISPLAY;
 mkdirSync(join(home, ".loki"), { recursive: true });
 const machine = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 writeFileSync(join(home, ".loki", "machine-id"), `${machine}\n`);
@@ -28,11 +30,13 @@ const check = async (name: string, fn: () => Promise<void> | void) => {
 };
 
 function fakeElectron() {
-  const windows: Array<{ closed: boolean }> = [];
-  class BrowserWindow {
+  const windows: Array<{ closed: boolean; webContents: EventEmitter }> = [];
+  const handlers = new Map<string, (event: { sender: unknown }) => boolean>();
+  class BrowserWindow extends EventEmitter {
     closed = false;
-    webContents = { send() {} };
+    webContents = Object.assign(new EventEmitter(), { send() {} });
     constructor() {
+      super();
       windows.push(this);
     }
     isDestroyed() {
@@ -46,6 +50,7 @@ function fakeElectron() {
   }
   return {
     windows,
+    handlers,
     electron: {
       app: { isPackaged: false },
       powerMonitor: new EventEmitter(),
@@ -64,13 +69,17 @@ function fakeElectron() {
       screen: {
         getPrimaryDisplay: () => ({ size: { width: 1280, height: 800 } }),
       },
-      ipcMain: new EventEmitter(),
+      ipcMain: Object.assign(new EventEmitter(), {
+        handle: handlers.set.bind(handlers),
+        removeHandler: handlers.delete.bind(handlers),
+      }),
     },
   };
 }
 
 async function main() {
   const sessionId = "11111111-1111-4111-8111-111111111111";
+  let permission = "view";
   let beats = 0;
   let stops = 0;
   let allowViewAway = false;
@@ -84,7 +93,7 @@ async function main() {
         JSON.stringify({
           session: {
             machineId: machine,
-            permission: "view",
+            permission,
             stopped: false,
             allowViewAway: allowViewAway && (!revokeOnRecheck || ++grantChecks === 1),
             createdAt: Date.now(),
@@ -177,6 +186,30 @@ async function main() {
     });
   }
   if (process.platform === "linux") {
+    await check("only the live host banner can revoke input while viewing continues", async () => {
+      const path = process.env.PATH;
+      writeFileSync(join(home, "xdotool"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+      process.env.PATH = home + ":" + path;
+      permission = "control";
+      try {
+        assert.equal((await host.startRemoteHost(base, "ck_test", sessionId, "control")).ok, true);
+        const revoke = fake.handlers.get("remote-banner-view-only")!;
+        const sender = fake.windows.at(-1)!.webContents;
+        assert.equal(revoke({ sender: {} }), false);
+        assert.equal(revoke({ sender }), true);
+        assert.equal(revoke({ sender }), false);
+        assert.equal(host.remoteHostActive(), true);
+        fake.electron.ipcMain.emit("remote-banner-stop", { sender: {} });
+        assert.equal(host.remoteHostActive(), true);
+        fake.electron.ipcMain.emit("remote-banner-stop", { sender });
+        assert.equal(host.remoteHostActive(), false);
+        assert.equal(fake.handlers.size, 0);
+      } finally {
+        permission = "view";
+        process.env.PATH = path;
+        host.stopRemoteHost(sessionId);
+      }
+    });
     await check(
       "an unknown lock state requires local approval even with viewing while away on",
       async () => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { terminalHref } from "@/lib/machines/machine-href";
 import { Segmented } from "@/components/ui/segmented";
 import {
   formatCountdown,
@@ -51,6 +52,7 @@ export function hostOsId(platform: string): "linux" | "mac" | "windows" | null {
 export function RemoteScreen({
   state,
   machineName,
+  machineId,
   lastSeen,
   countdownMs,
   hostOs,
@@ -65,6 +67,7 @@ export function RemoteScreen({
 }: {
   state: RemoteScreenState;
   machineName: string;
+  machineId?: string;
   lastSeen?: string | null;
   countdownMs?: number;
   hostOs?: string;
@@ -173,6 +176,16 @@ export function RemoteScreen({
               {copy.action}
             </button>
           )}
+          {machineId &&
+            ["cannot-capture", "no-picture", "connect-timeout", "ice-failed"].includes(state) && (
+              <Link
+                href={terminalHref(machineId)}
+                className="ui-btn-secondary min-h-11"
+                prefetch={false}
+              >
+                Open terminal on {machineName}
+              </Link>
+            )}
           <Link href="/compute" className="ui-btn-secondary min-h-11">
             Back to Compute
           </Link>
@@ -182,6 +195,8 @@ export function RemoteScreen({
   }
 
   const controlling = state === "control";
+  const system = hostOsId(hostOs ?? "");
+  const viewOnlyHost = system === "mac" || system === "windows";
   const away = state === "away";
   return (
     <main className="ui-remote-stage ui-remote-screen flex flex-col">
@@ -224,7 +239,11 @@ export function RemoteScreen({
           onChange={(id) => onMode?.(id === "control" ? "control" : "view")}
           options={[
             { id: "view", label: "View only", disabled: away },
-            { id: "control", label: "Control", disabled: away || selfView || !onMode },
+            {
+              id: "control",
+              label: "Control",
+              disabled: away || selfView || !onMode || viewOnlyHost,
+            },
           ]}
         />
         {!onMode && !controlling && !selfView && !away && (
@@ -235,7 +254,13 @@ export function RemoteScreen({
             {controlNote}
           </p>
         )}
-        {onMode && !controlNote && !selfView && !away && !controlling && (
+        {onMode && viewOnlyHost && !selfView && !controlling && (
+          <p className="text-text-secondary">
+            Loki Desktop supports viewing on {system === "mac" ? "macOS" : "Windows"}. Keyboard and
+            mouse control is currently available on Linux only.
+          </p>
+        )}
+        {onMode && !viewOnlyHost && !controlNote && !selfView && !away && !controlling && (
           <p className="text-text-secondary">
             Choose Control to request keyboard and mouse access. {machineName} must allow it
             separately.
