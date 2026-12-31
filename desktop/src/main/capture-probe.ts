@@ -81,12 +81,49 @@ function ask(): Promise<CaptureReadiness | null> {
   })
 }
 
-/** Ask the helper now. Resolves to the newest answer, or null when there is none yet. */
-export function refreshCaptureReadiness(): Promise<CaptureReadiness | null> {
+const listeners = new Set<() => void>()
+
+/**
+ * Told when an answer differs from the one before: a part installed a moment
+ * ago, or a desktop that had not answered the first time. This computer's
+ * report then goes out at once. It used to carry the old answer until its
+ * own turn came, five to ten minutes later, and Loki refused every try to
+ * see the screen meanwhile.
+ */
+export function onCaptureReadinessChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Pure: whether Loki or a person would read the two answers differently. */
+export function readinessDiffers(before: CaptureReadiness | null, after: CaptureReadiness): boolean {
+  if (!before) return true
+  return (
+    before.ok !== after.ok ||
+    before.path !== after.path ||
+    before.screencast !== after.screencast ||
+    before.remote !== after.remote ||
+    [...before.missing].sort().join() !== [...after.missing].sort().join()
+  )
+}
+
+/**
+ * Ask the helper now. Resolves to the newest answer, or null when there is
+ * none yet. `askNow` is the helper itself; a test passes a stand-in.
+ */
+export function refreshCaptureReadiness(
+  askNow: () => Promise<CaptureReadiness | null> = ask,
+): Promise<CaptureReadiness | null> {
   if (running) return running
-  const attempt = ask().then((result) => {
+  const attempt = askNow().then((result) => {
     // No answer is not a no: keep what was known.
-    if (result) last = result
+    if (result) {
+      const differs = readinessDiffers(last, result)
+      last = result
+      if (differs) for (const listener of listeners) listener()
+    }
     if (running === attempt) running = null
     return last
   })
