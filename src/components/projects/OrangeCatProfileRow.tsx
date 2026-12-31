@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Cat } from "lucide-react";
 import { SettingRow } from "@/components/ui/setting-rows";
 import type {
@@ -11,6 +12,18 @@ import type {
 } from "@/lib/integrations/orangecat-profile";
 
 type Busy = "publish" | "takedown" | "link" | "unlink" | "send" | "keep" | null;
+
+/** Where the page stands now. False: no row of the viewer's own (a read-only project). */
+async function readState(base: string): Promise<OrangeCatProfileState | false> {
+  try {
+    const res = await fetch(`${base}/orangecat-profile`);
+    if (!res.ok) return false;
+    const json = (await res.json()) as { state?: OrangeCatProfileState };
+    return json.state ?? false;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The project's page on OrangeCat: make one, link the one that is already
@@ -37,6 +50,7 @@ type Busy = "publish" | "takedown" | "link" | "unlink" | "send" | "keep" | null;
  * than no switch.
  */
 export function OrangeCatProfileRow({ projectId }: { projectId: string }) {
+  const router = useRouter();
   // null = still asking; false = no row of the viewer's own (read-only project).
   const [state, setState] = useState<OrangeCatProfileState | null | false>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -50,23 +64,19 @@ export function OrangeCatProfileRow({ projectId }: { projectId: string }) {
 
   const base = `/api/user-projects/${projectId}`;
 
-  const look = useCallback(async () => {
-    try {
-      const res = await fetch(`${base}/orangecat-profile`);
-      if (!res.ok) {
-        setState(false);
-        return;
-      }
-      const json = (await res.json()) as { state?: OrangeCatProfileState };
-      setState(json.state ?? false);
-    } catch {
-      setState(false);
-    }
+  // Opening the project is the moment Loki looks.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const next = await readState(base);
+      if (!cancelled) setState(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [base]);
 
-  useEffect(() => {
-    void look();
-  }, [look]);
+  const look = async () => setState(await readState(base));
 
   /** One request, one busy word, the answer's own error shown as it is. */
   async function ask(
@@ -295,10 +305,9 @@ export function OrangeCatProfileRow({ projectId }: { projectId: string }) {
       ) : (
         <button
           type="button"
-          onClick={() => {
-            window.location.href =
-              "/sign-in?callbackUrl=" + encodeURIComponent(window.location.pathname);
-          }}
+          onClick={() =>
+            router.push("/sign-in?callbackUrl=" + encodeURIComponent(window.location.pathname))
+          }
           className="ui-btn-ghost"
           title="Sign in with OrangeCat, so Loki can publish a page as you or check that a page is yours."
         >
