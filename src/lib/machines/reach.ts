@@ -93,6 +93,20 @@ function controlPart(input: ReachInput, screen: ReachPart): ReachPart | null {
   );
 }
 
+/**
+ * The rows in one line, for a list an AI tool reads. A row's note goes with
+ * it: whoever reads only this line still learns that a question waits at that
+ * computer, or what to do first.
+ */
+export function reachLine(parts: readonly ReachPart[]): string {
+  return parts
+    .map((p) => {
+      const said = `${p.label} ${p.word}`.toLowerCase();
+      return p.note ? `${said} (${p.note})` : said;
+    })
+    .join("; ");
+}
+
 /** The rows for a computer that is on; null for one that is off. */
 export function machineReach(input: ReachInput): ReachPart[] | null {
   if (!input.online) return null;

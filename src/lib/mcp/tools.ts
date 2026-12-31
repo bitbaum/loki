@@ -31,6 +31,7 @@ import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { isQueuedForLokiCode } from "@/lib/execution-status";
+import { reachLine } from "@/lib/machines/reach";
 import { mayPeekTab } from "@/lib/peek-access";
 import { plainSessionText } from "@/lib/session-screen";
 import { isShellTab } from "@/lib/shell-session";
@@ -883,7 +884,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
   loki_machines: define({
     title: "Your computers and servers",
     description:
-      "List every computer and always-on server on the owner's account (laptops, Tlonix computers, Hetzner servers, Loki Cloud): whether each is online or offline, CPU/memory/disk/GPU readings, ready or exhausted AI tools, active Zellij sessions, open agent sessions, terminal links, and proactive recommendations to move work when a device is running low on capacity.",
+      "List every computer and always-on server on the owner's account (laptops, Tlonix computers, Hetzner servers, Loki Cloud): whether each is online or offline, CPU/memory/disk/GPU readings, ready or exhausted AI tools, active Zellij sessions, open agent sessions, terminal links, and proactive recommendations to move work when a device is running low on capacity. For a computer that is on it also says what can be done with it from another device: its terminal, its screen, its keyboard and mouse, each ready, not ready with what to do first, not possible, or not reported.",
     input: z.object({}),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async run(_args, { userId, services }) {
@@ -911,6 +912,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
           disk,
           ready.length ? `AI ready: ${ready.join(", ")}` : null,
           d.zellijSessions.length ? `Zellij: ${d.zellijSessions.join(", ")}` : null,
+          d.reach?.length ? `from another device: ${reachLine(d.reach)}` : null,
           d.offload ? `LOW CAPACITY → ${d.offload.summary}` : null,
         ].filter(Boolean);
         return `- ${d.name}: ${parts.join(" · ")}`;

@@ -173,6 +173,13 @@ with its heartbeat, and its page shows one row per part.
   computer when it is used: it asks there first, or it does not ask while the
   computer is unlocked, or Loki does not ask and the desktop asks once more.
 - A computer that reports while nothing sent to it arrives has no ready row.
+- An AI tool reads the same rows. The list of computers
+  (`src/lib/machines/fleet-snapshot.ts`, the tool `loki_machines`) carries them
+  for each computer that is on, and the line the tool prints says each row
+  with its note (`reachLine`). So an agent knows before it asks that a
+  question waits at that computer, or what is missing there. The list's own
+  word for on is used: it also counts a computer whose live link is up while
+  a report is late, which the page shows as off.
 - The checks are in `scripts/test/machine-reach.ts`.
 
 ## Legacy screen path

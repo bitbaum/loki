@@ -6,7 +6,12 @@
  * Run: npx tsx scripts/test/machine-reach.ts
  */
 import assert from "node:assert/strict";
-import { machineReach, type ReachInput, type ReachPart } from "../../src/lib/machines/reach";
+import {
+  machineReach,
+  reachLine,
+  type ReachInput,
+  type ReachPart,
+} from "../../src/lib/machines/reach";
 import { sanitizeMachineInfo } from "../../src/lib/machine-info";
 import { sanitizeScreenCapability, type ScreenCapability } from "../../src/lib/screen-report";
 import { parseProbe } from "../../desktop/src/main/capture-probe";
@@ -173,6 +178,25 @@ check("reporting but not connected: no part is called ready", () => {
   assert.equal(row(mac, "control").state, "no");
 });
 
+check("a list of computers says the same rows in one line, each with its note", () => {
+  assert.equal(
+    reachLine(machineReach(on()) ?? []),
+    "terminal ready; its screen ready (It asks at that computer first.); " +
+      "its keyboard and mouse ready (It asks at that computer first.)",
+  );
+  assert.equal(
+    reachLine(
+      machineReach(on({ screen: { graphical: true, portal: true, canShareScreen: true } })) ?? [],
+    ),
+    "terminal ready; its screen ready (It asks at that computer first.); " +
+      "its keyboard and mouse not reported (That computer has not said yet whether they work.)",
+  );
+  // Reporting, and nothing sent to it arrives: the line says so, and no part says ready.
+  const waiting = reachLine(machineReach(on({ takesWork: false })) ?? []);
+  assert.match(waiting, /^terminal not ready \(This computer is reporting/);
+  for (const said of waiting.split("; ")) assert.match(said, /not ready/);
+});
+
 check("the report keeps what the computer said, in fixed words, and nothing else", () => {
   assert.deepEqual(
     sanitizeScreenCapability({
@@ -304,4 +328,42 @@ check("only whether the desktop keeps the yes is reported, never the permission"
   assert.deepEqual(standingReport({}, "darwin", read), {});
 });
 
-console.log(`machine-reach: ${n} checks passed`);
+/** What an AI tool reads when it asks for the list of computers. */
+async function listForAgents() {
+  process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
+  const { MCP_TOOLS } = await import("../../src/lib/mcp/tools");
+  const device = {
+    name: "Dell-1",
+    kind: "laptop",
+    online: true,
+    memFreeGb: null,
+    memTotalGb: null,
+    diskFreeGb: null,
+    diskTotalGb: null,
+    tools: [],
+    zellijSessions: [],
+    offload: null,
+    reach: machineReach(on()),
+  };
+  const off = { ...device, name: "Dell-2", online: false, reach: null };
+  const answer = await MCP_TOOLS.loki_machines.run({}, {
+    userId: "u-1",
+    services: { machines: async () => [device, off] },
+  } as never);
+  const text = (answer.content[0] as { text: string }).text;
+  assert.match(
+    text,
+    /^- Dell-1: online · laptop · from another device: terminal ready; its screen ready \(It asks at that computer first\.\); its keyboard and mouse ready/m,
+  );
+  // One that is off says nothing about what could be done with it.
+  assert.match(text, /^- Dell-2: offline · laptop$/m);
+  n++;
+  console.log("  ✓ an AI tool that lists the computers reads the same rows, with their notes");
+}
+
+listForAgents()
+  .then(() => console.log(`machine-reach: ${n} checks passed`))
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
