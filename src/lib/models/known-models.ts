@@ -1,15 +1,13 @@
 /**
  * What a model id means, from the catalogue of what the labs have out now
- * (lib/models/store-catalog), so a new model is named, marked new and priced
- * without a change to the code. Pure.
+ * (lib/models/store-catalog), so a new model is named and marked new without
+ * a change to the code. Pure. What a run cost is not read from here: that is
+ * the shared package's price list (lib/usage/run-cost.ts).
  */
 import { modelLabel } from "@/lib/claude-transcript";
 import type { StoreModel } from "@/lib/models/store-catalog";
 
-type Known = Pick<
-  StoreModel,
-  "id" | "model" | "name" | "lab" | "released" | "isNew" | "inPerM" | "outPerM"
->;
+type Known = Pick<StoreModel, "id" | "model" | "name" | "lab" | "released" | "isNew">;
 
 const FAMILIES = /^(?:opus|sonnet|haiku|fable)$/i;
 /** A priced twin or a preview of a model, not a model of its own. */
@@ -94,17 +92,6 @@ export function newModelsLine(
     .slice(0, SHOWN)
     .map((m) => `${m.name} (${day(m.released!)})`)
     .join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
-}
-
-/** List price per million tokens, as published now; null when none is. */
-export function catalogRate(
-  id: string,
-  models: readonly Known[],
-): { inUsd: number; outUsd: number } | null {
-  const m = catalogModel(id, models);
-  return m && m.inPerM !== null && m.outPerM !== null
-    ? { inUsd: m.inPerM, outUsd: m.outPerM }
-    : null;
 }
 
 /**

@@ -6,6 +6,29 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-31 — What a run cost, from today's prices
+
+- **A run's cost is worked out from the prices the vendors publish now.** {#one-price-list}
+  Loki records what each agent run would have cost at the vendor's list
+  prices. It worked that out from a short table of its own that nobody kept
+  current, and most figures were too high: a run on Claude Sonnet 5.5 or 5.6
+  was counted at $3 and $15 per million tokens where the vendor says $2 and
+  $10, a run on Opus 5.5 or 5.6 at $5 and $25 where it says $4 and $20, and
+  every token read from the prompt cache, which is most of what an agent
+  uses, at two to four times its price. From this change on a run is priced
+  from the one list all our products share, read from each vendor's own page
+  and checked every day for its age, with the cache at its own price. A run on
+  Fable 5.2 or Haiku 5.5, which the old table did not know, has a cost.
+- **A model without a price says so.**
+  When the list has no price for a model, the run keeps its tokens and its
+  cost stays open. It is not guessed from a model with a similar name, and it
+  is not shown as zero. Until now a newer model was priced as the older one
+  its name began with.
+- **Runs already recorded keep the figure they were given.**
+  Nothing in the past was recalculated. What tonight's Autopilot is expected
+  to cost is an average of your last runs, so it comes down as new runs
+  replace the old ones.
+
 ## 2026-12-31 — Your OrangeCat page stays true
 
 - **Link the page you already have, and Loki keeps it current.** {#orangecat-page-linked-and-current}

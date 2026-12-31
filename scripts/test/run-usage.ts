@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { claudeProjectSlug, collectClaudeUsage } from "../../src/lib/usage/claude-transcript-usage";
-import { priceUsage, rateForModel } from "../../src/config/model-pricing";
+import { priceUsage } from "../../src/lib/usage/run-cost";
 
 // --- claudeProjectSlug: dots AND slashes become dashes (worktree paths!) ---
 assert.equal(claudeProjectSlug("/home/g/dev/app"), "-home-g-dev-app");
@@ -80,22 +80,39 @@ assert.equal(Object.keys(usage.models).length, 2);
 // Missing project dir → null (non-Claude agent), not a throw.
 assert.equal(collectClaudeUsage("/nowhere/at/all", T0, T0 + 1000, home), null);
 
-// --- pricing ---
-assert.ok(rateForModel("claude-opus-5-20260501"), "opus 5 must be priced");
-assert.equal(rateForModel("totally-unknown"), null);
+// --- pricing: the shared package's list, asked by the id the transcript has ---
+// The expected figures are worked out here from what the vendor's page said on
+// 2026-12-31, so this fails when the package's answer is not that. They are
+// the dollars of a run, not a price per million: Loki types none of those.
+const near = (got: number | null, want: number) =>
+  assert.ok(got !== null && Math.abs(got - want) < 1e-9, `got ${got}, want ${want}`);
 
 const priced = priceUsage(usage.models);
-// opus-5: 1000 in @$5/M + 500 out @$25/M + 200k cacheRead @$0.5/M + 4k cacheWrite @$6.25/M
-const expected = (1000 / 1e6) * 5 + (500 / 1e6) * 25 + (200_000 / 1e6) * 0.5 + (4000 / 1e6) * 6.25;
-assert.ok(
-  priced.costUsd !== null && Math.abs(priced.costUsd - Math.round(expected * 1e4) / 1e4) < 1e-9,
-);
+// Opus 5, dated: 1,000 in, 500 out, 200,000 read from the cache, 4,000 written.
+near(priced.costUsd, 0.1425);
 assert.deepEqual(priced.unpricedModels, ["future-model-x"]);
 
+// The same tokens on the models Loki's own table had wrong until 2026-12-31.
+const run = { input: 1000, output: 500, cacheRead: 200_000, cacheWrite: 4000 };
+// Opus 5.6 was priced as Opus 5 ($0.1425): the page makes it $0.074.
+near(priceUsage({ "claude-opus-5-6-20261201": run }).costUsd, 0.074);
+// Sonnet 5.6 was priced at $3 and $15 ($0.0855): the page makes it $0.037.
+near(priceUsage({ "claude-sonnet-5-6": run }).costUsd, 0.037);
+// Fable 5.2 had no price in the table; with the window size a tool adds.
+near(priceUsage({ "claude-fable-5-2[1m]": run }).costUsd, 0.108);
+// Two models add up, and a newer one is not priced as its neighbour.
+const mixed = priceUsage({ "claude-opus-5-6": run, "claude-opus-5-7": run });
+near(mixed.costUsd, 0.074);
+assert.deepEqual(mixed.unpricedModels, ["claude-opus-5-7"]);
+
 // Nothing priced at all → null cost, not $0 (an honest "don't know").
-assert.equal(
-  priceUsage({ mystery: { input: 10, output: 10, cacheRead: 0, cacheWrite: 0 } }).costUsd,
-  null,
+const mystery = priceUsage({ mystery: { input: 10, output: 10, cacheRead: 0, cacheWrite: 0 } });
+assert.equal(mystery.costUsd, null);
+assert.deepEqual(mystery.unpricedModels, ["mystery"]);
+// A line without tokens names nobody.
+assert.deepEqual(
+  priceUsage({ unknown: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }).unpricedModels,
+  [],
 );
 
 fs.rmSync(home, { recursive: true, force: true });
