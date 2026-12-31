@@ -1,8 +1,8 @@
 # Remote view and control of a machine
 
 created_date: 2026-12-29
-last_modified_date: 2026-12-30
-last_modified_summary: A missing canShareScreen is inferred for Loki Desktop 0.8.109 or newer with a graphical session, so a machine that can host today keeps View.
+last_modified_date: 2026-12-31
+last_modified_summary: Document session cleanup, bounded signaling and the single-process deployment requirement.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -207,3 +207,21 @@ previous `HOME`, stops the throwaway Postgres, removes the throwaway home
 only when its name starts with `/tmp/loki-remote-home.`, and removes
 `/tmp/fc-cmd-*` files created by the test. The real home, the system
 Postgres, the installed Loki Desktop, and any production token stay unchanged.
+
+## Session capacity and deployment boundary
+
+One server process must own all remote session routes, including machine
+revocation. The session map and signaling event emitter are process-local.
+A second worker cannot see the first worker's sessions. Browser cookie
+affinity alone cannot route the independent desktop host to the same worker.
+Restarting the process ends active sessions. Before enabling multiple workers,
+share session ownership, expiry, revocation and ordered signaling across them.
+Verify with the viewer and host on different workers and stop the session from
+a third worker.
+
+A heartbeat or signal checks the addressed session immediately. A five-second
+sweep also expires abandoned sessions when no new requests arrive. Stop drops
+queued negotiation data and leaves only a hangup for each peer. A canceled
+response, disconnected request, hangup or full response queue releases the
+stream listener and timer. The queue admits 96 events including the initial
+ready message and up to 80 pending signals.
