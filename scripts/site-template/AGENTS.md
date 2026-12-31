@@ -19,7 +19,8 @@ into this file.
 - **The experience belongs to the package.** Anywhere a person types words
   there is a microphone (`@bitbaum/chatkit`: `Composer`, `DictationField`);
   articles are `@bitbaum/writingkit/react`, comments are chatkit's
-  `CommentThread`, header, menu, tab bar and footer are `@bitbaum/sitekit`.
+  `CommentThread`, header, menu, tab bar and footer are `@bitbaum/sitekit`,
+  every walkthrough or tour is `@bitbaum/sitekit/guide`.
   Apps own brand, words and backend, not the behaviour or the layout. If a
   component cannot do what the product needs, extend the package in the same
   session (fleet `AGENTS.md`, "The experience belongs to the package").
