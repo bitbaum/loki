@@ -346,11 +346,14 @@ export function droppedMark(
 
 const NOW_MARK = /^[ \t]*[-*][ \t]+Now:[ \t]*(built|in-progress|held)\b[.:,;]?[ \t]*([^\n]*)/m;
 
+/** The word an item carries when its own `- Now: built.` line says so. */
+export const SAID_BUILT = "The plan says it is built";
+
 /** What an item's own `- Now: held. Email cost.` line says of it. */
 export function saidNow(body: string | null | undefined): Pick<PrdItem, "doneBy" | "says"> {
   const m = body?.match(NOW_MARK);
   if (!m) return {};
-  if (m[1] === "built") return { doneBy: "The plan says it is built" };
+  if (m[1] === "built") return { doneBy: SAID_BUILT };
   const note = m[2]!.replace(/^[\s—–-]+/, "").trim();
   return { says: { state: m[1] as "in-progress" | "held", note } };
 }
