@@ -8,7 +8,8 @@ Loki relying party built 2026-07-02 (`orangecat` Auth.js OIDC provider,
 `users.orangecatActorId`, sign-in button — gated on ORANGECAT_OAUTH_CLIENT_ID/SECRET env).
 Part C BUILT 2026-07-02 (`b879625`, PR #55): per-project publish
 (`src/lib/integrations/orangecat-publish.ts`, `user_projects.orangecatProjectId`,
-`OrangeCatPublishButton`) + changelog→wall promote (policy SSOT
+`OrangeCatProfileRow`, which was `OrangeCatPublishButton` until 2026-12-31)
++ changelog→wall promote (policy SSOT
 `src/config/orangecat-publish.ts`, wired into `appendDevLog`, sha256 dedupe ids,
 per-user OIDC tokens with refresh rotation in `orangecat-identity.ts`).
 Part B (FC side) STARTED 2026-07-02: OC→FC create deep link implemented —
@@ -27,7 +28,11 @@ whose account is not yet linked sees one calm banner with one click, "Connect
 OrangeCat" (`components/shell/OrangeCatConnectBanner.tsx`), the same round-trip
 Settings → Account offers. Loki sessions stay Loki's own; the OrangeCat link is
 what OrangeCat governs, and a refused refresh already marks it broken.
-**Last updated:** 2026-09-29 (was 2026-07-02)
+**2026-12-31:** the page on OrangeCat is kept linked and current. A page made
+by hand can be linked to its project, Loki compares the page with the project
+whenever the project is opened, and a new page gets the Story and the source.
+See "Keeping the page linked and current" under Part C.
+**Last updated:** 2026-12-31 (was 2026-09-29)
 **Scope:** Loki ↔ OrangeCat. Touches both repos.
 **Companion spec:** `docs/architecture/PLATFORM_AND_COLLABORATION.md` (OrangeCat
 repo — the platform/serving side: publish bus, embed routes, OIDC provider internals).
@@ -195,6 +200,68 @@ on the app home, not the dialog, after onboarding.
 
 OrangeCat projects deliberately have **no** github/folder/external-id field. Loki owns the
 technical record; OrangeCat owns the public listing; the cross-id joins them.
+
+That table is the first design. Two of its rows changed since: `website_url` is
+the project's own site and never a Loki page (`orangecat-project-payload.ts`),
+and OrangeCat projects now have a `source_url`, which Loki fills with the public
+repository, or with the project's public page on Loki when there is none.
+
+### Keeping the page linked and current (2026-12-31)
+
+Until this date Loki created an OrangeCat project once and never looked at it
+again, and a page made by hand over there could not be linked at all: the
+public map said `orangecat: null` for three of the studio's own products that
+each had a page. Three acts repair that, all the owner's, all on the project
+page under **Share → Sharing and publishing → OrangeCat**
+(`components/projects/OrangeCatProfileRow.tsx`).
+
+**Link.** The owner pastes the address of a project on OrangeCat
+(`POST /api/user-projects/[id]/orangecat-profile`). Loki reads the page from
+OrangeCat's public API **without a key**, so "it exists and is public" is
+exactly what a signed-out reader gets, and compares the page's `actor_id` with
+the OIDC subject this account signs in to OrangeCat as. Another account's page
+is refused: otherwise anyone could point their project at any public page, and
+OrangeCat's own "built in Loki" link (`/api/orangecat/project-link`) would name
+their project. When OrangeCat's answer names no owner, the link is made and
+the row says that Loki could not check whose page it is. The link is stored
+where a published page is stored (`user_projects.orangecat_project_id` and an
+`orangecat_entity_links` row, role `public_profile` instead of `funding`), so
+the public map shows it with no second code path. Unlink forgets the link and
+leaves the page as it is; taking a page down stays a separate act, offered only
+for a page Loki made.
+
+**Look.** There is no timer. Loki compares when the project page is opened,
+when the fleet page is opened by somebody signed in (their own projects, each
+at most once in ten minutes), and after the line, the Story or the stage is
+saved. Loki's side is built by `lokiProfileSide` (`orangecat-profile.ts`, pure):
+
+| Field on OrangeCat | What Loki says |
+|---|---|
+| `description` | the public line, then the Story's problem, solution, mission and vision: whole paragraphs, the owner's own, nothing written in between, at most 2000 characters |
+| `work_status` | the meaning of the stage the owner chose (`PROJECT_STAGE_MEANING`) |
+| `website_url` | where it is served, as on the public map |
+| `source_url` | the repository when a signed-out reader can open it, else the project's public page on Loki |
+
+A field Loki says nothing about is never a difference, so an empty Story never
+proposes to blank a page somebody wrote. Title, category and tags are not
+compared: Loki has no better word for them than the page has.
+
+**Decide.** A difference is one waiting approval per project in the action
+queue (`actions`, type `other`, payload `kind: "orangecat_profile_update"`),
+proposed with origin `loki`, so no standing rule ever approves it. It shows on
+the project row as "Your OrangeCat profile says something else", old next to
+new, one tick per field, and under Inbox → Approvals. The payload holds exactly
+what was shown; the yes sends exactly that (`orangecat-profile-send.ts`, from
+`execute-action.ts`), as the person, with their own token:
+`PATCH {OC}/api/v1/projects/{id}`. It is refused when the link is gone, when
+the page changed over there since the owner looked, or when OrangeCat says no.
+A field the owner leaves out, and every field of an approval they reject, is
+remembered in the queue itself (a mark of what Loki said then) and not asked
+about again until Loki's own words for it change.
+
+**Create.** "Publish" sends the same four fields with the new project
+(`buildOrangeCatProjectPayload(project, side)`), where it sent a name, one line
+and the live address before.
 
 ### Changelog → wall (publish bus, not a shared event log)
 

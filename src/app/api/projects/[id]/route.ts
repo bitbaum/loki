@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -24,6 +24,7 @@ import { isSiteOperator } from "@/db/queries/users";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { deprovisionGithubRepo } from "@/lib/github-provision";
+import { lookAfterSave } from "@/lib/integrations/orangecat-profile-sync";
 
 function getLinkedJobs(projectId: string, projectName: string) {
   const nameLower = projectName.toLowerCase();
@@ -92,6 +93,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     } else if (ownFields.description !== undefined) {
       scheduleProjectProfileReindexByEntityId(userId, idOrResp);
     }
+    // The line under the name is the first sentence of its OrangeCat page.
+    if (ownFields.description !== undefined) after(() => lookAfterSave(userId, idOrResp));
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     if (isUniqueViolation(e)) {

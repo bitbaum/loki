@@ -464,6 +464,7 @@
     "/api/usage handler",
     "/api/user-projects handler",
     "/api/user-projects/[id] handler",
+    "/api/user-projects/[id]/orangecat-profile handler",
     "/api/user-projects/[id]/publish-orangecat handler",
     "/api/user-projects/[id]/solon-grant handler",
     "/api/v1/brief handler",

@@ -16,7 +16,9 @@ import {
 } from "listkit";
 import { PublicPage } from "@/components/public/PublicPage";
 import { FinalCta } from "@/components/public/FinalCta";
+import { after } from "next/server";
 import { getSessionUserId } from "@/lib/session";
+import { checkOwnLinkedProfiles } from "@/lib/integrations/orangecat-profile-sync";
 import { getSelfImprovementTarget } from "@/db/queries/frontier";
 import { publicProfilePath } from "@/lib/register/map";
 import { commerce, summarize, type RegisterRow } from "@/lib/register/build";
@@ -59,6 +61,11 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
   const owner = await getSelfImprovementTarget();
   const viewerId = await getSessionUserId();
   const viewerIsOwner = !!owner && viewerId === owner.userId;
+  // Somebody signed in opened the fleet: once the page is out, look at the
+  // OrangeCat pages their own projects are linked to. A page that says
+  // something else than its project waits for their yes in the Inbox and on
+  // the project; nothing is sent from here.
+  if (viewerId) after(() => checkOwnLinkedProfiles(viewerId));
   const canOpenProjects = !!viewerId;
   // Consent, not ownership. This page used to read the projects table for a
   // single chosen account — whichever owns the oldest entity named "loki" — and
