@@ -322,7 +322,17 @@ async function main() {
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
               foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
     routes: {
-      "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
+      "/api/v1/status": {
+        status: {
+          machines: [cloud, { ...laptop, computer: "laptop-one" }],
+          computers: [
+            { id: "laptop-one", name: "g-latitudee7470", on: true },
+            { id: "laptop-two", name: "Second laptop", on: true },
+            { id: "laptop-three", name: "Third laptop", on: false },
+          ],
+          readAt: now.toISOString(),
+        },
+      },
       "/api/machines": machines,
       "/api/awareness": { picture: null },
       "/api/ai/quota": {
@@ -625,11 +635,17 @@ async function main() {
         await stage.mount(page, "foot", {});
         await page.locator(".ui-sidebar-machine").first().waitFor();
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();
+        assert.equal(
+          await page.getByRole("link", { name: "Second laptop: On" }).getAttribute("href"),
+          "/compute/machines/laptop-two",
+        );
         assert.deepEqual(
           lines.map((l) => l.replace(/\s+/g, " ").trim()),
           [
             "Loki Cloud This computer is reporting, but Loki cannot send it work.",
             "g-latitudee7470 Working on 1 session",
+            "Second laptop On",
+            "Third laptop Off",
           ],
         );
         if (WALK_DIR)

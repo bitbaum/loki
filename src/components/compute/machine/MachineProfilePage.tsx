@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Monitor, Pencil, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachinesResponse } from "@/app/api/machines/route";
-import { screenHref } from "@/lib/machines/machine-href";
+import { screenHref, terminalHref } from "@/lib/machines/machine-href";
 import { MachineProjects } from "@/components/redesign/compute/MachineProjects";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -161,9 +161,9 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
               <Link
                 href={
                   machine.id === "cloud"
-                    ? "/terminal?source=cloud"
+                    ? terminalHref(null)
                     : machine.computer
-                      ? `/terminal?source=machine&machine=${encodeURIComponent(machine.computer)}`
+                      ? terminalHref(machine.computer)
                       : "/terminal?source=machine"
                 }
                 className="ui-btn-primary min-h-11"

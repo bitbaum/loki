@@ -460,9 +460,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         }
       />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
-      {isHome && (
-        <HomeTerminalBar home={home} zellijSessions={activeDevice?.zellijSessions ?? []} />
-      )}
+      {isHome && <HomeTerminalBar home={home} machineId={machineId} device={activeDevice} />}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">
           <TerminalSessionBody

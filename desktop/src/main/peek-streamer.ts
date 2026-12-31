@@ -17,7 +17,8 @@
 // gets one informational frame and no polling loop.
 
 import { executor } from '@/lib/agent-execution'
-import { isPersonTab } from '@/lib/home-terminal'
+import { setHomeViewed } from './home-terminal'
+import { isHomeTab, isPersonTab } from '@/lib/home-terminal'
 import { TERMINAL_STREAM_HEARTBEAT_MS } from '@/lib/terminal-stream-timing'
 import { isPtyBacked, peekPtyBuffer, runnerWorkspaceId } from './pty-runtime'
 import { machineId } from './machine-id'
@@ -72,6 +73,7 @@ export function startPeek(base: string, token: string, tab: string): void {
   // The conversation view rides the same viewer lifecycle as the terminal:
   // every peek_start re-sends its snapshot, peek_stop ends both.
   // A shell has no conversation to read.
+  if (isHomeTab(tab)) setHomeViewed(true)
   if (!isPersonTab(tab)) startTranscript(base, token, tab)
   const running = streams.get(key(tab))
   if (running?.replay) {
@@ -142,6 +144,7 @@ function startPtyStream(base: string, token: string, tab: string): void {
 }
 
 export function stopPeek(tab: string): void {
+  if (isHomeTab(tab)) setHomeViewed(false)
   stopTranscript(tab)
   const s = streams.get(key(tab))
   if (!s) return
@@ -152,6 +155,7 @@ export function stopPeek(tab: string): void {
 /** Clear every stream — called on app shutdown / token loss. */
 export function stopAllPeek(): void {
   stopAllTranscripts()
+  setHomeViewed(false)
   for (const s of streams.values()) s.stop()
   streams.clear()
 }

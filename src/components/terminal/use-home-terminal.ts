@@ -53,17 +53,16 @@ export function useHomeTerminal(
   const [byTarget, setByTarget] = useState<Partial<Record<string, HomeTerminalState>>>({});
   const asked = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
-  const [launchOpts, setLaunchOpts] = useState<{ zellijSession?: string; tool?: HomeTool }>({});
+  const choices = useRef(new Map<string, { zellijSession?: string; tool?: HomeTool }>());
 
   useEffect(() => {
     const askedSet = asked.current;
     if (!wanted || askedSet.has(targetKey)) return;
     askedSet.add(targetKey);
     let gone = false;
-    let settled = false;
+    const launchOpts = choices.current.get(targetKey) ?? {};
     const set = (next: HomeTerminalState) => {
       if (gone) return;
-      if (next.state !== "opening") settled = true;
       setByTarget((all) => ({ ...all, [targetKey]: next }));
     };
     const startedAt = Date.now();
@@ -140,9 +139,9 @@ export function useHomeTerminal(
     })();
     return () => {
       gone = true;
-      if (!settled) askedSet.delete(targetKey);
+      askedSet.delete(targetKey);
     };
-  }, [channel, machineId, targetKey, wanted, attempt, launchOpts]);
+  }, [channel, machineId, targetKey, wanted, attempt]);
 
   const retry = useCallback(() => {
     asked.current.delete(targetKey);
@@ -152,7 +151,7 @@ export function useHomeTerminal(
   const openWith = useCallback(
     (opts: { zellijSession?: string; tool?: HomeTool }) => {
       asked.current.delete(targetKey);
-      setLaunchOpts(opts);
+      choices.current.set(targetKey, opts);
       setAttempt((n) => n + 1);
     },
     [targetKey],

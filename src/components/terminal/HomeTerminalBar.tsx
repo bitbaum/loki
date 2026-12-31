@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useStatus } from "@/hooks/use-status";
+import { screenHref } from "@/lib/machines/machine-href";
 import { Check, CloudOff, Copy, Loader2 } from "lucide-react";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import {
@@ -31,15 +34,20 @@ const TOOL_CHOICES: ReadonlyArray<{ id: HomeTool; label: string }> = [
  */
 export function HomeTerminalBar({
   home,
-  zellijSessions = [],
+  machineId,
+  device,
   onOpenWith,
 }: {
   home: HomeTerminalState & {
     openWith?: (opts: { zellijSession?: string; tool?: HomeTool }) => void;
   };
-  zellijSessions?: readonly string[];
+  machineId?: string | null;
+  device?: { zellijSessions?: readonly string[] | null } | null;
   onOpenWith?: (opts: { zellijSession?: string; tool?: HomeTool }) => void;
 }) {
+  const { status, stale } = useStatus();
+  const zellijSessions = device?.zellijSessions ?? [];
+  const screen = !stale && status?.screens?.find((s) => s.id === machineId);
   const [copied, setCopied] = useState(false);
   if (home.state !== "open") return null;
   const openWith = onOpenWith ?? home.openWith;
@@ -60,8 +68,18 @@ export function HomeTerminalBar({
         <div
           className="ui-filter-chip-row ui-scroll-fade-right"
           role="toolbar"
-          aria-label="Terminal tool or Zellij session"
+          aria-label="Terminal tools and sessions"
         >
+          {screen && (
+            <Link
+              className="ui-chip-toggle"
+              href={screenHref(screen.id)}
+              prefetch={false}
+              aria-label={`View screen on ${screen.name}`}
+            >
+              View screen
+            </Link>
+          )}
           {TOOL_CHOICES.map((t) => {
             const active = !home.zellijSession && (home.tool ?? "claude") === t.id;
             return (

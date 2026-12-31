@@ -64,7 +64,7 @@ export function useTerminalAttachment(
   };
   // Opening /terminal never starts a session (R134 item 6). The home terminal
   // opens only when the person asks for it, or a link names it.
-  const homeNamed = [initialTab, resolvedInitialTab, userSelection].some((t) => isHomeTab(t));
+  const homeNamed = isHomeTab(userSelection ?? resolvedInitialTab ?? initialTab);
   const homeWanted = homeNamed && !gatedMessage && !offline && !loading;
   const front = useHomeFront(channel, homeWanted, tabs, userSelection, machineId);
   const { home, homeTab, homePending } = front;

@@ -36,6 +36,36 @@ import { runnerWorkspaceId } from './pty-runtime'
 const exitWatch = new Map<string, () => void>()
 let opened: { mux: HomeMux; session?: string; tool: HomeTool } | null = null
 
+// A multiplexer uses the smallest attached client. End only our client
+// when its last viewer leaves. A reconnect or a new launch cancels release.
+let pendingRelease: ReturnType<typeof setTimeout> | undefined
+
+let viewed = false
+
+export function setHomeViewed(active: boolean): void {
+  viewed = active
+  keepHomeClient()
+  if (!active) releaseHomeClientSoon()
+}
+
+function keepHomeClient(): void {
+  clearTimeout(pendingRelease)
+  pendingRelease = undefined
+}
+
+function releaseHomeClientSoon(delay = 3000): void {
+  const client = opened
+  if (!client || client.mux === 'none' || pendingRelease) return
+  pendingRelease = setTimeout(() => {
+    pendingRelease = undefined
+    if (opened !== client) return
+    const id = runnerWorkspaceId(HOME_TAB)
+    opened = null
+    void executor.terminate(id).catch(() => console.warn('[terminal] could not detach terminal client'))
+  }, delay)
+  pendingRelease.unref?.()
+}
+
 /** System dirs looked in besides PATH and the user's own bin dirs. */
 export const SYSTEM_PROGRAM_DIRS: readonly string[] = ['/usr/local/bin']
 
@@ -154,6 +184,7 @@ export async function openHomePty(
   opts: { cols?: number; rows?: number; zellijSession?: string; tool?: HomeTool } = {},
 ): Promise<HomeTerminalInfo> {
   if (!isHomeTab(tab)) throw new Error('not the home terminal')
+  keepHomeClient()
   const requestedSession = SEALED ? undefined : (opts.zellijSession?.trim() || existingSession)
   const requestedTool: HomeTool = opts.tool ?? 'claude'
   const id = runnerWorkspaceId(HOME_TAB)
@@ -165,6 +196,7 @@ export async function openHomePty(
     opened.session === requestedSession &&
     (requestedSession || opened.tool === requestedTool)
   ) {
+    if (!viewed) releaseHomeClientSoon(45000)
     return info(opened.mux, opened.session, opened.tool)
   }
   if (live && live.status !== 'exited') {
@@ -190,6 +222,9 @@ export async function openHomePty(
     rows: opts.rows,
   })
   opened = { mux, session: requestedSession, tool: requestedTool }
+  // A page may close before it subscribes, or a builder may restore an idle tab.
+  keepHomeClient()
+  if (!viewed) releaseHomeClientSoon(45000)
   // Written down so a builder restart attaches again (tab-memory).
   const gen = rememberTab({ tab: HOME_TAB, dir: os.homedir(), agent: 'home' })
   exitWatch.get(HOME_TAB)?.()
