@@ -9,8 +9,8 @@
 # has to get there somehow, and "ssh to the box and edit a file" is not a step
 # the owner should ever be given. So the owner pastes the key ONCE, as a
 # secret of the app's repository, and the app's own workflow calls
-# box-env-keys.yml, which runs this. First user: Morulia's sign-in providers
-# (bitbaum/morulia .github/workflows/provider-keys.yml).
+# box-env-keys.yml, which runs this. First user: Heteronymous's sign-in providers
+# (bitbaum/heteronymous .github/workflows/provider-keys.yml).
 #
 # RULES
 # - Only the NAMES the caller lists are written; every other secret the
@@ -24,7 +24,7 @@
 # - Restarts <app>-app only when something changed and the unit is running.
 # - Values are written so bash `source` (launch.sh) and dotenv both read them
 #   back exactly: a plain token as is, anything else single-quoted. A value
-#   with newlines (a PEM key) is stored with literal \n, which Morulia accepts.
+#   with newlines (a PEM key) is stored with literal \n, which Heteronymous accepts.
 #
 # Values come from this process's environment, under the same names; the
 # workflow sets them from the caller's secrets and nothing else.
