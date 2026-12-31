@@ -564,6 +564,8 @@ export type Status = {
   /** Every machine's name by its id and host name, for what names one that is
    *  not among `machines` (a second computer). Absent from an older answer. */
   names?: MachineNames;
+  /** Per-machine heartbeats. A channel snapshot covers only its latest reporter. */
+  computers?: { id: string; name: string; on: boolean }[];
   screens?: { id: string; name: string }[];
 };
 

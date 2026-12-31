@@ -8,6 +8,7 @@ import { z } from "@/lib/api/route-helpers";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { loadShellCaller, decideShellAccess } from "@/lib/shell-access";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { shellComputerOnline } from "@/lib/shell-computer";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { isShellTab, SHELL_IDLE_MS, SHELL_MAX_OPEN, SHELL_REFUSALS } from "@/lib/shell-session";
 
@@ -30,7 +31,10 @@ export async function GET(req: NextRequest) {
       getBuilderPresence(caller.userId).catch(() => null),
       getRuntimeSnapshot(caller.userId, channel.data).catch(() => null),
     ]);
-    online = Boolean(presence?.[channel.data]);
+    const target = req.nextUrl.searchParams.get("machine");
+    online = target
+      ? channel.data === "local" && (await shellComputerOnline(caller.userId, target))
+      : Boolean(presence?.[channel.data]);
     open = (snap?.openTabs ?? []).filter(isShellTab).length;
   }
   return NextResponse.json({

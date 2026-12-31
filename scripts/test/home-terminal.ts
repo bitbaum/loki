@@ -323,7 +323,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
   // when the person asks, or a link names it.
   assert.match(
     attachment,
-    /const homeNamed = \[initialTab, resolvedInitialTab, userSelection\]\.some\(\(t\) => isHomeTab\(t\)\);/,
+    /const homeNamed = isHomeTab\(userSelection \?\? resolvedInitialTab \?\? initialTab\);/,
   );
   assert.match(attachment, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
@@ -348,7 +348,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
     surface,
     /\{!wide &&\s*!quiet &&\s*!isHome &&\s*!homePending &&\s*\(stripTabs\.length > 0 \|\| ta\.launchOpen\) && \(\s*<TerminalAgentTabs/,
   );
-  assert.match(surface, /\{isHome && \(\s*<HomeTerminalBar\s+home=\{home\}/);
+  assert.match(surface, /\{isHome && <HomeTerminalBar home=\{home\} machineId=\{machineId\}/);
   // It is not behind the shell's PIN.
   assert.match(surface, /const shellLocked = isShell &&/);
 });

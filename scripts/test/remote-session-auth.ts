@@ -15,12 +15,17 @@ import {
 } from "../../src/lib/remote-session";
 import {
   beatRemoteSession,
+  bindHostToken,
+  pushSignal,
+  remoteChannel,
+  setRemoteSessionPermission,
   createRemoteSession,
   getRemoteSession,
   resetRemoteSessions,
   stopRemoteSession,
   takePending,
 } from "../../src/lib/remote-session-bus";
+import { sseBus } from "../../src/lib/sse-bus";
 import { setPersonActorForTests } from "../../src/lib/remote-auth";
 import { pairingHash } from "../../src/lib/machines/pairing";
 import {
@@ -28,7 +33,7 @@ import {
   postHostBeat,
   watchHostDeadline,
 } from "../../desktop/src/main/remote-host-link";
-import { dropRemoteInput, applyRemoteInput, linuxKey } from "../../desktop/src/main/remote-input";
+import { linuxKey } from "../../desktop/src/main/remote-input";
 import { readFileSync } from "node:fs";
 
 let n = 0;
@@ -114,6 +119,77 @@ async function main() {
     );
   });
 
+  await check("three paired computers isolate all six directions", () => {
+    resetRemoteSessions();
+    const ownerUserId = randomUUID();
+    const machines = Array.from({ length: 3 }, () => ({ id: randomUUID(), token: randomUUID() }));
+    const connections = [];
+    for (const viewer of machines)
+      for (const host of machines) {
+        if (viewer === host) continue;
+        const id = randomUUID();
+        createRemoteSession({
+          id,
+          ownerUserId,
+          hostKind: "desktop",
+          machineId: host.id,
+          viewerMachineId: viewer.id,
+          permission: "view",
+        });
+        assert(bindHostToken(id, host.token));
+        assert(!bindHostToken(id, viewer.token));
+        pushSignal(id, "viewer", { type: "offer", sdp: host.id });
+        pushSignal(id, "host", { type: "answer", sdp: viewer.id });
+        connections.push({ host, viewer, id });
+      }
+    assert.equal(connections.length, 6);
+    for (const { host, viewer, id } of connections) {
+      assert.equal(getRemoteSession(id)?.machineId, host.id);
+      assert.equal(getRemoteSession(id)?.viewerMachineId, viewer.id);
+      assert.deepEqual(takePending(id, "viewer"), [{ type: "offer", sdp: host.id }]);
+      assert.deepEqual(takePending(id, "host"), [{ type: "answer", sdp: viewer.id }]);
+      assert.equal(getRemoteSession(id)?.permission, "view");
+      setRemoteSessionPermission(id, "control");
+    }
+    resetRemoteSessions();
+  });
+
+  await check("a cancelled or aborted viewer leaves no signal listeners", async () => {
+    const route = await import("../../src/app/api/remote/sessions/[id]/signal/route");
+    const id = randomUUID();
+    const channel = remoteChannel(id, "viewer");
+    const ownerUserId = randomUUID();
+    createRemoteSession({
+      id,
+      ownerUserId,
+      machineId: randomUUID(),
+      hostKind: "desktop",
+      permission: "view",
+    });
+    setPersonActorForTests({ userId: ownerUserId, person: true });
+    try {
+      for (const mode of ["cancel", "abort", "already aborted", "stalled"]) {
+        const controller = new AbortController();
+        if (mode === "already aborted") controller.abort();
+        const response = await route.GET(
+          new NextRequest("http://localhost/signal?role=viewer", { signal: controller.signal }),
+          { params: Promise.resolve({ id }) },
+        );
+        assert.equal(response.status, 200);
+        assert.equal(sseBus.listenerCount(channel), mode === "already aborted" ? 0 : 1);
+        if (mode === "stalled") {
+          for (let i = 0; i < 100; i++)
+            pushSignal(id, "viewer", { type: "offer", sdp: "test offer" });
+        } else if (mode === "cancel") await response.body!.cancel();
+        else controller.abort();
+        assert.equal(sseBus.listenerCount(channel), 0);
+      }
+    } finally {
+      setPersonActorForTests(null);
+      resetRemoteSessions();
+    }
+  });
+
   if (!process.env.DATABASE_URL) {
     console.log("remote-session-auth: SKIP routes (no DATABASE_URL)");
   } else {
@@ -175,6 +251,8 @@ async function main() {
             hostKind: "desktop",
             permission: "view",
           });
+          pushSignal(s.id, "host", { type: "answer", sdp: "stale answer" });
+          pushSignal(s.id, "viewer", { type: "offer", sdp: "stale offer" });
           stopRemoteSession(s.id);
           const { controlAuditEvents } = await import("../../src/db/schema/control-audit-events");
           const { sql } = await import("drizzle-orm");
@@ -193,7 +271,8 @@ async function main() {
             if (attempt === 49) assert.fail("No session close audit record");
             await new Promise((resolve) => setTimeout(resolve, 40));
           }
-          assert.equal(takePending(s.id, "host")[0]?.type, "hangup");
+          assert.deepEqual(takePending(s.id, "host"), [{ type: "hangup" }]);
+          assert.deepEqual(takePending(s.id, "viewer"), [{ type: "hangup" }]);
         },
       );
 

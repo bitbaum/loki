@@ -9,7 +9,8 @@ import {
   type RemoteOutcome,
   type RemotePermission,
 } from "@/lib/remote-session";
-import { RemoteScreen, type RemoteScreenState } from "./RemoteScreen";
+import { asCaptureDetail, asCaptureFamily } from "@/lib/remote-capture";
+import { RemoteScreen, type CaptureIssue, type RemoteScreenState } from "./RemoteScreen";
 import { nextViewerState, pictureIsLive } from "@/lib/remote-viewer-state";
 import { useCurrentMachine } from "@/hooks/use-current-machine";
 import { listenSignals, pointerOnVideo, postSignal, type IceServer } from "./webrtc";
@@ -42,8 +43,9 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     y: number;
   } | null>(null);
   const [left, setLeft] = useState(REMOTE_CONSENT_TIMEOUT_MS);
-  const [hostOs, setHostOs] = useState("linux");
+  const [hostOs, setHostOs] = useState<string>();
   const [hostNote, setHostNote] = useState<string | null>(null);
+  const [captureIssue, setCaptureIssue] = useState<CaptureIssue | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hostMachineId, setHostMachineId] = useState(machineId);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -118,7 +120,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
         const body = (await res.json().catch(() => ({}))) as {
           error?: string;
           outcome?: RemoteOutcome;
-          session?: { id: string };
+          session?: { id: string; platform?: string | null };
           iceServers?: IceServer[];
         };
         if (closed) {
@@ -134,6 +136,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
           return;
         }
         sessionId = body.session.id;
+        setHostOs(body.session.platform ?? undefined);
         if (body.iceServers) iceServers = body.iceServers;
       } else {
         const existing = await fetch(`/api/remote/sessions/${sessionId}`);
@@ -248,6 +251,12 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
             return;
           }
           const outcome = outcomeFromReason(String(signal.reason ?? ""));
+          if (outcome === "cannot-capture") {
+            // Which of the four things went wrong there, so the screen can
+            // name the next step instead of a guess.
+            const detail = asCaptureDetail(signal.detail);
+            setCaptureIssue(detail ? { detail, family: asCaptureFamily(signal.family) } : null);
+          }
           if (outcome)
             finish(
               nextViewerState("connecting", { type: "fail", reason: outcome }) as RemoteScreenState,
@@ -368,6 +377,7 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
     sessionRef.current = null;
     setCanControl(false);
     setMode("view");
+    setCaptureIssue(null);
     setState("connecting");
     setAttempt((n) => n + 1);
   };
@@ -385,8 +395,10 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
       machineName={machineName}
       lastSeen={lastSeen}
       countdownMs={left}
+      machineId={given ? undefined : machineId}
       hostOs={hostOs}
       hostNote={hostNote}
+      captureIssue={captureIssue}
       controlNote={controlNote}
       onCancel={() => {
         stopSession();
@@ -429,7 +441,6 @@ export function RemoteViewer({ machineId, machineName, sessionId: given, lastSee
                 setState(
                   (current) => nextViewerState(current, { type: "frame" }) as RemoteScreenState,
                 );
-                setHostOs(navigator.platform);
               }}
               onPointerMove={(e) => {
                 const box = e.currentTarget.getBoundingClientRect();

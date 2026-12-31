@@ -1,7 +1,7 @@
 ---
 created_date: 2026-06-15
-last_modified_date: 2026-09-25
-last_modified_summary: Document channel mismatch — box-runner must register bridge presence as cloud (same as box-* heartbeats), or /terminal reports Cloud offline while the box ships work.
+last_modified_date: 2026-12-31
+last_modified_summary: A heartbeat that did not arrive is sent again within seconds; one lost request used to show a working computer as offline for minutes.
 ---
 
 # Connection-based runner presence
@@ -58,7 +58,7 @@ State (tab list, which agents are running) is pushed **on change only**
 |-------|--------|
 | DB | new `runner_presence` table (`user_id` PK, `connection_count`, `connected`, `connected_at`, `last_change_at`) |
 | Bridge | parse `?client`; on runner connect/disconnect, upsert `runner_presence`; reset counts to 0 on boot |
-| Runner | `bridge-subscriber.ts` adds `?client=runner`; event-driven `pushNow` added. The heartbeat timer was NOT removed — `desktop/src/main/pusher.ts:369` still runs it, deliberately (see below) |
+| Runner | `bridge-subscriber.ts` adds `?client=runner`; event-driven `pushNow` added. The heartbeat timer was NOT removed — `createHeartbeatSchedule` in `desktop/src/main/pusher.ts` still runs it, deliberately (see below) |
 | Web | online = `runner_presence.connected` **AND** heartbeat-fresh. Shipped as OR, then deliberately inverted — see "Cutover: abandoned" |
 
 ## Rollout (no breakage)
@@ -86,6 +86,28 @@ State (tab list, which agents are running) is pushed **on change only**
    Following step 6 as written would delete the expiry and reintroduce that
    bug. It is struck through rather than deleted so the decision stays legible:
    the plan was sound, reality disagreed, and the code won.
+
+## A heartbeat that did not arrive
+
+Because a fresh heartbeat is half of "online", a lost one matters. The steady
+pace is one every five minutes and the threshold is eight, so the heartbeat
+after a lost one, a whole pace later, came ten minutes after the last that
+arrived: a working computer read as offline for about two and a half minutes,
+and its terminal and its screen could not be opened meanwhile. On a phone's
+hotspot this happened three times in one morning (31 Dec 2026), while the same
+runner's command poll, which asks again at once, never noticed.
+
+The runner now sends again 5, 15, 30 and then every 60 seconds after a
+heartbeat that did not arrive (`RUNNER_PUSH_RETRY_MS`,
+`src/lib/constants/runner.ts`), and returns to the steady pace when one
+arrives. Lost means: no answer, a time limit, or the server saying it cannot
+take it now (5xx, 429, 408). A rejected sign-in and a request the server
+refuses as wrong are not sent again early. `scripts/test/capacity.ts` holds the
+steps and proves that three lost in a row still stay under the threshold.
+
+The list of a person's computers (`MACHINE_ONLINE_MS`) reads the same
+heartbeat per computer, so this is also what keeps one of two laptops from
+dropping out of the list.
 
 ## Infra requirement: do NOT compress the bridge SSE (Caddy)
 

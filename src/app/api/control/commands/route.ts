@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { claimNextPendingCommand } from "@/db/queries/pending-commands";
+import { pollAskerOf } from "@/lib/command-poll";
 import { getApiUserId } from "@/lib/session";
 import { RUNNER_LONG_POLL_MS } from "@/lib/constants/runner";
 import type { RunnerChannel } from "@/db/schema/pending-commands";
@@ -85,6 +86,10 @@ export async function GET(request: NextRequest) {
     ? { types: heldTypes(requested), waitedMs: UPDATE_HOLD_MAX_MS }
     : undefined;
 
+  // Which process asks and what it is handling: a claim whose reply never
+  // reached it is handed over again now, not when its lease runs out.
+  const asker = pollAskerOf(request.nextUrl.searchParams);
+
   // Long-poll: hold the request until a command arrives or the wait expires.
   const waitMs = Math.min(
     parseInt(request.nextUrl.searchParams.get("wait") ?? "0", 10) * 1000,
@@ -100,6 +105,7 @@ export async function GET(request: NextRequest) {
         overdue,
         runnerMachine,
         addressedOnly,
+        asker,
       );
       if (command) return NextResponse.json({ command });
       await new Promise<void>((res) => setTimeout(res, 100));
@@ -114,6 +120,7 @@ export async function GET(request: NextRequest) {
     overdue,
     runnerMachine,
     addressedOnly,
+    asker,
   );
   return NextResponse.json({ command: command ?? null });
 }

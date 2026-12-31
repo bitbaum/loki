@@ -90,7 +90,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     toolbarExtra,
   } = props;
   const pinSource = props.initialSource === "cloud" && Boolean(props.initialProject);
-  const termSource = useTerminalSource({ ...props, pinSource });
+  // A link that names one of the person's computers stays on that computer.
+  // Without this, "Open terminal" on a computer opened the cloud's terminal
+  // instead whenever the same tab was open there and not yet on the computer.
+  const namesComputer = props.initialSource === "machine" && Boolean(props.initialMachineId);
+  const termSource = useTerminalSource({ ...props, pinSource: pinSource || namesComputer });
   const {
     sources,
     source,
@@ -460,9 +464,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         }
       />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
-      {isHome && (
-        <HomeTerminalBar home={home} zellijSessions={activeDevice?.zellijSessions ?? []} />
-      )}
+      {isHome && <HomeTerminalBar home={home} machineId={machineId} device={activeDevice} />}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">
           <TerminalSessionBody

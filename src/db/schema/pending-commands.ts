@@ -124,6 +124,7 @@ export type TabPayload = {
 
 /** A plain shell (lib/shell-session.ts). The tab is minted by the server. */
 export type OpenShellPayload = {
+  machineId?: string;
   tab: string;
   channel: RunnerChannel;
   cols?: number;

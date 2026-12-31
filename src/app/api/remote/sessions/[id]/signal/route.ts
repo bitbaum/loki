@@ -64,38 +64,55 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const asked = new URL(req.url).searchParams.get("role");
   const who = await roleOf(id, asked, req);
   if (who instanceof Response) return who;
-  beatRemoteSession(id, who.role);
-  const stream = new ReadableStream({
-    start(controller) {
-      const enc = new TextEncoder();
-      const send = (text: string) => {
-        try {
-          controller.enqueue(enc.encode(text));
-        } catch {
-          /* gone */
-        }
-      };
-      send(event("ready", {}));
-      for (const signal of takePending(id, who.role)) send(event("signal", signal));
-      const onSignal = (signal: RemoteSignal) => send(event("signal", signal));
-      const chan = remoteChannel(id, who.role);
-      sseBus.on(chan, onSignal);
-      let ended = false;
-      const end = () => {
-        if (ended) return;
-        ended = true;
-        clearInterval(keepalive);
-        sseBus.off(chan, onSignal);
-        try {
-          controller.close();
-        } catch {
-          /* already closed */
-        }
-      };
-      const keepalive = setInterval(() => send(": keepalive\n\n"), SSE_KEEPALIVE_MS);
-      req.signal.addEventListener("abort", end);
+  if (!beatRemoteSession(id, who.role)) return jsonError("This session has ended.", 410);
+  let dispose: (() => void) | undefined;
+  const stream = new ReadableStream(
+    {
+      start(controller) {
+        const enc = new TextEncoder();
+        const chan = remoteChannel(id, who.role);
+        let ended = false;
+        const end = () => {
+          if (ended) return;
+          ended = true;
+          clearInterval(keepalive);
+          req.signal.removeEventListener("abort", end);
+          sseBus.off(chan, onSignal);
+          try {
+            controller.close();
+          } catch {
+            // Reader already cancelled.
+          }
+        };
+        dispose = end;
+        const send = (text: string) => {
+          if (ended) return;
+          try {
+            // Disconnect stalled readers instead of accumulating a session's
+            // entire signal history in the response stream.
+            if ((controller.desiredSize ?? 0) <= 0) return end();
+            controller.enqueue(enc.encode(text));
+          } catch {
+            end();
+          }
+        };
+        const onSignal = (signal: RemoteSignal) => {
+          send(event("signal", signal));
+          if (signal.type === "hangup") end();
+        };
+        const keepalive = setInterval(() => send(": keepalive\n\n"), SSE_KEEPALIVE_MS);
+        if (req.signal.aborted) return end();
+        req.signal.addEventListener("abort", end, { once: true });
+        sseBus.on(chan, onSignal);
+        send(event("ready", {}));
+        for (const signal of takePending(id, who.role)) onSignal(signal);
+      },
+      cancel() {
+        dispose?.();
+      },
     },
-  });
+    { highWaterMark: 96 },
+  );
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
@@ -115,11 +132,21 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!parsed.ok) return jsonError(parsed.error, 400);
   if (!signalAllowedForRole(who.role, parsed.signal.type))
     return jsonError("That signal cannot come from this side.", 403);
-  beatRemoteSession(id, who.role);
-  if (parsed.signal.type !== "ice") console.info("[remote]", id, who.role, parsed.signal.type);
+  if (!beatRemoteSession(id, who.role)) return jsonError("This session has ended.", 410);
+  if (parsed.signal.type === "need-consent")
+    // The outcome, in the fixed words: enough to tell a refusal from a
+    // missing program without asking for the other computer's log.
+    console.info(
+      "[remote]",
+      id,
+      who.role,
+      parsed.signal.type,
+      parsed.signal.reason,
+      parsed.signal.detail ?? "",
+    );
+  else if (parsed.signal.type !== "ice") console.info("[remote]", id, who.role, parsed.signal.type);
   if (parsed.signal.type === "host-ready") markHostReady(id);
   if (parsed.signal.type === "hangup") {
-    const { stopRemoteSession } = await import("@/lib/remote-session-bus");
     stopRemoteSession(id);
   }
   const to = who.role === "host" ? "viewer" : "host";

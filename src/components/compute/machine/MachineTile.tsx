@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, SquareTerminal } from "lucide-react";
 import type { MachineCard } from "@/app/api/machines/route";
 import { ComputeMeter } from "@/components/redesign/compute/ComputeMeter";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
 import { MachinePicture, MachineState } from "./look";
-import { machineHref, screenHref } from "@/lib/machines/machine-href";
+import { machineHref, screenHref, terminalHref } from "@/lib/machines/machine-href";
 import { cannotHostReason, controlOffer, runnerProductName } from "@/lib/remote-capability";
 
 /**
@@ -78,27 +78,41 @@ export function MachineTile({ machine }: { machine: MachineCard }) {
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
       </div>
-      {machine.computer && !machine.server && (
-        <div className="relative z-10 flex flex-col gap-2">
-          {machine.online && canHost ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={screenHref(machine.computer)}
-                prefetch={false}
-                className="ui-btn-secondary min-h-11"
-              >
-                View screen
-              </Link>
-              <span className="text-sm text-text-secondary">
-                Starts in view only. Choose Control once connected.
-              </span>
-            </div>
-          ) : (
-            <button type="button" className="ui-btn-secondary min-h-11 self-start" disabled>
-              View screen
-            </button>
+      {(machine.computer || machine.id === "cloud") && !shared && (
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
+          {machine.online && (
+            <Link
+              className="ui-btn-secondary min-h-11"
+              prefetch={false}
+              href={terminalHref(machine.computer)}
+            >
+              <SquareTerminal aria-hidden="true" className="h-4 w-4" />
+              Open terminal
+            </Link>
           )}
-          {hostReason && <p className="text-sm text-text-secondary">{hostReason}</p>}
+          {machine.computer && !machine.server && (
+            <>
+              {machine.online && canHost ? (
+                <>
+                  <Link
+                    href={screenHref(machine.computer)}
+                    prefetch={false}
+                    className="ui-btn-secondary min-h-11"
+                  >
+                    View screen
+                  </Link>
+                  <span className="text-sm text-text-secondary">
+                    Starts in view only. Choose Control once connected.
+                  </span>
+                </>
+              ) : (
+                <button type="button" className="ui-btn-secondary min-h-11 self-start" disabled>
+                  View screen
+                </button>
+              )}
+              {hostReason && <p className="text-sm text-text-secondary">{hostReason}</p>}
+            </>
+          )}
         </div>
       )}
       {shared ? (

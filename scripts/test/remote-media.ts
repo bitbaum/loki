@@ -133,7 +133,10 @@ async function main() {
               if (send) send(signal);
               else queue.push(signal);
             }
-            return Response.json({ session: { id: "test" }, iceServers: [] });
+            return Response.json({
+              session: { id: "test", platform: stall ? "darwin" : "linux" },
+              iceServers: [],
+            });
           },
         });
       }, stall);
@@ -144,6 +147,11 @@ async function main() {
           assert.equal(await page.getByText("Waiting for someone at Desk").count(), 0);
           assert(await page.getByText(/If a sharing prompt appears on Desk/).isVisible());
           await page.getByText("Desk couldn’t share its screen").waitFor({ timeout: 6500 });
+          assert(await page.getByText(/Screen & System Audio Recording/).isVisible());
+          assert.equal(
+            await page.getByText(/couldn’t record|Windows|Linux with Wayland/).count(),
+            0,
+          );
           assert.equal(await page.getByText("Live", { exact: true }).count(), 0);
           continue;
         }

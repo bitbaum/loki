@@ -6,6 +6,13 @@
  */
 import { runnerHas } from "@/lib/runner-version";
 import { REMOTE_DESKTOP_MIN_VERSION } from "@/lib/remote-session";
+import {
+  asCaptureFamily,
+  missingPartsNote,
+  sanitizeCaptureParts,
+  type CaptureFamily,
+  type CapturePart,
+} from "@/lib/remote-capture";
 
 export type ScreenCapability = {
   graphical: boolean;
@@ -15,6 +22,13 @@ export type ScreenCapability = {
    * before 0.8.111: the server then infers it.
    */
   canShareScreen?: boolean;
+  /**
+   * What the capture lacks on this computer, when it checked and found
+   * something missing. Absent means nothing is known to be missing.
+   */
+  missing?: CapturePart[];
+  /** Whose package names apply there, so the advice can name the right line. */
+  family?: CaptureFamily;
 };
 
 export type HostReport = {
@@ -28,10 +42,14 @@ export function sanitizeScreenCapability(raw: unknown): ScreenCapability | undef
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Record<string, unknown>;
   if (typeof r.graphical !== "boolean" || typeof r.portal !== "boolean") return undefined;
+  const missing = sanitizeCaptureParts(r.missing);
+  const family = asCaptureFamily(r.family);
   return {
     graphical: r.graphical,
     portal: r.portal,
     ...(typeof r.canShareScreen === "boolean" ? { canShareScreen: r.canShareScreen } : {}),
+    ...(missing.length > 0 ? { missing } : {}),
+    ...(missing.length > 0 && family ? { family } : {}),
   };
 }
 
@@ -64,6 +82,13 @@ export function cannotHostReason(input: {
   if (!input.online) return null;
   if (machineCanHostScreen(input) && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))
     return null;
+  // The computer said exactly what it lacks: that is the next action.
+  const missing = missingPartsNote({
+    machineName: input.name,
+    missing: input.screen?.missing,
+    family: input.screen?.family,
+  });
+  if (missing && runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION)) return missing;
   if (isTlonix(input.osName))
     return `${input.name} is on, but its Loki agent cannot share the screen. Check that screen sharing is enabled on that computer. To update Tlonix, run tlonix update.`;
   if (!runnerHas(input.version, REMOTE_DESKTOP_MIN_VERSION))

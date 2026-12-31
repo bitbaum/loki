@@ -71,7 +71,7 @@ import { pushNow } from './pusher'
 import { machineHeaders, machineId } from './machine-id'
 import { makeOwnFolder } from './own-folder'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
-import { openHomePty } from './home-terminal'
+import { forgetHomeLetGo, noteHomeSize, openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
 import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './shell-key-lane'
@@ -110,6 +110,19 @@ import { loadToken, clearToken, isDevBaseOverride } from './token-store'
 import { fetchWorkspaceSource } from './workspace-source'
 import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
+import { setPollAsker } from '@/lib/command-poll'
+import {
+  answered,
+  goesOn,
+  outOfHand,
+  pollAsker,
+  pollGoesOut,
+  restUntilWake,
+  runApart,
+  takeInHand,
+  waitsForAPerson,
+  wakeCommandLoop,
+} from './command-intake'
 import { redactSecrets, redactedErrorText } from '@/lib/secret-redact'
 import { isSameModel } from '@/lib/session-settings'
 
@@ -231,17 +244,16 @@ let currentStatus: PollerStatus = {
   commandsHandled: 0,
   commandsRejected: 0,
 }
-// Two abort controllers, two scopes:
-//   - lifetimeCtrl: outer — aborts on stopPoller(). Cancels everything.
-//   - currentFetchCtrl: inner — per-iteration. Bridge-wake aborts THIS one
-//     so the loop continues with a fresh fast-drain fetch.
+// Two abort controllers, both for stopPoller() alone:
+//   - lifetimeCtrl: ends the loop.
+//   - currentFetchCtrl: ends the poll that is on its way as the loop ends.
+// Nothing else ends a poll. A wake from the bridge used to, and a poll the
+// server had already answered then lost its command for a full lease (see
+// command-intake.ts). A wake ends the rest between polls instead.
 let lifetimeCtrl: AbortController | null = null
 let currentFetchCtrl: AbortController | null = null
 let running = false
 let bridgeHandle: { stop: () => void } | null = null
-// Set by the bridge subscriber when a pending_commands INSERT arrives. The
-// loop drops the next wait=25 and uses wait=0 to drain immediately.
-let pendingWake = false
 
 function runnerPresenceChannel(): 'cloud' | 'local' | null {
   const raw = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim()
@@ -297,13 +309,9 @@ export function startPoller(): void {
   bridgeHandle = startBridgeSubscriber(token, {
     machineId: machineId(),
     isServer: isServerRunner(),
-    onCommandPending: () => {
-      // Wake the polling loop by aborting the in-flight request/sleep. The
-      // loop always drains with wait=0; this just removes up to 2s of idle
-      // delay when the bridge is healthy.
-      pendingWake = true
-      currentFetchCtrl?.abort()
-    },
+    // A command arrived for this account: look now instead of in up to two
+    // seconds. The poll on its way, if any, is left to finish.
+    onCommandPending: () => wakeCommandLoop(),
     // Interactive terminal fast lane — write keystrokes/resizes straight to the
     // tab's PTY. Independent of the command-drain path, so it cannot affect the
     // autopilot loop.
@@ -311,7 +319,10 @@ export function startPoller(): void {
     // under that tab's key (shell-key-lane.ts); other tabs are unchanged.
     onRawKey: (event) =>
       deliverRawKey(event, { write: writeRawKey, channel: resolveRunnerPresenceChannel() }),
-    onResize: ({ tab, c, r }) => resizePty(tab, c, r),
+    onResize: ({ tab, c, r }) => {
+      noteHomeSize(tab, c, r)
+      resizePty(tab, c, r)
+    },
   })
   void runLoop(token, lifetimeCtrl.signal)
 }
@@ -325,7 +336,6 @@ export function stopPoller(): void {
   currentFetchCtrl = null
   bridgeHandle?.stop()
   bridgeHandle = null
-  pendingWake = false
   updateStatus({ state: 'idle' })
 }
 
@@ -342,30 +352,29 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
   let backoffMs = 1_000
 
   while (!lifetimeSignal.aborted && running) {
-    // Fresh per-iteration controller so a bridge-wake aborts only this fetch,
-    // not the loop. pendingWake collapses the next wait=25 to wait=0 — the
-    // bridge already told us there's a row to drain.
+    // One controller per poll, so stopPoller can end the one on its way.
     currentFetchCtrl = new AbortController()
-    const wakeRequested = pendingWake
-    pendingWake = false
+    // This poll sees whatever the last wake was about.
+    pollGoesOut()
     try {
       // Use wait=0 short polling. The production long-poll/SSE path is the
       // right architecture eventually, but dogfood showed it can leave desktop
       // commands claimed without visible progress under cloud/bridge edge
       // conditions. A 2s deterministic poll is cheap and makes phone/web
       // control reliable today.
-      // Bridge-wake can abort this fetch; the timeout guarantees the loop can
-      // NEVER hang forever on a half-open connection (e.g. the backend restarts
-      // mid-request during a deploy). Previously the poll had no timeout, so a
-      // hung socket left the poller silently wedged with the process still
-      // alive — supervision couldn't see it, and the autopilot loop stalled.
-      // A timeout aborts only the .any signal (not currentFetchCtrl), so the
-      // catch falls through to backoff+retry instead of the bridge-wake `continue`.
+      // The timeout guarantees the loop can NEVER hang forever on a half-open
+      // connection (e.g. the backend restarts mid-request during a deploy).
+      // Previously the poll had no timeout, so a hung socket left the poller
+      // silently wedged with the process still alive — supervision couldn't
+      // see it, and the autopilot loop stalled. A poll that times out may
+      // have claimed a command on the server all the same: the next poll
+      // says who asks, and is handed it again (lib/command-poll).
       const params = new URLSearchParams({ wait: '0', types: FLEET_RUNNER_COMMAND_TYPES_PARAM })
       const channel = runnerPresenceChannel()
       if (channel) params.set('channel', channel)
       params.set('machine', machineId())
       if (isServerRunner()) params.set('role', SERVER_ROLE)
+      setPollAsker(params, pollAsker())
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}`, ...machineHeaders() },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),
@@ -409,25 +418,42 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       backoffMs = 1_000
 
       const data = (await resp.json()) as { command: { id: string; type: string; payload: unknown } | null }
-      if (data.command) {
-        console.log(`[poller] claimed ${data.command.type} command ${data.command.id}`)
-        await handleCommand(base, token, data.command)
-        // State-changing commands alter the open-tab / agent set. Push the new
-        // runtime state immediately (coalesced) so the dashboard + /terminal "My
-        // machine" reflect it in ~1s, instead of waiting up to RUNNER_HEARTBEAT_MS
-        // (5 min) for the next heartbeat. This is why a freshly-launched agent
-        // didn't appear until much later.
-        if (PUSH_AFTER.has(data.command.type)) {
-          void pushNow().catch(() => { /* next heartbeat picks it up */ })
+      const command = data.command
+      if (command && !takeInHand(command.id)) {
+        // Handed over again while it is still in hand here: its lease ran out
+        // during a long wait. The first hand-over answers for it.
+        console.log(`[poller] ${command.type} command ${command.id} is already in hand`)
+        await restUntilWake(COMMAND_POLL_IDLE_MS)
+      } else if (command) {
+        console.log(`[poller] claimed ${command.type} command ${command.id}`)
+        const work = async () => {
+          try {
+            await handleCommand(base, token, command)
+          } finally {
+            outOfHand(command.id)
+          }
+          // State-changing commands alter the open-tab / agent set. Push the new
+          // runtime state immediately (coalesced) so the dashboard + /terminal "My
+          // machine" reflect it in ~1s, instead of waiting up to RUNNER_HEARTBEAT_MS
+          // (5 min) for the next heartbeat. This is why a freshly-launched agent
+          // didn't appear until much later.
+          if (PUSH_AFTER.has(command.type)) {
+            void pushNow().catch(() => { /* next heartbeat picks it up */ })
+          }
         }
-      } else if (!wakeRequested) {
-        await new Promise<void>((r) => setTimeout(r, COMMAND_POLL_IDLE_MS))
+        // A question to the person at this computer can stay open for
+        // minutes. It runs beside the loop: a terminal asked for meanwhile
+        // opens now, and a Stop reaches the question it is for.
+        if (waitsForAPerson(command.type)) runApart(command.type, work)
+        else await work()
+      } else {
+        // Nothing waits. Rest until the next look, or until the bridge says
+        // a command arrived: whichever is first.
+        await restUntilWake(COMMAND_POLL_IDLE_MS)
       }
     } catch (err) {
-      // Two abort sources: lifetimeSignal (stopPoller — exit) vs.
-      // currentFetchCtrl (bridge-wake — continue with wait=0 next iter).
+      // stopPoller ended the poll: leave. Anything else is a failed poll.
       if (lifetimeSignal.aborted) return
-      if (currentFetchCtrl?.signal.aborted) continue
       const msg = (err as Error).message || 'unknown error'
       console.warn('[poller] loop error:', msg)
       updateStatus({
@@ -435,7 +461,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
         lastError: msg,
         lastErrorAt: Date.now(),
       })
-      await new Promise<void>((r) => setTimeout(r, backoffMs))
+      await restUntilWake(backoffMs)
       backoffMs = Math.min(backoffMs * 2, 30_000)
     }
   }
@@ -702,6 +728,9 @@ async function handleCommand(
         } else {
           text = `no running agent for "${tab}" — nothing to close`
         }
+        // The home terminal closed by the person while its client was let
+        // go: it is not brought back, and leaves the list of open tabs.
+        forgetHomeLetGo(tab)
         // Worktree cleanup: sweep this tab's CLEAN worktrees (dirty ones are
         // never touched — an agent's unfinished work outlives its session).
         const wt = worktreeByTab.get(tab)
@@ -1228,24 +1257,23 @@ async function handleCommand(
       }
       case 'machine_cleanup': {
         // Reading every worktree takes minutes, so the command loop goes on
-        // meanwhile. A row served again while it runs is the same job.
-        if (underWay.has(command.id)) return
-        underWay.add(command.id)
+        // meanwhile. The command stays in hand until it answers: a row
+        // served again while it runs is the same job (command-intake).
+        if (!goesOn(command.id)) return
         const { planId, only } = validation.command.payload
         void cleanMachine(planId, only)
           .then((text) => ackCommand(base, token, command, { ok: true, text }))
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
           )
-          .finally(() => underWay.delete(command.id))
+          .finally(() => answered(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
       case 'app_update': {
         // Downloading takes a while, so the loop goes on. Loki has the answer
         // before the app that gives it ends.
-        if (underWay.has(command.id)) return
-        underWay.add(command.id)
+        if (!goesOn(command.id)) return
         const { updateApp } = await import('./app-update-hook')
         void updateApp(validation.command.payload.anyway)
           .then(async (step) => {
@@ -1255,7 +1283,7 @@ async function handleCommand(
           .catch((e: unknown) =>
             ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The update failed' }),
           )
-          .finally(() => underWay.delete(command.id))
+          .finally(() => answered(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
@@ -1317,7 +1345,19 @@ async function handleCommand(
       case 'remote_revoke': {
         const { revokePortalGrant } = await import('./remote-grant')
         revokePortalGrant()
+        if (!process.versions.electron) {
+          // The headless agent shows no screen itself: the helper in the
+          // person's desktop session does. Untold, it went on showing a
+          // session the server no longer knew of. The permission is gone
+          // either way, so no helper running is not a failure.
+          const helper = await import('./screen-helper')
+          await helper.askScreenHelper({ type: 'remote_revoke', base }, 5_000)
+          ok = true
+          break
+        }
         const remote = await import('./remote-host')
+        // A question still open here, or a share dialog, ends with it.
+        remote.withdrawRemoteStarts()
         await remote.stopRemoteHostAndTell()
         ok = true
         break
@@ -1385,6 +1425,8 @@ async function handleCommand(
             ...machineHeaders(),
           },
           body: JSON.stringify({ yes: answer.response === 1, permission, nonce }),
+          // One small call: it may fail, it may not hang.
+          signal: AbortSignal.timeout(10_000),
         }).catch(() => null)
         ok = Boolean(res?.ok)
         if (!ok) error = 'This computer could not confirm that setting.'
@@ -1456,9 +1498,6 @@ async function handleCommand(
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })
   }
 }
-
-/** Commands that take minutes, so one served twice is one job. */
-const underWay = new Set<string>()
 
 /** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
 async function cleanMachine(planId: string | undefined, only?: 'program'): Promise<string> {

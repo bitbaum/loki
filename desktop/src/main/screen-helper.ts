@@ -12,8 +12,20 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { APP_URL } from '@/config/brand'
 import type { ScreenInput } from '@/lib/computer-screen'
-import { capturePathAvailable, graphicalSession, portalPresent, writeHelperCapability } from './screen-capability'
-import { pinnedLokiOrigin, startRemoteHost, stopRemoteHost } from './remote-host'
+import {
+  captureGap,
+  capturePathAvailable,
+  graphicalSession,
+  portalPresent,
+  writeHelperCapability,
+} from './screen-capability'
+import {
+  pinnedLokiOrigin,
+  startRemoteHost,
+  stopRemoteHost,
+  stopRemoteHostAndTell,
+  withdrawRemoteStarts,
+} from './remote-host'
 import { loadToken } from './token-store'
 
 export const helperSocket = () => join(homedir(), '.loki', 'screen-helper.sock')
@@ -34,6 +46,7 @@ function report() {
     graphical,
     portal,
     canShareScreen: graphical && capturePathAvailable(),
+    ...(graphical ? captureGap() : {}),
   })
 }
 
@@ -59,8 +72,11 @@ export function startScreenHelper(): void {
       const nl = buf.indexOf('\n')
       if (nl < 0) return
       const line = buf.slice(0, nl)
-      buf = buf.slice(nl + 1)
-      void handle(line).then((answer) => socket.end(JSON.stringify(answer) + '\n'))
+      socket.pause()
+      void handle(line).then(
+        (answer) => socket.end(JSON.stringify(answer) + '\n'),
+        () => socket.end(JSON.stringify({ ok: false, error: 'Screen sharing could not start.' }) + '\n'),
+      )
     })
   })
   server.on('error', () => {
@@ -82,11 +98,19 @@ async function handle(line: string): Promise<{ ok: boolean; error?: string }> {
   } catch {
     return { ok: false, error: 'bad request' }
   }
+  if (!msg || typeof msg !== 'object') return { ok: false, error: 'bad request' }
   if (msg.base && !pinnedLokiOrigin(msg.base))
     return { ok: false, error: 'That address is not this computer’s Loki.' }
   const base = configuredBase()
   if (msg.type === 'remote_stop' && msg.sessionId) {
     stopRemoteHost(msg.sessionId)
+    return { ok: true }
+  }
+  if (msg.type === 'remote_revoke') {
+    // The agent has taken the saved permission away. What this session still
+    // shows, or still asks the person, ends with it, and the server is told.
+    withdrawRemoteStarts()
+    await stopRemoteHostAndTell()
     return { ok: true }
   }
   if (msg.type === 'screen_start' || msg.type === 'screen_stop' || msg.type === 'screen_input') {
@@ -110,21 +134,35 @@ export function stopScreenHelper(): void {
   }
 }
 
-/** Ask the helper in this graphical session to host. Used by the headless agent. */
-export async function askScreenHelper(payload: {
-  type: 'remote_start' | 'remote_stop' | 'screen_start' | 'screen_stop' | 'screen_input' | 'pair_confirm'
-  sessionId?: string
-  permission?: 'view' | 'control'
-  base: string
-  input?: ScreenInput
-}): Promise<{ ok: boolean; error?: string }> {
+/**
+ * Ask the helper in this graphical session to host. Used by the headless agent.
+ * `waitMs`: a start waits for the person's answer, so its limit is long; a
+ * request the helper does at once can give a short one.
+ */
+export async function askScreenHelper(
+  payload: {
+    type:
+      | 'remote_start'
+      | 'remote_stop'
+      | 'remote_revoke'
+      | 'screen_start'
+      | 'screen_stop'
+      | 'screen_input'
+      | 'pair_confirm'
+    sessionId?: string
+    permission?: 'view' | 'control'
+    base: string
+    input?: ScreenInput
+  },
+  waitMs = 180_000,
+): Promise<{ ok: boolean; error?: string }> {
   const { connect } = await import('node:net')
   return new Promise((resolve) => {
     const socket = connect(helperSocket())
     const timer = setTimeout(() => {
       socket.destroy()
       resolve({ ok: false, error: 'The screen helper did not answer.' })
-    }, 180_000)
+    }, waitMs)
     socket.on('error', () => {
       clearTimeout(timer)
       resolve({ ok: false, error: 'No screen helper is running in this graphical session.' })

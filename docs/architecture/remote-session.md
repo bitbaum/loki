@@ -1,8 +1,8 @@
 # Remote view and control of a machine
 
 created_date: 2026-12-29
-last_modified_date: 2026-12-30
-last_modified_summary: A missing canShareScreen is inferred for Loki Desktop 0.8.109 or newer with a graphical session, so a machine that can host today keeps View.
+last_modified_date: 2026-12-31
+last_modified_summary: Document session cleanup, bounded signaling and the single-process deployment requirement.
 
 This note is the design #2030 implements. The Linux install and Nix package are #2031.
 
@@ -107,6 +107,41 @@ The away settings live on the server, on the paired machine's row, and only
 the signed-in person can ask to change them. The machine's yes is what turns
 a setting on.
 
+## The picture on Wayland
+
+On a Wayland desktop the picture comes from `desktop/resources/remote-portal.py`.
+It asks the desktop for the screen (the portal), receives a PipeWire stream,
+and writes JPEG frames to Loki Desktop, each with its length in front.
+
+- The helper encodes the frames in its own process, through GStreamer's Python
+  binding. A stock Kubuntu or Ubuntu desktop has every part of that:
+  `python3-gi`, `gir1.2-gstreamer-1.0`, `gstreamer1.0-pipewire`,
+  `gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good`. It does not have
+  `gst-launch-1.0` (package `gstreamer1.0-tools`). The helper used to need that
+  command, so a session on a stock Kubuntu 26.04 got the desktop's yes and
+  then no picture (31 Dec 2026). The command is kept as a second way only.
+- Before the desktop asks anybody, the helper checks its parts. A missing part
+  ends the start there, with the part's name. `remote-portal.py probe` prints
+  the same check as JSON and opens nothing. `remote-portal.py selftest` encodes
+  a test picture and needs no display. CI runs both on the packaged app with
+  the stock packages (`desktop/scripts/ci-linux-capture.sh`), and the Nix
+  package runs them when it is built.
+- Whether a Wayland computer says it can show its screen follows that check,
+  not the presence of a session bus. The card of a computer that lacks a part
+  says so, with the line to run where Loki knows the system's package names
+  (`src/lib/remote-capture.ts`).
+- A start that fails says which of four things happened: parts are missing,
+  the desktop gave no screen, no picture arrived, or the capture stopped. The
+  person watching reads the next step for that computer, and the terminal on
+  it stays one press away. The host sends fixed words only. Its own text
+  never reaches the viewer.
+- The helper writes one line per stage to the journal, with the time since it
+  started: `portal-session`, `portal-sources`, `portal-start`,
+  `pipewire-remote`, `pipeline-playing`, `first-frame`. Loki Desktop then logs
+  `portal metadata received`, `first captured frame`, `first-encoded-frame`
+  and the ICE states. A slow or failed start can be placed on that line
+  without a second try.
+
 ## Legacy screen path
 
 The old JPEG path is replaced by the new path. Watching while away stays.
@@ -146,6 +181,44 @@ Sign-out, token revocation, removing the machine, and turning off the away
 setting for that permission end a live session on that machine. The server
 refuses further signals, and the host stops when its next heartbeat is
 refused or cannot be sent.
+
+Taking the standing screen permission back
+(`POST /api/machines/[id]/screen-share`) stops each live session, then sends
+the computer `remote_revoke`: the saved permission is deleted, so the next view
+asks again at the computer. Where a headless agent takes the commands and a
+helper in the person's desktop session shows the screen, the agent passes the
+revoke on to the helper, which ends what it still shows or asks and tells the
+server. Before, a session the server no longer knew of (after a restart of the
+server) went on being shown there.
+
+## How a request reaches the computer
+
+A request to show a screen, to stop, or to open a terminal is a row in the
+command queue. The computer it names polls for it
+(`GET /api/control/commands`).
+
+- A poll claims the row on the server and carries it back in its reply. A
+  reply that is lost on the way used to leave the row claimed for a 90-second
+  lease. Each poller process now names itself and says what it is handling
+  (`src/lib/command-poll.ts`). A row claimed for that process which is neither
+  answered nor in its hands was lost, and is handed over again on its next
+  poll. No other process and no other computer is handed it.
+- The bridge tells a computer when a command arrives. That wake ends the rest
+  between polls. It never ends a poll that is on its way: doing so was what
+  lost the replies, and a screen asked for on 31 Dec 2026 started 94 seconds
+  late.
+- A question to the person at the computer (may this screen be shown, may it
+  be shown while you are away) runs beside the command loop. A terminal asked
+  for meanwhile opens at once, and a Stop reaches the question it is for: the
+  card closes, and nobody is told of a refusal that never happened.
+- A request older than `REMOTE_START_MAX_AGE_MS` starts nothing and asks
+  nobody. The server says how old the request is, and the computer judges by
+  that, not by its own clock.
+- A command that names a computer is claimed by that computer alone. A
+  session start that waits for one computer is not changed by a start of the
+  same tab on another.
+- `scripts/test/command-pickup.ts` measures pickup against the real loop.
+  `scripts/test/command-claim-db.ts` checks the claims in a real database.
 
 ## Logs
 
@@ -207,3 +280,21 @@ previous `HOME`, stops the throwaway Postgres, removes the throwaway home
 only when its name starts with `/tmp/loki-remote-home.`, and removes
 `/tmp/fc-cmd-*` files created by the test. The real home, the system
 Postgres, the installed Loki Desktop, and any production token stay unchanged.
+
+## Session capacity and deployment boundary
+
+One server process must own all remote session routes, including machine
+revocation. The session map and signaling event emitter are process-local.
+A second worker cannot see the first worker's sessions. Browser cookie
+affinity alone cannot route the independent desktop host to the same worker.
+Restarting the process ends active sessions. Before enabling multiple workers,
+share session ownership, expiry, revocation and ordered signaling across them.
+Verify with the viewer and host on different workers and stop the session from
+a third worker.
+
+A heartbeat or signal checks the addressed session immediately. A five-second
+sweep also expires abandoned sessions when no new requests arrive. Stop drops
+queued negotiation data and leaves only a hangup for each peer. A canceled
+response, disconnected request, hangup or full response queue releases the
+stream listener and timer. The queue admits 96 events including the initial
+ready message and up to 80 pending signals.

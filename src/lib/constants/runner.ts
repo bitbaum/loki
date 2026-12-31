@@ -29,9 +29,10 @@ export const RUNNER_HEARTBEAT_MS = 5 * 60_000;
 
 /**
  * How stale a runner push can get before the web UI flips its banner to
- * "offline". Computed from the heartbeat cadence: 1.5× the interval gives
- * the runner room for one missed heartbeat (network blip, brief sleep)
- * before we declare it offline. The +30s grace is for clock skew between
+ * "offline". Computed from the heartbeat cadence: 1.5× the interval. That is
+ * room for a late heartbeat, not for a lost one: the one after a lost
+ * heartbeat comes soon (RUNNER_PUSH_RETRY_MS below), which is what keeps a
+ * healthy runner online. The +30s grace is for clock skew between
  * desktop and the cloud host — without it, a perfectly healthy runner flickered
  * "offline" for a second every 5 minutes as the next push raced the
  * threshold.
@@ -61,6 +62,23 @@ export const RUNNER_QUEUED_PUSH_MS = 30_000;
 /** How often the runner asks itself whether that answer changed. */
 export const RUNNER_ADMIT_WATCH_MS = 30_000;
 
-export function nextPushDelayMs(queuedHere: number | null): number {
-  return queuedHere ? RUNNER_QUEUED_PUSH_MS : RUNNER_HEARTBEAT_MS;
+/**
+ * How soon the runner sends again after a heartbeat that did not arrive: the
+ * first lost one, the second in a row, and so on; the last step repeats.
+ *
+ * Without it the next attempt came a whole cadence later, ten minutes after
+ * the last heartbeat that arrived and past the offline threshold: one lost
+ * request showed a working computer as offline for about two and a half
+ * minutes, and nobody could open its terminal or its screen meanwhile (seen
+ * three times in one morning on a phone's hotspot, 31 Dec 2026). The steps
+ * grow, so a server that is down is asked once a minute.
+ */
+export const RUNNER_PUSH_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+
+/** `lost`: how many heartbeats in a row did not arrive. */
+export function nextPushDelayMs(queuedHere: number | null, lost = 0): number {
+  const steady = queuedHere ? RUNNER_QUEUED_PUSH_MS : RUNNER_HEARTBEAT_MS;
+  if (lost <= 0) return steady;
+  const again = RUNNER_PUSH_RETRY_MS[Math.min(lost, RUNNER_PUSH_RETRY_MS.length) - 1];
+  return Math.min(again, steady);
 }

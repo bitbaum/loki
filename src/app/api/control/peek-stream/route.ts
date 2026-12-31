@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
 
   const channel = peekChannel(userId, tab, runnerChannel, machineId);
 
+  let dispose: (() => void) | undefined;
   const stream = new ReadableStream({
     async start(controller) {
       const enc = new TextEncoder();
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
         try {
           controller.enqueue(enc.encode(text));
         } catch {
-          /* client gone */
+          dispose?.();
         }
       };
 
@@ -139,6 +140,7 @@ export async function GET(req: NextRequest) {
         if (ended) return;
         ended = true;
         clearInterval(keepalive);
+        req.signal.removeEventListener("abort", end);
         sseBus.off(channel, onFrame);
         if (removePeekViewer(userId, tab, runnerChannel, machineId)) {
           void enqueuePeekCommand(userId, "peek_stop", {
@@ -173,6 +175,7 @@ export async function GET(req: NextRequest) {
         send(": keepalive\n\n");
       }, SSE_KEEPALIVE_MS);
 
+      dispose = end;
       // Cleanup on disconnect — last viewer stops the runner's loop.
       if (req.signal.aborted) {
         end();
@@ -184,6 +187,9 @@ export async function GET(req: NextRequest) {
         ...(runnerChannel ? { channel: runnerChannel } : {}),
         ...(machineId ? { machineId } : {}),
       }).catch(() => {});
+    },
+    cancel() {
+      dispose?.();
     },
   });
 

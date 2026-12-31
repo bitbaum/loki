@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useDesktopConnection } from "@/components/desktop/use-desktop-connection";
 import { useStatus } from "@/hooks/use-status";
-import { machineLine } from "@/lib/status/model";
+import { sidebarComputers } from "@/lib/status/sidebar-computers";
 import { cn } from "@/lib/utils";
 
 const DESKTOP_LOST = "Loki Desktop cannot reach Loki";
@@ -19,7 +19,7 @@ const DESKTOP_LOST = "Loki Desktop cannot reach Loki";
  */
 export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
   const { status, stale } = useStatus();
-  const machines = status?.machines ?? [];
+  const machines = sidebarComputers(status);
   const desktop = useDesktopConnection();
   if (machines.length === 0 && desktop !== "error") return null;
   return (
@@ -27,17 +27,11 @@ export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
       {machines.map((m) => {
         const name = m.name ?? "A computer with no name";
         // An answer older than three polls is not the machine's state now.
-        const line = stale ? "Not read for a while" : machineLine(m);
-        const working =
-          stale || !m.takesWork ? [] : m.sessions.filter((s) => s.state === "working");
+        const line = stale ? "Not read for a while" : m.line;
         return (
-          <li key={m.channel}>
+          <li key={m.key}>
             <Link
-              href={
-                working.length === 1
-                  ? `/terminal?tab=${encodeURIComponent(working[0]!.tab)}`
-                  : "/compute"
-              }
+              href={stale ? m.overview : m.href}
               className={cn("ui-sidebar-machine", collapsed && "ui-sidebar-machine-folded")}
               title={`${name}: ${line}`}
               aria-label={`${name}: ${line}`}

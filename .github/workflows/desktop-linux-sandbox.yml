@@ -26,6 +26,8 @@ on:
       - "desktop/scripts/afterPack.cjs"
       - "desktop/scripts/ci-linux-sandbox.sh"
       - "desktop/scripts/ci-linux-native.sh"
+      - "desktop/scripts/ci-linux-capture.sh"
+      - "desktop/resources/remote-portal.py"
       - "desktop/package-lock.json"
       - ".github/workflows/desktop-linux-sandbox.yml"
   workflow_dispatch:
@@ -73,6 +75,17 @@ jobs:
 
       - name: Packaged app opens a terminal, on older systems too
         run: desktop/scripts/ci-linux-native.sh desktop/dist/linux-unpacked
+
+      # What a stock Kubuntu or Ubuntu desktop has for its screen: the Python
+      # binding of GStreamer and its plugins, and no gst-launch-1.0.
+      - name: A stock desktop's packages for the screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gstreamer-1.0 \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire
+
+      - name: Packaged capture helper makes frames with those packages alone
+        run: desktop/scripts/ci-linux-capture.sh desktop/dist/linux-unpacked
 
       - name: Packaged app runs sandboxed (and falls back where it must)
         run: desktop/scripts/ci-linux-sandbox.sh desktop/dist/Loki-Desktop-linux-x86_64.AppImage

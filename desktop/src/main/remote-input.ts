@@ -4,11 +4,12 @@
  * Never a shell string. Input is applied one event at a time.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RemoteInput } from '@/lib/remote-session'
 
-function hasProgram(name: string): boolean {
+export function hasProgram(name: string): boolean {
   const dirs = (process.env.PATH ?? '')
     .split(':')
     .concat(['/usr/bin', '/usr/local/bin', '/run/current-system/sw/bin'])
@@ -212,7 +213,6 @@ const heldKeys = new Set<string>()
 const heldButtons = new Set<string>()
 let portal: ChildProcess | null = null
 let portalReady = false
-let portalFailed = false
 let portalStream: { width: number; height: number; x: number; y: number } | null = null
 // A static desktop may emit only one frame while Electron loads.
 let pendingFrame: Buffer | null = null
@@ -234,7 +234,7 @@ export function onPortalFrame(cb: (jpeg: Buffer) => void, ended: () => void): ()
   }
 }
 
-function portalScript(): string {
+export function portalScript(): string {
   const packed = join(process.resourcesPath ?? '', 'remote-portal.py')
   if (existsSync(packed)) return packed
   return join(__dirname, '..', '..', 'resources', 'remote-portal.py')
@@ -242,9 +242,40 @@ function portalScript(): string {
 
 let portalMode: 'view' | 'control' = 'view'
 let portalStatus = ''
+let portalMissing: string[] = []
 
+// The picture must follow the desktop's yes at once. The helper checks its
+// own parts before it asks, so this wait is not spent starting programs.
+const FIRST_FRAME_MS = 5000
+
+/**
+ * Why the last attempt ended, in the capture helper's fixed words:
+ * declined, timed-out, missing-parts, portal-unavailable, no-stream,
+ * pipewire, pipeline or no-frame. Empty when it did not say.
+ */
 export function portalLastStatus(): string {
   return portalStatus
+}
+
+/** With missing-parts: which parts, in the helper's own names. */
+export function portalLastMissing(): string[] {
+  return portalMissing
+}
+
+// AppImage bundles libraries for Electron, not for Ubuntu's system
+// Python, PyGObject and GStreamer. Preserve the session bus and Wayland,
+// and leave the Nix wrapper's explicit plugin paths intact.
+export function portalEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = { ...source }
+  if (env.APPIMAGE || env.APPDIR) {
+    for (const key of ['LD_LIBRARY_PATH', 'PYTHONHOME', 'PYTHONPATH', 'GI_TYPELIB_PATH',
+      'GST_PLUGIN_PATH', 'GST_PLUGIN_PATH_1_0', 'GST_PLUGIN_SYSTEM_PATH',
+      'GST_PLUGIN_SYSTEM_PATH_1_0', 'GST_PLUGIN_SCANNER', 'GST_PLUGIN_SCANNER_1_0']) {
+      delete env[key]
+    }
+    env.PATH = '/usr/bin:/bin:' + (env.PATH ?? '')
+  }
+  return env
 }
 
 async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boolean> {
@@ -255,24 +286,30 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
     portalReady = false
   }
   portalMode = mode
-  portalFailed = false
+  portalStream = null
   portalStatus = ''
+  portalMissing = []
   if (!hasProgram('python3')) {
-    portalFailed = true
+    portalStatus = 'missing-parts'
+    portalMissing = ['python']
+    console.warn('[remote] portal', mode, 'python3 is not installed')
     return false
   }
   const script = portalScript()
   if (!existsSync(script)) {
-    portalFailed = true
+    portalStatus = 'helper-missing'
+    console.warn('[remote] portal', mode, 'the capture helper is not in this build')
     return false
   }
   const { readRestoreToken, saveRestoreToken } = await import('./remote-grant')
+  const restore = readRestoreToken(mode)
+  console.info('[remote] starting portal', mode, restore ? 'saved permission' : 'no saved permission')
   const child = spawn('python3', [script, mode], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: {
-      ...process.env,
+      ...portalEnvironment(process.env),
       LOKI_PORTAL_FRAMES: process.env.WAYLAND_DISPLAY ? '1' : '0',
-      LOKI_PORTAL_RESTORE: readRestoreToken(mode),
+      LOKI_PORTAL_RESTORE: restore,
     },
   })
   // A revoked session can close stdin before the process exit arrives.
@@ -281,29 +318,61 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
   })
   portal = child
   pendingFrame = null
-  // Drain diagnostics without copying potentially sensitive helper text to logs.
-  child.stderr?.once('data', () => console.warn('[remote] portal helper diagnostic'))
-  child.stderr?.resume()
+  // Only stderr and status are diagnostics. Never log the metadata
+  // handshake (it carries a restore token), frame bytes or input.
+  const secrets = new Set([restore].filter(Boolean))
+  const redact = (line: string) => {
+    for (const secret of secrets) line = line.replaceAll(secret, '[redacted]')
+    return line
+  }
+  const diagnostic = (line: string) => console.warn('[remote] portal', mode, redact(line))
+  let failSetup = () => {}
+  createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
+    // A stage is a name and the milliseconds since the helper started: where
+    // the time went, from the desktop's answer to the first picture.
+    if (line.startsWith('stage ')) return console.info('[remote] portal', mode, redact(line))
+    if (line.startsWith('capture-error ')) {
+      const code = line.slice('capture-error '.length).trim().split(/\s+/)[0]
+      if (code && portal === child) portalStatus = code
+      diagnostic(line)
+      // Before the first picture this ends the wait now, not after it.
+      return failSetup()
+    }
+    diagnostic(line)
+  })
   const ready = await new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(false), 120_000)
+    let timer = setTimeout(() => resolve(false), 120_000)
     let pending = Buffer.alloc(0)
     let sawReady = false
+    failSetup = () => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    // A program may be present but unable to start. In that case Node
+    // emits error without necessarily emitting exit.
+    child.once('error', (error) => {
+      diagnostic(error.message)
+      failSetup()
+    })
     child.stdout?.on('data', (buf: Buffer) => {
       if (portal !== child) return
       pending = Buffer.concat([pending, buf])
       if (!sawReady) {
         const nl = pending.indexOf(10)
+        if (nl > 65536 || (nl < 0 && pending.length > 65536)) return failSetup()
         if (nl < 0) return
         const line = pending.subarray(0, nl).toString('utf8')
         pending = pending.subarray(nl + 1)
         if (line.startsWith('status ')) {
-          portalStatus = line.slice(7).trim()
-          return
+          diagnostic(line)
+          const [code = '', parts = ''] = line.slice(7).trim().split(/\s+/)
+          portalStatus = code
+          if (code === 'missing-parts') portalMissing = parts.split(',').filter(Boolean)
+          return failSetup()
         }
-        if (!line.startsWith('ready')) return
-        sawReady = true
-        const json = line.slice(5).trim()
-        if (json.startsWith('{')) {
+        if (!line.startsWith('metadata ')) return failSetup()
+        const json = line.slice(9).trim()
+        try {
           const parsed = JSON.parse(json) as {
             width?: number
             height?: number
@@ -311,30 +380,55 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
             y?: number
             restore?: string
           }
+          if (!Number.isSafeInteger(parsed.width) || !Number.isSafeInteger(parsed.height)
+            || Number(parsed.width) <= 0 || Number(parsed.height) <= 0) return failSetup()
           portalStream = {
             width: Number(parsed.width) || 0,
             height: Number(parsed.height) || 0,
             x: Number(parsed.x) || 0,
             y: Number(parsed.y) || 0,
           }
-          if (parsed.restore) saveRestoreToken(mode, parsed.restore)
+          if (typeof parsed.restore === 'string' && parsed.restore) {
+            secrets.add(parsed.restore)
+            saveRestoreToken(mode, parsed.restore)
+          }
+        } catch {
+          // Never log the response, which may include a restore token.
+          return failSetup()
         }
+        sawReady = true
         clearTimeout(timer)
-        resolve(true)
+        console.info('[remote] portal metadata received', mode)
+        timer = setTimeout(() => {
+          if (!portalStatus) portalStatus = 'no-frame'
+          diagnostic('No first frame within 5 seconds')
+          resolve(false)
+        }, FIRST_FRAME_MS)
       }
       while (pending.length >= 4) {
         const size = pending.readUInt32BE(0)
+        if (size < 4 || size > 32 * 1024 * 1024) {
+          diagnostic('Invalid frame length')
+          child.kill()
+          return failSetup()
+        }
         if (pending.length < 4 + size) break
         const jpeg = pending.subarray(4, 4 + size)
         pending = pending.subarray(4 + size)
+        if (jpeg.readUInt16BE(0) !== 0xffd8 || jpeg.readUInt16BE(size - 2) !== 0xffd9) continue
+        if (!portalReady) {
+          clearTimeout(timer)
+          resolve(true)
+        }
         if (!frameListeners.size) pendingFrame = jpeg
         for (const listener of frameListeners) listener(jpeg)
       }
     })
-    child.on('exit', (code) => {
+    child.on('close', (code, signal) => {
       if (portal === child) {
-        console.warn('[remote] portal exited', code)
+        console.warn('[remote] portal exited', mode, code, signal)
         portalReady = false
+        portalStream = null
         portal = null
         pendingFrame = null
         for (const ended of endListeners) ended()
@@ -344,11 +438,11 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
     })
   })
   if (portal !== child) return false
-  if (!ready) {
+  if (!ready || child.exitCode !== null || child.signalCode !== null) {
     child.kill()
+    portalStream = null
     portal = null
     portalReady = false
-    portalFailed = true
     return false
   }
   portalReady = true
@@ -469,7 +563,7 @@ export function applyRemoteInput(input: RemoteInput): Promise<void> {
   return next
 }
 
-export async function releaseRemoteInput(): Promise<void> {
+export async function releaseHeldInput(): Promise<void> {
   dropRemoteInput()
   for (const key of [...heldKeys]) {
     await applyOne({ kind: 'key', key, down: false }).catch(() => {})
@@ -481,6 +575,12 @@ export async function releaseRemoteInput(): Promise<void> {
   }
   heldKeys.clear()
   heldButtons.clear()
+}
+
+export async function releaseRemoteInput(): Promise<void> {
+  const closing = portal
+  await releaseHeldInput()
+  if (portal !== closing) return
   if (portal) {
     sendPortal({ kind: 'quit' })
     portal.kill()
@@ -488,5 +588,5 @@ export async function releaseRemoteInput(): Promise<void> {
   }
   pendingFrame = null
   portalReady = false
-  portalFailed = false
+  portalStream = null
 }

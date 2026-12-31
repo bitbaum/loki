@@ -42,6 +42,7 @@ async function main() {
           state,
           (props) => (
             <RemoteScreen
+              onMode={() => {}}
               {...props}
               state={state}
               video={
@@ -71,12 +72,24 @@ async function main() {
         countdownMs: state === "connecting" ? 18_000 : 102_000,
         lastSeen: "3 hours ago",
         hostOs: "Linux",
+        machineId: "dell-one",
       });
+      if (state === "cannot-capture" || state === "ice-failed") {
+        assert.equal(
+          await page.getByRole("link", { name: /Open terminal on/ }).getAttribute("href"),
+          "/terminal?source=machine&machine=dell-one&tab=loki-home",
+        );
+      }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       );
       assert.equal(overflow, false, `${state} overflows at ${width}`);
       await page.screenshot({ path: path.join(WALK_DIR, `${state}-${width}.png`) });
+    }
+    for (const hostOs of ["darwin", "win32"]) {
+      await stage.mount(page, "view", { machineName: "Dell", hostOs });
+      assert(await page.getByRole("radio", { name: "Control" }).isDisabled());
+      assert(await page.getByText(/currently available on Linux only/).isVisible());
     }
     await page.close();
   }
@@ -100,7 +113,28 @@ async function main() {
       ),
     );
     await page.screenshot({ path: path.join(WALK_DIR, `host-consent-${width}.png`) });
-    await page.setViewportSize({ width: 360, height: 88 });
+    await page.setViewportSize({ width: 450, height: 490 });
+    await page.setContent(
+      consentHtml(
+        { machineName: "Dell-1", permission: "control", sameAccount: true, viewerPlace: "Dell-2" },
+        true,
+      ),
+    );
+    assert.equal(
+      await page.locator("main").evaluate((el) => el.scrollHeight <= el.clientHeight),
+      true,
+    );
+    await page.screenshot({ path: path.join(WALK_DIR, "host-control.png") });
+    await page.setViewportSize({ width: 540, height: 100 });
+    await page.setContent(
+      sessionBannerHtml("<img src=x> is controlling this computer", "Shared", true),
+    );
+    assert.equal(await page.locator("img").count(), 0);
+    await page.evaluate("window.lokiBanner = {viewOnly: async () => true}; true");
+    await page.getByRole("button", { name: "View only" }).click();
+    await page.getByText("View only · You control this computer").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Stop" }).isVisible(), true);
+    await page.setViewportSize({ width: 420, height: 100 });
     await page.setContent(
       sessionBannerHtml("Your other computer is viewing this computer", "View only", false),
     );

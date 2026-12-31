@@ -17,6 +17,7 @@ import {
   requestOrigin,
   requireShellAccess,
 } from "@/lib/shell-access";
+import { shellComputerOnline } from "@/lib/shell-computer";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { enqueueOpenShellCommand } from "@/db/queries/pending-commands";
@@ -30,12 +31,15 @@ import {
   type ShellRefusal,
 } from "@/lib/shell-session";
 
-const Body = z.object({ channel: z.enum(BUILDER_CHANNELS) });
+const Body = z.object({
+  channel: z.enum(BUILDER_CHANNELS),
+  machineId: z.string().trim().min(1).max(120).optional(),
+});
 
 export async function POST(req: NextRequest) {
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
-  const { channel } = body;
+  const { channel, machineId } = body;
   const caller = await requireShellAccess(req, { needUnlock: true, channel });
   if (caller instanceof NextResponse) return caller;
   const origin = requestOrigin(req);
@@ -63,7 +67,12 @@ export async function POST(req: NextRequest) {
     getBuilderPresence(caller.userId).catch(() => null),
     getRuntimeSnapshot(caller.userId, channel).catch(() => null),
   ]);
-  if (!presence?.[channel]) return refuse("offline", 409);
+  if (
+    machineId
+      ? channel !== "local" || !(await shellComputerOnline(caller.userId, machineId))
+      : !presence?.[channel]
+  )
+    return refuse("offline", 409);
   if ((snapshot?.openTabs ?? []).filter(isShellTab).length >= SHELL_MAX_OPEN) {
     return refuse("too-many", 409);
   }
@@ -72,7 +81,12 @@ export async function POST(req: NextRequest) {
   // The runner gets this tab's key for the sealed key lane with the command
   // (lib/shell-fastlane.ts). It is recomputed here whenever needed, never kept.
   const fk = encodeShellFastKey(deriveShellFastKey(caller.userId, tab));
-  const commandId = await enqueueOpenShellCommand(caller.userId, { tab, channel, fk });
+  const commandId = await enqueueOpenShellCommand(caller.userId, {
+    tab,
+    channel,
+    fk,
+    ...(machineId ? { machineId } : {}),
+  });
   await recordShellAudit({ userId: caller.userId, event: "open", channel, tab, ...origin });
   const res = NextResponse.json({ ok: true, tab, channel, commandId });
   await keepShellUnlocked(caller, res);

@@ -51,6 +51,10 @@ async function main() {
     const page = await stage.page({ width, height: width === 390 ? 844 : 1080, theme: "dark" });
     await stage.mount(page, "card", { machine });
     {
+      assert.equal(
+        await page.getByRole("link", { name: "Open terminal" }).getAttribute("href"),
+        "/terminal?source=machine&machine=machine-1&tab=loki-home",
+      );
       const label = "View screen";
       const button = page.getByRole("link", { name: label });
       assert.equal(await button.getAttribute("href"), "/compute/machines/machine-1/control");

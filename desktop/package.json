@@ -1,7 +1,7 @@
 {
   "name": "loki-desktop",
   "desktopName": "loki-desktop.desktop",
-  "version": "0.8.111",
+  "version": "0.8.112",
   "description": "Loki Desktop \u2014 the Loki desktop agent runtime: owns the agent terminals on this computer for projects set to run here.",
   "main": "./out/main/index.js",
   "author": {
@@ -87,6 +87,14 @@
         "fleet-runner",
         "--provides",
         "fleet-runner"
+      ],
+      "recommends": [
+        "libappindicator3-1",
+        "python3-gi",
+        "gir1.2-gstreamer-1.0",
+        "gstreamer1.0-pipewire",
+        "gstreamer1.0-plugins-base",
+        "gstreamer1.0-plugins-good"
       ]
     },
     "afterPack": "./scripts/afterPack.cjs",
@@ -110,7 +118,7 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "typescript": "^7",
-    "vite": "^8.3.5"
+    "vite": "^8.3.7"
   },
   "overrides": {
     "@xmldom/xmldom": "^0.8.15",

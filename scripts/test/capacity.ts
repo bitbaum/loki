@@ -17,7 +17,12 @@ import {
 import { parseCapacity } from "../../src/lib/capacity/schema";
 import { buildCapacity, engineStates } from "../../src/lib/capacity/snapshot";
 import { admitLane, laneLimits } from "../../src/lib/agent-execution/lane-admission";
-import { RUNNER_HEARTBEAT_MS, RUNNER_QUEUED_PUSH_MS } from "../../src/lib/constants/runner";
+import {
+  RUNNER_HEARTBEAT_MS,
+  RUNNER_OFFLINE_THRESHOLD_MS,
+  RUNNER_PUSH_RETRY_MS,
+  RUNNER_QUEUED_PUSH_MS,
+} from "../../src/lib/constants/runner";
 import type { ProviderInventoryEntry } from "../../src/lib/agents/provider-inventory";
 import type { LaneHold } from "../../src/lib/execution-status";
 
@@ -271,6 +276,42 @@ check("the next heartbeat: 30 s while work waits, five minutes otherwise", () =>
   schedule.stop();
   t.fire();
   assert.equal(pushes, 1);
+});
+
+check("after a heartbeat that did not arrive the next one follows soon", () => {
+  const t = fakeTimers();
+  const schedule = createHeartbeatSchedule(() => undefined, t.timers);
+  schedule.arm(null, 1);
+  schedule.arm(null, 2);
+  schedule.arm(null, 3);
+  schedule.arm(null, 4);
+  schedule.arm(null, 40);
+  // While work waits the steady pace is already 30 s: never slower than that.
+  schedule.arm(2, 4);
+  // One that arrived ends it.
+  schedule.arm(null, 0);
+  assert.deepEqual(t.set, [
+    5_000,
+    15_000,
+    30_000,
+    60_000,
+    60_000,
+    RUNNER_QUEUED_PUSH_MS,
+    RUNNER_HEARTBEAT_MS,
+  ]);
+});
+
+check("three lost heartbeats in a row do not show a working computer as offline", () => {
+  // The fourth attempt leaves before the server stops believing the last one
+  // that arrived. Before the retry the second attempt already came too late.
+  const [first, second, third] = RUNNER_PUSH_RETRY_MS;
+  assert.ok(
+    RUNNER_HEARTBEAT_MS + first + second + third + 12_000 * 4 < RUNNER_OFFLINE_THRESHOLD_MS,
+  );
+  assert.ok(
+    RUNNER_HEARTBEAT_MS * 2 > RUNNER_OFFLINE_THRESHOLD_MS,
+    "a whole cadence later was past the threshold",
+  );
 });
 
 check("a changed admit pushes at once, an unchanged one does not", () => {

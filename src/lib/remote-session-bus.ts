@@ -14,6 +14,7 @@ import {
 } from "@/lib/remote-session";
 
 type Store = {
+  cleanup?: ReturnType<typeof setInterval>;
   sessions: Map<string, RemoteSession>;
   pending: Map<string, { toHost: RemoteSignal[]; toViewer: RemoteSignal[] }>;
 };
@@ -41,6 +42,20 @@ function sweep(now = Date.now()): void {
   }
 }
 
+// Keep idle expiry independent of incoming traffic. Hot paths check only
+// their own session, even when other accounts have thousands of sessions.
+function scheduleCleanup() {
+  if (store.cleanup) return;
+  store.cleanup = setInterval(() => {
+    sweep();
+    if (!store.sessions.size) {
+      clearInterval(store.cleanup);
+      store.cleanup = undefined;
+    }
+  }, 5000);
+  store.cleanup.unref?.();
+}
+
 export function liveSessionCount(ownerUserId: string): number {
   sweep();
   return [...store.sessions.values()].filter((s) => s.ownerUserId === ownerUserId && !s.stopped)
@@ -56,7 +71,7 @@ export function createRemoteSession(input: {
   viewerMachineId?: string | null;
   viewerBrowser?: string | null;
 }): RemoteSession {
-  sweep();
+  scheduleCleanup();
   const now = Date.now();
   const session: RemoteSession = {
     ...input,
@@ -75,8 +90,10 @@ export function createRemoteSession(input: {
 }
 
 export function getRemoteSession(id: string): RemoteSession | null {
-  sweep();
-  return store.sessions.get(id) ?? null;
+  const session = store.sessions.get(id);
+  if (!session) return null;
+  if (!session.stopped && remoteSessionExpired(session)) stopRemoteSession(id);
+  return session;
 }
 
 export function listRemoteSessions(ownerUserId: string): RemoteSession[] {
@@ -155,8 +172,8 @@ export function stopRemoteSession(id: string): RemoteSession | null {
     const hangup = { type: "hangup" } satisfies RemoteSignal;
     const bag = store.pending.get(id);
     if (bag) {
-      bag.toHost.push(hangup);
-      bag.toViewer.push(hangup);
+      bag.toHost = [hangup];
+      bag.toViewer = [hangup];
     }
     sseBus.emit(remoteChannel(id, "host"), hangup);
     sseBus.emit(remoteChannel(id, "viewer"), hangup);
@@ -186,6 +203,8 @@ export function takePending(id: string, role: "host" | "viewer"): RemoteSignal[]
 
 /** Test helper: empty the store. */
 export function resetRemoteSessions(): void {
+  clearInterval(store.cleanup);
+  store.cleanup = undefined;
   store.sessions.clear();
   store.pending.clear();
 }

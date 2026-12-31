@@ -5,7 +5,7 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { authorizeDesktopHost, authorizeViewerForSession, personActor } from "@/lib/remote-auth";
-import { remoteSessionExpired, REMOTE_START_MAX_AGE_MS } from "@/lib/remote-session";
+import { remoteSessionExpired, remoteStartStale } from "@/lib/remote-session";
 import {
   beatRemoteSession,
   bindHostToken,
@@ -54,8 +54,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     if (!host.ok) return jsonError(host.error, host.status);
     bindHostToken(found.session.id, host.tokenId);
   }
-  const stale =
-    Date.now() - found.session.createdAt > REMOTE_START_MAX_AGE_MS && !found.session.hostReady;
+  const ageMs = Date.now() - found.session.createdAt;
+  const stale = remoteStartStale(ageMs, found.session.hostReady);
   if (stale) stopRemoteSession(found.session.id);
   const { getOwnMachine } = await import("@/db/queries/machines");
   const row =
@@ -71,6 +71,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       hostReady: found.session.hostReady,
       stopped: found.session.stopped || stale,
       createdAt: found.session.createdAt,
+      // How old the request is, by this server's clock: the computer asked to
+      // show its screen judges by this, not by its own clock.
+      ageMs,
       allowViewAway: Boolean(row?.allowViewAway),
       allowControlAway: Boolean(row?.allowControlAway),
       machineName: await friendlyMachineName(found.session.ownerUserId, found.session.machineId),

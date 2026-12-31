@@ -17,7 +17,8 @@
 // gets one informational frame and no polling loop.
 
 import { executor } from '@/lib/agent-execution'
-import { isPersonTab } from '@/lib/home-terminal'
+import { bringHomeBack, homeLetGo, setHomeViewed } from './home-terminal'
+import { isHomeTab, isPersonTab } from '@/lib/home-terminal'
 import { TERMINAL_STREAM_HEARTBEAT_MS } from '@/lib/terminal-stream-timing'
 import { isPtyBacked, peekPtyBuffer, runnerWorkspaceId } from './pty-runtime'
 import { machineId } from './machine-id'
@@ -68,7 +69,29 @@ async function postFrame(
   }).catch(() => { /* transient — drop this delta; the stream self-heals */ })
 }
 
+/** A viewer waits for the home terminal's client to be attached again. */
+let homeAwaited = false
+
 export function startPeek(base: string, token: string, tab: string): void {
+  if (isHomeTab(tab)) {
+    setHomeViewed(true)
+    // Its client was ended when the last viewer left (home-terminal). Attach
+    // it again first; the window then gets the screen, or the line that says
+    // nothing runs here when it could not be attached.
+    if (!isPtyBacked(tab) && homeLetGo()) {
+      homeAwaited = true
+      void bringHomeBack().then(() => {
+        if (!homeAwaited) return
+        homeAwaited = false
+        showPeek(base, token, tab)
+      })
+      return
+    }
+  }
+  showPeek(base, token, tab)
+}
+
+function showPeek(base: string, token: string, tab: string): void {
   // The conversation view rides the same viewer lifecycle as the terminal:
   // every peek_start re-sends its snapshot, peek_stop ends both.
   // A shell has no conversation to read.
@@ -142,6 +165,10 @@ function startPtyStream(base: string, token: string, tab: string): void {
 }
 
 export function stopPeek(tab: string): void {
+  if (isHomeTab(tab)) {
+    homeAwaited = false
+    setHomeViewed(false)
+  }
   stopTranscript(tab)
   const s = streams.get(key(tab))
   if (!s) return
@@ -152,6 +179,8 @@ export function stopPeek(tab: string): void {
 /** Clear every stream — called on app shutdown / token loss. */
 export function stopAllPeek(): void {
   stopAllTranscripts()
+  homeAwaited = false
+  setHomeViewed(false)
   for (const s of streams.values()) s.stop()
   streams.clear()
 }

@@ -13,6 +13,12 @@
  * Permission levels for later sharing: `view` and `control`. Today only
  * the owner of the machine may open a session.
  */
+import {
+  asCaptureDetail,
+  asCaptureFamily,
+  type CaptureDetail,
+  type CaptureFamily,
+} from "@/lib/remote-capture";
 
 export const REMOTE_PERMISSIONS = ["view", "control"] as const;
 export type RemotePermission = (typeof REMOTE_PERMISSIONS)[number];
@@ -28,6 +34,16 @@ export const REMOTE_TTL_MS = 2 * 60 * 60_000;
 export const REMOTE_CONSENT_TIMEOUT_MS = 120_000;
 /** A remote_start older than this is stale and must not start capture. */
 export const REMOTE_START_MAX_AGE_MS = REMOTE_CONSENT_TIMEOUT_MS;
+
+/**
+ * Whether a request to show a screen came too late to act on. The person who
+ * asked has stopped waiting by then, so a computer that only now hears of it
+ * must not ask anybody or show anything. One rule for the server and for the
+ * computer, measured on the server's clock both times.
+ */
+export function remoteStartStale(ageMs: number, hostReady = false): boolean {
+  return ageMs > REMOTE_START_MAX_AGE_MS && !hostReady;
+}
 /** After Allow, how long the live picture has to start. */
 export const REMOTE_CONNECT_TIMEOUT_MS = 30_000;
 /** Loki Desktop that can host a live session. Older agents show Update. */
@@ -81,6 +97,10 @@ export type RemoteSignal =
         | "offline"
         | "locked"
         | "waiting-host";
+      /** With cannot-capture: what went wrong there, in fixed words. */
+      detail?: CaptureDetail;
+      /** With cannot-capture: whose package names apply on that computer. */
+      family?: CaptureFamily;
     }
   | { type: "allowed"; permission: RemotePermission };
 
@@ -281,7 +301,18 @@ export function parseRemoteSignal(
       r.reason === "waiting-host"
         ? r.reason
         : "not-shared";
-    return { ok: true, signal: { type: "need-consent", reason } };
+    // Fixed words only: a host never puts its own text in front of the viewer.
+    const detail = reason === "cannot-capture" ? asCaptureDetail(r.detail) : undefined;
+    const family = detail ? asCaptureFamily(r.family) : undefined;
+    return {
+      ok: true,
+      signal: {
+        type: "need-consent",
+        reason,
+        ...(detail ? { detail } : {}),
+        ...(family ? { family } : {}),
+      },
+    };
   }
   if (r.type === "allowed") {
     return {

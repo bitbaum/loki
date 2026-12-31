@@ -90,9 +90,12 @@ export function useTerminalSource({
     projectRequested: Boolean(initialTab),
     available: sources,
   });
-  const primarySource: TerminalSource = sources.includes(desiredSourceFromUrl)
-    ? desiredSourceFromUrl
-    : "cloud";
+  const primarySource: TerminalSource =
+    pickedSource && sources.includes(pickedSource)
+      ? pickedSource
+      : sources.includes(desiredSourceFromUrl)
+        ? desiredSourceFromUrl
+        : "cloud";
   const primaryChannel = channelFor(primarySource);
 
   // The project the operator is looking at, independent of whether a PTY is

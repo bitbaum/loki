@@ -39,6 +39,9 @@
 
 let
   version = (builtins.fromJSON (builtins.readFile ../desktop/package.json)).version;
+  # The capture helper's Python: the desktop bindings, and through
+  # giTypelibs below, GStreamer's own.
+  portalPython = python3.withPackages (ps: [ ps.pygobject3 ]);
   electronZip = fetchurl {
     url = "https://github.com/electron/electron/releases/download/v43.8.4/electron-v43.8.4-linux-x64.zip";
     hash = "sha256-lE7OuFjUG83yzXQWB/J8q50hhexiKctW4wVrz5bj0WI=";
@@ -49,9 +52,23 @@ stdenv.mkDerivation (finalAttrs: {
   inherit version;
   src = ../.;
 
+  # fdsink is in GStreamer core, outside the base and good plugin sets.
+  gstPlugins = lib.makeSearchPath "lib/gstreamer-1.0" [
+    gst_all_1.gstreamer.out
+    gst_all_1.gst-plugins-base
+    gst_all_1.gst-plugins-good
+    pipewire
+  ];
+
+  # The helper encodes frames in its own process, through GStreamer's
+  # Python binding. Without this path it falls back to gst-launch-1.0.
+  giTypelibs = lib.makeSearchPath "lib/girepository-1.0" [
+    gst_all_1.gstreamer.out
+  ];
+
   npmDeps = fetchNpmDeps {
     src = ../desktop;
-    hash = "sha256-M15SRv1MSpObq5xfxudfReM4gdlMM3+wDWSMEFmWS2o=";
+    hash = "sha256-SCPtUTtV4nTc0+bPJSowHErOu/y3K9hZSZaTp0O6Yrk=";
   };
 
   # Only the packages the desktop bundle resolves. The root lockfile is not
@@ -175,14 +192,36 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper $out/lib/loki-desktop/loki-desktop \
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
-      --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) dbus xdotool gst_all_1.gstreamer ]} \
-      --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${pipewire}/lib/gstreamer-1.0 \
+      --prefix PATH : ${lib.makeBinPath [ portalPython dbus xdotool gst_all_1.gstreamer ]} \
+      --prefix GST_PLUGIN_PATH : ${finalAttrs.gstPlugins} \
+      --prefix GI_TYPELIB_PATH : ${finalAttrs.giTypelibs} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     # Electron's Wayland capture loads libpipewire at runtime. The wrapper
     # must be able to find it, or the screen share fails on NixOS.
     grep -q pipewire $out/bin/loki-desktop
     grep -q 'gstreamer-1.0' $out/bin/loki-desktop
+    grep -q 'girepository-1.0' $out/bin/loki-desktop
     test -e ${pipewire}/lib/gstreamer-1.0/libgstpipewire.so
+    # Exercise the packaged encoder and output path without a display.
+    (
+      export GST_PLUGIN_PATH="${finalAttrs.gstPlugins}"
+      export GST_REGISTRY="$TMPDIR/loki-test-registry.bin"
+      ${lib.getBin gst_all_1.gstreamer}/bin/gst-inspect-1.0 pipewiresrc >/dev/null
+      ${lib.getBin gst_all_1.gstreamer}/bin/gst-launch-1.0 -q videotestsrc num-buffers=1 \
+        ! videoconvert ! jpegenc ! fdsink fd=1 > "$TMPDIR/loki-test.jpg"
+      test -s "$TMPDIR/loki-test.jpg"
+    )
+    # The path a session takes: the helper itself, with the wrapper's search
+    # paths, encoding a test picture in its own process. No display needed.
+    (
+      export GST_PLUGIN_PATH="${finalAttrs.gstPlugins}"
+      export GI_TYPELIB_PATH="${finalAttrs.giTypelibs}"
+      export GST_REGISTRY="$TMPDIR/loki-test-registry.bin"
+      helper=$out/lib/loki-desktop/resources/remote-portal.py
+      ${portalPython}/bin/python3 "$helper" probe | grep -q '"path": "in-process"'
+      ${portalPython}/bin/python3 "$helper" selftest > "$TMPDIR/loki-frames.bin"
+      ${portalPython}/bin/python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(); n = struct.unpack(">I", d[:4])[0]; f = d[4:4 + n]; assert len(f) == n and f[:2] == b"\xff\xd8" and f[-2:] == b"\xff\xd9", "no whole JPEG frame"' "$TMPDIR/loki-frames.bin"
+    )
     runHook postInstall
   '';
 
