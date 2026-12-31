@@ -198,7 +198,9 @@ def pipewire_fd():
 def pump_frames():
     if not frames:
         return
+    print("Opening PipeWire remote", file=sys.stderr, flush=True)
     fd = pipewire_fd()
+    print("Starting GStreamer", file=sys.stderr, flush=True)
     gst = subprocess.Popen(
         [
             "gst-launch-1.0",
@@ -217,7 +219,10 @@ def pump_frames():
         ],
         stdout=subprocess.PIPE,
         pass_fds=(fd,),
+        stdin=subprocess.DEVNULL,
     )
+
+    os.close(fd)
 
     def copy():
         assert gst.stdout is not None
@@ -225,6 +230,7 @@ def pump_frames():
         while True:
             chunk = gst.stdout.read1(65536)
             if not chunk:
+                print("GStreamer output closed, exit:", gst.wait(), file=sys.stderr, flush=True)
                 GLib.idle_add(loop.quit)
                 return
             buf += chunk
@@ -289,12 +295,17 @@ def main():
     }
     if restore_out:
         ready["restore"] = restore_out
-    sys.stdout.write("ready " + json.dumps(ready) + "\n")
+    sys.stdout.write("metadata " + json.dumps(ready) + "\n")
     sys.stdout.flush()
-    pump_frames()
-
-    GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, read_input)
-    loop.run()
+    # After metadata, stdout is binary only. Never splice status text
+    # into a length prefix, even when opening PipeWire itself fails.
+    try:
+        GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, read_input)
+        pump_frames()
+        loop.run()
+    except Exception as exc:
+        print("status %s" % exc, file=sys.stderr, flush=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

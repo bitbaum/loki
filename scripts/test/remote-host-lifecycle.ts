@@ -239,16 +239,69 @@ async function main() {
         const original = process.env;
         try {
           process.env = { ...original, PATH: bin, WAYLAND_DISPLAY: "test-only" };
+          delete process.env.APPIMAGE;
+          delete process.env.APPDIR;
+          const sessionEnv = {
+            WAYLAND_DISPLAY: "wayland-1",
+            DBUS_SESSION_BUS_ADDRESS: "test",
+            GST_PLUGIN_PATH: "/wrapped",
+            PYTHONHOME: "/wrapped",
+            LD_LIBRARY_PATH: "/wrapped",
+          };
+          assert.deepEqual(input.portalEnvironment(sessionEnv), sessionEnv);
+          const isolated = input.portalEnvironment({ ...sessionEnv, APPIMAGE: "test" });
+          assert.equal(isolated.GST_PLUGIN_PATH, undefined);
+          assert.equal(isolated.LD_LIBRARY_PATH, undefined);
+          assert.equal(isolated.PYTHONHOME, undefined);
+          assert.equal(isolated.WAYLAND_DISPLAY, sessionEnv.WAYLAND_DISPLAY);
+          assert.equal(isolated.DBUS_SESSION_BUS_ADDRESS, sessionEnv.DBUS_SESSION_BUS_ADDRESS);
           writeFileSync(program, "#!/missing-loki-test-interpreter\n", { mode: 0o700 });
           assert.equal(await input.prepareRemoteView(), false);
-          for (const line of ["ready {", "ready null", "ready {}", "ready unexpected"]) {
+          for (const line of [
+            "metadata {",
+            "metadata null",
+            "metadata {}",
+            "metadata unexpected",
+          ]) {
             writeFileSync(program, "#!/bin/sh\necho '" + line + "'\n");
             assert.equal(await input.prepareRemoteView(), false);
+          }
+          const logs: string[] = [];
+          const warn = console.warn;
+          try {
+            console.warn = (...args) => logs.push(args.join(" "));
+            writeFileSync(
+              program,
+              `#!/bin/sh
+echo 'metadata {"width":640,"height":360,"restore":"test-restore-secret"}'
+echo 'Opening PipeWire remote' >&2
+echo 'status test failure' >&2
+exit 1
+`,
+            );
+            assert.equal(await input.prepareRemoteView(), false);
+            assert.equal(input.portalStreamSize(), null);
+            assert(logs.some((line) => line.endsWith("Opening PipeWire remote")));
+            assert(logs.some((line) => line.endsWith("status test failure")));
+            writeFileSync(
+              program,
+              `#!/bin/sh
+echo 'status declined'
+`,
+            );
+            assert.equal(await input.prepareRemoteView(), false);
+            assert.equal(input.portalLastStatus(), "declined");
+            assert(logs.some((line) => line.endsWith("status declined")));
+            assert(!logs.join("").includes("test-restore-secret"));
+          } finally {
+            console.warn = warn;
           }
           writeFileSync(
             program,
             `#!/bin/sh
-echo 'ready {"width":640,"height":360}'
+[ "$2" = view ] && [ "$LOKI_PORTAL_RESTORE" = test-restore-secret ] || exit 1
+echo 'metadata {"width":640,"height":360}'
+printf '\\000\\000\\000\\004\\377\\330\\377\\331'
 read -r line
 `,
           );

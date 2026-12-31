@@ -49,6 +49,14 @@ stdenv.mkDerivation (finalAttrs: {
   inherit version;
   src = ../.;
 
+  # fdsink is in GStreamer core, outside the base and good plugin sets.
+  gstPlugins = lib.makeSearchPath "lib/gstreamer-1.0" [
+    gst_all_1.gstreamer
+    gst_all_1.gst-plugins-base
+    gst_all_1.gst-plugins-good
+    pipewire
+  ];
+
   npmDeps = fetchNpmDeps {
     src = ../desktop;
     hash = "sha256-FQSJ0jfy/BFIOOuHGYVOsxvAD7lM9teyJejThKN9x4M=";
@@ -176,13 +184,22 @@ stdenv.mkDerivation (finalAttrs: {
       $out/bin/loki-desktop \
       --set LOKI_DESKTOP_BIN $out/bin/loki-desktop \
       --prefix PATH : ${lib.makeBinPath [ (python3.withPackages (ps: [ ps.pygobject3 ])) dbus xdotool gst_all_1.gstreamer ]} \
-      --prefix GST_PLUGIN_PATH : ${gst_all_1.gst-plugins-base}/lib/gstreamer-1.0:${gst_all_1.gst-plugins-good}/lib/gstreamer-1.0:${pipewire}/lib/gstreamer-1.0 \
+      --prefix GST_PLUGIN_PATH : ${finalAttrs.gstPlugins} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
     # Electron's Wayland capture loads libpipewire at runtime. The wrapper
     # must be able to find it, or the screen share fails on NixOS.
     grep -q pipewire $out/bin/loki-desktop
     grep -q 'gstreamer-1.0' $out/bin/loki-desktop
     test -e ${pipewire}/lib/gstreamer-1.0/libgstpipewire.so
+    # Exercise the packaged encoder and output path without a display.
+    (
+      export GST_PLUGIN_PATH="${finalAttrs.gstPlugins}"
+      export GST_REGISTRY="$TMPDIR/loki-test-registry.bin"
+      ${lib.getBin gst_all_1.gstreamer}/bin/gst-inspect-1.0 pipewiresrc >/dev/null
+      ${lib.getBin gst_all_1.gstreamer}/bin/gst-launch-1.0 -q videotestsrc num-buffers=1 \
+        ! videoconvert ! jpegenc ! fdsink fd=1 > "$TMPDIR/loki-test.jpg"
+      test -s "$TMPDIR/loki-test.jpg"
+    )
     runHook postInstall
   '';
 
