@@ -14,13 +14,14 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
 import { MACHINES_COPY } from "@/config/machines";
 import { isCurrentMachine, useCurrentMachine } from "@/hooks/use-current-machine";
-import { cannotHostReason, controlOffer, machineCanControl } from "@/lib/remote-capability";
+import { cannotHostReason, controlOffer } from "@/lib/remote-capability";
 import { usePoll } from "@/hooks/use-poll";
 import type { ServerView } from "@/lib/machines/own-servers";
 import { MachinePicture, MachineState } from "./look";
 import { MachineFacts, MachineSeen } from "./MachineFacts";
 import { MachineImprove } from "./MachineImprove";
 import { MachineNow } from "./MachineNow";
+import { MachineReach } from "./MachineReach";
 import { MachineSecurity } from "./MachineSecurity";
 import { MachineUpkeep } from "./MachineUpkeep";
 import { MachineRuns, MachineTools } from "./MachineWork";
@@ -208,19 +209,6 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
                     })}
                   </p>
                 )}
-              {machine.id !== "cloud" &&
-                machine.computer &&
-                controlOffer({
-                  version: machine.version,
-                  screen: machine.screen,
-                  headless: machine.server,
-                }) === "control" &&
-                !machineCanControl(machine.screen) && (
-                  <p className="text-sm text-text-secondary">
-                    Watching works. Keyboard and mouse control is not supported on this computer
-                    yet.
-                  </p>
-                )}
             </div>
           )}
         </div>
@@ -234,6 +222,7 @@ export function MachineProfilePage({ machineKey }: { machineKey: string }) {
             onChange={refetch}
           />
           <MachineImprove machine={machine} />
+          <MachineReach machine={machine} />
           {machine.online && machine.id !== "cloud" && (
             <Section title="Display & remote control" className="flex flex-col gap-3">
               <div className="ui-mrow gap-3 p-4">

@@ -173,6 +173,28 @@ export const MACHINES_COPY = {
     missing: "Update Loki Desktop on this computer to see its model, processor and system here.",
     now: "Right now",
     offNow: "It is off. This is what it last said.",
+    /**
+     * What can be done with it from another device, one row per part
+     * (lib/machines/reach). Being on is never said as being ready.
+     */
+    reach: {
+      title: "From your other devices",
+      parts: { terminal: "Terminal", screen: "Its screen", control: "Its keyboard and mouse" },
+      states: { ready: "Ready", todo: "Not ready", no: "Not possible", unknown: "Not reported" },
+      asksFirst: "It asks at that computer first.",
+      shows: "It shows without asking while that computer is unlocked.",
+      works: "They work without asking while that computer is unlocked.",
+      desktopAsks: "Loki does not ask there, but the desktop of that computer asks once more.",
+      needsScreen: "They need its screen first.",
+      needsConnection: "Waiting for that connection too.",
+      noSystem: "Keyboard and mouse work on Linux computers for now. Watching works.",
+      noYet: "Keyboard and mouse are not supported on this computer yet. Watching works.",
+      noDesktopInput: (name: string) =>
+        `The desktop on ${name} does not let apps use its keyboard and mouse. Watching works.`,
+      noXdotool: (name: string) =>
+        `Install xdotool on ${name}, and keyboard and mouse work. Watching works without it.`,
+      notReported: "That computer has not said yet whether they work.",
+    },
     tools: "AI tools",
     runs: "What runs on it",
     nothingRuns: "Nothing runs on it now.",

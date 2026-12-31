@@ -28,7 +28,7 @@ import { sanitizeStrain, type Strain } from "@/lib/machines/strain";
 import { sanitizeForgotten, type Forgotten } from "@/lib/machines/forgotten";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
-import { sanitizeScreenCapability, type ScreenCapability } from "@/lib/remote-capability";
+import { sanitizeScreenCapability, type ScreenCapability } from "@/lib/screen-report";
 
 export type MachineGpu = {
   name: string;

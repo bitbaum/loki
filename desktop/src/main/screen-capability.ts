@@ -6,9 +6,10 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { ScreenCapability } from '@/lib/remote-capability'
-import { asCaptureFamily, sanitizeCaptureParts } from '@/lib/remote-capture'
+import { sanitizeScreenCapability, type ScreenCapability } from '@/lib/screen-report'
 import { captureReadiness, hostFamily, type CaptureReadiness } from './capture-probe'
+import { readRestoreToken } from './remote-grant'
+import { hasProgram } from './remote-input'
 
 const FILE = join(homedir(), '.loki', 'screen-capability.json')
 const FRESH_MS = 30_000
@@ -32,28 +33,25 @@ export function portalPresent(
   return existsSync('/run/dbus/system_bus_socket')
 }
 
+/**
+ * Pure: the helper's file to its report, or null when it is too old or not
+ * one. Read with the same reading the server uses, so that a part added to the
+ * report reaches the heartbeat without being named here again.
+ */
+export function helperCapabilityFrom(text: string, now = Date.now()): ScreenCapability | null {
+  try {
+    const raw = JSON.parse(text) as { at?: unknown } | null
+    if (!raw || typeof raw.at !== 'number' || now - raw.at > FRESH_MS) return null
+    return sanitizeScreenCapability(raw) ?? null
+  } catch {
+    return null
+  }
+}
+
 /** The helper's last word, if it is still fresh. */
 export function readHelperCapability(now = Date.now()): ScreenCapability | null {
   try {
-    const raw = JSON.parse(readFileSync(FILE, 'utf8')) as {
-      graphical?: unknown
-      portal?: unknown
-      canShareScreen?: unknown
-      missing?: unknown
-      family?: unknown
-      at?: unknown
-    }
-    if (typeof raw.at !== 'number' || now - raw.at > FRESH_MS) return null
-    if (typeof raw.graphical !== 'boolean' || typeof raw.portal !== 'boolean') return null
-    const missing = sanitizeCaptureParts(raw.missing)
-    const family = asCaptureFamily(raw.family)
-    return {
-      graphical: raw.graphical,
-      portal: raw.portal,
-      ...(typeof raw.canShareScreen === 'boolean' ? { canShareScreen: raw.canShareScreen } : {}),
-      ...(missing.length > 0 ? { missing } : {}),
-      ...(missing.length > 0 && family ? { family } : {}),
-    }
+    return helperCapabilityFrom(readFileSync(FILE, 'utf8'), now)
   } catch {
     return null
   }
@@ -98,6 +96,61 @@ export function captureGap(
   return { missing: readiness.missing, family: hostFamily() }
 }
 
+/**
+ * Whether keyboard and mouse can be used here: the desktop's own input
+ * interface on Wayland, xdotool on X11, and not yet on macOS and Windows.
+ * On Wayland nothing is said before the capture helper's first answer, or
+ * when it could not ask the desktop at all: no answer is not a no.
+ */
+export function controlReport(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  readiness: CaptureReadiness | null = waylandReadiness(env, platform),
+  has: (name: string) => boolean = hasProgram,
+): Pick<ScreenCapability, 'canControl' | 'controlLack'> {
+  if (platform !== 'linux') return { canControl: false, controlLack: 'system' }
+  if (env.WAYLAND_DISPLAY) {
+    if (!readiness) return {}
+    if (readiness.remote > 0) return { canControl: true }
+    const asked = !readiness.missing.includes('python') && !readiness.missing.includes('python-gi')
+    return asked ? { canControl: false, controlLack: 'desktop-input' } : {}
+  }
+  if (!env.DISPLAY) return {}
+  return has('xdotool') ? { canControl: true } : { canControl: false, controlLack: 'xdotool' }
+}
+
+/**
+ * Wayland only: whether the desktop still keeps the person's earlier yes, so
+ * that its own question does not open again. Only that it is kept: the
+ * permission itself never leaves this computer.
+ */
+export function standingReport(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  read: (mode: 'view' | 'control') => string = readRestoreToken,
+): Pick<ScreenCapability, 'standing'> {
+  if (platform !== 'linux' || !env.WAYLAND_DISPLAY) return {}
+  return { standing: { view: Boolean(read('view')), control: Boolean(read('control')) } }
+}
+
+/**
+ * What this process sees of its own screen. Loki Desktop sends it with its
+ * heartbeat and the screen helper writes it for the agent: one report, built
+ * in one place.
+ */
+export function ownScreenCapability(): ScreenCapability {
+  const graphical = graphicalSession()
+  if (!graphical) return { graphical, portal: false, canShareScreen: false }
+  return {
+    graphical,
+    portal: portalPresent(),
+    canShareScreen: capturePathAvailable(),
+    ...captureGap(),
+    ...controlReport(),
+    ...standingReport(),
+  }
+}
+
 /** Prefer the graphical helper; otherwise what this process can see. */
 export function screenCapability(): ScreenCapability {
   const helper = readHelperCapability()
@@ -110,12 +163,5 @@ export function screenCapability(): ScreenCapability {
   // A headless agent with DISPLAY set is not the screen. Only the graphical
   // helper, or Loki Desktop itself, reports a screen.
   if (!process.versions.electron) return { graphical: false, portal: false, canShareScreen: false }
-  const graphical = graphicalSession()
-  const portal = graphical && portalPresent()
-  return {
-    graphical,
-    portal,
-    canShareScreen: graphical && capturePathAvailable(),
-    ...(graphical ? captureGap() : {}),
-  }
+  return ownScreenCapability()
 }
