@@ -4,7 +4,7 @@
   "packageManager": "pnpm@11.25.0",
   "description": "Root packages the Nix desktop build resolves while compiling src/ and home/. desktop/ itself installs from its own package-lock.json.",
   "dependencies": {
-    "@bitbaum/accountkit": "0.48.0",
+    "@bitbaum/accountkit": "0.48.2",
     "@bitbaum/ai-kit": "1.48.1",
     "@bitbaum/mail-kit": "0.4.1",
     "date-fns": "4.4.0",

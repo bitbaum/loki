@@ -51,8 +51,8 @@ importers:
   .:
     dependencies:
       '@bitbaum/accountkit':
-        specifier: 0.48.0
-        version: 0.48.0(@bitbaum/mail-kit@0.4.1)(drizzle-orm@0.45.4(postgres@3.4.9))(next@16.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.48.2
+        version: 0.48.2(@bitbaum/mail-kit@0.4.1)(drizzle-orm@0.45.4(postgres@3.4.9))(next@16.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
         specifier: 1.48.1
         version: 1.48.1(react@19.3.1)
@@ -103,8 +103,8 @@ packages:
       nodemailer:
         optional: true
 
-  '@bitbaum/accountkit@0.48.0':
-    resolution: {integrity: sha512-XwPGSr2UBjXt2oYny5B7iBmUj3v9tQ4OC8vkTxHxNAbZ7lNvOqLAMjA+GlkabNOVkJ9WKv/R308KtyiQ4xOOow==}
+  '@bitbaum/accountkit@0.48.2':
+    resolution: {integrity: sha512-eFPqc626SUMod6s1V3/4r71e9ahU97vYLvgpjQeipZkbioTqjiGjqkIxv6Q8iK2cKfUbJ1x6YHP/hnZAwTUOpw==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -714,7 +714,7 @@ snapshots:
       preact: 10.24.3
       preact-render-to-string: 6.5.11(preact@10.24.3)
 
-  '@bitbaum/accountkit@0.48.0(@bitbaum/mail-kit@0.4.1)(drizzle-orm@0.45.4(postgres@3.4.9))(next@16.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/accountkit@0.48.2(@bitbaum/mail-kit@0.4.1)(drizzle-orm@0.45.4(postgres@3.4.9))(next@16.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@noble/curves': 2.4.0
       '@scure/base': 2.4.0
