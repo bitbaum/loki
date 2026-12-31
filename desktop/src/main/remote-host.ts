@@ -10,7 +10,9 @@ import {
   REMOTE_START_MAX_AGE_MS,
   type RemotePermission,
 } from '@/lib/remote-session'
+import { captureDetailFromStatus } from '@/lib/remote-capture'
 import { APP_URL } from '@/config/brand'
+import { hostFamily, refreshCaptureReadiness } from './capture-probe'
 import { machineHeaders, machineId } from './machine-id'
 import {
   applyRemoteInput,
@@ -374,7 +376,20 @@ export async function startRemoteHost(
     if (!opened || !portal || portal.width <= 0 || portal.height <= 0) {
       const status = input.portalLastStatus()
       const reason = status === 'timed-out' ? 'timed-out' : status === 'declined' ? 'declined' : 'cannot-capture'
-      await postSignal(base, token, sessionId, { type: 'need-consent', reason })
+      // Tell the person watching which of the four things went wrong, so
+      // the screen can name the next step. Fixed words only.
+      const detail = reason === 'cannot-capture' ? captureDetailFromStatus(status) : undefined
+      console.warn(
+        '[remote]', sessionId, 'no picture:', status || 'the capture helper did not say why',
+        input.portalLastMissing().join(','),
+      )
+      await postSignal(base, token, sessionId, {
+        type: 'need-consent',
+        reason,
+        ...(detail ? { detail, family: hostFamily() } : {}),
+      })
+      // The card for this computer should say the same before the next try.
+      if (status === 'missing-parts') void refreshCaptureReadiness()
       return abandon(reason)
     }
     // View consent may have waited in the OS dialog for two minutes.

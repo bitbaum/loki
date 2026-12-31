@@ -13,6 +13,12 @@
  * Permission levels for later sharing: `view` and `control`. Today only
  * the owner of the machine may open a session.
  */
+import {
+  asCaptureDetail,
+  asCaptureFamily,
+  type CaptureDetail,
+  type CaptureFamily,
+} from "@/lib/remote-capture";
 
 export const REMOTE_PERMISSIONS = ["view", "control"] as const;
 export type RemotePermission = (typeof REMOTE_PERMISSIONS)[number];
@@ -81,6 +87,10 @@ export type RemoteSignal =
         | "offline"
         | "locked"
         | "waiting-host";
+      /** With cannot-capture: what went wrong there, in fixed words. */
+      detail?: CaptureDetail;
+      /** With cannot-capture: whose package names apply on that computer. */
+      family?: CaptureFamily;
     }
   | { type: "allowed"; permission: RemotePermission };
 
@@ -281,7 +291,18 @@ export function parseRemoteSignal(
       r.reason === "waiting-host"
         ? r.reason
         : "not-shared";
-    return { ok: true, signal: { type: "need-consent", reason } };
+    // Fixed words only: a host never puts its own text in front of the viewer.
+    const detail = reason === "cannot-capture" ? asCaptureDetail(r.detail) : undefined;
+    const family = detail ? asCaptureFamily(r.family) : undefined;
+    return {
+      ok: true,
+      signal: {
+        type: "need-consent",
+        reason,
+        ...(detail ? { detail } : {}),
+        ...(family ? { family } : {}),
+      },
+    };
   }
   if (r.type === "allowed") {
     return {

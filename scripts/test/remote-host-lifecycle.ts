@@ -326,6 +326,45 @@ echo 'status declined'
             assert.equal(input.portalLastStatus(), "declined");
             assert(logs.some((line) => line.endsWith("status declined")));
             assert(!logs.join("").includes("test-restore-secret"));
+            // A missing part is named before the desktop asks anybody: the
+            // status carries which parts, and nothing else is guessed.
+            writeFileSync(
+              program,
+              `#!/bin/sh
+echo 'status missing-parts gst-typelib,gst-pipewire'
+exit 3
+`,
+            );
+            assert.equal(await input.prepareRemoteView(), false);
+            assert.equal(input.portalLastStatus(), "missing-parts");
+            assert.deepEqual(input.portalLastMissing(), ["gst-typelib", "gst-pipewire"]);
+            // After the desktop's yes, a capture that stops says so and the
+            // wait ends then, not when the first-picture timer runs out.
+            const stages: string[] = [];
+            const info = console.info;
+            console.info = (...args) => stages.push(args.join(" "));
+            const began = Date.now();
+            try {
+              writeFileSync(
+                program,
+                `#!/bin/sh
+echo 'metadata {"width":640,"height":360}'
+echo 'stage portal-start 41' >&2
+echo 'capture-error pipeline the screen stream ended' >&2
+exec sleep 30
+`,
+              );
+              assert.equal(await input.prepareRemoteView(), false);
+            } finally {
+              console.info = info;
+            }
+            assert(Date.now() - began < 4000, "a stopped capture is reported at once");
+            assert.equal(input.portalLastStatus(), "pipeline");
+            assert.deepEqual(input.portalLastMissing(), []);
+            // Timings are a record, not a warning.
+            assert(stages.some((line) => line.endsWith("stage portal-start 41")));
+            assert(!logs.some((line) => line.includes("stage portal-start")));
+            assert(logs.some((line) => line.includes("capture-error pipeline")));
           } finally {
             console.warn = warn;
           }

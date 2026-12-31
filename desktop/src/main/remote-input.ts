@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RemoteInput } from '@/lib/remote-session'
 
-function hasProgram(name: string): boolean {
+export function hasProgram(name: string): boolean {
   const dirs = (process.env.PATH ?? '')
     .split(':')
     .concat(['/usr/bin', '/usr/local/bin', '/run/current-system/sw/bin'])
@@ -234,7 +234,7 @@ export function onPortalFrame(cb: (jpeg: Buffer) => void, ended: () => void): ()
   }
 }
 
-function portalScript(): string {
+export function portalScript(): string {
   const packed = join(process.resourcesPath ?? '', 'remote-portal.py')
   if (existsSync(packed)) return packed
   return join(__dirname, '..', '..', 'resources', 'remote-portal.py')
@@ -242,9 +242,24 @@ function portalScript(): string {
 
 let portalMode: 'view' | 'control' = 'view'
 let portalStatus = ''
+let portalMissing: string[] = []
 
+// The picture must follow the desktop's yes at once. The helper checks its
+// own parts before it asks, so this wait is not spent starting programs.
+const FIRST_FRAME_MS = 5000
+
+/**
+ * Why the last attempt ended, in the capture helper's fixed words:
+ * declined, timed-out, missing-parts, portal-unavailable, no-stream,
+ * pipewire, pipeline or no-frame. Empty when it did not say.
+ */
 export function portalLastStatus(): string {
   return portalStatus
+}
+
+/** With missing-parts: which parts, in the helper's own names. */
+export function portalLastMissing(): string[] {
+  return portalMissing
 }
 
 // AppImage bundles libraries for Electron, not for Ubuntu's system
@@ -273,11 +288,17 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
   portalMode = mode
   portalStream = null
   portalStatus = ''
+  portalMissing = []
   if (!hasProgram('python3')) {
+    portalStatus = 'missing-parts'
+    portalMissing = ['python']
+    console.warn('[remote] portal', mode, 'python3 is not installed')
     return false
   }
   const script = portalScript()
   if (!existsSync(script)) {
+    portalStatus = 'helper-missing'
+    console.warn('[remote] portal', mode, 'the capture helper is not in this build')
     return false
   }
   const { readRestoreToken, saveRestoreToken } = await import('./remote-grant')
@@ -300,16 +321,30 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
   // Only stderr and status are diagnostics. Never log the metadata
   // handshake (it carries a restore token), frame bytes or input.
   const secrets = new Set([restore].filter(Boolean))
-  const diagnostic = (line: string) => {
+  const redact = (line: string) => {
     for (const secret of secrets) line = line.replaceAll(secret, '[redacted]')
-    console.warn('[remote] portal', mode, line)
+    return line
   }
-  createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', diagnostic)
+  const diagnostic = (line: string) => console.warn('[remote] portal', mode, redact(line))
+  let failSetup = () => {}
+  createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
+    // A stage is a name and the milliseconds since the helper started: where
+    // the time went, from the desktop's answer to the first picture.
+    if (line.startsWith('stage ')) return console.info('[remote] portal', mode, redact(line))
+    if (line.startsWith('capture-error ')) {
+      const code = line.slice('capture-error '.length).trim().split(/\s+/)[0]
+      if (code && portal === child) portalStatus = code
+      diagnostic(line)
+      // Before the first picture this ends the wait now, not after it.
+      return failSetup()
+    }
+    diagnostic(line)
+  })
   const ready = await new Promise<boolean>((resolve) => {
     let timer = setTimeout(() => resolve(false), 120_000)
     let pending = Buffer.alloc(0)
     let sawReady = false
-    const failSetup = () => {
+    failSetup = () => {
       clearTimeout(timer)
       resolve(false)
     }
@@ -330,7 +365,9 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
         pending = pending.subarray(nl + 1)
         if (line.startsWith('status ')) {
           diagnostic(line)
-          portalStatus = line.slice(7).trim()
+          const [code = '', parts = ''] = line.slice(7).trim().split(/\s+/)
+          portalStatus = code
+          if (code === 'missing-parts') portalMissing = parts.split(',').filter(Boolean)
           return failSetup()
         }
         if (!line.startsWith('metadata ')) return failSetup()
@@ -363,9 +400,10 @@ async function ensurePortal(mode: 'view' | 'control' = 'control'): Promise<boole
         clearTimeout(timer)
         console.info('[remote] portal metadata received', mode)
         timer = setTimeout(() => {
+          if (!portalStatus) portalStatus = 'no-frame'
           diagnostic('No first frame within 5 seconds')
           resolve(false)
-        }, 5000)
+        }, FIRST_FRAME_MS)
       }
       while (pending.length >= 4) {
         const size = pending.readUInt32BE(0)

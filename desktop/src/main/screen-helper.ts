@@ -12,7 +12,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { APP_URL } from '@/config/brand'
 import type { ScreenInput } from '@/lib/computer-screen'
-import { capturePathAvailable, graphicalSession, portalPresent, writeHelperCapability } from './screen-capability'
+import {
+  captureGap,
+  capturePathAvailable,
+  graphicalSession,
+  portalPresent,
+  writeHelperCapability,
+} from './screen-capability'
 import { pinnedLokiOrigin, startRemoteHost, stopRemoteHost } from './remote-host'
 import { loadToken } from './token-store'
 
@@ -34,6 +40,7 @@ function report() {
     graphical,
     portal,
     canShareScreen: graphical && capturePathAvailable(),
+    ...(graphical ? captureGap() : {}),
   })
 }
 

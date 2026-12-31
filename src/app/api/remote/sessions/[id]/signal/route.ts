@@ -133,7 +133,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!signalAllowedForRole(who.role, parsed.signal.type))
     return jsonError("That signal cannot come from this side.", 403);
   if (!beatRemoteSession(id, who.role)) return jsonError("This session has ended.", 410);
-  if (parsed.signal.type !== "ice") console.info("[remote]", id, who.role, parsed.signal.type);
+  if (parsed.signal.type === "need-consent")
+    // The outcome, in the fixed words: enough to tell a refusal from a
+    // missing program without asking for the other computer's log.
+    console.info(
+      "[remote]",
+      id,
+      who.role,
+      parsed.signal.type,
+      parsed.signal.reason,
+      parsed.signal.detail ?? "",
+    );
+  else if (parsed.signal.type !== "ice") console.info("[remote]", id, who.role, parsed.signal.type);
   if (parsed.signal.type === "host-ready") markHostReady(id);
   if (parsed.signal.type === "hangup") {
     stopRemoteSession(id);

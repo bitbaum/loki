@@ -1,34 +1,143 @@
 #!/usr/bin/env python3
-"""Wayland RemoteDesktop portal: one session, a screen stream, then JSON input."""
+"""Screen and input on Wayland for Loki Desktop, through the desktop portal.
+
+Modes
+  view      A ScreenCast session: a screen stream, no input.
+  control   A RemoteDesktop session: a screen stream, then JSON input on stdin.
+  probe     Report whether this computer can produce frames. It asks the
+            desktop for nothing and shows no dialog.
+  selftest  Run the frame path on a test picture. It needs no desktop.
+
+Standard output
+  Before a session exists, at most one line "status <code> [detail]", then exit.
+  For a session, one line "metadata {json}" and after it only frames: a 4-byte
+  big-endian length, then one JPEG.
+
+Standard error, one line each
+  stage <name> <milliseconds since start> [detail]
+  capture-error <code> [detail]
+
+Codes: declined, timed-out, no-stream, portal-unavailable, missing-parts,
+pipewire, pipeline. Frames, input and restore tokens are never written there.
+
+Frames are encoded inside this process with GStreamer's Python binding. A
+stock Kubuntu or Ubuntu desktop has that binding and no gst-launch-1.0, so
+the command is only the fallback for a system with the reverse.
+"""
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
+import threading
+import time
+
+STARTED = time.monotonic()
 
 try:
     import gi
+
     gi.require_version("Gio", "2.0")
     from gi.repository import Gio, GLib
-except Exception as exc:
-    sys.stderr.write("portal unavailable: %s\n" % exc)
-    sys.exit(2)
+
+    GI_ERROR = None
+except Exception as exc:  # no PyGObject: only probe can still answer
+    gi = Gio = GLib = None
+    GI_ERROR = exc
 
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 IFACE = "org.freedesktop.portal.RemoteDesktop"
 SCREEN = "org.freedesktop.portal.ScreenCast"
 REQ = "org.freedesktop.portal.Request"
+PROPS = "org.freedesktop.DBus.Properties"
 
-bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-token = "loki%d" % (GLib.get_monotonic_time() % 100000)
+MODES = ("view", "control", "probe", "selftest")
+MODE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MODES else "control"
+RESTORE = os.environ.get("LOKI_PORTAL_RESTORE", "").strip()
+frames = os.environ.get("LOKI_PORTAL_FRAMES") == "1"
+
+bus = None
+token = ""
 session = None
 stream = 0
 stream_size = (0, 0)
 stream_pos = (0, 0)
-loop = GLib.MainLoop()
+loop = None
 pending = {}
-frames = os.environ.get("LOKI_PORTAL_FRAMES") == "1"
+restore_out = ""
+out = None
+sent = 0
+failed = False
+
+# The part of the system each element comes from. The names are Loki's own:
+# the screen that explains a failure turns them into packages for that system.
+IN_PROCESS = (
+    ("pipewiresrc", "gst-pipewire"),
+    ("queue", "gst-core"),
+    ("videoconvert", "gst-base"),
+    ("jpegenc", "gst-good"),
+    ("appsink", "gst-base"),
+)
+BY_COMMAND = (
+    ("pipewiresrc", "gst-pipewire"),
+    ("videoconvert", "gst-base"),
+    ("jpegenc", "gst-good"),
+    ("fdsink", "gst-core"),
+)
+
+
+class Stopped(Exception):
+    """The session cannot start. `code` is one of the codes in the header."""
+
+    def __init__(self, code, detail=""):
+        super().__init__(code)
+        self.code = code
+        self.detail = detail
+
+
+def one_line(value, limit=200):
+    return " ".join(str(value).split())[:limit]
+
+
+def note(text):
+    sys.stderr.write(text + "\n")
+    sys.stderr.flush()
+
+
+def stage(name, detail=""):
+    elapsed = int((time.monotonic() - STARTED) * 1000)
+    note(("stage %s %d %s" % (name, elapsed, detail)).rstrip())
+
+
+def capture_error(code, detail=""):
+    global failed
+    failed = True
+    note(("capture-error %s %s" % (code, one_line(detail))).rstrip())
+
+
+def send_line(text):
+    out.write((text + "\n").encode("utf-8"))
+    out.flush()
+
+
+def send_frame(jpeg):
+    global sent
+    out.write(struct.pack(">I", len(jpeg)))
+    out.write(jpeg)
+    out.flush()
+    sent += 1
+    if sent == 1:
+        stage("first-frame")
+
+
+def own_standard_output():
+    """Frames own the real standard output. Whatever a library prints to file
+    descriptor 1 from here on goes to the log, never into a frame."""
+    global out
+    out = os.fdopen(os.dup(1), "wb")
+    os.dup2(2, 1)
 
 
 def request_path(handle_token):
@@ -50,7 +159,12 @@ def on_response(conn, sender, path, iface, signal, params):
         waiter["loop"].quit()
 
 
-bus.signal_subscribe(None, REQ, "Response", None, None, Gio.DBusSignalFlags.NONE, on_response)
+def open_bus():
+    global bus, token, loop
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    token = "loki%d" % (GLib.get_monotonic_time() % 100000)
+    loop = GLib.MainLoop()
+    bus.signal_subscribe(None, REQ, "Response", None, None, Gio.DBusSignalFlags.NONE, on_response)
 
 
 def wait_request(handle_token):
@@ -75,17 +189,12 @@ def stream_info(results):
     return int(first[0]), (int(size[0]), int(size[1])), (int(pos[0]), int(pos[1]))
 
 
-MODE = "control" if len(sys.argv) < 2 or sys.argv[1] != "view" else "view"
-RESTORE = os.environ.get("LOKI_PORTAL_RESTORE", "").strip()
-restore_out = ""
-
-
-def refused(waiter, message):
+def refused(waiter):
     # Response code 1 is the person saying no. A wait that ends with no
     # response is the dialog timing out.
     if waiter.get("results") == {} and waiter.get("code") == 1 and not waiter.get("answered"):
-        raise RuntimeError("timed-out")
-    raise RuntimeError(message)
+        raise Stopped("timed-out")
+    raise Stopped("declined")
 
 
 def control_granted(results):
@@ -101,8 +210,9 @@ def start_session():
         call(IFACE, "CreateSession", "(a{sv})", ({"session_handle_token": GLib.Variant("s", token + "s"), "handle_token": GLib.Variant("s", ht)},))
     created = wait_request(ht)
     if created["code"] != 0:
-        refused(created, "declined")
+        refused(created)
     session = created["results"].get("session_handle")
+    stage("portal-session")
     if MODE != "view":
         ht = token + "d"
         device_opts = {
@@ -115,7 +225,8 @@ def start_session():
         call(IFACE, "SelectDevices", "(oa{sv})", (session, device_opts))
         selected = wait_request(ht)
         if selected["code"] != 0:
-            refused(selected, "declined")
+            refused(selected)
+        stage("portal-devices")
     ht = token + "s"
     source_opts = {
         "types": GLib.Variant("u", 1),
@@ -129,22 +240,25 @@ def start_session():
     call(SCREEN, "SelectSources", "(oa{sv})", (session, source_opts))
     sources = wait_request(ht)
     if sources["code"] != 0:
-        refused(sources, "declined")
+        refused(sources)
+    stage("portal-sources")
     ht = token + "e"
     start_iface = SCREEN if MODE == "view" else IFACE
     call(start_iface, "Start", "(osa{sv})", (session, "", {"handle_token": GLib.Variant("s", ht)}))
     started = wait_request(ht)
     if started["code"] != 0:
-        refused(started, "declined")
+        refused(started)
+    # The person's answer, or the permission saved from an earlier yes.
+    stage("portal-start")
     # A successful Start can grant a subset of the requested devices.
     if MODE == "control" and not control_granted(started["results"]):
-        raise RuntimeError("declined")
+        raise Stopped("declined")
     stream, stream_size, stream_pos = stream_info(started["results"])
     token_back = started["results"].get("restore_token") if isinstance(started["results"], dict) else None
     if isinstance(token_back, str):
         restore_out = token_back
     if stream <= 0:
-        raise RuntimeError("the portal gave no screen stream")
+        raise Stopped("no-stream", "the portal gave no screen stream")
 
 
 def notify(method, signature, args):
@@ -195,19 +309,122 @@ def pipewire_fd():
     return unix_fd(SCREEN, "OpenPipeWireRemote", "(oa{sv})", (session, {}))
 
 
-def pump_frames():
-    if not frames:
-        return
-    print("Opening PipeWire remote", file=sys.stderr, flush=True)
-    fd = pipewire_fd()
-    print("Starting GStreamer", file=sys.stderr, flush=True)
-    gst = subprocess.Popen(
+def load_gst():
+    """GStreamer inside this process, or None when its Python binding is absent."""
+    try:
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gst
+
+        Gst.init(None)
+        return Gst
+    except Exception:
+        return None
+
+
+def command_has(inspector, element):
+    try:
+        done = subprocess.run(
+            [inspector, "--exists", element],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            timeout=30,
+        )
+        return done.returncode == 0
+    except Exception:
+        return False
+
+
+def capture_plan(load=None, which=shutil.which, has=None):
+    """How frames are produced on this computer, and what is missing when
+    they cannot be: {"path": "in-process" | "command" | None, "missing": [...]}."""
+    if GI_ERROR is not None:
+        return {"path": None, "missing": ["python-gi"], "gst": None, "launcher": None}
+    gst = (load or load_gst)()
+    if gst is not None:
+        missing = sorted({part for name, part in IN_PROCESS if gst.ElementFactory.find(name) is None})
+        return {"path": None if missing else "in-process", "missing": missing, "gst": gst, "launcher": None}
+    launcher = which("gst-launch-1.0")
+    if not launcher:
+        return {"path": None, "missing": ["gst-typelib"], "gst": None, "launcher": None}
+    inspector = which("gst-inspect-1.0")
+    missing = []
+    if inspector:
+        missing = sorted({part for name, part in BY_COMMAND if not (has or command_has)(inspector, name)})
+    return {"path": None if missing else "command", "missing": missing, "gst": None, "launcher": launcher}
+
+
+def screen_source(gst, fd, node):
+    source = gst.ElementFactory.make("pipewiresrc", "screen")
+    source.set_property("fd", fd)
+    # `path` takes the node id the portal returned. Its replacement,
+    # target-object, takes a name or a serial and would not find this node.
+    source.set_property("path", str(node))
+    source.set_property("do-timestamp", True)
+    return source
+
+
+def pump_in_process(gst, source, limit=0):
+    """source, newest picture only, JPEG, then this process. With `limit`,
+    stop after that many frames."""
+    pipeline = gst.parse_launch(
+        "queue name=newest leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0"
+        " ! videoconvert ! jpegenc"
+        " ! appsink name=frames emit-signals=true sync=false max-buffers=1 drop=true"
+    )
+    pipeline.add(source)
+    if not source.link(pipeline.get_by_name("newest")):
+        raise RuntimeError("the capture elements did not link")
+
+    def on_sample(sink):
+        if limit and sent >= limit:
+            return gst.FlowReturn.EOS
+        # GstApp's typelib is not on a stock desktop. The action signal is.
+        sample = sink.emit("pull-sample")
+        if sample is None:
+            return gst.FlowReturn.EOS
+        buf = sample.get_buffer()
+        try:
+            send_frame(buf.extract_dup(0, buf.get_size()))
+        except (OSError, ValueError):
+            # Loki Desktop closed the pipe. There is nobody to tell.
+            GLib.idle_add(loop.quit)
+            return gst.FlowReturn.EOS
+        if limit and sent >= limit:
+            GLib.idle_add(loop.quit)
+            return gst.FlowReturn.EOS
+        return gst.FlowReturn.OK
+
+    def on_error(_bus, message):
+        err, _debug = message.parse_error()
+        capture_error("pipeline", err.message)
+        loop.quit()
+
+    def on_end(_bus, _message):
+        if not limit:
+            capture_error("pipeline", "the screen stream ended")
+        loop.quit()
+
+    pipeline.get_by_name("frames").connect("new-sample", on_sample)
+    watch = pipeline.get_bus()
+    watch.add_signal_watch()
+    watch.connect("message::error", on_error)
+    watch.connect("message::eos", on_end)
+    if pipeline.set_state(gst.State.PLAYING) == gst.StateChangeReturn.FAILURE:
+        pipeline.set_state(gst.State.NULL)
+        raise RuntimeError("the capture pipeline did not start")
+    stage("pipeline-playing", "in-process")
+    return pipeline
+
+
+def pump_by_command(launcher, fd, node):
+    child = subprocess.Popen(
         [
-            "gst-launch-1.0",
+            launcher,
             "-q",
             "pipewiresrc",
             "fd=%d" % fd,
-            "path=%d" % stream,
+            "path=%d" % node,
             "do-timestamp=true",
             "!",
             "videoconvert",
@@ -221,16 +438,16 @@ def pump_frames():
         pass_fds=(fd,),
         stdin=subprocess.DEVNULL,
     )
-
     os.close(fd)
+    stage("pipeline-playing", "command")
 
     def copy():
-        assert gst.stdout is not None
+        assert child.stdout is not None
         buf = b""
         while True:
-            chunk = gst.stdout.read1(65536)
+            chunk = child.stdout.read1(65536)
             if not chunk:
-                print("GStreamer output closed, exit:", gst.wait(), file=sys.stderr, flush=True)
+                capture_error("pipeline", "the capture program stopped with exit %s" % child.wait())
                 GLib.idle_add(loop.quit)
                 return
             buf += chunk
@@ -243,13 +460,14 @@ def pump_frames():
                     break
                 jpeg = buf[start : end + 2]
                 buf = buf[end + 2 :]
-                sys.stdout.buffer.write(struct.pack(">I", len(jpeg)))
-                sys.stdout.buffer.write(jpeg)
-                sys.stdout.buffer.flush()
-
-    import threading
+                try:
+                    send_frame(jpeg)
+                except (OSError, ValueError):
+                    GLib.idle_add(loop.quit)
+                    return
 
     threading.Thread(target=copy, daemon=True).start()
+    return child
 
 
 input_tail = bytearray()
@@ -284,8 +502,33 @@ def read_input(source, condition):
     return True
 
 
-def main():
-    start_session()
+def run_session():
+    own_standard_output()
+    if GI_ERROR is not None:
+        note("portal unavailable: %s" % one_line(GI_ERROR))
+        send_line("status missing-parts python-gi")
+        return 2
+    plan = {"path": None, "missing": [], "gst": None, "launcher": None}
+    if frames:
+        plan = capture_plan()
+        if plan["path"] is None:
+            # Say so before the desktop asks anybody anything: a yes here
+            # could not lead to a picture.
+            send_line("status missing-parts %s" % ",".join(plan["missing"]))
+            return 3
+        stage("capture-ready", plan["path"])
+    try:
+        open_bus()
+        start_session()
+    except Stopped as stop:
+        if stop.detail:
+            note(stop.detail)
+        send_line("status %s" % stop.code)
+        return 1
+    except Exception as exc:
+        note(one_line(exc))
+        send_line("status portal-unavailable")
+        return 1
     ready = {
         "stream": stream,
         "width": stream_size[0],
@@ -295,24 +538,115 @@ def main():
     }
     if restore_out:
         ready["restore"] = restore_out
-    sys.stdout.write("metadata " + json.dumps(ready) + "\n")
-    sys.stdout.flush()
-    # After metadata, stdout is binary only. Never splice status text
-    # into a length prefix, even when opening PipeWire itself fails.
+    send_line("metadata " + json.dumps(ready))
+    # After metadata, standard output is frames only. Never splice status
+    # text into a length prefix, even when opening PipeWire itself fails.
+    pipeline = None
+    child = None
     try:
         GLib.io_add_watch(sys.stdin, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, read_input)
-        pump_frames()
+        if frames:
+            try:
+                fd = pipewire_fd()
+            except Exception as exc:
+                capture_error("pipewire", exc)
+                return 1
+            stage("pipewire-remote")
+            if plan["path"] == "in-process":
+                pipeline = pump_in_process(plan["gst"], screen_source(plan["gst"], fd, stream))
+            else:
+                child = pump_by_command(plan["launcher"], fd, stream)
         loop.run()
     except Exception as exc:
-        print("status %s" % exc, file=sys.stderr, flush=True)
-        sys.exit(1)
+        capture_error("pipeline", exc)
+    finally:
+        if pipeline is not None:
+            pipeline.set_state(plan["gst"].State.NULL)
+        if child is not None and child.poll() is None:
+            child.terminate()
+    return 1 if failed else 0
+
+
+def portal_version(interface):
+    """The version of one portal interface, or 0 when the desktop does not offer it."""
+    try:
+        reply = bus.call_sync(
+            BUS,
+            PATH,
+            PROPS,
+            "Get",
+            GLib.Variant("(ss)", (interface, "version")),
+            None,
+            Gio.DBusCallFlags.NONE,
+            3000,
+            None,
+        )
+        return int(reply.unpack()[0])
+    except Exception:
+        return 0
+
+
+def run_probe():
+    global bus
+    plan = capture_plan()
+    report = {
+        "ok": plan["path"] is not None,
+        "path": plan["path"],
+        "missing": plan["missing"],
+        "screencast": 0,
+        "remote": 0,
+    }
+    if GI_ERROR is None:
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            report["screencast"] = portal_version(SCREEN)
+            report["remote"] = portal_version(IFACE)
+        except Exception:
+            pass
+    sys.stdout.write(json.dumps(report) + "\n")
+    sys.stdout.flush()
+    return 0
+
+
+def run_selftest():
+    global loop
+    plan = capture_plan()
+    if plan["path"] != "in-process":
+        note(
+            "selftest: frames are not encoded in this process here (path %s, missing %s)"
+            % (plan["path"], ",".join(plan["missing"]) or "nothing")
+        )
+        return 1
+    gst = plan["gst"]
+    source = gst.ElementFactory.make("videotestsrc", "screen")
+    if source is None:
+        note("selftest: no test picture source")
+        return 1
+    # Live, like a screen: frames arrive at their own pace.
+    source.set_property("is-live", True)
+    source.set_property("num-buffers", 90)
+    own_standard_output()
+    loop = GLib.MainLoop()
+
+    def too_slow():
+        capture_error("pipeline", "no three frames within 30 seconds")
+        loop.quit()
+        return False
+
+    GLib.timeout_add_seconds(30, too_slow)
+    pipeline = pump_in_process(gst, source, limit=3)
+    loop.run()
+    pipeline.set_state(gst.State.NULL)
+    return 0 if sent >= 3 and not failed else 1
+
+
+def main():
+    if MODE == "probe":
+        return run_probe()
+    if MODE == "selftest":
+        return run_selftest()
+    return run_session()
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        sys.stderr.write("%s\n" % exc)
-        sys.stdout.write("status %s\n" % exc)
-        sys.stdout.flush()
-        sys.exit(1)
+    sys.exit(main())

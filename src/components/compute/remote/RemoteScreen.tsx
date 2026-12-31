@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { terminalHref } from "@/lib/machines/machine-href";
 import { Segmented } from "@/components/ui/segmented";
+import { CopyableCommand } from "@/components/control/CopyableCommand";
+import { captureAdvice, type CaptureDetail, type CaptureFamily } from "@/lib/remote-capture";
 import {
   formatCountdown,
   REMOTE_CONSENT_TIMEOUT_MS,
@@ -24,7 +26,22 @@ export type RemoteScreenState =
   | "away"
   | RemoteOutcome;
 
+/** What the other computer said went wrong when it could not send a picture. */
+export type CaptureIssue = { detail: CaptureDetail; family?: CaptureFamily };
+
 const consentMinutes = REMOTE_CONSENT_TIMEOUT_MS / 60_000;
+
+// A screen that cannot be shown does not take the terminal with it: these
+// results leave the computer itself reachable.
+const TERMINAL_STILL_WORKS = [
+  "cannot-capture",
+  "no-picture",
+  "connect-timeout",
+  "ice-failed",
+  "cannot-host",
+  "needs-update",
+  "locked",
+];
 
 export function captureFixes(machineName: string): { id: string; text: string }[] {
   return [
@@ -57,6 +74,7 @@ export function RemoteScreen({
   countdownMs,
   hostOs,
   hostNote,
+  captureIssue,
   controlNote,
   onCancel,
   onStop,
@@ -72,6 +90,7 @@ export function RemoteScreen({
   countdownMs?: number;
   hostOs?: string;
   hostNote?: string | null;
+  captureIssue?: CaptureIssue | null;
   controlNote?: string | null;
   onCancel?: () => void;
   onStop?: () => void;
@@ -160,32 +179,39 @@ export function RemoteScreen({
       lastSeen,
       hostNote,
     );
+    // When that computer said what went wrong, say that and the next step.
+    // Otherwise the general advice for its system.
+    const advice =
+      state === "cannot-capture" && captureIssue
+        ? captureAdvice({ machineName, ...captureIssue })
+        : null;
     return (
       <main className="ui-remote-stage ui-remote-screen mx-auto flex max-w-xl flex-col justify-center gap-4 px-5 py-8">
         <h1 className="ui-page-title">{copy.title}</h1>
         <p className="text-text-secondary">{copy.body}</p>
         {state === "cannot-capture" && (
           <p className="text-text-secondary">
-            {fix?.text ??
+            {advice?.body ??
+              fix?.text ??
               `Check that ${machineName} is unlocked and Loki is running, then try again.`}
           </p>
         )}
+        {advice?.command && <CopyableCommand command={advice.command} />}
         <div className="flex flex-wrap gap-2">
           {state !== "ended" && (
             <button type="button" className="ui-btn-primary min-h-11" onClick={onAgain}>
               {copy.action}
             </button>
           )}
-          {machineId &&
-            ["cannot-capture", "no-picture", "connect-timeout", "ice-failed"].includes(state) && (
-              <Link
-                href={terminalHref(machineId)}
-                className="ui-btn-secondary min-h-11"
-                prefetch={false}
-              >
-                Open terminal on {machineName}
-              </Link>
-            )}
+          {machineId && TERMINAL_STILL_WORKS.includes(state) && (
+            <Link
+              href={terminalHref(machineId)}
+              className="ui-btn-secondary min-h-11"
+              prefetch={false}
+            >
+              Open terminal on {machineName}
+            </Link>
+          )}
           <Link href="/compute" className="ui-btn-secondary min-h-11">
             Back to Compute
           </Link>
