@@ -17,6 +17,18 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   see both versions next to each other, tick what OrangeCat should take, and
   press one button. Nothing is sent without that. A page Loki makes for you now
   starts with the Story and the source, not one sentence.
+- **Before you tick a field, you see what your page would lose.** {#orangecat-says-what-is-lost}
+  A ticked field is replaced whole. Where the text you wrote on OrangeCat has
+  sentences that the project's words here do not have, the row lists them under
+  "This would leave out", and the question under Approvals says how many there
+  are. Until now you were shown both texts and had to find them yourself.
+- **The public map's text is what a reader sees.**
+  A roadmap step and the change that delivered it are linked by a short mark
+  the author puts at the end of both lines. The fleet map handed that mark out
+  inside the text, and a page that printed the text as it came showed it: 205
+  times on one project's page on OrangeCat. The map now hands the mark out
+  beside the text, so no site has to take it out, and the sites that link a
+  step to its changes read it from there.
 
 ## 2026-12-28 — Your AI plans and balances
 

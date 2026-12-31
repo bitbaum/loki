@@ -1,5 +1,11 @@
-import { linkDevelopment, readRefs, type Advance, type ChangeRef } from "@bitbaum/bip-kit";
-import type { MapRoadmapItem } from "@/lib/register/map";
+import {
+  linkDevelopment,
+  readRefs,
+  refsAsData,
+  type Advance,
+  type ChangeRef,
+} from "@bitbaum/bip-kit";
+import type { FleetMap, MapRoadmapItem } from "@/lib/register/map";
 
 /**
  * The roadmap and the changelog read as one record, for Loki's own pages and
@@ -7,10 +13,34 @@ import type { MapRoadmapItem } from "@/lib/register/map";
  *
  * A `{#id}` token on a ROADMAP.md milestone and on the CHANGELOG.md line that
  * delivered it links the two (bip-kit 0.6.0, `linkDevelopment` — one model for
- * every fleet site). The token rides inside the strings the map already
- * carries, so EVERY place that prints record text strips it: `recordText`.
+ * every fleet site). Inside Loki the token rides in the strings the map
+ * carries, so EVERY place here that prints record text strips it: `recordText`.
  * Before this existed, /fleet/orangecat printed "Events, end to end {#events}".
+ *
+ * No other site is asked to know that. What leaves Loki goes through
+ * `mapForOtherSites`, which hands the token out as data beside the text.
  */
+
+/**
+ * The map as another site reads it (GET /api/fleet/map): every `{#id}` taken
+ * out of the roadmap's and the changelog's text and kept beside it, as `id` on
+ * a goal and a milestone and as `refs` on a changelog entry, one list for each
+ * line of `done` (bip-kit 0.20.0, `refsAsData`).
+ *
+ * On 2026-12-31 a project's page on OrangeCat printed 205 of these tokens: it
+ * reads the map's strings and prints them, as any reader of a public record
+ * may. A site that draws through bip-kit links a step to its changes from the
+ * data (from 0.20.0), and no site has to strip anything.
+ */
+export function mapForOtherSites(map: FleetMap): FleetMap {
+  return {
+    ...map,
+    projects: map.projects.map((project) => ({
+      ...project,
+      ...refsAsData({ roadmap: project.roadmap, changelog: project.changelog }),
+    })),
+  };
+}
 
 /** Record text as a reader sees it: the `{#id}` tokens taken out. */
 export function recordText(text: string): string {
