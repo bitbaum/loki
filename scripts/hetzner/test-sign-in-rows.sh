@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every product with accounts can be signed in to with the shared sign-in
-# (Google, GitHub: Morulia). The button hides itself while its secret is
+# (Google, GitHub: Heteronymous). The button hides itself while its secret is
 # missing, so an app nobody registered looks finished and offers a password
 # form: OrangeCat Studio, Nerd and Klangy went live like that (2026-12-26).
 #
@@ -47,7 +47,7 @@ if [ -n "$GAPS" ]; then
   sed 's/^/      /' <<< "$GAPS" >&2
   cat >&2 <<'HOW'
     Register each one, three rows:
-      bitbaum/morulia    lib/clients.ts                  { id, name, origin }
+      bitbaum/heteronymous    lib/clients.ts                  { id, name, origin }
       bitbaum/orangecat  scripts/oauth/client-specs.ts   its OrangeCat client
       here               app-secrets.sh                  morulia|SIGNIN_CLIENT_SECRET_<ID>|pair:<app>:SIGNIN_CLIENT_SECRET
                                                          <app>|ORANGECAT_OAUTH_CLIENT|oc-client:<id>

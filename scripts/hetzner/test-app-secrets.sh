@@ -209,7 +209,7 @@ OUT12="$(run signin-on heidi)" || fail "second signin-on failed: $OUT12"
 [ "$before12" = "$(cat "$OPT"/*/shared/.env | sha256sum)" ] && grep -q "heidi: SIGNIN_CLIENT_ID kept" <<<"$OUT12" \
   && ok "signin-on: a re-run writes nothing" || fail "signin-on re-run: $OUT12"
 OUT13="$(run signin-on nosuchapp)" && fail "signin-on accepted an unknown app"
-grep -q "nosuchapp: not a Morulia client" <<<"$OUT13" && ok "signin-on: an app that is not a client is refused" || fail "$OUT13"
+grep -q "nosuchapp: not a Heteronymous client" <<<"$OUT13" && ok "signin-on: an app that is not a client is refused" || fail "$OUT13"
 
 # Only signin-on may switch the shared sign-in on: a fixed SIGNIN_ISSUER or
 # SIGNIN_CLIENT_ID row would be written by any `ensure`, button and all, while
