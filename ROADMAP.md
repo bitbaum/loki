@@ -247,4 +247,5 @@ A signed "Build it with Loki" link carries a public brief into Loki's guided pro
 A project's page on OrangeCat stays true to the project, and nothing is sent there without the owner's yes.
 - [x] A page that already exists on OrangeCat can be linked to its project; Loki checks that it is public and yours
 - [x] Where the page says something else, Loki shows old next to new and sends only what you tick
+- [x] Before you tick a field, Loki names the sentences you wrote there that its own words would leave out {#orangecat-says-what-is-lost}
 - [x] A new page gets the project's line and Story, where it stands and where its source is

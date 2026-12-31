@@ -1,8 +1,8 @@
 # Building-in-public records — the repository file contract
 
 **created_date:** 2026-09-28  
-**last_modified_date:** 2026-09-28  
-**last_modified_summary:** First version: ROADMAP.md / CHANGELOG.md contract, map ingestion, per-site rendering rule, the scale roadmap placement.
+**last_modified_date:** 2026-12-31  
+**last_modified_summary:** The `{#id}` that links a step to its changes leaves the map as data, never inside the text.
 
 ## Why this exists
 
@@ -96,6 +96,25 @@ Rules:
   Loki's own `/changelog` does. Write every bullet as a full sentence:
   `scripts/test/changelog-own-file.ts` fails on Loki's file otherwise.
 - Newest first in the file (the map re-sorts anyway).
+
+## Linking a step to its changes: `{#id}`
+
+The same `{#id}` at the end of a roadmap milestone (or a `###` goal) and of the
+changelog line that delivered it links the two (bip-kit `linkDevelopment`). Ids
+are lowercase kebab-case and start with a letter.
+
+The mark is the author's and no reader's. On `/api/fleet/map` it is data beside
+the text, never inside it (since 2026-12-31, `mapForOtherSites` in
+`src/lib/register/record-links.ts`, bip-kit 0.20.0 `refsAsData`):
+
+- a roadmap item has `id` (or null), and so has each of its `milestones`;
+- a changelog entry has `refs`: one list of ids for each line of `done`.
+
+So a site may print `title` and `done` as they come. A site that draws through
+bip-kit (`developmentProfileFromMap`, `DevelopmentPage`) links a step to its
+changes from that data from 0.20.0 on; an older bip-kit still draws the pages,
+without those links. Inside Loki the parsed records keep the mark in their
+strings, and every place that prints one takes it out with `recordText`.
 - User-facing: what a reader can now do / what was wrong, never commit slang.
   Fixes get the same weight as features. Numbers are the ones in the commits.
 

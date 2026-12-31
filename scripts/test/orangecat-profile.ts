@@ -207,6 +207,57 @@ eq(
 eq(differences[0]?.old, "Hand-written over there.", "old is what OrangeCat says");
 eq(differences[1]?.old, null, "a field OrangeCat leaves empty has no old value");
 
+// ── What a yes would lose ────────────────────────────────────────────────────
+// A yes replaces the field whole. Until 2026-12-31 the row showed old next to
+// new and the owner had to find what their own text said that Loki's did not.
+const handWritten: ProfileSide = {
+  description:
+    "Klangy plays music that fits the moment. It was started in a kitchen in Zurich in the winter of 2026. Every recording is free to share.",
+  work_status: "Open for everybody since December.",
+  website_url: "https://old.example.org",
+  source_url: null,
+};
+const replacing: ProfileSide = {
+  description: "Klangy plays music that fits the moment, from recordings anybody may share.",
+  work_status: "Live, and used every day.",
+  website_url: "https://example.org",
+  source_url: null,
+};
+const losing = profileDifferences(replacing, handWritten);
+eq(
+  losing.map((d) => [d.field, d.drops]),
+  [
+    ["description", ["It was started in a kitchen in Zurich in the winter of 2026."]],
+    ["work_status", ["Open for everybody since December."]],
+    ["website_url", []],
+  ],
+  "the owner's sentences that would go are named; an address is only replaced",
+);
+eq(
+  differences.map((d) => d.drops),
+  [[], [], []],
+  "a text Loki's words cover, a label of two words and an empty field lose nothing",
+);
+eq(
+  differencesOf(parsePageUpdatePayload(pageUpdatePayload(PROJECT, ID, losing))!).map(
+    (d) => d.drops,
+  ),
+  losing.map((d) => d.drops),
+  "the question that waits under Approvals names the same sentences",
+);
+eq(
+  pageUpdateReason(losing).includes(
+    "Where it stands: OrangeCat says “Open for everybody since December.”, Loki says “Live, and used every day.”. This would leave out a sentence written there.",
+  ),
+  true,
+  "the reason says that something would be lost",
+);
+eq(
+  pageUpdateReason(differences).includes("leave out"),
+  false,
+  "and says nothing of it when nothing would be",
+);
+
 const said: ProfileSide = {
   description: "Their own words.",
   work_status: "Beta.",

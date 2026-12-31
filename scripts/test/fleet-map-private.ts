@@ -172,7 +172,14 @@ async function main() {
     heidi.roadmap.map((r) => [r.title, r.milestones.map((m) => m.title)]),
     [["Listen first", ["Hear it", "Internal step"]]],
   );
-  assert.deepEqual(heidi.changelog, [{ date: "2026-12-24", done: "Slower audio." }]);
+  // What leaves Loki carries a step's id beside the text (mapForOtherSites):
+  // an entry's `refs`, one list for each line of `done`, here citing nothing.
+  assert.deepEqual(heidi.changelog, [{ date: "2026-12-24", done: "Slower audio.", refs: [[]] }]);
+  assert.deepEqual(
+    (heidi.roadmap as Array<{ id?: unknown }>).map((r) => r.id),
+    [null],
+    "a roadmap item's id is beside its title, null when it has none",
+  );
   assert.equal(heidi.identity.problem, "Dialect is hard.");
   console.log("  ✓ /api/fleet/map: listed projects only, no brief, goal, log or server detail");
 
