@@ -65,10 +65,7 @@ try {
     false,
     "no work waits for an update that is not published",
   );
-  assert.equal(
-    runnerVersionStatus(before!.version, publishedDesktopReleases()).state,
-    "current",
-  );
+  assert.equal(runnerVersionStatus(before!.version, publishedDesktopReleases()).state, "current");
 
   // Published: now it is offered.
   publish(noted!.version);
@@ -101,6 +98,9 @@ const readers = (readdirSync("src", { recursive: true }) as string[])
 assert.deepEqual(readers, [], "these read release notes as the latest version");
 
 // The stamp under the logo is handed the published version by the server.
-assert.match(readFileSync("src/app/(app)/layout.tsx", "utf8"), /latestVersion=\{latestDesktopVersion\(\)\}/);
+assert.match(
+  readFileSync("src/app/(app)/layout.tsx", "utf8"),
+  /latestVersion=\{latestDesktopVersion\(\)\}/,
+);
 assert.match(readFileSync("src/components/shell/BrandVersion.tsx", "utf8"), /`v\$\{latest\}`/);
 console.log("✓ desktop-latest: every latest is the published one");

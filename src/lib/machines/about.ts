@@ -117,8 +117,7 @@ function batteryLine(info: MachineInfo | null): string | null {
  */
 function desktopOf(row: AboutRow): MachineAbout["desktop"] {
   const version = row.runnerVersion;
-  if (row.channel === "cloud" || !version || !/^\d+\.\d+\.\d+$/.test(version))
-    return null;
+  if (row.channel === "cloud" || !version || !/^\d+\.\d+\.\d+$/.test(version)) return null;
   const latest = latestDesktopVersion();
   return { version, latest, behind: compareVersions(version, latest) < 0 };
 }

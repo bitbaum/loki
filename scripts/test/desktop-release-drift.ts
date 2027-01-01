@@ -358,7 +358,9 @@ assert(startedBy("Bot", "a-person") === 1, "a bot's run stays refused when a per
 assert(startedBy("User", "a-person") === 0, "a person's run goes ahead");
 for (const job of ["build", "mirror", "serve"])
   assert(
-    new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n|\\n)*? {4}needs: (?:guard|\\[guard, \\w+\\])\\n`).test(release),
+    new RegExp(
+      `\\n {2}${job}:\\n(?: {4}.*\\n|\\n)*? {4}needs: (?:guard|\\[guard, \\w+\\])\\n`,
+    ).test(release),
     `desktop-release.yml's ${job} job does not wait for the guard`,
   );
 
