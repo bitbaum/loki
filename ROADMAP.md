@@ -113,6 +113,11 @@ Native iOS and Android apps on the remote control channel, made for steering and
 
 ## Later
 
+### Your other computers, when the screen is not enough
+Follows the work that made seeing and using another of your computers reliable (#2043). A terminal needs far less than a picture of a screen, so it should be there when the picture is not.
+- [ ] When sharing a screen fails, the error screen offers to open that computer's shell in Loki {#r160}
+- [ ] Loki's terminals work across all of your paired devices: open one on any of them, from any of them {#r161}
+
 ### Loki as a GitHub App
 Builders work in their own GitHub organization: repositories, secrets and CI minutes are theirs, and Loki acts through an app installation rather than as the studio's account.
 - [ ] App installation flow and per-installation tokens
