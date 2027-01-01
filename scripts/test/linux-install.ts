@@ -111,7 +111,12 @@ check("only a Tlonix/ token names a distro", () => {
 check("the page's lines fail loudly and say what the installer does", () => {
   assert.doesNotMatch(LINUX_INSTALL_LINE, /\|\s*(?:ba)?sh/, "curl | sh ends well without curl");
   assert.match(NIX_INSTALL_LINE, /--extra-experimental-features 'nix-command flakes'/);
-  assert.match(LINUX_INSTALL.does, /start when you log in/);
+  assert.match(LINUX_INSTALL.does, /starts Loki when you log in/);
+  assert.doesNotMatch(
+    JSON.stringify(LINUX_INSTALL),
+    /not found/,
+    "each shell words it its own way",
+  );
   assert.match(LINUX_INSTALL.does, /removes earlier installs/);
 });
 

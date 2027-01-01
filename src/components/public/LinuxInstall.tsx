@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ROUTES } from "@/config/auth";
 import { LINUX_INSTALL, LINUX_INSTALL_LINE, NIX_INSTALL_LINE } from "@/config/linux-install";
 import { CopyableCommand } from "./CopyableCommand";
 
@@ -12,20 +13,14 @@ const C = LINUX_INSTALL;
  * never claims to know: it shows the line for most systems, and under it the
  * two that differ. Only Tlonix may name itself (lib/linux-install, saysTlonix).
  */
-export function LinuxInstall({
-  tlonix,
-  start,
-}: {
-  tlonix: boolean;
-  start: { label: string; href: string };
-}) {
+export function LinuxInstall({ tlonix }: { tlonix: boolean }) {
   const [nixos, setNixos] = useState(false);
 
   const most = (
     <div key="most" className="ui-linux-way">
-      <p>{C.intro}</p>
+      {tlonix || nixos ? <p className="ui-linux-line">{C.other}</p> : <p>{C.intro}</p>}
       <CopyableCommand command={LINUX_INSTALL_LINE} primary={!tlonix && !nixos} />
-      <p className="ui-linux-note">{C.curl}</p>
+      <p className="ui-linux-note">{C.does}</p>
     </div>
   );
   const builtIn = (
@@ -36,8 +31,8 @@ export function LinuxInstall({
       {tlonix && (
         <>
           <p>{C.tlonix.here}</p>
-          <Link href={start.href} className="ui-btn-primary min-h-11 self-start">
-            {start.label}
+          <Link href={ROUTES.APP_HOME} className="ui-btn-primary min-h-11 self-start">
+            {C.tlonix.open}
           </Link>
         </>
       )}
@@ -52,11 +47,11 @@ export function LinuxInstall({
       </a>
     </div>
   );
-  const rest = nixos ? [nix, most] : [most];
 
   return (
-    <div className="ui-public-download-command ui-linux">
+    <div className="ui-public-download-command ui-linux" data-wide>
       {tlonix && builtIn}
+      {nixos ? nix : most}
       <div className="ui-linux-which" role="group" aria-label={C.which.label}>
         {[false, true].map((value) => (
           <button
@@ -69,10 +64,8 @@ export function LinuxInstall({
           </button>
         ))}
       </div>
-      {rest}
       {!tlonix && builtIn}
-      {!nixos && nix}
-      <p className="ui-linux-note">{C.does}</p>
+      {nixos ? most : nix}
     </div>
   );
 }

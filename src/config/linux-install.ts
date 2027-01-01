@@ -3,7 +3,7 @@ import { APP_URL } from "./brand";
 
 /**
  * Not "curl | sh": without curl that hands sh nothing, and the line ends as if
- * it had worked. This one stops with the shell's own "curl: not found".
+ * it had worked. This one stops, and the shell itself says curl is missing.
  */
 export const LINUX_INSTALL_LINE = `curl -fsSL ${APP_URL}/install.sh -o loki-install.sh && sh loki-install.sh`;
 
@@ -12,15 +12,15 @@ export const NIX_INSTALL_LINE =
   "nix profile install --extra-experimental-features 'nix-command flakes' github:bitbaum/loki#desktop";
 
 export const LINUX_INSTALL = {
-  intro:
-    "On Linux, paste this one line. It reads which Linux this is and installs the right package.",
-  curl: "If it answers “curl: not found”, install curl first, then paste it again.",
-  does: "The installer makes Loki Desktop start when you log in. It also removes earlier installs of Loki from this computer, including those under its old name.",
+  intro: "Paste this line in a terminal:",
+  other: "On other Linux systems: run this line",
+  does: "It starts Loki when you log in and removes earlier installs, also under its old name.",
   which: { label: "Which Linux", most: "Most Linux systems", nixos: "NixOS" },
   tlonix: {
     line: "On Tlonix: Loki is already built in",
     unit: "tlonix.loki",
     here: "You’re on Tlonix. There is nothing to install.",
+    open: "Open Loki",
   },
   nixos: {
     line: "On NixOS: run this line",

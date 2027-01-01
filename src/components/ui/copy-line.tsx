@@ -27,7 +27,7 @@ export function CopyLine({
   };
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <code className="min-w-0 flex-1 break-all rounded-lg bg-surface-base px-3 py-2 font-mono text-xs text-text-primary">
+      <code className="min-w-0 flex-1 break-words rounded-lg bg-surface-base px-3 py-2 font-mono text-xs text-text-primary">
         {text}
       </code>
       <button

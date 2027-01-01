@@ -58,7 +58,7 @@ export function DesktopDownload({
         <section id="download">
           <h2>Download</h2>
           {version && <p className="text-sm text-text-secondary">Loki Desktop {version}</p>}
-          {activePlatformId === "linux" && <LinuxInstall tlonix={detected.tlonix} start={start} />}
+          {activePlatformId === "linux" && <LinuxInstall tlonix={detected.tlonix} />}
           <div className="ui-dl" data-wide>
             <div className="ui-dl-systems" role="group" aria-label="Which computer it is for">
               {platforms.map((p) => (
@@ -74,7 +74,7 @@ export function DesktopDownload({
                     {p.id === "mac" && !macAvailable
                       ? "Not published for this version"
                       : p.status === "ready"
-                        ? p.primary.note
+                        ? (p.systemNote ?? p.primary.note)
                         : "Not published yet"}
                   </span>
                 </button>
@@ -228,6 +228,7 @@ function ReadyPlatformPanel({
           {platform.primary.label}
           {primary && <span className="ui-public-download-cta-note">{platform.primary.note}</span>}
         </a>
+        {!primary && <p className="text-sm text-text-secondary">{platform.primary.note}</p>}
         {platform.secondary.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {platform.secondary.map((s) => (

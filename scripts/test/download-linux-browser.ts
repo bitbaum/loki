@@ -37,7 +37,7 @@ async function main() {
     entry: `import{DesktopDownload}from'./src/components/public/DesktopDownload';
             import{Sidebar}from'./src/components/shell/Sidebar';
             window.stage={
-              download:()=><main className="ui-pp"><div className="ui-pp-body"><DesktopDownload start={{label:"Open Loki",href:"/"}} version="0.8.112" macAvailable={true}/></div></main>,
+              download:()=><main className="ui-pp"><div className="ui-pp-body"><DesktopDownload start={{label:"Join the waitlist",href:"/waitlist"}} version="0.8.112" macAvailable={true}/></div></main>,
               sidebar:()=><Sidebar collapsed={false} latestVersion="0.8.112" onToggleCollapsed={()=>{}}/>};`,
     routes: {
       "/api/v1/status": {
@@ -69,6 +69,10 @@ async function main() {
         // As text: a function would carry tsx's own helper into the page.
         await page.evaluate(`Object.defineProperty(navigator,"userAgent",{get:()=>${ua}})`);
         await stage.mount(page, "download");
+        // The stage pads like the app; the public page does not. Same width as /download.
+        await page.addStyleTag({
+          content: "#content,#app{margin:0;padding:0;max-width:none;width:100%}",
+        });
         const box = page.locator(".ui-linux");
         await box.waitFor();
         // Top to bottom, where each of the three ways stands.
@@ -100,6 +104,43 @@ async function main() {
         );
         assert.equal(await primaries(), 1, "one primary button");
         await box.getByText(LINUX_INSTALL.does).waitFor();
+        // Each line stands on one line on a computer, and never breaks inside a word.
+        const words = async () => {
+          const rows = (await page.evaluate(`[...document.querySelectorAll(
+            ".ui-linux .ui-public-download-command-row code")].map((code) => {
+              const at = [...code.querySelectorAll(".ui-command-word")];
+              return {
+                lines: new Set(at.map((w) => Math.round(w.getBoundingClientRect().top))).size,
+                broken: at.filter((w) => w.getBoundingClientRect().height > 30)
+                  .map((w) => w.textContent),
+              };
+            })`)) as { lines: number; broken: string[] }[];
+          assert.equal(rows.length, 2);
+          for (const row of rows) {
+            assert.deepEqual(row.broken, [], `${name}: a word broke`);
+            if (view.width >= 1280) assert.equal(row.lines, 1, `${name}: one line`);
+          }
+        };
+        await words();
+        if (tlonix)
+          assert.equal(
+            await box.getByRole("link", { name: "Open Loki" }).getAttribute("href"),
+            "/loki",
+          );
+        const card = page.locator('.ui-dl-system[aria-pressed="true"]');
+        assert.doesNotMatch(await card.innerText(), /Debian|Ubuntu/);
+        if (view.width < 768 && !tlonix)
+          for (const way of [
+            LINUX_INSTALL.does,
+            LINUX_INSTALL.tlonix.line,
+            LINUX_INSTALL.nixos.line,
+          ])
+            assert.ok(
+              (await box.getByText(way).boundingBox())!.y -
+                (await page.locator("#download").boundingBox())!.y <
+                520,
+              `${way}: on the first screen of a phone`,
+            );
         const shot = (what: string) =>
           WALK_DIR
             ? page
@@ -111,15 +152,18 @@ async function main() {
         await box.getByRole("button", { name: "NixOS" }).click();
         assert.deepEqual(
           await order(),
-          tlonix ? ["tlonix", "nix", "most"] : ["nix", "most", "tlonix"],
+          tlonix ? ["tlonix", "nix", "most"] : ["nix", "tlonix", "most"],
         );
         assert.equal(await primaries(), 1);
         assert.match(
           (await box.getByRole("link", { name: "Read the flake" }).getAttribute("href"))!,
           /flake\.nix$/,
         );
+        await words();
         if (!tlonix) await shot("nixos");
+        assert.doesNotMatch(await card.innerText(), /Debian|Ubuntu/);
         await page.getByText("Other ways").click();
+        await page.getByText("Debian, Ubuntu, Mint and similar").waitFor();
         assert.equal(await primaries(), 1, "still one with the other ways open");
         assert.deepEqual(
           view.width < 768 ? await smallTapTargets(page, ".ui-linux button, .ui-linux a") : [],
@@ -148,6 +192,18 @@ async function main() {
           ),
           ["Loki Cloud On", "Dell one Working on 1 session", "Dell two On"],
         );
+        const gaps = (await page.evaluate(`[...document.querySelectorAll(
+          ".ui-sidebar-machine")].map((row) => {
+            const [, name, line] = row.children;
+            return [
+              line.getBoundingClientRect().left - name.getBoundingClientRect().right,
+              name.scrollWidth - name.clientWidth,
+            ];
+          })`)) as number[][];
+        for (const [gap, cut] of gaps) {
+          assert.ok(gap! >= 16, `name and status stand apart: ${gap}px`);
+          assert.equal(cut, 0, "the name is whole");
+        }
         assert.equal(await page.getByText("v0.8.112", { exact: true }).count(), 1);
       }
       if (WALK_DIR)
