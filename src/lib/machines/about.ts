@@ -3,8 +3,8 @@
  * what it is made of, and which Loki Desktop it runs. Built on the server
  * from the machine's own row, so one that is off still has it. Pure.
  */
-import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { MACHINES_COPY } from "@/config/machines";
+import { latestDesktopVersion } from "@/lib/desktop-latest";
 import type { MachineInfo } from "@/lib/machine-info";
 import { evigRequest } from "./evig-request";
 import { diskNow, improveComputer, type ImproveAdvice } from "./improve";
@@ -112,14 +112,14 @@ function batteryLine(info: MachineInfo | null): string | null {
 }
 
 /**
- * Loki Desktop's version against the newest. Loki Cloud is kept up to date by
+ * Loki Desktop's version against the newest one it can install. Loki Cloud is kept up to date by
  * Loki itself, and a version that is not three numbers is not compared.
  */
 function desktopOf(row: AboutRow): MachineAbout["desktop"] {
   const version = row.runnerVersion;
-  const latest = FLEET_RUNNER_RELEASES[0]?.version;
-  if (row.channel === "cloud" || !latest || !version || !/^\d+\.\d+\.\d+$/.test(version))
+  if (row.channel === "cloud" || !version || !/^\d+\.\d+\.\d+$/.test(version))
     return null;
+  const latest = latestDesktopVersion();
   return { version, latest, behind: compareVersions(version, latest) < 0 };
 }
 

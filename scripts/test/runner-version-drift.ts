@@ -15,7 +15,7 @@
  * died that way and were billed to the projects whose prompts went unanswered.
  * A machine silently running old code degraded the fleet for twelve days.
  *
- * The comparison needs nothing new: FLEET_RUNNER_RELEASES is already the SSOT
+ * The comparison needs nothing new: the published manifest is already the SSOT
  * for what shipped, and every runner reports its version on every heartbeat.
  * The only thing missing was the subtraction.
  *
@@ -24,6 +24,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve as resolvePath } from "node:path";
+import { publishedDesktopReleases } from "@/lib/desktop-latest";
 import { runnerVersionStatus, normalizeRunnerVersion } from "@/lib/runner-version";
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 
@@ -109,12 +110,13 @@ assert(normalizeRunnerVersion("garbage") === null, "an unparsable version is nul
 // ── It must read the real SSOT, not a copy ─────────────────────────────────
 
 {
-  const live = runnerVersionStatus("0.0.1");
+  const live = runnerVersionStatus(
+    "0.0.1",
+    publishedDesktopReleases("/nowhere/no-release-is-published"),
+  );
   assert(
     live.latest === FLEET_RUNNER_RELEASES[0].version,
-    "the default release list must be FLEET_RUNNER_RELEASES itself — a second " +
-      "hand-maintained list of shipped versions is exactly the drift this " +
-      "check exists to detect",
+    "with nothing published, the newest release notes stand in",
   );
 }
 

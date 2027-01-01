@@ -1,7 +1,7 @@
 # Loki Desktop — release & code-signing runbook
 
 The multi-platform build+publish pipeline already exists
-(`.github/workflows/desktop-release.yml`): a `fleet-runner-v*` tag builds macOS
+(`.github/workflows/desktop-release.yml`): a person starts it on a `loki-desktop-v*` tag, and it builds macOS
 `.dmg`/`.zip`, Windows NSIS `.exe`, and Linux `.AppImage`/`.deb`, and publishes
 them to a draft GitHub Release. This is the only thing standing between
 Mac/Windows users and running an agent.
@@ -32,9 +32,10 @@ macOS/Windows can ship today. The installers build unsigned; the `/download`
 page carries the one-line install that clears Gatekeeper’s refusal (above).
 
 1. Bump `desktop/package.json` `version`, commit.
-2. Tag and push:
+2. Tag, push the tag, and start the release (a tag alone starts nothing):
    ```
-   git tag fleet-runner-v<X.Y.Z> && git push origin fleet-runner-v<X.Y.Z>
+   git tag loki-desktop-v<X.Y.Z> && git push origin loki-desktop-v<X.Y.Z>
+   gh workflow run desktop-release.yml --ref loki-desktop-v<X.Y.Z>
    ```
 3. The workflow builds all three OSes and uploads to a **draft** release.
 4. Mirror the draft to the public host:

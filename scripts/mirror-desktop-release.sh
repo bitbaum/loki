@@ -17,7 +17,7 @@
 # was built, per-OS.)
 #
 # The `mirror` job in .github/workflows/desktop-release.yml calls this
-# automatically on every `fleet-runner-v*` tag push, using the
+# when a person starts that workflow on a release tag, using the
 # RELEASES_REPO_TOKEN secret. Running it by hand is now only a rescue path
 # (e.g. re-publishing after fixing a release), not a required release step.
 #

@@ -8,9 +8,11 @@ import { BrandVersion } from "../BrandVersion";
 
 export function SidebarBrand({
   collapsed,
+  latestVersion,
   onToggleCollapsed,
 }: {
   collapsed: boolean;
+  latestVersion: string;
   onToggleCollapsed: () => void;
 }) {
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
@@ -49,7 +51,7 @@ export function SidebarBrand({
       </div>
       {/* Version stamp under the logo — hidden when the rail is collapsed to a
           mark-only strip. Click → changelog (/releases). */}
-      {!collapsed && <BrandVersion />}
+      {!collapsed && <BrandVersion latest={latestVersion} />}
     </div>
   );
 }

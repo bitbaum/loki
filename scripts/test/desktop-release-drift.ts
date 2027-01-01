@@ -25,10 +25,9 @@
  * THE RULE
  * --------
  * If anything that gets built into the runner differs from the last released
- * tag, the version must already be ahead of that tag. Bumping it is the
- * author's statement that this change is meant to reach machines; CI mints the
- * tag from it (see the `release-desktop` job in ci.yml), so the bump is the
- * only human step and forgetting it is now red instead of silent.
+ * tag, this says so. Releasing is a person's decision and a person's action:
+ * they bump the version, tag it and start desktop-release.yml. Nothing in CI
+ * tags or starts a release, and the last section below checks that.
  *
  * NO TAGS IS A FAILURE, NOT A PASS
  * --------------------------------
@@ -42,8 +41,8 @@
  *
  * Run: npx tsx scripts/test/desktop-release-drift.ts
  */
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
@@ -155,7 +154,7 @@ if (changed.length > 0) {
   const ahead = compareVersions(currentVersion, releasedVersion) > 0;
   if (!ahead) {
     // Ordinary PRs may change desktop/ without cutting a release. A release
-    // is an explicit action: bump the version, then dispatch CI on main.
+    // is a person's action: bump the version, tag it, start the workflow.
     console.log(
       `desktop/ has ${changed.length} unreleased file(s) since ${latestTag}; ` +
         `version stays ${currentVersion} until a release is asked for.`,
@@ -194,8 +193,8 @@ if (compareVersions(currentVersion, releasedVersion) > 0) {
   );
 }
 
-// A version that has moved BACKWARDS past a release would make the tag job
-// mint a tag that already exists, and silently never ship again.
+// A version that has moved BACKWARDS past a release would need a tag that
+// already exists, and could never ship.
 assert(
   compareVersions(currentVersion, releasedVersion) >= 0,
   `desktop/package.json reads ${currentVersion}, which is BEHIND the released ` +
@@ -276,11 +275,8 @@ if (base) {
 
 // ── The gate must not outlive the machinery it assumes ─────────────────────
 //
-// Everything above trusts two things about ci.yml: that tags are fetched (or
-// this check is blind) and that a bumped version actually becomes a tag (or
-// "pending" is a state nothing ever leaves). Delete either and this file keeps
-// printing ✓ while desktop stops shipping again — the failure it exists to
-// prevent, wearing its own passing output as a disguise.
+// Everything above trusts that ci.yml fetches tags. Without them this check is
+// blind, and would keep printing ✓.
 /**
  * ci.yml with every `#` comment removed.
  *
@@ -298,7 +294,7 @@ const ciWorkflow = readFileSync(resolve(repoRoot, ".github/workflows/ci.yml"), "
 /** The body of one top-level job, so an assertion about `check` cannot be
  *  satisfied by an identical line sitting in a different job. The first draft
  *  of this file scanned the whole workflow and duly passed while the `check`
- *  job was blinded, because `release-desktop` still carried the line it was
+ *  job was blinded, because another job still carried the line it was
  *  looking for. */
 function jobBlock(name: string): string {
   const start = ciWorkflow.search(new RegExp(`^ {2}${name}:$`, "m"));
@@ -320,20 +316,51 @@ assert(
     "check is blind in the one environment that gates merges.",
 );
 
-assert(
-  /^\s{2}release-desktop:/m.test(ciWorkflow),
-  "ci.yml has no `release-desktop` job, so bumping desktop/package.json would " +
-    "never mint a tag and never publish. A bumped-but-untagged version passes " +
-    "the drift check forever while shipping nothing — exactly the silent gap " +
-    "this gate was written to close.",
-);
+// ── Only a person starts a release ──────────────────────────────────────────
+//
+// Until 31 Dec 2026 ci.yml tagged any bumped version on main and dispatched the
+// release itself. It did so whenever it was dispatched on main, which the
+// merge sweep does after every merge, so a bot released 0.8.108. Waiting for a
+// person is the intended state now; the line printed below says what waits.
+const workflowsDir = resolve(repoRoot, ".github/workflows");
+const code = (name: string) =>
+  readFileSync(resolve(workflowsDir, name), "utf8")
+    .split("\n")
+    .map((line) => line.replace(/(^|\s)#.*$/, ""))
+    .join("\n");
 
+for (const name of readdirSync(workflowsDir).filter((f) => /\.ya?ml$/.test(f))) {
+  const text = code(name);
+  assert(
+    !/(?:workflow run|workflows\/)\s*["']?desktop-release\.yml/.test(text),
+    `${name} starts desktop-release.yml. Only a person starts a desktop release.`,
+  );
+  assert(
+    !/git (?:tag|push)\b.*(?:\$\{?tag|loki-desktop-v|fleet-runner-v)/.test(text),
+    `${name} mints a desktop release tag. Only a person releases.`,
+  );
+}
+
+const release = code("desktop-release.yml");
+const triggers = release.slice(release.indexOf("\non:\n") + 5).split(/\n(?=\S)/)[0]!;
 assert(
-  /gh workflow run desktop-release\.yml/.test(ciWorkflow),
-  "ci.yml tags a release but no longer DISPATCHES desktop-release.yml. A tag " +
-    "pushed with the default GITHUB_TOKEN triggers no workflow, so the tag " +
-    "would exist and nothing would ever build it.",
+  JSON.stringify([...triggers.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1])) ===
+    '["workflow_dispatch"]',
+  `desktop-release.yml must have workflow_dispatch as its only trigger, it has:\n${triggers}`,
 );
+const refusal = /case "\$SENDER_TYPE:\$STARTED_BY" in[\s\S]*?esac/.exec(release)?.[0];
+assert(refusal !== undefined, "desktop-release.yml no longer refuses a run started by a bot");
+const startedBy = (type: string, login: string) =>
+  spawnSync("bash", ["-c", refusal!], { env: { SENDER_TYPE: type, STARTED_BY: login } }).status;
+assert(startedBy("Bot", "github-actions[bot]") === 1, "a bot's run is refused");
+assert(startedBy("User", "github-actions[bot]") === 1, "a bot is refused by its name too");
+assert(startedBy("Bot", "a-person") === 1, "a bot's run stays refused when a person re-runs it");
+assert(startedBy("User", "a-person") === 0, "a person's run goes ahead");
+for (const job of ["build", "mirror", "serve"])
+  assert(
+    new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n|\\n)*? {4}needs: (?:guard|\\[guard, \\w+\\])\\n`).test(release),
+    `desktop-release.yml's ${job} job does not wait for the guard`,
+  );
 
 const state =
   changed.length === 0

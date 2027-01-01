@@ -246,6 +246,9 @@ git push
 git tag -a fleet-runner-v0.7.Y -m "v0.7.Y — <one line>"
 git push origin fleet-runner-v0.7.Y
 
+# A tag starts nothing (since 1 Jan 2027): a person starts the release
+gh workflow run desktop-release.yml --repo bitbaum/loki --ref fleet-runner-v0.7.Y
+
 # Watch CI build (3-5 min) + mirror script auto-fires after success
 gh run watch --workflow=desktop-release.yml --repo bitbaum/loki
 

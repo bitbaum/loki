@@ -1,9 +1,15 @@
 # Loki Desktop release — multi-platform build + GitHub Release.
 #
-# Trigger: pushing a tag matching `loki-desktop-v*` or, during the transition, `fleet-runner-v*`.
-# The tag push is what starts a release. A token that cannot dispatch a workflow
-# can still push a tag, and that push starts this workflow. The guard job refuses
-# a tag whose commit is not on main, or whose main checks are not green.
+# Trigger: a person, and nothing else. Pushing a tag, bumping the version or
+# merging never starts a release. To release the version on main:
+#
+#   git tag loki-desktop-v<version> && git push origin loki-desktop-v<version>
+#   gh workflow run desktop-release.yml --ref loki-desktop-v<version>
+#
+# (or Actions, Desktop release, Run workflow, and choose the tag). Until
+# 31 Dec 2026 ci.yml tagged and started a release by itself after a merge. The
+# guard job refuses a run a bot started, and a tag whose commit is not on main
+# or whose main checks are not green.
 # Output: installers for macOS (.dmg, .zip), Windows (NSIS .exe), and
 # Linux (.AppImage, .deb), published in one public release on
 # bitbaum/loki-releases tagged `fleet-runner-v<version>`.
@@ -31,18 +37,14 @@
 # Why this exists: macOS and Windows users could not download Loki Desktop
 # before — there was only a Linux AppImage produced manually. electron-builder
 # needs to run on the target OS for signed installers, so this workflow uses a
-# build matrix to produce all three from one tag push.
+# build matrix to produce all three from one run.
 #
-# A manual run builds without publishing by default. On main, choosing
+# A run on a branch builds without publishing. On main, choosing
 # reconcile_existing copies the already-published release matching the checkout.
 
 name: Desktop release
 
 on:
-  push:
-    tags:
-      - "loki-desktop-v*"
-      - "fleet-runner-v*"
   workflow_dispatch:
     inputs:
       reconcile_existing:
@@ -63,8 +65,7 @@ permissions:
 
 jobs:
   guard:
-    name: Tag is on main and green
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    name: Started by a person, from a green commit on main
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -72,10 +73,25 @@ jobs:
       checks: read
       actions: read
     steps:
+      - name: Refuse a run that no person started
+        env:
+          STARTED_BY: ${{ github.triggering_actor }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+        run: |
+          set -euo pipefail
+          case "$SENDER_TYPE:$STARTED_BY" in
+            Bot:* | *"[bot]")
+              echo "::error::$STARTED_BY started this run. A person starts a desktop release."
+              exit 1
+              ;;
+          esac
+          echo "Started by $STARTED_BY."
       - uses: actions/checkout@v7
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           fetch-depth: 0
       - name: Refuse a tag that is not a green commit on main
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -105,7 +121,7 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     needs: guard
-    if: ${{ !cancelled() && inputs.reconcile_existing != true && (github.event_name != 'push' || needs.guard.result == 'success') }}
+    if: ${{ inputs.reconcile_existing != true }}
     runs-on: ${{ matrix.os }}
     # macOS is optional: GitHub sometimes has no macOS runner. The publish
     # script still requires Linux and Windows.
@@ -174,7 +190,7 @@ jobs:
         run: npm run typecheck
 
       # Build only — never publish from here. The `mirror` job below owns
-      # publishing, so this step behaves identically for a tag push and a
+      # publishing, so this step behaves identically for a release and a
       # dry run, and there is no token/permission coupling to get wrong.
       - name: Build & package
         working-directory: desktop
@@ -262,18 +278,18 @@ jobs:
   # ---------------------------------------------------------------------------
   # Publish the built installers to the public download host, in one
   # release, under the tag convention the marketing URLs already resolve to.
-  # Runs only for a real tag push. The publish script requires Linux and
+  # Runs only when a person started the run on a release tag. The publish script requires Linux and
   # Windows, and leaves macOS out when it was not built.
   # ---------------------------------------------------------------------------
   mirror:
     name: Publish to loki-releases
-    needs: build
+    needs: [guard, build]
     permissions:
       contents: read
       actions: read # download this run's own build artifacts
     if: >-
-      !cancelled() && needs.build.result != 'skipped' &&
-      startsWith(github.ref, 'refs/tags/loki-desktop-v') || startsWith(github.ref, 'refs/tags/fleet-runner-v')
+      !cancelled() && needs.guard.result == 'success' && needs.build.result != 'skipped' &&
+      (startsWith(github.ref, 'refs/tags/loki-desktop-v') || startsWith(github.ref, 'refs/tags/fleet-runner-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -300,9 +316,9 @@ jobs:
 
   serve:
     name: Publish and verify downloads on Loki
-    needs: mirror
+    needs: [guard, mirror]
     if: >-
-      !cancelled() && vars.SHIP_FROM_GITHUB != 'false' &&
+      !cancelled() && needs.guard.result == 'success' && vars.SHIP_FROM_GITHUB != 'false' &&
       (needs.mirror.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
       inputs.reconcile_existing == true))

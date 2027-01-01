@@ -79,7 +79,7 @@ import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { holdForTool } from "@/lib/runs/tool-choice";
 import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
-import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { builderHoldsNewWork } from "@/lib/builder-update";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
 import { assembleInjectPrompt } from "@/lib/inject-prompt";

@@ -18,11 +18,10 @@
  * went unanswered. A machine quietly running old code produced degraded
  * behaviour for twelve days and nothing anywhere said so.
  *
- * The comparison needs no network and no new data: `FLEET_RUNNER_RELEASES` is
- * already the SSOT for what has shipped, and every runner already reports its
+ * The comparison needs no network and no new data: the published manifest
+ * (lib/desktop-latest) says what has shipped, and every runner already reports its
  * version on every heartbeat. Nothing was missing except the subtraction.
  */
-import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { isCloudRunnerVersion } from "@/lib/builder-presence";
 
 export type RunnerVersionState = "current" | "behind" | "ahead" | "unknown";
@@ -67,7 +66,8 @@ export function runnerHas(reported: string | null | undefined, version: string):
 
 export function runnerVersionStatus(
   reported: string | null | undefined,
-  releases: readonly { version: string }[] = FLEET_RUNNER_RELEASES,
+  /** What people can install, newest first (lib/desktop-latest). */
+  releases: readonly { version: string }[],
 ): RunnerVersionReading {
   const latest = releases[0]?.version ?? "0.0.0";
   const normalized = normalizeRunnerVersion(reported);

@@ -16,15 +16,15 @@
  * The rule lives on the SERVER, in the commands route the runner polls, so
  * it holds for a runner that predates it (a runner-side rule would have had
  * to wait for the very restart it was meant to make possible). The runner's
- * version comes from its own heartbeat (runtime_snapshots) and the deploy's
- * from config/changelog; while the first is behind the second, the commands
+ * version comes from its own heartbeat (runtime_snapshots) and the newest
+ * published one from lib/desktop-latest; while the first is behind the second, the commands
  * that would START work stay queued (they run, in order, after the restart)
  * and the ones a person is waiting on this second — typing into a live
  * session, closing a tab, looking at a screen, starting a session from the
  * Terminal — go through. Autopilot starts nothing new, the running
  * agents finish, the drain restarts the runner, the
  * queue drains on the new code. Control's builder line says so meanwhile
- * (lib/builder-presence builderUpdateNote), and so does the answer to the
+ * (lib/builder-update builderUpdateNote), and so does the answer to the
  * person who sent the task (EXECUTOR_COPY.inject.builderUpdating). The wait
  * is bounded: UPDATE_HOLD_MAX_MS below.
  *

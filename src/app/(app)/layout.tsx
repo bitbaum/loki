@@ -6,6 +6,7 @@ import { ownSitePass } from "@/lib/feedback/own-site-pass";
 import { cookies } from "next/headers";
 import { SIDEBAR_COLLAPSE_COOKIE, SIDEBAR_COLLAPSED_BY_DEFAULT } from "@/config/shell";
 import { readPlanFacts } from "@/lib/plan-facts";
+import { latestDesktopVersion } from "@/lib/desktop-latest";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Server fact handed to the client shell: whether "Connect OrangeCat" can
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     stored === "true" ? true : stored === "false" ? false : SIDEBAR_COLLAPSED_BY_DEFAULT;
   return (
     <AppShell
+      latestVersion={latestDesktopVersion()}
       orangecatEnabled={orangecat}
       feedbackWidget={feedbackWidget}
       viewerId={viewerId}
