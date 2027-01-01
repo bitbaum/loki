@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Check, ChevronDown, Copy, ExternalLink, Smartphone } from "lucide-react";
 import { DESKTOP_DOWNLOAD, type DesktopDownloadPlatform } from "@/config/marketing-content";
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
+import { CopyableCommand } from "./CopyableCommand";
+import { LinuxInstall } from "./LinuxInstall";
 import { InstallLine } from "@/components/compute/machine/GetLokiHere";
 import { useClientPlatform } from "@/lib/client-platform";
 import { useClipboard } from "@/hooks/use-clipboard";
@@ -56,20 +58,7 @@ export function DesktopDownload({
         <section id="download">
           <h2>Download</h2>
           {version && <p className="text-sm text-text-secondary">Loki Desktop {version}</p>}
-          {activePlatformId === "linux" && (
-            <div className="ui-public-download-command">
-              <p>
-                On Linux, paste this one line. It reads which Linux this is and installs the right
-                package.
-              </p>
-              <CopyableCommand command="curl -fsSL https://loki.orangecat.ch/install.sh | sh" />
-              <p className="text-sm text-text-secondary">
-                On NixOS you can also run{" "}
-                <code>nix profile install github:bitbaum/loki#desktop</code>. On Tlonix, keep the
-                agent that is already there (<code>tlonix.loki</code>). Do not install a second one.
-              </p>
-            </div>
-          )}
+          {activePlatformId === "linux" && <LinuxInstall tlonix={detected.tlonix} start={start} />}
           <div className="ui-dl" data-wide>
             <div className="ui-dl-systems" role="group" aria-label="Which computer it is for">
               {platforms.map((p) => (
@@ -95,7 +84,7 @@ export function DesktopDownload({
               <details className="ui-public-download-panel">
                 <summary>Other ways</summary>
                 {active.status === "ready" ? (
-                  <ReadyPlatformPanel platform={active} />
+                  <ReadyPlatformPanel platform={active} primary={false} />
                 ) : (
                   <ComingSoonPanel platform={active} />
                 )}
@@ -223,15 +212,21 @@ function HandheldHandoff({ start }: { start: { label: string; href: string } }) 
 
 function ReadyPlatformPanel({
   platform,
+  primary = true,
 }: {
   platform: Extract<DesktopDownloadPlatform, { status: "ready" }>;
+  /** False where the page already has its one button (Linux, the line above). */
+  primary?: boolean;
 }) {
   return (
     <div className="ui-public-download-panel">
       <div className="flex flex-col items-center gap-3">
-        <a href={platform.primary.url} className="ui-public-download-cta">
+        <a
+          href={platform.primary.url}
+          className={primary ? "ui-public-download-cta" : "ui-public-download-secondary"}
+        >
           {platform.primary.label}
-          <span className="ui-public-download-cta-note">{platform.primary.note}</span>
+          {primary && <span className="ui-public-download-cta-note">{platform.primary.note}</span>}
         </a>
         {platform.secondary.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
@@ -283,29 +278,6 @@ function ComingSoonPanel({
           </Link>
         </div>
       </div>
-    </div>
-  );
-}
-
-function CopyableCommand({ command }: { command: string }) {
-  const { copied, copy } = useClipboard(FEEDBACK_MEDIUM_MS);
-
-  return (
-    <div className="ui-public-download-command-row">
-      <code>{command}</code>
-      <button
-        type="button"
-        onClick={() => copy(command)}
-        aria-label={copied ? "Copied" : "Copy command"}
-        className="ui-public-download-command-copy"
-      >
-        {copied ? (
-          <Check className="h-4 w-4" aria-hidden />
-        ) : (
-          <Copy className="h-4 w-4" aria-hidden />
-        )}
-        <span>{copied ? "Copied" : "Copy"}</span>
-      </button>
     </div>
   );
 }

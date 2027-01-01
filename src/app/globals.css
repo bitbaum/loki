@@ -3134,6 +3134,34 @@
   .ui-public-download-command-copy {
     @apply inline-flex shrink-0 items-center justify-center gap-1.5 self-end rounded-lg border border-border-subtle bg-surface-overlay px-3.5 py-2.5 text-xs font-medium text-text-secondary transition hover:border-border-strong hover:bg-surface-overlay hover:text-text-primary sm:self-auto sm:rounded-md sm:px-2.5 sm:py-1.5;
   }
+  /* Linux on /download: the line for most systems, then the two that differ. */
+  .ui-linux {
+    @apply flex flex-col gap-5;
+  }
+  .ui-linux-which {
+    @apply flex flex-wrap gap-2;
+  }
+  .ui-linux-which button {
+    @apply min-h-11 rounded-full border border-border-default px-4 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+  }
+  .ui-linux-which button[aria-pressed="true"] {
+    @apply border-border-interactive bg-surface-overlay text-text-primary;
+  }
+  .ui-linux-way {
+    @apply flex flex-col gap-2;
+  }
+  .ui-linux-line {
+    @apply text-base font-medium text-text-primary;
+  }
+  .ui-linux-line code {
+    @apply inline text-sm;
+  }
+  .ui-linux-note {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-linux-flake {
+    @apply inline-flex min-h-11 items-center self-start text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary;
+  }
   /* The web-vs-desktop comparison, folded below the download (2026-10-02). */
   /* /change (2026-10-02): what was said, shown back as the brief to build. */
   .ui-change-brief {
