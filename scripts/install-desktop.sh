@@ -1,6 +1,9 @@
 #!/bin/sh
 # Install Loki Desktop on this Linux computer.
-#   curl -fsSL https://loki.orangecat.ch/install.sh | sh
+#   curl -fsSL https://loki.orangecat.ch/install.sh -o loki-install.sh && sh loki-install.sh
+#
+# Not "curl | sh": without curl, sh gets nothing to run and that line ends as
+# if it had worked. It turns on start at login and removes earlier installs.
 #
 # POSIX sh. Reads /etc/os-release. Idempotent. sudo only when the package
 # manager needs it, and says so first. Never prints secrets.
@@ -12,29 +15,50 @@ DOWNLOAD="$ORIGIN/download/desktop"
 APP_NAME="Loki Desktop"
 BIN_NAME="loki-desktop"
 DESKTOP_ID="loki-desktop.desktop"
+OS_RELEASE="${LOKI_OS_RELEASE:-/etc/os-release}"
+FLAKE="github:bitbaum/loki#desktop"
+NIX_FLAGS="--extra-experimental-features 'nix-command flakes'"
 
 say() { printf '%s\n' "$*"; }
 die() { say "$*" >&2; exit 1; }
 
+has() { command -v "$1" >/dev/null 2>&1; }
+
 need() {
-  command -v "$1" >/dev/null 2>&1 || die "This install needs $1 on the computer."
+  has "$1" || die "This install needs $1, and it is not on this computer. Install $1, then run this again. Nothing was installed."
 }
 
 fetch() {
   curl --proto '=https' --tlsv1.2 -fsSL "$@"
 }
 
+# The checksum of a file, in hex. The first tool that is there does it.
 sha512_of() {
-  if command -v sha512sum >/dev/null 2>&1; then
-    sha512sum "$1" | awk '{print $1}'
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 512 "$1" | awk '{print $1}'
+  if has sha512sum; then
+    sha512sum "$1" | cut -d ' ' -f 1
+  elif has shasum; then
+    shasum -a 512 "$1" | cut -d ' ' -f 1
+  elif has python3; then
+    python3 -c 'import hashlib,sys; print(hashlib.sha512(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
   else
-    die "This install needs sha512sum to check the download."
+    die "This install needs sha512sum, shasum or python3 to check the download, and none of them is on this computer. Nothing was installed."
   fi
 }
 
-# latest-linux.yml lists each file's sha512 in base64. Compare hex of the download.
+# base64 on stdin, hex on stdout. base64 and od come with sha512sum.
+hex_of_base64() {
+  if has base64 && has od; then
+    base64 -d | od -An -v -tx1 | tr -d ' \n'
+  elif has base64 && has xxd; then
+    base64 -d | xxd -p | tr -d '\n'
+  elif has python3; then
+    python3 -c 'import sys,base64; print(base64.b64decode(sys.stdin.read()).hex())'
+  else
+    die "This install needs base64 with od or xxd, or python3, to read the published checksum, and they are not on this computer. Nothing was installed."
+  fi
+}
+
+# latest-linux.yml lists each file's sha512 in base64. Both sides are compared in hex.
 published_sha512() {
   name="$1"
   fetch "$DOWNLOAD/latest-linux.yml" | awk -v name="$name" '
@@ -48,13 +72,8 @@ verify_download() {
   name="$2"
   want=$(published_sha512 "$name" | tr -d "\"'")
   [ -n "$want" ] || die "The published checksum for $name is missing. Nothing was installed."
-  got_hex=$(sha512_of "$file")
-  command -v openssl >/dev/null 2>&1 || die "This install needs openssl to check the download."
-  if command -v xxd >/dev/null 2>&1; then
-    got=$(printf '%s' "$got_hex" | xxd -r -p | openssl base64 -A)
-  else
-    got=$(printf '%s' "$got_hex" | openssl base64 -A -d >/dev/null 2>&1; printf '%s' "$got_hex" | python3 -c 'import sys,base64; print(base64.b64encode(bytes.fromhex(sys.stdin.read().strip())).decode())')
-  fi
+  want=$(printf '%s' "$want" | hex_of_base64)
+  got=$(sha512_of "$file")
   [ "$got" = "$want" ] || die "The download of $name did not match its published checksum. Nothing was installed."
 }
 
@@ -62,9 +81,9 @@ verify_download() {
 choice_from_os_release() {
   id=""
   like=""
-  if [ -f /etc/os-release ]; then
-    # shellcheck disable=SC1091
-    . /etc/os-release
+  if [ -f "$OS_RELEASE" ]; then
+    # shellcheck disable=SC1090
+    . "$OS_RELEASE"
     id=$(printf '%s' "${ID:-}" | tr '[:upper:]' '[:lower:]')
     like=$(printf '%s' "${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]')
   fi
@@ -84,7 +103,6 @@ choice_from_os_release() {
 }
 
 published_version() {
-  need curl
   fetch "$DOWNLOAD/latest-linux.yml" 2>/dev/null | sed -n 's/^version:[[:space:]]*//p' | head -n 1 | tr -d "\"'"
 }
 
@@ -211,16 +229,18 @@ ARCH=$(uname -m)
 [ "$ARCH" = "x86_64" ] || die "Loki Desktop is published for x86_64 only. This computer is $ARCH."
 
 PKG=$(choice_from_os_release)
+# Said before anything else. The Nix route downloads with nix itself.
+[ "$PKG" = nix ] || need curl
 VERSION=$(published_version || true)
 [ -n "$VERSION" ] || VERSION="unknown"
 
 say "Loki Desktop install"
-say "This computer: $(choice_from_os_release) package"
+say "This computer: $PKG package"
 say "Published version: $VERSION"
 
 case "$PKG" in
   nix)
-    if [ -f /etc/os-release ] && grep -qiE '^(ID|ID_LIKE)=.*tlonix' /etc/os-release; then
+    if [ -f "$OS_RELEASE" ] && grep -qiE '^(ID|ID_LIKE)=.*tlonix' "$OS_RELEASE"; then
       say "This is Tlonix. Loki's agent is already on this computer (tlonix.loki)."
       say "Do not install a second agent with nix profile."
       say "Keep tlonix.loki. The NixOS module programs.loki-desktop does not start"
@@ -233,11 +253,11 @@ case "$PKG" in
       exit 0
     fi
     say "This is NixOS. Use the Nix route; it does not need sudo:"
-    say "  nix profile install github:bitbaum/loki#desktop"
-    say "  nix run github:bitbaum/loki#desktop"
+    say "  nix profile install $NIX_FLAGS $FLAKE"
+    say "  nix run $NIX_FLAGS $FLAKE"
     if command -v nix >/dev/null 2>&1; then
       say "nix is on this computer. Installing the full Loki Desktop agent now."
-      nix profile install --extra-experimental-features 'nix-command flakes' github:bitbaum/loki#desktop
+      nix profile install --extra-experimental-features 'nix-command flakes' "$FLAKE"
       remove_old
       mkdir -p "$HOME/.local/share/applications" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
       profile_bin="$HOME/.nix-profile/bin/$BIN_NAME"
@@ -252,7 +272,6 @@ case "$PKG" in
     fi
     ;;
   deb)
-    need curl
     tmp=$(mktemp -d)
     if [ "$(id -u)" -eq 0 ]; then
       say "Debian, Ubuntu or Mint: installing the .deb as root."
@@ -268,7 +287,6 @@ case "$PKG" in
     say "Installed Loki Desktop $VERSION from the .deb. Start-on-login is registered."
     ;;
   rpm)
-    need curl
     tmp=$(mktemp -d)
     if fetch -o "$tmp/loki.rpm" "$DOWNLOAD/Loki-Desktop-linux-x86_64.rpm" 2>/dev/null; then
       verify_download "$tmp/loki.rpm" "Loki-Desktop-linux-x86_64.rpm"
@@ -296,7 +314,6 @@ case "$PKG" in
 esac
 
 if [ "$PKG" = appimage ]; then
-  need curl
   dest_dir="$HOME/.local/share/loki-desktop"
   mkdir -p "$dest_dir" "$HOME/.local/bin" "$HOME/.local/share/applications"
   say "Installing the AppImage for this computer. sudo is not needed."
@@ -328,5 +345,6 @@ if [ "$PKG" = appimage ]; then
   say "Installed Loki Desktop $VERSION as an AppImage. Icon and start-on-login are registered."
 fi
 
+say "It starts when you log in. Earlier installs of Loki on this computer were removed."
 say "Open Loki Desktop from the applications menu, or run: $BIN_NAME"
 say "Then sign in."

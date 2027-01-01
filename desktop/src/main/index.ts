@@ -1,3 +1,4 @@
+import './version-flag'
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
 import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import { onRemoteHostChange, remoteHostActive, stopRemoteHostAndTell } from './remote-host'

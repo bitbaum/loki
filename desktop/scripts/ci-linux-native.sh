@@ -47,3 +47,8 @@ said="$(ELECTRON_RUN_AS_NODE=1 "$app/loki-desktop-bin" -e '
 ' "$app/resources/app.asar.unpacked/node_modules/node-pty")"
 [ "$said" = "terminal-42" ] || { echo "::error::the packaged app could not open a terminal: $said" >&2; exit 1; }
 echo "the packaged app opens a terminal"
+
+want="$(node -p "require('$(cd "$(dirname "$0")/.." && pwd)/package.json').version")"
+said="$(env -u DISPLAY -u WAYLAND_DISPLAY timeout 10 "$app/loki-desktop" --version || true)"
+[ "$said" = "$want" ] || { echo "::error::loki-desktop --version said '$said', not $want" >&2; exit 1; }
+echo "loki-desktop --version prints $want"

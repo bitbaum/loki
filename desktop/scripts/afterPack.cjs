@@ -50,6 +50,9 @@ exports.default = async function afterPack(context) {
   }
 
   const template = fs.readFileSync(path.join(__dirname, 'linux-launcher.sh'), 'utf8');
-  fs.writeFileSync(realBinaryPath, template.replaceAll('@EXEC@', execName), { mode: 0o755 });
+  const launcher = template
+    .replaceAll('@EXEC@', execName)
+    .replaceAll('@VERSION@', context.packager.appInfo.version);
+  fs.writeFileSync(realBinaryPath, launcher, { mode: 0o755 });
   console.log(`[afterPack] installed linux-launcher.sh as ${execName} (Electron moved to ${execName}-bin)`);
 };

@@ -4,7 +4,7 @@ created_date: 2026-04-05
 last_modified_date: 2026-12-30
 last_modified_summary: Release tags are loki-desktop-v. The Linux package name is loki-desktop.
 
-Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
+Linux: `curl -fsSL https://loki.orangecat.ch/install.sh -o loki-install.sh && sh loki-install.sh`. NixOS: `nix profile install --extra-experimental-features 'nix-command flakes' github:bitbaum/loki#desktop`.
 Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
 The NixOS module `programs.loki-desktop` installs the package. When `loki-agent`
 is already a user service, the module does not start Loki Desktop.

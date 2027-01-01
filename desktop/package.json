@@ -86,7 +86,9 @@
         "--conflicts",
         "fleet-runner",
         "--provides",
-        "fleet-runner"
+        "fleet-runner",
+        "--depends",
+        "libasound2t64 | libasound2"
       ],
       "recommends": [
         "libappindicator3-1",
@@ -95,6 +97,12 @@
         "gstreamer1.0-pipewire",
         "gstreamer1.0-plugins-base",
         "gstreamer1.0-plugins-good"
+      ]
+    },
+    "rpm": {
+      "fpm": [
+        "--depends",
+        "(alsa-lib or libasound2)"
       ]
     },
     "afterPack": "./scripts/afterPack.cjs",

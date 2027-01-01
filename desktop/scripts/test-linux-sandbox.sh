@@ -43,7 +43,8 @@ trap cleanup EXIT
 ( cd "$work" && "$appimage" --appimage-extract >/dev/null )
 root="$work/squashfs-root"
 [ -x "$root/${exec_name}-bin" ] || fail "${exec_name}-bin missing: afterPack did not run"
-diff <(sed "s/@EXEC@/${exec_name}/g" "$here/linux-launcher.sh") "$root/${exec_name}" \
+version="$(node -p "require('$here/../package.json').version")"
+diff <(sed -e "s/@EXEC@/${exec_name}/g" -e "s/@VERSION@/${version}/g" "$here/linux-launcher.sh") "$root/${exec_name}" \
   || fail "packaged ${exec_name} is not desktop/scripts/linux-launcher.sh"
 if grep -h '^Exec=' "$root"/*.desktop | grep -q -- '--no-sandbox'; then
   fail ".desktop Exec= passes --no-sandbox"
