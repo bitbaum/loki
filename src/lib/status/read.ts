@@ -17,6 +17,7 @@ import { namesOfMachines } from "@/lib/machines/names";
 import { controlOffer } from "@/lib/remote-capability";
 import { modelLabel } from "@/lib/claude-transcript";
 import { openRunsOf } from "./open-runs";
+import { computersFrom } from "./sidebar-computers";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
 import { PROVIDER_SPENT_WINDOW_MS, spentProviders } from "@/lib/provider-switch";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -127,13 +128,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       line: s.line,
     })),
     names,
-    computers: current
-      .filter((row) => row.channel === "local" && !isLegacyMachineId(row.machineId))
-      .map((row) => ({
-        id: row.machineId,
-        name: names.byId[row.machineId]!,
-        on: now.getTime() - row.lastSeenAt.getTime() <= MACHINE_ONLINE_MS,
-      })),
+    computers: computersFrom(rows, now.getTime()),
     screens,
     viewer: operator ? "owner" : "member",
   };
