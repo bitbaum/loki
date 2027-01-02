@@ -32,7 +32,14 @@ const NO_STATUS: LauncherStatus = { owner: false, watching: false, unread: 0 };
  * directive goes with it, and the widget's own launcher comes back — so the
  * panel is never more than one tap away. Customer sites never render this.
  */
-export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
+export function FeedbackLauncher({
+  enabled,
+  inMenu = false,
+}: {
+  enabled: boolean;
+  /** This header's own menu has a feedback row, so a phone needs no button. */
+  inMenu?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { hidden } = useFeedbackButton();
@@ -61,10 +68,9 @@ export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {/* Where the button steps aside, the widget draws no bar of its own either:
-        "Not watching" stood in an open session's header (2 Jan 2027).
-        Feedback is a row of the More sheet there, as on every page. */}
-      {wideOnly && <span className="md:hidden" data-fc-place="hidden" />}
+      {/* The widget's own bar said "Not watching" in an open session's header
+        (2 Jan 2027). It stays away only where the header's menu reports. */}
+      {inMenu && wideOnly && <span className="md:hidden" data-fc-place="hidden" />}
       <button
         type="button"
         data-fc-place="host"

@@ -15,6 +15,6 @@ export const FeedbackWidgetProvider = FeedbackWidgetContext.Provider;
  * 6 Dec 2026). Drawn here it is one more round icon in the header row, and
  * `data-fc-place="host"` keeps the widget's own launcher off the page.
  */
-export function HeaderFeedbackLauncher() {
-  return <FeedbackLauncher enabled={useContext(FeedbackWidgetContext)} />;
+export function HeaderFeedbackLauncher({ inMenu }: { inMenu?: boolean }) {
+  return <FeedbackLauncher enabled={useContext(FeedbackWidgetContext)} inMenu={inMenu} />;
 }

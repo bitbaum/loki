@@ -100,6 +100,8 @@ for (const [route, file] of [
     // reporting is a row of the More sheet (Help). From md up the marker is not
     // rendered, so it says nothing.
     "src/components/shell/MobileNav.tsx",
+    // Only where the header's own menu reports (`inMenu`), checked below.
+    "src/components/shell/FeedbackLauncher.tsx",
   ]);
   const walk = (dir: string): string[] =>
     readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
@@ -116,6 +118,20 @@ for (const [route, file] of [
       /data-fc-place=(?:"hidden"|\{[^}]*"hidden")/.test(readFileSync(join(ROOT, f), "utf8")),
     )
     .filter((f) => !HIDE_ALLOWED.has(f));
+  const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+  ok(
+    /\{inMenu && wideOnly && <span className="md:hidden" data-fc-place="hidden" \/>\}/.test(
+      read("src/components/shell/FeedbackLauncher.tsx"),
+    ),
+    "the button hides the widget's launcher only where a menu reports instead",
+  );
+  ok(
+    walk("src")
+      .filter((f) => /<HeaderFeedbackLauncher\s+inMenu/.test(read(f)))
+      .join() === "src/components/terminal/TerminalMobileHeader.tsx" &&
+      /openFeedback\(/.test(read("src/components/terminal/TerminalMoreSheet.tsx")),
+    "an open session on a phone reports a problem from its own menu",
+  );
   ok(hiders.length === 0, `no page hides the launcher (found: ${hiders.join(", ") || "none"})`);
 }
 // The terminal page reaches the panel through the widget's own edge tab,

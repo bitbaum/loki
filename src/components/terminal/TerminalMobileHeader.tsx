@@ -122,7 +122,8 @@ export function TerminalMobileHeader({
           {subtitle && <span className="ui-term-mhead-sub">{subtitle}</span>}
         </button>
         {extra}
-        <HeaderFeedbackLauncher />
+        {/* The ⋮ sheet has the feedback row (TerminalMoreSheet). */}
+        <HeaderFeedbackLauncher inMenu={Boolean(onOpenMore)} />
         {onOpenMore && (
           <button
             type="button"
