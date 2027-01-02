@@ -41,6 +41,36 @@ check("the 409 body names the code, the tab and what to do", () => {
 });
 
 const presence = { cloud: true, local: true, any: true };
+check("what the open session does now outranks the run that closed before it", () => {
+  const run = {
+    id: "50744182",
+    state: "failed",
+    label: "Failed",
+    reason: "It never reached an agent.",
+    task: "x",
+    track: "The agent never started.",
+    prUrl: null,
+    lastProgressAt: null,
+  };
+  const base = {
+    project: "loki",
+    builderPref: null,
+    presence,
+    agentAlive: true,
+    transcriptAt: null,
+  };
+  const now = { state: "working" as const, label: "Working", reason: null };
+  const row = shapeSessionRow({ ...base, run, now });
+  assert.deepEqual(
+    [row.state, row.label, row.reason, row.track],
+    ["working", "Working", null, null],
+  );
+  assert.equal(shapeSessionRow({ ...base, run }).state, "failed", "nothing newer: the run says it");
+  assert.equal(shapeSessionRow({ ...base, run: null, now }).state, "working", "no run of its own");
+  const reads = readFileSync("src/lib/session-reads.ts", "utf8");
+  assert.match(reads, /openSessionOf\(\{/, "the list asks the index's rule, not one of its own");
+});
+
 check("online is the PTY, builder is where it runs", () => {
   const base = { project: "Heidi", builderPref: null, presence, run: null, transcriptAt: null };
   const up = shapeSessionRow({ ...base, agentAlive: true, channel: "cloud" });

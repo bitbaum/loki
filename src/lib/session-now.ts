@@ -18,7 +18,7 @@ export type SessionNow = {
   updated: string | null;
 };
 
-const NEEDS: Record<NonNullable<SessionWaitingReason>, string | null> = {
+export const SESSION_NEEDS: Record<NonNullable<SessionWaitingReason>, string | null> = {
   permission: "It needs your yes or no before it goes on.",
   dialog: "It shows a choice and waits for you to pick.",
   question: "It asked you a question.",
@@ -57,7 +57,7 @@ export function sessionNow(
   let needs: string | null = null;
   if (s.state === "waiting") {
     doing = s.waitingReason === "ci" ? "Waiting for the checks to finish." : "Waiting for you.";
-    needs = s.waitingReason ? NEEDS[s.waitingReason] : "It stopped to ask you something.";
+    needs = s.waitingReason ? SESSION_NEEDS[s.waitingReason] : "It stopped to ask you something.";
   } else if (s.state === "working" && s.heavyLockWaitSince) {
     doing = `Waiting its turn for a heavy step on this computer.${last}`;
   } else if (s.state === "working" && s.activity?.stalled) {

@@ -208,18 +208,42 @@ export function sessionIdOf(machine: string, tab: string): string {
 
 /** The run a tab's session belongs to: its own lane's run, or — for the
  *  project's shared tab — the project's newest run without a lane. */
-function runForTab(tab: string, runs: readonly IndexRun[]): IndexRun | null {
+function runForTab(
+  tab: string,
+  runs: readonly IndexRun[],
+  ends: IndexSnapshot["ended"],
+): IndexRun | null {
   const own = runs.find((r) => r.sessionTab && lower(r.sessionTab) === lower(tab));
   if (own) return own;
   if (isDerivedRunTab(tab)) return null;
-  return (
+  const newest =
     runs
       .filter((r) => !r.sessionTab && lower(r.projectKey) === lower(tab))
       .sort(
         (a, b) =>
           Number(a.finishedAt !== null) - Number(b.finishedAt !== null) ||
           b.startedAt.getTime() - a.startedAt.getTime(),
-      )[0] ?? null
+      )[0] ?? null;
+  return newest && runOfEarlierSession(tab, newest.finishedAt, ends) ? null : newest;
+}
+
+/**
+ * The run closed, and after that the session it ran in ended: whatever is open
+ * under that name now is another session. A project's tab keeps its name from
+ * one session to the next, so the name alone ties nothing. On 1 Jan 2027 the
+ * session that built loki#2057 was listed as failed while it worked, with the
+ * failure of a run from the day before: that run's session had ended with a
+ * restart of the runner. A session Loki brought back itself goes on as before.
+ */
+function runOfEarlierSession(
+  tab: string,
+  runFinishedAt: Date | null,
+  ends: IndexSnapshot["ended"],
+): boolean {
+  if (!runFinishedAt || isDerivedRunTab(tab)) return false;
+  return (ends ?? []).some(
+    (e) =>
+      lower(e.tab) === lower(tab) && !e.resumedAt && Date.parse(e.at) >= runFinishedAt.getTime(),
   );
 }
 
@@ -298,6 +322,60 @@ function printingNow(
   return !runEndedAt || last - runEndedAt.getTime() > LAST_WORDS_MS;
 }
 
+/** What a tab on a machine's fresh list is doing, from its screen and its run. */
+function liveTabState(
+  snap: IndexSnapshot,
+  tab: string,
+  run: Pick<IndexRun, "finishedAt" | "outcome" | "delivered" | "error"> | null,
+) {
+  const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
+  const { state, waitingReason } = sessionStateOf({
+    live: true,
+    waitingReason: (pane?.waiting ?? null) as SessionWaitingReason,
+    // At the heavy-step lock (waiting its turn, or running under it) is
+    // at work, however quiet the screen is.
+    turnInProgress:
+      Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince) ||
+      printingNow(pane, snap.observedAt, run?.finishedAt ?? null),
+    run: run
+      ? {
+          finished: run.finishedAt !== null,
+          outcome: run.outcome,
+          delivered: run.delivered,
+          error: run.error,
+        }
+      : null,
+  });
+  return { pane, state, waitingReason };
+}
+
+/**
+ * The session open in a tab NOW, for a reader that starts from the project's
+ * newest run (lib/session-reads): what it is doing, and whether that run is
+ * its own. The same rules as the index, so the two lists cannot disagree.
+ * Null when no fresh report lists the tab: then the run is all there is.
+ */
+export function openSessionOf(input: {
+  snapshots: readonly IndexSnapshot[];
+  channel: string;
+  tab: string;
+  run: Pick<IndexRun, "finishedAt" | "outcome" | "delivered" | "error"> | null;
+  now: number;
+}): { state: SessionState; waitingReason: SessionWaitingReason; ownRun: boolean } | null {
+  const snap = input.snapshots.find(
+    (s) =>
+      s.channel === input.channel &&
+      isHeartbeatFresh(s.observedAt, input.now) &&
+      (s.openTabs ?? []).some((t) => lower(t) === lower(input.tab)),
+  );
+  if (!snap) return null;
+  const ownRun = Boolean(
+    input.run && !runOfEarlierSession(input.tab, input.run.finishedAt, snap.ended),
+  );
+  const { state, waitingReason } = liveTabState(snap, input.tab, ownRun ? input.run : null);
+  return { state, waitingReason, ownRun };
+}
+
 export function buildSessionIndex(input: {
   snapshots: readonly IndexSnapshot[];
   runs: readonly IndexRun[];
@@ -315,26 +393,8 @@ export function buildSessionIndex(input: {
     freshMachines.add(snap.channel);
     for (const tab of snap.openTabs ?? []) {
       if (isPersonTab(tab)) continue;
-      const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
-      const run = runForTab(tab, input.runs);
-      const waiting = (pane?.waiting ?? null) as SessionWaitingReason;
-      const { state, waitingReason } = sessionStateOf({
-        live: true,
-        waitingReason: waiting,
-        // At the heavy-step lock (waiting its turn, or running under it) is
-        // at work, however quiet the screen is.
-        turnInProgress:
-          Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince) ||
-          printingNow(pane, snap.observedAt, run?.finishedAt ?? null),
-        run: run
-          ? {
-              finished: run.finishedAt !== null,
-              outcome: run.outcome,
-              delivered: run.delivered,
-              error: run.error,
-            }
-          : null,
-      });
+      const run = runForTab(tab, input.runs, snap.ended);
+      const { pane, state, waitingReason } = liveTabState(snap, tab, run);
       liveKeys.add(lower(tab));
       if (pane?.cwd) liveFolders.add(pane.cwd);
       out.push({

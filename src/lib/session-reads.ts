@@ -26,6 +26,11 @@ import { enqueuePeekCommand } from "@/db/queries/pending-commands";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { runnerTabsFor } from "@/lib/runner-tabs";
 import { tabAlive } from "@/lib/run-status";
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { openSessionOf, type IndexSnapshot } from "@/lib/session-index";
+import { indexSnapshot } from "@/lib/session-index-load";
+import { SESSION_NEEDS } from "@/lib/session-now";
+import { CANONICAL_LABEL } from "@/lib/feedback/canonical-status";
 import {
   SESSIONS_DEFAULT_ITEMS,
   orderSessions,
@@ -107,6 +112,9 @@ async function rowFor(
   run: RunRow | null,
   presence: Presence,
   ownerView: boolean,
+  /** For a session's row: the machines' reports. Absent for a run asked for by
+   *  its id, whose row is that run and nothing that came after it. */
+  snapshots?: readonly IndexSnapshot[],
   runnerFor?: RunnerFor,
 ): Promise<{ row: SessionRow; tab: string; channel: BuilderChannel }> {
   const loaded = run ? await loadRunTrack(userId, run, { ownerView }).catch(() => null) : null;
@@ -118,33 +126,74 @@ async function rowFor(
   const { runner, fresh } = await (runnerFor ?? ((c) => runnerTabsFor(userId, tab, c, Date.now())))(
     channel,
   );
+  const open = snapshots && run?.finishedAt ? sessionNowOf(run, tab, channel, snapshots) : null;
   const row = shapeSessionRow({
     project: project.name,
+    now: open?.now ?? null,
     builderPref: project.builderPref ?? null,
     presence,
     agentAlive: tabAlive(tab, runner, fresh),
     run:
-      run && !loaded
-        ? runWithoutTrack(run)
-        : run && loaded
-          ? {
-              id: run.id,
-              state: loaded.canonical.state,
-              label: loaded.canonical.label,
-              reason: loaded.canonical.reason,
-              // What was asked, not the cross-project preamble the agent got.
-              task: loaded.prompt?.text ? askedOf(loaded.prompt.text) : null,
-              track: loaded.track.summary,
-              prUrl: pr,
-              lastProgressAt: loaded.snap?.lastProgressAt ?? null,
-              handoff: run.finishedAt ? runHandoff(run.summary) : null,
-            }
-          : null,
+      open && !open.ownRun
+        ? null
+        : run && !loaded
+          ? runWithoutTrack(run)
+          : run && loaded
+            ? {
+                id: run.id,
+                state: loaded.canonical.state,
+                label: loaded.canonical.label,
+                reason: loaded.canonical.reason,
+                // What was asked, not the cross-project preamble the agent got.
+                task: loaded.prompt?.text ? askedOf(loaded.prompt.text) : null,
+                track: loaded.track.summary,
+                prUrl: pr,
+                lastProgressAt: loaded.snap?.lastProgressAt ?? null,
+                handoff: run.finishedAt ? runHandoff(run.summary) : null,
+              }
+            : null,
     transcriptAt: lastTranscript(userId, tab)?.at ?? null,
     tab,
     channel,
   });
   return { row, tab, channel };
+}
+
+/**
+ * The newest run has closed: what the session open in its tab is doing now.
+ * The run keeps the say while the session has nothing newer to report, so a
+ * failure nobody has acted on stays Failed. Null: no fresh report lists the tab.
+ */
+function sessionNowOf(
+  run: RunRow,
+  tab: string,
+  channel: BuilderChannel,
+  snapshots: readonly IndexSnapshot[],
+): { now: SessionRowInput["now"]; ownRun: boolean } | null {
+  const open = openSessionOf({
+    snapshots,
+    channel,
+    tab,
+    run: {
+      finishedAt: run.finishedAt,
+      outcome: run.outcome,
+      delivered: true,
+      error: run.payload?.error ?? null,
+    },
+    now: Date.now(),
+  });
+  if (!open) return null;
+  const { state, waitingReason, ownRun } = open;
+  if (state !== "working" && state !== "waiting") return { now: null, ownRun };
+  const canonical = state === "waiting" ? "needs_you" : "working";
+  return {
+    ownRun,
+    now: {
+      state: canonical,
+      label: CANONICAL_LABEL[canonical],
+      reason: canonical === "needs_you" && waitingReason ? SESSION_NEEDS[waitingReason] : null,
+    },
+  };
 }
 
 /**
@@ -229,6 +278,11 @@ async function readTranscript(
   }
 }
 
+const machineReports = (userId: string): Promise<IndexSnapshot[]> =>
+  getRuntimeSnapshots(userId)
+    .then((rows) => rows.map(indexSnapshot))
+    .catch(() => []);
+
 /** Read one person's sessions, as that person. */
 export async function readSessions(userId: string, query: SessionsQuery): Promise<SessionsRead> {
   const { project: wanted, runId, items, watch, poll } = query;
@@ -287,7 +341,14 @@ export async function readSessions(userId: string, query: SessionsQuery): Promis
       };
     }
     const run = await getLatestRunForProjectKey(userId, project.name);
-    const { row, tab, channel } = await rowFor(userId, project, run, presence, true);
+    const { row, tab, channel } = await rowFor(
+      userId,
+      project,
+      run,
+      presence,
+      true,
+      await machineReports(userId),
+    );
     const read = await readTranscript(userId, tab, channel);
     return {
       status: 200,
@@ -313,10 +374,11 @@ export async function readSessions(userId: string, query: SessionsQuery): Promis
     runnerReads.set(channel, read);
     return read;
   };
+  const snapshots = await machineReports(userId);
   const rows = await Promise.all(
     projects.map(async (project) => {
       const latest = await getLatestRunForProjectKey(userId, project.name).catch(() => null);
-      return (await rowFor(userId, project, latest, presence, false, runnerFor)).row;
+      return (await rowFor(userId, project, latest, presence, false, snapshots, runnerFor)).row;
     }),
   );
   // Every row, what needs the person first. The list used to stop at 25, and
