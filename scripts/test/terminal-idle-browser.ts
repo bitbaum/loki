@@ -19,8 +19,9 @@ async function main() {
       contents: `import React from 'react';import{createRoot}from'react-dom/client';
       import{TerminalStartBox}from'./src/components/terminal/TerminalStartBox';
       import{SessionComposer}from'./src/components/terminal/SessionComposer';
+      import{EMPTY_DRAFT}from'./src/components/terminal/launch-draft';
       const root=createRoot(document.getElementById('app'));window.written=[];
-      window.mount=(key,live=false)=>root.render(<div key={key} data-mount={key} className="flex h-dvh min-w-0 flex-col bg-surface-page text-text-primary">{live?<SessionComposer tab="my-project" project="my-project" channel="cloud" agent="codex" agentLabel="Codex" live onKey={async bytes=>{window.written.push(bytes)}}/>:<TerminalStartBox project={{name:'my-project',agentPref:'codex'}} channel="cloud" offline/>}</div>);`,
+      window.mount=(key,live=false)=>root.render(<div key={key} data-mount={key} className="flex h-dvh min-w-0 flex-col bg-surface-page text-text-primary">{live?<SessionComposer tab="my-project" project="my-project" channel="cloud" agent="codex" agentLabel="Codex" live onKey={async bytes=>{window.written.push(bytes)}}/>:<TerminalStartBox project={{name:'my-project',agentPref:'codex'}} channel="cloud" offline draft={EMPTY_DRAFT} onDraft={()=>{}}/>}</div>);`,
     },
     bundle: true,
     write: false,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronDown, Monitor } from "lucide-react";
+import { CalendarDays, ChevronDown, Monitor, Plus } from "lucide-react";
 import { useState } from "react";
 import { useStatus } from "@/hooks/use-status";
 import { useCurrentMachine } from "@/hooks/use-current-machine";
@@ -97,6 +97,9 @@ export function StartScreen({
     <div className="ui-loki-start md:pb-4">
       <header className="ui-loki-start-hello">
         <h1 className="ui-loki-start-title">What are we working on?</h1>
+        <Link className="ui-btn-primary min-h-11" href="/terminal?new=1" prefetch={false}>
+          <Plus aria-hidden size={18} /> New session
+        </Link>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {screens.slice(0, 2).map((screen) => (
             <Link

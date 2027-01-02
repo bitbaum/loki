@@ -1,4 +1,7 @@
 import type { TerminalContext } from "@/app/api/terminal/context/route";
+import { baseProjectKey } from "@/lib/run-tab";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { earlierForProject } from "@/lib/session-list-display";
 
 /** A missing session never grants permission to type into a different project. */
 export function idleProjectFor(input: {
@@ -40,4 +43,23 @@ export function startProject<T extends { name: string }>(input: {
     if (found) return found;
   }
   return input.startable[0] ?? null;
+}
+
+/** The project the "nothing open" screen speaks of: picked, else named by the
+ *  link, else the one worked on last. The New session dialog opens on it too. */
+export function nothingOpenProject<T extends { name: string }>(input: {
+  startable: readonly T[];
+  sessions: readonly SessionIndexRow[];
+  activeProject: string | null | undefined;
+  draft: { project: string | null };
+}): T | null {
+  const last = earlierForProject(input.sessions, null)[0];
+  return startProject({
+    startable: input.startable,
+    wanted: [
+      input.draft.project,
+      input.activeProject && baseProjectKey(input.activeProject),
+      last && baseProjectKey(last.projectKey),
+    ],
+  });
 }

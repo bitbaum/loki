@@ -3,11 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
-import { pickLaunchTool, sessionEngineOrder } from "@/lib/agents/launch-registry";
+import { AUTO_CHOICE, sessionEngineOrder } from "@/lib/agents/launch-registry";
 import { projectBlockedOn } from "@/lib/agents/launch-recommend";
 import type { LaunchOptions } from "@/lib/agents/launch-options";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import { projectTitle } from "@/lib/project-display";
+import { draftEngine, type LaunchDraftState } from "./launch-draft";
 import { SessionComposer } from "./SessionComposer";
 
 /**
@@ -21,6 +22,8 @@ export function TerminalStartBox({
   offline,
   choices,
   onSent,
+  draft,
+  onDraft,
 }: {
   project: { name: string; agentPref: string | null };
   channel: BuilderChannel;
@@ -28,11 +31,9 @@ export function TerminalStartBox({
   /** Which project, and where it runs. */
   choices?: ReactNode;
   onSent?: (tab: string) => void;
-}) {
+} & LaunchDraftState) {
   const [options, setOptions] = useState<LaunchOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [engine, setEngine] = useState<string | null>(null);
-  const [model, setModel] = useState<string | null>(null);
   useEffect(() => {
     if (offline) return;
     const controller = new AbortController();
@@ -64,15 +65,8 @@ export function TerminalStartBox({
   const machine = options?.machines.find((m) => m.id === channel);
   const tools = machine?.tools ?? [];
   const order = sessionEngineOrder(options?.engineOrder);
-  const ready = order.flatMap((id) =>
-    tools.filter((t) => t.id === id && t.startable && t.left !== 0),
-  );
-  const tool = tools.find((t) => t.id === (engine ?? pickLaunchTool(ready, null, order)));
-  const selectedModel =
-    model && tool?.models.includes(model) ? model : (tool?.modelDefault ?? null);
-  const unavailable = order.flatMap((id) =>
-    tools.filter((t) => t.id === id && (t.state === "out_of_limit" || t.state === "needs_g")),
-  );
+  const listed = order.flatMap((id) => tools.filter((t) => t.id === id));
+  const { tool, model } = draftEngine(draft, tools, order);
   const blockedReason = offline
     ? null
     : loadError
@@ -110,7 +104,7 @@ export function TerminalStartBox({
           agentLabel={tool?.label}
           start={{
             tool: offline ? null : (tool?.id ?? null),
-            model: selectedModel,
+            model: model === AUTO_CHOICE ? null : model,
             blockedReason,
             onStarted: onSent,
           }}
@@ -121,47 +115,36 @@ export function TerminalStartBox({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {choices}
-        {ready.length > 0 && (
+        {/* Every AI tool the dialog lists, the ones that cannot start with why. */}
+        {listed.length > 0 && (
           <ChoiceMenu
             label="AI tool"
             value={tool?.id ?? ""}
-            options={ready.map((t) => ({ value: t.id, label: t.label, hint: t.reason }))}
-            onChange={(id) => {
-              setEngine(id);
-              setModel(null);
-            }}
+            options={listed.map((t) => ({
+              value: t.id,
+              label: t.label,
+              hint: t.reason,
+              disabled: !t.startable,
+            }))}
+            onChange={(id) => onDraft({ tool: id, model: AUTO_CHOICE })}
           />
         )}
-        {tool && tool.models.length > 0 ? (
+        {tool && tool.models.length > 0 && (
           <ChoiceMenu
             label="Model"
-            value={selectedModel ?? ""}
+            value={model}
             options={[
-              ...(!tool.modelDefault ? [{ value: "", label: "Tool default" }] : []),
-              ...[...new Set([...tool.models, ...(selectedModel ? [selectedModel] : [])])].map(
-                (id) => ({
-                  value: id,
-                  label: tool.modelNames?.[id] ?? id,
-                }),
-              ),
+              { value: AUTO_CHOICE, label: "Auto" },
+              ...tool.models.map((id) => ({ value: id, label: tool.modelNames?.[id] ?? id })),
             ]}
-            onChange={setModel}
+            onChange={(id) => onDraft({ model: id })}
           />
-        ) : (
-          tool && <span className="ui-page-subtitle">{selectedModel ?? "Model not reported"}</span>
         )}
       </div>
-      {unavailable
-        .filter((t) => t.id !== tool?.id)
-        .map((t) => (
-          <p className="ui-page-subtitle" key={t.id}>
-            {t.label} · {t.reason}
-          </p>
-        ))}
       {blockedReason && (
         <p className="ui-page-subtitle" role="status">
           {blockedReason}
-          {machine?.online && ready.length === 0 && (
+          {machine?.online && !tool && (
             <>
               {" "}
               <Link className="ui-link-subtle" href="/settings#agent">

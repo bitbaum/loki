@@ -1,5 +1,7 @@
-import type { LaunchMachineView } from "@/lib/agents/launch-options";
+import { Segmented } from "@/components/ui/segmented";
+import type { LaunchMachineView, LaunchWorktreeView } from "@/lib/agents/launch-options";
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
+import { timeAgo } from "@/lib/dates";
 
 /** What tells two choices apart: the computer, or the machine when it has no id. */
 export const launchMachineKey = (m: Pick<LaunchMachineView, "id" | "computer">): string =>
@@ -55,7 +57,7 @@ export function LaunchSkeleton() {
   return (
     <div className="ui-launch-skeleton" aria-busy="true" aria-live="polite">
       <p className="sr-only">Reading machines and AI tools</p>
-      {["Machine", "AI tool", "Model", "Project"].map((label) => (
+      {["Project", "AI tool"].map((label) => (
         <div key={label} className="ui-launch-section">
           <div className="ui-launch-skel-label" />
           <div className="ui-launch-skel-row" />
@@ -166,4 +168,74 @@ export function ToolRow({
 /** The reason the Start button is off, or nothing. */
 export function WhyNoStart({ reason }: { reason: string | null | undefined }) {
   return reason ? <p className="ui-launch-reason">Start is off: {reason}</p> : null;
+}
+
+/** Where it works: a new copy from a branch, or one an ended session left. */
+export function WorktreeChoice({
+  kept,
+  useKept,
+  keptDir,
+  onUseKept,
+  onKeptDir,
+  baseBranch,
+  onBaseBranch,
+}: {
+  kept: readonly LaunchWorktreeView[];
+  useKept: boolean;
+  keptDir: string | undefined;
+  onUseKept: (kept: boolean) => void;
+  onKeptDir: (folder: string) => void;
+  baseBranch: string;
+  onBaseBranch: (branch: string) => void;
+}) {
+  return (
+    <section className="ui-launch-section" aria-labelledby="launch-worktree-label">
+      <h3 id="launch-worktree-label" className="ui-micro-label">
+        Worktree
+      </h3>
+      {kept.length > 0 ? (
+        <Segmented
+          label="Worktree"
+          value={useKept ? "existing" : "new"}
+          onChange={(id) => onUseKept(id === "existing")}
+          options={[
+            { id: "new", label: "New worktree" },
+            { id: "existing", label: "Existing worktree" },
+          ]}
+        />
+      ) : null}
+      {useKept ? (
+        <label className="flex flex-col gap-1">
+          <span className="ui-launch-hint">
+            The files as an ended session left them, on its branch.
+          </span>
+          <select
+            className="ui-input-compact"
+            aria-label="Existing worktree"
+            value={keptDir}
+            onChange={(e) => onKeptDir(e.target.value)}
+          >
+            {kept.map((w) => (
+              <option key={w.folder} value={w.folder}>
+                {[w.branch, w.commit, w.title, w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <label className="flex flex-col gap-1">
+          <span className="ui-launch-hint">Start from this branch</span>
+          <input
+            className="ui-input-compact"
+            value={baseBranch}
+            placeholder="The project's main branch"
+            onChange={(e) => onBaseBranch(e.target.value)}
+            maxLength={120}
+          />
+        </label>
+      )}
+    </section>
+  );
 }

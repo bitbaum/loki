@@ -19,9 +19,9 @@ const usual = { tool: "claude", isOwner: false, firstSession: false, live: false
 assert.equal(recommendLaunchPermission(usual)?.level, "auto");
 assert.equal(recommendLaunchPermission({ ...usual, firstSession: true })?.level, "ask");
 assert.equal(recommendLaunchPermission({ ...usual, live: true })?.level, "ask");
-// The owner chose full access; a live project is said, never changed for them.
+// The owner starts on Balanced too; a live project is said, never changed for them.
 const owner = recommendLaunchPermission({ ...usual, isOwner: true, live: true });
-assert.equal(owner?.level, "full");
+assert.equal(owner?.level, "auto");
 assert.match(owner!.why, /live/);
 assert.equal(recommendLaunchPermission({ ...usual, tool: "unknown" }), null);
 for (const c of Object.values(LAUNCH_PERMISSION_CHOICES)) assert.ok(c.risk.length > 20);

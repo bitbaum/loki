@@ -696,6 +696,7 @@ export function LokiWorkspace({
 
       <LokiComposer
         onTalk={() => void voice.start()}
+        talkQuiet={isStart && !site.handoff && !demo.asked}
         // Re-keyed only on a PREFILL, never on the thread id. Keying on
         // `activeId` remounted the composer the moment a first message created
         // the thread — mid-send — silently resetting the model choice and

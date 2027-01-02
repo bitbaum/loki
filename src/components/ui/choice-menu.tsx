@@ -13,6 +13,8 @@ export type Choice<T extends string> = {
   label: string;
   /** One short line under the label, when the label alone is not enough. */
   hint?: string;
+  /** Shown but not choosable; `hint` says why. */
+  disabled?: boolean;
 };
 
 /** More options than this get a search box above them. */
@@ -118,6 +120,7 @@ export function ChoiceMenu<T extends string>({
               type="button"
               role="option"
               aria-selected={selected}
+              disabled={o.disabled}
               onClick={() => choose(o.value)}
               className="ui-choice-option"
             >

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AudioLines, FolderKanban, Plus, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   composerChips,
   fillSuggestedAction,
@@ -59,6 +60,7 @@ export function LokiComposer({
   draftKey,
   queue = false,
   onTalk,
+  talkQuiet = false,
   context = null,
   onContextUsed,
   freshRequest = 0,
@@ -92,6 +94,8 @@ export function LokiComposer({
   queue?: boolean;
   /** Start a hands-free voice conversation. Omit to hide the Talk button. */
   onTalk?: () => void;
+  /** The page has its own primary button: Talk is drawn beside it, not over it. */
+  talkQuiet?: boolean;
   /** Context that rides with the next message (a conversation carried in from
    *  the owner's site). Shown by the workspace, attached here, once. */
   context?: SiteContext | null;
@@ -348,7 +352,7 @@ export function LokiComposer({
           {onTalk && !text.trim() && !context && (
             <button
               type="button"
-              className="ui-loki-talk"
+              className={cn("ui-loki-talk", talkQuiet && "ui-loki-talk-quiet")}
               onClick={onTalk}
               disabled={disabled}
               // Its name on the button: two unlabelled sound icons side by side
