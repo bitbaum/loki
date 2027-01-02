@@ -1,4 +1,9 @@
-import { runBranches, runReportedBranches } from "@/lib/run-branches";
+import {
+  runBranches,
+  runReportedBranches,
+  runEvidenceUntilMs,
+  runHandoffCommit,
+} from "@/lib/run-branches";
 import { providerLabel } from "@/config/quota-alternatives";
 import { getOrchestrationRunsByIds } from "@/db/queries/orchestration-runs";
 import { getLatestRunEventKinds } from "@/db/queries/run-events";
@@ -153,6 +158,7 @@ export async function attachFeedbackWork<T extends FeedbackListItem>(
           // merging refuses without it (see prOpenedByRun).
           runStartedAt: run.startedAt ?? null,
           runBranches: { own: runBranches(run), reported: runReportedBranches(run) },
+          runWork: { commit: runHandoffCommit(run), untilMs: runEvidenceUntilMs(run) },
           // Without these two the merge path below can never run: decideAutoShip
           // reads `autoShip === true` and holds on anything else, so an omitted
           // field silently disables the whole feature. It shipped omitted once

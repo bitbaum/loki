@@ -477,7 +477,7 @@ function prStage(f: Facts): TrackStage {
         {
           text: "The change is on a branch of its own, so nothing on the site moves until it is checked.",
         },
-        ...(f.prAt ? [{ text: "Opened.", at: f.prAt }] : []),
+        ...(f.prAt ? [{ text: ev?.updated ? "Updated by this run." : "Opened.", at: f.prAt }] : []),
       ],
     });
   }

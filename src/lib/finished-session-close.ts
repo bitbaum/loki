@@ -58,7 +58,8 @@ export async function closeLiveSessions(now = Date.now()): Promise<number> {
   const { FIX_SHIP_STATE, fixNeedsRefresh } = await import("@/lib/feedback/fix-shipping");
   const { refreshFixShipping } = await import("@/lib/feedback/fix-shipping-refresh");
   const { reportedPrEvidence } = await import("@/lib/repo-evidence");
-  const { runBranches, runReportedBranches } = await import("@/lib/run-branches");
+  const { runBranches, runReportedBranches, runEvidenceUntilMs, runHandoffCommit } =
+    await import("@/lib/run-branches");
   const { loadSessionIndex } = await import("@/lib/session-index-load");
   const { getUserProjectByEntityId } = await import("@/db/queries/user-projects");
   const { enqueueTabCommand } = await import("@/db/queries/pending-commands");
@@ -111,6 +112,7 @@ export async function closeLiveSessions(now = Date.now()): Promise<number> {
             deployBroken: false,
             runStartedAt: run.startedAt,
             runBranches: { own: runBranches(run), reported: runReportedBranches(run) },
+            runWork: { commit: runHandoffCommit(run), untilMs: runEvidenceUntilMs(run) },
             reportedPrUrl: typeof payload.prUrl === "string" ? payload.prUrl : null,
             liveUrl: project?.liveUrl ?? null,
           });

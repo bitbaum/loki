@@ -22,7 +22,12 @@
  * live is stamped and nothing is sent, so the first tick after this ships
  * does not report two days of history.
  */
-import { runBranches, runReportedBranches } from "@/lib/run-branches";
+import {
+  runBranches,
+  runReportedBranches,
+  runEvidenceUntilMs,
+  runHandoffCommit,
+} from "@/lib/run-branches";
 import { and, desc, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { ORCHESTRATION_OUTCOME, orchestrationRuns } from "@/db/schema/orchestration-runs";
@@ -109,6 +114,7 @@ export async function followChatRuns(now: number = Date.now()): Promise<FollowRe
         deployBroken: false,
         runStartedAt: run.startedAt,
         runBranches: { own: runBranches(run), reported: runReportedBranches(run) },
+        runWork: { commit: runHandoffCommit(run), untilMs: runEvidenceUntilMs(run) },
         reportedPrUrl: typeof payload.prUrl === "string" ? payload.prUrl : null,
         liveUrl,
         readBlockers: true,

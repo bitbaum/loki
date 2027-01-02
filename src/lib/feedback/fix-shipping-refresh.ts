@@ -19,7 +19,13 @@ import { GITHUB_API_BASE } from "@/lib/github-api";
 import { getRepoWriteToken, lokiKeepsRepo } from "@/lib/github-org-token";
 import { findCodeCustodyByGitUrl } from "@/db/queries/user-projects";
 import { stampRunFix } from "@/db/queries/orchestration-runs";
-import { decideAutoShip, prOwnership } from "@/lib/feedback/auto-ship";
+import {
+  decideAutoShip,
+  prCarriesRunWork,
+  prOwnership,
+  prPredatesRun,
+} from "@/lib/feedback/auto-ship";
+import { refBelongsToRun } from "@/lib/run-branches";
 import {
   deriveShippingFromPr,
   healDeployFailed,
@@ -76,6 +82,13 @@ export type FixRefreshInput = {
    * while the run was open, report it as the run's, and merge it.
    */
   runBranches: { own: readonly string[]; reported: boolean };
+  /**
+   * What ties commits on an older pull request to this run: the commit its
+   * handoff reports (runHandoffCommit) and the end of its window
+   * (runEvidenceUntilMs). REQUIRED: without it a run that updated an existing
+   * pull request reads "nothing reached GitHub".
+   */
+  runWork: { commit: string | null; untilMs: number | null };
   /** The pull request the runner reported when it closed the run on it
    *  (payload.prUrl): seen at the agent's own HEAD, so as good as the handoff
    *  naming it. */
@@ -128,6 +141,7 @@ async function fetchPr(ref: PrRef, token: string): Promise<GithubPrDetail | null
     updated_at?: string;
     body?: string | null;
     node_id?: string;
+    commits?: number;
   };
   const j = raw;
   if (typeof j.number !== "number" || typeof j.html_url !== "string") return null;
@@ -147,7 +161,55 @@ async function fetchPr(ref: PrRef, token: string): Promise<GithubPrDetail | null
     baseRef: typeof raw.base?.ref === "string" ? raw.base.ref : null,
     body: typeof raw.body === "string" ? raw.body : null,
     nodeId: typeof raw.node_id === "string" ? raw.node_id : null,
+    commitCount: typeof raw.commits === "number" ? raw.commits : null,
   };
+}
+
+/** The newest commits on a pull request (GitHub lists them oldest first and at
+ *  most 250). Empty when they could not be read: unknown proves nothing. */
+async function fetchPrCommits(
+  ref: PrRef,
+  count: number,
+  token: string,
+): Promise<{ sha: string; at: string | null }[]> {
+  const last = Math.max(1, Math.ceil(Math.min(count, 250) / 100));
+  const pages = last > 1 ? [last - 1, last] : [1];
+  const read = await Promise.all(
+    pages.map(async (page) => {
+      const res = await fetch(
+        `${GITHUB_API_BASE}/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}/commits?per_page=100&page=${page}`,
+        ghInit(token),
+      ).catch(() => null);
+      const rows = res?.ok ? await res.json().catch(() => null) : null;
+      return Array.isArray(rows)
+        ? (rows as { sha?: string; commit?: { committer?: { date?: string } | null } }[])
+        : [];
+    }),
+  );
+  return read
+    .flat()
+    .filter((c) => typeof c.sha === "string")
+    .map((c) => ({ sha: c.sha!, at: c.commit?.committer?.date ?? null }));
+}
+
+/** An older pull request: is this run's work on it? Asked of GitHub only when
+ *  something ties the two, so a number mentioned in passing costs nothing. */
+async function readRunWork(
+  ref: PrRef,
+  pr: GithubPrDetail,
+  input: FixRefreshInput,
+  token: string,
+): Promise<boolean> {
+  if (!prPredatesRun(pr.createdAt, input.runStartedAt)) return false;
+  const onRunBranch = refBelongsToRun(pr.headRef, input.runBranches.own);
+  if (!onRunBranch && !input.runWork.commit) return false;
+  return prCarriesRunWork({
+    commits: await fetchPrCommits(ref, pr.commitCount ?? 1, token),
+    onRunBranch,
+    handoffCommit: input.runWork.commit,
+    runStartedAt: input.runStartedAt,
+    untilMs: input.runWork.untilMs,
+  });
 }
 
 /**
@@ -448,13 +510,14 @@ export async function refreshFixShipping(input: FixRefreshInput): Promise<FixShi
                 (input.reportedPrUrl
                   ? parsePrRef(input.reportedPrUrl, input.gitUrl)?.number === pr.number
                   : false),
+              carriesRunWork: await readRunWork(ref, pr, input, picked.token),
             })
           : null;
         if (!pr || !owner) fix = claimed;
         else if (!owner.runs) {
-          // The pull request is older than the run that claims it, so the run
-          // cannot have produced it — the number came out of prose the agent
-          // wrote, and it belongs to other work.
+          // The pull request is older than the run that claims it and carries
+          // none of its commits, so the run did not produce it — the number
+          // came out of prose the agent wrote, and it belongs to other work.
           //
           // Loki ALREADY refused to merge this pull request for exactly this
           // reason (AUTO_SHIP_HOLD.NOT_OURS). It went on reporting it anyway:
