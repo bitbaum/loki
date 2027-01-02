@@ -144,16 +144,25 @@ canonical_host() {
   printf '%s' "$first"
 }
 
+# Apps whose canonical host is the only one served: www.<canonical> forwards to
+# it too, and every forward is a 301 (decided for djoyride.com, 2026-12-31:
+# links and search engines move for good). Only for an app whose former hosts
+# are visited, never posted to: the reason for 308 above still holds.
+REDIRECT_301_APPS=" klangy "
+
 # caddy_vhost <name> <port> <domains> <base> — the apps.d file for one row.
 # Pure (prints, touches nothing) so the redirect rule above is testable
 # without a box. sync-infra.sh is its only writer.
 caddy_vhost() {
-  local name="$1" port="$2" domains="$3" base="$4" h canonical serve="" redirect="" hosts
+  local name="$1" port="$2" domains="$3" base="$4" h canonical serve="" redirect="" hosts code=308
+  local note="with the method and body intact (308)"
+  if [[ "$REDIRECT_301_APPS" == *" $name "* ]]; then code=301 note="for good (301)"; fi
   canonical=$(canonical_host "$domains" "$base")
   IFS=',' read -ra hosts <<<"$domains"
   for h in "${hosts[@]}"; do
     [ -n "$h" ] || continue
-    if [ "$canonical" != "$h" ] && ! is_base_host "$canonical" "$base" && is_base_host "$h" "$base"; then
+    if [ "$canonical" != "$h" ] && ! is_base_host "$canonical" "$base" \
+      && { is_base_host "$h" "$base" || { [ "$code" = 301 ] && [ "$h" = "www.$canonical" ]; }; }; then
       redirect="${redirect:+$redirect, }$h"
     else
       serve="${serve:+$serve, }$h"
@@ -181,10 +190,10 @@ VHOST
   [ -z "$redirect" ] || cat <<VHOST
 
 # The site's own domain is canonical; its free address stays reachable and
-# forwards there with the method and body intact (308).
+# forwards there $note.
 $redirect {
   import access_log
-  redir https://$canonical{uri} 308
+  redir https://$canonical{uri} $code
 }
 VHOST
 }

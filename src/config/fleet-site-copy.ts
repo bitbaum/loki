@@ -28,7 +28,7 @@ export const FLEET_SITE_COPY: Readonly<
     blurb: "A studio in Zürich, and a place for builders who work with agents.",
   },
   skif: { name: "Skif", blurb: "Safety and freedom, from every side." },
-  klangy: { name: "Klangy", blurb: "Say what you feel and hear it." },
+  klangy: { name: "DJoyride", blurb: "Say what you feel and hear it." },
   orangecat: { name: "OrangeCat", blurb: "Fund, lend, invest, and coordinate with any identity." },
   "aoz-begleitung": {
     name: "AOZ Begleitung",

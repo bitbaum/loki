@@ -18,9 +18,11 @@ echo
 echo "the redirect rule changes no row in the real register"
 # Every row today is free-address-only or own-domain-only, so each must be
 # served in full with no redirect block. If this fails, someone added a row
-# that mixes the two — check that the redirect is what they meant.
+# that mixes the two — check that the redirect is what they meant. The apps of
+# REDIRECT_301_APPS are meant to, and have their own case below.
 while IFS='|' read -r name port domains _; do
   [ "$domains" = "-" ] && continue
+  [[ "$REDIRECT_301_APPS" == *" $name "* ]] && continue
   out=$(caddy_vhost "$name" "$port" "$domains" orangecat.ch)
   grep -q "redir " <<<"$out" && fail "$name would gain a redirect: $domains"
   head -1 <<<"$out" | grep -qx "${domains//,/, } {" || fail "$name must serve every host: $(head -1 <<<"$out")"
@@ -39,6 +41,16 @@ ok "evig.ch canonical, evig.orangecat.ch → 308"
 [ "$(canonical_host sinktattoo.com,www.sinktattoo.com orangecat.ch)" = sinktattoo.com ] || fail "own-domain-only row: first host"
 [ "$(canonical_host heidi.orangecat.ch orangecat.ch)" = heidi.orangecat.ch ] || fail "free-only row: first host"
 ok "canonical_host picks the address a row is meant to be reached at"
+
+echo
+echo "djoyride.com: one host served, www and the former address 301 to it"
+row=$(grep '^klangy|' "$HERE/apps.conf")
+IFS='|' read -r name port domains _ <<<"$row"
+out=$(caddy_vhost "$name" "$port" "$domains" orangecat.ch)
+head -1 <<<"$out" | grep -qx "djoyride.com {" || fail "only the apex is served: $out"
+grep -qx "www.djoyride.com, klangy.orangecat.ch {" <<<"$out" || fail "www and the former address forward: $out"
+grep -qx "  redir https://djoyride.com{uri} 301" <<<"$out" || fail "they 301 to the apex: $out"
+ok "djoyride.com served; www.djoyride.com, klangy.orangecat.ch → 301"
 
 # ------------------------------------------------------------ attach-domain
 mkdir -p "$TMP/fc/scripts/hetzner" "$TMP/rel"
