@@ -57,7 +57,7 @@ import type { TabAliases } from "./terminal-agent";
 import { arrangeTabs, readableTabName, type TabLayout } from "./terminal-tab-order";
 import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
-import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
+import { sessionStatusOf, sessionStatusWords, type SessionFacts } from "@/lib/session-status";
 import type { SessionState } from "@/lib/execution-status";
 import { sessionPlaceName, sessionTask } from "@/lib/session-list-display";
 
@@ -66,6 +66,11 @@ export type TabSession = {
   title: string | null;
   model: string | null;
   state: SessionState;
+  waitingReason?: SessionFacts["waitingReason"];
+  activity?: SessionFacts["activity"];
+  needsPin?: boolean;
+  /** It is open now: an ended session's state says nothing about a tab. */
+  live?: boolean;
   folder?: string | null;
   branch?: string | null;
   /** The same words its row in every list has: tool, model, effort, state. */
@@ -85,7 +90,6 @@ export function buildStripTabs(
   activeTab: string | null,
   aliases: TabAliases,
   layout: TabLayout,
-  statuses: Readonly<Record<string, SessionStatus>> = {},
   /** What the session index knows about each tab: its title, model, state. */
   sessions: Readonly<Record<string, TabSession>> = {},
 ): TerminalTab[] {
@@ -103,6 +107,10 @@ export function buildStripTabs(
     // tells nobody anything, so its name says what it is for or its number.
     const session = sessions[tab.toLowerCase()];
     const derived = openSessionName(tab, tabs, project, session);
+    const facts = session?.live
+      ? { ...session, waitingReason: session.waitingReason ?? null }
+      : null;
+    const status = facts ? sessionStatusOf(facts) : null;
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
     const label = isHomeTab(tab)
       ? HOME_TAB_LABEL
@@ -117,18 +125,15 @@ export function buildStripTabs(
         [
           session?.title ?? null,
           session?.line ?? badgeNames(badge, undefined),
-          statuses[tab] ? SESSION_STATUS_WORDS[statuses[tab]] : null,
+          facts && !session?.line ? sessionStatusWords(facts) : null,
         ]
           .filter(Boolean)
           .join(" — ") || undefined,
       // Every tab says what its session is doing; without a status yet, the
       // one you are in keeps the plain "this one" dot it always had.
-      dot: statuses[tab]
-        ? SESSION_STATUS_DOT[statuses[tab]]
-        : tab === activeTab
-          ? "ui-dot-positive"
-          : undefined,
-      status: statuses[tab] ?? null,
+      dot: status ? SESSION_STATUS_DOT[status] : tab === activeTab ? "ui-dot-positive" : undefined,
+      status,
+      statusWords: facts ? sessionStatusWords(facts) : null,
       pinned: pinned.has(tab),
       group: layout.groupByProject ? project : undefined,
     };

@@ -159,7 +159,7 @@ check("each AI tool works, waits or is idle", () => {
   const s = (aiTool: string, state: string) => ({ aiTool, state });
   const all = [s("Codex", "working"), s("Codex", "idle"), s("Claude Code", "waiting")];
   assert.equal(toolUseLine("Codex", all), "Working in 1 session");
-  assert.equal(toolUseLine("Claude Code", all), "Waiting for you in 1 session");
+  assert.equal(toolUseLine("Claude Code", all), "Needs you in 1 session");
   assert.equal(toolUseLine("Codex", [s("Codex", "idle")]), "Idle, 1 session open");
   assert.equal(toolUseLine("Gemini", all), "Idle");
 });

@@ -7,7 +7,6 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { sessionRowWords } from "@/lib/session-row";
-import type { SessionStatus } from "@/lib/terminal-session-status";
 import { buildStripTabs, openSessionNames, type TabSession } from "./terminal-strip-tabs";
 import { useTabAliases } from "./use-terminal-tab-actions";
 import type { TabAliases } from "./terminal-agent";
@@ -77,6 +76,10 @@ function tabSessionsOn(
         title: s.title,
         model: s.model,
         state: s.state,
+        waitingReason: s.waitingReason,
+        activity: s.activity,
+        needsPin: s.needsPin,
+        live: s.liveness === "live_pty",
         folder: s.folder,
         branch: s.branch,
         ...(s.liveness === "live_pty" ? { line: sessionRowWords(s).meta } : {}),
@@ -120,13 +123,12 @@ export function useSessionStrip(input: {
   activeTab: string | null;
   aliases: TabAliases;
   layout: TabLayout;
-  statuses: Readonly<Record<string, SessionStatus>>;
 }): { activeSession: SessionIndexRow | null; stripTabs: TerminalTab[] } {
-  const { sessions, source, tabs, context, activeTab, aliases, layout, statuses } = input;
+  const { sessions, source, tabs, context, activeTab, aliases, layout } = input;
   const tabSessions = useMemo(() => tabSessionsOn(sessions, source), [sessions, source]);
   const stripTabs = useMemo(
-    () => buildStripTabs(tabs, context, activeTab, aliases, layout, statuses, tabSessions),
-    [tabs, activeTab, context, aliases, layout, statuses, tabSessions],
+    () => buildStripTabs(tabs, context, activeTab, aliases, layout, tabSessions),
+    [tabs, activeTab, context, aliases, layout, tabSessions],
   );
   const activeSession = sessionOfTab(sessions, activeTab, source === "machine" ? "local" : source);
   // Before anything offers a command to it (R62).

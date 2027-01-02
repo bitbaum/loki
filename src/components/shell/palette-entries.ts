@@ -5,6 +5,7 @@ import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { projectTitle } from "@/lib/project-display";
 import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
 import { AI_TOOL_NAMES } from "@/lib/project-sessions";
+import { SESSION_STATUS_WORDS } from "@/lib/session-status";
 import { rankByQuery, searchHits, TEXT_SPEC, type Range, type SearchSpec } from "@/lib/search";
 
 export type PaletteEntry =
@@ -186,9 +187,9 @@ export function paletteInboxRows(
 }
 
 const SESSION_STATE: Record<PaletteMachine["sessions"][number]["state"], string> = {
-  working: "Working",
-  waiting: "Waiting for you",
-  idle: "Idle",
+  working: SESSION_STATUS_WORDS.working,
+  waiting: SESSION_STATUS_WORDS["needs-you"],
+  idle: SESSION_STATUS_WORDS.idle,
   unknown: "Open",
 };
 

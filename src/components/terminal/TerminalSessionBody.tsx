@@ -3,7 +3,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
-import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { HomeTerminalOpening } from "./HomeTerminalBar";
 import { ShellLockedPanel } from "./PlainShell";
 import { TerminalLaunchPending, type useTerminalAttachment } from "./terminal-attachment";
@@ -142,7 +141,7 @@ export function TerminalSessionBody({
         openSessions={stripTabs.map((t) => ({
           id: t.id,
           label: t.label,
-          detail: t.status ? SESSION_STATUS_WORDS[t.status] : null,
+          detail: t.statusWords ?? null,
         }))}
         onOpenSession={setUserSelection}
       />

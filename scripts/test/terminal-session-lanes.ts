@@ -111,7 +111,7 @@ async function main() {
 
   await check("a session has one name: its tab, the header, the sidebar and the list", () => {
     const tabs = ["loki", "loki~aaaa1111", "loki~bbbb2222", "loki~cccc3333", "heidi"];
-    const facts = { model: null, state: "working" as const };
+    const facts = { model: null, state: "working" as const, waitingReason: null };
     const known = {
       "loki~bbbb2222": { ...facts, title: null, branch: "main" },
       "loki~cccc3333": { ...facts, title: "Fix the terminal reconnect loop", branch: "main" },
@@ -130,7 +130,7 @@ async function main() {
       JSON.stringify(names),
     );
     const layout = { order: [], pinned: [], groupByProject: false };
-    for (const t of buildStripTabs(tabs, null, "loki", aliases, layout, {}, known)) {
+    for (const t of buildStripTabs(tabs, null, "loki", aliases, layout, known)) {
       assert(t.label === names[t.id], `the tab says ${t.label}, the sidebar ${names[t.id]}`);
     }
   });

@@ -2,6 +2,7 @@
 import { extractOperatorTask, isOperatorEnvelope, stripAutopilotPreamble } from "./activity-status";
 import { lastConversationItem, type TranscriptItem } from "./claude-transcript";
 import { TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
+import { sessionStatusWords } from "@/lib/session-status";
 import { EXIT_CONTRACT_PATTERN } from "@/lib/exit-contract";
 
 export function isTranscriptInterruption(text: string): boolean {
@@ -147,14 +148,25 @@ export function transcriptActivity(
   // A "Model set to …" line is Claude Code answering a command, not a turn:
   // it neither starts work nor ends it.
   const last = lastConversationItem(items);
-  if (waitingReason === "limit")
-    return { working: false, asking: false, label: "AI usage ran out", quiet: false };
-  if (waitingReason === "pin")
-    return { working: false, asking: true, label: "Needs G: enter the sign-in code", quiet: false };
-  if (waitingReason === "sign_in")
-    return { working: false, asking: true, label: "Needs G: complete sign-in", quiet: false };
-  if (waitingReason === "dialog")
-    return { working: false, asking: true, label: "Needs G: respond to the dialog", quiet: false };
+  // What the session's own status says, in the same words (lib/session-status).
+  if (
+    waitingReason === "limit" ||
+    waitingReason === "dialog" ||
+    waitingReason === "sign_in" ||
+    waitingReason === "pin"
+  ) {
+    const pin = waitingReason === "pin";
+    return {
+      working: false,
+      asking: waitingReason !== "limit",
+      label: sessionStatusWords({
+        state: "waiting",
+        waitingReason: pin ? "sign_in" : waitingReason,
+        needsPin: pin,
+      }),
+      quiet: false,
+    };
+  }
   if (last?.kind === "user" && isTranscriptInterruption(last.text))
     return { working: false, asking: false, label: TERMINAL_CHAT_COPY.stopped, quiet: false };
   const working =

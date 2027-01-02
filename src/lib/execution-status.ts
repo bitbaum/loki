@@ -296,8 +296,8 @@ export type SessionLiveness =
 
 export const SESSION_STATE_LABEL: Record<SessionState, string> = {
   working: "Working",
-  idle: "Open",
-  waiting: "Asking you",
+  idle: "Idle",
+  waiting: "Needs you",
   done: "Finished",
   failed: "Failed",
   queued: "Queued",

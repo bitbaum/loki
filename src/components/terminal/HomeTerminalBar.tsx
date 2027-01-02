@@ -23,14 +23,14 @@ import { cloudIsUp } from "./use-continue-in-cloud";
 const TOOL_CHOICES: ReadonlyArray<{ id: HomeTool; label: string }> = [
   { id: "claude", label: "Claude" },
   { id: "codex", label: "Codex" },
-  { id: "gemini", label: "Antigravity" },
+  { id: "gemini", label: "Gemini" },
   { id: "shell", label: "Shell" },
 ];
 
 /**
  * One bar above the home terminal: pick which AI tool or running Zellij
  * session to attach to on this machine (e.g. a Kitty Zellij session or
- * Antigravity when Claude runs out), plus the SSH attach command to copy.
+ * Gemini when Claude runs out), plus the SSH attach command to copy.
  */
 export function HomeTerminalBar({
   home,

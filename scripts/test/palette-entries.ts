@@ -390,7 +390,7 @@ check("hand-picked slips land on the project first", () => {
   check("a session that reported no AI tool says so; no name falls back to its tab", () => {
     const row = find("heidi~1", "session");
     same(row?.label, "heidi~1");
-    same(row?.sub, "Session · Waiting for you · AI tool not reported · g-latitudee7470");
+    same(row?.sub, "Session · Needs you · AI tool not reported · g-latitudee7470");
   });
   check("a machine is found by its own name; the cloud is Loki Cloud", () => {
     same(find("latitude", "machine")?.sub, "Machine · computer · online");

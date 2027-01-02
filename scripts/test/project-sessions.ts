@@ -89,7 +89,7 @@ const rows = projectSessionRows({
 assert.deepEqual(
   rows.map((r) => [r.name, r.state]),
   [
-    ["Untitled session, 10 Dec", "Asking you"],
+    ["Untitled session, 10 Dec", "Needs you"],
     ["Continuation slice 1", "Working"],
     ["Dev Loki brief", "Ended"],
     ["Name sessions after their task", "Finished"],
@@ -133,12 +133,9 @@ const one = (over: Partial<Parameters<typeof projectSessionRows>[0]["sessions"][
   })[0]!;
 assert.equal(one({}).state, "Idle for 40 min");
 assert.equal(one({}).when, "", "the state already says how long");
-assert.equal(one({ lastActivityAt: ago(20_000) }).state, "Ready");
+assert.equal(one({ lastActivityAt: ago(20_000) }).state, "Idle");
 assert.equal(one({ lastActivityAt: ago(3 * 3_600_000) }).state, "Idle for 3 h");
-assert.equal(
-  one({ state: "waiting", waitingReason: "permission" }).state,
-  "Waiting for your approval",
-);
+assert.equal(one({ state: "waiting", waitingReason: "permission" }).state, "Needs you: approval");
 assert.equal(one({ state: "waiting", waitingReason: "limit" }).state, "AI usage ran out");
 // A brief's path is never a name.
 assert.doesNotMatch(

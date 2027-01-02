@@ -142,14 +142,14 @@ assert.equal(machineStatusOf(snapshot({ machine: null }), { connected: true, now
     now,
   );
   assert.equal(asking.state, "waiting");
-  assert.equal(sessionLine(asking, null), "Asking for permission");
+  assert.equal(sessionLine(asking, null), "Needs you: approval");
   assert.equal(
     sessionLine(sessionStatusOf({ tab: "a", waiting: "question" }, now), null),
-    "Waiting for your answer",
+    "Needs you: an answer",
   );
   assert.equal(
     sessionLine(sessionStatusOf({ tab: "a", waiting: "sign_in" }, now), null),
-    "Needs a sign-in",
+    "Needs you: sign in",
   );
 
   // Waiting on a background task, or its turn for a heavy step, is working

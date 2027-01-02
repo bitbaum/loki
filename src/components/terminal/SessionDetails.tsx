@@ -18,7 +18,8 @@ import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
 import { SessionGoingOn } from "./SessionGoingOn";
 import { SessionNowLine } from "./SessionNowLine";
 import { SessionPark } from "./SessionPark";
-import { STATE_DOT, sessionStateWord } from "./session-state";
+import { sessionStatusOf, sessionStatusWords } from "@/lib/session-status";
+import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { sessionHref } from "./use-session-link";
 
 /** This session's own address, to reopen it or send it to another device. */
@@ -125,11 +126,8 @@ export function SessionDetails({
       <header className="ui-session-details-head">
         <h2 className="ui-dpanel-title">{tool ?? session.providerName ?? "Session"}</h2>
         <span className="ui-session-details-state">
-          <span
-            className={session.activity?.stalled ? "ui-dot-warning" : STATE_DOT[session.state]}
-            aria-hidden="true"
-          />
-          {sessionStateWord(session)}
+          <span className={SESSION_STATUS_DOT[sessionStatusOf(session)]} aria-hidden="true" />
+          {sessionStatusWords(session)}
         </span>
       </header>
       <SessionNowLine session={session} />

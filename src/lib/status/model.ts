@@ -40,12 +40,18 @@ import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machin
 import type { MachineSoftware } from "@/lib/machines/software";
 import {
   liveCensusSession,
+  projectOfFolder,
   sharedWorktrees,
   type SessionCensus,
 } from "@/lib/agents/session-census";
 import { modelLabel } from "@/lib/claude-transcript";
 import type { OpenRunState } from "@/lib/open-run-state";
 import { explicitlySignedOut } from "@/lib/agents/provider-words";
+import {
+  sessionStatusOf as statusOfFacts,
+  sessionStatusWords,
+  type SessionFacts,
+} from "@/lib/session-status";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
 export const WORKING_WINDOW_MS = 10 * 60_000;
@@ -112,29 +118,13 @@ export type SessionStatus = {
   /** From the session itself; null reads "not reported", never a default. */
   aiTool: string | null;
   model: string | null;
+  /** The session index's status in words; absent for a session it does not have. */
+  words?: string;
   /** Started outside Loki: no screen here, only what the machine lists. */
   outside?: boolean;
   /** For one started outside: the project its folder belongs to, if any. */
   project?: string | null;
 };
-
-/**
- * The project an outside session's folder belongs to: the checkout's own
- * name, also from inside one of its worktrees. A temporary or home folder is
- * no project, and is never shown as one.
- */
-export function projectOfFolder(folder: string | null | undefined): string | null {
-  if (!folder) return null;
-  const root = folder
-    .replace(/\\/g, "/")
-    .replace(/\/\.(?:claude|loki)\/worktrees\/.*$/, "")
-    .replace(/\/+$/, "");
-  if (/^(?:\/private)?\/(?:tmp|var|run)(?:\/|$)/.test(root)) return null;
-  // "/", "/root", "/home/name", "/Users/name", "C:/Users/name".
-  if (/^(?:[A-Za-z]:)?(?:\/(?:root|(?:home|Users)(?:\/[^/]+)?))?$/.test(root)) return null;
-  const name = root.split("/").at(-1) ?? "";
-  return name && !name.startsWith(".") ? name : null;
-}
 
 /**
  * How much of an AI tool is left. One shape wherever tools are listed
@@ -278,6 +268,34 @@ export function aiToolStatusOf(
   };
 }
 
+/** The session index's state for a tab (lib/session-index). */
+export type IndexedStates = ReadonlyMap<string, SessionFacts>;
+
+/** The index decides; the pane adds its AI tool, model and since when. */
+function asIndexed(
+  own: SessionStatus,
+  facts: SessionFacts,
+  lastOutput: string | null,
+): SessionStatus {
+  const status = statusOfFacts(facts);
+  const state: SessionStatus["state"] =
+    status === "needs-you"
+      ? "waiting"
+      : status === "working" || status === "stalled"
+        ? "working"
+        : "idle";
+  return {
+    ...own,
+    state,
+    waitingFor:
+      state === "waiting"
+        ? (WAITS_ON_PERSON.find((w) => w === facts.waitingReason) ?? "question")
+        : null,
+    since: state === "working" ? null : lastOutput,
+    words: sessionStatusWords(facts),
+  };
+}
+
 /**
  * Sessions the panes report, plus any census session the panes missed.
  * A pane with no last-output time is "unknown"; the tool's own list can
@@ -288,10 +306,16 @@ export function sessionsOf(
   snapshot: StatusSnapshot,
   now: Date,
   names: Readonly<Record<string, string>> = {},
+  /** What the session index says of this machine's tabs, by tab in lower case. */
+  indexed: IndexedStates = new Map(),
 ): SessionStatus[] {
   const fromPanes = snapshot.panes
     .filter((p) => p.agentCli)
-    .map((p) => sessionStatusOf(p, now, names));
+    .map((p) => {
+      const own = sessionStatusOf(p, now, names);
+      const facts = indexed.get(p.tab.toLowerCase());
+      return facts ? asIndexed(own, facts, iso(ms(p.lastOutputAt))) : own;
+    });
   const census = (snapshot.machine?.sessions?.sessions ?? []).filter(liveCensusSession);
   if (census.length === 0) return fromPanes;
 
@@ -309,6 +333,8 @@ export function sessionsOf(
     });
     if (hit < 0) return session;
     used.add(hit);
+    // The index read the same census: its word stands.
+    if (session.words) return session;
     const row = census[hit]!;
     if (session.state === "waiting") return session;
     if (row.state === "working" && session.state !== "working") {
@@ -350,6 +376,8 @@ export function machineStatusOf(
     aiToolNames?: Readonly<Record<string, string>>;
     /** AI tools a recent run found out of quota: id → the run's words. */
     outOfQuota?: Readonly<Record<string, string>>;
+    /** What the session index says of its tabs. */
+    indexed?: IndexedStates;
     /** What it is called (lib/machines/names); absent: its own host name. */
     name?: string | null;
     /** What Platform's checks found on this machine; absent for a machine they do not watch. */
@@ -367,7 +395,7 @@ export function machineStatusOf(
   const diskFree = measured(snapshot.machine?.diskFreeMb);
   const swapTotal = measured(snapshot.machine?.swapTotalMb);
   const swapFree = measured(snapshot.machine?.swapFreeMb);
-  const sessions = on ? sessionsOf(snapshot, input.now, names) : [];
+  const sessions = on ? sessionsOf(snapshot, input.now, names, input.indexed) : [];
   const computer = snapshot.machine?.capacity?.machine_id;
   const status: Omit<MachineStatus, "care"> = {
     channel: snapshot.channel,
@@ -616,18 +644,13 @@ export function machineLine(machine: MachineStatus): string {
   return "On";
 }
 
-/** Words for a session's state; `ago` is how long, already in words. */
+/** Words for a session's state; `ago` is how long, already in words. The
+ *  Terminal's own words (lib/session-status), so Compute cannot differ. */
 export function sessionLine(session: SessionStatus, ago: string | null): string {
-  if (session.state === "waiting") {
-    return session.waitingFor === "permission"
-      ? "Asking for permission"
-      : session.waitingFor === "sign_in"
-        ? "Needs a sign-in"
-        : session.waitingFor === "limit"
-          ? "Out of its limit"
-          : "Waiting for your answer";
-  }
-  if (session.state === "working") return "Working";
-  if (session.state === "idle") return ago ? `Idle since ${ago}` : "Idle";
-  return "Open";
+  const words =
+    session.words ??
+    (session.state === "unknown"
+      ? "Open"
+      : sessionStatusWords({ state: session.state, waitingReason: session.waitingFor }));
+  return session.state === "idle" && ago ? `${words} since ${ago}` : words;
 }

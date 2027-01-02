@@ -31,6 +31,7 @@ import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
 import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
+import { openSessionTabs } from "@/lib/session-status";
 import type { ProductSwap } from "@/lib/product-swap";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
@@ -813,7 +814,7 @@ export async function GET() {
           : null,
       ...gpuFields(seesReadings, info),
       tools,
-      sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
+      sessions: openSessionTabs(snap?.openTabs),
       diskUsed:
         seesReadings && status?.disk ? 1 - status.disk.freeBytes / status.disk.totalBytes : null,
       memoryUsed:

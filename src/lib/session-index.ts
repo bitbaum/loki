@@ -298,6 +298,19 @@ function printingNow(
   return !runEndedAt || last - runEndedAt.getTime() > LAST_WORDS_MS;
 }
 
+/** For a tab whose machine reports no output time: its AI tool's own list. */
+function toolSaysWorking(
+  census: SessionCensus | null | undefined,
+  tab: string,
+  label: string | null | undefined,
+): boolean {
+  const names = [tab, label].filter((n): n is string => Boolean(n)).map(lower);
+  return (census?.sessions ?? []).some(
+    (s) =>
+      s.state === "working" && (names.includes(lower(s.id)) || names.includes(lower(s.name ?? ""))),
+  );
+}
+
 export function buildSessionIndex(input: {
   snapshots: readonly IndexSnapshot[];
   runs: readonly IndexRun[];
@@ -325,7 +338,8 @@ export function buildSessionIndex(input: {
         // at work, however quiet the screen is.
         turnInProgress:
           Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince) ||
-          printingNow(pane, snap.observedAt, run?.finishedAt ?? null),
+          printingNow(pane, snap.observedAt, run?.finishedAt ?? null) ||
+          (!pane?.lastOutputAt && toolSaysWorking(snap.census, tab, pane?.label)),
         run: run
           ? {
               finished: run.finishedAt !== null,

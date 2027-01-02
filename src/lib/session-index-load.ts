@@ -25,6 +25,7 @@ import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { taskNotResumeWords } from "@/lib/session-end";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
+import type { SessionFacts } from "@/lib/session-status";
 import { isSameModel } from "@/lib/session-settings";
 import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
@@ -69,26 +70,19 @@ export type SessionIndexRow = SessionRecord & {
   resuming?: { line: string; runId: string | null; commandId?: string | null } | null;
 };
 
-export async function loadSessionIndex(
-  userId: string,
-  now = Date.now(),
-): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects, starts, levels, names, takeOvers, prefs] =
-    await Promise.all([
-      getRuntimeSnapshots(userId).catch(() => []),
-      listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
-      listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
-      getUserProjects(userId).catch(() => []),
-      listWaitingStarts(userId, now).catch(() => []),
-      listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
-      sessionNames(userId).catch(() => null),
-      listTakeOvers(userId, new Date(now - HOOK_WINDOW_MS), () => null).catch(() => []),
-      getUserPreferences(userId).catch(() => null),
-    ]);
-  const projectFolders = projectFoldersByMachine(projects);
-  const foldersOn = (machine: string): Readonly<Record<string, string>> =>
-    machine === "cloud" || machine === "local" ? projectFolders[machine] : {};
-  const machineOf = (r: (typeof runs)[number]) =>
+type IndexRunRow = Awaited<ReturnType<typeof listRunsForSessionIndex>>[number];
+type SnapshotRow = Awaited<ReturnType<typeof getRuntimeSnapshots>>[number];
+type HookRow = Awaited<ReturnType<typeof listRecentAgentSessions>>[number];
+
+/** The rows as the pure index reads them. */
+function recordsOf(
+  snapshots: readonly SnapshotRow[],
+  runs: readonly IndexRunRow[],
+  hooks: readonly HookRow[],
+  folders: ReturnType<typeof projectFoldersByMachine>,
+  now: number,
+): SessionRecord[] {
+  const machineOf = (r: IndexRunRow) =>
     r.payload?.ranOn?.channel ?? r.payload?.oneOffChannel ?? null;
   const indexRuns: IndexRun[] = runs.map((r) => ({
     id: r.id,
@@ -107,7 +101,7 @@ export async function loadSessionIndex(
       machineOf(r) ?? "cloud",
       r.projectKey ?? "",
       r.projectPath || r.payload?.projectPath || null,
-      projectFolders,
+      folders,
     ),
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
     prdItem: r.payload?.prdBuild?.item ?? null,
@@ -115,7 +109,7 @@ export async function loadSessionIndex(
     routeNotes: r.payload?.routeNotes ?? null,
     branch: r.payload?.branches?.[0] ?? null,
   }));
-  const records = buildSessionIndex({
+  return buildSessionIndex({
     snapshots: snapshots.map((s) => ({
       channel: s.channel,
       observedAt: s.observedAt,
@@ -139,6 +133,63 @@ export async function loadSessionIndex(
     })),
     now,
   });
+}
+
+/**
+ * What the index says of every open tab, by machine and tab: for the machine
+ * pages, which have the same rows at hand and must not decide a second time.
+ */
+export function indexedStates(
+  snapshots: readonly SnapshotRow[],
+  runs: readonly IndexRunRow[],
+  now: number,
+): Map<string, Map<string, SessionFacts>> {
+  const byId = new Map(runs.map((run) => [run.id, run]));
+  const out = new Map<string, Map<string, SessionFacts>>();
+  for (const r of recordsOf(snapshots, runs, [], projectFoldersByMachine([]), now)) {
+    if (!r.tab || r.liveness !== "live_pty") continue;
+    const tabs = out.get(r.machine) ?? new Map<string, SessionFacts>();
+    const activity = sessionActivity(r, r.runId ? (byId.get(r.runId) ?? null) : null, now);
+    tabs.set(r.tab.toLowerCase(), {
+      state: r.state,
+      waitingReason: r.waitingReason,
+      activity,
+      needsPin: needsPinOf(r, snapshots),
+    });
+    out.set(r.machine, tabs);
+  }
+  return out;
+}
+
+/** Its sign-in waits for a code the person was given. */
+const needsPinOf = (r: SessionRecord, snapshots: readonly SnapshotRow[]): boolean =>
+  r.waitingReason === "sign_in" &&
+  Boolean(
+    snapshots
+      .find((s) => s.channel === r.machine)
+      ?.panes?.some((p) => p.tab.toLowerCase() === r.tab?.toLowerCase() && p.needsPin),
+  );
+
+export async function loadSessionIndex(
+  userId: string,
+  now = Date.now(),
+): Promise<SessionIndexRow[]> {
+  const [snapshots, runs, hooks, projects, starts, levels, names, takeOvers, prefs] =
+    await Promise.all([
+      getRuntimeSnapshots(userId).catch(() => []),
+      listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
+      listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
+      getUserProjects(userId).catch(() => []),
+      listWaitingStarts(userId, now).catch(() => []),
+      listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
+      sessionNames(userId).catch(() => null),
+      listTakeOvers(userId, new Date(now - HOOK_WINDOW_MS), () => null).catch(() => []),
+      getUserPreferences(userId).catch(() => null),
+    ]);
+  const projectFolders = projectFoldersByMachine(projects);
+  const foldersOn = (machine: string): Readonly<Record<string, string>> =>
+    machine === "cloud" || machine === "local" ? projectFolders[machine] : {};
+  const records = recordsOf(snapshots, runs, hooks, projectFolders, now);
   const toolOf = (machine: string, provider: string | null) =>
     snapshots.find((s) => s.channel === machine)?.providerInventory?.find((p) => p.id === provider);
   const authOf = (machine: string, provider: string | null) => {
@@ -260,13 +311,7 @@ export async function loadSessionIndex(
     paidBy: toolPaidBy(toolOf(r.machine, r.provider) ?? null),
     limitBackAt: limitBackAtOf(r),
     engineNotice: engineNotice(r),
-    needsPin:
-      r.waitingReason === "sign_in" &&
-      Boolean(
-        snapshots
-          .find((s) => s.channel === r.machine)
-          ?.panes?.some((p) => p.tab.toLowerCase() === r.tab?.toLowerCase() && p.needsPin),
-      ),
+    needsPin: needsPinOf(r, snapshots),
     prdItem: r.runId ? (runsById.get(r.runId)?.payload?.prdBuild?.item ?? null) : null,
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),

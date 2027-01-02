@@ -38,11 +38,11 @@ assert.match(sessionRowWords(row({ model: null, effort: null })).meta, /model un
 assert.match(sessionRowWords(row({ provider: null, model: null })).meta, /^AI tool unknown · /);
 // What it waits for, in the row itself.
 for (const [reason, words] of [
-  ["permission", "Waiting for your approval"],
-  ["sign_in", "Needs G: complete sign-in"],
-  ["dialog", "Needs G: respond to the dialog"],
+  ["permission", "Needs you: approval"],
+  ["sign_in", "Needs you: sign in"],
+  ["dialog", "Needs you: pick an option"],
   ["limit", "AI usage ran out"],
-  ["question", "Asking you"],
+  ["question", "Needs you: an answer"],
 ] as const) {
   const said = sessionRowWords(row({ state: "waiting", waitingReason: reason }), "UTC", NOW);
   assert.ok(said.meta.includes(words), `${reason}: ${said.meta}`);
@@ -50,7 +50,7 @@ for (const [reason, words] of [
 }
 assert.match(
   sessionRowWords(row({ state: "waiting", waitingReason: "sign_in", needsPin: true })).meta,
-  /Needs G: enter the sign-in code/,
+  /Needs you: enter the sign-in code/,
 );
 // A tab the index has not read yet is starting; its tool is not guessed.
 assert.equal(sessionRowWords(startingRow("cloud", "shop")).meta, "Starting");

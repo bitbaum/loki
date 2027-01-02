@@ -134,7 +134,7 @@ async function main() {
       // This project's sessions only, the working one first.
       assert.equal(await page.locator(".ui-psess-row").count(), 4);
       assert.doesNotMatch(text, /Another project/);
-      assert.match(text, /Continuation slice 1 .*Working .*Grok · g-latitudee7470/);
+      assert.match(text, /Continuation slice 1 .*Working .*Grok Build · g-latitudee7470/);
       assert.match(
         text,
         /Dev Loki brief .*Ended · Stopped by Loki: it had stopped answering .*Claude Code · fable · Loki Cloud/,

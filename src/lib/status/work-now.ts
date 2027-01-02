@@ -22,6 +22,7 @@
  */
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { isPersonTab } from "@/lib/home-terminal";
+import { sessionStatusWords } from "@/lib/session-status";
 import { briefTitle, plainText } from "@/lib/plain-words";
 import { projectTitle } from "@/lib/project-display";
 import { baseProjectKey } from "@/lib/run-tab";
@@ -141,7 +142,10 @@ function runState(run: OpenRun): { state: WorkState; line: string; since: string
     if (run.blocked === "exited") {
       return { state: "silent", line: "Stopped: its AI tool ended", since: run.heardAt };
     }
-    const line = run.blocked === "auth" ? "Needs a sign-in" : "Asking for permission";
+    const line = sessionStatusWords({
+      state: "waiting",
+      waitingReason: run.blocked === "auth" ? "sign_in" : "permission",
+    });
     return { state: "waiting", line, since: run.heardAt };
   }
   if (run.state === "silent") return { state: "silent", line: "Went quiet", since: run.heardAt };

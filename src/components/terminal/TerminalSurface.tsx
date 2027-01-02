@@ -3,7 +3,7 @@
 import { reportedAgentFor } from "./terminal-agent";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TerminalSessionPane } from "./TerminalSessionPane";
 import { TerminalSessionBody } from "./TerminalSessionBody";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
@@ -17,11 +17,11 @@ import { TERMINAL_RAIL_QUERY, sourceOfMachine, type TerminalSource } from "@/con
 import { TerminalLokiSheet, useTerminalExplain } from "./TerminalExplain";
 import { TerminalSessionBar } from "./TerminalModeBar";
 import { SessionComposer } from "./SessionComposer";
-import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
+import { NewSessionDialog } from "./TerminalNewSessionSheet";
 import { launchWhere, sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
 import { TerminalWorkStatus, useSessionActivityLabel } from "./TerminalWorkStatus";
-import { useSessionStatuses } from "./use-session-statuses";
+import { useSessionNews } from "./use-session-statuses";
 import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
@@ -64,6 +64,7 @@ import {
   explainChipHidden,
   launchable,
   phoneHeader,
+  sessionOpener,
   ShellPage,
   terminalHonesty,
   TerminalPhoneSheets,
@@ -73,6 +74,7 @@ import {
   type TerminalSurfaceProps,
 } from "./TerminalSurfaceChrome";
 import { useSessionLink } from "./use-session-link";
+import { useNewSession, useNewSessionShortcut } from "./use-new-session";
 
 /** Shared terminal layout for cloud, local, and server shell sessions. */
 export function TerminalSurface(props: TerminalSurfaceProps) {
@@ -84,6 +86,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     initialRunId = null,
     initialExplain = false,
     initialPrompt = null,
+    initialNew = false,
     onAddress,
     rail,
     quiet = false,
@@ -146,7 +149,13 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   useImmersiveChat(Boolean(activeTab) || source === "shell");
-  const [newSessionOpen, setNewSessionOpen] = useState(false);
+  const newSession = useNewSession({
+    startable: context?.startable ?? [],
+    activeProject: initialTab ?? fleetProject,
+    initialOpen: initialNew,
+    sessions,
+    activeTab,
+  });
   const [railOpen, setRailOpen] = useRailOpen(rail);
   // Below the rail breakpoint the toggle opens a sheet.
   const railFits = useMediaQuery(TERMINAL_RAIL_QUERY);
@@ -202,8 +211,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     activeAgentId,
   });
   const agentSwitchDisabledReason = agentSwitchBlocked(activeTab, tabContext?.dir);
-  const news = useSessionStatuses(activeTab);
-  const stripIn = { sessions, source, tabs, context, activeTab, ...news };
+  const news = useSessionNews(sessions, channel, activeTab, refreshSessions);
+  const stripIn = { sessions, source, tabs, context, activeTab };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
   const openNames = useOpenNames(sessions, tabsBySource, contextBySource);
@@ -211,21 +220,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
 
   // A session on any device (laptop, always-on Hetzner server, Loki Cloud):
   // switch to that machine, then to its tab.
-  const openSessionAt = (
-    where: TerminalSource | null,
-    tab: string | null,
-    targetMachineId?: string | null,
-  ) => {
-    if (where && sources.includes(where)) {
-      if (where !== source || (targetMachineId !== undefined && targetMachineId !== machineId)) {
-        setSource(where, targetMachineId);
-      }
-    }
-    if (tab) {
-      setUserSelection(tab);
-      setFocusTerminal(true);
-    }
-  };
+  const openSessionAt = sessionOpener({ sources, source, machineId, setSource }, (tab) => {
+    setUserSelection(tab);
+    setFocusTerminal(true);
+  });
   const scope = {
     source,
     // The other machine's own sessions, not the one picked on this machine.
@@ -271,7 +269,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const launchProps = sessionLaunchProps({
     context,
     agents,
-    activeProject: props.initialProject ?? tabContext?.projectName ?? fleetProject,
+    activeProject:
+      newSession.box?.name ?? props.initialProject ?? tabContext?.projectName ?? fleetProject,
     pinChannel: pinSource,
     channel,
     openTabs: tabs,
@@ -284,7 +283,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     onStarted: launchStarted,
     where: launchWhere(sources, source, setSource, presence, machineNames),
   });
-  useNewSessionShortcut(Boolean(launchProps), () => setNewSessionOpen(true));
+  useNewSessionShortcut(Boolean(launchProps), newSession.show);
   const cont = {
     termSource,
     setUserSelection,
@@ -300,12 +299,15 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const details =
     activeSession && !rawTab ? (
       <SessionDetails
-        session={activeSession}
-        tool={headerAgent || null}
+        {...{ session: activeSession, tool: headerAgent || null, onKey: sendKey }}
         projectId={tabContext?.projectId ?? null}
-        onKey={sendKey}
       />
     ) : null;
+  // What the session is doing, for the header on every screen.
+  const said = {
+    status: activeStrip?.status ?? null,
+    statusWords: activityLabel ?? activeStrip?.statusWords ?? null,
+  };
   const where = sessionWhereLine({
     tool: toolLine,
     machine: machineNameFor(machineNames, source),
@@ -314,12 +316,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   });
   const mobileHeader = (
     <TerminalMobileHeader
-      {...{ view, viewOptions: switchViews, activityLabel, extra: toolbarExtra }}
+      {...{ view, viewOptions: switchViews, extra: toolbarExtra, ...said }}
       title={headerTitle}
       agent={headerAgent}
       runsOn={toolLine}
       state={headerState}
-      status={activeStrip?.status ?? null}
       builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("profile", projectKey ?? fleetProject)}
@@ -375,7 +376,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       moreSheet={moreOpen}
       closeSessionSheet={() => setSheetOpen(false)}
       closeMoreSheet={() => setMoreOpen(false)}
-      onNewSession={() => setNewSessionOpen(true)}
+      onNewSession={newSession.show}
       onExplain={explainInMore ? explainer.ask : undefined}
       onContinueInCloud={moveToCloud.start}
       columns={geometry?.cols ?? null}
@@ -423,7 +424,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         />
       )}
       {activeTab && <div className="md:hidden">{mobileHeader}</div>}
-      {!wide && !quiet && !immersive && devices.length > 0 && (
+      {!wide && !quiet && !immersive && devices.length > 1 && (
         <MobileDeviceStrip
           devices={devices}
           activeSource={source}
@@ -458,7 +459,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         onOpenTab={setUserSelection}
         onFocusTerminal={() => setFocusTerminal(true)}
         onResumedInLoki={launchStarted}
-        onOtherTool={launchProps ? () => setNewSessionOpen(true) : undefined}
+        onOtherTool={launchProps ? newSession.show : undefined}
         onCarriedOn={(nextTab, nextMachine) =>
           openSessionAt(nextMachine === "cloud" ? "cloud" : "machine", nextTab)
         }
@@ -477,7 +478,9 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
             stripTabs={stripTabs}
             nothingOpen={{
               activeProject: initialTab ?? fleetProject,
-              onAllProjects: launchProps && !quiet ? () => setNewSessionOpen(true) : undefined,
+              draft: newSession.draft,
+              onDraft: newSession.onDraft,
+              onAllProjects: launchProps && !quiet ? newSession.show : undefined,
               quiet,
               browser: termView.browserAvailable ? termView : null,
               onResumed: refreshSessions,
@@ -574,9 +577,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
 
       {sheet}
       <ShellPinSheet shell={plainShell} />
-      {newSessionOpen && launchProps && (
-        <TerminalNewSessionSheet {...launchProps} onClose={() => setNewSessionOpen(false)} />
-      )}
+      <NewSessionDialog state={newSession} launch={launchProps} />
       {explainer.sheetOpen && projectKey && (wide || !railShown) && (
         <TerminalLokiSheet onClose={() => explainer.setSheetOpen(false)}>
           {renderLokiRail("sheet")}
@@ -600,11 +601,13 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         activeTab,
         status: machineStatuses(presence),
         onOpen: openSessionAt,
-        onNew: launchProps ? () => setNewSessionOpen(true) : null,
+        onNew: launchProps ? newSession.show : null,
         onResumed: refreshSessions,
       }}
       session={
-        activeTab ? { title: sessionName, where, state: headerState, bar: sessionBar } : null
+        activeTab
+          ? { title: sessionName, where, state: headerState, bar: sessionBar, ...said }
+          : null
       }
       column={column}
       monitor={{
@@ -620,21 +623,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   );
 }
 
-function useNewSessionShortcut(enabled: boolean, onOpen: () => void) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return;
-      if (event.key.toLowerCase() !== "n" || !enabled) return;
-      event.preventDefault();
-      onOpen();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [enabled, onOpen]);
-}
-
 function TerminalSessionAlerts(props: {
-  news: ReturnType<typeof useSessionStatuses>;
+  news: ReturnType<typeof useSessionNews>;
   stripTabs: ReturnType<typeof useSessionStrip>["stripTabs"];
   activeTab: string | null;
   activity: React.ComponentProps<typeof TerminalWorkStatus>["activity"] | null;

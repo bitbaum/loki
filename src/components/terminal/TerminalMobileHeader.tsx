@@ -6,7 +6,7 @@ import { HeaderFeedbackLauncher } from "@/components/shell/FeedbackWidgetContext
 import { ChevronDown, ChevronLeft, MoreVertical } from "lucide-react";
 import type { TerminalViewMode } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
-import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
+import type { SessionStatus } from "@/lib/session-status";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { TerminalViewSwitch, type ViewOptions } from "./TerminalViewSwitch";
 
@@ -19,11 +19,13 @@ const DOT_CLASS: Record<TerminalLiveState, string> = {
   idle: "ui-term-live-dot",
 };
 
-const STATE_LABEL: Record<TerminalLiveState, string> = {
-  live: "live",
-  connecting: "connecting",
-  stalled: "reconnecting…",
-  idle: "no session",
+/** The connection, said only while there is none: being connected is not what
+ *  the session is doing. */
+export const CONNECTION_WORDS: Record<TerminalLiveState, string> = {
+  live: "",
+  connecting: "Connecting…",
+  stalled: "Reconnecting…",
+  idle: "",
 };
 
 /**
@@ -43,7 +45,7 @@ export function TerminalMobileHeader({
   runsOn = null,
   state,
   status = null,
-  activityLabel,
+  statusWords = null,
   backHref,
   onOpenSheet,
   onOpenMore,
@@ -62,7 +64,7 @@ export function TerminalMobileHeader({
   state: TerminalLiveState;
   /** What the session is doing, once the connection to it is live. */
   status?: SessionStatus | null;
-  activityLabel?: string;
+  statusWords?: string | null;
   /** Kept for callers; the sheet names the builder and the other sessions. */
   builder?: string | null;
   sessionCount?: number;
@@ -79,24 +81,15 @@ export function TerminalMobileHeader({
   /** Page-level chips for the row (who is signed in). */
   extra?: ReactNode;
 }) {
-  // A status this build has no words for falls back to the connection's.
-  const dotWords =
-    activityLabel ??
-    (state === "live" && status ? SESSION_STATUS_WORDS[status] : null) ??
-    STATE_LABEL[state];
+  // One state at a time: the connection while there is none, then what the
+  // session is doing, never both and never "live".
+  const line = CONNECTION_WORDS[state] || (state === "live" ? statusWords : "");
+  const spoken = line || (state === "idle" ? "no session" : "open");
   const split = title.indexOf(" · ");
   const name = split > 0 ? title.slice(0, split) : title;
   const task = split > 0 ? title.slice(split + 3) : null;
   // State first: at 390px the line truncates, and the task can be long.
   // Nothing open: the title already says where you are; no second line.
-  // One state at a time: Connecting while the screen is opening, never
-  // Connecting beside Ready or Working from a session that is not live yet.
-  const line =
-    state === "connecting"
-      ? "Connecting…"
-      : state === "stalled"
-        ? "Reconnecting…"
-        : (activityLabel ?? capital(dotWords));
   const subtitle =
     state === "idle" ? "" : [line, runsOn ?? agent, task].filter(Boolean).join(" · ");
   return (
@@ -112,7 +105,7 @@ export function TerminalMobileHeader({
           className="ui-term-mhead-btn"
           onClick={onOpenSheet}
           aria-haspopup="dialog"
-          aria-label={`${title}: ${dotWords}. Other sessions and a new one`}
+          aria-label={`${title}: ${spoken}. Other sessions and a new one`}
         >
           <span className="ui-term-mhead-name">
             <span
@@ -121,7 +114,7 @@ export function TerminalMobileHeader({
                 "shrink-0",
               )}
               aria-hidden="true"
-              title={dotWords}
+              title={spoken}
             />
             <span className="ui-term-mhead-title">{name}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
@@ -157,5 +150,3 @@ export function TerminalMobileHeader({
     </div>
   );
 }
-
-const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

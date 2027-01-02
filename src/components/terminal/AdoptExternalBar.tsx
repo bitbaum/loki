@@ -9,7 +9,7 @@ import type { ExternalSessionSummary } from "@/lib/machines/fleet-snapshot";
 
 /**
  * Surfaces an active AI tool session running outside Loki on the current
- * machine (e.g. Antigravity in Kitty+Zellij, or Claude/Codex in plain Ghostty/Alacritty).
+ * machine (e.g. Gemini in Kitty+Zellij, or Claude/Codex in plain Ghostty/Alacritty).
  * - Tier 1 (Zellij detected): one click attaches live to that exact Zellij session.
  * - Tier 2 (plain terminal): one click resumes the exact conversation inside Loki's
  *   managed PTY (`resume: true`) so it gets phone access, tool switching, and offload.
@@ -58,6 +58,8 @@ export function AdoptExternalBar({
         ? `on ${deviceName}`
         : "outside Loki";
 
+  const what = `${candidate.label} · ${candidate.repo} · ${candidate.words}`;
+
   const continueInLoki = async () => {
     if (!onResumedInLoki) {
       onFallbackLaunch?.();
@@ -93,14 +95,16 @@ export function AdoptExternalBar({
   return (
     <div className="ui-term-notice" role="status">
       <TerminalSquare className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">
-        <span className="font-medium text-text-primary">{candidate.label}</span> is running on{" "}
-        <span className="font-medium text-text-primary">{candidate.repo}</span> {where}
+      <span className="min-w-0 flex-1 truncate" title={`${what} ${where}`}>
+        <span className="font-medium text-text-primary">{candidate.label}</span> · {candidate.repo}
+        {/* The tool and the project are what fits beside the buttons on a phone. */}
+        <span className="max-md:hidden"> · {candidate.words}</span>
       </span>
       <button
         type="button"
         className="ui-btn-secondary min-h-11 shrink-0"
         disabled={busy}
+        aria-label={`${candidate.mode === "attach" ? "Attach to" : "Continue in Loki:"} ${what}`}
         onClick={() => {
           if (candidate.mode === "attach" && candidate.zellijSession && onAttachZellij) {
             onAttachZellij(candidate.zellijSession);
@@ -112,9 +116,9 @@ export function AdoptExternalBar({
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         ) : candidate.mode === "attach" ? (
-          "Attach here"
+          "Attach"
         ) : (
-          "Continue in Loki"
+          "Continue"
         )}
       </button>
       <button
