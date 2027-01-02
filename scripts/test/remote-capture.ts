@@ -12,7 +12,7 @@ import {
   captureDetailFromStatus,
   captureFamily,
   captureInstallCommand,
-  missingPartsNote,
+  missingPartsSteps,
   sanitizeCaptureParts,
 } from "../../src/lib/remote-capture";
 import { parseRemoteSignal } from "../../src/lib/remote-session";
@@ -218,9 +218,16 @@ check("the report reaches the card with the line to run, and only as fixed words
     sanitizeScreenCapability({ graphical: true, portal: true, family: "debian", missing: [] }),
     { graphical: true, portal: true },
   );
-  assert.equal(missingPartsNote({ machineName: "X", missing: [], family: "debian" }), null);
+  assert.equal(missingPartsSteps({ machineName: "X", missing: [], family: "debian" }), null);
+  // Signing in again repairs this one: there is no line to run.
+  assert.deepEqual(
+    missingPartsSteps({ machineName: "X", missing: ["desktop-sharing"], family: "debian" })
+      ?.command,
+    null,
+  );
   assert.match(
-    missingPartsNote({ machineName: "X", missing: ["desktop-sharing"], family: "debian" }) ?? "",
+    missingPartsSteps({ machineName: "X", missing: ["desktop-sharing"], family: "debian" })?.text ??
+      "",
     /does not offer its screen/,
   );
 });

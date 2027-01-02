@@ -12,13 +12,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { APP_URL } from '@/config/brand'
 import type { ScreenInput } from '@/lib/computer-screen'
-import {
-  captureGap,
-  capturePathAvailable,
-  graphicalSession,
-  portalPresent,
-  writeHelperCapability,
-} from './screen-capability'
+import { ownScreenCapability, writeHelperCapability } from './screen-capability'
 import {
   pinnedLokiOrigin,
   startRemoteHost,
@@ -40,14 +34,7 @@ function configuredBase(): string {
 }
 
 function report() {
-  const graphical = graphicalSession()
-  const portal = graphical && portalPresent()
-  writeHelperCapability({
-    graphical,
-    portal,
-    canShareScreen: graphical && capturePathAvailable(),
-    ...(graphical ? captureGap() : {}),
-  })
+  writeHelperCapability(ownScreenCapability())
 }
 
 export function startScreenHelper(): void {

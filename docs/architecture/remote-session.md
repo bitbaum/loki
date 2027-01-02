@@ -142,6 +142,53 @@ and writes JPEG frames to Loki Desktop, each with its length in front.
   and the ICE states. A slow or failed start can be placed on that line
   without a second try.
 
+## What a computer says it can do
+
+Being on does not mean that every part works. A computer reports each part
+with its heartbeat, and its page shows one row per part.
+
+- The report is `ScreenCapability` in `src/lib/screen-report.ts`: whether there
+  is a graphical session, whether the screen can be shown (`canShareScreen`,
+  with the missing parts when not), whether keyboard and mouse can be used
+  (`canControl`, with one fixed word for why not: `system` for macOS and
+  Windows, `desktop-input` for a Wayland desktop that offers no input to apps,
+  `xdotool` for an X11 desktop without that program), and on Wayland whether
+  the desktop still keeps the person's earlier yes (`standing`).
+- It is built in one place, `ownScreenCapability` in
+  `desktop/src/main/screen-capability.ts`. Loki Desktop sends it, and the
+  screen helper writes it to `~/.loki/screen-capability.json` for the agent.
+- It is read in one place, `sanitizeScreenCapability`. The server reads the
+  heartbeat with it and the agent reads the helper's file with it, so a part
+  added to the report cannot be lost between the two.
+- A part the computer did not report is left out. It is never filled in with a
+  default, and the page then says "Not reported". On Wayland nothing is said
+  about keyboard and mouse before the capture helper's first answer, or when
+  the helper could not ask the desktop.
+- `standing` says only that a permission is kept. The permission itself never
+  leaves the computer.
+- The rows are `machineReach` in `src/lib/machines/reach.ts`, shown by
+  `MachineReach` on the computer's page while it is on: terminal, its screen,
+  its keyboard and mouse. A row is ready, not ready with the one thing to do,
+  not possible, or not reported. A ready row says what happens at that
+  computer when it is used: it asks there first, or it does not ask while the
+  computer is unlocked, or Loki does not ask and the desktop asks once more.
+- A computer that reports while nothing sent to it arrives has no ready row.
+- Where the one thing to do is a line to run, the row carries it apart from
+  its sentence (`command`, from `missingPartsSteps`). The page shows it with
+  the copy button used elsewhere, and the sentence no longer stands a second
+  time beside the page's buttons. `cannotHostReason` still gives both in one
+  string, for the list of computers and for a refused request.
+- An AI tool reads the same rows. The list of computers
+  (`src/lib/machines/fleet-snapshot.ts`, the tool `loki_machines`) carries them
+  for each computer that is on, and the line the tool prints says each row
+  with its note (`reachLine`). So an agent knows before it asks that a
+  question waits at that computer, or what is missing there. The list's own
+  word for on is used: it also counts a computer whose live link is up while
+  a report is late, which the page shows as off.
+- The checks are in `scripts/test/machine-reach.ts`, and in a browser at phone
+  and desktop width in `scripts/test/machine-reach-browser.ts`. Its pictures
+  are in `docs/walks/2026-12-redesign/R139.1/`.
+
 ## Legacy screen path
 
 The old JPEG path is replaced by the new path. Watching while away stays.

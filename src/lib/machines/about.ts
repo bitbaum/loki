@@ -122,6 +122,14 @@ function desktopOf(row: AboutRow): MachineAbout["desktop"] {
   return { version, latest, behind: compareVersions(version, latest) < 0 };
 }
 
+/** The system's name as a computer's page shows it: what it said, else its platform's. */
+export function systemNameOf(
+  profile: MachineProfile,
+  info: MachineInfo | null | undefined,
+): string | null {
+  return profile.system ?? (info?.platform ? (C.platforms[info.platform] ?? null) : null);
+}
+
 export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean): MachineAbout {
   const cloud = row.channel === "cloud";
   const profile = seesReadings ? (row.profile ?? row.info?.profile ?? {}) : {};
@@ -147,7 +155,7 @@ export function aboutMachine(row: AboutRow, now: number, seesReadings: boolean):
     },
   ];
   const desktop = desktopOf(row);
-  const osName = profile.system ?? (info?.platform ? (C.platforms[info.platform] ?? null) : null);
+  const osName = systemNameOf(profile, info);
   const osUpdate = info?.osUpdate?.ready
     ? {
         ready: true as const,

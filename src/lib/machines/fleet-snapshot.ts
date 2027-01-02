@@ -11,8 +11,10 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { listMachines } from "@/db/queries/machines";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
+import { systemNameOf } from "@/lib/machines/about";
 import { knownMachines, mainMachine } from "@/lib/machines/identity";
 import { isServerMachine } from "@/lib/machines/names";
+import { machineReach, type ReachPart } from "@/lib/machines/reach";
 import {
   offloadRecommendations,
   type OffloadAdvice,
@@ -59,6 +61,14 @@ export type FleetDeviceSummary = {
   tools: FleetToolSummary[];
   terminalUrl: string;
   offload: OffloadAdvice | null;
+  /** The version of Loki Desktop or of the agent there, when it said one. */
+  version?: string | null;
+  /**
+   * What can be done with it from another device, part by part, as the
+   * computer's own page shows it (lib/machines/reach). Null for one that is
+   * off; absent for Loki Cloud.
+   */
+  reach?: ReachPart[] | null;
 };
 
 const toGb = (mb: number | null | undefined): number | null =>
@@ -146,6 +156,11 @@ export async function readFleetDevices(
     const online = isMain ? Boolean(presence.local || m.online) : m.online;
     const name = row.displayName ?? m.name;
     const machineId = m.legacy ? null : m.id;
+    // As the computers' page reads it: the one that spoke last from its live
+    // report, another one from its own record.
+    const version =
+      ((isMain ? localSnap?.runnerVersion : null) ?? row.runnerVersion)?.replace(/^box-/, "") ??
+      null;
 
     raw.push({
       summary: {
@@ -174,6 +189,24 @@ export async function readFleetDevices(
         ),
         tools,
         terminalUrl: terminalUrlFor("local", machineId),
+        version,
+        // The rules of the computer's own page, fed as that page feeds them.
+        // On is this list's own word for it, so that a line never says
+        // online and ready for a computer the same line calls offline.
+        reach: machineReach({
+          name,
+          online,
+          // Connected: the one that spoke last while Loki's live link to a
+          // computer is up, another one while its own reports keep arriving.
+          takesWork: isMain ? Boolean(presence.local) : online,
+          version,
+          screen: info?.screen,
+          osName: systemNameOf(row.profile ?? row.info?.profile ?? {}, row.info),
+          headless: server,
+          ...(m.legacy
+            ? {}
+            : { allowViewAway: row.allowViewAway, allowControlAway: row.allowControlAway }),
+        }),
       },
       offloadInput: {
         id: m.id,
