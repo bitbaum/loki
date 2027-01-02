@@ -559,6 +559,24 @@ check("followed, finished, no pull request after the look window: said plainly, 
   assert.ok(!t.stages.some((s) => s.state === "failed"), "nothing contradicts it");
 });
 
+check("an existing pull request the run pushed to is its result, and says updated", () => {
+  const at = Date.parse("2027-01-01T08:30:49Z");
+  const t = buildRunTrack({
+    ...base,
+    run: {
+      startedAt: "2027-01-01T08:17:00Z",
+      finishedAt: "2027-01-01T08:35:00Z",
+      outcome: "success",
+    },
+    phase: "done",
+    evidence: { kind: "pr", url: PR, title: "Fix", atMs: at, updated: true },
+    now: at + 3_600_000,
+  });
+  const pr = t.stages.find((s) => s.id === "pr");
+  assert.equal(pr?.state, "done");
+  assert.ok(pr?.facts?.some((f) => f.text === "Updated by this run."));
+});
+
 check("a found pull request is never overridden by the look window", () => {
   const fin = Date.parse("2026-10-15T19:13:00Z");
   const t = buildRunTrack({
