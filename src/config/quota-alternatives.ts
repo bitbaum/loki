@@ -10,20 +10,11 @@
  * heard of was how "try next provider" and "auto-reroute" ended up disagreeing.
  *
  * Hermes is not in this list — it is a hosted fallback, not a one-tap swap.
- * Antigravity is Gemini's product name; the orchestration id stays `gemini`.
+ * The names are AGENT_LABELS, the same ones New session shows: Claude, Codex,
+ * Gemini (Gemini CLI, signed in with Google) and Grok Build.
  */
 import { AGENT_LABELS, type AnyAgentId } from "@/lib/agent-labels";
 import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
-
-/**
- * Names the vendor puts on the product, where they differ from the agent id's
- * generic label. `AGENT_LABELS.gemini` is "Antigravity" (legacy internal ID); the thing an
- * operator installs and switches to is called Antigravity.
- */
-const PRODUCT_LABELS: Partial<Record<AnyAgentId, string>> = {
-  claude: "Claude Code",
-  gemini: "Antigravity",
-};
 
 export type QuotaAlternativeId = (typeof AGENT_FALLBACK_ORDER)[number];
 export type QuotaAlternative = { id: QuotaAlternativeId; label: string };
@@ -31,7 +22,7 @@ export type QuotaAlternative = { id: QuotaAlternativeId; label: string };
 export const QUOTA_ALTERNATIVE_AGENTS: readonly QuotaAlternative[] = AGENT_FALLBACK_ORDER.map(
   (id) => ({
     id,
-    label: PRODUCT_LABELS[id] ?? AGENT_LABELS[id as keyof typeof AGENT_LABELS] ?? id,
+    label: AGENT_LABELS[id] ?? id,
   }),
 );
 

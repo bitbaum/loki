@@ -89,7 +89,7 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         id: "too-many-agents",
         problem: "“I pay for several AI coding tools and lose track of which one is doing what.”",
         solution:
-          "Run Claude Code, Codex, Cursor, Antigravity and Grok across all your projects from one place. When one has used up its allowance, the run can move to the next one in your order.",
+          "Run Claude Code, Codex, Cursor, Gemini and Grok across all your projects from one place. When one has used up its allowance, the run can move to the next one in your order.",
         link: { label: "Which agents", href: howItWorks("agents") },
       },
       {

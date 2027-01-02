@@ -195,7 +195,7 @@ export function pricingBillingNote(open: boolean): string {
 // was removed 2026-09-25, see lib/orchestration/dod-gate.ts) and OpenClaw in
 // the agent list (it is a system gateway, not an agent anyone picks).
 export const PRICING_INCLUDED: string[] = [
-  "One assistant (Loki) over the agents you already use: Claude, Codex, Cursor, Antigravity and Grok",
+  "One assistant (Loki) over the agents you already use: Claude, Codex, Cursor, Gemini and Grok Build",
   "A feedback button for every site you run: what visitors report becomes work you can hand to an agent, and the visitor hears back when it is fixed",
   "One overview of every project and what its agents are doing",
   "Agents work on your own computer with the free Loki Desktop app, or in a private space of your own on Loki Cloud",

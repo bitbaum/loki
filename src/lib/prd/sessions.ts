@@ -80,7 +80,7 @@ const AI_TOOL_NAMES: Record<string, string> = {
   codex: "Codex",
   cursor: "Cursor",
   gemini: "Gemini",
-  grok: "Grok",
+  grok: "Grok Build",
   antigravity: "Antigravity",
 };
 

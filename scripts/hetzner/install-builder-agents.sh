@@ -3,7 +3,7 @@
 #
 # Until 2026-10-21 the builder had only Claude Code and Codex, so when both hit
 # their quota the failover from #1367 had nowhere to go. This installs Cursor
-# (cursor-agent), Grok and Antigravity (gemini) for the runner user into
+# (cursor-agent), Grok and Gemini CLI for the runner user into
 # ~/.local/bin — already first on the runner unit's PATH, which is all the
 # runner needs to report them installed (src/lib/agents/*.ts detectAvailable).
 #
@@ -31,7 +31,7 @@ as_user "mkdir -p '$BIN'"
 # A tool its owner switched off is renamed aside; installing it again would
 # switch it back on (R107).
 parked() { ls "$BIN" 2>/dev/null | grep -qE "^$1\.(off|disabled.*)$"; }
-echo "→ Antigravity (gemini)"
+echo "→ Gemini CLI"
 parked gemini && echo "  switched off, left as it is" || { as_user "npm install -g --prefix \$HOME/.local @google/gemini-cli >/dev/null 2>&1" || echo "  ⚠ gemini install failed"; }
 echo "→ Cursor (cursor-agent)"
 parked cursor-agent && echo "  switched off, left as it is" || { as_user "curl -fsS https://cursor.com/install | bash >/dev/null 2>&1" || echo "  ⚠ cursor install failed"; }
@@ -42,7 +42,7 @@ parked grok && echo "  switched off, left as it is" || { as_user "curl -fsSL htt
 if key_present "$RUNNER_ENV" GEMINI_API_KEY; then
   echo "✓ GEMINI_API_KEY in runner env: it must be the builder's own key, with a daily quota in its Google project"
 else
-  echo "Antigravity installed without a key: put the builder's own quota-capped key in $RUNNER_ENV to use it"
+  echo "Gemini CLI installed: sign in with Google from the Home terminal to use it"
 fi
 
 fi

@@ -29,6 +29,9 @@ export type ProviderSpec = {
   loginFiles: string[];
   /** The CLI's own sign-in check, when it has one (`cursor-agent status`). */
   statusArgs?: string[];
+  /** Env vars the CLI must not see, and ones it is always given. */
+  withoutEnv?: readonly string[];
+  withEnv?: Readonly<Record<string, string>>;
   /** A one-line non-interactive prompt that must print PONG. */
   probe?: (bin: string) => string[];
   /** Model gateways this CLI can front (informational). */
@@ -44,6 +47,15 @@ export type ProviderSpec = {
   supportsEffort?: boolean;
   modelsHow?: ModelListHow;
 };
+
+/** What would let a key or a billed Cloud project stand in for Gemini's sign-in. */
+export const GEMINI_KEY_ENVS = [
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GOOGLE_GENAI_USE_VERTEXAI",
+] as const;
+/** Gemini CLI's own switch for "Sign in with Google". */
+export const GEMINI_SIGN_IN_ENV = { GOOGLE_GENAI_USE_GCA: "true" } as const;
 
 const PONG = "Reply with exactly: PONG";
 
@@ -96,7 +108,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
   },
   {
     id: "grok",
-    label: "Grok",
+    label: "Grok Build",
     kind: "cli",
     bins: ["grok"],
     versionArgs: ["--version"],
@@ -112,15 +124,17 @@ export const PROVIDERS: readonly ProviderSpec[] = [
   },
   {
     id: "gemini",
-    label: "Antigravity",
-    sessionLabel: "Antigravity",
+    label: "Gemini CLI",
+    sessionLabel: "Gemini",
     kind: "cli",
-    bins: ["agy", "gemini"],
+    bins: ["gemini"],
     versionArgs: ["--version"],
-    keyEnvs: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-    loginFiles: [".gemini/antigravity-cli/antigravity-oauth-token", ".gemini/oauth_creds.json"],
-    probe: (bin) =>
-      /(?:^|[\\/])agy[^\\/]*$/.test(bin) ? ["-p", PONG] : ["--skip-trust", "-p", PONG],
+    // Only the Google sign-in counts. A key would be billed by the use.
+    keyEnvs: [],
+    withoutEnv: GEMINI_KEY_ENVS,
+    withEnv: GEMINI_SIGN_IN_ENV,
+    loginFiles: [".gemini/oauth_creds.json", ".gemini/gemini-credentials.json"],
+    probe: () => ["--skip-trust", "-p", PONG],
     install: "npm i -g @google/gemini-cli",
     session: true,
     modelsHow: "cli-models",

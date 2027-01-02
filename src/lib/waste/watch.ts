@@ -24,7 +24,7 @@ import { getGithubToken } from "@/lib/github-token";
 import { startsCloudCouldTake } from "@/lib/reroute-queue";
 import { baseProjectKey } from "@/lib/run-tab";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
-import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
+import { UNREAD_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
 import type { Status } from "@/lib/status/model";
 import { readStatusOnce } from "@/lib/status/read";
 import { fullMachine, planWasteAlerts, wastedChecks, type Waste } from "./model";
@@ -113,7 +113,7 @@ async function machineWaste(userId: string, status: Status, now: number): Promis
   });
   if (!waste) return [];
   // The person said Loki Cloud may take work over without being asked.
-  const policy = await readSwitchPolicy(userId).catch(() => EMPTY_SWITCH_POLICY);
+  const policy = await readSwitchPolicy(userId).catch(() => UNREAD_SWITCH_POLICY);
   if (
     maySwitchAutomatically(policy, { machine: "cloud" }) &&
     (await endWaste(userId, waste.act)).ok

@@ -5,12 +5,17 @@
  * writes is what flips the panel to signed in on the next heartbeat).
  *
  * Never forwarded: any other output, any token, any file. API-key env vars are
- * removed from the child so a key cannot stand in for the login, and Gemini
- * is pointed at neither a key nor a Cloud project.
+ * removed from the child so a key cannot stand in for the login. Gemini signs
+ * in on its own screen, never through here.
  */
 import os from "os";
 import { execFile, spawn, type ChildProcess } from "child_process";
-import { GEMINI_API_KEY_REFUSAL, loginPlan, parseLoginOutput } from "@/lib/agents/provider-auth";
+import {
+  GEMINI_API_KEY_REFUSAL,
+  GEMINI_SIGN_IN,
+  loginPlan,
+  parseLoginOutput,
+} from "@/lib/agents/provider-auth";
 import { PROVIDERS, findBin, readGeminiAuthMode } from "@/lib/agents/provider-inventory";
 
 export const LOGIN_WAIT_FOR_LINK_MS = 30_000;
@@ -48,13 +53,15 @@ export async function startProviderLogin(
     lifetimeMs?: number;
   } = {},
 ): Promise<LoginStart> {
+  // Gemini: the Google sign-in only, in its own screen. API-key mode is refused.
+  if (id === "gemini") {
+    const keyed = /api-?key/i.test((deps.geminiAuthMode ?? readGeminiAuthMode)() ?? "");
+    return { ok: false, error: keyed ? GEMINI_API_KEY_REFUSAL : GEMINI_SIGN_IN };
+  }
   const plan = loginPlan(id);
   if (!plan) return { ok: false, error: "This AI tool's sign-in is locked." };
   const spec = PROVIDERS.find((p) => p.id === id);
   const resolveBin = deps.resolveBin ?? (() => (spec ? findBin(spec.bins) : null));
-  // Gemini: OAuth only. API-key mode is refused, never used.
-  if (id === "gemini" && /api-?key/i.test((deps.geminiAuthMode ?? readGeminiAuthMode)() ?? ""))
-    return { ok: false, error: GEMINI_API_KEY_REFUSAL };
   let bin = resolveBin(id);
   if (!bin && plan.install) {
     const install = deps.installFn ?? defaultInstall;

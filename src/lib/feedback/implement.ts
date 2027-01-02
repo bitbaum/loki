@@ -19,7 +19,7 @@ import type { RerouteWhy } from "@/lib/provider-switch";
 import { agentAvoidingSpent } from "@/lib/dispatch-agent-route";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { holdForTool } from "@/lib/runs/tool-choice";
-import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
+import { UNREAD_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
 import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
 import { nextFailoverProvider } from "@/lib/feedback/auto-reimplement-policy";
 import { livePageHref } from "@/lib/feedback/fix-shipping";
@@ -198,7 +198,7 @@ export async function implementFeedback(
       ? await providerChoiceFor(executionUserId, project, { current: preferred }).catch(() => null)
       : null;
     // By itself only to a tool the person set to automatic (R70).
-    const policy = await readSwitchPolicy(executionUserId).catch(() => EMPTY_SWITCH_POLICY);
+    const policy = await readSwitchPolicy(executionUserId).catch(() => UNREAD_SWITCH_POLICY);
     const usable = (id: string) => {
       const option = choice?.options.find((o) => o.id === id);
       if (choice && !option?.usable) return false;

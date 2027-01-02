@@ -1,7 +1,7 @@
 import { providerChoiceFor, type ProviderChoiceProject } from "@/lib/provider-choice";
 import { nextProvider, routeAroundSpent } from "@/lib/provider-switch";
 import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
-import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
+import { UNREAD_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
 import type { AgentReroute, ToolHold } from "@/lib/agent-reroute";
 
 export { agentRerouteSentence, type AgentReroute, type ToolHold } from "@/lib/agent-reroute";
@@ -33,7 +33,7 @@ export async function agentAvoidingSpent(
   const stay = { agent: preferred, rerouted: null, hold: null };
   const [choice, policy] = await Promise.all([
     providerChoiceFor(userId, project, { current: preferred }).catch(() => null),
-    readSwitchPolicy(userId).catch(() => EMPTY_SWITCH_POLICY),
+    readSwitchPolicy(userId).catch(() => UNREAD_SWITCH_POLICY),
   ]);
   if (!choice) return stay;
   const because = choice.wall?.because ?? choice.currentMissing ?? choice.spent[preferred];

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Loader2 } from "lucide-react";
 import { patchJson } from "@/lib/api/fetch";
 import { TOAST_SHORT_MS } from "@/lib/constants/timings";
 import { providerLabel } from "@/config/quota-alternatives";
 import { parseProviderOrder } from "@/lib/provider-switch";
+import { engineStateLine } from "@/lib/agents/engine-state-line";
+import type { LaunchOptions } from "@/lib/agents/launch-options";
 import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 
@@ -29,9 +31,20 @@ export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPref
     sessionEngineOrder(parseProviderOrder(initialPrefs.agentOrder)),
   );
   const [savedOrder, setSavedOrder] = useState(order);
+  const [chosen, setChosen] = useState(() => parseProviderOrder(initialPrefs.agentOrder) !== null);
+  /** Each tool's state now, and when a used-up one is back. */
+  const [machines, setMachines] = useState<LaunchOptions["machines"]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    void fetch("/api/terminal/launch-options", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<LaunchOptions>) : null))
+      .then((body) => setMachines(body?.machines ?? []))
+      // The order can be set without it; only the states are missing.
+      .catch(() => undefined);
+  }, []);
 
   const dirty = order.join(",") !== savedOrder.join(",");
 
@@ -57,6 +70,7 @@ export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPref
         return;
       }
       setSavedOrder(order);
+      setChosen(true);
       setSaved(true);
       setTimeout(() => setSaved(false), TOAST_SHORT_MS);
     } catch {
@@ -71,8 +85,10 @@ export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPref
       <div className="space-y-1">
         <h2 className="text-base font-semibold text-text-primary">Which agent goes next</h2>
         <p className="text-sm text-text-secondary">
-          When the agent building a project runs out for the day, Loki offers the next one on this
-          list that is installed and still has some left.
+          When an AI tool runs out, the next one on this list that is ready goes on.
+        </p>
+        <p className="text-sm text-text-tertiary">
+          {chosen ? "Your saved order." : "Loki's default order. You have not changed it."}
         </p>
       </div>
 
@@ -81,7 +97,14 @@ export function ProviderOrderSettings({ initialPrefs }: { initialPrefs: UserPref
           <li key={id} className="ui-list-item">
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="text-sm text-text-tertiary">{i + 1}</span>
-              <span className="truncate text-base text-text-primary">{providerLabel(id)}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-base text-text-primary">
+                  {providerLabel(id)}
+                </span>
+                <span className="block text-xs text-text-secondary">
+                  {engineStateLine(machines, id)?.line}
+                </span>
+              </span>
             </span>
             <span className="flex shrink-0 items-center gap-1">
               <button

@@ -12,11 +12,7 @@ export type AnyAgentId = (typeof ALL_AGENT_IDS)[number];
 
 function labelFromInventory(id: string): string | undefined {
   const spec = PROVIDERS.find((p) => p.id === id);
-  if (!spec) return undefined;
-  // Pricing and the sidebar name the product Antigravity. New session may
-  // still say Gemini as the CLI's own short name.
-  if (spec.id === "gemini") return spec.label;
-  return spec.sessionLabel ?? spec.label;
+  return spec && (spec.sessionLabel ?? spec.label);
 }
 
 /** Display labels for every agent ID — derived from the provider inventory. */
@@ -24,8 +20,8 @@ export const AGENT_LABELS: Record<AnyAgentId, string> = {
   claude: labelFromInventory("claude") ?? "Claude",
   codex: labelFromInventory("codex") ?? "Codex",
   cursor: labelFromInventory("cursor") ?? "Cursor",
-  gemini: labelFromInventory("gemini") ?? "Antigravity",
-  grok: labelFromInventory("grok") ?? "Grok",
+  gemini: labelFromInventory("gemini") ?? "Gemini",
+  grok: labelFromInventory("grok") ?? "Grok Build",
   openclaw: "OpenClaw",
 };
 

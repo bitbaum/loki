@@ -90,7 +90,7 @@ export const HOW_DEEP: HowSection[] = [
   {
     id: "agents",
     title: "Which agents",
-    lede: "Loki drives the agents' own command-line tools through one adapter each: Claude Code, Codex, Cursor Agent, Antigravity and Grok.",
+    lede: "Loki drives the agents' own command-line tools through one adapter each: Claude Code, Codex, Cursor Agent, Gemini and Grok.",
     points: [
       // src/lib/agents/index.ts, src/lib/agent-resolution.ts, src/lib/provider-switch.ts
       "You choose an agent per project. When it has used up its allowance, Loki can route the run to the next one in your order instead of failing.",

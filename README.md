@@ -160,7 +160,7 @@ curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init --base-url 
 ```
 
 The runtime requires at least one supported agent CLI on the selected builder:
-`claude`, `codex`, `gemini` (shown as Antigravity), `agent` (Cursor), `grok`,
+`claude`, `codex`, `gemini` (Gemini CLI), `agent` (Cursor), `grok`,
 or `openclaw`.
 
 See [docs/development/cloud-local-workflows.md](docs/development/cloud-local-workflows.md)

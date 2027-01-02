@@ -7,7 +7,7 @@
  *   - "Cross-model verification" — the cross-model judge was removed on
  *     2026-09-25 (src/lib/orchestration/dod-gate.ts);
  *   - OpenClaw in the agent list — a system gateway (switchable: false), not an
- *     agent anyone picks — while Antigravity, which people do pick, was missing.
+ *     agent anyone picks — while Gemini, which people do pick, was missing.
  * And Pro carried a "Recommended" badge on a tier with no price and no
  * difference but the project ceiling.
  *
@@ -70,7 +70,6 @@ check("the agent list names every agent a user can pick", () => {
     const label = AGENT_LABELS[id];
     assert.ok(line.includes(label), `missing ${label} in: ${line}`);
   }
-  assert.ok(!/Gemini/.test(line), "the agent is called Antigravity, not Gemini");
 });
 
 check("no paid tier is drawn louder while prices are unannounced", () => {

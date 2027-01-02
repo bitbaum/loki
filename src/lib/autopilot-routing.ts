@@ -14,7 +14,7 @@ import {
   type RouterDecision,
   type WorkClass,
 } from "@/lib/auto-mode/router";
-import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+import { NEVER_AUTOMATIC, choseAutomatic, type SwitchPolicy } from "@/lib/switch-policy";
 import { billsByUse } from "@/lib/agents/tool-order";
 import { toolQuotaOf, type ToolLimits } from "@/lib/agents/tool-limits";
 
@@ -135,7 +135,7 @@ export function routeJob(input: RouteInput): RouteDecision {
   });
   const chosen = decision.chosen;
   const automatic = chosen
-    ? maySwitchAutomatically(input.policy, {
+    ? choseAutomatic(input.policy, {
         tool: chosen.aiTool,
         model: chosen.model,
         machine: chosen.machine,

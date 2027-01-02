@@ -130,6 +130,10 @@ export const PANEL_ROWS: readonly PanelRow[] = sessionToolSpecs().map((spec) => 
   ...(OFF_UNTIL_CHOSEN.has(spec.id) ? { lockedNote: NEEDS_OWNER_APPROVAL } : {}),
 }));
 
+/** How a person signs Gemini in: no button, its own screen. */
+export const GEMINI_SIGN_IN =
+  "Open the Home terminal there, pick Gemini and choose Sign in with Google.";
+
 export const GEMINI_API_KEY_REFUSAL = "API-key mode is refused; sign in with Google OAuth";
 
 export type PanelTone = "positive" | "warning" | "neutral";
@@ -250,16 +254,9 @@ export function loginPlan(id: string): LoginPlan | null {
         unsetEnv: ["OPENAI_API_KEY", "CODEX_API_KEY"],
       };
     case "gemini":
-      // Antigravity (`agy`) / Gemini OAuth through the CLI only; never an API key.
-      return {
-        argv: ["agy"],
-        unsetEnv: [
-          "GEMINI_API_KEY",
-          "GOOGLE_API_KEY",
-          "GOOGLE_CLOUD_PROJECT",
-          "GOOGLE_GENAI_USE_VERTEXAI",
-        ],
-      };
+      // Gemini CLI takes its approval code back in its own screen and refuses a
+      // sign-in with no terminal, so Loki has no button for it (GEMINI_SIGN_IN).
+      return null;
     case "cursor":
       // Prints a link to approve anywhere. Asked for only where the account
       // turned Cursor on (the login route checks).

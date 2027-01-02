@@ -70,7 +70,9 @@ const auto = { tools: { codex: "automatic", claude: "automatic" } } as const;
 
 const over = plan({}, both, auto);
 assert.ok(over.kind === "start" && over.tool === "codex", "out of usage: the next tool");
-assert.equal(plan({}, both).kind, "ask", "nothing starts by itself without the person's policy");
+assert.equal(plan({}, both).kind, "start", "by default the next of the three goes on");
+const asks = { tools: { codex: "ask" } } as const;
+assert.equal(plan({}, both, asks).kind, "ask", "not against the person's own choice");
 const late = plan({ outcome: "timeout", error: "timed out" }, [tool("claude")], auto);
 assert.ok(late.kind === "start" && late.tool === "claude", "a timeout goes again on the same tool");
 const grok = plan({}, [tool("claude", false), tool("grok")], { tools: { grok: "automatic" } });
