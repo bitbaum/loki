@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Globe, Info, SquareTerminal } from "lucide-react";
 import type { FixTarget } from "@/lib/browser-fix";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
+import { COLUMN_GAP, shellColumns, TERMINAL_MIN_WIDTH } from "@/lib/terminal-columns";
 import { cn } from "@/lib/utils";
 import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
 import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
@@ -13,7 +14,7 @@ import type { TerminalTransport } from "./terminal-transport";
 import { TerminalView } from "./TerminalView";
 import type { useTerminalFont } from "@/hooks/use-terminal-font";
 import { TerminalSidebar, type MachineStatus } from "./TerminalSidebar";
-import type { TerminalLiveState } from "./TerminalMobileHeader";
+import { WideSessionHeader } from "./WideSessionHeader";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import type { TerminalSource } from "@/config/terminal-modes";
 
@@ -23,9 +24,6 @@ const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
 /** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
 const SIDE = { key: "loki.terminal.width.sessions.v2", initial: 480, min: 400 } as const;
 const PANE = { key: "loki.terminal.width.pane", initial: 420, min: 300 } as const;
-const MAIN_MIN = 352;
-/** The grid's gap (gap-3); each divider fills one. */
-const GAP = 12;
 
 /**
  * The Terminal on a wide screen, laid out the way a coding agent's own app is
@@ -74,8 +72,8 @@ export function TerminalWideShell({
   const [picked, setPicked] = useState<MonitorView>("details");
   const shell = useRef<HTMLDivElement>(null);
   const [sideStored, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
-  const side = Math.max(SIDE.min, sideStored);
-  const [pane, setPane] = useColumnWidth(PANE.key, PANE.initial);
+  const [paneStored, setPane] = useColumnWidth(PANE.key, PANE.initial);
+  const room = useWidthOf(shell);
   const canMirror = monitor.mirror && monitor.transport !== null;
   const overlayPaused = useDesktopOverlayOpen();
   // On Loki Desktop we always have native WebContentsView tabs even without cloud browser.
@@ -134,9 +132,15 @@ export function TerminalWideShell({
     );
   };
 
-  // What is left for one column once the session and the other keep theirs.
-  const room = (other: number) => () =>
-    (shell.current?.clientWidth ?? 1280) - other - MAIN_MIN - GAP * (paneShown ? 2 : 1);
+  // The terminal keeps the room it needs; the other two share the rest.
+  const { side, pane, sideShown } = shellColumns({
+    width: room,
+    side: Math.max(SIDE.min, sideStored),
+    pane: paneStored,
+    paneShown,
+  });
+  const most = (other: number) => () =>
+    (room ?? 1280) - other - TERMINAL_MIN_WIDTH - COLUMN_GAP * (paneShown ? 2 : 1);
   const columns = {
     ...style,
     "--term-side": `${side}px`,
@@ -146,20 +150,28 @@ export function TerminalWideShell({
   return (
     <div
       ref={shell}
-      className={cn("ui-term-shell", !paneShown && "ui-term-shell-no-monitor")}
+      className={cn(
+        "ui-term-shell",
+        !paneShown && "ui-term-shell-no-monitor",
+        !sideShown && "ui-term-shell-no-side",
+      )}
       style={columns}
     >
-      <TerminalSidebar {...sidebar} />
-      <ColumnResizer
-        label="Sessions"
-        side="start"
-        width={side}
-        onWidth={setSide}
-        initial={SIDE.initial}
-        min={SIDE.min}
-        max={room(paneShown ? pane : 0)}
-        style={{ left: side }}
-      />
+      {sideShown && (
+        <>
+          <TerminalSidebar {...sidebar} />
+          <ColumnResizer
+            label="Sessions"
+            side="start"
+            width={side}
+            onWidth={setSide}
+            initial={SIDE.initial}
+            min={Math.min(side, SIDE.min)}
+            max={most(paneShown ? pane : 0)}
+            style={{ left: side }}
+          />
+        </>
+      )}
       <div className="ui-term-shell-main">
         <div className="ui-term-shell-header">
           {session && <WideSessionHeader {...session} />}
@@ -183,7 +195,7 @@ export function TerminalWideShell({
           onWidth={setPane}
           initial={PANE.initial}
           min={PANE.min}
-          max={room(side)}
+          max={most(side)}
           style={{ right: pane }}
         />
       )}
@@ -219,50 +231,17 @@ export function TerminalWideShell({
   );
 }
 
-const LIVE_WORD: Record<TerminalLiveState, string> = {
-  live: "Live",
-  connecting: "Connecting…",
-  stalled: "Not responding",
-  idle: "",
-};
-
-const LIVE_DOT: Record<TerminalLiveState, string> = {
-  live: "ui-term-live-dot ui-term-live-dot-on",
-  connecting: "ui-term-live-dot ui-term-live-dot-pending",
-  stalled: "ui-term-live-dot ui-term-live-dot-warn",
-  idle: "ui-term-live-dot",
-};
-
-/** The session's one header row: its name and state, then its switches. */
-export function WideSessionHeader({
-  title,
-  where,
-  state,
-  bar,
-}: {
-  title: string;
-  /** AI tool, computer, folder and branch: what a message here reaches. */
-  where: string;
-  state: TerminalLiveState;
-  bar: ReactNode;
-}) {
-  return (
-    <>
-      <div className="ui-term-shell-name">
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-medium text-text-primary">{title}</h2>
-          {where && <p className="ui-term-where">{where}</p>}
-        </div>
-        {LIVE_WORD[state] && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-tertiary">
-            <span className={LIVE_DOT[state]} aria-hidden="true" />
-            {LIVE_WORD[state]}
-          </span>
-        )}
-      </div>
-      <div className="ui-term-shell-switches">{bar}</div>
-    </>
-  );
+/** An element's width as it changes; null until it is measured. */
+function useWidthOf(ref: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
 }
 
 /** Each machine's state for the sidebar's group headings, from presence. */

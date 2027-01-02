@@ -9,13 +9,14 @@ import { machineNameFor } from "@/lib/machine-name";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlaceLine } from "@/lib/session-list-display";
 import { isEndedRow, sessionRowWords } from "@/lib/session-row";
+import { sessionStatusOf } from "@/lib/session-status";
 import { cn } from "@/lib/utils";
 import { CarryOnButton, offersAnotherTool } from "./CarryOnSheet";
 import { EarlierAction } from "./EarlierAction";
 import type { useResume } from "./resume-session";
 import { sessionFullTitle, sessionLine } from "./session-names";
 import { SessionTitleTip } from "./SessionTitleTip";
-import { STATE_DOT } from "./session-state";
+import { SESSION_STATUS_DOT } from "./session-status-dot";
 
 /** Where a session runs, as a small mark with the machine's own name. */
 export function MachineMark({ machine }: { machine: string }) {
@@ -33,7 +34,7 @@ function dotOf(s: SessionIndexRow): string {
   if (isEndedRow(s)) {
     return s.ended?.unexpected || s.stopped ? "ui-dot ui-dot-negative" : "ui-dot ui-dot-neutral";
   }
-  return s.activity?.stalled ? "ui-dot ui-dot-warning" : STATE_DOT[s.state];
+  return SESSION_STATUS_DOT[sessionStatusOf(s)];
 }
 
 /**

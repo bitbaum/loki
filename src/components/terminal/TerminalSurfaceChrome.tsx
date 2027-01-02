@@ -161,6 +161,18 @@ export function useRailOpen(rail: { storageKey: string; defaultOpen: boolean } |
   );
 }
 
+/** Opens a session on any device: switches to its machine, then to its tab. */
+export function sessionOpener(
+  at: Pick<ReturnType<typeof useTerminalSource>, "sources" | "source" | "machineId" | "setSource">,
+  openTab: (tab: string) => void,
+) {
+  return (where: TerminalSource | null, tab: string | null, machineId?: string | null) => {
+    const moves = where !== at.source || (machineId !== undefined && machineId !== at.machineId);
+    if (where && at.sources.includes(where) && moves) at.setSource(where, machineId);
+    if (tab) openTab(tab);
+  };
+}
+
 /**
  * "+" only where it can start something: a builder this account may use, that
  * is up, with a project and an agent to start. It opened an empty panel with
@@ -212,6 +224,8 @@ export type TerminalSurfaceProps = {
   /** `?q=` — put these words in the rail's composer, for the person to check
    *  and send. The widget's "Continue in Loki → Terminal" carries the thread. */
   initialPrompt?: string | null;
+  /** Opens the New session dialog at once (`?new=1`, from Home). */
+  initialNew?: boolean;
   /** Where the rail's open/closed choice is remembered, and what it is before
    *  the person chooses. The Sessions page keeps the default; the workbench
    *  (a half-width column beside Loki's own chat) remembers its own choice

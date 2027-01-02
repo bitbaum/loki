@@ -2,25 +2,37 @@
 
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
-import { PROVIDERS } from "@/lib/agents/provider-specs";
+import { sessionToolLabel, sessionToolSpecs } from "@/lib/agents/provider-specs";
+import { sessionEngineOrder } from "@/lib/agents/launch-registry";
 import type { LaunchOptions } from "@/lib/agents/launch-options";
-import { NEVER_AUTOMATIC, presetOf, presetPolicy } from "@/lib/switch-policy";
+import {
+  EMPTY_SWITCH_POLICY,
+  NEVER_AUTOMATIC,
+  defaultToolMode,
+  policyIsSaved,
+  presetOf,
+  presetPolicy,
+} from "@/lib/switch-policy";
+import { AGENT_LABELS } from "@/lib/agent-labels";
 import { modelLabel } from "@/lib/claude-transcript";
 import type { SwitchMode, SwitchPolicy } from "@/lib/switch-policy";
 
 /** Every AI tool a session can run on, by the name a person reads. */
-const TOOLS = PROVIDERS.filter((p) => p.session).map((p) => ({ id: p.id, label: p.label }));
+const TOOLS = sessionToolSpecs().map((p) => ({ id: p.id, label: sessionToolLabel(p) }));
 const TOOL_IDS = TOOLS.map((t) => t.id);
 const MACHINES = ["cloud", "local"] as const;
 
-const EMPTY: SwitchPolicy = { tools: {}, machines: {}, models: {} };
+/** The tools the one choice speaks for: the ones in the order above it. */
+const ORDER_IDS = sessionEngineOrder();
 
 /**
  * Per-model and per-machine switching policy (R89). Grok is always ask:
- * it has no Automatic to choose.
+ * it has no Automatic to choose. What nobody chose is the default, and says so.
  */
 export function SwitchPolicySettings() {
-  const [policy, setPolicy] = useState<SwitchPolicy>(EMPTY);
+  const [policy, setPolicy] = useState<SwitchPolicy>(EMPTY_SWITCH_POLICY);
+  /** Until it was read, neither "saved" nor "default" is known. */
+  const [read, setRead] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /** The models each tool reported on this account's machines. */
   const [models, setModels] = useState<Record<string, string[]>>({});
@@ -29,7 +41,9 @@ export function SwitchPolicySettings() {
     void fetch("/api/settings/switch-policy", { cache: "no-store" })
       .then((r) => r.json())
       .then((body: { policy?: SwitchPolicy }) => {
-        if (body.policy) setPolicy(body.policy);
+        if (!body.policy) throw new Error();
+        setPolicy(body.policy);
+        setRead(true);
       })
       .catch(() => setNote("The switching policy could not be read."));
     void fetch("/api/terminal/launch-options", { cache: "no-store" })
@@ -54,10 +68,9 @@ export function SwitchPolicySettings() {
     setNote(res.ok ? "Saved." : "The switching policy could not be saved.");
   }
 
-  const keepMine = (next: SwitchPolicy): SwitchPolicy =>
-    policy.onlyMine ? { ...next, onlyMine: true } : next;
-  const preset = presetOf(policy, TOOL_IDS);
-  const modeOf = (kind: "tools" | "machines", id: string): SwitchMode => policy[kind][id] ?? "ask";
+  const preset = presetOf(policy, ORDER_IDS);
+  const modeOf = (kind: "tools" | "machines", id: string): SwitchMode =>
+    policy[kind][id] ?? (kind === "tools" ? defaultToolMode(id) : "ask");
 
   return (
     <section className="space-y-4" aria-labelledby="switch-policy-title">
@@ -84,32 +97,37 @@ export function SwitchPolicySettings() {
         }}
       />
       <h3 id="switch-policy-title" className="ui-micro-label">
-        When a tool or machine runs out
+        When an AI tool runs out
       </h3>
       <p className="text-sm text-text-secondary">
-        The same for every AI tool and machine. Grok always asks first.
+        {!read
+          ? "Reading your choice…"
+          : policyIsSaved(policy, TOOL_IDS)
+            ? "Your saved choice."
+            : "Loki's default. You have not changed it."}
       </p>
       <Segmented
-        label="When a tool or machine runs out"
+        label="When an AI tool runs out"
         options={[
           {
             id: "ask",
             label: "Ask first",
-            means: "Work waits, and Loki asks you before it goes on somewhere else.",
+            means: "Work waits, and Loki asks you before another AI tool goes on.",
           },
           {
             id: "automatic",
             label: "Automatic",
-            means:
-              "Work goes on with the next AI tool or machine that is ready. What charges for each use still asks.",
+            means: `The next AI tool that is ready goes on. ${AGENT_LABELS.grok}, and anything that charges for each use, asks first.`,
           },
           ...(preset === "own"
-            ? [{ id: "own", label: "Your mix", means: "Each AI tool and machine as you set it." }]
+            ? [{ id: "own", label: "Your mix", means: "Each AI tool as you set it." }]
             : []),
         ]}
-        value={preset}
+        value={read ? preset : null}
         onChange={(id) => {
-          if (id !== "own") void save(keepMine(presetPolicy(id as "ask" | "automatic", TOOL_IDS)));
+          if (id === "own" || !read) return;
+          const { tools } = presetPolicy(id as "ask" | "automatic", TOOL_IDS);
+          void save({ ...policy, tools, models: {} });
         }}
       />
       <details>
@@ -168,7 +186,7 @@ export function SwitchPolicySettings() {
           {MACHINES.map((machine) => (
             <div key={machine} className="flex flex-col gap-1">
               <span className="text-sm text-text-primary">
-                {machine === "cloud" ? "Loki Cloud" : "Computers"}
+                {machine === "cloud" ? "Moving work to Loki Cloud" : "Moving work to a computer"}
               </span>
               <Segmented
                 label={`Switch to ${machine === "cloud" ? "Loki Cloud" : "a computer"}`}

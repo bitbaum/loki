@@ -112,7 +112,7 @@ assert.equal(
   "gemini",
 );
 assert.equal(transcriptActivity([], now, true, "Claude Code", "limit").working, false);
-assert.match(transcriptActivity([], now, true, "Codex", "sign_in").label ?? "", /^Needs G/);
+assert.match(transcriptActivity([], now, true, "Codex", "sign_in").label ?? "", /^Needs you/);
 
 const pinPrompt = "Enter the PIN";
 assert.equal(asksForPin(pinPrompt), true);
@@ -131,7 +131,7 @@ const machine = buildLaunchMachine({
 });
 const needsPin = machine.tools.find((tool) => tool.id === "codex");
 assert.equal(needsPin?.startable, false);
-assert.match(needsPin?.reason ?? "", /^Needs G: enter the sign-in code/);
+assert.match(needsPin?.reason ?? "", /^Needs you: enter the sign-in code/);
 
 const fakeToken = ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_");
 const context = {

@@ -3,6 +3,7 @@
 // These cases pin the rule that a collapsed or transient viewport can never
 // shrink that session (src/lib/terminal-viewport.ts).
 // Run: npx tsx scripts/test/terminal-viewport.ts
+import { COLUMN_GAP, shellColumns, TERMINAL_MIN_WIDTH } from "@/lib/terminal-columns";
 import {
   ptyResizeToPublish,
   gridForSession,
@@ -12,7 +13,7 @@ import {
   nextFontSizeForTarget,
   TERMINAL_TARGET_COLS,
   TERMINAL_MOBILE_MAX_FONT,
-  TERMINAL_MOBILE_MIN_FONT,
+  TERMINAL_MIN_FONT,
   TERMINAL_MIN_COLS,
   TERMINAL_MIN_ROWS,
 } from "@/lib/terminal-viewport";
@@ -232,27 +233,45 @@ eq(
 eq(nextFontSizeForTarget(13, 80), null, "already at target — stop");
 eq(nextFontSizeForTarget(13, 120), null, "wider than target — stop");
 eq(nextFontSizeForTarget(13, 0), null, "unlaid-out host — stop rather than divide by nothing");
-eq(
-  nextFontSizeForTarget(TERMINAL_MOBILE_MIN_FONT, 44),
-  null,
-  "at the floor there is nowhere left to go",
-);
+eq(nextFontSizeForTarget(TERMINAL_MIN_FONT, 44), null, "at the floor there is nowhere left to go");
 eq(
   nextFontSizeForTarget(13, 44),
-  7,
+  TERMINAL_MIN_FONT,
   "390px phone at 13px (44 cols) lands on the floor in one step",
 );
-eq(nextFontSizeForTarget(12, 76), 11, "a near miss steps down by one instead of standing still");
+check("nothing is drawn smaller than the app's smallest text", TERMINAL_MIN_FONT >= 12);
+eq(
+  gridForSession({ cols: 50, rows: 30 }, TERMINAL_TARGET_COLS),
+  { cols: TERMINAL_TARGET_COLS, rows: 30 },
+  "a phone draws the whole width an agent lays out for, and scrolls sideways",
+);
+// Three columns in the room there is: the terminal is never cut off.
+for (const width of [1000, 1040, 1180, 1400, 1700]) {
+  for (const paneShown of [true, false]) {
+    const c = shellColumns({ width, side: 480, pane: 420, paneShown });
+    const used = (c.sideShown ? c.side + COLUMN_GAP : 0) + (paneShown ? c.pane + COLUMN_GAP : 0);
+    check(
+      `the terminal fits at ${width}, side pane ${paneShown ? "open" : "closed"}`,
+      width - used >= TERMINAL_MIN_WIDTH,
+    );
+  }
+}
+eq(
+  shellColumns({ width: 1700, side: 480, pane: 420, paneShown: true }),
+  { side: 480, pane: 420, sideShown: true },
+  "with room, the widths a person chose hold",
+);
+eq(nextFontSizeForTarget(14, 76), 13, "a near miss steps down by one instead of standing still");
 check(
   "every step strictly shrinks",
   (() => {
     // The property that matters: the walk terminates. Sweep every plausible
     // (size, cols) pair and assert progress or a stop — never a repeat.
-    for (let size = TERMINAL_MOBILE_MIN_FONT; size <= TERMINAL_MOBILE_MAX_FONT; size++) {
+    for (let size = TERMINAL_MIN_FONT; size <= TERMINAL_MOBILE_MAX_FONT; size++) {
       for (let cols = 1; cols < TERMINAL_TARGET_COLS; cols++) {
         const next = nextFontSizeForTarget(size, cols);
         if (next === null) continue;
-        if (next >= size || next < TERMINAL_MOBILE_MIN_FONT) return false;
+        if (next >= size || next < TERMINAL_MIN_FONT) return false;
       }
     }
     return true;

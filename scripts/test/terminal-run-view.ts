@@ -166,7 +166,7 @@ check("attaching to a session is not the session being gone", () => {
     stepSummary: "Queued, starts by itself",
   };
   const liveQueued = presentTerminalRun(queuedView as typeof view, "live");
-  assert.equal(liveQueued.label, "Open");
+  assert.equal(liveQueued.label, "Idle");
   assert.doesNotMatch(JSON.stringify(liveQueued), /Queued|runner/);
   assert.equal(presentTerminalRun(queuedView as typeof view, "connecting").label, "Queued");
   assert.equal(presentTerminalRun(view, "connecting").label, "Working · 2 min");
@@ -200,8 +200,8 @@ check("quota chooser is all coding agents, never Hermes", () => {
     [...AGENT_FALLBACK_ORDER],
     "derived from the fallback order, not a second hand-written list",
   );
-  assert.equal(QUOTA_ALTERNATIVE_AGENTS.find((a) => a.id === "gemini")?.label, "Antigravity");
-  assert.equal(QUOTA_ALTERNATIVE_AGENTS.find((a) => a.id === "claude")?.label, "Claude Code");
+  assert.equal(QUOTA_ALTERNATIVE_AGENTS.find((a) => a.id === "gemini")?.label, "Gemini");
+  assert.equal(QUOTA_ALTERNATIVE_AGENTS.find((a) => a.id === "claude")?.label, "Claude");
   assert.equal(
     QUOTA_ALTERNATIVE_AGENTS.some((a) => a.id === "hermes" || a.label === "Hermes"),
     false,

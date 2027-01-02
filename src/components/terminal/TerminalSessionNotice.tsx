@@ -1,13 +1,12 @@
 "use client";
 
 import { X } from "lucide-react";
-import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
-import type { useSessionStatuses } from "./use-session-statuses";
+import type { useSessionNews } from "./use-session-statuses";
 
 /**
- * News from a session you are not looking at, in one line: "substrata 2
- * finished" or "orangecat needs you", with Open beside it. It goes away on its
+ * News from a session you are not looking at, in one line: "substrata 2 ·
+ * Finished" or "orangecat · Needs you", with Open beside it. It goes away on its
  * own, when you open that session, or with ×. One at a time — the newest wins —
  * so running five sessions never turns into a wall of alerts.
  */
@@ -16,7 +15,7 @@ export function TerminalSessionNotice({
   tabs,
   onOpen,
 }: {
-  news: ReturnType<typeof useSessionStatuses>;
+  news: ReturnType<typeof useSessionNews>;
   /** The strip's tabs, for the name the person knows the session by. */
   tabs: { id: string; label: string }[];
   onOpen: (tab: string) => void;
@@ -28,8 +27,7 @@ export function TerminalSessionNotice({
     <div className="ui-term-notice" role="status">
       <span className={SESSION_STATUS_DOT[notice.status]} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">
-        <span className="font-medium text-text-primary">{label}</span>{" "}
-        {SESSION_STATUS_WORDS[notice.status]}
+        <span className="font-medium text-text-primary">{label}</span> · {notice.words}
       </span>
       <button
         type="button"

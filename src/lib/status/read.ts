@@ -16,6 +16,8 @@ import { currentRows, isLegacyMachineId, MACHINE_ONLINE_MS } from "@/lib/machine
 import { namesOfMachines } from "@/lib/machines/names";
 import { controlOffer } from "@/lib/remote-capability";
 import { modelLabel } from "@/lib/claude-transcript";
+import { RESUMABLE_FOR_MS } from "@/lib/session-index";
+import { indexedStates } from "@/lib/session-index-load";
 import { openRunsOf } from "./open-runs";
 import { computersFrom } from "./sidebar-computers";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
@@ -33,12 +35,14 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
   const operator = isOperatorId(userId);
-  const [snapshots, presence, runs, open, starts, rows, alerts] = await Promise.all([
+  const [snapshots, presence, runs, open, indexRuns, starts, rows, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
     // A window of zero: the open runs and nothing else.
     listRunsForSessionIndex(userId, 0).catch(() => []),
+    // The session index's own rows, so a session has one status everywhere.
+    listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listWaitingStarts(userId, now.getTime()).catch(() => []),
     listMachines(userId).catch(() => []),
     // Platform's checks on the server reach Loki as the operator's alerts
@@ -81,6 +85,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
         now.getTime(),
       )
     : null;
+  const indexed = indexedStates(snapshots, indexRuns, now.getTime());
   const outOfQuota = spentProviders(runs, now.getTime());
   const machines = snapshots.map((row) => {
     const snapshot: StatusSnapshot = {
@@ -101,6 +106,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
         computer: row.machine?.capacity?.machine_id,
       }),
       aiToolNames: AI_TOOL_NAMES,
+      indexed: indexed.get(row.channel),
       outOfQuota,
       platform: row.channel === "cloud" ? platform : null,
     });

@@ -166,7 +166,7 @@ export const INVESTORS = {
     "The same control patterns transfer to physical robotics. The market has not yet appreciated this.",
   ],
   built:
-    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Antigravity, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on Loki Cloud, a shared server; Loki Desktop runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
+    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Gemini, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on Loki Cloud, a shared server; Loki Desktop runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
   // Scannable bullets, not a prose wall — the page pairs these with the live
   // fleet snapshot (same real data source as the homepage hero).
   traction: [
@@ -281,7 +281,7 @@ export const DESKTOP_DOWNLOAD = {
     // Said before the button, not after it: the page used to name this
     // requirement only at the bottom, below the download (walk 2026-12-18).
     before:
-      "Before you download: Loki Desktop runs an agent you already have. Install one on this computer and sign in to it: Claude Code, Codex, Cursor, Antigravity or Grok.",
+      "Before you download: Loki Desktop runs an agent you already have. Install one on this computer and sign in to it: Claude Code, Codex, Cursor, Gemini or Grok.",
   },
 
   // Web vs. desktop — answers "do I need this?" in plain language.
@@ -438,7 +438,7 @@ export const DESKTOP_DOWNLOAD = {
     items: [
       {
         title: "Choose an agent",
-        role: "Claude Code · Codex · Cursor · Antigravity · Grok",
+        role: "Claude Code · Codex · Cursor · Gemini · Grok",
         required: true,
         whyYouNeedIt:
           "Install at least one of these agents on the computer that will do the work, and sign in to it. Loki shows which ones it can use there.",

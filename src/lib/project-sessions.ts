@@ -13,14 +13,14 @@ import type { SessionRecord } from "@/lib/session-index";
 import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
 import { SESSION_DISPLAY_TZ, type SessionEnd, type SessionEndWhy } from "@/lib/session-end";
 import { humanSessionTitle, untitledSessionTitle } from "@/lib/session-list-display";
-import { sessionStateWord } from "@/lib/session-row";
+import { sessionStatusOf, sessionStatusWords, type SessionStatus } from "@/lib/session-status";
 
 /** The AI tools by the id a session records, as a person names them. */
 export const AI_TOOL_NAMES: Readonly<Record<string, string>> = {
   claude: "Claude Code",
   codex: "Codex",
-  gemini: "Antigravity",
-  grok: "Grok",
+  gemini: "Gemini",
+  grok: "Grok Build",
   cursor: "Cursor",
   agent: "Cursor",
   opencode: "OpenCode",
@@ -69,6 +69,16 @@ function endShort(end: Pick<SessionEnd, "why" | "outOfMemory"> | null | undefine
   if (!end) return null;
   return end.outOfMemory ? "ran out of memory" : END_SHORT[end.why];
 }
+
+const TONE: Record<SessionStatus, ProjectSessionRow["tone"]> = {
+  "needs-you": "attention",
+  stalled: "attention",
+  working: "working",
+  failed: "bad",
+  queued: "quiet",
+  done: "quiet",
+  idle: "quiet",
+};
 
 /** Quiet for less than this is between two answers, not idle. */
 const IDLE_FROM_MS = 90_000;
@@ -146,15 +156,8 @@ function toRow(
       s.title,
       s.branch?.trim() || untitledSessionTitle(s.lastActivityAt, timeZone),
     ),
-    state: ended ? "Ended" : (idle ?? sessionStateWord(s)),
-    tone:
-      s.state === "failed"
-        ? "bad"
-        : live && (s.state === "waiting" || s.activity?.stalled)
-          ? "attention"
-          : s.state === "working" && live
-            ? "working"
-            : "quiet",
+    state: ended ? "Ended" : (idle ?? sessionStatusWords(s)),
+    tone: live || s.state === "failed" ? TONE[sessionStatusOf(s)] : "quiet",
     where: [aiTool, s.model && modelLabel(s.model), machineNameFor(input.machineNames, s.machine)]
       .filter(Boolean)
       .join(" · "),

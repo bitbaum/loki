@@ -119,6 +119,9 @@ export function ProviderChip({ className }: { className?: string }) {
   }, [open]);
   if (!rows) return null;
   const chip = providerChip(rows);
+  // All is well: nothing to say. A green "Ready" beside a session's "Idle"
+  // read as a second status of the session (2 Jan 2027).
+  if (chip.tone === "positive" && !open) return null;
   const dev = developmentRows(rows);
   return (
     <div ref={root} className={cn("relative shrink-0", className)}>

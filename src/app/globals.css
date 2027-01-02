@@ -3542,11 +3542,27 @@
   .ui-launch-panel {
     @apply mt-3 flex w-full max-w-2xl flex-col gap-4 p-4 text-left;
   }
-  .ui-launch-panel-flush {
-    @apply mt-0 max-w-none border-0 bg-transparent p-0 shadow-none;
+  /* In a dialog: the choices scroll, Start and Cancel stay. */
+  .ui-launch-sheet {
+    @apply flex min-h-0 flex-1 flex-col text-left;
   }
-  .ui-launch-head {
-    @apply flex flex-col gap-1;
+  .ui-launch-body {
+    @apply flex flex-col gap-4;
+  }
+  .ui-launch-foot {
+    @apply flex flex-col gap-2;
+  }
+  .ui-launch-options-summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border-subtle px-3 text-sm text-text-secondary;
+  }
+  .ui-launch-options-summary::-webkit-details-marker {
+    display: none;
+  }
+  .ui-launch-options-mark {
+    @apply h-4 w-4 shrink-0 transition-transform;
+  }
+  .ui-launch-options[open] .ui-launch-options-mark {
+    @apply rotate-180;
   }
   .ui-launch-hint {
     @apply text-micro leading-snug text-text-muted;
@@ -3594,10 +3610,7 @@
     @apply flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-0.5 px-1 text-left disabled:cursor-not-allowed;
   }
   .ui-launch-existing {
-    @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-raised p-3;
-  }
-  .ui-launch-existing-actions {
-    @apply grid grid-cols-2 gap-2;
+    @apply flex items-center gap-2;
   }
   .ui-launch-skeleton {
     @apply flex flex-col gap-4;
@@ -3772,9 +3785,6 @@
   }
   .ui-term-cols {
     @apply shrink-0 rounded-sm bg-surface-overlay px-1 py-px text-micro tabular-nums tracking-caps text-text-muted;
-  }
-  .ui-term-cols-warn {
-    @apply bg-status-warning-subtle text-status-warning;
   }
   .ui-term-font-btn {
     @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-subtle text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
@@ -4019,6 +4029,9 @@
   }
   .ui-term-shell-no-monitor {
     grid-template-columns: var(--term-side, 30rem) minmax(0, 1fr);
+  }
+  .ui-term-shell-no-side {
+    grid-template-columns: minmax(0, 1fr) var(--term-pane, 26rem);
   }
   /* A draggable divider in the gap between two columns (ui/ColumnResizer):
      invisible until hovered or focused, then a 1px line — Claude's own app. */
@@ -5545,6 +5558,9 @@
   }
   .ui-term-live-dot-warn {
     background-color: var(--status-warning);
+  }
+  .ui-term-live-dot-bad {
+    background-color: var(--status-negative);
   }
   .ui-term-live-dot-pending {
     background-color: var(--status-neutral);
@@ -9833,6 +9849,10 @@
      you came to use. */
   .ui-loki-talk {
     @apply inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-text-primary px-4 text-sm font-medium text-surface-page transition-opacity hover:opacity-90 disabled:opacity-40;
+  }
+  /* Home has its one primary button, New session. */
+  .ui-loki-talk-quiet {
+    @apply bg-surface-overlay text-text-primary;
   }
   /* A conversation carried in from the owner's site (SiteHandoffCard): read
      like the start of this thread — your words a pill, Loki's prose, a remark

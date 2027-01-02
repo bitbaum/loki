@@ -118,7 +118,7 @@ async function main() {
       // Open now: AI tool, model and state, and what it needs. Where it runs is a mark.
       assert.match(
         text,
-        /Open now .*The checkout Claude · model unknown · Asking you It stopped to ask you something\./,
+        /Open now .*The checkout Claude · model unknown · Needs you It stopped to ask you something\./,
       );
       assert.ok(await list.getByRole("img", { name: "g-laptop" }).first().isVisible());
       // Ended ones are one press away; the folder waits behind the title (session-row.ts).
@@ -134,7 +134,7 @@ async function main() {
       await outside.getByText("Started outside Loki · 2").click();
       const theirs = (await outside.innerText()).replace(/\s+/g, " ");
       assert.match(theirs, /weekly notes Claude · model unknown · Working/);
-      assert.match(theirs, /Codex · model unknown · Ready/);
+      assert.match(theirs, /Codex · model unknown · Idle/);
       assert.match(theirs, /Listed as their AI tool reports them\. You can read them here\./);
       assert.equal(await outside.getByRole("button").count(), 2, "each one opens its conversation");
       // A long folder is cut at its start, so the worktree's own name shows; nothing scrolls sideways.

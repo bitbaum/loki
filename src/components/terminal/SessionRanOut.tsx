@@ -10,7 +10,7 @@ import { CarryOnSheet } from "./CarryOnSheet";
 /**
  * The open session's AI tool has no usage left (R10): said in words, with when
  * it is back and a one-tap context-preserving handoff to another AI tool
- * (Claude → Codex → Antigravity) or another computer/server.
+ * (Claude → Codex → Gemini) or another computer/server.
  */
 export function SessionRanOut({
   session,

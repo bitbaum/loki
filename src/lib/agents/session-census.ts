@@ -16,6 +16,7 @@
  * point. Pure: the machine gathers, this decides. The same file cleans what
  * arrives on the server (`sanitizeCensus`), so nothing unbounded is stored.
  */
+import { SESSION_STATUS_WORDS } from "@/lib/session-status";
 
 /** `ended`: the tool still lists it, and nothing of it runs any more (R74). */
 export type CensusState = "working" | "waiting" | "idle" | "ended" | "unknown";
@@ -280,11 +281,29 @@ export function censusLine(census: SessionCensus, nameOf: (tool: string) => stri
   return `${n} ${n === 1 ? "session" : "sessions"}: ${parts.join(", ")}${tail}`;
 }
 
+/**
+ * The project an outside session's folder belongs to: the checkout's own
+ * name, also from inside one of its worktrees. A temporary or home folder is
+ * no project, and is never shown as one.
+ */
+export function projectOfFolder(folder: string | null | undefined): string | null {
+  if (!folder) return null;
+  const root = folder
+    .replace(/\\/g, "/")
+    .replace(/\/\.(?:claude|loki)\/worktrees\/.*$/, "")
+    .replace(/\/+$/, "");
+  if (/^(?:\/private)?\/(?:tmp|var|run)(?:\/|$)/.test(root)) return null;
+  // "/", "/root", "/home/name", "/Users/name", "C:/Users/name".
+  if (/^(?:[A-Za-z]:)?(?:\/(?:root|(?:home|Users)(?:\/[^/]+)?))?$/.test(root)) return null;
+  const name = root.split("/").at(-1) ?? "";
+  return name && !name.startsWith(".") ? name : null;
+}
+
 /** A reported state in words. "Unknown" is said, never dressed up as idle. */
 export const CENSUS_STATE: Record<CensusState, string> = {
-  working: "Working",
-  waiting: "Waiting for you",
-  idle: "Idle",
+  working: SESSION_STATUS_WORDS.working,
+  waiting: SESSION_STATUS_WORDS["needs-you"],
+  idle: SESSION_STATUS_WORDS.idle,
   ended: "Ended",
   unknown: "Open",
 };
@@ -304,6 +323,8 @@ export type ExternalSessionSummary = {
   zellijSession: string | null;
   tmux: boolean;
   mode: "attach" | "continue";
+  /** Its state in words: a program nobody can read is "Open", not running. */
+  words: string;
 };
 
 export function summarizeExternalSessions(
@@ -326,6 +347,9 @@ export function summarizeExternalSessions(
     const ptyToken = s.ptySession ? `abduco:${s.ptySession}` : null;
     const pty = ptyToken && (!zellijSet.size || zellijSet.has(ptyToken)) ? ptyToken : null;
     const attachToken = zj ?? pty;
+    // A check in a temporary folder is no work to continue (2 Jan 2027: "Codex
+    // is running on tmp", while the machine's page said Idle).
+    if (!attachToken && !projectOfFolder(s.worktree ?? s.cwd)) continue;
     if (!attachToken && openLower.has(base.toLowerCase())) continue;
     out.push({
       id: s.id,
@@ -337,6 +361,7 @@ export function summarizeExternalSessions(
       zellijSession: attachToken,
       tmux: Boolean(s.tmux),
       mode: attachToken ? "attach" : "continue",
+      words: CENSUS_STATE[s.state],
     });
     if (out.length >= 6) break;
   }

@@ -9,6 +9,6 @@ export function toolUseLine(
   const waiting = open.filter((s) => s.state === "waiting").length;
   const count = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
   if (working) return `Working in ${count(working)}`;
-  if (waiting) return `Waiting for you in ${count(waiting)}`;
+  if (waiting) return `Needs you in ${count(waiting)}`;
   return open.length ? `Idle, ${count(open.length)} open` : "Idle";
 }

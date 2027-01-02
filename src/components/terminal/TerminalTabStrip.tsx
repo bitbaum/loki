@@ -16,8 +16,10 @@ export type TerminalTab = {
   line?: string;
   /** Dot class (`ui-dot-positive` etc). Omit for no status dot. */
   dot?: string;
-  /** What the session is doing, when known (terminal-session-status.ts). */
-  status?: import("@/lib/terminal-session-status").SessionStatus | null;
+  /** What the session is doing, when known (lib/session-status). */
+  status?: import("@/lib/session-status").SessionStatus | null;
+  /** The same in words: "Needs you: approval". */
+  statusWords?: string | null;
   title?: string;
   /** Pinned tabs sit first and keep a pin where the Alt+N ordinal would be. */
   pinned?: boolean;

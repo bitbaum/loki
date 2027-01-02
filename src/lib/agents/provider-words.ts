@@ -34,7 +34,7 @@ export function stripAnsi(s: string): string {
 }
 
 const SIGNED_OUT =
-  /not (?:logged|signed) in|(?:log|sign) ?in (?:required|again)|(?:please|must) (?:log|sign) ?in|(?:oauth|authentication|credential|token).{0,30}(?:expired|invalid|rejected|failed)|unauthori[sz]ed|\b401\b/i;
+  /not (?:logged|signed) in|(?:log|sign) ?in (?:required|again)|(?:please|must) (?:log|sign) ?in|(?:oauth|authentication|credential|token).{0,30}(?:expired|invalid|rejected|failed)|unauthori[sz]ed|(?:manual )?authorization is required|set an auth method|\b401\b/i;
 const KEY_REFUSED =
   /(?:invalid|rejected|refused).{0,20}(?:api.?key|credential)|(?:api.?key|credential).{0,20}(?:invalid|rejected|refused)/i;
 

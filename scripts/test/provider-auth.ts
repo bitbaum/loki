@@ -139,11 +139,10 @@ check("expiry warning N days before", () => {
   );
 });
 
-check("login plans: codex device auth; gemini never sees keys or a project", () => {
+check("login plans: codex device auth; gemini signs in on its own screen", () => {
   assert(loginPlan("codex")!.argv.join(" ") === "codex login --device-auth", "codex");
-  const g = loginPlan("gemini")!;
-  for (const k of ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CLOUD_PROJECT"])
-    assert(g.unsetEnv.includes(k), k);
+  // Gemini CLI signs in on its own screen only: no button that cannot work.
+  assert(loginPlan("gemini") === null, "gemini");
 });
 
 check("login output keeps only code and link", () => {
@@ -379,26 +378,17 @@ async function loginTests() {
     assert(seenArgs.join(" ") === "login --device-auth", seenArgs.join(" "));
     assert(!seenEnv.OPENAI_API_KEY && !seenEnv.CODEX_API_KEY, "key env reached the child");
   });
-  await checkAsync("fake gemini: keys and project unset", async () => {
-    let env: NodeJS.ProcessEnv = {};
+  await checkAsync("gemini starts nothing here, and says where it signs in", async () => {
+    let started = false;
     const r = await startProviderLogin("gemini", {
       resolveBin: () => "/fake/gemini",
-      env: {
-        GEMINI_API_KEY: SECRET,
-        GOOGLE_API_KEY: SECRET,
-        GOOGLE_CLOUD_PROJECT: "p",
-        PATH: "/bin",
-      },
-      spawnFn: (_b, _a, o) => {
-        env = o.env;
-        return fakeChild(["Open https://accounts.google.com/o/oauth2/auth?x=1\n"]);
+      geminiAuthMode: () => "oauth-personal",
+      spawnFn: () => {
+        started = true;
+        return fakeChild([]);
       },
     });
-    assert(r.ok, JSON.stringify(r));
-    assert(
-      !env.GEMINI_API_KEY && !env.GOOGLE_API_KEY && !env.GOOGLE_CLOUD_PROJECT,
-      "env reached child",
-    );
+    assert(!r.ok && /Sign in with Google/.test(r.error) && !started, JSON.stringify(r));
   });
   await checkAsync("locked, not installed, and silent CLIs fail honestly", async () => {
     const g = await startProviderLogin("grok", { resolveBin: () => "/x" });

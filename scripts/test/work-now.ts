@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { computePageNow } from "../../src/lib/compute/page-now";
 import { pictureOf } from "../../src/lib/awareness/picture";
-import { machineStatusOf, projectOfFolder, type Status } from "../../src/lib/status/model";
+import { projectOfFolder } from "../../src/lib/agents/session-census";
+import { machineStatusOf, type Status } from "../../src/lib/status/model";
 import { openRunsOf, type OpenRunRow } from "../../src/lib/status/open-runs";
 import { workLine } from "../../src/lib/status/work-line";
 import { workNow } from "../../src/lib/status/work-now";
@@ -143,8 +144,8 @@ for (const s of [
   const work = workNow(s);
   assert.equal(work.working.length, 0, "a person's own terminal is not work");
   assert.deepEqual(work.waiting.map((e) => e.line).sort(), [
-    "Asking for permission",
-    "Needs a sign-in",
+    "Needs you: approval",
+    "Needs you: sign in",
   ]);
   assert.deepEqual(work.queued.map((e) => e.line).sort(), ["Starting", "Waiting for a place"]);
   assert.deepEqual(work.silent.map((e) => e.line).sort(), [

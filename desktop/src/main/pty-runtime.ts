@@ -596,7 +596,7 @@ export function screenExcerpt(raw: string, maxLines = 6, maxChars = 320): string
   return tail.length > maxChars ? `…${tail.slice(-maxChars)}` : tail;
 }
 
-const agentLabel = (agent: AgentOption) => (agent === "gemini" ? "Antigravity" : agent);
+const agentLabel = (agent: AgentOption) => (agent === "gemini" ? "Gemini" : agent);
 
 const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
 const normalizeScreenText = (s: string) => s.replace(ANSI_RE, "").toLowerCase().replace(/\s+/g, " ").trim();

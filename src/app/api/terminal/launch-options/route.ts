@@ -22,6 +22,7 @@ import {
   type LaunchMachineId,
   type LaunchOptions,
 } from "@/lib/agents/launch-options";
+import { projectTitle } from "@/lib/project-display";
 import { recommendLaunch } from "@/lib/agents/launch-recommend";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export async function GET(req: Request) {
   });
   const launchable = launchProjects(projects).map((p) => ({
     name: p.name,
-    title: p.name,
+    title: projectTitle({ name: p.name }),
     dir: p.dirPath ?? null,
     agentPref: p.agentPref ?? null,
     live: Boolean(p.liveUrl),
@@ -81,7 +82,8 @@ export async function GET(req: Request) {
 
   const body: LaunchOptions = {
     machines,
-    projects: projectViews,
+    // By name, as they are read; the recommendation above keeps the person's order.
+    projects: [...projectViews].sort((a, b) => projectTitle(a).localeCompare(projectTitle(b))),
     worktrees: launchWorktrees(
       sessions,
       snapshots.flatMap((s) =>

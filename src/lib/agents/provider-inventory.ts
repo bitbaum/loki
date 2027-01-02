@@ -173,7 +173,7 @@ export function versionBelongsTo(id: string, versionOut: string): boolean {
     ["grok", /\bgrok\b|\[unified\]/i],
     ["claude", /\bclaude\b/i],
     ["codex", /\bcodex\b/i],
-    ["gemini", /\bgemini\b|\bantigravity\b/i],
+    ["gemini", /\bgemini\b/i],
     ["opencode", /\bopencode\b/i],
     ["qwen-code", /\bqwen\b/i],
     ["kimi", /\bkimi\b/i],
@@ -318,11 +318,14 @@ async function run(
   bin: string,
   args: string[],
   timeoutMs: number,
+  spec?: Pick<ProviderSpec, "withoutEnv" | "withEnv">,
 ): Promise<{ ok: boolean; out: string }> {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...spec?.withEnv };
+  for (const name of spec?.withoutEnv ?? []) delete env[name];
   const r = await quietExec(bin, args, {
     timeout: timeoutMs,
     cwd: os.tmpdir(),
-    env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
+    env: { ...env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
     maxBuffer: 1 << 20,
   });
   // A tool that cannot start says nothing itself: the reason is what is shown.
@@ -401,18 +404,11 @@ type CredMeta = {
   claudeAiOauth?: { expiresAt?: unknown };
   expiry_date?: unknown;
   expiresAt?: unknown;
-  expires_at?: unknown;
 };
 export function readLoginExpiry(id: string, home = HOME): string | null {
   const candidates: Record<string, Array<{ file: string; pick: (j: CredMeta) => unknown }>> = {
     claude: [{ file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt }],
-    gemini: [
-      {
-        file: ".gemini/antigravity-cli/antigravity-oauth-token",
-        pick: (j) => j?.expiresAt ?? j?.expires_at ?? j?.expiry_date,
-      },
-      { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date ?? j?.expiresAt },
-    ],
+    gemini: [{ file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date ?? j?.expiresAt }],
   };
   const list = candidates[id];
   if (!list) return null;
@@ -458,6 +454,7 @@ export function nextActionFor(
   if (e.probe && !e.probe.ok) return `fix: ${e.probe.detail}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
+    if (!k) return `sign in on that machine (run ${spec.bins[0] ?? spec.id} once)`;
     return channel === "cloud"
       ? `add ${k} to Loki Cloud's env (/opt/loki/runner/.env)`
       : spec.loginFiles.length
@@ -513,13 +510,16 @@ async function runDueProbes(
     };
     if (force) {
       const results = await Promise.all(
-        due.map(async ({ spec, bin }) => ({ spec, r: await run(bin, spec.probe!(bin), 120_000) })),
+        due.map(async ({ spec, bin }) => ({
+          spec,
+          r: await run(bin, spec.probe!(bin), 120_000, spec),
+        })),
       );
       for (const { spec, r } of results) stamp(spec, r);
       writeCache(c);
     } else {
       for (const { spec, bin } of due) {
-        stamp(spec, await run(bin, spec.probe!(bin), 120_000));
+        stamp(spec, await run(bin, spec.probe!(bin), 120_000, spec));
         writeCache(c);
       }
     }
@@ -670,6 +670,30 @@ export function usableAgents(inv: readonly ProviderInventoryEntry[]): string[] {
     .map((e) => e.id);
 }
 
+/**
+ * Gemini as Loki means it: Gemini CLI with the Google sign-in. A builder from
+ * before 2 Jan 2027 reports Antigravity (`agy`) under this id, and counts an
+ * API key as a sign-in. Neither stands in for it, so neither is taken as it.
+ */
+function onlyGemini(e: ProviderInventoryEntry): ProviderInventoryEntry {
+  if (e.id !== "gemini") return e;
+  const other =
+    /(?:^|[\\/])agy[^\\/]*$/i.test(e.path ?? "") || /antigravity/i.test(e.authVia ?? "");
+  const keyed = e.auth === "key" || /api-?key|vertex/i.test(e.authMode ?? "");
+  if (!other && !keyed) return e;
+  const { models: _models, limits: _limits, modelDefault: _default, ...rest } = e;
+  return {
+    ...rest,
+    installed: !other && e.installed,
+    path: other ? null : e.path,
+    version: other ? null : e.version,
+    auth: "none",
+    authVia: null,
+    probe: null,
+    healthy: false,
+  };
+}
+
 export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const ids = new Set(PROVIDERS.map((p) => p.id));
@@ -679,6 +703,7 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
         !!e && typeof e === "object" && ids.has((e as { id?: string }).id ?? ""),
     )
     .slice(0, PROVIDERS.length)
+    .map(onlyGemini)
     .map((e) => ({
       ...(typeof e.cooldownUntil === "number" && Number.isFinite(e.cooldownUntil)
         ? { cooldownUntil: e.cooldownUntil }

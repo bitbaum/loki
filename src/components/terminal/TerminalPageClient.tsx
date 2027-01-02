@@ -68,6 +68,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           initialRunId={initialRunId}
           initialExplain={searchParams.get("explain") === "1"}
           initialPrompt={initialPrompt}
+          initialNew={searchParams.get("new") === "1"}
           onAddress={setOwn}
           toolbarExtra={<ProviderChip />}
         />

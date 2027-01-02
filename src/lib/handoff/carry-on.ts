@@ -50,7 +50,7 @@ async function handoffSession(
 }
 
 /** What can go on with it now, best first. Works on both ended and live sessions
- *  (e.g. when Claude or Codex hits a usage limit and you want to switch to Antigravity). */
+ *  (e.g. when Claude or Codex hits a usage limit and you want to switch to Gemini). */
 export async function carryOnOptions(
   userId: string,
   tab: string,

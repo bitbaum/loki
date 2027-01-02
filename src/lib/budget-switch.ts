@@ -5,7 +5,7 @@
  */
 import { isPersonTab } from "@/lib/home-terminal";
 import type { SessionIndexRow } from "@/lib/session-index-load";
-import { maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+import { choseAutomatic, type SwitchPolicy } from "@/lib/switch-policy";
 
 export type BudgetSwitch = {
   tab: string;
@@ -41,7 +41,7 @@ export function budgetSwitches(
     // Words somebody typed and did not send would go out with the command. A
     // runner that does not say so is not asked to guess.
     if (s.unsentInput !== false) return [];
-    if (!maySwitchAutomatically(policy, { tool: s.provider, model: to.model })) return [];
+    if (!choseAutomatic(policy, { tool: s.provider, model: to.model })) return [];
     return [
       {
         tab: s.tab,

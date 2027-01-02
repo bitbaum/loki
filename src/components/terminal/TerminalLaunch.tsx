@@ -4,7 +4,7 @@ import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunchProject } from "@/app/api/terminal/context/route";
@@ -16,12 +16,7 @@ import {
 } from "@/lib/run-tab";
 import { projectTitle } from "@/lib/project-display";
 import { APP_URL } from "@/config/brand";
-import {
-  AUTO_CHOICE,
-  AUTO_MODEL_LABEL,
-  launchTool,
-  pickLaunchTool,
-} from "@/lib/agents/launch-registry";
+import { AUTO_CHOICE, AUTO_MODEL_LABEL, launchTool } from "@/lib/agents/launch-registry";
 import type { LaunchMachineView, LaunchOptions } from "@/lib/agents/launch-options";
 import { projectBlockedOn, recommendLaunch } from "@/lib/agents/launch-recommend";
 import {
@@ -30,14 +25,14 @@ import {
   launchPermissionsFor,
   type LaunchPermission,
 } from "@/lib/permission-level";
-import { Segmented } from "@/components/ui/segmented";
-import { timeAgo } from "@/lib/dates";
+import { EMPTY_DRAFT, draftEngine, type LaunchDraftState } from "./launch-draft";
 import {
   LaunchChoices,
   LaunchSkeleton,
   MachineRow,
   ToolRow,
   WhyNoStart,
+  WorktreeChoice,
   launchMachineKey,
 } from "./TerminalLaunchParts";
 
@@ -96,7 +91,10 @@ export function TerminalLaunch({
   currentTab = null,
   onStarted,
   onOpenSession,
+  onCancel,
+  stayOnMachine = false,
   framed = true,
+  ...shared
 }: {
   projects: TerminalLaunchProject[];
   agents: { id: string; label: string; available?: boolean; availabilityReason?: string }[];
@@ -112,23 +110,30 @@ export function TerminalLaunch({
   currentTab?: string | null;
   onStarted?: (tab: string, commandId?: string) => void;
   onOpenSession?: (tab: string) => void;
+  /** Puts the form away; its button stands beside Start. */
+  onCancel?: () => void;
+  /** Start on `channel` whenever it can: the box behind the dialog does. */
+  stayOnMachine?: boolean;
   framed?: boolean;
   where?: {
     value: string;
     options: { id: string; label: string; disabledReason: string | null }[];
     onChange: (id: string) => void;
   } | null;
-}) {
+} & Partial<LaunchDraftState>) {
+  // Shared with the page's own box where there is one, else this form's.
+  const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT);
+  const draft = shared.draft ?? ownDraft;
+  const setDraft = shared.onDraft ?? ((change) => setOwnDraft((was) => ({ ...was, ...change })));
+  // The project it opened on: a pick in the form must not load it all again.
+  const [openedOn] = useState(activeProject);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [machineId, setMachineId] = useState<string | null>(null);
-  const [toolId, setToolId] = useState<string | null>(null);
-  const [modelId, setModelId] = useState(AUTO_CHOICE);
   const [effortId, setEffortId] = useState(AUTO_CHOICE);
   const [permissionId, setPermissionId] = useState<LaunchPermission | null>(null);
-  const [projectName, setProjectName] = useState<string | null>(null);
   const [sessionName, setSessionName] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
-  const [worktreeChoice, setWorktreeChoice] = useState<"new" | "existing">("new");
+  const [wantsKept, setUseKept] = useState(false);
   const [worktreeDir, setWorktreeDir] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -140,14 +145,14 @@ export function TerminalLaunch({
   const reload = useCallback(async () => {
     const params = new URLSearchParams();
     if (channel) params.set("channel", channel);
-    if (activeProject) params.set("project", activeProject);
+    if (openedOn) params.set("project", openedOn);
     const response = await fetch(`/api/terminal/launch-options?${params}`, { cache: "no-store" });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       throw new Error(body.error ?? "The machines could not be read.");
     }
     return (await response.json()) as LaunchOptions & { ok: true };
-  }, [activeProject, channel]);
+  }, [openedOn, channel]);
 
   /** Reads the machine's AI tools again, then the form's lists. */
   const checkMachine = useCallback(
@@ -175,8 +180,6 @@ export function TerminalLaunch({
         setLoad({ status: "ready", data });
         const { machineId: id, computer } = data.recommended;
         const first = data.machines.find((m) => m.id === id && (m.computer ?? null) === computer);
-        setProjectName((prev) => prev ?? data.recommended.project);
-        setModelId(AUTO_CHOICE);
         setEffortId(AUTO_CHOICE);
         // A tool whose last check failed is asked again once, on opening.
         if (first && lastCheckFailed(first)) void checkMachine(first);
@@ -195,7 +198,7 @@ export function TerminalLaunch({
 
   const data = load.status === "ready" ? load.data : null;
   const project =
-    data?.projects.find((p) => p.name === (projectName ?? data.recommended.project)) ??
+    data?.projects.find((p) => p.name === (draft.project ?? data.recommended.project)) ??
     data?.projects[0] ??
     null;
   // Until the person picks a machine or a tool, both follow the project.
@@ -205,8 +208,15 @@ export function TerminalLaunch({
     activeProject: project?.name,
     preferredChannel: channel,
   });
+  const onScreen = stayOnMachine ? data?.machines.find((m) => m.id === channel) : undefined;
   const machine =
     data?.machines.find((m) => launchMachineKey(m) === machineId) ??
+    (onScreen &&
+    !onScreen.disabledReason &&
+    !projectBlockedOn(project, onScreen) &&
+    onScreen.tools.some((t) => t.startable)
+      ? onScreen
+      : null) ??
     (pinChannel
       ? data?.machines.find((m) => m.id === "cloud")
       : (data?.machines.find(
@@ -215,13 +225,7 @@ export function TerminalLaunch({
     null;
   const blocked = machine && (machine.disabledReason ?? projectBlockedOn(project, machine));
   const tools = machine?.tools ?? [];
-  const pickedToolId =
-    toolId && tools.some((t) => t.id === toolId && t.startable)
-      ? toolId
-      : machine
-        ? pickLaunchTool(machine.tools, null, data?.engineOrder)
-        : "";
-  const tool = tools.find((t) => t.id === pickedToolId) ?? null;
+  const { tool, model: modelId } = draftEngine(draft, tools, data?.engineOrder);
   const machineTabs = machine?.sessions.length ? machine.sessions : openTabs;
   const running = project ? sessionsOfProject(machineTabs, project.name) : [];
   const elsewhere = running.find((tab) => tab !== currentTab) ?? running[0] ?? null;
@@ -238,7 +242,7 @@ export function TerminalLaunch({
   const kept = (data?.worktrees ?? []).filter(
     (w) => !machine?.brief && w.project === project?.name && w.machineId === machine?.id,
   );
-  const useKept = worktreeChoice === "existing" && kept.length > 0;
+  const useKept = wantsKept && kept.length > 0;
   const keptDir = kept.some((w) => w.folder === worktreeDir) ? worktreeDir : kept[0]?.folder;
 
   const start = async () => {
@@ -311,7 +315,7 @@ export function TerminalLaunch({
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       const tag = (event.target as HTMLElement).tagName;
-      if (tag !== "TEXTAREA" && tag !== "SELECT") {
+      if (!["TEXTAREA", "SELECT", "SUMMARY", "A"].includes(tag) && !isAction(event.target)) {
         event.preventDefault();
         void start();
       }
@@ -332,296 +336,264 @@ export function TerminalLaunch({
     return <LaunchStarted tool={startedAs} project={project?.name ?? ""} warning={startWarning} />;
   }
 
+  const options = [
+    machine?.name,
+    modelId === AUTO_CHOICE ? "Auto model" : (tool?.modelNames?.[modelId] ?? modelId),
+    permission && LAUNCH_PERMISSION_CHOICES[permission].label,
+  ].filter(Boolean);
+  const canStart = Boolean(!busy && project && tool?.startable && machine && !blocked && !full);
+
   return (
     <div
       ref={panelRef}
       tabIndex={-1}
-      className={framed ? "ui-card-shell ui-launch-panel" : "ui-launch-panel ui-launch-panel-flush"}
+      className={framed ? "ui-card-shell ui-launch-panel" : "ui-launch-sheet"}
       onKeyDown={onKeyDown}
     >
-      <div className="ui-launch-head">
+      <div className={framed ? "ui-launch-body" : "ui-launch-body ui-sheet-body"}>
         <h2 className="ui-section-heading" id="new-session-title">
           New session
         </h2>
-        <p className="ui-launch-hint">Enter starts. Arrows move. Ctrl+Shift+N opens this panel.</p>
-      </div>
 
-      {load.status === "loading" && <LaunchSkeleton />}
-      {load.status === "error" && (
-        <div className="flex flex-col gap-2">
-          <p className="ui-error">{load.message}</p>
-          <button
-            type="button"
-            className="ui-btn-secondary self-start"
-            onClick={() => {
-              setLoad({ status: "loading" });
-              reload()
-                .then((data) => setLoad({ status: "ready", data }))
-                .catch((e: unknown) =>
-                  setLoad({
-                    status: "error",
-                    message: e instanceof Error ? e.message : "The machines could not be read.",
-                  }),
-                );
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      )}
+        {load.status === "loading" && <LaunchSkeleton />}
+        {load.status === "error" && (
+          <div className="flex flex-col gap-2">
+            <p className="ui-error">{load.message}</p>
+            <button
+              type="button"
+              className="ui-btn-secondary self-start"
+              onClick={() => {
+                setLoad({ status: "loading" });
+                reload()
+                  .then((data) => setLoad({ status: "ready", data }))
+                  .catch((e: unknown) =>
+                    setLoad({
+                      status: "error",
+                      message: e instanceof Error ? e.message : "The machines could not be read.",
+                    }),
+                  );
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
-      {data && (
-        <>
-          <section className="ui-launch-section" aria-labelledby="launch-machine-label">
-            <h3 id="launch-machine-label" className="ui-micro-label">
-              Machine
-            </h3>
-            <div className="ui-launch-list" role="listbox" aria-label="Machine">
-              {data.machines.map((m) => (
-                <MachineRow
-                  key={launchMachineKey(m)}
-                  machine={m}
-                  blocked={projectBlockedOn(project, m)}
-                  selected={machine !== null && launchMachineKey(machine) === launchMachineKey(m)}
-                  onSelect={() => {
-                    setMachineId(launchMachineKey(m));
-                    if (lastCheckFailed(m) && !checking) void checkMachine(m);
-                    setToolId(null);
-                    setModelId(AUTO_CHOICE);
-                    setEffortId(AUTO_CHOICE);
-                  }}
-                />
-              ))}
-            </div>
-            {suggested.why && !machineId && !pinChannel ? (
-              <p className="ui-launch-hint" data-testid="launch-why">
-                {suggested.why}
-              </p>
-            ) : null}
-          </section>
-
-          <section className="ui-launch-section" aria-labelledby="launch-tool-label">
-            <h3 id="launch-tool-label" className="ui-micro-label">
-              AI tool
-            </h3>
-            <div className="ui-launch-list" role="listbox" aria-label="AI tool">
-              {tools.map((t) => (
-                <ToolRow
-                  key={t.id}
-                  tool={t}
-                  selected={tool?.id === t.id}
-                  checking={checking}
-                  onSelect={() => {
-                    if (!t.startable) return;
-                    setToolId(t.id);
-                    setModelId(AUTO_CHOICE);
-                    setEffortId(AUTO_CHOICE);
-                  }}
-                  onTurnOn={() => void turnOn(t.id)}
-                  onSignIn={() => void signIn(t.id)}
-                  onCheck={() => machine && void checkMachine(machine)}
-                />
-              ))}
-            </div>
-            {machine?.extraTools.length ? (
-              <p className="ui-launch-hint">
-                Also on this machine, not started from here:{" "}
-                {machine.extraTools.map((t) => t.label).join(", ")}.
-              </p>
-            ) : null}
-          </section>
-
-          <LaunchChoices
-            id="model"
-            label="Model"
-            picked={modelId}
-            onPick={setModelId}
-            choices={[
-              { id: AUTO_CHOICE, title: AUTO_MODEL_LABEL },
-              ...(tool?.modelsUnavailable ? [] : modelChoices(tool)),
-            ]}
-            unavailable={tool?.modelsUnavailable ?? null}
-            hint={
-              tool?.budget ??
-              (tool?.modelsReadAt
-                ? `Model list read ${new Date(tool.modelsReadAt).toLocaleString("en-GB")}.`
-                : null)
-            }
-          />
-
-          {spec?.supportsEffort ? (
-            <LaunchChoices
-              id="effort"
-              label="Effort"
-              picked={effortId}
-              onPick={setEffortId}
-              choices={spec.efforts.map((c) => ({ id: c.id, title: c.label, detail: c.means }))}
-              hint={effortId !== AUTO_CHOICE ? `The session starts on ${effortId} effort.` : null}
-            />
-          ) : null}
-
-          {levels.length > 0 ? (
-            <LaunchChoices
-              id="permission"
-              label="Permission"
-              picked={permission}
-              onPick={setPermissionId}
-              choices={levels.map((id) => ({
-                id,
-                title: LAUNCH_PERMISSION_CHOICES[id].label,
-                detail: `${LAUNCH_PERMISSION_CHOICES[id].means} ${LAUNCH_PERMISSION_CHOICES[id].risk}`,
-              }))}
-              hint={levelDefault?.why ?? null}
-            />
-          ) : null}
-
-          <section className="ui-launch-section" aria-labelledby="launch-name-label">
-            <h3 id="launch-name-label" className="ui-micro-label">
-              Session name
-            </h3>
-            <input
-              className="ui-input-compact"
-              aria-labelledby="launch-name-label"
-              value={sessionName}
-              onChange={(e) => setSessionName(e.target.value)}
-              placeholder="Optional name"
-              maxLength={80}
-            />
-          </section>
-
-          <section className="ui-launch-section" aria-labelledby="launch-worktree-label">
-            <h3 id="launch-worktree-label" className="ui-micro-label">
-              Worktree
-            </h3>
-            {kept.length > 0 ? (
-              <Segmented
-                label="Worktree"
-                value={worktreeChoice}
-                onChange={(id) => setWorktreeChoice(id === "existing" ? "existing" : "new")}
-                options={[
-                  { id: "new", label: "New worktree" },
-                  { id: "existing", label: "Existing worktree" },
-                ]}
-              />
-            ) : null}
-            {useKept ? (
-              <label className="flex flex-col gap-1">
-                <span className="ui-launch-hint">
-                  The files as an ended session left them, on its branch.
-                </span>
-                <select
-                  className="ui-input-compact"
-                  aria-label="Existing worktree"
-                  value={keptDir}
-                  onChange={(e) => setWorktreeDir(e.target.value)}
-                >
-                  {kept.map((w) => (
-                    <option key={w.folder} value={w.folder}>
-                      {[
-                        w.branch,
-                        w.commit,
-                        w.title,
-                        w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <label className="flex flex-col gap-1">
-                <span className="ui-launch-hint">Start from this branch</span>
-                <input
-                  className="ui-input-compact"
-                  value={baseBranch}
-                  placeholder="The project's main branch"
-                  onChange={(e) => setBaseBranch(e.target.value)}
-                  maxLength={120}
-                />
-              </label>
-            )}
-          </section>
-
-          <section className="ui-launch-section" aria-labelledby="launch-project-label">
-            <h3 id="launch-project-label" className="ui-micro-label">
-              Project
-            </h3>
-            {data.projects.length === 0 ? (
-              <p className="text-sm text-text-secondary">
-                Add a project first: a session works in a project&apos;s folder.{" "}
-                <Link className="ui-link-subtle" href="/projects">
-                  Add a project
-                </Link>
-              </p>
-            ) : (
-              <label className="flex flex-col gap-1">
-                <span className="sr-only">Project</span>
+        {data && (
+          <>
+            <section className="ui-launch-section" aria-labelledby="launch-project-label">
+              <h3 id="launch-project-label" className="ui-micro-label">
+                Project
+              </h3>
+              {data.projects.length === 0 ? (
+                <p className="text-sm text-text-secondary">
+                  Add a project first: a session works in a project&apos;s folder.{" "}
+                  <Link className="ui-link-subtle" href="/projects">
+                    Add a project
+                  </Link>
+                </p>
+              ) : (
                 <select
                   id="terminal-launch-project"
+                  aria-labelledby="launch-project-label"
                   className="ui-input-compact"
                   value={project?.name ?? ""}
-                  onChange={(e) => setProjectName(e.target.value)}
+                  onChange={(e) => setDraft({ project: e.target.value })}
                 >
                   {data.projects.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.title?.trim() || p.name}
+                      {projectTitle(p)}
                     </option>
                   ))}
                 </select>
-              </label>
-            )}
-          </section>
+              )}
+              {running.length > 0 && project && (
+                <div className="ui-launch-existing">
+                  <p className="min-w-0 flex-1 text-sm text-text-secondary">
+                    {full
+                      ? `${projectTitle(project)} already has ${running.length} sessions, the most one project runs at once.`
+                      : `${projectTitle(project)} already has a session.`}
+                  </p>
+                  {elsewhere && onOpenSession ? (
+                    <button
+                      type="button"
+                      className="ui-btn-secondary"
+                      onClick={() => onOpenSession(elsewhere)}
+                    >
+                      Open it
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </section>
 
-          {running.length > 0 && project && (
-            <div className="ui-launch-existing">
-              <p className="text-sm text-text-secondary">
-                {full
-                  ? `${projectTitle(project)} already has ${running.length} sessions, the most one project runs at once.`
-                  : `${projectTitle(project)} already has a session.`}
-              </p>
-              <div className="ui-launch-existing-actions">
-                {elsewhere && onOpenSession ? (
-                  <button
-                    type="button"
-                    className="ui-btn-secondary"
-                    onClick={() => onOpenSession(elsewhere)}
-                  >
-                    Open it
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="ui-btn-primary"
-                  onClick={() => void start()}
-                  disabled={busy || !tool?.startable || !machine || Boolean(blocked) || full}
-                >
-                  {busy ? <Loader2 className="ui-spinner" /> : null}
-                  Start another
-                </button>
+            <section className="ui-launch-section" aria-labelledby="launch-tool-label">
+              <h3 id="launch-tool-label" className="ui-micro-label">
+                AI tool
+              </h3>
+              <div className="ui-launch-list" role="listbox" aria-label="AI tool">
+                {tools.map((t) => (
+                  <ToolRow
+                    key={t.id}
+                    tool={t}
+                    selected={tool?.id === t.id}
+                    checking={checking}
+                    onSelect={() => {
+                      if (!t.startable) return;
+                      setDraft({ tool: t.id, model: AUTO_CHOICE });
+                      setEffortId(AUTO_CHOICE);
+                    }}
+                    onTurnOn={() => void turnOn(t.id)}
+                    onSignIn={() => void signIn(t.id)}
+                    onCheck={() => machine && void checkMachine(machine)}
+                  />
+                ))}
               </div>
-            </div>
-          )}
+            </section>
 
-          {running.length === 0 && (
+            <details className="ui-launch-options">
+              <summary className="ui-launch-options-summary">
+                <span className="font-medium text-text-primary">Options</span>
+                <span className="min-w-0 flex-1 truncate">{options.join(" · ")}</span>
+                <ChevronDown className="ui-launch-options-mark" aria-hidden="true" />
+              </summary>
+              <div className="flex flex-col gap-4 pt-3">
+                <section className="ui-launch-section" aria-labelledby="launch-machine-label">
+                  <h3 id="launch-machine-label" className="ui-micro-label">
+                    Machine
+                  </h3>
+                  <div className="ui-launch-list" role="listbox" aria-label="Machine">
+                    {data.machines.map((m) => (
+                      <MachineRow
+                        key={launchMachineKey(m)}
+                        machine={m}
+                        blocked={projectBlockedOn(project, m)}
+                        selected={
+                          machine !== null && launchMachineKey(machine) === launchMachineKey(m)
+                        }
+                        onSelect={() => {
+                          setMachineId(launchMachineKey(m));
+                          if (lastCheckFailed(m) && !checking) void checkMachine(m);
+                          setEffortId(AUTO_CHOICE);
+                        }}
+                      />
+                    ))}
+                  </div>
+                  {suggested.why && !machineId && !pinChannel ? (
+                    <p className="ui-launch-hint" data-testid="launch-why">
+                      {suggested.why}
+                    </p>
+                  ) : null}
+                </section>
+
+                <LaunchChoices
+                  id="model"
+                  label="Model"
+                  picked={modelId}
+                  onPick={(model) => setDraft({ model })}
+                  choices={[
+                    { id: AUTO_CHOICE, title: AUTO_MODEL_LABEL },
+                    ...(tool?.modelsUnavailable ? [] : modelChoices(tool)),
+                  ]}
+                  unavailable={tool?.modelsUnavailable ?? null}
+                  hint={
+                    tool?.budget ??
+                    (tool?.modelsReadAt
+                      ? `Model list read ${new Date(tool.modelsReadAt).toLocaleString("en-GB")}.`
+                      : null)
+                  }
+                />
+
+                {spec?.supportsEffort ? (
+                  <LaunchChoices
+                    id="effort"
+                    label="Effort"
+                    picked={effortId}
+                    onPick={setEffortId}
+                    choices={spec.efforts.map((c) => ({
+                      id: c.id,
+                      title: c.label,
+                      detail: c.means,
+                    }))}
+                    hint={
+                      effortId !== AUTO_CHOICE ? `The session starts on ${effortId} effort.` : null
+                    }
+                  />
+                ) : null}
+
+                {levels.length > 0 ? (
+                  <LaunchChoices
+                    id="permission"
+                    label="Permission"
+                    picked={permission}
+                    onPick={setPermissionId}
+                    choices={levels.map((id) => ({
+                      id,
+                      title: LAUNCH_PERMISSION_CHOICES[id].label,
+                      detail: `${LAUNCH_PERMISSION_CHOICES[id].means} ${LAUNCH_PERMISSION_CHOICES[id].risk}`,
+                    }))}
+                    hint={levelDefault?.why ?? null}
+                  />
+                ) : null}
+
+                <section className="ui-launch-section" aria-labelledby="launch-name-label">
+                  <h3 id="launch-name-label" className="ui-micro-label">
+                    Session name
+                  </h3>
+                  <input
+                    className="ui-input-compact"
+                    aria-labelledby="launch-name-label"
+                    value={sessionName}
+                    onChange={(e) => setSessionName(e.target.value)}
+                    placeholder="Optional name"
+                    maxLength={80}
+                  />
+                </section>
+
+                <WorktreeChoice
+                  kept={kept}
+                  useKept={useKept}
+                  keptDir={keptDir}
+                  onUseKept={setUseKept}
+                  onKeptDir={setWorktreeDir}
+                  baseBranch={baseBranch}
+                  onBaseBranch={setBaseBranch}
+                />
+              </div>
+            </details>
+          </>
+        )}
+      </div>
+
+      {data && (
+        <div className={framed ? "ui-launch-foot" : "ui-launch-foot ui-sheet-foot"}>
+          {error && <p className="ui-error">{error}</p>}
+          <WhyNoStart reason={blocked ?? (tool ? null : "No AI tool can start here now.")} />
+          <div className="flex gap-2">
             <button
               type="button"
-              className="ui-btn-primary self-start"
+              className="ui-btn-primary min-h-11 flex-1"
               onClick={() => void start()}
-              disabled={busy || !project || !tool?.startable || !machine || Boolean(blocked)}
+              disabled={!canStart}
             >
               {busy ? <Loader2 className="ui-spinner" /> : null}
-              Start
+              {running.length > 0 ? "Start another" : "Start"}
             </button>
-          )}
-          <WhyNoStart reason={tool && !tool.startable ? tool.reason : null} />
-          <WhyNoStart reason={blocked ?? null} />
-        </>
+            {onCancel && (
+              <button type="button" className="ui-btn-secondary min-h-11" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
       )}
-      {error && <p className="ui-error">{error}</p>}
     </div>
   );
 }
+
+/** A button that does something of its own: Enter on it is that, not Start. */
+const isAction = (target: EventTarget) =>
+  target instanceof HTMLButtonElement && target.dataset.launchChoice === undefined;
 
 function LaunchStarted({
   tool,

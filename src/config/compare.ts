@@ -198,7 +198,7 @@ export const COMPARE_LOKI_ROW: Omit<CompareRow, "source"> = {
 export const COMPARE_DIFFERENCES = [
   {
     title: "It runs the agents. It is not one.",
-    body: "Claude Code, Codex, Cursor, Antigravity and Grok each plug in. A project is not tied to one company's model, limits or outage: when one agent has used up its allowance, Loki can hand the work to the next.",
+    body: "Claude Code, Codex, Cursor, Gemini and Grok each plug in. A project is not tied to one company's model, limits or outage: when one agent has used up its allowance, Loki can hand the work to the next.",
   },
   {
     title: "It owns the whole loop.",

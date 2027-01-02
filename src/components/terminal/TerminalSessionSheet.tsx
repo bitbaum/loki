@@ -13,11 +13,8 @@ import { useMachineNames } from "@/hooks/use-machine-names";
 import { AGENT_SWITCH_COPY, RUNS_ON_COPY } from "@/config/terminal-copy";
 import { badgeNames } from "./terminal-strip-tabs";
 import { QueuedSessions } from "./QueuedSessions";
-import {
-  orderSessions,
-  SESSION_STATUS_WORDS,
-  type SessionStatus,
-} from "@/lib/terminal-session-status";
+import type { SessionStatus } from "@/lib/session-status";
+import { orderSessions } from "@/lib/terminal-session-status";
 
 export type SheetTab = {
   id: string;
@@ -25,6 +22,7 @@ export type SheetTab = {
   badge?: string;
   line?: string;
   status?: SessionStatus | null;
+  statusWords?: string | null;
 };
 
 const SOURCE_ICON: Record<TerminalSource, typeof Cloud> = {
@@ -37,6 +35,8 @@ const SOURCE_ICON: Record<TerminalSource, typeof Cloud> = {
  *  waiting on you. Finished, working and open are words. */
 const STATUS_DOT: Partial<Record<SessionStatus, "warning">> = {
   "needs-you": "warning",
+  stalled: "warning",
+  failed: "warning",
 };
 
 /**
@@ -153,12 +153,9 @@ export function TerminalSessionSheet({
                   title={tab.label}
                   // Every row reads "Agent · state", the agent by name: two of
                   // five rows had no state and the agent was its id ("claude").
-                  // No status from the stream means nothing is happening there.
                   secondary={
                     tab.line ??
-                    [badgeNames(tab.badge, agents), SESSION_STATUS_WORDS[tab.status ?? "idle"]]
-                      .filter(Boolean)
-                      .join(" · ")
+                    [badgeNames(tab.badge, agents), tab.statusWords].filter(Boolean).join(" · ")
                   }
                   status={tab.status ? STATUS_DOT[tab.status] : undefined}
                   onClick={() => {

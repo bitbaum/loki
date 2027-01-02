@@ -195,7 +195,7 @@ export const PROVIDERS = {
       block: "not-installed",
     },
     { id: "codex", label: "Codex", usable: true, reason: null, block: null },
-    { id: "gemini", label: "Antigravity", usable: true, reason: null, block: null },
+    { id: "gemini", label: "Gemini", usable: true, reason: null, block: null },
     { id: "grok", label: "Grok", usable: true, reason: null, block: null },
   ],
   next: { id: "codex", label: "Codex", usable: true, reason: null, block: null },

@@ -58,13 +58,17 @@ const auto = planHandoff({
 assert.equal(auto.kind, "automatic");
 assert.ok(auto.kind === "automatic" && auto.target.tool === "claude" && !auto.target.moves);
 
-const ask = planHandoff({ ...base, machines: [cloud], policy: policy({}) });
+const unset = planHandoff({ ...base, machines: [cloud], policy: policy({}) });
+assert.ok(unset.kind === "automatic" && unset.target.tool === "claude", "the default");
+
+const asking = policy({ tools: { claude: "ask" } });
+const ask = planHandoff({ ...base, machines: [cloud], policy: asking });
 assert.ok(ask.kind === "ask" && ask.target.tool === "claude", "asks, with the first in the order");
 
 const second = planHandoff({
   ...base,
   machines: [cloud],
-  policy: policy({ tools: { cursor: "automatic" } }),
+  policy: policy({ tools: { claude: "ask", cursor: "automatic" } }),
 });
 assert.ok(second.kind === "automatic" && second.target.tool === "cursor");
 

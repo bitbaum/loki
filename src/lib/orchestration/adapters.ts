@@ -52,7 +52,7 @@ export const ADAPTER_DEFINITIONS: Record<AdapterId, AdapterDefinition> = {
   },
   gemini: {
     id: "gemini",
-    label: "Antigravity",
+    label: "Gemini",
     capabilities: createCapabilities({
       launchSession: true,
       injectTask: true,
@@ -60,11 +60,11 @@ export const ADAPTER_DEFINITIONS: Record<AdapterId, AdapterDefinition> = {
       sessionHandoff: true,
       tabInjected: true,
     }),
-    notes: "Local Antigravity CLI integration (legacy internal ID: gemini).",
+    notes: "Gemini CLI, signed in with Google.",
   },
   grok: {
     id: "grok",
-    label: "Grok",
+    label: "Grok Build",
     capabilities: createCapabilities({
       launchSession: true,
       injectTask: true,

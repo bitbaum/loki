@@ -16,6 +16,7 @@
  * the web app and the browser all import this file.
  * docs/design/dle11-terminal-redesign.md, "Goal 1".
  */
+import { GEMINI_KEY_ENVS } from "@/lib/agents/provider-specs";
 import { isShellTab } from "@/lib/shell-session";
 
 /** The home terminal's tab. Reserved: no project may be named this. */
@@ -92,11 +93,8 @@ exec "\${SHELL:-/bin/bash}" -l
   if (tool === "gemini") {
     return `#!/bin/sh
 # Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
-if command -v agy >/dev/null 2>&1 || [ -x "$HOME/.local/bin/agy" ]; then
-  "\${SHELL:-/bin/bash}" -lic agy
-else
-  "\${SHELL:-/bin/bash}" -lic gemini
-fi
+unset ${GEMINI_KEY_ENVS.join(" ")}
+"\${SHELL:-/bin/bash}" -lic gemini
 exec "\${SHELL:-/bin/bash}" -l
 `;
   }

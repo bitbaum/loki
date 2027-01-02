@@ -15,6 +15,8 @@ import { readQuota } from "@/lib/auto-mode/router";
 import { tightestWindow, toolQuotaOf } from "./tool-limits";
 import { BILLED_WORDS, billsByUse } from "./tool-order";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
+import { GEMINI_SIGN_IN } from "./provider-auth";
+import { explicitlySignedOut } from "./provider-words";
 
 const SWITCHABLE = new Set<string>(SWITCHABLE_AI_TOOLS);
 
@@ -197,6 +199,22 @@ export function launchToolState(input: {
       reason: `Not installed. ${spec.install}`,
       action: null,
       actionLabel: null,
+      startable: false,
+    };
+  }
+  // A tool with no sign-in check of its own leaves a login file behind after the
+  // sign-in is gone; what it answered last is the truth then.
+  const refused =
+    spec.signInHow === "login-file" &&
+    entry.probe?.ok === false &&
+    explicitlySignedOut(entry.probe.detail);
+  if (spec.id === "gemini" && (entry.auth === "none" || refused)) {
+    return {
+      ...base,
+      state: "not_signed_in",
+      reason: `Not signed in. ${GEMINI_SIGN_IN}`,
+      action: "check_again",
+      actionLabel: "Check again",
       startable: false,
     };
   }

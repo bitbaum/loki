@@ -150,7 +150,7 @@ function runTests(): void {
 
   check("inferAgentLabelFromTabName reads common agent suffixes", () => {
     assert(inferAgentLabelFromTabName("Loki Codex") === "Codex", "expected Codex suffix");
-    assert(inferAgentLabelFromTabName("ops-grok") === "Grok", "expected Grok suffix");
+    assert(inferAgentLabelFromTabName("ops-grok") === "Grok Build", "expected Grok suffix");
     assert(inferAgentLabelFromTabName("scratch") === null, "expected no inferred agent");
   });
 

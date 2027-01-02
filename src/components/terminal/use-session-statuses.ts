@@ -3,46 +3,66 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useControlProjectStream } from "@/hooks/use-control-project-stream";
 import type { FastProjectState } from "@/lib/control-fast-state";
-import { isNewsworthy, sessionStatusOf, type SessionStatus } from "@/lib/terminal-session-status";
+import { sessionStatusOf, sessionStatusWords, type SessionStatus } from "@/lib/session-status";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { isNewsworthy } from "@/lib/terminal-session-status";
 
 /** A session the person is not looking at just finished or started waiting on them. */
-export type SessionNotice = { tab: string; status: SessionStatus };
+export type SessionNotice = { tab: string; status: SessionStatus; words: string };
 
 const NOTICE_MS = 10_000;
+/** The index is a database read: a burst of changes asks for it once. */
+const SETTLE_MS = 1_000;
 
 /**
- * The status of every open session, live — so each tab can say whether it is
- * working, finished or waiting on you without being opened — and the one piece
- * of news worth interrupting for: another session finished, or needs you.
- *
- * Fed by the same stream Control uses. A tab the stream has not reported yet
- * has no status rather than a guessed one.
+ * The one piece of news worth interrupting for: another session finished,
+ * stopped, or needs you. Its status is the session index's, like every other
+ * label on the page; the live stream only says "something changed, read it
+ * again", so a tab and its row cannot disagree.
  */
-export function useSessionStatuses(activeTab: string | null) {
-  const [byTab, setByTab] = useState<Record<string, SessionStatus>>({});
+export function useSessionNews(
+  sessions: readonly SessionIndexRow[],
+  machine: string,
+  activeTab: string | null,
+  refresh: () => void,
+) {
   const [notice, setNotice] = useState<SessionNotice | null>(null);
   const previous = useRef<Record<string, SessionStatus>>({});
-  const active = useRef(activeTab);
-  useEffect(() => {
-    active.current = activeTab;
-  }, [activeTab]);
 
-  const onPatches = useCallback((patches: FastProjectState[]) => {
+  useEffect(() => {
     const next: Record<string, SessionStatus> = {};
     let news: SessionNotice | null = null;
-    for (const patch of patches) {
-      const status = sessionStatusOf(patch);
-      if (!status) continue;
-      next[patch.tab] = status;
-      if (patch.tab !== active.current && isNewsworthy(previous.current[patch.tab], status)) {
-        // "Needs you" outranks "finished" when both arrive in one patch.
-        if (!news || status === "needs-you") news = { tab: patch.tab, status };
+    for (const s of sessions) {
+      if (!s.tab || s.machine !== machine || s.liveness !== "live_pty") continue;
+      const status = sessionStatusOf(s);
+      const key = `${machine}:${s.tab}`;
+      next[key] = status;
+      if (s.tab !== activeTab && isNewsworthy(previous.current[key], status)) {
+        // "Needs you" outranks "finished" when both arrive in one answer.
+        if (!news || status === "needs-you")
+          news = { tab: s.tab, status, words: sessionStatusWords(s) };
       }
     }
     previous.current = { ...previous.current, ...next };
-    setByTab((prev) => ({ ...prev, ...next }));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- news is the difference between two answers
     if (news) setNotice(news);
-  }, []);
+  }, [sessions, machine, activeTab]);
+
+  const seen = useRef("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onPatches = useCallback(
+    (patches: FastProjectState[]) => {
+      const now = JSON.stringify(
+        patches.map((p) => [p.tab, p.currentPrompt?.startedAt, p.readyAt, p.session?.status]),
+      );
+      if (now === seen.current) return;
+      seen.current = now;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(refresh, SETTLE_MS);
+    },
+    [refresh],
+  );
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const ignore = useCallback(() => {}, []);
   useControlProjectStream({ onPatches, onPresence: ignore, onRunnerConnected: ignore });
 
@@ -54,5 +74,5 @@ export function useSessionStatuses(activeTab: string | null) {
 
   // The news is about somewhere else; once you are there, it has been read.
   const visible = notice && notice.tab !== activeTab ? notice : null;
-  return { statuses: byTab, notice: visible, dismissNotice: () => setNotice(null) };
+  return { notice: visible, dismissNotice: () => setNotice(null) };
 }

@@ -23,6 +23,7 @@ import { useTerminalFont, type TerminalFontControl } from "@/hooks/use-terminal-
 import {
   TERMINAL_DESKTOP_FONT,
   TERMINAL_MOBILE_MAX_FONT,
+  TERMINAL_MIN_COLS,
   TERMINAL_TARGET_COLS,
   nextFontSizeForTarget,
   type PtyGeometry,
@@ -43,10 +44,10 @@ import type { TerminalTransport } from "./terminal-transport";
  * and the operator reads sentences that start halfway through a word. That is
  * the torn "irst. Telling it which repos you trust" seen on 2026-08-18.
  *
- * So the phone picks the largest font at which TERMINAL_TARGET_COLS still fits,
- * rather than the most readable font at any width. Small and correct beats
- * comfortable and lying — and the A−/A+ stepper hands the trade back to the
- * operator, who can spend columns on legibility whenever they only need to read.
+ * So a phone draws the whole TERMINAL_TARGET_COLS at a size a person can read
+ * and scrolls sideways; a narrow pane on a computer takes a slightly smaller
+ * font first. It went down to 7px to avoid the scrolling, which nobody could
+ * read (2 Jan 2027). The A−/A+ stepper still sets any size above the floor.
  */
 
 function isNarrowViewport(): boolean {
@@ -818,7 +819,8 @@ export function TerminalView({
         : null;
 
       /**
-       * Shrink the font until TERMINAL_TARGET_COLS fits, or the floor is hit.
+       * Shrink the font until TERMINAL_TARGET_COLS fits, or the floor is hit;
+       * what still does not fit scrolls sideways.
        *
        * Columns scale as 1/fontSize, so one estimate lands within a step or two
        * of the answer and the walk finishes it — cheaper than stepping down from
@@ -827,7 +829,7 @@ export function TerminalView({
        * point of the stepper.
        */
       const fitFontToTarget = () => {
-        if (fontOverrideRef.current !== null || !isNarrowViewport()) {
+        if (fontOverrideRef.current !== null) {
           try {
             fit.fit();
           } catch {
@@ -835,7 +837,7 @@ export function TerminalView({
           }
           return;
         }
-        let size = TERMINAL_MOBILE_MAX_FONT;
+        let size = isNarrowViewport() ? TERMINAL_MOBILE_MAX_FONT : TERMINAL_DESKTOP_FONT;
         term.options.fontSize = size;
         try {
           fit.fit();
@@ -873,6 +875,7 @@ export function TerminalView({
         measure: () => ({ cols: term.cols, rows: term.rows }),
         pin: (cols, rows) => term.resize(cols, rows),
         publish: (cols, rows) => transport.sendResize(cols, rows),
+        minCols: () => (isNarrowViewport() ? TERMINAL_TARGET_COLS : TERMINAL_MIN_COLS),
         onGeometry: setGeometry,
       });
       resyncRef.current = sizes.sync;
@@ -999,10 +1002,10 @@ export function TerminalView({
         ? "last screen · updating…"
         : liveState === "live"
           ? interactive
-            ? `live · ${press.verb} to focus, type directly`
+            ? `${press.Verb} to focus, type directly`
             : onActivate
-              ? `live · ${press.verb} the screen to type`
-              : "live"
+              ? `${press.Verb} the screen to type`
+              : null
           : "connecting…";
   // Below the target the grid is narrower than the screen the agent drew, so
   // wide output WILL wrap oddly. Saying which is which costs one chip and turns
@@ -1022,7 +1025,7 @@ export function TerminalView({
         </span>
         {geometry && geometry.cols > 0 && (
           <span
-            className={belowTarget ? "ui-term-cols ui-term-cols-warn" : "ui-term-cols"}
+            className="ui-term-cols"
             title={
               belowTarget
                 ? `${geometry.cols} columns. This screen is narrower than the ${TERMINAL_TARGET_COLS} an agent TUI draws for, so wide output may wrap. Use − for more columns.`

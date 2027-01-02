@@ -32,7 +32,14 @@ const NO_STATUS: LauncherStatus = { owner: false, watching: false, unread: 0 };
  * directive goes with it, and the widget's own launcher comes back — so the
  * panel is never more than one tap away. Customer sites never render this.
  */
-export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
+export function FeedbackLauncher({
+  enabled,
+  inMenu = false,
+}: {
+  enabled: boolean;
+  /** This header's own menu has a feedback row, so a phone needs no button. */
+  inMenu?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { hidden } = useFeedbackButton();
@@ -55,32 +62,38 @@ export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
     ? `${watching ? "Loki is watching this page" : "Loki is not watching this page"}${unread ? `, ${unread} new` : ""}`
     : "Feedback on this page";
 
+  // A phone's bar has no room for it, except while it says something: Loki
+  // watching must be seen.
+  const wideOnly = !(owner && watching);
+
   return (
-    <button
-      type="button"
-      data-fc-place="host"
-      onClick={() => openFeedback(() => router.push("/support"))}
-      // A phone's bar has no room for it, except while it says something: Loki
-      // watching must be seen, and without this button the widget lays its own
-      // bar over the page's title.
-      className={cn("ui-topbar-btn relative", !(owner && watching) && "ui-topbar-wide-only")}
-      aria-label={label}
-      title={label}
-    >
-      <LokiMark turns="tiny" className={cn("h-5 w-5", watching && "ui-topbar-spiral-watching")} />
-      {/* The dot is the state; a count, when there is one, sits in the same
+    <>
+      {/* The widget's own bar said "Not watching" in an open session's header
+        (2 Jan 2027). It stays away only where the header's menu reports. */}
+      {inMenu && wideOnly && <span className="md:hidden" data-fc-place="hidden" />}
+      <button
+        type="button"
+        data-fc-place="host"
+        onClick={() => openFeedback(() => router.push("/support"))}
+        className={cn("ui-topbar-btn relative", wideOnly && "ui-topbar-wide-only")}
+        aria-label={label}
+        title={label}
+      >
+        <LokiMark turns="tiny" className={cn("h-5 w-5", watching && "ui-topbar-spiral-watching")} />
+        {/* The dot is the state; a count, when there is one, sits in the same
           corner and says more. */}
-      {owner && unread === 0 && (
-        <span
-          className={cn("ui-topbar-btn-dot", watching ? "ui-dot-positive" : "ui-dot-neutral")}
-          aria-hidden="true"
-        />
-      )}
-      {unread > 0 && (
-        <span className="ui-topbar-btn-count" aria-hidden="true">
-          {unread > 9 ? "9+" : unread}
-        </span>
-      )}
-    </button>
+        {owner && unread === 0 && (
+          <span
+            className={cn("ui-topbar-btn-dot", watching ? "ui-dot-positive" : "ui-dot-neutral")}
+            aria-hidden="true"
+          />
+        )}
+        {unread > 0 && (
+          <span className="ui-topbar-btn-count" aria-hidden="true">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </button>
+    </>
   );
 }

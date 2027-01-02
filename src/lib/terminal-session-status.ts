@@ -1,38 +1,12 @@
-import { isAwaitingUser } from "@/lib/session-state";
-import type { FastProjectState } from "@/lib/control-fast-state";
-
 /**
- * What a session is doing, in the four words a person running several at once
- * needs: is it busy, is it stuck on me, is it finished, or is it just open.
- *
- * Read from the same per-tab state Control streams (/api/control/stream), so
- * the terminal's tabs and Control can never disagree about a session.
- * Pure, so the rules are pinned without a browser.
+ * What the Terminal does with a session's status (lib/session-status): which
+ * changes are news, and in what order the phone lists the sessions. Pure.
  */
-export type SessionStatus = "needs-you" | "working" | "done" | "idle";
-
-export function sessionStatusOf(state: FastProjectState | null | undefined): SessionStatus | null {
-  if (!state) return null;
-  // A turn in progress outranks a handoff that said "blocked on you": the same
-  // order Control's presenter uses (a stale handoff must not page anyone while
-  // the agent is visibly working again).
-  if (state.currentPrompt) return "working";
-  if (isAwaitingUser(state.session)) return "needs-you";
-  if (state.readyAt) return "done";
-  return "idle";
-}
-
-/** How each status is said: to a screen reader, in a tooltip, in a notice. */
-export const SESSION_STATUS_WORDS: Record<SessionStatus, string> = {
-  "needs-you": "needs you",
-  working: "working",
-  done: "finished",
-  idle: "open",
-};
+import type { SessionStatus } from "@/lib/session-status";
 
 /**
  * Whether a change of status is news for someone looking at ANOTHER session:
- * it just finished, or it just started waiting on them. Starting work, or
+ * it just finished, stopped, or started waiting on them. Starting work, or
  * staying the same, is not worth interrupting anyone for.
  */
 export function isNewsworthy(
@@ -40,13 +14,22 @@ export function isNewsworthy(
   after: SessionStatus | null | undefined,
 ): boolean {
   if (!after || before === after || !before) return false;
-  return after === "needs-you" || (after === "done" && before === "working");
+  if (after === "needs-you" || after === "failed" || after === "stalled") return true;
+  return after === "done" && (before === "working" || before === "stalled");
 }
 
 /** Fewer quiet sessions than this are simply listed; folding three rows is busywork. */
 const QUIET_FOLD_MIN = 4;
 
-const ATTENTION: Record<SessionStatus, number> = { "needs-you": 0, working: 1, done: 2, idle: 3 };
+const ATTENTION: Record<SessionStatus, number> = {
+  "needs-you": 0,
+  failed: 0,
+  stalled: 0,
+  working: 1,
+  queued: 1,
+  done: 2,
+  idle: 3,
+};
 
 /**
  * The session list in the order a person needs it, and what can wait.

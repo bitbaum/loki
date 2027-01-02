@@ -1,9 +1,21 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Cloud, Keyboard, Maximize2, Minimize2, Minus, Plus, Sparkles, Type } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Cloud,
+  Keyboard,
+  Maximize2,
+  MessageSquareWarning,
+  Minimize2,
+  Minus,
+  Plus,
+  Sparkles,
+  Type,
+} from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
+import { openFeedback } from "@/lib/open-feedback";
 import { cn } from "@/lib/utils";
 import type { TerminalFontControl } from "@/hooks/use-terminal-font";
 
@@ -49,6 +61,7 @@ export function TerminalMoreSheet({
   /** A plain shell always takes the keys itself; there is no box to choose. */
   liveKeysFixed?: boolean;
 }) {
+  const router = useRouter();
   const act = (fn: () => void) => () => {
     onClose();
     fn();
@@ -145,6 +158,13 @@ export function TerminalMoreSheet({
             trailing={
               <span className={liveKeys ? "ui-switch ui-switch-on" : "ui-switch"} aria-hidden />
             }
+          />
+          {/* An open session has no bottom bar on a phone, so this is the way
+              to report a problem from it. */}
+          <ListRow
+            icon={MessageSquareWarning}
+            title="Report a problem"
+            onClick={act(() => openFeedback(() => router.push("/support")))}
           />
         </List>
       </div>

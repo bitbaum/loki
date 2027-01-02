@@ -159,7 +159,7 @@ export default function QuickstartPage() {
         <p>
           Loki Desktop does not include the agents themselves. Install one and sign in to it on this
           computer, following that AI tool&apos;s own instructions. Loki works with Claude Code,
-          Codex, Cursor, Antigravity and Grok. One is enough to start.
+          Codex, Cursor, Gemini and Grok. One is enough to start.
         </p>
         <p>
           Terminal shows which agents each computer can use, because that can differ from one to the

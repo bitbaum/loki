@@ -270,7 +270,7 @@ async function main() {
         const changes = (await page.locator("#changelog").innerText()).replace(/\s+/g, " ");
         assert.match(
           changes,
-          /10 Dec One count for the Inbox Claude Code 9 Dec Added the Site tab\. Grok 8 Dec Bump the desktop version/,
+          /10 Dec One count for the Inbox Claude Code 9 Dec Added the Site tab\. Grok Build 8 Dec Bump the desktop version/,
         );
         assert.equal(
           await page

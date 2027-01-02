@@ -104,8 +104,9 @@ const all = offloadRecommendations([laptopTight, hetznerServer]);
 assert.equal(all.size, 1);
 assert.equal(all.get("laptop-1")?.target.id, "srv-hetzner");
 
-// 6. Home terminal inner scripts for Antigravity, Codex, Shell
-assert.match(homeInnerScriptFor("gemini"), /\bagy\b/);
+// 6. Home terminal inner scripts for Gemini, Codex, Shell
+assert.match(homeInnerScriptFor("gemini"), /-lic gemini\n/);
+assert.doesNotMatch(homeInnerScriptFor("gemini"), /\bagy\b/);
 assert.match(homeInnerScriptFor("codex"), /\bcodex\b/);
 assert.match(homeInnerScriptFor("shell"), /exec "\$\{SHELL/);
 
@@ -160,7 +161,7 @@ const external = summarizeExternalSessions(cleaned?.sessions, [], ["wise-quasar"
 assert.equal(external.length, 2);
 assert.equal(external[0]?.mode, "attach");
 assert.equal(external[0]?.zellijSession, "wise-quasar");
-assert.equal(external[0]?.label, "Antigravity");
+assert.equal(external[0]?.label, "Gemini CLI");
 assert.equal(external[1]?.mode, "continue");
 assert.equal(external[1]?.repo, "tlonix");
 

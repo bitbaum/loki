@@ -40,6 +40,7 @@ async function main() {
         import{TerminalNewSessionSheet}from'./src/components/terminal/TerminalNewSessionSheet';
         import{TerminalSessionNotice}from'./src/components/terminal/TerminalSessionNotice';
         import{TerminalSessionSheet}from'./src/components/terminal/TerminalSessionSheet';
+        import{SESSION_STATUS_WORDS}from'./src/lib/session-status';
         const q=new URLSearchParams(location.search);
         const all=[{id:'substrata',label:'substrata',status:'working',badge:'claude'},{id:'orangecat',label:'orangecat',status:'needs-you'},
           {id:'substrata~1a2b3c4d',label:'substrata 2',status:'done'},{id:'heidi',label:'heidi',status:'idle'}];
@@ -52,17 +53,17 @@ async function main() {
           window.__active=active;
           return <main className="app-page app-page-compact">
             <TerminalMobileHeader title={sessions.find(s=>s.id===active).label} agent="Claude" state="live"
-              status={sessions.find(s=>s.id===active).status} builder="Loki Cloud" sessionCount={sessions.length}
+              status={sessions.find(s=>s.id===active).status} statusWords={SESSION_STATUS_WORDS[sessions.find(s=>s.id===active).status]} builder="Loki Cloud" sessionCount={sessions.length}
               backHref="/inbox" onOpenSheet={()=>setSheet(true)} onOpenMore={()=>{}}
               view="chat" onViewChange={()=>{}}/>
             {sheet&&<TerminalSessionSheet onClose={()=>setSheet(false)} source="cloud" sources={['cloud','machine']}
-              onSourceChange={()=>{}} tabs={sessions.map(s=>({id:s.id,label:s.label,status:q.has('nostatus')&&s.id==='heidi'?null:s.status,badge:s.badge}))} activeTab={active}
+              onSourceChange={()=>{}} tabs={sessions.map(s=>({id:s.id,label:s.label,status:q.has('nostatus')&&s.id==='heidi'?null:s.status,statusWords:q.has('nostatus')&&s.id==='heidi'?null:SESSION_STATUS_WORDS[s.status],badge:s.badge}))} activeTab={active}
               onSelectTab={setActive} onCloseTab={()=>{}} onNewSession={()=>setOpen(true)}
               agents={q.has('agents')?[{id:'claude',label:'Claude'},{id:'grok',label:'Grok'}]:[]} activeAgentId="claude"
               onSwitchAgent={(id)=>{window.__switched=id}} switchingAgent={false} agentSwitchDisabledReason={null}
               machineOffline={q.has('agents')}/>}
             {q.has('notice')&&<TerminalSessionNotice tabs={sessions} onOpen={setActive}
-              news={{statuses:{},notice:{tab:'orangecat',status:'needs-you'},dismissNotice(){}}}/>}
+              news={{statuses:{},notice:{tab:'orangecat',status:'needs-you',words:'Needs you'},dismissNotice(){}}}/>}
             {open&&<TerminalNewSessionSheet onClose={()=>setOpen(false)}
               projects={[{name:'substrata',dir:'/d/substrata',agentPref:null},{name:'orangecat',dir:'/d/orangecat',agentPref:null}]}
               agents={[{id:'claude',label:'Claude'}]} defaultAgent="claude" activeProject="substrata"
@@ -223,7 +224,7 @@ async function main() {
       const sheet = page.getByRole("dialog", { name: "Sessions" });
       await sheet.getByRole("heading", { name: "Open now", exact: true }).waitFor();
       assert.equal(
-        await sheet.getByText("needs you", { exact: true }).count(),
+        await sheet.getByText("Needs you", { exact: true }).count(),
         1,
         "a session waiting says so",
       );
@@ -274,11 +275,11 @@ async function main() {
       await mount("?n=4&agents=1&nostatus=1");
       await page.locator(".ui-term-mhead-btn").click();
       const rows = page.getByRole("dialog", { name: "Sessions" });
-      await rows.getByText("Claude · working", { exact: true }).waitFor();
+      await rows.getByText("Claude · Working", { exact: true }).waitFor();
       assert.equal(
-        await rows.getByText("open", { exact: true }).count(),
-        1,
-        "no status reads open",
+        await rows.getByText(/^(?:open|idle|live|ready)$/i).count(),
+        0,
+        "a session whose status is not known claims none",
       );
       await rows.getByText(/^Offline: open Loki Desktop/).waitFor();
       await rows.getByRole("button", { name: /^Grok/ }).click();

@@ -14,11 +14,11 @@ import { useMachineNames } from "@/hooks/use-machine-names";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { machineNameFor } from "@/lib/machine-name";
 import { projectTitle } from "@/lib/project-display";
-import { baseProjectKey } from "@/lib/run-tab";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { earlierForProject } from "@/lib/session-list-display";
-import { startProject } from "@/lib/terminal-project-selection";
+import { nothingOpenProject } from "@/lib/terminal-project-selection";
 import { EarlierSessions } from "./EarlierSessions";
+import type { LaunchDraftState } from "./launch-draft";
 import { ShellEntryRows } from "./PlainShell";
 import { SessionRow } from "./SessionRow";
 import { TerminalResume } from "./TerminalResume";
@@ -46,6 +46,8 @@ export function TerminalNothingOpen({
   offline = false,
   activeProject,
   onAllProjects,
+  draft,
+  onDraft,
   quiet,
   plainShell,
   browser,
@@ -73,12 +75,11 @@ export function TerminalNothingOpen({
   open?: readonly OpenRow[];
   onOpen: (tab: string) => void;
   onResumed: () => void;
-}) {
+} & LaunchDraftState) {
   const names = useMachineNames();
   // Where there is room the page draws the browser in the column beside this
   // (sessionLayout's browserBeside): the list stays, and the row hides it.
   const wide = useMediaQuery(TERMINAL_RAIL_QUERY);
-  const [picked, setPicked] = useState<string | null>(null);
   // A task was sent from here: its session comes on screen once it is open.
   const [sentTo, setSentTo] = useState<string | null>(null);
   const started = sentTo && resume.openTabs?.find((t) => t.toLowerCase() === sentTo.toLowerCase());
@@ -97,15 +98,7 @@ export function TerminalNothingOpen({
     return <ScreenPane onBack={browser.closeBrowser} />;
   }
 
-  const earlier = earlierForProject(sessions, null);
-  const project = startProject({
-    startable,
-    wanted: [
-      picked,
-      activeProject && baseProjectKey(activeProject),
-      earlier[0] && baseProjectKey(earlier[0].projectKey),
-    ],
-  });
+  const project = nothingOpenProject({ startable, sessions, activeProject, draft });
   // A first visit: say what is missing and offer the one step that adds it.
   const firstStep = !project
     ? {
@@ -140,6 +133,8 @@ export function TerminalNothingOpen({
             channel={resume.channel}
             offline={offline}
             onSent={setSentTo}
+            draft={draft}
+            onDraft={onDraft}
             choices={
               <>
                 {startable.length > 1 && (
@@ -147,11 +142,10 @@ export function TerminalNothingOpen({
                     label="Project"
                     align="start"
                     value={project.name}
-                    options={startable.map((p) => ({
-                      value: p.name,
-                      label: projectTitle({ name: p.name }),
-                    }))}
-                    onChange={setPicked}
+                    options={startable
+                      .map((p) => ({ value: p.name, label: projectTitle({ name: p.name }) }))
+                      .sort((a, b) => a.label.localeCompare(b.label))}
+                    onChange={(name) => onDraft({ project: name })}
                   />
                 )}
                 {/* The toolbar above switches where sessions run; the workbench
@@ -166,7 +160,7 @@ export function TerminalNothingOpen({
                 )}
                 {onAllProjects && (
                   <button type="button" className="ui-btn-ghost min-h-11" onClick={onAllProjects}>
-                    Choose tool and model
+                    More options
                   </button>
                 )}
               </>

@@ -111,11 +111,11 @@ export function defaultLaunchPermission(input: {
 }
 
 /**
- * What New session starts on and why (R61): green for a first session or a
- * project people use live, yellow for normal building, red only for someone
- * who chose full access. A recommendation: the person's pick always wins, and
- * an unattended start keeps `defaultLaunchPermission`, since nobody is there
- * to answer.
+ * What New session starts on and why (R61): yellow for the owner and for normal
+ * building, green for anyone else's first session or a project people use
+ * live. Never red: full access is the person's own pick in the form (G, 2 Jan
+ * 2027). An unattended start keeps `defaultLaunchPermission`, since nobody is
+ * there to answer.
  */
 export function recommendLaunchPermission(input: {
   tool: string | null | undefined;
@@ -123,11 +123,11 @@ export function recommendLaunchPermission(input: {
   firstSession: boolean;
   live: boolean;
 }): { level: LaunchPermission; why: string } | null {
-  const usual = defaultLaunchPermission(input);
+  const usual = defaultLaunchPermission({ tool: input.tool, isOwner: false });
   if (!usual) return null;
   if (input.isOwner) {
     return input.live
-      ? { ...usual, why: `${usual.why} This project is live: a lower level asks before it acts.` }
+      ? { ...usual, why: `${usual.why} This project is live: Ask first asks before each change.` }
       : usual;
   }
   if (input.firstSession) {

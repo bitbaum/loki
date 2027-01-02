@@ -38,6 +38,7 @@ export function createPtySizeSync({
   measure,
   pin,
   publish,
+  minCols,
   onGeometry,
 }: {
   /** Fit the grid to its host (FitAddon + any font fitting). May throw when the
@@ -50,6 +51,8 @@ export function createPtySizeSync({
   pin: (cols: number, rows: number) => void;
   /** Send a size to the PTY (transport.sendResize). */
   publish: (cols: number, rows: number) => void;
+  /** The fewest columns to draw now; absent, the session's floor. */
+  minCols?: () => number;
   onGeometry?: (geometry: PtyGeometry) => void;
 }): PtySizeSync {
   let lastPublished: PtyGeometry | null = null;
@@ -61,7 +64,7 @@ export function createPtySizeSync({
       return null;
     }
     const measured = measure();
-    const grid = gridForSession(measured);
+    const grid = gridForSession(measured, minCols?.());
     if (grid && (grid.cols !== measured.cols || grid.rows !== measured.rows)) {
       pin(grid.cols, grid.rows);
     }

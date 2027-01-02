@@ -8,6 +8,7 @@ import type { KeptWorktree } from "@/lib/machine-info";
 import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
+import { openSessionTabs } from "@/lib/session-status";
 import { sessionsOfProject } from "@/lib/run-tab";
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { extraReportedTools } from "./launch-registry";
@@ -160,13 +161,15 @@ export function buildLaunchMachine(input: {
       state: "needs_g",
       startable: false,
       reason: waiting.needsPin
-        ? "Needs G: enter the sign-in code in the terminal."
+        ? "Needs you: enter the sign-in code in the terminal."
         : waiting.waiting === "sign_in"
-          ? "Needs G: complete sign-in in the terminal."
-          : "Needs G: respond to the dialog in the terminal.",
+          ? "Needs you: complete sign-in in the terminal."
+          : "Needs you: respond to the dialog in the terminal.",
     };
   });
-  const sessions = online ? [...(input.snapshot?.openTabs ?? [])] : [];
+  // The home terminal and shells are the person's own, not work sessions: the
+  // Terminal does not count them either.
+  const sessions = online ? openSessionTabs(input.snapshot?.openTabs) : [];
   const memAvailableMb =
     typeof input.snapshot?.machine?.memAvailableMb === "number"
       ? input.snapshot.machine.memAvailableMb

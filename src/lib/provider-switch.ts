@@ -162,12 +162,21 @@ export function savedProviderOrder(stored: string | null | undefined): QuotaAlte
   return saved ? preferredProviderOrder(saved) : null;
 }
 
+/** Names an order may have been saved under, by the id they mean now. */
+const RENAMED: Readonly<Record<string, QuotaAlternativeId>> = {
+  antigravity: "gemini",
+  agy: "gemini",
+  "gemini-cli": "gemini",
+  "grok-build": "grok",
+};
+
 /** Parse/serialize the stored order. One column, comma separated, ids only. */
 export function parseProviderOrder(stored: string | null | undefined): QuotaAlternativeId[] | null {
   if (!stored?.trim()) return null;
   const ids = stored
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().toLowerCase())
+    .map((s) => RENAMED[s] ?? s)
     .filter(isQuotaAlternativeId);
   return ids.length ? [...new Set(ids)] : null;
 }

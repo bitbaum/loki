@@ -11,7 +11,7 @@ import { looksLikeAgentCapacityIssue, looksLikeAgentNoAnswer } from "@/lib/agent
 import { allowanceOf } from "@/lib/agents/low-allowance";
 import { decideAutoReimplement } from "@/lib/feedback/auto-reimplement-policy";
 import { planHandoff, type HandoffMachine } from "@/lib/handoff/plan";
-import { maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+import { choseAutomatic, type SwitchPolicy } from "@/lib/switch-policy";
 
 export type RunFollowUp = {
   at: string;
@@ -109,7 +109,7 @@ export function planFollowUp(input: {
   if (same && !spent && !looksLikeAgentNoAnswer(error)) {
     const why = run.outcome === "timeout" ? "it ran out of time" : "it stopped partway";
     return {
-      kind: maySwitchAutomatically(policy, { tool: run.adapter }) ? "start" : "ask",
+      kind: choseAutomatic(policy, { tool: run.adapter }) ? "start" : "ask",
       tool: run.adapter,
       toolName: name,
       why,
