@@ -3,7 +3,12 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { browserSystem, linuxInstallChoice } from "../../src/lib/linux-install";
+import {
+  LINUX_INSTALL,
+  LINUX_INSTALL_LINE,
+  NIX_INSTALL_LINE,
+} from "../../src/config/linux-install";
+import { browserSystem, linuxInstallChoice, saysTlonix } from "../../src/lib/linux-install";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -58,7 +63,11 @@ check("the install script uses the same families", () => {
   assert.match(desktopNix, /pnpmRoot = "nix\/desktop-deps"/);
   assert.doesNotMatch(desktopNix, /pname = "loki-root"/);
   assert.match(sh, /will ask for sudo/);
-  assert.match(sh, /nix profile install github:bitbaum\/loki#desktop/);
+  // The line the script says is the line the page shows.
+  const said = sh
+    .replace("$NIX_FLAGS", /NIX_FLAGS="(.*)"/.exec(sh)![1]!)
+    .replace("$FLAKE", /FLAKE="(.*)"/.exec(sh)![1]!);
+  assert.ok(said.includes(`say "  ${NIX_INSTALL_LINE}"`), "script and page show one Nix line");
   assert.match(sh, /programs\.loki-desktop/);
   assert.match(sh, /Do not install a second agent/);
   assert.match(sh, /tlonix\.loki/);
@@ -88,6 +97,27 @@ check("a browser may say Linux, never a distro", () => {
   const linux = browserSystem({ userAgent: "Mozilla/5.0 (X11; Ubuntu; Linux x86_64)" });
   assert.equal(linux.system, "linux");
   assert.equal("distro" in linux, false);
+});
+
+check("only a Tlonix/ token names a distro", () => {
+  const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36";
+  assert.equal(saysTlonix(`${ua} Tlonix/26.11`), true);
+  assert.equal(saysTlonix("Mozilla/5.0 (X11; Tlonix/26.11; Linux x86_64)"), true);
+  assert.equal(saysTlonix(ua), false);
+  assert.equal(saysTlonix("Mozilla/5.0 (X11; NixOS; Linux x86_64)"), false);
+  assert.equal(saysTlonix(`${ua} NotTlonix/1`), false);
+});
+
+check("the page's lines fail loudly and say what the installer does", () => {
+  assert.doesNotMatch(LINUX_INSTALL_LINE, /\|\s*(?:ba)?sh/, "curl | sh ends well without curl");
+  assert.match(NIX_INSTALL_LINE, /--extra-experimental-features 'nix-command flakes'/);
+  assert.match(LINUX_INSTALL.does, /starts Loki when you log in/);
+  assert.doesNotMatch(
+    JSON.stringify(LINUX_INSTALL),
+    /not found/,
+    "each shell words it its own way",
+  );
+  assert.match(LINUX_INSTALL.does, /removes earlier installs/);
 });
 
 console.log(`linux-install: ${n} checks passed`);

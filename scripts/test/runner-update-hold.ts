@@ -26,7 +26,7 @@ import {
   QUEUED_BEHIND_LABEL,
   QUEUED_BEHIND_SENTENCE,
 } from "@/lib/dispatch-status";
-import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { builderHoldsNewWork } from "@/lib/builder-update";
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { buildRunTrack, type RunTrackInput } from "@/lib/run-track";
 

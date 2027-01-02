@@ -36,7 +36,7 @@ import { FIX_SHIP_STATE, type FixShipping } from "@/lib/feedback/fix-shipping";
 import { buildTerminalRunView, type TerminalRunView } from "@/lib/terminal-run-view";
 import { humanizeRunFailure } from "@/lib/project-watch";
 import { buildRunTrack, type RunTrack } from "@/lib/run-track";
-import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { builderHoldsNewWork } from "@/lib/builder-update";
 import { runnerTabsFor } from "@/lib/runner-tabs";
 import { BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";

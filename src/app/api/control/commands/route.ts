@@ -7,7 +7,7 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 import { z } from "@/lib/api/route-helpers";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
-import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { builderHoldsNewWork } from "@/lib/builder-update";
 import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
 import { machineHostKeyMatches, machineNeedsHostKey } from "@/db/queries/machines";
 import { roleOf } from "@/lib/machines/server-role";

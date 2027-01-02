@@ -1,7 +1,7 @@
 #!/bin/bash
 # Loki Desktop Linux launcher. desktop/scripts/afterPack.cjs installs this
 # under the executable's name and moves the real Electron binary to
-# "@EXEC@-bin"; "@EXEC@" is replaced at pack time.
+# "@EXEC@-bin"; "@EXEC@" and "@VERSION@" are replaced at pack time.
 #
 # It starts Electron WITH the Chromium sandbox whenever the machine can give
 # it one, and says so out loud when it cannot.
@@ -20,6 +20,15 @@
 # FLEET_RUNNER_SANDBOX=on   skip the probe and always sandbox (e.g. an
 #                           AppArmor profile grants userns to this binary only)
 # FLEET_RUNNER_SANDBOX=off  never sandbox (stated, not silent)
+
+# Answered here, before Electron: it must work with no display and no desktop
+# libraries, which is when somebody asks.
+for arg in "$@"; do
+  if [ "$arg" = --version ]; then
+    echo "@VERSION@"
+    exit 0
+  fi
+done
 
 HERE_DIR="$(dirname "$(readlink -f "$0")")"
 REAL_BIN="$HERE_DIR/@EXEC@-bin"

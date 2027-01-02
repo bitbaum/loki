@@ -350,6 +350,8 @@ export const DESKTOP_DOWNLOAD = {
     {
       id: "linux",
       label: "Linux",
+      // The .deb's own note belongs beside the .deb, not on the choice of Linux.
+      systemNote: "Any Linux · x64",
       status: "ready" as const,
       primary: {
         // .deb is the recommended default — system package manager handles
@@ -480,7 +482,13 @@ export const DESKTOP_DOWNLOAD = {
  * data doesn't exercise it. The union is the contract; the data is just its
  * current value.
  */
-type DesktopDownloadPlatformShape = Omit<(typeof DESKTOP_DOWNLOAD.platforms)[number], "status">;
+type DesktopDownloadPlatformShape = Omit<
+  (typeof DESKTOP_DOWNLOAD.platforms)[number],
+  "status" | "systemNote"
+> & {
+  /** What the system's card says, where the first download's note is too narrow. */
+  systemNote?: string;
+};
 export type DesktopDownloadPlatform =
   | (DesktopDownloadPlatformShape & { status: "ready" })
   | (DesktopDownloadPlatformShape & { status: "comingSoon" });

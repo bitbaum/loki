@@ -1035,12 +1035,18 @@
     @apply mx-3 mb-3 flex max-h-[30svh] shrink-0 flex-col overflow-y-auto pt-2;
   }
   .ui-sidebar-machine {
-    @apply flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-xs text-text-secondary transition-colors hover:bg-sidebar-accent hover:text-text-primary;
+    @apply flex min-h-9 items-center gap-4 rounded-lg pl-3 pr-1 text-xs text-text-secondary transition-colors hover:bg-sidebar-accent hover:text-text-primary;
+  }
+  .ui-sidebar-machine > .ui-dot {
+    @apply -mr-1.5;
   }
   /* Folded, a dot alone said nothing: its name stays, small, under it. */
   .ui-sidebar-machine-folded {
     @apply flex-col justify-center gap-1 px-0 text-center;
     font-size: var(--text-micro);
+  }
+  .ui-sidebar-machine-folded > .ui-dot {
+    @apply mr-0;
   }
   .ui-sidebar-machine-folded > span:last-child {
     @apply w-full flex-none;
@@ -3126,13 +3132,45 @@
   /* Command above, Copy below-right on a phone: side by side the copy button
      stole a third of the width and the command broke every ~22 characters. */
   .ui-public-download-command-row {
-    @apply flex flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:gap-3;
+    @apply flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3;
   }
   .ui-public-download-command-row code {
-    @apply block flex-1 whitespace-pre-wrap break-all rounded-lg bg-surface-base p-3 font-mono text-xs leading-relaxed text-text-primary sm:bg-transparent sm:p-0;
+    @apply block min-w-0 flex-1 whitespace-pre-wrap rounded-lg bg-surface-base p-3 font-mono text-xs leading-relaxed text-text-primary sm:bg-transparent sm:p-0;
+  }
+  .ui-public-download-command code .ui-command-word {
+    @apply m-0 inline-block max-w-full text-xs text-text-primary;
+    overflow-wrap: anywhere;
   }
   .ui-public-download-command-copy {
     @apply inline-flex shrink-0 items-center justify-center gap-1.5 self-end rounded-lg border border-border-subtle bg-surface-overlay px-3.5 py-2.5 text-xs font-medium text-text-secondary transition hover:border-border-strong hover:bg-surface-overlay hover:text-text-primary sm:self-auto sm:rounded-md sm:px-2.5 sm:py-1.5;
+  }
+  /* Linux on /download: the line for most systems, then the two that differ. */
+  .ui-linux {
+    @apply flex flex-col gap-4 sm:gap-5;
+  }
+  .ui-linux-which {
+    @apply flex flex-wrap gap-2;
+  }
+  .ui-linux-which button {
+    @apply min-h-11 rounded-full border border-border-default px-4 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+  }
+  .ui-linux-which button[aria-pressed="true"] {
+    @apply border-border-interactive bg-surface-overlay text-text-primary;
+  }
+  .ui-linux-way {
+    @apply flex flex-col gap-2;
+  }
+  .ui-linux-line {
+    @apply text-base font-medium text-text-primary;
+  }
+  .ui-linux-line code {
+    @apply inline text-sm;
+  }
+  .ui-linux-note {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-linux-flake {
+    @apply inline-flex min-h-11 items-center self-start text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary;
   }
   /* The web-vs-desktop comparison, folded below the download (2026-10-02). */
   /* /change (2026-10-02): what was said, shown back as the brief to build. */

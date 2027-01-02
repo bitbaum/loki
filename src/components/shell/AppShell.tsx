@@ -36,6 +36,7 @@ const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.Co
 
 export function AppShell({
   children,
+  latestVersion,
   orangecatEnabled = false,
   feedbackWidget = false,
   planFacts = null,
@@ -44,6 +45,8 @@ export function AppShell({
   initialSidebarCollapsed = SIDEBAR_COLLAPSED_BY_DEFAULT,
 }: {
   children: React.ReactNode;
+  /** The newest published Loki Desktop, for the stamp under the logo (server fact). */
+  latestVersion: string;
   /** The signed-in owner's pass for Loki's own widget (server fact), else null. */
   ownerPass?: { token: string; pass: string } | null;
   /** The signed-in person's id (server fact), the floating assistant's storage scope. */
@@ -90,6 +93,7 @@ export function AppShell({
           </a>
           <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
             <Sidebar
+              latestVersion={latestVersion}
               collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
               onToggleCollapsed={() =>
                 onWorkspace ? setWorkspaceMenuOpen((open) => !open) : toggleSidebar()

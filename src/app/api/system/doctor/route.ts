@@ -10,6 +10,7 @@ import { getApiUserId } from "@/lib/session";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { APP_URL } from "@/config/brand";
 import { checkTelemetryFreshness, humanizeAge } from "@/lib/telemetry-freshness";
+import { publishedDesktopReleases } from "@/lib/desktop-latest";
 import { runnerVersionStatus } from "@/lib/runner-version";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 
@@ -331,7 +332,7 @@ async function checkRunnerVersions(userId: string): Promise<DoctorCheck[]> {
   // while the box ran box-0.8.13 — and 0.8.12 predates the inject-hardening,
   // so it kept acking unverified injects softly and 29 runs died for it.
   //
-  // No network and no new data: FLEET_RUNNER_RELEASES already says what
+  // No network and no new data: the published manifest already says what
   // shipped, and every runner reports its version on every heartbeat.
   const snapshots = await getRuntimeSnapshots(userId).catch(() => null);
   if (snapshots === null) {
@@ -354,7 +355,7 @@ async function checkRunnerVersions(userId: string): Promise<DoctorCheck[]> {
     );
   } else {
     for (const snap of snapshots) {
-      const v = runnerVersionStatus(snap.runnerVersion);
+      const v = runnerVersionStatus(snap.runnerVersion, publishedDesktopReleases());
       const status: DoctorStatus =
         v.state === "behind" ? "fail" : v.state === "unknown" ? "warn" : "pass";
       out.push(

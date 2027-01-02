@@ -99,3 +99,11 @@ export function browserSystem(input: {
   if (said.includes("mac")) return { system: "mac", handheld };
   return { system: "linux", handheld };
 }
+
+/**
+ * Whether the browser itself says it runs on Tlonix: its user agent carries a
+ * "Tlonix/<version>" token. The only distro a browser may name, and only then.
+ */
+export function saysTlonix(userAgent: string): boolean {
+  return /(?:^|[\s(;])Tlonix\//.test(userAgent);
+}

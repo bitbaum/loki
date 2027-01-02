@@ -2,15 +2,12 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { CURRENT_RELEASE } from "@/config/changelog";
 import { APP_NAME } from "@/config/brand";
 
 // Build identity baked in at compile time (see next.config.ts). SHA is the
-// precise "which build is this"; CURRENT_RELEASE.version is the SSOT product
-// version (same one the public footer shows), so the stamp reads as a real
-// version, not just a git hash.
+// precise "which build is this"; the version beside it is the published one,
+// read on the server (lib/desktop-latest), the same as /download shows.
 const SHA = process.env.NEXT_PUBLIC_BUILD_SHA ?? "dev";
-const VERSION = CURRENT_RELEASE.version;
 
 /**
  * Version stamp shown under the sidebar logo. Clicking it opens the changelog
@@ -32,13 +29,13 @@ function clientDesktopVersion(): string | null {
   return m ? m[1] : null;
 }
 
-export function BrandVersion() {
+export function BrandVersion({ latest }: { latest: string }) {
   const desktopVersion = useSyncExternalStore(noopSubscribe, clientDesktopVersion, () => null);
 
-  const label = desktopVersion ? `Loki Desktop v${desktopVersion}` : `v${VERSION}`;
+  const label = desktopVersion ? `Loki Desktop v${desktopVersion}` : `v${latest}`;
   const tooltip = desktopVersion
-    ? `Loki Desktop v${desktopVersion} (desktop) · web v${VERSION} · build ${SHA}: view changelog`
-    : `${APP_NAME} v${VERSION} · build ${SHA}: view changelog`;
+    ? `Loki Desktop v${desktopVersion} (desktop) · web v${latest} · build ${SHA}: view changelog`
+    : `${APP_NAME} v${latest} · build ${SHA}: view changelog`;
 
   return (
     <Link

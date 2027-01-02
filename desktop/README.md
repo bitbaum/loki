@@ -4,7 +4,7 @@ created_date: 2026-04-05
 last_modified_date: 2026-12-30
 last_modified_summary: Release tags are loki-desktop-v. The Linux package name is loki-desktop.
 
-Linux: `curl -fsSL https://loki.orangecat.ch/install.sh | sh`. NixOS: `nix profile install github:bitbaum/loki#desktop`.
+Linux: `curl -fsSL https://loki.orangecat.ch/install.sh -o loki-install.sh && sh loki-install.sh`. NixOS: `nix profile install --extra-experimental-features 'nix-command flakes' github:bitbaum/loki#desktop`.
 Tlonix already runs Loki's agent (`tlonix.loki`). Do not install a second one.
 The NixOS module `programs.loki-desktop` installs the package. When `loki-agent`
 is already a user service, the module does not start Loki Desktop.
@@ -106,7 +106,7 @@ npm run dist:linux    # AppImage + deb
 ## Cutting a release
 
 `.github/workflows/desktop-release.yml` builds Loki Desktop for macOS, Windows,
-and Linux from one tag push and uploads the signed installers to a GitHub
+and Linux in one run and uploads the signed installers to a GitHub
 Release. To cut a release:
 
 ```bash
@@ -114,7 +114,12 @@ cd desktop
 npm version patch     # or minor/major — bumps package.json + creates a commit
 git tag loki-desktop-v$(node -p "require('./package.json').version")
 git push --follow-tags
+gh workflow run desktop-release.yml --ref loki-desktop-v$(node -p "require('./package.json').version")
 ```
+
+The last line is what starts the release, and only a person runs it. Pushing a
+tag, bumping the version or merging starts nothing, and the workflow refuses a
+run that a bot started. The tag's commit must be on main with green checks.
 
 The workflow takes ~10 minutes. Once it's green, the binaries are at:
 

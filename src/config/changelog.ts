@@ -1,8 +1,9 @@
 /**
- * Loki Desktop release history — SSOT for /releases page + footer version pill.
+ * Loki Desktop release notes, for the /releases page. Notes only: an entry is
+ * written before its release is published, so nothing may read the first one
+ * as "the latest version". That is lib/desktop-latest.
  *
- * Append a new entry to FLEET_RUNNER_RELEASES per release. The first entry
- * (newest) is treated as "current"; the rest render as a vertical timeline.
+ * Append a new entry to FLEET_RUNNER_RELEASES per release, newest first.
  *
  * Editing rules:
  *  - One entry per desktop release tag pushed to loki-releases.
@@ -1466,6 +1467,3 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     notes: "",
   },
 ];
-
-/** Most-recent release — used by the footer pill / 'current version' badges. */
-export const CURRENT_RELEASE: ReleaseEntry = FLEET_RUNNER_RELEASES[0];

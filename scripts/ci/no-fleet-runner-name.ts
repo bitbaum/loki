@@ -42,12 +42,8 @@ forbid(
   /name: fleet-runner-/,
   "workflow artifact is still named fleet-runner",
 );
-if (!release.includes("loki-desktop-v*"))
-  failures.push("desktop-release.yml does not accept loki-desktop-v*");
-
-const ci = read(".github/workflows/ci.yml");
-if (!ci.includes('tag="loki-desktop-v${version}"'))
-  failures.push("ci.yml does not mint loki-desktop-v tags");
+if (!release.includes("startsWith(github.ref, 'refs/tags/loki-desktop-v')"))
+  failures.push("desktop-release.yml does not publish loki-desktop-v tags");
 
 const artifacts = read("src/config/desktop-artifacts.json");
 forbid(

@@ -19,7 +19,7 @@
 // projects whose prompts went unanswered, which climbed escalation ladders that
 // could not clear.
 //
-// Zero tokens, no network, no new data: FLEET_RUNNER_RELEASES already says what
+// Zero tokens, no network, no new data: the published manifest already says what
 // shipped and every runner reports its version on every heartbeat.
 //
 // Four states, and the two boring-looking ones are load-bearing:
@@ -39,6 +39,7 @@ import { logDebug } from "@/db/queries/debug-logs";
 import { refreshOrInsertActiveAlert, dismissActiveAlertsByType } from "@/db/queries/alerts";
 import { getDefaultUser } from "@/db/queries/users";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { publishedDesktopReleases } from "@/lib/desktop-latest";
 import { runnerVersionStatus } from "@/lib/runner-version";
 
 const ALERT_TYPE = "runner_version_stale";
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
 
   const readings = snapshots.map((s) => ({
     channel: s.channel ?? "unknown",
-    ...runnerVersionStatus(s.runnerVersion),
+    ...runnerVersionStatus(s.runnerVersion, publishedDesktopReleases()),
   }));
   const behind = readings.filter((r) => r.state === "behind");
   const unknown = readings.filter((r) => r.state === "unknown");

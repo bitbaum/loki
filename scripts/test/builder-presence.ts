@@ -3,14 +3,13 @@
  * Run: npx tsx scripts/test/builder-presence.ts
  */
 import {
-  builderBehind,
   builderCompactLabel,
-  builderUpdateNote,
   builderPlainLine,
   builderPresenceDetail,
   inferBuilderChannelPresence,
   isCloudRunnerVersion,
 } from "@/lib/builder-presence";
+import { builderBehind, builderUpdateNote } from "@/lib/builder-update";
 
 if (!isCloudRunnerVersion("box-0.8.9")) throw new Error("box version detect");
 if (isCloudRunnerVersion("0.8.9")) throw new Error("desktop version not cloud");

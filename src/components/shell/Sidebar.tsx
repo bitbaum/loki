@@ -21,9 +21,12 @@ import { SidebarMachines } from "./sidebar/SidebarMachines";
  */
 export function Sidebar({
   collapsed,
+  latestVersion,
   onToggleCollapsed,
 }: {
   collapsed: boolean;
+  /** The newest published Loki Desktop (server fact from the layout). */
+  latestVersion: string;
   onToggleCollapsed: () => void;
 }) {
   const pathname = usePathname();
@@ -32,7 +35,11 @@ export function Sidebar({
     <aside
       className={cn("ui-sidebar hidden md:flex md:flex-col", collapsed ? "md:w-20" : "md:w-60")}
     >
-      <SidebarBrand collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} />
+      <SidebarBrand
+        collapsed={collapsed}
+        latestVersion={latestVersion}
+        onToggleCollapsed={onToggleCollapsed}
+      />
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <SidebarNav pathname={pathname} collapsed={collapsed} />
       </div>
