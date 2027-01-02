@@ -10,6 +10,8 @@ import {
   fillMissingFolders,
   filterSessionIndex,
   longestIdleSession,
+  openSessionOf,
+  type IndexSnapshot,
   pageSessionIndex,
   workingSessionCount,
   type IndexRun,
@@ -680,5 +682,68 @@ check("held starts wait for what the first in line waits for", () => {
     ["2 of 2 in use", "2 of 2 in use", "low memory", undefined],
   );
 });
+
+// 1 Jan 2027: the session that built loki#2057 was listed as failed while it
+// worked. Its tab is the project's, `loki`; the newest run on that name (31
+// Dec) never reached an agent, and that run's session ended with a restart.
+{
+  const at = Date.parse("2027-01-01T08:10:00Z");
+  const failed = run({
+    id: "50744182-0000-4000-8000-000000000001",
+    projectKey: "loki",
+    startedAt: new Date("2026-12-31T14:03:00Z"),
+    finishedAt: new Date("2026-12-31T14:04:00Z"),
+    outcome: "failure",
+    error: "Dispatch failed before the prompt reached the agent: no generation",
+    title: "yesterday's task",
+  });
+  const end = (over: object = {}) => ({
+    tab: "loki",
+    why: "runner-restart" as const,
+    at: "2026-12-31T14:36:30Z",
+    unexpected: false,
+    ...over,
+  });
+  const report = (pane: object, ended = [end()], openTabs = ["loki"]): IndexSnapshot => ({
+    channel: "cloud",
+    observedAt: new Date(at - 5_000),
+    openTabs,
+    panes: [{ tab: "loki", paneIndex: 0, agentCli: "claude", ...pane }] as IndexSnapshot["panes"],
+    ended,
+  });
+  const printing = { lastOutputAt: new Date(at - 7_000).toISOString() };
+  const quiet = { lastOutputAt: new Date(at - 3_600_000).toISOString() };
+  const open = (snap: IndexSnapshot, r: IndexRun | null = failed) =>
+    openSessionOf({ snapshots: [snap], channel: "cloud", tab: "loki", run: r, now: at });
+
+  check("the incident: a working session does not take an earlier session's failure", () => {
+    assert.deepEqual(open(report(printing)), {
+      state: "working",
+      waitingReason: null,
+      ownRun: false,
+    });
+    const [row] = buildSessionIndex({ snapshots: [report(printing)], runs: [failed], now: at });
+    assert.equal(row.state, "working");
+    assert.equal(row.runId, null, "nor its run");
+    assert.notEqual(row.title, "yesterday's task", "nor its task");
+  });
+
+  check("its own failed run stays its own, and the session's work still shows", () => {
+    assert.equal(open(report(quiet, []))?.ownRun, true);
+    assert.equal(open(report(printing, []))?.state, "working");
+    assert.equal(open(report(quiet, [end({ at: "2026-12-31T13:00:00Z" })]))?.ownRun, true);
+    assert.equal(
+      open(report(quiet, [end({ resumedAt: "2026-12-31T14:37:00Z" })]))?.ownRun,
+      true,
+      "a session Loki brought back is the same session",
+    );
+    assert.equal(open(report({ ...quiet, waiting: "permission" }))?.state, "waiting");
+  });
+
+  check("no fresh report of the tab: nothing is claimed about it", () => {
+    assert.equal(open(report(printing, [end()], ["Heidi"])), null);
+    assert.equal(open({ ...report(printing), observedAt: new Date(at - 86_400_000) }), null);
+  });
+}
 
 console.log(`session-index: ${n} checks ok`);

@@ -15,6 +15,9 @@ export type RepoWorkEvidence = {
   title: string;
   /** When the PR was opened / the push happened, epoch ms. */
   atMs: number;
+  /** The pull request was already open and the run pushed to it; `atMs` is
+   *  that push. */
+  updated?: true;
   /** The branch it is on: the PR's head or the pushed ref. Absent on evidence
    *  recorded before 2026-11-12, which was found by time alone and is checked
    *  again before it is trusted (run-evidence-live). */
@@ -42,6 +45,7 @@ export function normalizeRepoWorkEvidence(value: unknown): RepoWorkEvidence | nu
     title: e.title,
     atMs: e.atMs,
     ...(typeof e.branch === "string" && e.branch ? { branch: e.branch } : {}),
+    ...(e.updated === true ? { updated: true as const } : {}),
   };
 }
 

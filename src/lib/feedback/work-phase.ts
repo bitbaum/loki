@@ -698,7 +698,7 @@ function shippingView(run: FeedbackRunSnapshot): Omit<FeedbackWorkView, "waiting
         return {
           ...base,
           label: "Finished · nothing shipped",
-          detail: `The agent pointed at ${pr}, but GitHub says it was already open before this run started, so the run did not produce it. Retry, or Resolve if it was not a code change.`,
+          detail: `The agent pointed at ${pr}, but it was already open before this run started and has no commit from this run. Retry, or Resolve if it was not a code change.`,
         };
       return {
         ...base,

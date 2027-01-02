@@ -121,6 +121,14 @@ export function runEvidenceUntilMs(run: { finishedAt?: Date | string | null }): 
   return Number.isFinite(at) ? at + RUN_EVIDENCE_AFTER_FINISH_MS : null;
 }
 
+/** The commit the agent's handoff says it left (summary.commit), or null. A
+ *  short SHA is enough; "none" and prose are not a commit. */
+export function runHandoffCommit(run: { summary?: unknown }): string | null {
+  const said = (run.summary as { commit?: unknown } | null | undefined)?.commit;
+  if (typeof said !== "string") return null;
+  return said.match(/^\W*([0-9a-f]{7,40})\b/i)?.[1]?.toLowerCase() ?? null;
+}
+
 /** Is a pull request's head branch, or a pushed ref, one of the run's own? */
 export function refBelongsToRun(ref: unknown, branches: readonly string[]): boolean {
   const name = cleanBranchName(ref);

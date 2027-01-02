@@ -55,6 +55,17 @@ export async function findRepoWorkEvidence(
   const inWindow = (atMs: number) =>
     Number.isFinite(atMs) && atMs >= sinceMs && (untilMs === null || atMs <= untilMs);
 
+  type PullRow = {
+    html_url?: string;
+    title?: string;
+    created_at?: string;
+    closed_at?: string | null;
+    user?: { type?: string; login?: string } | null;
+    head?: { ref?: string | null } | null;
+  };
+  // Opened before the run on one of its branches: the run's once it pushes.
+  let earlier: PullRow[] = [];
+
   // Asked by head branch, one question per branch of the run. Scanning the
   // newest ten pull requests missed a run's own one in a busy repository
   // (loki opened eight in one morning).
@@ -66,13 +77,7 @@ export async function findRepoWorkEvidence(
           ghInit(token),
         ).catch(() => null);
         if (!res?.ok) return [];
-        const rows = (await res.json().catch(() => [])) as Array<{
-          html_url?: string;
-          title?: string;
-          created_at?: string;
-          user?: { type?: string; login?: string } | null;
-          head?: { ref?: string | null } | null;
-        }>;
+        const rows = (await res.json().catch(() => [])) as PullRow[];
         return (Array.isArray(rows) ? rows : []).map((row) => ({ row, branch }));
       }),
     );
@@ -89,6 +94,17 @@ export async function findRepoWorkEvidence(
       // Dependabot opens pull requests on its own clock.
       .filter(({ row }) => !isBot(row.user) && row.html_url)
       .sort((a, b) => b.atMs - a.atMs);
+    earlier = perBranch
+      .flat()
+      .map(({ row }) => row)
+      .filter(
+        (row) =>
+          refBelongsToRun(row.head?.ref, branches) &&
+          Date.parse(row.created_at ?? "") < sinceMs &&
+          (!row.closed_at || Date.parse(row.closed_at) >= sinceMs) &&
+          !isBot(row.user) &&
+          Boolean(row.html_url),
+      );
     const pick = own[0];
     if (pick) {
       return {
@@ -123,6 +139,16 @@ export async function findRepoWorkEvidence(
             ? row.payload.ref.replace(/^refs\/heads\//, "")
             : null;
         if (!refBelongsToRun(ref, branches)) continue;
+        const open = earlier.find((pull) => pull.head?.ref === ref);
+        if (open && ref)
+          return {
+            kind: "pr",
+            url: open.html_url!,
+            title: open.title ?? "pull request",
+            atMs,
+            branch: ref,
+            updated: true,
+          };
         return {
           kind: "push",
           url: `https://github.com/${parsed.owner}/${parsed.repo}${ref ? `/tree/${ref}` : ""}`,

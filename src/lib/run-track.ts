@@ -119,7 +119,14 @@ export type RunTrackInput = {
   /** The stage's own words for that wait; the runner's update when omitted. */
   queueLabel?: string | null;
   /** Repo-side evidence found during or after the run (lib/repo-evidence). */
-  evidence: { kind: "pr" | "push"; url: string; title: string; atMs?: number | null } | null;
+  evidence: {
+    kind: "pr" | "push";
+    url: string;
+    title: string;
+    atMs?: number | null;
+    /** An existing pull request the run pushed to (repo-evidence). */
+    updated?: true;
+  } | null;
   /**
    * What the repository shows since the run began (lib/repo-progress): the
    * commits the builder pushed, in its own words, and the pull request with
@@ -477,7 +484,7 @@ function prStage(f: Facts): TrackStage {
         {
           text: "The change is on a branch of its own, so nothing on the site moves until it is checked.",
         },
-        ...(f.prAt ? [{ text: "Opened.", at: f.prAt }] : []),
+        ...(f.prAt ? [{ text: ev?.updated ? "Updated by this run." : "Opened.", at: f.prAt }] : []),
       ],
     });
   }

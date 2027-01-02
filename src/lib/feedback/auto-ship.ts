@@ -122,6 +122,39 @@ export function prPredatesRun(
   return pr < run - RUN_CLOCK_SLACK_MS;
 }
 
+/**
+ * Did this run push to a pull request that was already open? Pure.
+ *
+ * When it was opened says who started it, not who worked on it. Solon run
+ * a31e7059 (1 Jan 2027) was asked to finish solon#794, opened the day before:
+ * it pushed four commits to it, named it and its last commit in the handoff,
+ * and its track said "no branch or pull request was found".
+ *
+ * Proof is a commit on the pull request made while the run was on, and a tie
+ * between that commit and the run: the branch is the run's own, or the commit
+ * is the one its handoff reports. A handoff that only mentions an older pull
+ * request proves nothing, however busy that pull request was meanwhile.
+ */
+export function prCarriesRunWork(input: {
+  commits: readonly { sha: string; at: string | null }[];
+  onRunBranch: boolean;
+  /** run-branches runHandoffCommit */
+  handoffCommit: string | null;
+  runStartedAt: string | Date | null | undefined;
+  /** run-branches runEvidenceUntilMs: null while the run is open. */
+  untilMs: number | null;
+}): boolean {
+  return input.commits.some((c) => {
+    const at = Date.parse(c.at ?? "");
+    if (!Number.isFinite(at) || !prOpenedByRun(c.at, input.runStartedAt)) return false;
+    if (input.untilMs !== null && at > input.untilMs) return false;
+    return (
+      input.onRunBranch ||
+      (input.handoffCommit !== null && c.sha.toLowerCase().startsWith(input.handoffCommit))
+    );
+  });
+}
+
 /** GitHub conclusions that mean "this check is not a reason to stop". */
 const PASSING = new Set(["success", "neutral", "skipped"]);
 
@@ -220,7 +253,8 @@ export function autoShipHoldNote(hold: AutoShipHold): string | null {
  * Whose pull request is this, for the ledger of one run. Pure.
  *
  * `runs`: the ledger may report it as this run's change. Not when it was
- * opened before the run. On one of the run's own branches it is; elsewhere,
+ * opened before the run, unless the run pushed to it (`carriesRunWork`,
+ * prCarriesRunWork). On one of the run's own branches it is; elsewhere,
  * only when the agent named it in its handoff and it was opened during the
  * run (or the runner is too old to report branches). One found any other way
  * (the time-window evidence of old) is not. 2026-11-12: run 70d1a78d was shown loki#1636, which
@@ -237,6 +271,8 @@ export function prOwnership(input: {
   runStartedAt: string | Date | null | undefined;
   runBranches: { own: readonly string[]; reported: boolean };
   namedInHandoff: boolean;
+  /** prCarriesRunWork; absent when its commits were not read. */
+  carriesRunWork?: boolean;
 }): { runs: boolean; mayAct: boolean } {
   const onRunBranch = refBelongsToRun(input.headRef, input.runBranches.own);
   const predates = prPredatesRun(input.prCreatedAt, input.runStartedAt);
@@ -250,6 +286,6 @@ export function prOwnership(input: {
   const namedAndNew =
     input.namedInHandoff &&
     (!input.runBranches.reported || prOpenedByRun(input.prCreatedAt, input.runStartedAt));
-  const runs = !predates && (onRunBranch || namedAndNew);
+  const runs = predates ? input.carriesRunWork === true : onRunBranch || namedAndNew;
   return { runs, mayAct: onRunBranch && prOpenedByRun(input.prCreatedAt, input.runStartedAt) };
 }

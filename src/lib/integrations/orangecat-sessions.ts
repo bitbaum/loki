@@ -77,7 +77,12 @@ export interface SessionRowInput {
    * read the runner; then `online` falls back to builder presence.
    */
   agentAlive?: boolean | null;
-  /** Null when the project has never had a run. */
+  /**
+   * What the open session itself is doing, when its run no longer says it: the
+   * run closed and the session went on, or the run was an earlier session's.
+   */
+  now?: { state: SessionState; label: string; reason: string | null } | null;
+  /** Null when this session has no run. */
   run: {
     id: string;
     state: string;
@@ -140,7 +145,9 @@ export function shapeSessionRow(input: SessionRowInput): SessionRow {
       : builder
         ? presence[builder]
         : presence.any;
-  const state: SessionState = run && STATES.has(run.state) ? (run.state as SessionState) : "idle";
+  const now = input.now ?? null;
+  const state: SessionState =
+    now?.state ?? (run && STATES.has(run.state) ? (run.state as SessionState) : "idle");
   const lastActivityAt =
     input.transcriptAt != null
       ? new Date(input.transcriptAt).toISOString()
@@ -150,12 +157,13 @@ export function shapeSessionRow(input: SessionRowInput): SessionRow {
     builder: input.channel ?? builder,
     online,
     state,
-    label: run && state !== "idle" ? run.label : "Idle",
-    reason: run?.reason ?? null,
+    label: now?.label ?? (run && state !== "idle" ? run.label : "Idle"),
+    reason: now ? now.reason : (run?.reason ?? null),
     task: oneLine(run?.task),
     lastActivityAt,
     runId: run?.id ?? null,
-    track: run?.track ?? null,
+    // The road of a closed run is not what the session is on now.
+    track: now ? null : (run?.track ?? null),
     prUrl: safeUrl(run?.prUrl),
     statusUrl: run ? runStatusUrl(run.id) : null,
     session: input.tab || input.project,

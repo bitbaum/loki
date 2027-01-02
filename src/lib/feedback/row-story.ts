@@ -236,7 +236,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
           return {
             headline: "The agent said it finished, but nothing reached the site.",
             next: fix.foreignPr
-              ? "The pull request it named was already open before this run. Try again, or mark it done if no code change was needed."
+              ? "The pull request it named was already open and has nothing from this run. Try again, or mark it done if no code change was needed."
               : "Try again, or mark it done if no code change was needed.",
             tone: "you",
           };

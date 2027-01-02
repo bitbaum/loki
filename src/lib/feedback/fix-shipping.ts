@@ -108,7 +108,8 @@ export type FixShipping = {
   unverified?: boolean;
   /**
    * The pull request named in `pr` is NOT this run's work: GitHub says it was
-   * already open before the run was dispatched. The state is therefore
+   * already open before the run was dispatched and no commit of the run is on
+   * it, or that it is on somebody else's branch. The state is therefore
    * NO_EVIDENCE — the reference is kept so the row can say which pull request
    * it discounted, rather than leaving a reader to wonder what the agent meant.
    */
@@ -456,6 +457,8 @@ export type GithubPrDetail = {
   body?: string | null;
   /** GraphQL id — the only handle "ready for review" accepts. */
   nodeId?: string | null;
+  /** How many commits it has: which page lists the newest. */
+  commitCount?: number | null;
 };
 /** GitHub's workflow run object, only the fields the ledger reads. */
 export type GithubWorkflowRun = {

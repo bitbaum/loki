@@ -19,6 +19,7 @@ import {
   buildSessionIndex,
   fillMissingFolders,
   type IndexRun,
+  type IndexSnapshot,
   type SessionRecord,
 } from "@/lib/session-index";
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
@@ -69,6 +70,23 @@ export type SessionIndexRow = SessionRecord & {
   resuming?: { line: string; runId: string | null; commandId?: string | null } | null;
 };
 
+/** A runner's stored report, as the index reads it. */
+export function indexSnapshot(
+  s: Awaited<ReturnType<typeof getRuntimeSnapshots>>[number],
+): IndexSnapshot {
+  return {
+    channel: s.channel,
+    observedAt: s.observedAt,
+    openTabs: s.openTabs,
+    panes: s.panes,
+    stopped: s.machine?.stopped ?? null,
+    ended: s.machine?.ended ?? null,
+    warned: s.machine?.warned ?? null,
+    worktrees: s.machine?.worktrees ?? null,
+    census: s.machine?.sessions ?? null,
+  };
+}
+
 export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
@@ -116,17 +134,7 @@ export async function loadSessionIndex(
     branch: r.payload?.branches?.[0] ?? null,
   }));
   const records = buildSessionIndex({
-    snapshots: snapshots.map((s) => ({
-      channel: s.channel,
-      observedAt: s.observedAt,
-      openTabs: s.openTabs,
-      panes: s.panes,
-      stopped: s.machine?.stopped ?? null,
-      ended: s.machine?.ended ?? null,
-      warned: s.machine?.warned ?? null,
-      worktrees: s.machine?.worktrees ?? null,
-      census: s.machine?.sessions ?? null,
-    })),
+    snapshots: snapshots.map(indexSnapshot),
     runs: indexRuns.filter((r) => r.projectKey),
     hookSessions: hooks.map((h) => ({
       sessionId: h.sessionId,

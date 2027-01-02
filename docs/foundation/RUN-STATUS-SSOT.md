@@ -78,6 +78,13 @@ Every surface **reads** `work.phase` (and the same run id). They do not re-deriv
 - An **open** run whose agent the runner no longer has (a fresh runtime snapshot, taken after the prompt was delivered, does not list the run's tab; or the runner reported the agent process ended) is **Failed**, cause `agent_gone`, next action "Agent exited without answering; Retry".
 - When the runner cannot tell (stale or older snapshot), nothing changes.
 
+**A session is not its project's newest run** (`openSessionOf` in `src/lib/session-index.ts`, read by the session index and by `/api/control/sessions`). A project's tab keeps its name from one session to the next. When the newest run has closed and the tab is open:
+
+- If the session is working or asks something, the row says that, not how the run ended.
+- If the session that run was in has ended since (the runner's record of ends, unless Loki resumed it), the run is another session's: the row takes nothing from it.
+
+**A run that pushed to an existing pull request has that pull request as its result** (`prCarriesRunWork` in `src/lib/feedback/auto-ship.ts`). Proof is a commit made on it during the run, and either the run's own branch or the commit its handoff reports. A pull request that is only mentioned is still not the run's, and Loki does not merge or redraft one it did not open.
+
 ## Mapping (code today → SSOT)
 
 | Code phase (`work-phase`) | SSOT label |
