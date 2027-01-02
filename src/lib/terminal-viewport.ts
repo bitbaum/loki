@@ -85,11 +85,15 @@ export const TERMINAL_COLLAPSED_COLS = 20;
  * anyway. Grid and PTY then agree by construction. A collapsed host returns
  * null: publish nothing, pin nothing.
  */
-export function gridForSession(measured: PtyGeometry): PtyGeometry | null {
+export function gridForSession(
+  measured: PtyGeometry,
+  /** The fewest columns to draw: a phone draws the width agents lay out for. */
+  minCols: number = TERMINAL_MIN_COLS,
+): PtyGeometry | null {
   const { cols, rows } = measured;
   if (!Number.isFinite(cols) || !Number.isFinite(rows)) return null;
   if (cols < TERMINAL_COLLAPSED_COLS || rows < TERMINAL_MIN_ROWS) return null;
-  return { cols: Math.max(cols, TERMINAL_MIN_COLS), rows };
+  return { cols: Math.max(cols, minCols, TERMINAL_MIN_COLS), rows };
 }
 
 /**
@@ -155,11 +159,16 @@ export function resolveTabAttachment({
   return { activeTab: null, deepLinkMiss: false };
 }
 
-// ── Fitting a phone to an 80-column screen ───────────────────────────────────
+// ── Fitting an 80-column screen ──────────────────────────────────────────────
 
-/** Largest font a phone starts from, and the floor it will not go below. */
+/**
+ * The size a phone starts from, and the smallest the terminal is ever drawn
+ * at: the app's own smallest text. It went down to 7px to get 80 columns on a
+ * phone, which nobody could read (2 Jan 2027); now the grid stays 80 wide at a
+ * readable size and the screen scrolls sideways.
+ */
 export const TERMINAL_MOBILE_MAX_FONT = 13;
-export const TERMINAL_MOBILE_MIN_FONT = 7;
+export const TERMINAL_MIN_FONT = 12;
 export const TERMINAL_DESKTOP_FONT = 14;
 
 /**
@@ -176,7 +185,7 @@ export function nextFontSizeForTarget(
   size: number,
   cols: number,
   targetCols: number = TERMINAL_TARGET_COLS,
-  minFont: number = TERMINAL_MOBILE_MIN_FONT,
+  minFont: number = TERMINAL_MIN_FONT,
 ): number | null {
   if (!Number.isFinite(cols) || cols <= 0) return null; // host not laid out
   if (cols >= targetCols) return null;

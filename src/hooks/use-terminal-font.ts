@@ -2,7 +2,7 @@
 
 import { useCallback, useRef } from "react";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
-import { TERMINAL_MOBILE_MAX_FONT, TERMINAL_MOBILE_MIN_FONT } from "@/lib/terminal-viewport";
+import { TERMINAL_MOBILE_MAX_FONT, TERMINAL_MIN_FONT } from "@/lib/terminal-viewport";
 
 const FONT_SIZE_KEY = "loki:terminal-font-size";
 const MAX_FONT = 24;
@@ -11,12 +11,12 @@ const MAX_FONT = 24;
 // effect dependency arrays.
 const serialize = (size: number | null) => (size === null ? "auto" : String(size));
 /** Anything that is not a usable point size — "auto", a corrupted value, a size
- *  from a build with different bounds — means auto-fit. Note this also reads the
+ *  from a build with different bounds (7px, once) — means auto-fit. Note this also reads the
  *  plain `"14"` written by the previous implementation, so an operator's chosen
  *  size survives this refactor. */
 const deserialize = (raw: string): number | null => {
   const n = Number(raw);
-  return Number.isFinite(n) && n >= TERMINAL_MOBILE_MIN_FONT && n <= MAX_FONT ? n : null;
+  return Number.isFinite(n) && n >= TERMINAL_MIN_FONT && n <= MAX_FONT ? n : null;
 };
 
 export type TerminalFontControl = {
@@ -39,10 +39,8 @@ export type TerminalFontControl = {
  * cannot reach into the view's state. Hoisting it here keeps one owner and lets
  * both the desktop status row and the mobile sheet drive the same value.
  *
- * On a phone size is really a column count in disguise (see TerminalView's
- * header comment): smaller font, more columns, output that matches the 80-column
- * screen the agent drew. So the stepper is labelled by consequence in the UI,
- * not by point size.
+ * Smaller text shows more of a line at once, so the stepper is labelled by
+ * consequence in the UI, not by point size.
  */
 export function useTerminalFont(): TerminalFontControl {
   const [size, setSize] = useLocalStorageState<number | null>(
@@ -60,7 +58,7 @@ export function useTerminalFont(): TerminalFontControl {
     (delta: number) => {
       setSize((current) => {
         const base = current ?? rendered.current;
-        return Math.min(MAX_FONT, Math.max(TERMINAL_MOBILE_MIN_FONT, base + delta));
+        return Math.min(MAX_FONT, Math.max(TERMINAL_MIN_FONT, base + delta));
       });
     },
     [setSize],
